@@ -52,6 +52,25 @@ export class InventoryAdjustmentLineDto {
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   @IsOptional()
   newUnitCost?: number | null;
+
+  /** The lot or serial the line counts or moves, for a product tracked by lot or serial (V4). */
+  @IsUUID()
+  @IsOptional()
+  lotId?: string | null;
+
+  /** A lot the system did not know, found in the count: its code, created on posting (V4). */
+  @IsString()
+  @MaxLength(80, { message: 'validation.constraints.max_length|{"max":80}' })
+  @IsOptional()
+  lotCode?: string | null;
+
+  @IsDateString({ strict: true })
+  @IsOptional()
+  lotExpiryDate?: string | null;
+
+  @IsDateString({ strict: true })
+  @IsOptional()
+  lotManufacturedOn?: string | null;
 }
 
 export class SaveInventoryAdjustmentDto {

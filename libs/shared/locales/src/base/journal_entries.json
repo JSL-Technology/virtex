@@ -14,6 +14,16 @@
     "en": "Account '{{code}} - {{p2}}' requires the mandatory dimension '{{dimensionKey}}'.",
     "pt": "A conta '{{code}} - {{p2}}' exige a dimensão obrigatória '{{dimensionKey}}'."
   },
+  "journal_entries.account_inactive": {
+    "es": "La cuenta {{code}} – {{p2}} está inactiva y no acepta asientos nuevos.",
+    "en": "Account {{code}} – {{p2}} is inactive and takes no new entries.",
+    "pt": "A conta {{code}} – {{p2}} está inativa e não aceita novos lançamentos."
+  },
+  "journal_entries.accrual_not_due_yet": {
+    "es": "Este asiento se revierte a partir del {{date}}.",
+    "en": "This entry is reversed from {{date}} onwards.",
+    "pt": "Este lançamento é estornado a partir de {{date}}."
+  },
   "journal_entries.amount_field_not_valid_number": {
     "es": "El importe de {{field}} no es un número válido.",
     "en": "The amount in {{field}} is not a valid number.",
@@ -44,6 +54,11 @@
     "en": "Audit adjustments can only be applied to closed fiscal years.",
     "pt": "Ajustes de auditoria só podem ser aplicados a exercícios encerrados."
   },
+  "journal_entries.author_cannot_approve": {
+    "es": "Tú propusiste este asiento, así que debe aprobarlo otra persona.",
+    "en": "You proposed this entry, so somebody else has to approve it.",
+    "pt": "Foste tu que propuseste este lançamento, então outra pessoa deve aprová-lo."
+  },
   "journal_entries.csv_file_cannot_read_detail": {
     "es": "El archivo CSV no se puede leer: {{detail}}",
     "en": "The CSV file cannot be read: {{detail}}",
@@ -53,6 +68,11 @@
     "es": "La conversión de moneda dejó una diferencia de redondeo y no hay cuenta de diferencia cambiaria configurada.",
     "en": "The currency conversion left a rounding difference and no exchange difference account is configured.",
     "pt": "A conversão de moeda deixou uma diferença de arredondamento e não há conta de variação cambial configurada."
+  },
+  "journal_entries.customer_not_of_company": {
+    "es": "Uno de los clientes indicados no existe en esta empresa.",
+    "en": "One of the customers given does not exist in this company.",
+    "pt": "Um dos clientes indicados não existe nesta empresa."
   },
   "journal_entries.document_entry_reverse_through_document": {
     "en": "Entry {{number}} was posted by a document (invoice, receipt, till sale…). Void that document: it reverses the entry and keeps the document in the right state.",
@@ -88,6 +108,16 @@
     "es": "Este asiento ya ha sido reversado.",
     "en": "This entry has already been reversed.",
     "pt": "Este lançamento já foi estornado."
+  },
+  "journal_entries.entry_has_correction_waiting": {
+    "es": "El asiento {{number}} ya tiene una corrección esperando aprobación. Apruébala, recházala o retírala antes de proponer otro cambio.",
+    "en": "Entry {{number}} already has a correction waiting for approval. Approve, reject or withdraw it before proposing another change.",
+    "pt": "O lançamento {{number}} já tem uma correção aguardando aprovação. Aprove, rejeite ou retire-a antes de propor outra alteração."
+  },
+  "journal_entries.entry_has_reversal_waiting": {
+    "es": "El asiento {{number}} ya tiene una reversión esperando aprobación. Apruébala, recházala o retírala antes de proponer otro cambio.",
+    "en": "Entry {{number}} already has a reversal waiting for approval. Approve, reject or withdraw it before proposing another change.",
+    "pt": "O lançamento {{number}} já tem um estorno aguardando aprovação. Aprove, rejeite ou retire-o antes de propor outra alteração."
   },
   "journal_entries.entry_not_found": {
     "es": "Asiento no encontrado.",
@@ -134,20 +164,15 @@
     "en": "This entry was posted by a document ({{reason}}). Correct it from the document: a credit note, a void or an adjustment.",
     "pt": "Este lançamento foi gerado por um documento ({{reason}}). Corrija-o a partir do documento: nota de crédito, anulação ou ajuste."
   },
-  "journal_entries.import.account_code_grouping_account_cannot_take": {
-    "es": "La cuenta «{{code}}» es de agrupación y no admite movimientos.",
-    "en": "Account “{{code}}” is a grouping account and cannot take movements.",
-    "pt": "A conta «{{code}}» é de agrupamento e não admite lançamentos."
-  },
-  "journal_entries.import.account_code_inactive": {
-    "es": "La cuenta «{{code}}» está inactiva.",
-    "en": "Account “{{code}}” is inactive.",
-    "pt": "A conta «{{code}}» está inativa."
-  },
   "journal_entries.import.amount_value_cannot_read_with_decimal": {
     "es": "El importe «{{value}}» no se puede leer con el separador decimal «{{separator}}» que indicó.",
     "en": "The amount “{{value}}” cannot be read with the decimal separator “{{separator}}” you declared.",
     "pt": "O valor «{{value}}» não pode ser lido com o separador decimal «{{separator}}» que indicou."
+  },
+  "journal_entries.import.customer_not_found": {
+    "es": "No hay ningún cliente con el documento {{taxId}}.",
+    "en": "No customer has tax ID {{taxId}}.",
+    "pt": "Não há nenhum cliente com o documento {{taxId}}."
   },
   "journal_entries.import.date_value_does_not_match_format": {
     "es": "La fecha «{{value}}» no corresponde al formato «{{format}}» que indicó.",
@@ -194,6 +219,11 @@
     "en": "No account with code “{{code}}” exists in this organization's chart of accounts.",
     "pt": "A conta com código «{{code}}» não existe no plano de contas desta organização."
   },
+  "journal_entries.import.supplier_not_found": {
+    "es": "No hay ningún proveedor con el documento {{taxId}}.",
+    "en": "No supplier has tax ID {{taxId}}.",
+    "pt": "Não há nenhum fornecedor com o documento {{taxId}}."
+  },
   "journal_entries.import_batch_not_found_has_expired": {
     "es": "Lote de importación no encontrado, expirado o ya procesado.",
     "en": "The import batch was not found, has expired, or has already been processed.",
@@ -213,6 +243,11 @@
     "es": "El valor «{{value}}» de «{{dimension}}» está retirado y no se puede usar en nuevos asientos.",
     "en": "Value «{{value}}» of «{{dimension}}» is retired and cannot be used on new entries.",
     "pt": "O valor «{{value}}» de «{{dimension}}» está desativado e não pode ser usado em novos lançamentos."
+  },
+  "journal_entries.inventory_moves_through_its_module": {
+    "es": "Línea {{line}}: la cuenta de inventario {{code}} – {{account}} solo se mueve desde Inventario, para que las existencias y el mayor coincidan. Registra un ajuste de inventario.",
+    "en": "Line {{line}}: inventory account {{code}} – {{account}} only moves from Inventory, so the stock and the ledger agree. Record a stock adjustment.",
+    "pt": "Linha {{line}}: a conta de estoque {{code}} – {{account}} só se movimenta a partir de Estoque, para que as existências e o razão coincidam. Registra um ajuste de estoque."
   },
   "journal_entries.journal_code_fixed_once_used": {
     "es": "El diario ya tiene {{count}} asiento(s) numerados con su código: el código no puede cambiar.",
@@ -269,6 +304,11 @@
     "en": "The code {{code}} is used by the system itself to post: you can rename it, not change the code.",
     "pt": "O código {{code}} é usado pelo próprio sistema para contabilizar: você pode mudar o nome, não o código."
   },
+  "journal_entries.journal_takes_no_manual_entries": {
+    "es": "El diario {{code}} – {{name}} lo usa un proceso del sistema y no acepta asientos manuales. Elige otro diario.",
+    "en": "Journal {{code}} – {{name}} belongs to a system process and takes no manual entries. Choose another journal.",
+    "pt": "O diário {{code}} – {{name}} pertence a um processo do sistema e não aceita lançamentos manuais. Escolhe outro diário."
+  },
   "journal_entries.journal_type_fixed_once_used": {
     "es": "El diario ya tiene {{count}} asiento(s): su tipo no puede cambiar.",
     "en": "The journal already has {{count}} entry(ies): its type cannot change.",
@@ -309,6 +349,21 @@
     "en": "Line {{line}} has no amount.",
     "pt": "A linha {{line}} não tem valor."
   },
+  "journal_entries.line_names_one_party": {
+    "es": "Línea {{line}}: indica un cliente o un proveedor, no los dos.",
+    "en": "Line {{line}}: name a customer or a supplier, not both.",
+    "pt": "Linha {{line}}: indica um cliente ou um fornecedor, não os dois."
+  },
+  "journal_entries.line_needs_customer": {
+    "es": "Línea {{line}}: la cuenta {{code}} – {{account}} es de clientes. Indica con qué cliente es.",
+    "en": "Line {{line}}: account {{code}} – {{account}} is a customer account. Say which customer it is with.",
+    "pt": "Linha {{line}}: a conta {{code}} – {{account}} é de clientes. Indica com qual cliente é."
+  },
+  "journal_entries.line_needs_supplier": {
+    "es": "Línea {{line}}: la cuenta {{code}} – {{account}} es de proveedores. Indica con qué proveedor es.",
+    "en": "Line {{line}}: account {{code}} – {{account}} is a supplier account. Say which supplier it is with.",
+    "pt": "Linha {{line}}: a conta {{code}} – {{account}} é de fornecedores. Indica com qual fornecedor é."
+  },
   "journal_entries.no_default_ledger_has_configured_organization": {
     "es": "No se ha configurado un libro contable por defecto para la organización.",
     "en": "No default ledger has been configured for the organization.",
@@ -324,10 +379,15 @@
     "en": "One or more accounts were not found, are inactive, or do not belong to the organization.",
     "pt": "Uma ou mais contas não foram encontradas, estão inativas ou não pertencem à organização."
   },
-  "journal_entries.only_draft_entries_can_submitted_approval": {
-    "es": "Solo los asientos en borrador pueden ser enviados a aprobación.",
-    "en": "Only draft entries can be submitted for approval.",
-    "pt": "Somente lançamentos em rascunho podem ser enviados para aprovação."
+  "journal_entries.only_author_withdraws": {
+    "es": "Solo quien propuso el asiento puede retirarlo. Si no procede, recházalo.",
+    "en": "Only whoever proposed the entry can withdraw it. If it is not right, reject it.",
+    "pt": "Só quem propôs o lançamento pode retirá-lo. Se não for correto, rejeita-o."
+  },
+  "journal_entries.only_pending_can_be_withdrawn": {
+    "es": "Solo se puede retirar un asiento que está pendiente de aprobación.",
+    "en": "Only an entry awaiting approval can be withdrawn.",
+    "pt": "Só é possível retirar um lançamento pendente de aprovação."
   },
   "journal_entries.only_posted_entries_can_modified": {
     "es": "Solo se pueden modificar asientos contabilizados.",
@@ -394,11 +454,6 @@
     "en": "Line {{line}}: the account does not exist in this company.",
     "pt": "Linha {{line}}: a conta não existe nesta empresa."
   },
-  "journal_entries.stored_line_account_not_postable": {
-    "es": "Línea {{line}}: la cuenta {{code}} está inactiva, bloqueada o es de agrupación.",
-    "en": "Line {{line}}: account {{code}} is inactive, blocked or a header account.",
-    "pt": "Linha {{line}}: a conta {{code}} está inativa, bloqueada ou é sintética."
-  },
   "journal_entries.stored_line_one_side": {
     "es": "Línea {{line}}: indica un importe en el débito o en el crédito, no en ambos ni en ninguno.",
     "en": "Line {{line}}: give an amount as a debit or a credit, not both and not neither.",
@@ -409,10 +464,20 @@
     "en": "An entry needs at least two lines.",
     "pt": "Um lançamento precisa de pelo menos duas linhas."
   },
+  "journal_entries.supplier_not_of_company": {
+    "es": "Uno de los proveedores indicados no existe en esta empresa.",
+    "en": "One of the suppliers given does not exist in this company.",
+    "pt": "Um dos fornecedores indicados não existe nesta empresa."
+  },
   "journal_entries.system_journal_cannot_be_deleted": {
     "es": "El diario {{code}} lo usa el propio sistema para contabilizar y no se puede eliminar.",
     "en": "The journal {{code}} is used by the system itself to post and cannot be deleted.",
     "pt": "O diário {{code}} é usado pelo próprio sistema para contabilizar e não pode ser excluído."
+  },
+  "journal_entries.system_journal_manual_entries_fixed": {
+    "es": "El sistema decide si el diario {{code}} acepta asientos manuales, porque sus propios procesos lo usan.",
+    "en": "The system decides whether journal {{code}} takes manual entries, because its own processes use it.",
+    "pt": "O sistema decide se o diário {{code}} aceita lançamentos manuais, porque seus próprios processos o usam."
   },
   "journal_entries.template_needs_both_sides": {
     "es": "La plantilla necesita al menos una línea al débito y una al crédito.",
@@ -428,11 +493,6 @@
     "es": "Los porcentajes del lado {{side}} suman {{total}} %: deben sumar 100 %.",
     "en": "The {{side}} percentages add up to {{total}} %: they must add up to 100 %.",
     "pt": "As porcentagens do lado {{side}} somam {{total}} %: devem somar 100 %."
-  },
-  "journal_entries.transaction_query_runner_could_not_obtained": {
-    "es": "No se pudo obtener el Query Runner de la transacción.",
-    "en": "The transaction's query runner could not be obtained.",
-    "pt": "Não foi possível obter o query runner da transação."
   },
   "journal_entries.unknown_dimension": {
     "es": "La dimensión «{{dimension}}» no existe en esta empresa.",

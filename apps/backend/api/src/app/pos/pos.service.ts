@@ -1,9 +1,13 @@
+import type { MovedLot } from '../inventory/contracts/stock-lots.contract';
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
+import { PosDrawerOpening } from './entities/pos-drawer-opening.entity';
+import { PosCashCountStage } from './entities/pos-shift-cash-count.entity';
+import { cashCountsOf, checkCashCount, keepCashCount, PosShiftCashCounts } from './pos-cash-counts';
 import { PosPayment, PosSale, PosSaleItem, PosSaleStatus } from './entities/pos-sale.entity';
 import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { PosPostingService } from './pos-posting.service';
@@ -20,8 +24,14 @@ import {
 } from '../inventory/contracts/sellable-product.contract';
 import { ProductPicturesPort } from '../inventory/contracts/product-pictures.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
-import { issuedDocumentFiscalAttributes, organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
-import { marketFor } from '../markets';
+import {
+  OrganizationFiscalIdentity,
+  issuedDocumentFiscalAttributes,
+  organizationFiscalIdentity,
+  unansweredDocumentFiscalFields,
+} from '../organizations/contracts/fiscal-identity.contract';
+import { organizationTillPolicy } from '../organizations/contracts/posting-accounts.contract';
+import { fiscalAuthorityOf, marketFor, tillReceiptPolicyOf } from '../markets';
 import { OpenShiftDto } from './dto/open-shift.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
 import { ProcessSaleDto, TillSignedDocumentDto } from './dto/process-sale.dto';
@@ -49,9 +59,11 @@ import { fiscalDate } from '../shared/fiscal-clock';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 // Payment methods that put money in the drawer, and the tender methods a report breaks takings down by.
 import { CASH_METHODS, TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
+import { bpsAsPercent, exceedsCashierDiscountLimit } from './till-discounts';
+import { replaceScaleLabelFormats, scaleLabelFormatsOf, type ScaleLabelFormat } from './pos-scale-labels';
+import type { ScaleLabelFormatDto } from './dto/scale-label-format.dto';
 
 
-/** What a till needs to know about the company it sells for, before the first sale. */
 /**
  * A till's catalogue item, with the default price list folded in: the unit price of a line is
  * the price of the largest `priceBreaks` minimum its quantity reaches, else `cataloguePrice` —
@@ -63,6 +75,30 @@ export interface PosCatalogueItem extends SellableCatalogueItem {
   priceListId: string | null;
 }
 
+/**
+ * Whether the till can hand out the receipt its market requires, read before the first sale so the
+ * till says so when it opens rather than at the first charge (audit 2026-11-07, INV-02).
+ *
+ * - `issuer_tax_id` — the company has no tax identifier: no comprobante can name its issuer.
+ * - `fiscal_attributes` — the company has not answered what its authority asks every document to
+ *   declare (DO: the income type, audit 2026-12-13 F-06); `missingFields` names them.
+ * - `no_range` — no range is in force for any of `types`.
+ *
+ * Every sale is still checked when it is rung: a range can run out after the till read this.
+ */
+export interface PosFiscalReceipt {
+  required: boolean;
+  /** The types the till draws, the electronic one first (DO: E32, B02). */
+  types: readonly string[];
+  blocker: PosReceiptBlocker | null;
+  /** For `fiscal_attributes`, the fields as the authority names them; empty otherwise. */
+  missingFields: readonly string[];
+}
+
+/** Why no sale can carry the receipt its market requires (`PosFiscalReceipt.blocker`). */
+export type PosReceiptBlocker = 'issuer_tax_id' | 'fiscal_attributes' | 'no_range';
+
+/** What a till needs to know about the company it sells for, before the first sale. */
 export interface PosContext {
   /** Printed on the ticket's header. */
   organization: {
@@ -90,6 +126,18 @@ export interface PosContext {
    * (`MarketNumbering.taxpayerTillReceiptType`). The till offers the field only where it is.
    */
   buyerTaxIdAccepted: boolean;
+  /** Whether a sale can carry the receipt the market requires, and if not, why. */
+  fiscalReceipt: PosFiscalReceipt;
+  /**
+   * The largest discount a cashier grants on a line without a supervisor, in basis points of the
+   * line's amount before it (audit 2026-11-07, INV-04). The till offers what is within it and asks
+   * for a supervisor past it; the server decides.
+   */
+  cashierDiscountLimitBps: number;
+  /** Whether the drawer is counted note by note at opening and closing; the server refuses a total alone (V5). */
+  requireCashCountByDenomination: boolean;
+  /** How the company's scales lay out their labels, by prefix (V6); empty: none are read. */
+  scaleLabelFormats: ScaleLabelFormat[];
 }
 
 /**
@@ -111,6 +159,9 @@ export interface PosShiftReport {
   averageTicket: number;
   voidedCount: number;
   voidedTotal: number;
+  /** Sales that carried a discount, and the discounts on them, already off the takings (INV-04). */
+  discountsCount: number;
+  discountsTotal: number;
   /** Returns refunded on this shift (credit notes of till sales), and the part paid in cash. */
   refundsCount: number;
   refundsTotal: number;
@@ -119,6 +170,10 @@ export interface PosShiftReport {
   expectedCash: number;
   /** The best sellers on the shift, by amount. */
   topProducts: Array<{ productId: string; productName: string; quantity: number; total: number }>;
+  /** The drawer counted note by note and coin by coin, at opening and at closing (V5); empty when counted by total. */
+  cashCounts: PosShiftCashCounts;
+  /** Each time a supervisor opened the drawer with no sale, and why (V6); oldest first. */
+  drawerOpenings: Array<{ openedAt: Date; openedBy: string; reason: string }>;
 }
 
 /** The largest difference, in the currency's units, still treated as the same amount. */
@@ -155,7 +210,10 @@ interface OfflineRinging {
  * choose the amount they are charged.
  *
  * Shifts belong to the cashier who opened them. Ringing on, or closing, someone else's shift takes
- * `pos:manage_shifts`. Closing computes the expected drawer and records the variance.
+ * `pos:manage_shifts`. Closing computes the expected drawer, records the variance with the
+ * cashier's explanation, and posts it to the cash over and short account in the same transaction;
+ * above the company's threshold the difference is a supervisor's to accept (audit 2026-11-07,
+ * INV-03).
  */
 @Injectable()
 export class PosService {
@@ -193,6 +251,18 @@ export class PosService {
   }
 
   /**
+   * The terminal's open shift as the asker may see it (V5): whole to the cashier who opened it and
+   * to a supervisor; to another cashier, only that it is open and whose it is, so the till can say
+   * so, and none of its money.
+   */
+  async activeShiftFor(organizationId: string, terminalId: string, actor: AuthenticatedUser): Promise<PosShift | Partial<PosShift> | null> {
+    const shift = await this.getActiveShift(organizationId, terminalId);
+    if (!shift || PosService.maySeeShift(shift, actor)) return shift;
+    const { id, terminalId: terminal, userId, branchId, status, openedAt } = shift;
+    return { id, organizationId, terminalId: terminal, userId, branchId, status, openedAt };
+  }
+
+  /**
    * Open a shift. At most one per terminal: the database enforces it with a partial unique index,
    * so two concurrent opens cannot both succeed the way two passes of a read-then-insert could.
    */
@@ -206,16 +276,30 @@ export class PosService {
       throw new ConflictError('pos.there_already_active_shift_for_this_terminal');
     }
     const branchId = await resolveDocumentBranch(this.dataSource.manager, organizationId, userId, dto.branchId);
-    const shift = this.shifts.create({
-      organizationId,
-      branchId,
-      userId,
-      terminalId: dto.terminalId,
-      openingBalance: roundAmount(dto.openingBalance),
-      status: PosShiftStatus.OPEN,
-    });
     try {
-      return await this.shifts.save(shift);
+      // The float and its count are kept together, or neither is (V5).
+      return await this.dataSource.transaction(async (manager) => {
+        const { requireCashCountByDenomination } = await organizationTillPolicy(manager, organizationId);
+        const count = checkCashCount(
+          await organizationBaseCurrency(manager, organizationId),
+          dto.openingBalance,
+          dto.openingCount,
+          requireCashCountByDenomination,
+        );
+        const shift = await manager.save(
+          PosShift,
+          manager.create(PosShift, {
+            organizationId,
+            branchId,
+            userId,
+            terminalId: dto.terminalId,
+            openingBalance: roundAmount(dto.openingBalance),
+            status: PosShiftStatus.OPEN,
+          }),
+        );
+        await keepCashCount(manager, organizationId, shift.id, PosCashCountStage.OPENING, count, userId);
+        return shift;
+      });
     } catch (error) {
       if (PosService.isUniqueViolation(error)) {
         throw new ConflictError('pos.there_already_active_shift_for_this_terminal');
@@ -242,6 +326,14 @@ export class PosService {
       PosService.assertMayActOnShift(shift, actor);
 
       const counted = roundAmount(dto.closingBalance);
+      // The count note by note, when given or required, must add up to the total (V5).
+      const till = await organizationTillPolicy(manager, organizationId);
+      const count = checkCashCount(
+        await organizationBaseCurrency(manager, organizationId),
+        counted,
+        dto.closingCount,
+        till.requireCashCountByDenomination,
+      );
       const expected = PosService.expectedDrawer(shift);
 
       const variance = roundAmount(counted - expected);
@@ -251,6 +343,11 @@ export class PosService {
       if (variance !== 0 && (!notes || notes.length < 3)) {
         throw new BadRequestError('pos.variance_needs_explanation', { variance });
       }
+      // Above the company's threshold, the difference is a supervisor's to accept (INV-03).
+      const threshold = till.cashVarianceApprovalThreshold;
+      if (threshold !== null && Math.abs(variance) > threshold && !hasPermission(actor.permissions ?? [], [PERMISSIONS.POS_MANAGE_SHIFTS])) {
+        throw new ForbiddenError('pos.variance_needs_supervisor', { variance, threshold });
+      }
 
       shift.status = PosShiftStatus.CLOSED;
       shift.closingBalance = counted;
@@ -259,7 +356,11 @@ export class PosService {
       shift.closingNotes = notes;
       shift.closedAt = new Date();
       shift.closedById = actor.id;
+      // The books follow the drawer: the difference is posted in the close's transaction, so a
+      // shift is closed exactly when its cash is in the ledger as counted.
+      await this.postingService.postCashVariance(manager, shift, variance, await organizationToday(manager, organizationId), actor.id);
       const saved = await manager.save(PosShift, shift);
+      await keepCashCount(manager, organizationId, shift.id, PosCashCountStage.CLOSING, count, actor.id);
 
       if (shift.closingVariance !== 0) {
         this.logger.warn(
@@ -329,11 +430,21 @@ export class PosService {
       // that rang it alone chose it: the ticket it printed, and any document it signed, state it.
       const saleId = offline?.saleId ? await PosService.unusedSaleId(manager, organizationId, offline.saleId) : randomUUID();
       const lines: PosSaleItem[] = [];
-      // What the books need beyond the ticket: revenue split by goods and services, and the cost
-      // of the goods at the unit cost the kardex used (QA R3-C02).
+      const movedLots = new Map<number, MovedLot[]>();
+      // What the books need beyond the ticket: revenue split by goods and services, net of the
+      // discounts, the discounts on each, and the cost of the goods at the unit cost the kardex
+      // used (QA R3-C02, INV-04).
       let goodsRevenue = 0;
       let servicesRevenue = 0;
+      let goodsDiscount = 0;
+      let servicesDiscount = 0;
       let costOfSale = 0;
+      // A discount beyond the company's limit is a supervisor's to grant (INV-04). Offline, the
+      // till enforced the limit it last read; a sale it rang past a limit changed since is already
+      // paid and printed, so it is taken and reported rather than refused.
+      const supervisor = hasPermission(cashier.permissions ?? [], [PERMISSIONS.POS_MANAGE_SHIFTS]);
+      const { cashierDiscountLimitBps } = await organizationTillPolicy(manager, organizationId);
+      const discountsPastLimit: number[] = [];
       // A till sale has no customer account, so it is priced at the default list for the base
       // currency, on the organization's date — the same lookup the catalogue made (FAC-PL-01).
       const listPrices = await this.prices.resolve(
@@ -375,24 +486,48 @@ export class PosService {
             'A sale rung offline was taxed at a rate the catalogue no longer has',
           );
         }
-        const lineSubtotal = roundAmount(price * item.quantity);
+        // The discount comes off the line's amount, and the tax is charged on what is left: the
+        // tax base is what the customer pays before tax (INV-04).
+        const gross = roundAmount(price * item.quantity);
+        const discountAmount = roundAmount(item.discountAmount ?? 0);
+        if (discountAmount > gross) {
+          throw new BadRequestError('pos.discount_exceeds_line', { product: product.name });
+        }
+        if (!supervisor && exceedsCashierDiscountLimit(discountAmount, gross, cashierDiscountLimitBps)) {
+          if (!offline) {
+            // A company that gives its cashiers no discount of their own says so, rather than «0 %».
+            throw cashierDiscountLimitBps > 0
+              ? new ForbiddenError('pos.discount_needs_supervisor', { product: product.name, limit: bpsAsPercent(cashierDiscountLimitBps) })
+              : new ForbiddenError('pos.discount_supervisor_only', { product: product.name });
+          }
+          discountsPastLimit.push(itemIndex + 1);
+        }
+        const lineSubtotal = roundAmount(gross - discountAmount);
         const lineTax = roundAmount(lineSubtotal * taxRate);
         // A signed document states what its lines are, and how they are called.
         const isService = offline?.document ? (item.isService ?? !product.stocked) : !product.stocked;
-        if (isService) servicesRevenue += lineSubtotal;
-        else goodsRevenue += lineSubtotal;
+        if (isService) {
+          servicesRevenue += lineSubtotal;
+          servicesDiscount += discountAmount;
+        } else {
+          goodsRevenue += lineSubtotal;
+          goodsDiscount += discountAmount;
+        }
 
         if (product.stocked) {
-          const { unitCost } = await this.inventory.decreaseStock(product.id, item.quantity, manager, organizationId, {
+          const { unitCost, lots: moved } = await this.inventory.decreaseStock(product.id, item.quantity, manager, organizationId, {
             // The till's shift belongs to a branch; its warehouse is where the goods leave from.
             place: { branchId: shift.branchId },
             type: 'SALE_DISPATCH',
             reference: `POS ${dto.terminalId}`,
             sourceType: 'pos_sale',
             sourceId: saleId,
+            // The lots or serials scanned at the till; none, the ones that expire first (V4).
+            lots: item.lots,
             ...(offline ? { alreadyLeft: true } : {}),
           });
           costOfSale += unitCost * item.quantity;
+          if (moved.length) movedLots.set(itemIndex, moved);
         }
 
         lines.push({
@@ -402,13 +537,17 @@ export class PosService {
           priceListId: offline ? null : (listed?.priceListId ?? null),
           quantity: item.quantity,
           taxRate,
+          // Only on a line that has one: a line without stays as every line was before INV-04.
+          ...(discountAmount > 0 ? { discountAmount } : {}),
           lineSubtotal,
           lineTax,
           isService,
+          ...(movedLots.has(itemIndex) ? { lots: movedLots.get(itemIndex) } : {}),
         });
       }
 
       const subtotal = sumAmounts(lines.map((line) => line.lineSubtotal));
+      const discountTotal = sumAmounts(lines.map((line) => line.discountAmount ?? 0));
       const tax = sumAmounts(lines.map((line) => line.lineTax));
       const total = sumAmounts([subtotal, tax]);
 
@@ -439,6 +578,7 @@ export class PosService {
         cashierId: offline?.lease?.issuedTo ?? cashier.id,
         items: lines,
         subtotal,
+        discountTotal,
         tax,
         total,
         paymentMethod,
@@ -455,8 +595,8 @@ export class PosService {
       });
 
       // The authority's receipt for a consumer sale, in a market whose consumers receive one from
-      // the till, drawn from the company's authorised range; without one in force the ticket is not
-      // a fiscal document, and says so.
+      // the till, drawn from the company's authorised range. Where the market requires it, no
+      // receipt means no sale (INV-02); elsewhere the ticket says it is no fiscal document.
       // Offline, the till printed a number the server reserved for it. The pre-printed ones are for
       // consumers only: a taxpayer's document is electronic, or it waits for the connection.
       if (offline && !offline.document && buyerTaxId) throw new BadRequestError('pos.offline_buyer_tax_id');
@@ -471,9 +611,7 @@ export class PosService {
             series: reserved.fiscalSeries ?? null,
             expiresAt: reserved.expiresOn ?? null,
           }
-        : await this.drawTillReceipt(manager, organizationId, sale.branchId ?? null, buyerTaxId);
-      // A buyer who asked for their tax credit is never handed a plain ticket instead.
-      if (buyerTaxId && !fiscal) throw new BadRequestError('pos.taxpayer_receipt_unavailable', { types: '—' });
+        : await this.drawTillReceipt(manager, organizationId, sale.branchId ?? null, buyerTaxId, dto.terminalId);
       // The pre-printed receipt of an electronic issuer, only under a contingency it declared —
       // covering the moment it was printed, for one rung offline; inside this transaction, so a
       // refused number is given back. A document the till signed is electronic: there is none.
@@ -528,6 +666,8 @@ export class PosService {
           nonCash: roundAmount(total - cashKeptForBooks),
           goodsRevenue: roundAmount(goodsRevenue),
           servicesRevenue: roundAmount(servicesRevenue),
+          goodsDiscount: roundAmount(goodsDiscount),
+          servicesDiscount: roundAmount(servicesDiscount),
           tax,
           costOfSale,
         },
@@ -563,10 +703,29 @@ export class PosService {
       if (cashKept > 0) {
         shift.cashSalesTotal = sumAmounts([Number(shift.cashSalesTotal), cashKept]);
       }
-      if (shift.status === PosShiftStatus.CLOSED) this.reconcileClosedShift(shift, saved);
+      if (shift.status === PosShiftStatus.CLOSED) await this.reconcileClosedShift(manager, shift, saved, cashier.id);
       await manager.save(PosShift, shift);
 
       this.logger.log(`POS sale ${saved.id} on terminal ${dto.terminalId} (${total})`);
+      // A discount is money the company gives away at the counter: who granted it, and whether a
+      // supervisor did, is on record (INV-04). One an offline till granted past the limit is
+      // reported for the supervisor to review, since it could not be refused.
+      if (discountTotal > 0) {
+        const event = {
+          event: discountsPastLimit.length ? 'pos_sale_discount_past_limit' : 'pos_sale_discounted',
+          organizationId,
+          saleId: saved.id,
+          shiftId: shift.id,
+          terminalId: dto.terminalId,
+          cashierId: cashier.id,
+          bySupervisor: supervisor,
+          discountTotal,
+          limitBps: cashierDiscountLimitBps,
+          ...(discountsPastLimit.length ? { lines: discountsPastLimit } : {}),
+        };
+        if (discountsPastLimit.length) this.logger.warn(event, 'POS sale rung offline with a discount past the cashier limit');
+        else this.logger.log(event, 'POS sale discounted');
+      }
       return saved;
     });
     if (owed && sealedByTill) {
@@ -606,38 +765,125 @@ export class PosService {
   }
 
   /**
-   * The receipt the market's authority requires a till to hand a consumer (`MarketNumbering.
-   * tillReceiptType`), drawn from the company's range for it; null in a market without one, when no
-   * range is in force, or when the company has no tax identifier for the receipt to name (QA R3-A11).
+   * The receipt the till hands for this sale, drawn from the company's range for the market's type
+   * (`MarketNumbering.tillReceiptType`, its electronic counterpart first); null where the market
+   * hands out none, or where it requires none and none can be drawn.
+   *
+   * Refused, inside the sale's transaction so nothing of it is kept:
+   * - a buyer's identifier where the market's till issues no taxpayer document, or where the company
+   *   cannot issue one — the buyer asked for a document that credits them the tax, and is never
+   *   handed a plain ticket instead;
+   * - where the market requires the receipt (DO: every sale, `tillReceiptRequired`), a sale that
+   *   cannot carry one: no issuer identifier, an answer every document must declare and the company
+   *   has not given (F-06), or no range in force (audit 2026-11-07, INV-02). A sale used to complete
+   *   without a comprobante and without a word to the cashier.
+   *
+   * The declared answers are checked before a number is drawn, in the till's own words; the sale
+   * then freezes them on itself (`issuedDocumentFiscalAttributes`) by the same rule.
    */
   private async drawTillReceipt(
     manager: EntityManager,
     organizationId: string,
     branchId: string | null,
     buyerTaxId: string | null,
+    terminalId: string,
   ): Promise<FiscalNumberAssignment | null> {
     const organization = await organizationFiscalIdentity(manager, organizationId);
-    const adapter = this.numbering.forCountry(organization?.country ?? null);
-    if (!adapter.assignTillReceiptNumber || !organization?.taxId?.trim()) return null;
+    const country = organization?.country ?? null;
+    const adapter = this.numbering.forCountry(country);
+    if (!adapter.assignTillReceiptNumber) {
+      if (buyerTaxId) throw new BadRequestError('pos.buyer_tax_id_not_supported', { authority: fiscalAuthorityOf(country) });
+      return null;
+    }
+    const policy = tillReceiptPolicyOf(country);
+    if (!organization?.taxId?.trim()) {
+      if (!policy.required && !buyerTaxId) return null;
+      this.refusedWithoutReceipt(organizationId, terminalId, 'issuer_tax_id');
+      throw new BadRequestError('pos.issuer_tax_id_required');
+    }
+    const unanswered = unansweredDocumentFiscalFields(organization);
+    if (unanswered.length > 0) {
+      if (!policy.required && !buyerTaxId) return null;
+      this.refusedWithoutReceipt(organizationId, terminalId, 'fiscal_attributes');
+      throw new BadRequestError('pos.fiscal_attributes_missing', { fields: unanswered.join(', ') });
+    }
     // Under a declared contingency the till cannot issue the electronic receipt: that is what was
     // declared. It hands the pre-printed one instead.
     const paper = await this.contingencies.paperIssuing(organizationId, branchId, undefined, manager);
-    return adapter.assignTillReceiptNumber({
+    const drawn = await adapter.assignTillReceiptNumber({
       organizationId,
       today: await organizationToday(manager, organizationId),
       manager,
       preferTraditional: paper.declarationRequired && paper.covered,
       buyerTaxId,
     });
+    if (drawn) return drawn;
+    // The market refuses a buyer's identifier it has no range for; a null with one is that answer.
+    if (buyerTaxId) throw new BadRequestError('pos.taxpayer_receipt_unavailable', { types: policy.taxpayerTypes.join(', ') });
+    if (!policy.required) return null;
+    this.refusedWithoutReceipt(organizationId, terminalId, 'no_range');
+    throw new BadRequestError('pos.consumer_receipt_unavailable', { types: policy.types.join(', ') });
   }
 
-  /** The till's catalogue, priced and taxed as the server will charge it. */
-  async catalogue(organizationId: string): Promise<PosCatalogueItem[]> {
+  /**
+   * Whether this company's till can hand out the receipt its market requires: the conditions
+   * `drawTillReceipt` refuses a sale for, in the same order, read for the till before its first sale.
+   */
+  private async fiscalReceiptReadiness(
+    manager: EntityManager,
+    organizationId: string,
+    identity: Pick<OrganizationFiscalIdentity, 'country' | 'taxId' | 'fiscalProfile'> | null,
+  ): Promise<PosFiscalReceipt> {
+    const country = identity?.country ?? null;
+    const policy = tillReceiptPolicyOf(country);
+    const answer = (blocker: PosReceiptBlocker | null, missingFields: readonly string[] = []): PosFiscalReceipt => ({
+      required: policy.required,
+      types: policy.types,
+      blocker,
+      missingFields,
+    });
+    if (!policy.required) return answer(null);
+    if (!identity?.taxId?.trim()) return answer('issuer_tax_id');
+    const unanswered = unansweredDocumentFiscalFields(identity);
+    if (unanswered.length > 0) return answer('fiscal_attributes', unanswered);
+    const live = await this.numbering.forCountry(country).liveTypes({
+      organizationId,
+      codes: policy.types,
+      today: await organizationToday(manager, organizationId),
+      manager,
+    });
+    return answer(live.size > 0 ? null : 'no_range');
+  }
+
+  /** A till that cannot sell is an operational fact as much as the cashier's error. */
+  private refusedWithoutReceipt(organizationId: string, terminalId: string, blocker: PosReceiptBlocker): void {
+    this.logger.warn(
+      { event: 'pos_sale_refused_without_receipt', organizationId, terminalId, blocker },
+      'POS sale refused: the market requires a fiscal receipt and none can be drawn',
+    );
+  }
+
+  /**
+   * The till's catalogue, priced and taxed as the server will charge it, with the stock this till
+   * can sell (audit 2026-11-07, INV-07): what the warehouse its sales leave from holds, less what
+   * is set aside there for customers' orders — not the company's total, which let a till in Santo
+   * Domingo offer five units of which two and a half were in Santiago.
+   *
+   * The warehouse is the one a sale of this terminal moves stock in: its open shift's branch's;
+   * without an open shift, the branch a shift opened now by this person would get.
+   */
+  async catalogue(
+    organizationId: string,
+    where: { terminalId?: string | null; userId?: string | null } = {},
+  ): Promise<PosCatalogueItem[]> {
     const manager = this.dataSource.manager;
-    const [items, currencyCode, date] = await Promise.all([
+    const shift = where.terminalId ? await this.getActiveShift(organizationId, where.terminalId) : null;
+    const branchId = shift ? shift.branchId : await resolveDocumentBranch(manager, organizationId, where.userId ?? null, undefined);
+    const [items, currencyCode, date, stock] = await Promise.all([
       listSellableCatalogue(manager, organizationId, this.pictures),
       organizationBaseCurrency(manager, organizationId),
       organizationToday(manager, organizationId),
+      this.inventory.availableAt(organizationId, { branchId }),
     ]);
     const list = await this.prices.applicableList(organizationId, { currencyCode, date }, manager);
     const breaks = list ? await this.prices.breaks(list.id, items.map((item) => item.id), manager) : new Map();
@@ -645,6 +891,9 @@ export class PosService {
       const own = breaks.get(item.id) ?? [];
       return {
         ...item,
+        // What this till can sell: its warehouse's, less what customers' orders hold (INV-07).
+        // A service holds no stock anywhere, so it is absent from the warehouse and reads 0.
+        stock: stock.available.get(item.id) ?? 0,
         // What one unit costs, as the grid shows it; the ticket recomputes per quantity.
         price: roundAmount(pickBreak(own, 1)?.price ?? item.price),
         cataloguePrice: item.price,
@@ -654,7 +903,10 @@ export class PosService {
     });
   }
 
-  /** Currency, standard rate and the company's fiscal identity, for the till and its tickets. */
+  /**
+   * Currency, standard rate and the company's fiscal identity, for the till and its tickets; and
+   * whether a sale can carry the receipt the market requires.
+   */
   async context(organizationId: string): Promise<PosContext> {
     const manager = this.dataSource.manager;
     const [identity, currency, standardTaxRate, printed] = await Promise.all([
@@ -678,11 +930,21 @@ export class PosService {
       standardTaxRate,
       taxRequiresConfiguration: marketFor(country).taxes.scheme.configurationRequired,
       creditNoteTaxRefundWindowDays: marketFor(country).taxes.creditNoteTaxRefundWindowDays?.days ?? null,
-      buyerTaxIdAccepted: Boolean(
-        marketFor(country).documents.numbering.taxpayerTillReceiptType ||
-          marketFor(country).documents.numbering.electronicTaxpayerTillReceiptType,
-      ),
+      buyerTaxIdAccepted: tillReceiptPolicyOf(country).taxpayerTypes.length > 0,
+      fiscalReceipt: await this.fiscalReceiptReadiness(manager, organizationId, identity),
+      ...(await PosService.tillRules(manager, organizationId)),
+      scaleLabelFormats: await scaleLabelFormatsOf(manager, organizationId),
     };
+  }
+
+  /** How the company's scales lay out their labels (V6). */
+  scaleLabelFormats(organizationId: string): Promise<ScaleLabelFormat[]> {
+    return scaleLabelFormatsOf(this.dataSource.manager, organizationId);
+  }
+
+  /** Replaces the company's scale label layouts (V6). */
+  replaceScaleLabelFormats(organizationId: string, formats: ScaleLabelFormatDto[], actorId: string | null): Promise<ScaleLabelFormat[]> {
+    return replaceScaleLabelFormats(this.dataSource.manager, organizationId, formats, actorId);
   }
 
   /** One sale, for a reprint. */
@@ -698,15 +960,58 @@ export class PosService {
    * Computed from the sales themselves rather than from the shift's running totals, so the report
    * breaks the takings down (by tender, by product) and is its own cross-check of those totals.
    */
-  async shiftReport(organizationId: string, shiftId: string): Promise<PosShiftReport> {
+  async shiftReport(organizationId: string, shiftId: string, actor?: AuthenticatedUser): Promise<PosShiftReport> {
     const shift = await this.shifts.findOne({ where: { id: shiftId, organizationId } });
     if (!shift) throw new NotFoundError('pos.shift_not_found');
-    const sales = await this.sales.find({ where: { organizationId, shiftId } });
-    return PosService.buildReport(shift, sales);
+    // A cashier reads the report of their own shift; another's is a supervisor's (V5).
+    if (actor) PosService.assertMaySeeShift(shift, actor);
+    const [sales, cashCounts, drawerOpenings] = await Promise.all([
+      this.sales.find({ where: { organizationId, shiftId } }),
+      cashCountsOf(this.dataSource.manager, organizationId, shiftId),
+      this.dataSource.manager.find(PosDrawerOpening, {
+        where: { organizationId, shiftId },
+        order: { openedAt: 'ASC' },
+        select: ['openedAt', 'openedBy', 'reason'],
+      }),
+    ]);
+    return {
+      ...PosService.buildReport(shift, sales),
+      cashCounts,
+      drawerOpenings: drawerOpenings.map(({ openedAt, openedBy, reason }) => ({ openedAt, openedBy, reason })),
+    };
+  }
+
+  /**
+   * A supervisor opens the drawer of an open shift with no sale (V6): change for the next
+   * cashier, a note taken out to the bank. The controller requires `pos:manage_shifts`; the
+   * opening, its reason and who made it are kept and printed on the shift's report. The till
+   * pulses the drawer only once this has been recorded.
+   */
+  async recordDrawerOpening(
+    organizationId: string,
+    shiftId: string,
+    reason: string,
+    actor: AuthenticatedUser,
+  ): Promise<{ id: string; openedAt: Date }> {
+    const shift = await this.shifts.findOne({ where: { id: shiftId, organizationId } });
+    if (!shift) throw new NotFoundError('pos.shift_not_found');
+    if (shift.status !== PosShiftStatus.OPEN) throw new BadRequestError('pos.shift_already_closed');
+    const trimmed = reason.trim();
+    if (trimmed.length < 3) throw new BadRequestError('pos.drawer.reason_required');
+    const saved = await this.dataSource.manager.save(
+      this.dataSource.manager.create(PosDrawerOpening, {
+        organizationId,
+        shiftId,
+        terminalId: shift.terminalId,
+        openedBy: actor.id,
+        reason: trimmed,
+      }),
+    );
+    return { id: saved.id, openedAt: saved.openedAt };
   }
 
   /** The report's arithmetic, apart from the database so it can be checked on its own. */
-  static buildReport(shift: PosShift, sales: PosSale[]): PosShiftReport {
+  static buildReport(shift: PosShift, sales: PosSale[]): Omit<PosShiftReport, 'cashCounts' | 'drawerOpenings'> {
     const standing = sales.filter((sale) => sale.status === PosSaleStatus.PAID);
     const voided = sales.filter((sale) => sale.status === PosSaleStatus.CANCELLED);
     const byMethod: Record<TenderMethod, number> = { cash: 0, card: 0, transfer: 0, other: 0 };
@@ -732,6 +1037,7 @@ export class PosService {
     }
 
     const total = sumAmounts(standing.map((sale) => Number(sale.total)));
+    const discounted = standing.filter((sale) => Number(sale.discountTotal ?? 0) > 0);
     return {
       shift,
       salesCount: standing.length,
@@ -743,6 +1049,8 @@ export class PosService {
       averageTicket: standing.length ? roundAmount(total / standing.length) : 0,
       voidedCount: voided.length,
       voidedTotal: sumAmounts(voided.map((sale) => Number(sale.total))),
+      discountsCount: discounted.length,
+      discountsTotal: sumAmounts(discounted.map((sale) => Number(sale.discountTotal))),
       refundsCount: shift.refundsCount ?? 0,
       refundsTotal: Number(shift.refundsTotal ?? 0),
       cashRefunds: Number(shift.cashRefundsTotal ?? 0),
@@ -828,6 +1136,8 @@ export class PosService {
           reference: `POS void ${sale.terminalId}`,
           sourceType: 'pos_sale_void',
           sourceId: sale.id,
+          // The very lots the sale took come back (V4).
+          reverseOf: { sourceType: 'pos_sale', sourceId: sale.id },
         });
       }
 
@@ -896,11 +1206,19 @@ export class PosService {
   async listSales(
     organizationId: string,
     shiftId?: string,
-    options: { branchId?: string; actorUserId?: string; fiscalNumber?: string } = {},
+    options: { branchId?: string; actorUserId?: string; fiscalNumber?: string; actor?: AuthenticatedUser } = {},
   ): Promise<Array<PosSale & { fiscalStatus: FiscalSubmissionStatus | null; fiscalCause: UnreceivedCause | null }>> {
     const query = this.sales
       .createQueryBuilder('sale')
       .where('sale.organizationId = :organizationId', { organizationId });
+    // A cashier lists the sales they rang and those of their own shifts; the rest are a
+    // supervisor's (V5).
+    if (options.actor && !PosService.supervises(options.actor)) {
+      query.andWhere(
+        `(sale.cashierId = :viewer OR sale.shiftId IN (SELECT s."id" FROM "pos_shifts" s WHERE s."organization_id" = :organizationId AND s."userId" = :viewer))`,
+        { viewer: options.actor.id },
+      );
+    }
     if (options.fiscalNumber !== undefined) {
       // Exact match on the printed comprobante (B02…, E32…): any shift, at most one sale.
       const fiscalNumber = options.fiscalNumber.trim().toUpperCase();
@@ -1026,12 +1344,16 @@ export class PosService {
   /**
    * A sale rung offline reached a shift that had been cashed up without it: the money was, or should
    * have been, in the drawer that was counted, so what was expected of it and the difference are
-   * worked out again. The count is what somebody counted, and stays.
+   * worked out again, on the shift and in the books. The count is what somebody counted, and stays.
    */
-  private reconcileClosedShift(shift: PosShift, sale: PosSale): void {
+  private async reconcileClosedShift(manager: EntityManager, shift: PosShift, sale: PosSale, actorUserId: string): Promise<void> {
     shift.expectedBalance = PosService.expectedDrawer(shift);
     const before = Number(shift.closingVariance ?? 0);
     shift.closingVariance = roundAmount(Number(shift.closingBalance ?? 0) - shift.expectedBalance);
+    if (shift.closingVariance !== before) {
+      const closedOn = fiscalDate(await organizationTimeZoneOf(manager, shift.organizationId), shift.closedAt ?? new Date());
+      await this.postingService.restateCashVariance(manager, shift, shift.closingVariance, { saleId: sale.id, closedOn }, actorUserId);
+    }
     this.logger.warn(
       {
         event: 'pos_offline_sale_after_close',
@@ -1049,10 +1371,55 @@ export class PosService {
   /**
    * A shift is its cashier's. Somebody else may ring on it or close it only as a supervisor.
    */
+  /** What the till enforces itself, as the company set it: the discount limit and the drawer count (V5). */
+  private static async tillRules(manager: EntityManager, organizationId: string) {
+    const { cashierDiscountLimitBps, requireCashCountByDenomination } = await organizationTillPolicy(manager, organizationId);
+    return { cashierDiscountLimitBps, requireCashCountByDenomination };
+  }
+
   private static assertMayActOnShift(shift: PosShift, actor: AuthenticatedUser): void {
     if (shift.userId === actor.id) return;
     if (hasPermission(actor.permissions ?? [], [PERMISSIONS.POS_MANAGE_SHIFTS])) return;
     throw new ForbiddenError('pos.shift_belongs_to_another_cashier');
+  }
+
+  /** Whether the actor sees all of a shift: its cashier, or a supervisor (V5). */
+  static maySeeShift(shift: Pick<PosShift, 'userId'>, actor: AuthenticatedUser): boolean {
+    return shift.userId === actor.id || PosService.supervises(actor);
+  }
+
+  private static supervises(actor: AuthenticatedUser): boolean {
+    return hasPermission(actor.permissions ?? [], [PERMISSIONS.POS_MANAGE_SHIFTS]);
+  }
+
+  /** A cashier reads their own shift; another cashier's takings and count are a supervisor's (V5). */
+  private static assertMaySeeShift(shift: PosShift, actor: AuthenticatedUser): void {
+    if (!PosService.maySeeShift(shift, actor)) throw new ForbiddenError('pos.shift_belongs_to_another_cashier');
+  }
+
+  /**
+   * A sale, or a return of one, is seen by the cashier of the shift it was rung on, by whoever rang
+   * it, and by a supervisor (V5). A sale on no shift (an offline hand-over before one was known) is
+   * its cashier's.
+   */
+  async assertMaySeeSale(
+    organizationId: string,
+    target: { saleId: string } | { returnId: string },
+    actor: AuthenticatedUser,
+  ): Promise<void> {
+    if (PosService.supervises(actor)) return;
+    const [row]: Array<{ cashier: string | null; owner: string | null }> = await this.dataSource.query(
+      `SELECT sale."cashierId" AS "cashier", shift."userId" AS "owner"
+         FROM "pos_sales" sale
+         LEFT JOIN "pos_shifts" shift ON shift."id" = sale."shiftId" AND shift."organization_id" = sale."organization_id"
+        WHERE sale."organization_id" = $1
+          AND sale."id" = ${'saleId' in target ? '$2' : `(SELECT r."pos_sale_id" FROM "pos_sale_returns" r WHERE r."id" = $2 AND r."organization_id" = $1)`}`,
+      [organizationId, 'saleId' in target ? target.saleId : target.returnId],
+    );
+    // Not found stays the route's own answer.
+    if (!row) return;
+    if (row.cashier === actor.id || row.owner === actor.id) return;
+    throw new ForbiddenError('pos.sale_belongs_to_another_cashier');
   }
 
   /**

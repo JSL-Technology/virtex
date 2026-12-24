@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { LucideAngularModule, Trash2 } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
-import { cartTotals } from '../../../domain/cart';
+import { cartTotals, normalizeDiscount } from '../../../domain/cart';
 import { ParkedTicket, TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
 
@@ -109,8 +109,9 @@ export class ParkedDialogComponent {
   readonly closed = output<void>();
   protected readonly TrashIcon = Trash2;
 
+  /** What the ticket comes to, its discounts included: what the customer was told. */
   protected total(ticket: ParkedTicket): number {
-    return cartTotals(ticket.lines).total;
+    return cartTotals(ticket.lines, 0, normalizeDiscount(ticket.ticketDiscount)).total;
   }
 
   protected units(ticket: ParkedTicket): number {

@@ -59,6 +59,13 @@
                 <small class="field-hint field-hint--warning">{{ 'ai.photo.barcode_check_failed' | translate: { code: suggestion()?.barcode?.value } }}</small>
               }
             </div>
+            @if (productForm.get('kind')?.value !== 'SERVICE') {
+              <div class="form-field">
+                <label for="scalePlu">{{ 'inventory.product_form.scale_plu' | translate }}</label>
+                <input id="scalePlu" formControlName="scalePlu" maxlength="6" inputmode="numeric" autocomplete="off" data-testid="product-scale-plu" />
+                <small class="field-hint">{{ 'inventory.product_form.scale_plu_hint' | translate }}</small>
+              </div>
+            }
           </div>
         </section>
 
@@ -257,6 +264,113 @@
               </select>
             </div>
           </div>
+          @if (productForm.get('kind')?.value !== 'SERVICE') {
+            <!-- Comprar por caja y vender por unidad, o consumir en gramos lo que se compra en kilos (INV-14). -->
+            <fieldset class="unit-conversions">
+              <legend>{{ 'inventory.product_form.units_and_packagings' | translate }}</legend>
+              <p class="field-hint">{{ 'inventory.product_form.units_and_packagings_help' | translate: { unit: stockUnit() } }}</p>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="purchaseUnitOfMeasure">{{ 'inventory.product_form.purchase_unit' | translate }}</label>
+                  <select id="purchaseUnitOfMeasure" formControlName="purchaseUnitOfMeasure">
+                    <option [ngValue]="null">{{ 'inventory.product_form.same_as_stock_unit' | translate: { unit: stockUnit() } }}</option>
+                    @for (unit of otherUnits(); track unit.symbol) {
+                      <option [ngValue]="unit.symbol">{{ unit.symbol }} · {{ unit.name ?? (unit.nameKey ?? '' | translate) }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="salesUnitOfMeasure">{{ 'inventory.product_form.sales_unit' | translate }}</label>
+                  <select id="salesUnitOfMeasure" formControlName="salesUnitOfMeasure">
+                    <option [ngValue]="null">{{ 'inventory.product_form.same_as_stock_unit' | translate: { unit: stockUnit() } }}</option>
+                    @for (unit of otherUnits(); track unit.symbol) {
+                      <option [ngValue]="unit.symbol">{{ unit.symbol }} · {{ unit.name ?? (unit.nameKey ?? '' | translate) }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+              <table class="packagings">
+                <caption class="sr-only">{{ 'inventory.product_form.packagings' | translate }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'inventory.product_form.packaging_unit' | translate }}</th>
+                    <th scope="col">{{ 'inventory.product_form.packaging_holds' | translate: { unit: stockUnit() } }}</th>
+                    <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of packagings(); track $index; let i = $index) {
+                    <tr>
+                      <td>
+                        <select [id]="'packaging-unit-' + i" [attr.aria-label]="'inventory.product_form.packaging_unit' | translate"
+                          [value]="row.unitOfMeasure" (change)="setPackaging(i, { unitOfMeasure: $any($event.target).value })">
+                          <option value="">{{ 'inventory.product_form.packaging_choose' | translate }}</option>
+                          @for (unit of otherUnits(); track unit.symbol) {
+                            <option [value]="unit.symbol" [selected]="row.unitOfMeasure === unit.symbol">{{ unit.symbol }} · {{ unit.name ?? (unit.nameKey ?? '' | translate) }}</option>
+                          }
+                        </select>
+                      </td>
+                      <td>
+                        <span class="packaging-equation">
+                          <span>1 {{ row.unitOfMeasure || '…' }} =</span>
+                          <input [id]="'packaging-factor-' + i" type="number" min="0" step="any" inputmode="decimal"
+                            [attr.aria-label]="'inventory.product_form.packaging_holds' | translate: { unit: stockUnit() }"
+                            [attr.aria-invalid]="row.unitOfMeasure && !(row.factor && row.factor > 0)"
+                            [value]="row.factor ?? ''" (input)="setPackaging(i, { factor: factorInput($any($event.target).value) })" />
+                          <span>{{ stockUnit() }}</span>
+                        </span>
+                      </td>
+                      <td>
+                        <button type="button" class="icon-button delete" (click)="removePackaging(i)"
+                          [attr.aria-label]="'inventory.product_form.packaging_remove' | translate"><lucide-icon [img]="RemoveIcon" size="16" aria-hidden="true"></lucide-icon></button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              @if (packagingProblem(); as problem) {
+                <p class="field-error" role="alert">{{ problem | translate }}</p>
+              }
+              <button type="button" class="secondary-button" (click)="addPackaging()">{{ 'inventory.product_form.packaging_add' | translate }}</button>
+            </fieldset>
+            <!-- Lotes, números de serie y vencimiento (V4): fijos mientras haya existencias. -->
+            <fieldset class="unit-conversions">
+              <legend>{{ 'inventory.product_form.tracking_section' | translate }}</legend>
+              <p class="field-hint">{{ 'inventory.product_form.tracking_help' | translate }}</p>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="trackingMethod">{{ 'inventory.product_form.tracking_method' | translate }}</label>
+                  <select id="trackingMethod" formControlName="trackingMethod">
+                    @for (method of trackingMethods; track method) {
+                      <option [value]="method">{{ trackingKey(method) | translate }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="form-field form-field--check">
+                  <label>
+                    <input type="checkbox" formControlName="tracksExpiry" />
+                    {{ 'inventory.product_form.tracks_expiry' | translate }}
+                  </label>
+                </div>
+              </div>
+              @if (isEditMode() && productForm.get('trackingMethod')?.disabled) {
+                <p class="field-hint">{{ 'inventory.product_form.tracking_fixed_with_stock' | translate }}</p>
+              }
+              @if (isEditMode() && trackingValue() !== 'NONE') {
+                <a routerLink="/inventory/lots" [queryParams]="{ productId: id() }">{{ 'inventory.product_form.see_lots' | translate }}</a>
+              }
+              @if (needsOpeningLots()) {
+                <p class="field-hint">{{ 'inventory.product_form.opening_lots_help' | translate }}</p>
+                <vx-lot-lines
+                  formControlName="openingLots"
+                  direction="in"
+                  [trackingMethod]="trackingValue()"
+                  [tracksExpiry]="expiryValue()"
+                  [quantity]="openingStock()"
+                />
+              }
+            </fieldset>
+          }
           @if (productForm.get('taxTreatment')?.value === 'TAXED') {
             <div class="form-field">
               <label for="taxRate">{{ 'inventory.product_form.tax_rate' | translate }}</label>

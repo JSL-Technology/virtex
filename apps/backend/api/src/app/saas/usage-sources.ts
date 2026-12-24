@@ -33,7 +33,8 @@ export const LIFETIME_USAGE_SOURCES: ReadonlyArray<{ resource: SaasResource; sql
  *
  * Sales documents created (draft or issued: the quota is consumed when one is created), and
  * journal entries written by hand — the accounting-volume signal; the ones the system posts on
- * its own are not the tenant's activity.
+ * its own are not the tenant's activity, and neither is undoing one: a reversal is of the type of the
+ * entry it reverses, and counting it would charge for correcting a mistake.
  */
 export const PERIOD_USAGE_SOURCES: ReadonlyArray<{ resource: SaasResource; sql: string }> = [
   {
@@ -43,7 +44,8 @@ export const PERIOD_USAGE_SOURCES: ReadonlyArray<{ resource: SaasResource; sql: 
   {
     resource: SaasResource.JOURNAL_ENTRIES,
     sql: `SELECT COUNT(*)::int AS n FROM journal_entries
-           WHERE organization_id = $1 AND "entryType" = 'MANUAL' AND created_at >= $2 AND created_at < $3`,
+           WHERE organization_id = $1 AND "entryType" = 'MANUAL' AND reverses_entry_id IS NULL
+             AND created_at >= $2 AND created_at < $3`,
   },
   {
     // Credits consumed by calls to a language model. A refused or failed call is recorded with the

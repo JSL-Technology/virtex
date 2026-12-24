@@ -1,3 +1,4 @@
+import { documentRoute } from '@virtex/shared/types';
 import { BUSINESS_EVENTS } from '../../contracts/business-events/business-events.contract';
 import { WorkflowSubject, WorkflowVariable } from '../contracts/workflow-graph';
 
@@ -238,12 +239,37 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
   {
     key: BUSINESS_EVENTS.JOURNAL_ENTRY_POSTED,
     group: 'accounting',
-    fields: [field('entryId', 'string')],
+    fields: [
+      field('entryId', 'string'),
+      field('entryNumber', 'string'),
+      field('entryDate', 'date'),
+      field('journalCode', 'string'),
+      field('description', 'string'),
+      field('amount', 'number'),
+      field('currencyCode', 'string'),
+      field('entryType', 'string'),
+      field('documentType', 'string'),
+      field('documentId', 'string'),
+    ],
     map: (payload) => {
       const id = str(payload['entryId']);
+      const number = str(payload['entryNumber']);
       return {
-        context: { entryId: id },
-        subject: id ? { type: 'journal_entry', id, label: id.slice(0, 8), route: `/journal-entries/${id}/edit` } : null,
+        context: {
+          entryId: id,
+          entryNumber: number,
+          entryDate: str(payload['date']),
+          journalCode: str(payload['journalCode']),
+          description: str(payload['description']),
+          amount: num(payload['amount']),
+          currencyCode: str(payload['currencyCode']),
+          entryType: str(payload['entryType']),
+          documentType: str(payload['sourceType']),
+          documentId: str(payload['sourceId']),
+        },
+        subject: id
+          ? { type: 'journal_entry', id, label: number ?? id.slice(0, 8), route: documentRoute('JOURNAL_ENTRY', id) ?? undefined }
+          : null,
         actorUserId: actor(payload),
       };
     },

@@ -1,4 +1,5 @@
 import type { FiscalFieldSpec } from './country.service';
+import type { DocumentLot } from '../../features/inventory/data/stock.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -65,6 +66,10 @@ export interface InvoiceLineItem {
   sortOrder: number;
   quantity: number;
   unitOfMeasure?: string | null;
+  /** Stock units in one unit of the line, frozen when it was written (INV-14). */
+  stockFactor?: number;
+  /** The lots the line named (V4), in its own unit. */
+  lots?: DocumentLot[] | null;
   price: number;
   discountRate: number;
   discountAmount: number;
@@ -156,6 +161,11 @@ export interface CreateInvoiceLine {
   taxRate?: number;
   unitOfMeasure?: string;
   isService?: boolean;
+  /**
+   * For a product tracked by lot or serial (V4), the lots it takes, in the line's unit. Omitted
+   * for a lot product, the server takes the ones that expire first; a serial is always named.
+   */
+  lots?: DocumentLot[];
 }
 
 /** One line of a priced document, as the server computed it. */

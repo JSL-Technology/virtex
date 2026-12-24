@@ -45,6 +45,7 @@ export class JournalEntryApprovalHandler implements ApprovalHandler, OnModuleIni
 
     const entry = await manager.findOne(JournalEntry, {
       where: { id: documentId, organizationId },
+      relations: ['lines', 'lines.valuations'],
     });
     if (!entry) {
       throw new NotFoundError('journal_entries.entry_not_found');
@@ -68,13 +69,13 @@ export class JournalEntryApprovalHandler implements ApprovalHandler, OnModuleIni
    * approval request. Deleting it would erase the fact that somebody proposed it.
    */
   async onRejected(context: ApprovalOutcomeContext): Promise<void> {
-    const { manager, documentId, organizationId, reason } = context;
+    const { manager, documentId, organizationId } = context;
     await manager.update(
       JournalEntry,
       { id: documentId, organizationId, status: JournalEntryStatus.PENDING_APPROVAL },
       {
         status: JournalEntryStatus.REJECTED,
-        modificationReason: reason ?? null,
+        // The reason stays on the request. `modificationReason` is why a correction was proposed.
       },
     );
   }

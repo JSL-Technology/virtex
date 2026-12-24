@@ -70,4 +70,48 @@ describe('sale return preview (audit 2026-12-10, #18)', () => {
     expect(isLateReturn(sale(), null, new Date(2030, 0, 1))).toBe(false);
     expect(calendarDaysBetween(new Date(2026, 0, 31, 23), new Date(2026, 1, 1, 1))).toBe(1);
   });
+  describe('a discounted line (audit 2026-11-07, INV-04): the server’s rule', () => {
+    // 3 × 100.00 with 10.00 off: 290.00 and 52.20 of ITBIS.
+    const discounted = sale({
+      items: [
+        { productId: 'a', productName: 'Arroz', price: 100, quantity: 3, taxRate: 0.18, discountAmount: 10, lineSubtotal: 290, lineTax: 52.2 },
+      ],
+      subtotal: 290,
+      discountTotal: 10,
+      tax: 52.2,
+      total: 342.2,
+    });
+    const returned = (quantity: number, lineSubtotal: number, lineTax: number, discountAmount: number) =>
+      earlier([{ lineIndex: 0, productId: 'a', productName: 'Arroz', price: 100, quantity, taxRate: 0.18, discountAmount, lineSubtotal, lineTax }]);
+
+    it('one unit gives back its price less its share of the discount', () => {
+      const lines = returnableLines(discounted, []);
+      expect(lines[0]).toMatchObject({ discount: 10, refundedDiscount: 0 });
+      expect(previewRefund(lines, new Map([[0, 1]]), false)).toEqual({ subtotal: 96.67, tax: 17.4, total: 114.07 });
+    });
+
+    it('unit by unit, the shares add up to the discount and the refunds to the sale, to the cent', () => {
+      const second = returnableLines(discounted, [returned(1, 96.67, 17.4, 3.33)]);
+      expect(second[0].refundedDiscount).toBe(3.33);
+      expect(previewRefund(second, new Map([[0, 1]]), false)).toEqual({ subtotal: 96.67, tax: 17.4, total: 114.07 });
+      const last = returnableLines(discounted, [returned(1, 96.67, 17.4, 3.33), returned(1, 96.67, 17.4, 3.33)]);
+      // What is left: 96.66 and 17.40 — 290.00 and 52.20 in all, never more.
+      expect(previewRefund(last, new Map([[0, 1]]), false)).toEqual({ subtotal: 96.66, tax: 17.4, total: 114.06 });
+    });
+
+    it('the whole line at once gives back what the customer paid for it', () => {
+      expect(previewRefund(returnableLines(discounted, []), new Map([[0, 3]]), false)).toEqual({
+        subtotal: 290,
+        tax: 52.2,
+        total: 342.2,
+      });
+    });
+
+    it('a line given away refunds nothing', () => {
+      const free = sale({
+        items: [{ productId: 'a', productName: 'Arroz', price: 100, quantity: 1, taxRate: 0.18, discountAmount: 100, lineSubtotal: 0, lineTax: 0 }],
+      });
+      expect(previewRefund(returnableLines(free, []), new Map([[0, 1]]), false)).toEqual({ subtotal: 0, tax: 0, total: 0 });
+    });
+  });
 });

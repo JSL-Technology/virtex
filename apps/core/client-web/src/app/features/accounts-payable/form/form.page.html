@@ -251,12 +251,18 @@
               formControlName="product"
               [placeholder]="'accounts_payable.form.description' | translate"
               [attr.aria-label]="'accounts_payable.form.description' | translate">
-            <input
-              type="number"
-              formControlName="quantity"
-              step="0.0001"
-              min="0.0001"
-              [attr.aria-label]="'accounts_payable.form.qty' | translate">
+            <div class="quantity-cell">
+              <input
+                type="number"
+                formControlName="quantity"
+                step="0.0001"
+                min="0.0001"
+                [attr.aria-label]="'accounts_payable.form.qty' | translate">
+              <!-- La unidad de la orden: cajas facturadas son cajas recibidas (INV-14). -->
+              @if (line.value.unitOfMeasure) {
+                <span class="unit-tag" [attr.title]="'accounts_payable.form.unit_from_order' | translate">{{ line.value.unitOfMeasure }}</span>
+              }
+            </div>
             <input
               type="number"
               formControlName="unitPrice"

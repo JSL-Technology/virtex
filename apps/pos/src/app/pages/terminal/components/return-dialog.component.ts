@@ -62,6 +62,16 @@ const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
                   <td>
                     {{ line.productName }}
                     <span class="muted">· {{ line.price | vxMoney: till.currency() }}</span>
+                    @if (line.discount > 0) {
+                      <!-- The refund gives back the price less this line's discount, in proportion (INV-04). -->
+                      <span class="muted">
+                        ·
+                        {{
+                          'pos.discount.line_off'
+                            | translate: { amount: (line.discount | vxMoney: till.currency()) }
+                        }}
+                      </span>
+                    }
                   </td>
                   <td class="r num">{{ line.sold }}</td>
                   <td class="r num">{{ line.returned }}</td>
@@ -255,7 +265,8 @@ export class ReturnDialogComponent implements OnInit {
     this.till.returnSale(this.sale(), lines, this.method(), reason, this.attempt.key).subscribe({
       next: (saleReturn) => {
         this.busy.set(false);
-        void this.documents.printReturn(saleReturn, this.sale());
+        // Cash going back to the customer leaves the drawer: it opens with the slip (V6).
+        void this.documents.printReturn(saleReturn, this.sale(), { openDrawer: saleReturn.refundMethod === 'cash' }).catch(() => undefined);
         this.returned.emit(saleReturn);
         this.closed.emit();
       },

@@ -449,6 +449,45 @@ export class WorkflowsService {
   }
 
   /**
+   * Withdraw the open request of a document its author takes back, in the caller's transaction, and
+   * the run it waits on. There may be none: somebody has just decided it.
+   *
+   * The caller locks its document after this and not before: deciding a request locks the request
+   * first and the document second, and the opposite order would have the two wait for each other.
+   */
+  async cancelPending(
+    manager: EntityManager,
+    organizationId: string,
+    documentType: DocumentTypeForApproval,
+    documentId: string,
+    actorUserId: string,
+  ): Promise<void> {
+    const request = await manager.findOne(ApprovalRequest, {
+      where: { organizationId, documentType, documentId, status: ApprovalStatus.PENDING },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!request) return;
+    const instanceId = await this.runOf(manager, request);
+    if (instanceId) await this.engine.cancelWithin(manager, APPROVAL_POLICY_OWNER, instanceId, organizationId, actorUserId);
+    await manager.update(ApprovalRequest, { id: request.id, organizationId }, { status: ApprovalStatus.CANCELLED });
+    await this.auditTrail.recordWithManager(manager, {
+      userId: actorUserId,
+      organizationId,
+      entity: 'approval_requests',
+      entityId: request.id,
+      actionType: ActionType.UPDATE,
+      newValue: { event: 'approval-withdrawn', documentType, documentId },
+    });
+  }
+
+  /** The run of a request this transaction holds, given to it now when the previous version wrote it. */
+  private async runOf(manager: EntityManager, request: ApprovalRequest): Promise<string | null> {
+    if (request.instanceId) return request.instanceId;
+    await this.adopt(request.organizationId, manager);
+    return (await manager.findOneByOrFail(ApprovalRequest, { id: request.id })).instanceId;
+  }
+
+  /**
    * Give a run to the requests of this tenant the previous version wrote.
    *
    * It writes none: it did not know the workflow engine. That happens when it serves beside this
@@ -541,10 +580,7 @@ export class WorkflowsService {
       throw new BadRequestError('workflows.request_has_already_processed');
     }
 
-    if (!request.instanceId) {
-      await this.adopt(actor.organizationId, manager);
-      ({ instanceId: request.instanceId } = await manager.findOneByOrFail(ApprovalRequest, { id: requestId }));
-    }
+    request.instanceId = await this.runOf(manager, request);
     const runs = request.instanceId ? [request.instanceId] : [];
 
     const [task] = await this.engine.openTasksFor(runs, request.organizationId, manager);

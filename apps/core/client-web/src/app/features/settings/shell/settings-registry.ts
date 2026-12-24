@@ -11,6 +11,7 @@ import {
   KeyRound,
   Landmark,
   Lock,
+  Weight,
   LucideIconData,
   Mail,
   MapPin,
@@ -217,6 +218,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     labelKey: 'settings.sections_meta.collections.label', descriptionKey: 'settings.sections_meta.collections.description',
     keywordsKey: 'settings.sections_meta.collections.keywords', viewPermission: 'settings:edit_company',
     load: () => import('../operations/collections/collections-settings.page').then((m) => m.CollectionsSettingsPage),
+  },
+  {
+    // The labels the shop's scales print (doc 15, V6): read at the till, set up with the company.
+    id: 'scale-labels', group: 'operations', scope: 'company', icon: Weight,
+    labelKey: 'settings.sections_meta.scale_labels.label', descriptionKey: 'settings.sections_meta.scale_labels.description',
+    keywordsKey: 'settings.sections_meta.scale_labels.keywords', viewPermission: 'pos:view', editPermission: 'settings:edit_company',
+    load: () => import('../operations/scale-labels/scale-labels.page').then((m) => m.ScaleLabelSettingsPage),
   },
   {
     id: 'approvals', group: 'operations', scope: 'company', icon: Workflow,

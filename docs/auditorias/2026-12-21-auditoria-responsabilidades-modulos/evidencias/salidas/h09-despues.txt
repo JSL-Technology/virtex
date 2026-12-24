@@ -1,0 +1,5 @@
+Test Suites: 5 passed, 5 total
+Tests:       67 passed, 67 total
+Snapshots:   0 total
+Time:        7.287 s
+Ran all test suites matching src/app/shared/forms/form-rows.spec.ts|src/app/features/accounts-payable/form/form.page.spec.ts|src/app/features/customer-receipts/form/form.page.spec.ts|src/app/features/accounting/journal-entry-form/journal-entry-form.page.spec.ts|src/app/features/invoices/new/new.spec.ts.

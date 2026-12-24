@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { AccountingPostingPort, PostingContext } from '../../journal-entries/accounting-posting.port';
 import { CreateJournalEntryLineDto } from '../../journal-entries/dto/create-journal-entry.dto';
-import { JournalEntryType } from '../../journal-entries/entities/journal-entry.entity';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { sumAmounts } from '../../common/money';
 import { PayrollRun } from '../entities/payroll-run.entity';
@@ -136,14 +135,12 @@ export class PayrollAccountingService {
     credit(accounts.pensionPayable, pensionPayable, words.pension);
     credit(accounts.healthPayable, healthPayable, words.health);
     credit(accounts.otherContributionsPayable, otherContributionsPayable, words.otherContributions);
+    // Deductions for third parties and benefits the employer owes: a payroll liability, not a supplier's
+    // balance. They went to the payables control account with no supplier to owe them to, and that
+    // account could never again agree with what the suppliers' bills add up to (C-08).
+    credit(accounts.otherContributionsPayable, otherPayable, words.otherDeductions);
+    credit(accounts.otherContributionsPayable, employerBenefitsPayable, words.employerBenefits);
     credit(accounts.isrWithholdingPayable, isrPayable, words.isr);
-    if (otherPayable !== 0 || employerBenefitsPayable !== 0) {
-      if (!accounts.accountsPayable) {
-        throw new BadRequestError('payroll.no_account_configured_other_deductions_benefits');
-      }
-      credit(accounts.accountsPayable, otherPayable, words.otherDeductions);
-      credit(accounts.accountsPayable, employerBenefitsPayable, words.employerBenefits);
-    }
 
     if (lines.length < 2) {
       throw new BadRequestError('payroll.run_has_no_amounts_post');
@@ -155,11 +152,10 @@ export class PayrollAccountingService {
         date: run.periodEnd,
         ...described(words.entry),
         journalId: journal.id,
-        entryType: JournalEntryType.SYSTEM_GENERATED,
         lines,
       },
       run.organizationId,
-      { ...context, idempotencyKey: `payroll:${run.id}`, systemReason: 'payroll-run' },
+      { ...context, idempotencyKey: `payroll:${run.id}`, systemReason: 'payroll-run', source: { type: 'PAYROLL_RUN', id: run.id } },
     );
 
     this.logger.log(`Nómina ${run.id} contabilizada en asiento ${entry.id}.`);
@@ -220,11 +216,10 @@ export class PayrollAccountingService {
         date: paymentDate ?? run.payDate,
         ...described(paid.entry),
         journalId: journal.id,
-        entryType: JournalEntryType.SYSTEM_GENERATED,
         lines,
       },
       run.organizationId,
-      { ...context, idempotencyKey: `payroll-payment:${run.id}`, systemReason: 'payroll-payment' },
+      { ...context, idempotencyKey: `payroll-payment:${run.id}`, systemReason: 'payroll-payment', source: { type: 'PAYROLL_RUN', id: run.id } },
     );
     this.logger.log(`Pago de nómina ${run.id} contabilizado en asiento ${entry.id}.`);
     return entry.id;
@@ -258,7 +253,6 @@ export class PayrollAccountingService {
         settings?.defaultPayrollTaxWithholdingPayableAccountId,
         'Impuesto sobre la renta retenido por pagar',
       ),
-      accountsPayable: settings?.defaultAccountsPayableId ?? null,
     };
 
     if (missing.length > 0) {

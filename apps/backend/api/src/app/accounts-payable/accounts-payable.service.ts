@@ -1,3 +1,5 @@
+import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
+import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
 import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
@@ -63,7 +65,8 @@ import type { SelfIssuedDocument, SelfIssuedStanding } from '../contracts/fiscal
 import { documentKey, lockSupplierDocument, ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { supplierInvoiceKey } from './supplier-invoice-key';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
-import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import { openPartyEntries } from '../contracts/accounting/party-ledger.contract';
+import { addEntriesToAging, addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
@@ -129,6 +132,8 @@ export class AccountsPayableService {
      * receipt uses, so stock, average cost and kardex move with the entry or not at all.
      */
     private readonly goodsReceipt: GoodsReceiptPort,
+    /** The unit each line is billed in, and the stock units one of it holds (INV-14). */
+    private readonly units: UnitConversionPort,
     /** The document the company issues itself for a purchase, where the supplier issues none (QA-01). */
     private readonly selfIssued: SelfIssuedBillsService,
     /** Whether the company refused the document a bill is entered from (QA-16). */
@@ -241,10 +246,7 @@ export class AccountsPayableService {
         selfIssuedDocumentType,
         supplierFiscalNumber,
         fiscalAttributes,
-        lines: dto.lines.map((line) => ({
-          ...line,
-          expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : terms.defaultExpenseAccountId ?? undefined),
-        })),
+        lines: statedLines(dto.lines, terms.defaultExpenseAccountId),
         exciseAmount: dto.exciseAmount ?? 0,
         otherTaxes: dto.otherTaxes ?? 0,
         serviceCharge: dto.serviceCharge ?? 0,
@@ -290,6 +292,9 @@ export class AccountsPayableService {
         supplierInvoiceKey: invoiceKey,
         organizationId,
         ...recordedFigures(figures),
+        // Each line's unit, frozen with the stock units one of it holds — once the figures have
+        // checked that every product named is the company's (INV-14).
+        lines: await this.measureLines(manager, organizationId, figures.lines),
         balance: figures.total,
         status: VendorBillStatus.DRAFT,
         currencyCode,
@@ -616,7 +621,8 @@ export class AccountsPayableService {
       const { lines, ...amounts } = recordedFigures(figures);
       if (dto.lines) {
         await manager.delete(VendorBillLine, { vendorBill: { id: bill.id } });
-        bill.lines = lines.map((line) => manager.create(VendorBillLine, line));
+        const measured = await this.measureLines(manager, organizationId, lines);
+        bill.lines = measured.map((line) => manager.create(VendorBillLine, line));
       }
       Object.assign(bill, amounts, { balance: figures.total });
       if (recorded.date !== toIsoDate(bill.date) || recorded.currencyCode !== bill.currencyCode || recorded.total !== figures.total) {
@@ -701,12 +707,7 @@ export class AccountsPayableService {
     const exception = dto.withholdingOverrideReason !== undefined ? dto.withholdingOverrideReason?.trim() || null : bill.withholdingOverrideReason;
     // Kept only while its reason is: taking the reason away goes back to what the regimes say.
     const kept = exception && bill.withholdingOverrideReason ? bill : null;
-    const lines: RecordedLine[] = dto.lines
-      ? dto.lines.map((line) => ({
-          ...line,
-          expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : supplier.defaultExpenseAccountId ?? undefined),
-        }))
-      : bill.lines;
+    const lines: RecordedLine[] = dto.lines ? statedLines(dto.lines, supplier.defaultExpenseAccountId) : bill.lines;
     return this.figures.compute(manager, bill.organizationId, {
       country,
       date: toIsoDate(bill.date),
@@ -947,12 +948,13 @@ export class AccountsPayableService {
         valuations: [{ ledgerId: ledger.id, debit: amount, credit: 0 }],
       });
     };
-    const credit = (accountId: string, amount: number, description: LedgerText | string) => {
+    const credit = (accountId: string, amount: number, description: LedgerText | string, supplierId?: string) => {
       if (toCents(amount) === 0) return;
       lines.push({
         accountId,
         debit: 0,
         credit: amount,
+        supplierId,
         ...described(description),
         valuations: [{ ledgerId: ledger.id, debit: 0, credit: amount }],
       });
@@ -1022,7 +1024,12 @@ export class AccountsPayableService {
         const priceDifference = roundAmount(billedMatched - matched.grniAmount);
         if (toCents(priceDifference) !== 0) {
           const [{ absorbed, units }] = await this.goodsReceipt.absorbReceivedCostDifferences(manager, organizationId, [
-            { productId: line.productId, quantity: matched.grniQuantity, amount: roundAmount(priceDifference * rate) },
+            {
+              productId: line.productId,
+              quantity: matched.grniQuantity,
+              amount: roundAmount(priceDifference * rate),
+              stockFactor: Number(line.stockFactor) || 1,
+            },
           ]);
           const toInventory = roundAmount(absorbed / rate);
           const toCostOfSales = roundAmount(priceDifference - toInventory);
@@ -1108,7 +1115,7 @@ export class AccountsPayableService {
 
     // What the supplier is actually owed: the document total less anything withheld from them.
     const payable = roundAmount(bill.total - totalWithheld);
-    credit(settings.defaultAccountsPayableId, payable, words.payable);
+    credit(settings.defaultAccountsPayableId, payable, words.payable, bill.vendorId);
 
     const entry = await this.journalEntriesService.createWithManager(
       manager,
@@ -1121,7 +1128,7 @@ export class AccountsPayableService {
         exchangeRate: bill.currencyCode === undefined ? undefined : bill.exchangeRate,
       } as CreateJournalEntryDto,
       organizationId,
-      { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-bill-approved' },
+      { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-bill-approved', source: { type: 'VENDOR_BILL', id: bill.id } },
     );
 
     // Goods received, in THIS transaction (AP-05). The ledger debited the inventory account above;
@@ -1135,6 +1142,8 @@ export class AccountsPayableService {
         productId: line.productId,
         quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
         unitCost: roundAmount(Number(line.unitPrice) * rate),
+        stockFactor: Number(line.stockFactor) || 1,
+        lots: line.lots ?? null,
         reference,
       }))
       .filter((line) => line.productId && line.quantity > 0);
@@ -1155,6 +1164,10 @@ export class AccountsPayableService {
             quantity: line.quantity,
             unitCost: line.unitCost,
             description: reference,
+            // In the unit billed; Inventory counts it in stock units (INV-14).
+            stockFactor: line.stockFactor,
+            // The lots the bill brings in, in the unit billed (V4).
+            lots: line.lots,
           })),
         },
         actorUserId,
@@ -1265,6 +1278,51 @@ export class AccountsPayableService {
     return null;
   }
 
+  /**
+   * The unit each bill line is in and the stock units one of it holds, frozen on the line
+   * (INV-14). A line against an order line is in that line's unit — the three-way match compares
+   * billed, ordered and received quantities, and they compare only in one unit — and one stating
+   * another is refused. Any other line: its own unit, else the product's purchase unit, else its
+   * stock unit, refused when it does not convert.
+   */
+  private async measureLines<L extends { productId?: string; purchaseOrderLineId?: string | null; unitOfMeasure?: string | null }>(
+    manager: EntityManager,
+    organizationId: string,
+    lines: L[],
+  ): Promise<Array<L & { unitOfMeasure: string; stockFactor: number }>> {
+    // In place: the lines carry what the steps before resolved (their nature) to the save.
+    const orderLineIds = lines.map((line) => line.purchaseOrderLineId).filter((id): id is string => !!id);
+    const orderLines = orderLineIds.length
+      ? await manager.find(PurchaseOrderLine, {
+          where: { id: In(orderLineIds), organizationId },
+          select: ['id', 'description', 'unitOfMeasure', 'stockFactor'],
+        })
+      : [];
+    const byId = new Map(orderLines.map((line) => [line.id, line]));
+    const resolved = await this.units.resolve(
+      organizationId,
+      lines.map((line) => ({
+        productId: line.purchaseOrderLineId && byId.has(line.purchaseOrderLineId) ? null : (line.productId ?? null),
+        unitOfMeasure: line.unitOfMeasure,
+        purpose: 'purchase' as const,
+      })),
+    );
+    return lines.map((line, index) => {
+      const ordered = line.purchaseOrderLineId ? byId.get(line.purchaseOrderLineId) : undefined;
+      if (ordered) {
+        const stated = line.unitOfMeasure?.trim().toUpperCase();
+        if (stated && stated !== ordered.unitOfMeasure.toUpperCase()) {
+          throw new BadRequestError('accounts_payable.purchase_order_line_unit_mismatch', {
+            description: ordered.description,
+            unit: stated,
+            ordered: ordered.unitOfMeasure,
+          });
+        }
+        return Object.assign(line, { unitOfMeasure: ordered.unitOfMeasure, stockFactor: Number(ordered.stockFactor) || 1 });
+      }
+      return Object.assign(line, { unitOfMeasure: resolved[index].unitOfMeasure, stockFactor: resolved[index].factor });
+    });
+  }
   private async assertPurchaseOrderLinks(
     manager: EntityManager,
     organizationId: string,
@@ -1580,7 +1638,8 @@ export class AccountsPayableService {
 
       const entryLines: CreateJournalEntryLineDto[] = [];
       let cashOutBase = 0;
-      let payableDebitBase = 0;
+      /** What each supplier's payable is relieved by: one line each, so the ledger says whom was paid. */
+      const relievedBySupplier = new Map<string, number>();
       let withheldBase = 0;
       let discountBase = 0;
       let exchangeDifferenceBase = 0;
@@ -1651,7 +1710,7 @@ export class AccountsPayableService {
         );
 
         cashOutBase = roundAmount(cashOutBase + cashBase);
-        payableDebitBase = roundAmount(payableDebitBase + relievedAtBookedRate);
+        relievedBySupplier.set(bill.vendorId, roundAmount((relievedBySupplier.get(bill.vendorId) ?? 0) + relievedAtBookedRate));
         withheldBase = roundAmount(withheldBase + withheldAtPaymentRate);
         discountBase = roundAmount(discountBase + discountAtPaymentRate);
         exchangeDifferenceBase = roundAmount(exchangeDifferenceBase + difference);
@@ -1684,12 +1743,13 @@ export class AccountsPayableService {
         );
       }
 
-      const push = (accountId: string, debitAmount: number, creditAmount: number, description: LedgerText | string) => {
+      const push = (accountId: string, debitAmount: number, creditAmount: number, description: LedgerText | string, supplierId?: string) => {
         if (toCents(debitAmount) === 0 && toCents(creditAmount) === 0) return;
         entryLines.push({
           accountId,
           debit: debitAmount,
           credit: creditAmount,
+          supplierId,
           ...described(description),
           valuations: [
             { ledgerId: ledger.id, debit: debitAmount, credit: creditAmount },
@@ -1709,7 +1769,9 @@ export class AccountsPayableService {
         },
       });
 
-      push(settings.defaultAccountsPayableId, payableDebitBase, 0, paid.payable);
+      for (const [supplierId, amount] of relievedBySupplier) {
+        push(settings.defaultAccountsPayableId, amount, 0, paid.payable, supplierId);
+      }
       push(bankAccount.glAccountId, 0, cashOutBase, paid.bankOut);
 
       if (toCents(withheldBase) !== 0) {
@@ -1765,7 +1827,7 @@ export class AccountsPayableService {
           lines: entryLines,
         } as CreateJournalEntryDto,
         organizationId,
-        { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-payment' },
+        { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-payment', source: { type: 'VENDOR_PAYMENT', id: batch.id } },
       );
 
       batch.status = PaymentBatchStatus.PAID;
@@ -1880,6 +1942,10 @@ export class AccountsPayableService {
       relations: ['vendor'],
     });
 
+    // An entry of the ledger belongs to no branch: it is in the whole company's ageing, and only there.
+    const wholeCompany = Object.keys(branchFilter).length === 0;
+    const entries = wholeCompany ? await openPartyEntries(this.dataSource.manager, organizationId, 'supplier', asOfDate) : [];
+
     // The rate AS OF the reporting date, not the one each document was booked at.
     //
     // The control account in the general ledger is restated to the closing rate by the period-end
@@ -1888,7 +1954,7 @@ export class AccountsPayableService {
     // tying it to its control account, silently stopped working.
     const currencies = [
       ...new Set(
-        bills
+        [...bills, ...entries]
           .map((bill) => (bill.currencyCode ?? baseCurrency).toUpperCase())
           .filter((code) => code !== baseCurrency),
       ),
@@ -1927,6 +1993,11 @@ export class AccountsPayableService {
       byVendor.set(bill.vendorId, row);
     }
 
+    addEntriesToAging(byVendor, entries, asOfDate, (amount, currency) => {
+      const rate = currency === baseCurrency ? 1 : closingRates.get(currency);
+      return rate === undefined ? null : convert(amount, rate);
+    });
+
     const { rows, totals } = agingRowsAndTotals(byVendor.values());
 
     // The general ledger's own figure for the same thing, so the two can be compared on the page.
@@ -1942,7 +2013,7 @@ export class AccountsPayableService {
       controlAccountBalance,
       // Signed: positive means the subledger claims more is owed than the ledger records.
       controlAccountDifference: roundAmount(totals.total - controlAccountBalance),
-      coversWholeCompany: Object.keys(branchFilter).length === 0,
+      coversWholeCompany: wholeCompany,
       unconvertedDocuments,
       rows,
       totals,
@@ -2069,6 +2140,7 @@ export class AccountsPayableService {
               productId: line.productId,
               quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
               unitCost: roundAmount(Number(line.unitPrice) * rate),
+              stockFactor: Number(line.stockFactor) || 1,
             }))
             .filter((line) => line.productId && line.quantity > 0)
         : [];
@@ -2088,10 +2160,13 @@ export class AccountsPayableService {
               place: { branchId: bill.branchId ?? null },
               // The reversal of the bill's entry gives the value back; nothing to post here.
               posted: false,
+              // The lots the bill brought in go back out (V4).
+              reverseOf: { sourceType: 'vendor_bill', sourceId: bill.id },
               lines: voidLines.map((line) => ({
                 productId: line.productId as string,
                 quantity: line.quantity,
                 unitCost: line.unitCost,
+                stockFactor: line.stockFactor,
               })),
             },
             actorUserId,
@@ -2108,6 +2183,7 @@ export class AccountsPayableService {
             productId: line.productId as string,
             quantity: Number(line.receivedCostUnits ?? 0),
             amount: -Number(line.receivedCostAbsorbed),
+            stockFactor: Number(line.stockFactor) || 1,
           })),
         );
         const consumed = absorbedBy.find((line, i) => toCents(back[i].absorbed) !== toCents(-Number(line.receivedCostAbsorbed)));
@@ -2122,7 +2198,7 @@ export class AccountsPayableService {
           organizationId,
           {
             reversalDate: toIsoDate(dto.reversalDate ?? new Date()),
-            reason: `Anulación de factura: ${reason}`,
+            reason: { key: 'ledger.reversal.vendor_bill_voided', params: { reason } },
           },
           manager,
           { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-bill-void' },
@@ -2195,9 +2271,20 @@ type RecordedLine = {
   productId?: string;
   expenseAccountId?: string;
   purchaseOrderLineId?: string | null;
+  unitOfMeasure?: string | null;
   nature?: VendorBillLineNature | null;
   taxRate?: number | null;
+  lots?: DocumentLot[] | null;
 };
+
+/** A bill's lines as somebody stated them, with the supplier's usual expense account and their lots in order. */
+function statedLines(lines: CreateVendorBillDto['lines'], usualExpenseAccountId?: string | null) {
+  return lines.map((line) => ({
+    ...line,
+    expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : usualExpenseAccountId ?? undefined),
+    lots: normaliseDocumentLots(line.lots),
+  }));
+}
 
 /** The computed figures, under the names the bill stores them by. */
 function recordedFigures<Line extends BillFigureLine>(figures: BillFigures<Line>) {

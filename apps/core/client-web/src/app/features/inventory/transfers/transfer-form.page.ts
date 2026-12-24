@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
+import type { DocumentLot } from '../data/stock.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators, AbstractControl } from '@angular/forms';
@@ -40,7 +42,7 @@ function distinctWarehouses(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-stock-transfer-form',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [LotLinesEditorComponent, VxNumberInputDirective, 
     ReactiveFormsModule,
     LucideAngularModule,
     TranslateModule,
@@ -274,14 +276,17 @@ export class StockTransferFormPage implements OnInit {
       lines: (raw.lines as Record<string, unknown>[]).map((line) => ({
         productId: String(line['productId']),
         quantity: Number(line['quantity']),
+        ...((line['lots'] as DocumentLot[] | undefined)?.length ? { lots: line['lots'] as DocumentLot[] } : {}),
       })),
     };
   }
 
-  private lineGroup(values: { productId?: string; quantity?: number } = {}): FormGroup {
+  private lineGroup(values: { productId?: string; quantity?: number; lots?: DocumentLot[] | null } = {}): FormGroup {
     return this.fb.group({
       productId: [values.productId ?? '', [Validators.required]],
       quantity: [values.quantity ?? null, [Validators.required, Validators.min(0.000001)]],
+      //  Los lotes que salen (V4): un traslado puede apartar lotes vencidos o retenidos.
+      lots: [values.lots ?? []],
     });
   }
 
@@ -312,7 +317,17 @@ export class StockTransferFormPage implements OnInit {
     this.lines.clear({ emitEvent: false });
     const held: Record<number, number | null> = {};
     (transfer.lines ?? []).forEach((line, index) => {
-      this.lines.push(this.lineGroup({ productId: line.productId, quantity: Number(line.quantity) }), { emitEvent: false });
+      this.lines.push(
+        this.lineGroup({
+          productId: line.productId,
+          quantity: Number(line.quantity),
+          // Posted, the lots it moved; a draft, the ones it names.
+          lots: line.movedLots?.length
+            ? line.movedLots.map((lot) => ({ lotId: lot.lotId, code: lot.code, quantity: Math.abs(lot.quantity) }))
+            : (line.lots ?? []),
+        }),
+        { emitEvent: false },
+      );
       held[index] = line.available ?? null;
     });
     this.available.set(held);

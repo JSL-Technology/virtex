@@ -37,6 +37,9 @@ import { PurchaseOrderStatus } from '../../apps/backend/api/src/app/procurement/
 import { RfqsService } from '../../apps/backend/api/src/app/procurement/rfqs.service';
 import { PurchaseAgreementsService } from '../../apps/backend/api/src/app/procurement/purchase-agreements.service';
 import { grantProbeSubscription } from './support/probe-subscription';
+import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
+import { shiftDay } from './support/company-calendar';
 
 const failures: string[] = [];
 function check(label: string, ok: boolean, detail = ''): void {
@@ -79,6 +82,8 @@ async function main(): Promise<void> {
   await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);
   const orgId = org.id;
+  // Documents are dated on the company's own calendar, which is what the server validates.
+  const today = await runAsTenantJob(ds, orgId, () => organizationToday(ds.manager, orgId));
   const [settings] = await ds.query(
     `SELECT default_inventory_id AS inventory, default_goods_received_not_invoiced_account_id AS grni,
             default_cost_of_goods_sold_id AS cogs
@@ -127,8 +132,8 @@ async function main(): Promise<void> {
     payables.create(
       {
         vendorId: supplier.id,
-        date: new Date().toISOString().slice(0, 10),
-        dueDate: new Date().toISOString().slice(0, 10),
+        date: today,
+        dueDate: today,
         purchaseOrderId: order.id,
         supplierInvoiceNumber: `SONDA-${stamp}-${unitPrice}`,
         lines: [{ product: 'Mercancía', productId: product.id, purchaseOrderLineId: orderLineId, quantity: 10, unitPrice }],
@@ -177,7 +182,7 @@ async function main(): Promise<void> {
     await posting.createWithManager(
       manager,
       {
-        date: new Date().toISOString(),
+        date: today,
         description: 'Costo de la venta de sonda',
         journalId: journal.id,
         lines: [
@@ -186,7 +191,7 @@ async function main(): Promise<void> {
         ],
       } as never,
       orgId,
-      { actorUserId: actor, systemReason: 'verify-sale-cost' } as never,
+      { actorUserId: actor, systemReason: 'verify-sale-cost', source: { type: 'PRODUCT', id: product.id } } as never,
     );
   });
   await tiesOut('tras vender 4');
@@ -247,7 +252,15 @@ async function main(): Promise<void> {
   );
   const [receipt] = await ds.query(`SELECT id FROM purchase_order_receipts WHERE order_id = $1 LIMIT 1`, [order.id]);
   const cogsBeforeFreight = await balance(settings.cogs);
-  const applied = await landedCosts.apply({ landedCostId: freight.id, receiptIds: [receipt.id], amount: 100, reference: `SONDA-${stamp}-flete` }, orgId, actor);
+  // The type credits the payables account, so the debt has to be somebody's (audit 2026-12-21, C-08).
+  let nobodys = '';
+  try {
+    await landedCosts.apply({ landedCostId: freight.id, receiptIds: [receipt.id], amount: 100 }, orgId, actor);
+  } catch (error) {
+    nobodys = (error as { messageKey?: string }).messageKey ?? '';
+  }
+  check('un flete a cuentas por pagar dice a quién se le debe', nobodys === 'journal_entries.line_needs_supplier', nobodys || 'se aplicó');
+  const applied = await landedCosts.apply({ landedCostId: freight.id, supplierId: supplier.id, receiptIds: [receipt.id], amount: 100, reference: `SONDA-${stamp}-flete` }, orgId, actor);
   check('el flete revaloriza lo que queda en almacén', near((await kardex()).cost, 100), String((await kardex()).cost));
   check('la parte de lo vendido va al costo de ventas', near((await balance(settings.cogs)) - cogsBeforeFreight, 40), String((await balance(settings.cogs)) - cogsBeforeFreight));
   await tiesOut('tras aplicar el flete');
@@ -320,7 +333,7 @@ async function main(): Promise<void> {
     actor,
   );
   await rfqs.send(rfq.id, orgId);
-  const in30 = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const in30 = shiftDay(today, 30);
   const cheap = await rfqs.recordQuote(rfq.id, { supplierId: supplier.id, validUntil: in30, lines: [{ rfqLineId: rfq.lines[0].id, unitPrice: 88 }] } as never, orgId);
   const dear = await rfqs.recordQuote(rfq.id, { supplierId: rival.id, validUntil: in30, leadTimeDays: 1, lines: [{ rfqLineId: rfq.lines[0].id, unitPrice: 95 }] } as never, orgId);
   const comparison = await rfqs.comparison(rfq.id, orgId);
@@ -343,7 +356,7 @@ async function main(): Promise<void> {
   check('una solicitud se adjudica una sola vez', twice === 'procurement.rfq_not_open_for_quotes', twice || 'dos veces');
 
   // ── An agreement: releases at its price, within its ceiling, read from the orders ──
-  const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  const twoDaysAgo = shiftDay(today, -2);
   const agreement = await agreementsService.create(
     { title: 'Acuerdo de sonda', supplierId: supplier.id, validFrom: twoDaysAgo, validTo: in30, lines: [{ productId: product.id, description: 'Mercancía', unitPrice: 85, maxQuantity: 10 }] } as never,
     orgId,

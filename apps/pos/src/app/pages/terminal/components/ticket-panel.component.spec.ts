@@ -13,7 +13,8 @@ describe('TicketPanelComponent, with a buyer’s tax ID and no server', () => {
   const till = {
     shift: signal({ id: 's1', status: 'OPEN' }), shiftReady: signal(true), shiftLoading: signal(false), lines: signal([]), selectedId: signal(null),
     customer: signal(''), customerTaxId, buyerTaxIdAccepted: signal(true), parked: signal([]), currency: signal('DOP'),
-    standardRate: signal(0.18), totals: signal({ subtotal: 0, tax: 0, total: 0, units: 0 }), canSell: signal(true), charging: signal(false),
+    standardRate: signal(0.18), totals: signal({ gross: 0, discount: 0, subtotal: 0, tax: 0, total: 0, units: 0, rate: null }),
+    discountsOffered: signal(false), discountPastLimit: signal(null), ticketDiscount: signal(null), receiptBlocked: signal(null), canSell: signal(true), charging: signal(false),
     context: signal(null), branches: signal([]), branchId: signal(null), taxNeedsConfiguration: signal(false), shiftError: signal(null), shiftIsForeign: signal(false),
   };
   const offline = { offline: signal(false), buyerOutlook: signal<{ refusal: string | null }>({ refusal: null }) };

@@ -1239,6 +1239,11 @@
     "en": "Unit “{{name}}” deleted.",
     "pt": "Unidade “{{name}}” excluída."
   },
+  "masters.units_of_measure.edit_ratio_named": {
+    "es": "Cambiar la equivalencia de {{name}}",
+    "en": "Change the equivalence of {{name}}",
+    "pt": "Alterar a equivalência de {{name}}"
+  },
   "masters.units_of_measure.empty_help": {
     "es": "Crea las que uses para contar, pesar o medir lo que vendes.",
     "en": "Create the ones you use to count, weigh or measure what you sell.",
@@ -1248,6 +1253,11 @@
     "es": "Todavía no hay unidades de medida",
     "en": "No units of measure yet",
     "pt": "Ainda não há unidades de medida"
+  },
+  "masters.units_of_measure.equivalence": {
+    "es": "Equivalencia",
+    "en": "Equivalence",
+    "pt": "Equivalência"
   },
   "masters.units_of_measure.name": {
     "es": "Nombre",
@@ -1263,6 +1273,36 @@
     "es": "Nueva unidad",
     "en": "New unit",
     "pt": "Nova unidade"
+  },
+  "masters.units_of_measure.per_product": {
+    "es": "Según el producto",
+    "en": "Per product",
+    "pt": "Por produto"
+  },
+  "masters.units_of_measure.per_product_hint": {
+    "es": "Lo que contiene depende del producto: se define en los empaques de cada producto.",
+    "en": "What it holds depends on the product: it is set in each product's packagings.",
+    "pt": "O que contém depende do produto: define-se nas embalagens de cada produto."
+  },
+  "masters.units_of_measure.ratio_label": {
+    "es": "Equivale a ({{reference}})",
+    "en": "Worth ({{reference}})",
+    "pt": "Equivale a ({{reference}})"
+  },
+  "masters.units_of_measure.ratio_placeholder": {
+    "es": "Según el producto",
+    "en": "Depends on the product",
+    "pt": "Depende do produto"
+  },
+  "masters.units_of_measure.ratio_save_failed": {
+    "es": "No se pudo guardar la equivalencia.",
+    "en": "The equivalence could not be saved.",
+    "pt": "Não foi possível salvar a equivalência."
+  },
+  "masters.units_of_measure.ratio_saved": {
+    "es": "Equivalencia de {{name}} guardada. Los documentos ya escritos conservan la que tenían.",
+    "en": "Equivalence of {{name}} saved. Documents already written keep the one they had.",
+    "pt": "Equivalência de {{name}} salva. Os documentos já escritos mantêm a que tinham."
   },
   "masters.units_of_measure.subtitle": {
     "es": "Las del catálogo común y las propias de tu empresa, agrupadas por tipo.",

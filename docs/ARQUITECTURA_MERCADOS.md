@@ -234,7 +234,9 @@ la **política de numeración** que cada uno declara en `markets/<cc>/documents.
 | `requestedType` | `CHOOSE`: el emisor puede elegir otro tipo del mismo propósito · `CONFIRM`: el tipo lo determina el documento, y una solicitud que lo contradiga se rechaza | DO y PE eligen; el resto confirma |
 | `seriesOf` y `acceptsSeries` | De qué rango se toma el número cuando la serie no es libre, y qué series admite cada tipo al registrar un rango | EC: `EEE-PPP` del punto de emisión · PE: serie F para factura y B para boleta |
 | `format` | Cómo se escribe el número que se tomó | `B01` + 8 dígitos · `F001-00000123` |
-| `tillReceiptType` | El comprobante que el punto de venta entrega al consumidor, si el mercado tiene uno | DO: B02 |
+| `tillReceiptType` y `electronicTillReceiptType` | El comprobante que el punto de venta entrega al consumidor, si el mercado tiene uno; el electrónico se toma primero | DO: E32, y B02 donde la empresa no tiene rango electrónico vigente |
+| `taxpayerTillReceiptType` y `electronicTaxpayerTillReceiptType` | El comprobante que acredita el impuesto a un comprador que da su identificación fiscal en la caja | DO: E31, y B01 |
+| `tillReceiptRequired` | Si toda venta de caja debe llevar el comprobante de la autoridad | DO: sí (Decreto 254-06, art. 1; Norma General 06-2018; Ley 32-23 y Decreto 587-24; **verificar con contador/abogado local**) |
 
 Reglas que valen para todos los mercados por igual:
 
@@ -248,6 +250,12 @@ Reglas que valen para todos los mercados por igual:
   `fiscal_series`, en facturas y en tiquetes de caja), además del tipo. Nada vuelve a leerlos del
   número ya formateado, y los constructores de factura electrónica escriben el tipo registrado en
   lugar de decidirlo otra vez.
+- **Donde el mercado exige el comprobante, sin comprobante no hay venta** (`tillReceiptPolicyOf`,
+  auditoría 2026-11-07, INV-02). Si la caja no puede tomar uno (sin rango vigente del tipo, sin
+  identificación fiscal del emisor), la venta se rechaza dentro de su transacción, sin asiento ni
+  movimiento de inventario, y el error nombra los tipos que faltan y dónde se registran. La caja lo
+  sabe antes de cobrar: `GET /pos/context` trae `fiscalReceipt` y el ticket muestra el aviso. En un
+  mercado que no lo exige, la caja entrega su ticket comercial cuando no hay comprobante.
 - **Quién ya usó un número lo responde su dueño.** Facturas y punto de venta se inscriben en
   `IssuedFiscalNumbersRegistry` (contrato de plataforma); el servicio de rangos no importa sus
   tablas.

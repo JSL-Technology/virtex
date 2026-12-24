@@ -1,5 +1,4 @@
 import { DataSource, In } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FixedAssetsService } from './fixed-assets.service';
 import { TaxBookService } from './tax-book.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
@@ -13,21 +12,15 @@ import { DepreciationRunTrigger, FixedAssetDepreciationRun } from './entities/fi
 import { describeEntryOrigin } from '../journal-entries/entry-origin';
 import { allowPostingsThrough } from '../accounting/period-status';
 import { CreateFixedAssetDto } from './dto/fixed-asset.dto';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { AccountCategory, AccountNature, AccountType } from '../chart-of-accounts/enums/account-enums';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import {
@@ -38,6 +31,9 @@ import {
 } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { atInstant } from '../common/testing/clock';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
+import { orgSettingsFor } from '../organizations/contracts/org-settings.testing';
 
 /**
  * The fixed-asset register against a real database and the real ledger: registering, the monthly
@@ -60,21 +56,9 @@ describeWithDb('fixed-asset register', () => {
     dataSource = await openTestDataSource();
     organizationId = await createTestOrganization(dataSource, 'fixed-asset register');
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     balances = new AccountBalancesService(dataSource);
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    const entries = ledgerServiceFor(dataSource, { audit });
     const posting = new AssetPostingService(entries);
     const lookup = new JournalLookupService(dataSource.getRepository(Journal));
     const i18n = new I18nService();
@@ -83,7 +67,7 @@ describeWithDb('fixed-asset register', () => {
       posting,
       new SchedulerLockService(dataSource),
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
       lookup,
       taxBooks,
     );
@@ -263,7 +247,7 @@ describeWithDb('fixed-asset register', () => {
     expect(runEntries.every((row) => row.systemReason === 'depreciation-run' && row.postedByUserId === ACTOR)).toBe(true);
     expect(describeEntryOrigin(runEntries[0])).toMatchObject({
       locked: true,
-      document: { type: 'depreciation-run', id: run.runId, route: `/accounting/fixed-assets/depreciation-runs/${run.runId}` },
+      document: { type: 'DEPRECIATION_RUN', id: run.runId, route: `/accounting/fixed-assets/depreciation-runs/${run.runId}` },
     });
 
     // The board reads it back: listed among the runs that charged the asset, with every month.
@@ -301,6 +285,8 @@ describeWithDb('fixed-asset register', () => {
       acquisitionDate: '2024-01-01',
       openingAccumulatedDepreciation: 48_000,
       openingDepreciatedThrough: '2025-12',
+      // Its cost enters the books the day before they start charging it: no 2024 to post it in.
+      capitalization: { method: FixedAssetCapitalization.POSTED, offsetAccountId: account['bank'], date: '2025-12-31' },
     });
     expect(asset).toMatchObject({ accumulatedDepreciation: 48_000, bookValue: 72_000, depreciatedThrough: '2025-12-31' });
 
@@ -373,7 +359,7 @@ describeWithDb('fixed-asset register', () => {
     expect(describeEntryOrigin(entry!)).toEqual({
       locked: true,
       reason: 'fixed-asset-disposal',
-      document: { type: 'fixed-asset-disposal', id: asset.id, route: `/accounting/fixed-assets/${asset.id}` },
+      document: { type: 'FIXED_ASSET', id: asset.id, route: `/accounting/fixed-assets/${asset.id}` },
     });
 
     // The three months it was still due were charged by the disposal's own run, which names the

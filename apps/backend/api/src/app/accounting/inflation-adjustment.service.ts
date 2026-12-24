@@ -27,6 +27,9 @@ import { InflationAdjustmentRunLine } from './entities/inflation-adjustment-run-
 import { resolvePostingPeriod } from './period-status';
 import { described } from '../contracts/ledger-posting/ledger-text';
 
+/** Why a run was reversed when the same month was restated again. */
+const REPLACED = 'replaced';
+
 /** The `system_reason` of the entries a restatement posts, and of their reversals. */
 export const INFLATION_ADJUSTMENT_REASON = 'inflation-adjustment';
 export const INFLATION_ADJUSTMENT_REVERSAL_REASON = 'inflation-adjustment-reversal';
@@ -301,9 +304,9 @@ export class InflationAdjustmentService {
       }
       // The period must take postings — a closed one is refused here (409), a missing one too (422)
       // — even when nothing needs booking, so a run never records a month nobody could post into.
-      await resolvePostingPeriod(manager, organizationId, plan.entryDate, ModuleSlug.GL, { createIfMissing: false });
+      await resolvePostingPeriod(manager, organizationId, plan.entryDate, ModuleSlug.GL);
 
-      if (existing) await this.undo(manager, organizationId, existing, actorUserId, 'replaced');
+      if (existing) await this.undo(manager, organizationId, existing, actorUserId, REPLACED);
       const run = await this.book(manager, organizationId, ledger, plan, actorUserId);
       return { run, created: true };
     };
@@ -642,8 +645,9 @@ export class InflationAdjustmentService {
           actorUserId,
           systemReason: INFLATION_ADJUSTMENT_REASON,
           idempotencyKey: `inflation-adjustment:${run.id}`,
+          source: { type: 'INFLATION_ADJUSTMENT', id: run.id },
           // The tags are those of the balances restated, copied from the ledger.
-          tagsFromLedger: true,
+          copiesLedger: true,
         },
       );
       run.journalEntryId = entry.id;
@@ -685,7 +689,10 @@ export class InflationAdjustmentService {
       const reversal = await this.posting.createSystemReversal(
         run.journalEntryId,
         organizationId,
-        { reversalDate: toIsoDate(run.entryDate), reason },
+        {
+          reversalDate: toIsoDate(run.entryDate),
+          reason: reason === REPLACED ? { key: 'ledger.reversal.inflation_run_replaced' } : reason,
+        },
         manager,
         { actorUserId, systemReason: INFLATION_ADJUSTMENT_REVERSAL_REASON },
       );

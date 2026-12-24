@@ -1,5 +1,4 @@
 import { DataSource, EntityManager } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetCategoriesService } from './fixed-asset-categories.service';
 import { TaxBookService } from './tax-book.service';
@@ -14,10 +13,6 @@ import { CreateFixedAssetDto } from './dto/fixed-asset.dto';
 import { I18nService } from '../i18n/i18n.service';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
-import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
@@ -29,6 +24,7 @@ import { resolvePaging } from '../common/pagination';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { atInstant } from '../common/testing/clock';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * Asset categories and the tax book (audit 2026-11-07, FINB-16), against a real database and the
@@ -77,19 +73,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
     // The audit trail is the journal's concern, not the register's: recorded nowhere here.
     const audit = { recordWithManager: jest.fn().mockResolvedValue(undefined) };
     balances = new AccountBalancesService(dataSource);
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit as never,
-      testExchangeRateResolver(dataSource),
-    );
+    const entries = ledgerServiceFor(dataSource, { audit });
     const posting = new AssetPostingService(entries);
     const lookup = new JournalLookupService(dataSource.getRepository(Journal));
     const i18n = new I18nService();

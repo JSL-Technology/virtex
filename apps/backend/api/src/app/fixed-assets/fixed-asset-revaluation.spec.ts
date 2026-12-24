@@ -1,5 +1,4 @@
 import { DataSource, EntityManager } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
 import { FixedAssetCategoriesService } from './fixed-asset-categories.service';
@@ -16,10 +15,6 @@ import { I18nService } from '../i18n/i18n.service';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
-import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
@@ -29,6 +24,9 @@ import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.t
 import { resolvePaging } from '../common/pagination';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { byLine, inLineOrder } from './testing/line-order';
+import { JournalEntriesService } from '../journal-entries/journal-entries.service';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * The revaluation model (IAS 16.31-42; audit 2026-11-07, FINB-16), on a real database and the real
@@ -46,6 +44,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
 
   let dataSource: DataSource;
   let posting: AssetPostingService;
+  let ledger: JournalEntriesService;
   let assets: FixedAssetsService;
   let categories: FixedAssetCategoriesService;
   let events: FixedAssetEventsService;
@@ -75,20 +74,8 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     dataSource = await openTestDataSource();
     organizationId = await createTestOrganization(dataSource, 'asset-revaluation');
     await dataSource.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
-      testExchangeRateResolver(dataSource),
-    );
-    posting = new AssetPostingService(entries);
+    ledger = ledgerServiceFor(dataSource);
+    posting = new AssetPostingService(ledger);
     const lookup = new JournalLookupService(dataSource.getRepository(Journal));
     const i18n = new I18nService();
     const narrative = new LedgerNarrativeService(i18n);
@@ -189,7 +176,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     ) as Promise<FixedAsset>;
   const run = (through: string) => depreciation.runMonthlyDepreciation(organizationId, through, MANUAL);
   const reload = (id: string) => dataSource.getRepository(FixedAsset).findOneByOrFail({ id });
-  // Debits first, largest first, then credits largest first — as numbers, not as the text they are read as.
+  // In one order (`inLineOrder`), whatever order they are read in — as numbers, not as text.
   const linesOf = async (entryId: string) =>
     (
       await dataSource.query<Array<{ account_id: string; debit: string; credit: string }>>(
@@ -198,7 +185,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       )
     )
       .map((line): [string, number, number] => [line.account_id, Number(line.debit), Number(line.credit)])
-      .sort((a, b) => b[1] - a[1] || b[2] - a[2]);
+      .sort(byLine);
   const rowOf = async (assetId: string, periodEnd: string) => {
     const [row] = await dataSource.query<Array<{ amount: string; surplus_transfer: string; deficit_released: string; journal_entry_id: string }>>(
       `SELECT "amount"::text, "surplus_transfer"::text, "deficit_released"::text, "journal_entry_id" FROM "fixed_asset_depreciations" WHERE "fixed_asset_id" = $1 AND "period_end" = $2`,
@@ -268,12 +255,12 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     const up = await events.record(building.id, revalue(135_000, '2026-01-15'), organizationId, ACTOR);
     expect(up).toMatchObject({ type: 'REVALUATION', fairValue: 135_000, surplusChange: 27_000, resultChange: 0, counterAccountId: null, surplusAccountId: account['surplus'], valuer: 'QA Tasadores', valuerIndependent: true });
     // The gross amount out from where it was measured, the fair value in on the day (16.35(b)).
-    expect(await linesOf(up.journalEntryId as string)).toEqual([
+    expect(await linesOf(up.journalEntryId as string)).toEqual(inLineOrder([
       [account['building'], 135_000, 0],
       [account['accumulated'], 12_000, 0],
       [account['building'], 0, 120_000],
       [account['surplus'], 0, 27_000],
-    ]);
+    ]));
     const originOf = (date: string) =>
       dataSource.query<Array<{ origin_date: string | null }>>(
         `SELECT "origin_date"::text FROM "journal_entry_lines" WHERE "journal_entry_id" = $1 AND "account_id" = $2 AND "debit" > 0`,
@@ -326,13 +313,13 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       messageKey: 'fixed_assets.event_counter_is_register_account',
     });
     const decrease = await events.record(building.id, { ...down, counterAccountId: account['revaluationLoss'] }, organizationId, ACTOR);
-    expect(await linesOf(decrease.journalEntryId as string)).toEqual([
+    expect(await linesOf(decrease.journalEntryId as string)).toEqual(inLineOrder([
       [account['building'], 100_000, 0],
       [account['surplus'], 26_250, 0],
       [account['revaluationLoss'], 5_000, 0],
       [account['accumulated'], 3_750, 0],
       [account['building'], 0, 135_000],
-    ]);
+    ]));
     expect(await reload(building.id)).toMatchObject({ cost: 100_000, revaluationSurplus: 0, revaluationDeficit: 5_000 });
 
     // Each month on the lower value charges less: 100 000 over 105 months, and gives back that share of the 5 000.
@@ -352,13 +339,13 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       surplusAfter: 8_000,
     });
     const increase = await events.record(building.id, up, organizationId, ACTOR);
-    expect(await linesOf(increase.journalEntryId as string)).toEqual([
+    expect(await linesOf(increase.journalEntryId as string)).toEqual(inLineOrder([
       [account['building'], 110_000, 0],
       [account['accumulated'], 2_857.14, 0],
       [account['building'], 0, 100_000],
       [account['surplus'], 0, 8_000],
       [account['revaluationGain'], 0, 4_857.14],
-    ]);
+    ]));
 
     // Voided while nothing was charged since: everything back as it was before it, the entry reversed.
     const voided = await events.void(building.id, increase.id, 'QA tasación repetida', organizationId, ACTOR);
@@ -390,11 +377,11 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       revalued: true,
     });
     const loss = await events.record(building.id, { ...impairment, counterAccountId: account['impairmentLoss'] }, organizationId, ACTOR);
-    expect(await linesOf(loss.journalEntryId as string)).toEqual([
+    expect(await linesOf(loss.journalEntryId as string)).toEqual(inLineOrder([
       [account['surplus'], 7_843.14, 0],
       [account['impairmentLoss'], 5_000, 0],
       [account['impairment'], 0, 12_843.14],
-    ]);
+    ]));
     expect(await reload(building.id)).toMatchObject({ accumulatedImpairment: 12_843.14, revaluationSurplus: 0, revaluationDeficit: 5_000 });
 
     const reversal = { type: FixedAssetEventType.IMPAIRMENT_REVERSAL, date: '2026-09-20', reason: 'QA reparado', recoverableAmount: 104_000, counterAccountId: account['reversalIncome'] };
@@ -407,11 +394,11 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       deficitAfter: 0,
     });
     const back = await events.record(building.id, reversal, organizationId, ACTOR);
-    expect(await linesOf(back.journalEntryId as string)).toEqual([
+    expect(await linesOf(back.journalEntryId as string)).toEqual(inLineOrder([
       [account['impairment'], 9_000, 0],
       [account['reversalIncome'], 0, 5_000],
       [account['surplus'], 0, 4_000],
-    ]);
+    ]));
 
     // Both voided, latest first: the surplus and the deficit back as each found them.
     await events.void(building.id, back.id, 'QA', organizationId, ACTOR);
@@ -444,14 +431,14 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       accumulatedEliminated: 13_000,
     });
     const revaluation = await events.record(shed.id, first, organizationId, ACTOR);
-    expect(await linesOf(revaluation.journalEntryId as string)).toEqual([
+    expect(await linesOf(revaluation.journalEntryId as string)).toEqual(inLineOrder([
       [account['building'], 50_000, 0],
       [account['accumulated'], 13_000, 0],
       [account['impairment'], 12_000, 0],
       [account['building'], 0, 60_000],
       [account['revaluationGain'], 0, 10_000],
       [account['surplus'], 0, 5_000],
-    ]);
+    ]));
     expect(await reload(shed.id)).toMatchObject({ cost: 50_000, accumulatedDepreciation: 0, accumulatedImpairment: 0, revaluationSurplus: 5_000, revaluationDeficit: 0 });
   });
 
@@ -587,7 +574,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     // A posting by hand on the surplus account is no asset's: listed, the difference explained.
     const general = (await dataSource.getRepository(Journal).findOneByOrFail({ organizationId, code: SYSTEM_JOURNALS.general.code })).id;
     await dataSource.transaction((manager) =>
-      posting.createWithManager(
+      ledger.record(
         manager,
         { date: '2026-10-31', description: 'QA a mano', journalId: general, lines: [{ accountId: account['bank'], debit: 100, credit: 0 }, { accountId: account['surplus'], debit: 0, credit: 100 }] } as never,
         organizationId,

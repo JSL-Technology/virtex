@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
@@ -19,6 +20,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PurchaseOrderStatus } from '../entities/purchase-order.entity';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 
 export class PurchaseOrderLineDto {
   @IsUUID()
@@ -167,6 +169,17 @@ export class ReceiptLineDto {
   @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   quantity: number;
+
+  /**
+   * The lots or serial numbers that arrived, in the order line's unit, adding up to `quantity` —
+   * required for a product tracked by lot or serial (V4).
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 }
 
 export class ReceivePurchaseOrderDto {

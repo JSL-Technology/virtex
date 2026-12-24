@@ -24,6 +24,7 @@ import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowInstance, WorkflowInstanceStatus } from './entities/workflow-instance.entity';
 import { WorkflowTask, WorkflowTaskStatus } from './entities/workflow-task.entity';
 import { WorkflowTransition, WorkflowTransitionKind } from './entities/workflow-transition.entity';
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
 import { WorkflowActionRegistry } from './workflow-action.registry';
 import { WorkflowNotifier } from './workflow-notifier.service';
 import { effectiveOutcomes } from './validation/workflow-graph.validator';
@@ -115,6 +116,7 @@ export class WorkflowEngineService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly actions: WorkflowActionRegistry,
     private readonly notifier: WorkflowNotifier,
+    private readonly afterCommit: AfterCommit,
   ) {}
 
   // ── Starting ───────────────────────────────────────────────────────────────
@@ -317,36 +319,57 @@ export class WorkflowEngineService {
   async cancel(instanceId: string, organizationId: string, actorUserId: string, reason: string): Promise<WorkflowInstance> {
     const text = reason?.trim();
     if (!text) throw new BadRequestError('workflow_engine.cancel_reason_required');
-    return this.transaction(async (scope) => {
-      const instance = await this.lockInstance(scope.tx, instanceId, organizationId);
-      await this.loadUnmanaged(scope.tx, instance);
-      if (instance.status !== WorkflowInstanceStatus.RUNNING && instance.status !== WorkflowInstanceStatus.FAILED) {
-        throw new ConflictError('workflow_engine.instance_not_running');
-      }
-      instance.status = WorkflowInstanceStatus.CANCELLED;
-      instance.completedAt = new Date();
-      instance.nextWakeAt = null;
-      instance.cancelReason = text.slice(0, 2000);
-      // The steps the run was on when it stopped: the runtime view marks them «cancelled», not done.
-      const interruptedNodes = instance.tokens.filter((token) => token.state !== 'done').map((token) => token.nodeId);
-      instance.tokens = instance.tokens.map((token) => ({ ...token, state: 'done' as const }));
-      await scope.tx.getRepository(WorkflowInstance).save(instance);
-      const open = await scope.tx.getRepository(WorkflowTask).find({
-        where: { instanceId: instance.id, organizationId, status: WorkflowTaskStatus.OPEN },
-      });
-      for (const task of open) {
-        task.status = WorkflowTaskStatus.CANCELLED;
-        task.completedAt = new Date();
-        task.completedByUserId = actorUserId;
-        await scope.tx.getRepository(WorkflowTask).save(task);
-        scope.effects.push(() => this.notifier.taskClosed(task));
-      }
-      await this.record(scope, instance, 'cancelled', {
-        actorUserId,
-        detail: { reason: instance.cancelReason, interruptedNodes },
-      });
-      return instance;
-    }, actorUserId);
+    return this.transaction((scope) => this.stop(scope, instanceId, organizationId, actorUserId, text, null), actorUserId);
+  }
+
+  /**
+   * Cancel a run `owner` manages, inside the owner's transaction: whoever submitted the document has
+   * taken it back. There is no reason to state —the document says so— and nothing is announced; see
+   * `startWithin`.
+   */
+  async cancelWithin(tx: EntityManager, owner: string, instanceId: string, organizationId: string, actorUserId: string): Promise<WorkflowInstance> {
+    const scope: RunScope = { tx, effects: [], actorUserId, endsReached: [] };
+    return this.stop(scope, instanceId, organizationId, actorUserId, null, owner);
+  }
+
+  private async stop(
+    scope: RunScope,
+    instanceId: string,
+    organizationId: string,
+    actorUserId: string,
+    reason: string | null,
+    owner: string | null,
+  ): Promise<WorkflowInstance> {
+    const instance = await this.lockInstance(scope.tx, instanceId, organizationId);
+    const definition = await this.loadDefinition(scope.tx, instance);
+    // As when deciding a task: a managed run is cancelled through its owner and exists for nobody else.
+    if ((definition.managedBy ?? null) !== owner) throw new NotFoundError('workflow_engine.instance_not_found');
+    if (instance.status !== WorkflowInstanceStatus.RUNNING && instance.status !== WorkflowInstanceStatus.FAILED) {
+      throw new ConflictError('workflow_engine.instance_not_running');
+    }
+    instance.status = WorkflowInstanceStatus.CANCELLED;
+    instance.completedAt = new Date();
+    instance.nextWakeAt = null;
+    instance.cancelReason = reason?.slice(0, 2000) ?? null;
+    // The steps the run was on when it stopped: the runtime view marks them «cancelled», not done.
+    const interruptedNodes = instance.tokens.filter((token) => token.state !== 'done').map((token) => token.nodeId);
+    instance.tokens = instance.tokens.map((token) => ({ ...token, state: 'done' as const }));
+    await scope.tx.getRepository(WorkflowInstance).save(instance);
+    const open = await scope.tx.getRepository(WorkflowTask).find({
+      where: { instanceId: instance.id, organizationId, status: WorkflowTaskStatus.OPEN },
+    });
+    for (const task of open) {
+      task.status = WorkflowTaskStatus.CANCELLED;
+      task.completedAt = new Date();
+      task.completedByUserId = actorUserId;
+      await scope.tx.getRepository(WorkflowTask).save(task);
+      scope.effects.push(() => this.notifier.taskClosed(task));
+    }
+    await this.record(scope, instance, 'cancelled', {
+      actorUserId,
+      detail: { reason: instance.cancelReason, interruptedNodes },
+    });
+    return instance;
   }
 
   /** Resume a FAILED instance from the step that failed, once its cause has been fixed. */
@@ -643,16 +666,14 @@ export class WorkflowEngineService {
 
   /** One transaction, with the effects it queued run only after it commits. */
   private async transaction<T>(work: (scope: RunScope) => Promise<T>, actorUserId: string | null): Promise<T> {
-    const effects: Effect[] = [];
-    const result = await this.dataSource.transaction((tx) => work({ tx, effects, actorUserId, endsReached: [] }));
-    for (const effect of effects) {
-      await Promise.resolve()
-        .then(effect)
-        .catch((error: unknown) =>
-        this.logger.warn(`Efecto posterior no aplicado: ${(error as Error)?.message ?? error}`),
-      );
-    }
-    return result;
+    return this.dataSource.transaction(async (tx) => {
+      const effects: Effect[] = [];
+      const result = await work({ tx, effects, actorUserId, endsReached: [] });
+      // After the outermost commit: started by an event of the outbox, this runs inside the delivery's
+      // transaction, which can still be undone.
+      for (const effect of effects) await this.afterCommit.runAfterCommit(tx, 'workflow step', effect);
+      return result;
+    });
   }
 
   private async lockInstance(tx: EntityManager, id: string, organizationId: string): Promise<WorkflowInstance> {

@@ -101,6 +101,7 @@
               <th>{{ 'purchasing.orders.form.product' | translate }}</th>
               <th>{{ 'purchasing.orders.form.description' | translate }}</th>
               <th class="numeric">{{ 'purchasing.orders.form.quantity' | translate }}</th>
+              <th>{{ 'purchasing.orders.form.unit' | translate }}</th>
               @if (!isNew()) {
                 <th class="numeric">{{ 'purchasing.orders.form.received' | translate }}</th>
               }
@@ -128,6 +129,22 @@
                 </td>
                 <td><input type="text" formControlName="description" maxlength="500" /></td>
                 <td class="numeric"><input type="number" step="0.000001" min="0" formControlName="quantity" /></td>
+                <td>
+                  <!-- La unidad de la línea; el inventario la recibe en la suya por el factor (INV-14). -->
+                  @if (line.get('productId')?.value) {
+                    <select class="line-unit" formControlName="unitOfMeasure" [attr.aria-label]="'purchasing.orders.form.unit' | translate"
+                            (change)="onUnitChange(i, $any($event.target).value)">
+                      @for (unit of unitOptionsFor(i); track unit) {
+                        <option [value]="unit">{{ unit }}</option>
+                      }
+                    </select>
+                    @if (line.get('unitFactor')?.value !== 1 && stockUnitOf(i); as stockUnit) {
+                      <small class="field-hint">{{ 'purchasing.orders.form.unit_equivalence' | translate: { factor: (line.get('unitFactor')?.value | vxNumber: '1.0-6'), unit: stockUnit } }}</small>
+                    }
+                  } @else {
+                    <input type="text" class="line-unit" formControlName="unitOfMeasure" maxlength="16" [attr.aria-label]="'purchasing.orders.form.unit' | translate" />
+                  }
+                </td>
                 @if (!isNew()) {
                   <td class="numeric" [class.is-outstanding]="outstanding(line.value) > 0">
                     {{ line.value.receivedQuantity | vxNumber: '1.0-6' }}

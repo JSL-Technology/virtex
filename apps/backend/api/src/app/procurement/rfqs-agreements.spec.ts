@@ -1,3 +1,4 @@
+import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
@@ -33,7 +34,7 @@ describeWithDb('quotations and agreements', () => {
   let agreements: PurchaseAgreementsService;
   const goodsReceipts = {
     holdGoods: jest.fn(async () => undefined),
-    receiveGoods: jest.fn(async (_m: unknown, _o: string, receipt: { lines: readonly unknown[] }) => ({ journalEntryId: null, stocked: receipt.lines.map(() => false), warehouseId: null })),
+    receiveGoods: jest.fn(async (_m: unknown, _o: string, receipt: { lines: readonly unknown[] }) => ({ journalEntryId: null, stocked: receipt.lines.map(() => false), lots: receipt.lines.map(() => []), warehouseId: null })),
     returnGoods: jest.fn(async () => null),
     absorbReceivedCostDifferences: jest.fn(async (_m: unknown, _o: string, asked: readonly unknown[]) => asked.map(() => ({ absorbed: 0, units: 0 }))),
   };
@@ -61,8 +62,8 @@ describeWithDb('quotations and agreements', () => {
       entities: [`${__dirname}/../**/*.entity.{js,ts}`],
     });
     await dataSource.initialize();
-    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource);
-    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts);
+    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource, unitConversionsFor(dataSource));
+    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, unitConversionsFor(dataSource));
     rfqs = new RfqsService(dataSource, orders, requisitions);
     agreements = new PurchaseAgreementsService(dataSource, orders);
   });

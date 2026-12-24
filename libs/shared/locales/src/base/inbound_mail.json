@@ -34,6 +34,11 @@
     "en": "Password-protected",
     "pt": "Protegido por senha"
   },
+  "inbound_mail.attachment_reason.infected": {
+    "es": "Contiene software malicioso",
+    "en": "Contains malicious software",
+    "pt": "Contém software malicioso"
+  },
   "inbound_mail.attachment_reason.macros": {
     "es": "Contiene macros",
     "en": "Contains macros",
@@ -68,6 +73,11 @@
     "es": "Imagen dañada o ilegible",
     "en": "Damaged or unreadable image",
     "pt": "Imagem danificada ou ilegível"
+  },
+  "inbound_mail.attachment_reason.unscannable": {
+    "es": "Demasiado complejo para revisarlo",
+    "en": "Too complex to check",
+    "pt": "Complexo demais para verificar"
   },
   "inbound_mail.attachment_unavailable": {
     "es": "No se pudo abrir el adjunto.",

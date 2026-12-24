@@ -1,6 +1,4 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { ExchangeRate } from '../currencies/entities/exchange-rate.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
@@ -10,12 +8,11 @@ import { Account } from '../chart-of-accounts/entities/account.entity';
 import { AccountCategory, AccountNature, AccountType } from '../chart-of-accounts/enums/account-enums';
 import { JournalEntry } from './entities/journal-entry.entity';
 import { JournalEntryLine } from './entities/journal-entry-line.entity';
-import { JournalEntryAttachment } from './entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from './journal-entries.service';
-import { JournalEntryNumberingService } from './journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { CreateJournalEntryDto, CreateJournalEntryLineDto } from './dto/create-journal-entry.dto';
+import { ensureFiscalYearWithPeriods } from '../accounting/provisioning/fiscal-calendar';
+import { ledgerServiceFor, testPosting } from './journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * A line that states its own currency (audit 2026-11-07, FIN-JE-01; pattern SP-04).
@@ -58,19 +55,7 @@ describeWithDb('journal entry lines in their own currency', () => {
       entities: [`${__dirname}/../**/*.entity.{js,ts}`],
     });
     await dataSource.initialize();
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
     for (const code of [FOREIGN, LOCKED]) {
       await dataSource.getRepository(ExchangeRate).save({
         fromCurrency: code,
@@ -95,6 +80,7 @@ describeWithDb('journal entry lines in their own currency', () => {
       }),
     );
     organizationId = org.id;
+    await ensureFiscalYearWithPeriods(dataSource.manager, organizationId, '2026-01-01', 12);
     await dataSource.getRepository(Ledger).save(
       dataSource.getRepository(Ledger).create({ organizationId, name: 'Principal', currency: 'DOP', isDefault: true, isActive: true }),
     );
@@ -129,20 +115,21 @@ describeWithDb('journal entry lines in their own currency', () => {
   });
 
   /** A transfer from the peso account into the dollar one: the dollar line states its currency. */
-  const transfer = (usdLine: Partial<CreateJournalEntryLineDto>, pesos: number, system = false) =>
-    entries.create(
-      {
-        date: DATE,
-        description: 'Compra de dólares',
-        journalId,
-        lines: [
-          { accountId: bankUsd, debit: pesos, credit: 0, ...usdLine },
-          { accountId: bankDop, debit: 0, credit: pesos },
-        ],
-      } as CreateJournalEntryDto,
-      organizationId,
-      { actorUserId: ACTOR, ...(system ? { systemReason: 'Prueba' } : {}) } as never,
-    );
+  const transfer = (usdLine: Partial<CreateJournalEntryLineDto>, pesos: number, system = false) => {
+    const dto = {
+      date: DATE,
+      description: 'Compra de dólares',
+      journalId,
+      lines: [
+        { accountId: bankUsd, debit: pesos, credit: 0, ...usdLine },
+        { accountId: bankDop, debit: 0, credit: pesos },
+      ],
+    } as CreateJournalEntryDto;
+    // A module posting its document, or a person writing the entry: two doors, two sets of rules.
+    return system
+      ? dataSource.transaction((manager) => entries.createWithManager(manager, dto, organizationId, testPosting(ACTOR)))
+      : entries.create(dto, organizationId, { actorUserId: ACTOR });
+  };
 
   const usdLineOf = async (entry: JournalEntry) =>
     dataSource.getRepository(JournalEntryLine).findOneByOrFail({ journalEntry: { id: entry.id }, accountId: bankUsd });
@@ -217,7 +204,7 @@ describeWithDb('journal entry lines in their own currency', () => {
         .map((line) => [line.accountId === bankFx ? 'fx' : 'dop', Number(line.debit), Number(line.credit), line.currencyCode ?? null, Number(line.foreignCurrencyDebit ?? 0), Number(line.foreignCurrencyCredit ?? 0), line.exchangeRate === null || line.exchangeRate === undefined ? null : Number(line.exchangeRate)])
         .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     const reverse = (entryId: string, reversalDate: string) =>
-      dataSource.transaction((manager) => entries.createSystemReversal(entryId, organizationId, { reversalDate, reason: 'QA reversión' }, manager));
+      dataSource.transaction((manager) => entries.createSystemReversal(entryId, organizationId, { reversalDate, reason: 'QA reversión' }, manager, { actorUserId: ACTOR, systemReason: 'test' }));
 
     it('an entry in a foreign currency comes back at its own amounts and rate — on a later day too', async () => {
       const original = await dataSource.transaction((manager) =>
@@ -235,7 +222,7 @@ describeWithDb('journal entry lines in their own currency', () => {
             ],
           } as unknown as CreateJournalEntryDto,
           organizationId,
-          { actorUserId: ACTOR, systemReason: 'Prueba' } as never,
+          testPosting(ACTOR),
         ),
       );
       expect(await linesOf(original.id)).toEqual([
@@ -271,7 +258,7 @@ describeWithDb('journal entry lines in their own currency', () => {
             ],
           } as unknown as CreateJournalEntryDto,
           organizationId,
-          { actorUserId: ACTOR, systemReason: 'Prueba' } as never,
+          testPosting(ACTOR),
         ),
       );
       const reversal = await reverse(original.id, DATE);

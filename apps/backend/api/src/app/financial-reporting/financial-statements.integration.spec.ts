@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
 import { ResultTransferService } from '../accounting/result-transfer.service';
@@ -12,21 +11,19 @@ import {
   describeWithDb,
   openTestDataSource,
 } from '../common/database/testing/integration-db';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { DimensionValue } from '../dimensions/entities/dimension-value.entity';
 import { Dimension } from '../dimensions/entities/dimension.entity';
 import { JournalEntry, JournalEntryStatus } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
+import type { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import {
   FinancialReportingService,
   expenseAccounts,
   revenueAccounts,
   type ReportAccountLine,
 } from './financial-reporting.service';
+import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
 
 /**
  * The balance sheet and the income statement against a set of books worked out by hand (R-12).
@@ -66,7 +63,7 @@ describeWithDb('the balance sheet and the income statement, against books added 
   let company: Books;
   let neighbour: Books;
 
-  const workflows = { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() };
+  const workflows = { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn(), cancelPending: jest.fn() };
   const ACTOR = '66666666-6666-4666-8666-666666666666';
 
   interface Books {
@@ -75,6 +72,8 @@ describeWithDb('the balance sheet and the income statement, against books added 
     secondLedgerId: string;
     journalId: string;
     account: Record<string, string>;
+    customerId: string;
+    supplierId: string;
   }
   type Line = [account: string, debit: number, credit: number, dimensions?: Record<string, string>];
 
@@ -131,21 +130,32 @@ describeWithDb('the balance sheet and the income statement, against books added 
     ]);
     const centre = await dataSource.getRepository(Dimension).save({ organizationId, name: 'centro', isActive: true });
     await dataSource.getRepository(DimensionValue).save(['norte', 'sur'].map((value) => ({ value, dimensionId: centre.id, isActive: true })));
-    return { organizationId, ledgerId: main.id, secondLedgerId: second.id, journalId: general.id, account };
+    const [{ id: customerId }] = await dataSource.query(`INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente') RETURNING id`, [organizationId]);
+    const [{ id: supplierId }] = await dataSource.query(`INSERT INTO suppliers (organization_id, name) VALUES ($1, 'Proveedor') RETURNING id`, [organizationId]);
+    return { organizationId, ledgerId: main.id, secondLedgerId: second.id, journalId: general.id, account, customerId, supplierId };
   };
 
+  const entryOf = (books: Books, date: string, description: string, lines: Line[], ledgerId?: string) =>
+    ({
+      date,
+      description,
+      journalId: books.journalId,
+      ...(ledgerId ? { ledgerId } : {}),
+      lines: lines.map(([key, debit, credit, dimensions]) => ({
+        accountId: books.account[key], debit, credit,
+        ...(dimensions ? { dimensions } : {}),
+        ...(key === 'receivable' ? { customerId: books.customerId } : {}),
+        ...(key === 'payable' ? { supplierId: books.supplierId } : {}),
+      })),
+    }) as CreateJournalEntryDto;
+  /** As the module that keeps the document posts it: stock and receivables do not move by hand. */
   const postTo = (books: Books, date: string, description: string, lines: Line[], ledgerId?: string): Promise<JournalEntry> =>
-    entries.create(
-      {
-        date,
-        description,
-        journalId: books.journalId,
-        ...(ledgerId ? { ledgerId } : {}),
-        lines: lines.map(([key, debit, credit, dimensions]) => ({ accountId: books.account[key], debit, credit, ...(dimensions ? { dimensions } : {}) })),
-      } as CreateJournalEntryDto,
-      books.organizationId,
-      { actorUserId: ACTOR },
+    dataSource.transaction((manager) =>
+      entries.createWithManager(manager, entryOf(books, date, description, lines, ledgerId), books.organizationId, testPosting(ACTOR)),
     );
+  /** As a person writes it, which is what may wait for somebody else. */
+  const writeTo = (books: Books, date: string, description: string, lines: Line[]): Promise<JournalEntry> =>
+    entries.create(entryOf(books, date, description, lines), books.organizationId, { actorUserId: ACTOR });
 
   const NORTH = { centro: 'norte' };
   const SOUTH = { centro: 'sur' };
@@ -190,18 +200,18 @@ describeWithDb('the balance sheet and the income statement, against books added 
 
   /** Everything the statements of the first quarter must not count. */
   const seedNoise = async (books: Books): Promise<void> => {
-    const wrong = await postTo(books, '2026-03-15', 'Alquiler duplicado', [['rent', 5_000, 0], ['bank', 0, 5_000]]);
+    const wrong = await writeTo(books, '2026-03-15', 'Alquiler duplicado', [['rent', 5_000, 0], ['bank', 0, 5_000]]);
     await entries.reverse(wrong.id, books.organizationId, { reversalDate: '2026-03-16', reason: 'Duplicado' }, { actorUserId: ACTOR });
 
     await postTo(books, '2026-04-01', 'Venta posterior al corte', [['bank', 1_000, 0], ['sales', 0, 1_000]]);
     await postTo(books, '2026-03-31', 'Depreciación fiscal acelerada', [['depreciation', 3_000, 0], ['accumulated', 0, 3_000]], books.secondLedgerId);
 
     workflows.startApprovalProcess.mockResolvedValueOnce({ id: '77777777-7777-4777-8777-777777777777' });
-    const pending = await postTo(books, '2026-03-20', 'Pendiente de aprobación', [['bank', 888_888, 0], ['sales', 0, 888_888]]);
+    const pending = await writeTo(books, '2026-03-20', 'Pendiente de aprobación', [['bank', 888_888, 0], ['sales', 0, 888_888]]);
     expect(pending.status).toBe(JournalEntryStatus.PENDING_APPROVAL);
 
     workflows.startApprovalProcess.mockResolvedValueOnce({ id: '77777777-7777-4777-8777-777777777778' });
-    const draft = await postTo(books, '2026-03-20', 'Borrador', [['bank', 999_999, 0], ['sales', 0, 999_999]]);
+    const draft = await writeTo(books, '2026-03-20', 'Borrador', [['bank', 999_999, 0], ['sales', 0, 999_999]]);
     await dataSource.query(`UPDATE journal_entries SET status = 'Draft' WHERE id = $1`, [draft.id]);
   };
 
@@ -209,19 +219,7 @@ describeWithDb('the balance sheet and the income statement, against books added 
     dataSource = await openTestDataSource();
     const balances = new AccountBalancesService(dataSource);
     reporting = new FinancialReportingService(dataSource, balances, {} as never);
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      workflows as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { workflows });
 
     company = await openBooks('Estados');
     neighbour = await openBooks('Vecina');
@@ -234,6 +232,7 @@ describeWithDb('the balance sheet and the income statement, against books added 
         company.organizationId,
         { from: '2025-01-01', to: '2025-12-31', label: { key: 'ledger.result_transfer.fiscal_year', params: { from: '2025-01-01', to: '2025-12-31' } } },
         ACTOR,
+        { type: 'FISCAL_YEAR', id: '88888888-8888-4888-8888-888888888888' },
       ),
     );
     await seedNoise(company);

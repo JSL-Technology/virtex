@@ -42,6 +42,9 @@
  *
  * Test support under `common/database/testing/` sets up its scenarios by writing these rows
  * directly. It is skipped only because no runtime file imports it, which this check also checks.
+ * The other `testing/` directories, which the API's build excludes too (`tsconfig.app.json`), may
+ * import it; they are still read for writes, and a runtime file may import none of them, so no
+ * helper can carry a scenario writer into the application.
  * Annotate a genuine exception with `subscription-writes-allow` and say why.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -54,6 +57,8 @@ const ALLOW = 'subscription-writes-allow';
 const WRITER = join('control-plane', 'subscriptions', 'subscriptions.service.ts');
 const MIGRATIONS = join('database', 'migrations') + sep;
 const TEST_SUPPORT = join('common', 'database', 'testing') + sep;
+/** The directories `tsconfig.app.json` leaves out of the API's build. */
+const TEST_ONLY = sep + 'testing' + sep;
 
 const ENTITIES = 'Subscription|ProductEnablement|OrganizationSubscriptionHistory';
 const TABLES = String.raw`"?control_plane"?\s*\.\s*"?(?:subscriptions|product_enablements)"?|"?organization_subscription_history"?`;
@@ -90,7 +95,7 @@ const PATTERNS = [
 ];
 
 /** A runtime file that imports test support would ship the scenario writers above. */
-const IMPORTS_TEST_SUPPORT = /from\s+['"][^'"]*\/database\/testing(?:\/[^'"]*)?['"]/;
+const IMPORTS_TEST_SUPPORT = /(?:from|import|require)\s*\(?\s*['"]\.[^'"]*\/testing(?:\/[^'"]*)?['"]/;
 
 function collect(dir) {
   const out = [];
@@ -174,7 +179,7 @@ for (const file of collect(SCAN_DIR)) {
   const source = readFileSync(file, 'utf8');
   const inTestSupport = rel.includes(TEST_SUPPORT);
 
-  if (!inTestSupport && IMPORTS_TEST_SUPPORT.test(source)) {
+  if (!rel.includes(TEST_ONLY) && IMPORTS_TEST_SUPPORT.test(source)) {
     const line = source.split('\n').findIndex((text) => IMPORTS_TEST_SUPPORT.test(text));
     violations.push({ file: rel, line: line + 1, what: 'runtime code imports test support', code: source.split('\n')[line].trim() });
   }

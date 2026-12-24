@@ -1,0 +1,1091 @@
+
+═══ private-import (428) ═══
+
+  ventas -> identidad  (61)
+    compliance/compliance.module.ts:10  ../organizations/entities/organization.entity
+    compliance/returns/return-dataset.ts:19  ../../organizations/entities/organization.entity
+    compliance/returns/returns.service.ts:7  ../../organizations/entities/organization.entity
+    customer-service/cases.controller.ts:3  ../users/entities/user.entity/user.entity
+    customer-service/entities/case.entity.ts:3  ../../users/entities/user.entity/user.entity
+    customer-service/entities/customer-portal-account.entity.ts:3  ../../users/entities/user.entity/user.entity
+    customers/customer-groups.controller.ts:5  ../users/entities/user.entity/user.entity
+    customers/customer-payments.service.ts:22  ../organizations/entities/organization-settings.entity
+    customers/customers.controller.ts:18  ../users/entities/user.entity/user.entity
+    customers/customers.service.ts:10  ../saas/saas.service
+    customers/customers.service.ts:11  ../saas/enums/saas-resource.enum
+    customers/entities/customer-payment.entity.ts:13  ../../organizations/entities/organization.entity
+    … y 49 más
+
+  contabilidad -> identidad  (54)
+    accounting/accounting.controller.ts:18  ../users/entities/user.entity/user.entity
+    accounting/entities/accounting-period.entity.ts:3  ../../organizations/entities/organization.entity
+    accounting/entities/fiscal-year.entity.ts:3  ../../organizations/entities/organization.entity
+    accounting/entities/ledger-mapping-rule.entity.ts:3  ../../organizations/entities/organization.entity
+    accounting/entities/ledger.entity.ts:2  ../../organizations/entities/organization.entity
+    accounting/fiscal-calendar.service.ts:4  ../organizations/entities/organization.entity
+    accounting/fiscal-year-archiving.service.ts:8  ../organizations/entities/organization-settings.entity
+    accounting/handlers/organization-provisioning.handler.ts:6  ../../organizations/entities/organization.entity
+    accounting/inflation-adjustment.service.ts:17  ../organizations/entities/organization-settings.entity
+    accounting/ledger-mapping.controller.ts:5  ../users/entities/user.entity/user.entity
+    accounting/ledgers.controller.ts:5  ../users/entities/user.entity/user.entity
+    accounting/provisioning/bookkeeping-reprovisioning.service.ts:3  ../../organizations/entities/organization.entity
+    … y 42 más
+
+  finanzas -> contabilidad  (32)
+    budgets/budget-control.service.ts:7  ../journal-entries/entities/journal-entry-line.entity
+    budgets/budget-control.service.ts:8  ../accounting/entities/ledger.entity
+    budgets/budget-control.service.ts:9  ../chart-of-accounts/entities/account.entity
+    budgets/budgets.module.ts:9  ../journal-entries/entities/journal-entry-line.entity
+    budgets/budgets.module.ts:10  ../accounting/entities/ledger.entity
+    budgets/budgets.service.ts:10  ../journal-entries/entities/journal-entry-line.entity
+    budgets/budgets.service.ts:13  ../accounting/entities/ledger.entity
+    budgets/budgets.service.ts:14  ../chart-of-accounts/entities/account.entity
+    budgets/entities/budget-line.entity.ts:2  ../../chart-of-accounts/entities/account.entity
+    reconciliation/entities/reconciliation-match-line.entity.ts:11  ../../journal-entries/entities/journal-entry-line.entity
+    reconciliation/entities/reconciliation-rule.entity.ts:12  ../../chart-of-accounts/entities/account.entity
+    reconciliation/reconciliation.service.ts:36  ../chart-of-accounts/entities/account.entity
+    … y 20 más
+
+  identidad -> configuracion  (28)
+    auth/auth-mfa.controller.ts:43  ../audit/audit.service
+    auth/auth-mfa.controller.ts:44  ../audit/entities/audit-log.entity
+    auth/auth-session.controller.ts:22  ../audit/audit.service
+    auth/auth-session.controller.ts:23  ../audit/entities/audit-log.entity
+    auth/auth.controller.ts:39  ../audit/audit.service
+    auth/auth.controller.ts:40  ../audit/entities/audit-log.entity
+    auth/events/auth.events.ts:5  ../../audit/audit.service
+    auth/events/auth.events.ts:6  ../../audit/entities/audit-log.entity
+    auth/listeners/auth-audit.listener.ts:5  ../../audit/audit.service
+    auth/listeners/auth-audit.listener.ts:6  ../../audit/entities/audit-log.entity
+    auth/services/enterprise-sso.service.ts:17  ../../audit/audit.service
+    auth/services/enterprise-sso.service.ts:18  ../../audit/entities/audit-log.entity
+    … y 16 más
+
+  ventas -> contabilidad  (28)
+    compliance/returns/return-dataset.ts:20  ../../chart-of-accounts/entities/account.entity
+    compliance/returns/return-dataset.ts:21  ../../chart-of-accounts/enums/account-enums
+    compliance/returns/return-dataset.ts:22  ../../journal-entries/entities/journal-entry.entity
+    compliance/returns/return-dataset.ts:23  ../../accounting/entities/ledger.entity
+    compliance/returns/return-dataset.ts:24  ../../chart-of-accounts/account-balances.service
+    customers/customer-payments.controller.ts:26  ../accounting/guards/period-lock.guard
+    customers/customer-payments.service.ts:17  ../journal-entries/accounting-posting.port
+    customers/customer-payments.service.ts:21  ../journal-entries/journal-entry-numbering.service
+    customers/customer-payments.service.ts:23  ../journal-entries/entities/journal.entity
+    customers/customer-payments.service.ts:24  ../accounting/entities/ledger.entity
+    customers/customer-payments.service.ts:25  ../chart-of-accounts/entities/account.entity
+    customers/customer-payments.service.ts:27  ../chart-of-accounts/enums/account-enums
+    … y 16 más
+
+  contabilidad -> configuracion  (24)
+    accounting/closing-checklist.service.ts:7  ../workflows/entities/approval-request.entity
+    accounting/ledgers.controller.ts:14  ../audit/audit-access.interceptor
+    accounting/ledgers.controller.ts:15  ../audit/audit-access.decorator
+    accounting/ledgers.controller.ts:16  ../audit/entities/audit-log.entity
+    accounting/period-closing.service.ts:34  ../audit/audit.service
+    accounting/period-closing.service.ts:35  ../audit/entities/audit-log.entity
+    accounting/year-end-close.service.ts:17  ../audit/audit.service
+    accounting/year-end-close.service.ts:18  ../audit/entities/audit-log.entity
+    chart-of-accounts/account-jobs.processor.ts:9  ../audit/audit.service
+    chart-of-accounts/account-jobs.processor.ts:10  ../audit/entities/audit-log.entity
+    chart-of-accounts/account-segments.service.ts:8  ../localization/fiscal/coa-builder
+    chart-of-accounts/chart-of-accounts.service.ts:24  ../audit/audit.service
+    … y 12 más
+
+  reportes -> contabilidad  (22)
+    analytical-reporting/analytical-reporting.service.ts:6  ../dimensions/entities/dimension.entity
+    dashboard/dashboard-charts.service.ts:4  ../chart-of-accounts/enums/account-enums
+    dashboard/dashboard.service.ts:7  ../chart-of-accounts/chart-of-accounts.service
+    dashboard/dashboard.service.ts:9  ../chart-of-accounts/enums/account-enums
+    dashboard/dashboard.service.ts:19  ../accounting/entities/ledger.entity
+    dashboard/dashboard.service.ts:26  ../chart-of-accounts/account-balances.service
+    dashboard/dashboard.service.ts:28  ../financial-reporting/financial-reporting.service
+    datasheets/datasheets.module.ts:19  ../chart-of-accounts/entities/account.entity
+    datasheets/services/datasheet-variables.service.ts:17  ../../chart-of-accounts/entities/account.entity
+    datasheets/services/datasheet-variables.service.ts:21  ../../financial-reporting/financial-reporting.service
+    datasheets/services/datasheet-variables.service.ts:24  ../../accounting/fiscal-calendar.service
+    overview/overview.module.ts:9  ../accounting/entities/accounting-period.entity
+    … y 10 más
+
+  compras -> contabilidad  (18)
+    accounts-payable/accounts-payable.controller.ts:30  ../accounting/guards/period-lock.guard
+    accounts-payable/accounts-payable.service.ts:15  ../journal-entries/accounting-posting.port
+    accounts-payable/accounts-payable.service.ts:22  ../journal-entries/ledger-narrative.service
+    accounts-payable/accounts-payable.service.ts:35  ../journal-entries/dto/create-journal-entry.dto
+    accounts-payable/accounts-payable.service.ts:38  ../journal-entries/entities/journal.entity
+    accounts-payable/accounts-payable.service.ts:39  ../accounting/entities/ledger.entity
+    accounts-payable/accounts-payable.service.ts:43  ../chart-of-accounts/enums/account-enums
+    accounts-payable/accounts-payable.service.ts:52  ../chart-of-accounts/account-balances.service
+    accounts-payable/entities/vendor-bill.entity.ts:16  ../../journal-entries/entities/journal-entry.entity
+    accounts-payable/payables-accounts.ts:2  ../chart-of-accounts/entities/account.entity
+    accounts-payable/payables-accounts.ts:3  ../chart-of-accounts/enums/account-enums
+    accounts-payable/vendor-debit-notes.controller.ts:16  ../accounting/guards/period-lock.guard
+    … y 6 más
+
+  configuracion -> identidad  (18)
+    audit/adjustments/audit-adjustments.controller.ts:22  ../../users/entities/user.entity/user.entity
+    audit/adjustments/audit-adjustments.service.ts:11  ../../users/entities/user.entity/user.entity
+    audit/audit.controller.ts:3  ../auth/guards/jwt/jwt.guard
+    audit/entities/proposed-adjustment-evidence.entity.ts:2  ../../users/entities/user.entity/user.entity
+    audit/entities/proposed-adjustment.entity.ts:4  ../../users/entities/user.entity/user.entity
+    extensions/entities/metering-record.entity.ts:10  ../../organizations/entities/organization.entity
+    extensions/entities/tenant-consent.entity.ts:13  ../../organizations/entities/organization.entity
+    localization/controllers/withholding-regimes.controller.ts:27  ../../organizations/entities/organization.entity
+    localization/fiscal/entities/tax-jurisdiction.entity.ts:12  ../../../organizations/entities/organization.entity
+    localization/fiscal/entities/tenant-withholding-regime.entity.ts:12  ../../../organizations/entities/organization.entity
+    localization/localization-provisioning.port.ts:2  ../organizations/entities/organization.entity
+    localization/services/localization.service.ts:8  ../../organizations/entities/organization.entity
+    … y 6 más
+
+  reportes -> identidad  (16)
+    dashboard/dashboard.controller.ts:4  ../users/entities/user.entity/user.entity
+    dashboard/dashboard.module.ts:13  ../organizations/entities/organization.entity
+    dashboard/dashboard.service.ts:22  ../organizations/entities/organization.entity
+    datasheets/controllers/datasheets.controller.ts:18  ../../users/entities/user.entity/user.entity
+    datasheets/datasheets.module.ts:20  ../organizations/entities/organization.entity
+    datasheets/datasheets.module.ts:21  ../organizations/entities/organization-settings.entity
+    datasheets/entities/datasheet-book.entity.ts:12  ../../users/entities/user.entity/user.entity
+    datasheets/entities/datasheet-book.entity.ts:13  ../../organizations/entities/organization.entity
+    datasheets/entities/datasheet-permission.entity.ts:10  ../../users/entities/user.entity/user.entity
+    datasheets/entities/datasheet-permission.entity.ts:11  ../../roles/entities/role.entity
+    datasheets/entities/datasheet-version.entity.ts:11  ../../users/entities/user.entity/user.entity
+    datasheets/services/datasheet-variables.service.ts:18  ../../organizations/entities/organization.entity
+    … y 4 más
+
+  reportes -> ventas  (15)
+    dashboard/dashboard-charts.service.ts:5  ../invoices/entities/invoice.entity
+    datasheets/datasheets.module.ts:12  ../invoices/entities/invoice.entity
+    datasheets/datasheets.module.ts:13  ../invoices/entities/invoice-line-item.entity
+    datasheets/datasheets.module.ts:15  ../customers/entities/customer.entity
+    datasheets/services/datasheet-import.service.ts:6  ../../invoices/entities/invoice.entity
+    datasheets/services/datasheet-import.service.ts:7  ../../customers/entities/customer.entity
+    datasheets/services/datasheet-variables.service.ts:8  ../../invoices/entities/invoice.entity
+    datasheets/services/datasheet-variables.service.ts:9  ../../invoices/entities/invoice-line-item.entity
+    overview/overview.module.ts:7  ../invoices/entities/invoice.entity
+    overview/overview.service.ts:6  ../invoices/entities/invoice.entity
+    reports/profitability.service.ts:4  ../invoices/entities/invoice-line-item.entity
+    reports/profitability.service.ts:5  ../invoices/entities/invoice.entity
+    … y 3 más
+
+  plataforma -> identidad  (11)
+    config/roles.config.ts:1  ../roles/enums/role.enum
+    currencies/exchange-rate-resolver.service.ts:20  ../organizations/services/org-settings.service
+    currencies/exchange-rate-resolver.testing.ts:3  ../organizations/services/org-settings.service
+    currencies/exchange-rate-resolver.testing.ts:4  ../organizations/entities/organization-settings.entity
+    currencies/exchange-rates.controller.ts:4  ../auth/guards/jwt/jwt.guard
+    i18n/locale.interceptor.ts:4  ../auth/dto/user-response.dto
+    mail/mail.service.ts:6  ../users/entities/user.entity/user.entity
+    shared/document-sequences/entities/document-sequence.entity.ts:1  ../../../organizations/entities/organization.entity
+    shared/idempotency/idempotency-record.entity.ts:10  ../../organizations/entities/organization.entity
+    shared/shared.module.ts:15  ../organizations/entities/organization.entity
+    shared/tenancy/tenant-country.resolver.ts:4  ../../organizations/entities/organization.entity
+
+  ventas -> configuracion  (10)
+    compliance/compliance.controller.ts:25  ../audit/audit-access.interceptor
+    compliance/compliance.controller.ts:26  ../audit/audit-access.decorator
+    compliance/compliance.controller.ts:27  ../audit/entities/audit-log.entity
+    customers/customers.service.ts:13  ../localization/services/identity-document.service
+    invoices/invoices.module.ts:12  ../localization/fiscal/entities/tenant-withholding-regime.entity
+    invoices/invoices.module.ts:33  ../localization/fiscal/withholding.module
+    invoices/invoices.service.ts:118  ../taxes/entities/tax.entity
+    invoices/invoices.service.ts:119  ../localization/fiscal/tax-determination/tax-determination.service
+    invoices/invoices.service.ts:123  ../localization/fiscal/tax-determination/tax-determination.types
+    invoices/services/withholding-resolver.service.ts:6  ../../localization/fiscal/entities/tenant-withholding-regime.entity
+
+  compras -> identidad  (9)
+    accounts-payable/accounts-payable.service.ts:23  ../organizations/entities/organization-settings.entity
+    accounts-payable/accounts-payable.service.ts:24  ../organizations/services/org-settings.service
+    accounts-payable/entities/payment-batch.entity.ts:12  ../../organizations/entities/organization.entity
+    accounts-payable/entities/vendor-bill.entity.ts:15  ../../organizations/entities/organization.entity
+    accounts-payable/vendor-debit-notes.service.ts:21  ../organizations/services/org-settings.service
+    suppliers/entities/supplier.entity.ts:1  ../../organizations/entities/organization.entity
+    suppliers/suppliers.controller.ts:20  ../users/entities/user.entity/user.entity
+    suppliers/suppliers.service.ts:8  ../saas/saas.service
+    suppliers/suppliers.service.ts:9  ../saas/enums/saas-resource.enum
+
+  configuracion -> contabilidad  (9)
+    audit/adjustments/audit-adjustment-approval.handler.ts:9  ../../journal-entries/accounting-posting.port
+    audit/adjustments/audit-adjustments.service.ts:10  ../../journal-entries/adjustments.service
+    audit/adjustments/audit-adjustments.service.ts:16  ../../journal-entries/ledger-narrative.service
+    audit/entities/proposed-adjustment.entity.ts:2  ../../accounting/entities/fiscal-year.entity
+    audit/entities/proposed-adjustment.entity.ts:3  ../../journal-entries/entities/journal.entity
+    localization/entities/coa-template.entity.ts:2  ../../chart-of-accounts/dto/create-account.dto
+    localization/fiscal/coa-builder.ts:8  ../../chart-of-accounts/enums/account-enums
+    localization/services/localization.service.ts:9  ../../chart-of-accounts/chart-of-accounts.service
+    localization/services/localization.service.ts:36  ../../accounting/provisioning/tenant-bookkeeping.provisioner
+
+  rrhh -> configuracion  (9)
+    hcm/entities/employee.entity.ts:3  ../../localization/entities/identity-document-type.entity
+    hcm/hcm.controller.ts:24  ../audit/audit-access.decorator
+    hcm/hcm.controller.ts:25  ../audit/audit-access.interceptor
+    hcm/hcm.controller.ts:26  ../audit/entities/audit-log.entity
+    hcm/hcm.service.ts:20  ../localization/services/identity-document.service
+    hcm/hcm.service.ts:21  ../localization/entities/identity-document-type.entity
+    payroll/payroll.controller.ts:26  ../audit/audit-access.decorator
+    payroll/payroll.controller.ts:27  ../audit/audit-access.interceptor
+    payroll/payroll.controller.ts:28  ../audit/entities/audit-log.entity
+
+  finanzas -> identidad  (7)
+    budgets/entities/budget.entity.ts:2  ../../organizations/entities/organization.entity
+    reconciliation/entities/bank-statement.entity.ts:12  ../../organizations/entities/organization.entity
+    reconciliation/entities/reconciliation-match.entity.ts:11  ../../organizations/entities/organization.entity
+    reconciliation/entities/reconciliation-rule.entity.ts:11  ../../organizations/entities/organization.entity
+    treasury/entities/bank-account.entity.ts:11  ../../organizations/entities/organization.entity
+    treasury/entities/bank-transfer.entity.ts:10  ../../organizations/entities/organization.entity
+    treasury/treasury.service.ts:15  ../organizations/entities/organization-settings.entity
+
+  inventario -> contabilidad  (7)
+    inventory/inventory-posting.service.ts:5  ../journal-entries/entities/journal.entity
+    inventory/inventory-posting.service.ts:7  ../journal-entries/services/journal-lookup.service
+    inventory/inventory-posting.service.ts:8  ../journal-entries/accounting-posting.port
+    inventory/inventory-posting.service.ts:9  ../journal-entries/dto/create-journal-entry.dto
+    inventory/inventory-posting.service.ts:10  ../journal-entries/entities/journal-entry.entity
+    inventory/inventory-posting.service.ts:11  ../journal-entries/accounting-posting.port
+    inventory/inventory-posting.service.ts:14  ../journal-entries/ledger-narrative.service
+
+  compras -> configuracion  (6)
+    accounts-payable/accounts-payable.module.ts:42  ../localization/fiscal/withholding.module
+    accounts-payable/accounts-payable.service.ts:36  ../workflows/workflows.service
+    accounts-payable/accounts-payable.service.ts:37  ../workflows/entities/approval-policy.entity
+    accounts-payable/vendor-bill-approval.handler.ts:4  ../workflows/entities/approval-policy.entity
+    accounts-payable/vendor-bill-approval.handler.ts:9  ../workflows/approval-handler.registry
+    suppliers/suppliers.service.ts:11  ../localization/services/identity-document.service
+
+  ventas -> inventario  (6)
+    invoices/entities/invoice-line-item.entity.ts:4  ../../inventory/entities/product.entity
+    invoices/invoices.service.ts:50  ../inventory/inventory.service
+    invoices/invoices.service.ts:52  ../inventory/entities/product.entity
+    pos/till-stock.service.ts:3  ../inventory/inventory.service
+    price-lists/entities/price-list-item.entity.ts:2  ../../inventory/entities/product.entity
+    sales/entities/quote-line.entity.ts:4  ../../inventory/entities/product.entity
+
+  rrhh -> contabilidad  (6)
+    payroll/services/payroll-accounting.service.ts:3  ../../journal-entries/accounting-posting.port
+    payroll/services/payroll-accounting.service.ts:4  ../../journal-entries/dto/create-journal-entry.dto
+    payroll/services/payroll-accounting.service.ts:5  ../../journal-entries/entities/journal-entry.entity
+    payroll/services/payroll-accounting.service.ts:10  ../../journal-entries/ledger-narrative.service
+    payroll/services/payroll-accounting.service.ts:11  ../../accounting/services/ledger-lookup.service
+    payroll/services/payroll-accounting.service.ts:12  ../../journal-entries/services/journal-lookup.service
+
+  reportes -> compras  (5)
+    datasheets/datasheets.module.ts:16  ../accounts-payable/entities/vendor-bill.entity
+    datasheets/services/datasheet-import.service.ts:8  ../../accounts-payable/entities/vendor-bill.entity
+    datasheets/services/datasheet-variables.service.ts:14  ../../accounts-payable/entities/vendor-bill.entity
+    overview/overview.module.ts:8  ../accounts-payable/entities/vendor-bill.entity
+    overview/overview.service.ts:7  ../accounts-payable/entities/vendor-bill.entity
+
+  reportes -> inventario  (4)
+    dashboard/dashboard.service.ts:8  ../inventory/inventory.service
+    datasheets/datasheets.module.ts:14  ../inventory/entities/product.entity
+    datasheets/services/datasheet-import.service.ts:5  ../../inventory/entities/product.entity
+    datasheets/services/datasheet-variables.service.ts:10  ../../inventory/entities/product.entity
+
+  reportes -> finanzas  (3)
+    datasheets/datasheets.module.ts:18  ../budgets/entities/budget.entity
+    datasheets/services/datasheet-variables.service.ts:16  ../../budgets/entities/budget.entity
+    datasheets/services/datasheet-variables.service.ts:22  ../../treasury/treasury.service
+
+  inventario -> identidad  (3)
+    inventory/entities/product.entity.ts:2  ../../organizations/entities/organization.entity
+    inventory/inventory-posting.service.ts:4  ../organizations/entities/organization-settings.entity
+    inventory/inventory-posting.service.ts:6  ../organizations/services/org-settings.service
+
+  identidad -> contabilidad  (3)
+    organizations/entities/organization-subsidiary.entity.ts:5  ../../chart-of-accounts/entities/account.entity
+    organizations/organizations.service.ts:6  ../accounting/handlers/organization-provisioning.handler
+    organizations/organizations.service.ts:11  ../chart-of-accounts/account-segments.service
+
+  compras -> finanzas  (2)
+    accounts-payable/accounts-payable.service.ts:42  ../treasury/entities/bank-account.entity
+    accounts-payable/entities/payment-batch.entity.ts:13  ../../treasury/entities/bank-account.entity
+
+  ventas -> finanzas  (2)
+    customers/customer-payments.service.ts:26  ../treasury/entities/bank-account.entity
+    customers/entities/customer-payment.entity.ts:16  ../../treasury/entities/bank-account.entity
+
+  reportes -> rrhh  (2)
+    datasheets/datasheets.module.ts:17  ../hcm/entities/employee.entity
+    datasheets/services/datasheet-variables.service.ts:15  ../../hcm/entities/employee.entity
+
+  reportes -> configuracion  (2)
+    overview/overview.module.ts:5  ../audit/entities/audit-log.entity
+    overview/overview.service.ts:4  ../audit/entities/audit-log.entity
+
+  rrhh -> identidad  (2)
+    payroll/services/payroll-accounting.service.ts:13  ../../organizations/services/org-settings.service
+    payroll/services/payroll-accounting.service.ts:14  ../../organizations/entities/organization-settings.entity
+
+  compras -> inventario  (2)
+    procurement/entities/purchase-order-line.entity.ts:4  ../../inventory/entities/product.entity
+    procurement/entities/purchase-requisition-line.entity.ts:5  ../../inventory/entities/product.entity
+
+  compras -> ventas  (1)
+    accounts-payable/accounts-payable.service.ts:21  ../invoices/services/withholding-resolver.service
+
+  configuracion -> ventas  (1)
+    localization/fiscal/withholding.module.ts:2  ../../invoices/services/withholding-resolver.service
+
+═══ private-import:spec (232) ═══
+
+  finanzas -> contabilidad  (35)
+    budgets/budgets.spec.ts:6  ../accounting/entities/ledger.entity
+    budgets/budgets.spec.ts:7  ../journal-entries/entities/journal.entity
+    budgets/budgets.spec.ts:8  ../chart-of-accounts/entities/account.entity
+    budgets/budgets.spec.ts:13  ../chart-of-accounts/enums/account-enums
+    budgets/budgets.spec.ts:14  ../accounting/entities/accounting-period.entity
+    budgets/budgets.spec.ts:15  ../journal-entries/entities/journal-entry.entity
+    budgets/budgets.spec.ts:16  ../journal-entries/entities/journal-entry-attachment.entity
+    budgets/budgets.spec.ts:17  ../journal-entries/entities/journal-entry-line.entity
+    budgets/budgets.spec.ts:18  ../journal-entries/journal-entries.service
+    budgets/budgets.spec.ts:19  ../journal-entries/journal-entry-numbering.service
+    budgets/budgets.spec.ts:20  ../journal-entries/dto/create-journal-entry.dto
+    reconciliation/reconciliation.spec.ts:2  ../journal-entries/services/journal-query.service
+    … y 23 más
+
+  contabilidad -> identidad  (27)
+    accounting/fiscal-calendar.spec.ts:2  ../organizations/entities/organization.entity
+    accounting/general-ledger.spec.ts:6  ../organizations/entities/organization.entity
+    accounting/general-ledger.spec.ts:7  ../organizations/entities/organization-settings.entity
+    accounting/ledger-integrity.spec.ts:2  ../organizations/services/org-settings.service
+    accounting/ledger-integrity.spec.ts:3  ../organizations/entities/organization-settings.entity
+    accounting/ledger-integrity.spec.ts:7  ../organizations/entities/organization.entity
+    accounting/period-close.spec.ts:2  ../organizations/services/org-settings.service
+    accounting/period-close.spec.ts:5  ../organizations/entities/organization-settings.entity
+    accounting/period-close.spec.ts:7  ../organizations/entities/organization.entity
+    accounting/provisioning/tenant-bookkeeping.provisioner.spec.ts:2  ../../organizations/entities/organization.entity
+    consolidation/consolidation.spec.ts:2  ../organizations/services/org-settings.service
+    consolidation/consolidation.spec.ts:3  ../organizations/entities/organization-settings.entity
+    … y 15 más
+
+  ventas -> contabilidad  (23)
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:7  ../../accounting/entities/ledger.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:8  ../../journal-entries/entities/journal.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:9  ../../chart-of-accounts/entities/account.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:15  ../../chart-of-accounts/enums/account-enums
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:19  ../../accounting/entities/accounting-period.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:20  ../../journal-entries/entities/journal-entry.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:21  ../../journal-entries/entities/journal-entry-attachment.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:22  ../../journal-entries/journal-entries.service
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:23  ../../journal-entries/journal-entry-numbering.service
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:26  ../../chart-of-accounts/account-balances.service
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:27  ../../journal-entries/dto/create-journal-entry.dto
+    customers/customer-payments.spec.ts:5  ../accounting/entities/ledger.entity
+    … y 11 más
+
+  contabilidad -> configuracion  (22)
+    accounting/general-ledger.spec.ts:24  ../audit/audit.service
+    accounting/general-ledger.spec.ts:25  ../audit/entities/audit-log.entity
+    accounting/ledger-integrity.spec.ts:29  ../audit/audit.service
+    accounting/ledger-integrity.spec.ts:30  ../audit/entities/audit-log.entity
+    accounting/period-close.spec.ts:29  ../audit/audit.service
+    accounting/period-close.spec.ts:30  ../audit/entities/audit-log.entity
+    chart-of-accounts/account-segments.service.spec.ts:3  ../localization/fiscal/coa-builder
+    chart-of-accounts/chart-of-accounts.segments.spec.ts:9  ../audit/audit.service
+    consolidation/consolidation.spec.ts:21  ../audit/audit.service
+    consolidation/consolidation.spec.ts:22  ../audit/entities/audit-log.entity
+    financial-reporting/cash-flow-statement.spec.ts:25  ../audit/audit.service
+    financial-reporting/cash-flow-statement.spec.ts:26  ../audit/entities/audit-log.entity
+    … y 10 más
+
+  configuracion -> contabilidad  (20)
+    audit/adjustments/audit-adjustments.spec.ts:7  ../../accounting/entities/ledger.entity
+    audit/adjustments/audit-adjustments.spec.ts:8  ../../journal-entries/entities/journal.entity
+    audit/adjustments/audit-adjustments.spec.ts:9  ../../chart-of-accounts/entities/account.entity
+    audit/adjustments/audit-adjustments.spec.ts:15  ../../chart-of-accounts/enums/account-enums
+    audit/adjustments/audit-adjustments.spec.ts:16  ../../accounting/entities/accounting-period.entity
+    audit/adjustments/audit-adjustments.spec.ts:17  ../../accounting/entities/fiscal-year.entity
+    audit/adjustments/audit-adjustments.spec.ts:21  ../../journal-entries/entities/journal-entry.entity
+    audit/adjustments/audit-adjustments.spec.ts:22  ../../journal-entries/entities/journal-entry-attachment.entity
+    audit/adjustments/audit-adjustments.spec.ts:23  ../../journal-entries/journal-entries.service
+    audit/adjustments/audit-adjustments.spec.ts:24  ../../journal-entries/journal-entry-numbering.service
+    audit/adjustments/audit-adjustments.spec.ts:25  ../../journal-entries/adjustments.service
+    audit/financial-audit.spec.ts:5  ../chart-of-accounts/entities/account.entity
+    … y 8 más
+
+  ventas -> identidad  (14)
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:5  ../../organizations/entities/organization.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:6  ../../organizations/entities/organization-settings.entity
+    customers/customer-payments.spec.ts:3  ../organizations/entities/organization.entity
+    customers/customer-payments.spec.ts:4  ../organizations/entities/organization-settings.entity
+    einvoicing/regimes/ar/afip.spec.ts:9  ../../../organizations/entities/organization.entity
+    einvoicing/regimes/br/nfe.spec.ts:3  ../../../organizations/entities/organization.entity
+    einvoicing/regimes/cl/sii.spec.ts:3  ../../../organizations/entities/organization.entity
+    einvoicing/regimes/co/dian.spec.ts:4  ../../../organizations/entities/organization.entity
+    einvoicing/regimes/ec/sri.spec.ts:3  ../../../organizations/entities/organization.entity
+    einvoicing/regimes/mx/cfdi.spec.ts:5  ../../../organizations/entities/organization.entity
+    einvoicing/regimes/pe/sunat.spec.ts:3  ../../../organizations/entities/organization.entity
+    einvoicing/regimes/regime-adapters.spec.ts:5  ../../organizations/entities/organization.entity
+    … y 2 más
+
+  inventario -> contabilidad  (13)
+    inventory/inventory-posting.spec.ts:3  ../accounting/period-gate.source
+    inventory/inventory-posting.spec.ts:6  ../journal-entries/services/journal-lookup.service
+    inventory/inventory-posting.spec.ts:10  ../accounting/entities/ledger.entity
+    inventory/inventory-posting.spec.ts:11  ../journal-entries/entities/journal.entity
+    inventory/inventory-posting.spec.ts:12  ../chart-of-accounts/entities/account.entity
+    inventory/inventory-posting.spec.ts:18  ../chart-of-accounts/enums/account-enums
+    inventory/inventory-posting.spec.ts:22  ../accounting/entities/accounting-period.entity
+    inventory/inventory-posting.spec.ts:23  ../journal-entries/entities/journal-entry.entity
+    inventory/inventory-posting.spec.ts:24  ../journal-entries/entities/journal-entry-attachment.entity
+    inventory/inventory-posting.spec.ts:25  ../journal-entries/journal-entries.service
+    inventory/inventory-posting.spec.ts:26  ../journal-entries/journal-entry-numbering.service
+    inventory/inventory-posting.spec.ts:29  ../chart-of-accounts/account-balances.service
+    … y 1 más
+
+  compras -> contabilidad  (11)
+    accounts-payable/accounts-payable.spec.ts:8  ../accounting/entities/ledger.entity
+    accounts-payable/accounts-payable.spec.ts:9  ../journal-entries/entities/journal.entity
+    accounts-payable/accounts-payable.spec.ts:10  ../chart-of-accounts/entities/account.entity
+    accounts-payable/accounts-payable.spec.ts:18  ../chart-of-accounts/enums/account-enums
+    accounts-payable/accounts-payable.spec.ts:22  ../accounting/entities/accounting-period.entity
+    accounts-payable/accounts-payable.spec.ts:23  ../journal-entries/entities/journal-entry.entity
+    accounts-payable/accounts-payable.spec.ts:24  ../journal-entries/entities/journal-entry-attachment.entity
+    accounts-payable/accounts-payable.spec.ts:25  ../journal-entries/journal-entries.service
+    accounts-payable/accounts-payable.spec.ts:26  ../journal-entries/journal-entry-numbering.service
+    accounts-payable/accounts-payable.spec.ts:29  ../chart-of-accounts/account-balances.service
+    accounts-payable/accounts-payable.spec.ts:41  ../journal-entries/ledger-narrative.service
+
+  configuracion -> identidad  (7)
+    audit/adjustments/audit-adjustments.spec.ts:5  ../../organizations/entities/organization.entity
+    audit/adjustments/audit-adjustments.spec.ts:6  ../../organizations/entities/organization-settings.entity
+    audit/adjustments/audit-adjustments.spec.ts:29  ../../users/entities/user.entity/user.entity
+    audit/financial-audit.spec.ts:2  ../organizations/entities/organization.entity
+    audit/financial-audit.spec.ts:3  ../organizations/entities/organization-settings.entity
+    documents/documents.spec.ts:3  ../organizations/entities/organization.entity
+    localization/fiscal/tax-determination/tax-determination.spec.ts:2  ../../../organizations/entities/organization.entity
+
+  reportes -> ventas  (7)
+    dashboard/dashboard-charts.spec.ts:3  ../customers/entities/customer.entity
+    dashboard/dashboard-charts.spec.ts:4  ../invoices/entities/invoice.entity
+    overview/overview.spec.ts:5  ../invoices/entities/invoice.entity
+    overview/overview.spec.ts:11  ../customers/entities/customer.entity
+    reports/profitability.spec.ts:4  ../customers/entities/customer.entity
+    reports/profitability.spec.ts:6  ../invoices/entities/invoice.entity
+    reports/profitability.spec.ts:7  ../invoices/entities/invoice-line-item.entity
+
+  finanzas -> configuracion  (6)
+    budgets/budgets.spec.ts:21  ../audit/audit.service
+    budgets/budgets.spec.ts:22  ../audit/entities/audit-log.entity
+    reconciliation/reconciliation.spec.ts:25  ../audit/audit.service
+    reconciliation/reconciliation.spec.ts:26  ../audit/entities/audit-log.entity
+    treasury/treasury.spec.ts:25  ../audit/audit.service
+    treasury/treasury.spec.ts:26  ../audit/entities/audit-log.entity
+
+  compras -> identidad  (5)
+    accounts-payable/accounts-payable.spec.ts:3  ../organizations/services/org-settings.service
+    accounts-payable/accounts-payable.spec.ts:6  ../organizations/entities/organization.entity
+    accounts-payable/accounts-payable.spec.ts:7  ../organizations/entities/organization-settings.entity
+    procurement/procurement.spec.ts:3  ../organizations/entities/organization.entity
+    procurement/rfqs-agreements.spec.ts:3  ../organizations/entities/organization.entity
+
+  finanzas -> identidad  (5)
+    budgets/budgets.spec.ts:4  ../organizations/entities/organization.entity
+    budgets/budgets.spec.ts:5  ../organizations/entities/organization-settings.entity
+    reconciliation/reconciliation.spec.ts:6  ../organizations/entities/organization.entity
+    treasury/treasury.spec.ts:5  ../organizations/entities/organization.entity
+    treasury/treasury.spec.ts:6  ../organizations/entities/organization-settings.entity
+
+  ventas -> configuracion  (5)
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:24  ../../audit/audit.service
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:25  ../../audit/entities/audit-log.entity
+    customers/customer-payments.spec.ts:25  ../audit/audit.service
+    customers/customer-payments.spec.ts:26  ../audit/entities/audit-log.entity
+    invoices/withholding-resolver.spec.ts:5  ../localization/fiscal/entities/tenant-withholding-regime.entity
+
+  reportes -> identidad  (5)
+    dashboard/dashboard-charts.spec.ts:2  ../organizations/entities/organization.entity
+    overview/overview.spec.ts:2  ../organizations/entities/organization.entity
+    overview/overview.spec.ts:4  ../users/entities/user.entity/user.entity
+    reports/profitability.spec.ts:2  ../organizations/entities/organization.entity
+    reports/profitability.spec.ts:3  ../organizations/entities/organization-settings.entity
+
+  identidad -> configuracion  (4)
+    auth/auth.service.spec.ts:15  ../audit/audit.service
+    auth/services/registration.service.spec.ts:21  ../../localization/services/localization.service
+    auth/strategies/registration/registration-strategy.spec.ts:5  ../../../localization/services/localization.service
+    users/users.service.spec.ts:20  ../audit/audit.service
+
+  reportes -> contabilidad  (4)
+    dashboard/dashboard-charts.spec.ts:9  ../accounting/entities/accounting-period.entity
+    overview/overview.spec.ts:10  ../accounting/entities/accounting-period.entity
+    reports/report-parameters.spec.ts:10  ../journal-entries/dto/general-ledger-report.dto
+    reports/report-parameters.spec.ts:11  ../journal-entries/dto/journal-report.dto
+
+  inventario -> identidad  (3)
+    inventory/inventory-posting.spec.ts:5  ../organizations/services/org-settings.service
+    inventory/inventory-posting.spec.ts:8  ../organizations/entities/organization.entity
+    inventory/inventory-posting.spec.ts:9  ../organizations/entities/organization-settings.entity
+
+  compras -> configuracion  (2)
+    accounts-payable/accounts-payable.spec.ts:27  ../audit/audit.service
+    accounts-payable/accounts-payable.spec.ts:28  ../audit/entities/audit-log.entity
+
+  configuracion -> finanzas  (2)
+    audit/financial-audit.spec.ts:4  ../treasury/entities/bank-account.entity
+    audit/financial-audit.spec.ts:12  ../budgets/entities/budget.entity
+
+  reportes -> inventario  (2)
+    dashboard/dashboard-charts.spec.ts:5  ../inventory/entities/product.entity
+    reports/profitability.spec.ts:5  ../inventory/entities/product.entity
+
+  inventario -> configuracion  (2)
+    inventory/inventory-posting.spec.ts:27  ../audit/audit.service
+    inventory/inventory-posting.spec.ts:28  ../audit/entities/audit-log.entity
+
+  reportes -> compras  (2)
+    overview/overview.spec.ts:6  ../accounts-payable/entities/vendor-bill.entity
+    overview/overview.spec.ts:12  ../suppliers/entities/supplier.entity
+
+  compras -> finanzas  (1)
+    accounts-payable/accounts-payable.spec.ts:38  ../treasury/entities/bank-account.entity
+
+  compras -> ventas  (1)
+    accounts-payable/accounts-payable.spec.ts:39  ../invoices/services/withholding-resolver.service
+
+  ventas -> finanzas  (1)
+    customers/customer-payments.spec.ts:41  ../treasury/entities/bank-account.entity
+
+  plataforma -> ventas  (1)
+    i18n/validation-messages.spec.ts:17  ../pos/dto/open-shift.dto
+
+  plataforma -> identidad  (1)
+    i18n/validation-messages.spec.ts:18  ../auth/dto/register-user.dto
+
+  reportes -> configuracion  (1)
+    overview/overview.spec.ts:3  ../audit/entities/audit-log.entity
+
+═══ forbidden-dependency (199) ═══
+
+  ventas -> contabilidad  (35)
+    compliance/compliance.module.ts:13  ../chart-of-accounts/chart-of-accounts.module
+    compliance/returns/return-dataset.ts:20  ../../chart-of-accounts/entities/account.entity
+    compliance/returns/return-dataset.ts:21  ../../chart-of-accounts/enums/account-enums
+    compliance/returns/return-dataset.ts:22  ../../journal-entries/entities/journal-entry.entity
+    compliance/returns/return-dataset.ts:23  ../../accounting/entities/ledger.entity
+    compliance/returns/return-dataset.ts:24  ../../chart-of-accounts/account-balances.service
+    customers/customer-payments.controller.ts:26  ../accounting/guards/period-lock.guard
+    customers/customer-payments.service.ts:17  ../journal-entries/accounting-posting.port
+    customers/customer-payments.service.ts:21  ../journal-entries/journal-entry-numbering.service
+    customers/customer-payments.service.ts:23  ../journal-entries/entities/journal.entity
+    customers/customer-payments.service.ts:24  ../accounting/entities/ledger.entity
+    customers/customer-payments.service.ts:25  ../chart-of-accounts/entities/account.entity
+    … y 23 más
+
+  identidad -> configuracion  (34)
+    auth/auth-mfa.controller.ts:43  ../audit/audit.service
+    auth/auth-mfa.controller.ts:44  ../audit/entities/audit-log.entity
+    auth/auth-session.controller.ts:22  ../audit/audit.service
+    auth/auth-session.controller.ts:23  ../audit/entities/audit-log.entity
+    auth/auth.controller.ts:39  ../audit/audit.service
+    auth/auth.controller.ts:40  ../audit/entities/audit-log.entity
+    auth/auth.module.ts:62  ../localization/localization.module
+    auth/auth.module.ts:63  ../audit/audit.module
+    auth/events/auth.events.ts:5  ../../audit/audit.service
+    auth/events/auth.events.ts:6  ../../audit/entities/audit-log.entity
+    auth/listeners/auth-audit.listener.ts:5  ../../audit/audit.service
+    auth/listeners/auth-audit.listener.ts:6  ../../audit/entities/audit-log.entity
+    … y 22 más
+
+  reportes -> contabilidad  (27)
+    analytical-reporting/analytical-reporting.service.ts:6  ../dimensions/entities/dimension.entity
+    dashboard/dashboard-charts.service.ts:4  ../chart-of-accounts/enums/account-enums
+    dashboard/dashboard.module.ts:7  ../chart-of-accounts/chart-of-accounts.module
+    dashboard/dashboard.module.ts:11  ../financial-reporting/financial-reporting.module
+    dashboard/dashboard.service.ts:7  ../chart-of-accounts/chart-of-accounts.service
+    dashboard/dashboard.service.ts:9  ../chart-of-accounts/enums/account-enums
+    dashboard/dashboard.service.ts:19  ../accounting/entities/ledger.entity
+    dashboard/dashboard.service.ts:26  ../chart-of-accounts/account-balances.service
+    dashboard/dashboard.service.ts:28  ../financial-reporting/financial-reporting.service
+    datasheets/datasheets.module.ts:19  ../chart-of-accounts/entities/account.entity
+    datasheets/datasheets.module.ts:22  ../financial-reporting/financial-reporting.module
+    datasheets/datasheets.module.ts:26  ../accounting/accounting.module
+    … y 15 más
+
+  compras -> contabilidad  (23)
+    accounts-payable/accounts-payable.controller.ts:30  ../accounting/guards/period-lock.guard
+    accounts-payable/accounts-payable.module.ts:27  ../journal-entries/journal-entries.module
+    accounts-payable/accounts-payable.module.ts:33  ../accounting/period-lock.module
+    accounts-payable/accounts-payable.module.ts:34  ../accounting/accounting.module
+    accounts-payable/accounts-payable.module.ts:39  ../chart-of-accounts/chart-of-accounts.module
+    accounts-payable/accounts-payable.service.ts:15  ../journal-entries/accounting-posting.port
+    accounts-payable/accounts-payable.service.ts:22  ../journal-entries/ledger-narrative.service
+    accounts-payable/accounts-payable.service.ts:35  ../journal-entries/dto/create-journal-entry.dto
+    accounts-payable/accounts-payable.service.ts:38  ../journal-entries/entities/journal.entity
+    accounts-payable/accounts-payable.service.ts:39  ../accounting/entities/ledger.entity
+    accounts-payable/accounts-payable.service.ts:43  ../chart-of-accounts/enums/account-enums
+    accounts-payable/accounts-payable.service.ts:52  ../chart-of-accounts/account-balances.service
+    … y 11 más
+
+  reportes -> ventas  (17)
+    dashboard/dashboard-charts.service.ts:5  ../invoices/entities/invoice.entity
+    datasheets/datasheets.module.ts:12  ../invoices/entities/invoice.entity
+    datasheets/datasheets.module.ts:13  ../invoices/entities/invoice-line-item.entity
+    datasheets/datasheets.module.ts:15  ../customers/entities/customer.entity
+    datasheets/services/datasheet-import.service.ts:6  ../../invoices/entities/invoice.entity
+    datasheets/services/datasheet-import.service.ts:7  ../../customers/entities/customer.entity
+    datasheets/services/datasheet-variables.service.ts:8  ../../invoices/entities/invoice.entity
+    datasheets/services/datasheet-variables.service.ts:9  ../../invoices/entities/invoice-line-item.entity
+    overview/overview.module.ts:7  ../invoices/entities/invoice.entity
+    overview/overview.service.ts:6  ../invoices/entities/invoice.entity
+    reports/profitability.service.ts:4  ../invoices/entities/invoice-line-item.entity
+    reports/profitability.service.ts:5  ../invoices/entities/invoice.entity
+    … y 5 más
+
+  configuracion -> contabilidad  (12)
+    audit/adjustments/audit-adjustment-approval.handler.ts:9  ../../journal-entries/accounting-posting.port
+    audit/adjustments/audit-adjustments.module.ts:10  ../../journal-entries/journal-entries.module
+    audit/adjustments/audit-adjustments.service.ts:10  ../../journal-entries/adjustments.service
+    audit/adjustments/audit-adjustments.service.ts:16  ../../journal-entries/ledger-narrative.service
+    audit/entities/proposed-adjustment.entity.ts:2  ../../accounting/entities/fiscal-year.entity
+    audit/entities/proposed-adjustment.entity.ts:3  ../../journal-entries/entities/journal.entity
+    localization/entities/coa-template.entity.ts:2  ../../chart-of-accounts/dto/create-account.dto
+    localization/fiscal/coa-builder.ts:8  ../../chart-of-accounts/enums/account-enums
+    localization/localization-provisioning.module.ts:18  ../chart-of-accounts/chart-of-accounts.module
+    localization/localization-provisioning.module.ts:22  ../accounting/accounting.module
+    localization/services/localization.service.ts:9  ../../chart-of-accounts/chart-of-accounts.service
+    localization/services/localization.service.ts:36  ../../accounting/provisioning/tenant-bookkeeping.provisioner
+
+  plataforma -> identidad  (11)
+    config/roles.config.ts:1  ../roles/enums/role.enum
+    currencies/exchange-rate-resolver.service.ts:20  ../organizations/services/org-settings.service
+    currencies/exchange-rate-resolver.testing.ts:3  ../organizations/services/org-settings.service
+    currencies/exchange-rate-resolver.testing.ts:4  ../organizations/entities/organization-settings.entity
+    currencies/exchange-rates.controller.ts:4  ../auth/guards/jwt/jwt.guard
+    i18n/locale.interceptor.ts:4  ../auth/dto/user-response.dto
+    mail/mail.service.ts:6  ../users/entities/user.entity/user.entity
+    shared/document-sequences/entities/document-sequence.entity.ts:1  ../../../organizations/entities/organization.entity
+    shared/idempotency/idempotency-record.entity.ts:10  ../../organizations/entities/organization.entity
+    shared/shared.module.ts:15  ../organizations/entities/organization.entity
+    shared/tenancy/tenant-country.resolver.ts:4  ../../organizations/entities/organization.entity
+
+  inventario -> contabilidad  (8)
+    inventory/inventory-posting.service.ts:5  ../journal-entries/entities/journal.entity
+    inventory/inventory-posting.service.ts:7  ../journal-entries/services/journal-lookup.service
+    inventory/inventory-posting.service.ts:8  ../journal-entries/accounting-posting.port
+    inventory/inventory-posting.service.ts:9  ../journal-entries/dto/create-journal-entry.dto
+    inventory/inventory-posting.service.ts:10  ../journal-entries/entities/journal-entry.entity
+    inventory/inventory-posting.service.ts:11  ../journal-entries/accounting-posting.port
+    inventory/inventory-posting.service.ts:14  ../journal-entries/ledger-narrative.service
+    inventory/inventory.module.ts:26  ../journal-entries/journal-entries.module
+
+  rrhh -> contabilidad  (8)
+    payroll/payroll.module.ts:5  ../journal-entries/journal-entries.module
+    payroll/payroll.module.ts:6  ../accounting/accounting.module
+    payroll/services/payroll-accounting.service.ts:3  ../../journal-entries/accounting-posting.port
+    payroll/services/payroll-accounting.service.ts:4  ../../journal-entries/dto/create-journal-entry.dto
+    payroll/services/payroll-accounting.service.ts:5  ../../journal-entries/entities/journal-entry.entity
+    payroll/services/payroll-accounting.service.ts:10  ../../journal-entries/ledger-narrative.service
+    payroll/services/payroll-accounting.service.ts:11  ../../accounting/services/ledger-lookup.service
+    payroll/services/payroll-accounting.service.ts:12  ../../journal-entries/services/journal-lookup.service
+
+  reportes -> inventario  (5)
+    dashboard/dashboard.module.ts:8  ../inventory/inventory.module
+    dashboard/dashboard.service.ts:8  ../inventory/inventory.service
+    datasheets/datasheets.module.ts:14  ../inventory/entities/product.entity
+    datasheets/services/datasheet-import.service.ts:5  ../../inventory/entities/product.entity
+    datasheets/services/datasheet-variables.service.ts:10  ../../inventory/entities/product.entity
+
+  reportes -> compras  (5)
+    datasheets/datasheets.module.ts:16  ../accounts-payable/entities/vendor-bill.entity
+    datasheets/services/datasheet-import.service.ts:8  ../../accounts-payable/entities/vendor-bill.entity
+    datasheets/services/datasheet-variables.service.ts:14  ../../accounts-payable/entities/vendor-bill.entity
+    overview/overview.module.ts:8  ../accounts-payable/entities/vendor-bill.entity
+    overview/overview.service.ts:7  ../accounts-payable/entities/vendor-bill.entity
+
+  reportes -> finanzas  (4)
+    datasheets/datasheets.module.ts:18  ../budgets/entities/budget.entity
+    datasheets/datasheets.module.ts:23  ../treasury/treasury.module
+    datasheets/services/datasheet-variables.service.ts:16  ../../budgets/entities/budget.entity
+    datasheets/services/datasheet-variables.service.ts:22  ../../treasury/treasury.service
+
+  identidad -> contabilidad  (4)
+    organizations/entities/organization-subsidiary.entity.ts:5  ../../chart-of-accounts/entities/account.entity
+    organizations/organizations.module.ts:17  ../chart-of-accounts/chart-of-accounts.module
+    organizations/organizations.service.ts:6  ../accounting/handlers/organization-provisioning.handler
+    organizations/organizations.service.ts:11  ../chart-of-accounts/account-segments.service
+
+  configuracion -> ventas  (3)
+    localization/fiscal/withholding.module.ts:2  ../../invoices/services/withholding-resolver.service
+    localization/localization-provisioning.module.ts:23  ../einvoicing/einvoicing.module
+    localization/localization.module.ts:14  ../einvoicing/einvoicing.module
+
+  reportes -> rrhh  (2)
+    datasheets/datasheets.module.ts:17  ../hcm/entities/employee.entity
+    datasheets/services/datasheet-variables.service.ts:15  ../../hcm/entities/employee.entity
+
+  compras -> ventas  (1)
+    accounts-payable/accounts-payable.service.ts:21  ../invoices/services/withholding-resolver.service
+
+═══ forbidden-dependency:spec (91) ═══
+
+  ventas -> contabilidad  (23)
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:7  ../../accounting/entities/ledger.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:8  ../../journal-entries/entities/journal.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:9  ../../chart-of-accounts/entities/account.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:15  ../../chart-of-accounts/enums/account-enums
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:19  ../../accounting/entities/accounting-period.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:20  ../../journal-entries/entities/journal-entry.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:21  ../../journal-entries/entities/journal-entry-attachment.entity
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:22  ../../journal-entries/journal-entries.service
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:23  ../../journal-entries/journal-entry-numbering.service
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:26  ../../chart-of-accounts/account-balances.service
+    compliance/returns/mx-electronic-accounting.integration.spec.ts:27  ../../journal-entries/dto/create-journal-entry.dto
+    customers/customer-payments.spec.ts:5  ../accounting/entities/ledger.entity
+    … y 11 más
+
+  configuracion -> contabilidad  (20)
+    audit/adjustments/audit-adjustments.spec.ts:7  ../../accounting/entities/ledger.entity
+    audit/adjustments/audit-adjustments.spec.ts:8  ../../journal-entries/entities/journal.entity
+    audit/adjustments/audit-adjustments.spec.ts:9  ../../chart-of-accounts/entities/account.entity
+    audit/adjustments/audit-adjustments.spec.ts:15  ../../chart-of-accounts/enums/account-enums
+    audit/adjustments/audit-adjustments.spec.ts:16  ../../accounting/entities/accounting-period.entity
+    audit/adjustments/audit-adjustments.spec.ts:17  ../../accounting/entities/fiscal-year.entity
+    audit/adjustments/audit-adjustments.spec.ts:21  ../../journal-entries/entities/journal-entry.entity
+    audit/adjustments/audit-adjustments.spec.ts:22  ../../journal-entries/entities/journal-entry-attachment.entity
+    audit/adjustments/audit-adjustments.spec.ts:23  ../../journal-entries/journal-entries.service
+    audit/adjustments/audit-adjustments.spec.ts:24  ../../journal-entries/journal-entry-numbering.service
+    audit/adjustments/audit-adjustments.spec.ts:25  ../../journal-entries/adjustments.service
+    audit/financial-audit.spec.ts:5  ../chart-of-accounts/entities/account.entity
+    … y 8 más
+
+  inventario -> contabilidad  (13)
+    inventory/inventory-posting.spec.ts:3  ../accounting/period-gate.source
+    inventory/inventory-posting.spec.ts:6  ../journal-entries/services/journal-lookup.service
+    inventory/inventory-posting.spec.ts:10  ../accounting/entities/ledger.entity
+    inventory/inventory-posting.spec.ts:11  ../journal-entries/entities/journal.entity
+    inventory/inventory-posting.spec.ts:12  ../chart-of-accounts/entities/account.entity
+    inventory/inventory-posting.spec.ts:18  ../chart-of-accounts/enums/account-enums
+    inventory/inventory-posting.spec.ts:22  ../accounting/entities/accounting-period.entity
+    inventory/inventory-posting.spec.ts:23  ../journal-entries/entities/journal-entry.entity
+    inventory/inventory-posting.spec.ts:24  ../journal-entries/entities/journal-entry-attachment.entity
+    inventory/inventory-posting.spec.ts:25  ../journal-entries/journal-entries.service
+    inventory/inventory-posting.spec.ts:26  ../journal-entries/journal-entry-numbering.service
+    inventory/inventory-posting.spec.ts:29  ../chart-of-accounts/account-balances.service
+    … y 1 más
+
+  compras -> contabilidad  (11)
+    accounts-payable/accounts-payable.spec.ts:8  ../accounting/entities/ledger.entity
+    accounts-payable/accounts-payable.spec.ts:9  ../journal-entries/entities/journal.entity
+    accounts-payable/accounts-payable.spec.ts:10  ../chart-of-accounts/entities/account.entity
+    accounts-payable/accounts-payable.spec.ts:18  ../chart-of-accounts/enums/account-enums
+    accounts-payable/accounts-payable.spec.ts:22  ../accounting/entities/accounting-period.entity
+    accounts-payable/accounts-payable.spec.ts:23  ../journal-entries/entities/journal-entry.entity
+    accounts-payable/accounts-payable.spec.ts:24  ../journal-entries/entities/journal-entry-attachment.entity
+    accounts-payable/accounts-payable.spec.ts:25  ../journal-entries/journal-entries.service
+    accounts-payable/accounts-payable.spec.ts:26  ../journal-entries/journal-entry-numbering.service
+    accounts-payable/accounts-payable.spec.ts:29  ../chart-of-accounts/account-balances.service
+    accounts-payable/accounts-payable.spec.ts:41  ../journal-entries/ledger-narrative.service
+
+  reportes -> ventas  (7)
+    dashboard/dashboard-charts.spec.ts:3  ../customers/entities/customer.entity
+    dashboard/dashboard-charts.spec.ts:4  ../invoices/entities/invoice.entity
+    overview/overview.spec.ts:5  ../invoices/entities/invoice.entity
+    overview/overview.spec.ts:11  ../customers/entities/customer.entity
+    reports/profitability.spec.ts:4  ../customers/entities/customer.entity
+    reports/profitability.spec.ts:6  ../invoices/entities/invoice.entity
+    reports/profitability.spec.ts:7  ../invoices/entities/invoice-line-item.entity
+
+  identidad -> configuracion  (4)
+    auth/auth.service.spec.ts:15  ../audit/audit.service
+    auth/services/registration.service.spec.ts:21  ../../localization/services/localization.service
+    auth/strategies/registration/registration-strategy.spec.ts:5  ../../../localization/services/localization.service
+    users/users.service.spec.ts:20  ../audit/audit.service
+
+  reportes -> contabilidad  (4)
+    dashboard/dashboard-charts.spec.ts:9  ../accounting/entities/accounting-period.entity
+    overview/overview.spec.ts:10  ../accounting/entities/accounting-period.entity
+    reports/report-parameters.spec.ts:10  ../journal-entries/dto/general-ledger-report.dto
+    reports/report-parameters.spec.ts:11  ../journal-entries/dto/journal-report.dto
+
+  configuracion -> finanzas  (2)
+    audit/financial-audit.spec.ts:4  ../treasury/entities/bank-account.entity
+    audit/financial-audit.spec.ts:12  ../budgets/entities/budget.entity
+
+  reportes -> inventario  (2)
+    dashboard/dashboard-charts.spec.ts:5  ../inventory/entities/product.entity
+    reports/profitability.spec.ts:5  ../inventory/entities/product.entity
+
+  reportes -> compras  (2)
+    overview/overview.spec.ts:6  ../accounts-payable/entities/vendor-bill.entity
+    overview/overview.spec.ts:12  ../suppliers/entities/supplier.entity
+
+  compras -> ventas  (1)
+    accounts-payable/accounts-payable.spec.ts:39  ../invoices/services/withholding-resolver.service
+
+  plataforma -> ventas  (1)
+    i18n/validation-messages.spec.ts:17  ../pos/dto/open-shift.dto
+
+  plataforma -> identidad  (1)
+    i18n/validation-messages.spec.ts:18  ../auth/dto/register-user.dto
+
+═══ module-cycle (5) ═══
+
+  contabilidad -> identidad  (1)
+    (grafo):0  contabilidad <-> identidad
+
+  configuracion -> contabilidad  (1)
+    (grafo):0  configuracion <-> contabilidad
+
+  configuracion -> identidad  (1)
+    (grafo):0  configuracion <-> identidad
+
+  identidad -> plataforma  (1)
+    (grafo):0  identidad <-> plataforma
+
+  configuracion -> ventas  (1)
+    (grafo):0  configuracion <-> ventas
+
+═══ foreign-entity-registration (14) ═══
+
+  finanzas -> contabilidad  (2)
+    budgets/budgets.module.ts:14  JournalEntryLine (journal-entries)
+    budgets/budgets.module.ts:14  Ledger (accounting)
+
+  contabilidad -> identidad  (2)
+    consolidation/consolidation.module.ts:26  OrganizationSubsidiary (organizations)
+    consolidation/consolidation.module.ts:26  OrganizationSettings (organizations)
+
+  reportes -> compras  (2)
+    datasheets/datasheets.module.ts:38  VendorBill (accounts-payable)
+    overview/overview.module.ts:14  VendorBill (accounts-payable)
+
+  ventas -> identidad  (2)
+    einvoicing/einvoicing.module.ts:86  OrganizationSettings (organizations)
+    sales/sales.module.ts:29  OrganizationSettings (organizations)
+
+  compras -> plataforma  (1)
+    accounts-payable/accounts-payable.module.ts:52  ExchangeRate (currencies)
+
+  reportes -> finanzas  (1)
+    datasheets/datasheets.module.ts:38  Budget (budgets)
+
+  reportes -> identidad  (1)
+    datasheets/datasheets.module.ts:38  OrganizationSettings (organizations)
+
+  ventas -> configuracion  (1)
+    invoices/invoices.module.ts:43  TenantWithholdingRegime (localization)
+
+  reportes -> configuracion  (1)
+    overview/overview.module.ts:14  AuditLog (audit)
+
+  reportes -> contabilidad  (1)
+    overview/overview.module.ts:14  AccountingPeriod (accounting)
+
+═══ cross-module-transaction (96) ═══
+
+  ventas -> contabilidad  (16)
+    compliance/returns/return-dataset.ts:496  balances.trialBalance(…, manager)
+    customers/customer-payments.service.ts:434  narrative.describeAll(…, manager)
+    customers/customer-payments.service.ts:533  posting.createWithManager(…, manager)
+    customers/customer-payments.service.ts:537  narrative.describe(…, manager)
+    customers/customer-payments.service.ts:646  posting.createSystemReversal(…, manager)
+    customers/customer-payments.service.ts:923  numbering.allocateForScope(…, manager)
+    invoices/invoices.service.ts:1009  bookkeeping.invoicingGaps(…, manager)
+    invoices/invoices.service.ts:2809  bookkeeping.invoicingGaps(…, manager)
+    invoices/services/invoice-posting.service.ts:320  posting.createWithManager(…, manager)
+    invoices/services/invoice-posting.service.ts:366  narrative.describeAll(…, manager)
+    invoices/services/invoice-posting.service.ts:380  narrative.describe(…, manager)
+    invoices/services/invoice-posting.service.ts:392  posting.createWithManager(…, manager)
+    … y 4 más
+
+  compras -> contabilidad  (12)
+    accounts-payable/accounts-payable.service.ts:969  narrative.describeAll(…, manager)
+    accounts-payable/accounts-payable.service.ts:994  narrative.describe(…, manager)
+    accounts-payable/accounts-payable.service.ts:1118  journalEntriesService.createWithManager(…, manager)
+    accounts-payable/accounts-payable.service.ts:1806  narrative.describeAll(…, manager)
+    accounts-payable/accounts-payable.service.ts:1865  journalEntriesService.createWithManager(…, manager)
+    accounts-payable/accounts-payable.service.ts:2210  journalEntriesService.createSystemReversal(…, manager)
+    accounts-payable/vendor-debit-notes.service.ts:155  ledgerLookup.requireDefault(…, manager)
+    accounts-payable/vendor-debit-notes.service.ts:156  journalLookup.requireByCode(…, manager)
+    accounts-payable/vendor-debit-notes.service.ts:190  narrative.describeAll(…, manager)
+    accounts-payable/vendor-debit-notes.service.ts:213  journalEntriesService.createWithManager(…, manager)
+    accounts-payable/vendor-debit-notes.service.ts:372  journalEntriesService.createSystemReversal(…, manager)
+    accounts-payable/vendor-payments.service.ts:175  posting.createSystemReversal(…, manager)
+
+  finanzas -> contabilidad  (11)
+    reconciliation/reconciliation.service.ts:1006  journalQuery.unmarkLinesReconciled(…, manager)
+    reconciliation/reconciliation.service.ts:1026  posting.createSystemReversal(…, manager)
+    reconciliation/reconciliation.service.ts:1466  journalQuery.getEntryLinesForMatching(…, manager)
+    reconciliation/reconciliation.service.ts:1494  journalQuery.getValuationsForLines(…, manager)
+    reconciliation/reconciliation.service.ts:1562  journalQuery.markLinesReconciled(…, manager)
+    reconciliation/reconciliation.service.ts:1615  journalQuery.getOutstandingLedgerLines(…, manager)
+    reconciliation/reconciliation.service.ts:1764  narrative.describeAll(…, manager)
+    reconciliation/reconciliation.service.ts:1772  posting.createWithManager(…, manager)
+    treasury/treasury.service.ts:351  narrative.describeAll(…, manager)
+    treasury/treasury.service.ts:359  posting.createWithManager(…, manager)
+    treasury/treasury.service.ts:715  posting.createWithManager(…, manager)
+
+  compras -> inventario  (9)
+    accounts-payable/accounts-payable.service.ts:1026  goodsReceipt.absorbReceivedCostDifference(…, manager)
+    accounts-payable/accounts-payable.service.ts:1149  goodsReceipt.receiveGoods(…, manager)
+    accounts-payable/accounts-payable.service.ts:2164  goodsReceipt.returnGoods(…, manager)
+    accounts-payable/accounts-payable.service.ts:2195  goodsReceipt.absorbReceivedCostDifference(…, manager)
+    procurement/goods-receipts.service.ts:286  inventory.returnGoods(…, manager)
+    procurement/goods-receipts.service.ts:384  inventory.returnGoods(…, manager)
+    procurement/landed-costs.service.ts:91  inventory.absorbReceivedCostDifference(…, manager)
+    procurement/landed-costs.service.ts:156  inventory.absorbReceivedCostDifference(…, manager)
+    procurement/purchase-orders.service.ts:535  inventory.receiveGoods(…, manager)
+
+  contabilidad -> configuracion  (8)
+    accounting/period-closing.service.ts:289  auditTrailService.recordWithManager(…, manager)
+    accounting/period-closing.service.ts:426  auditTrailService.recordWithManager(…, manager)
+    accounting/period-closing.service.ts:518  auditTrailService.recordWithManager(…, manager)
+    accounting/year-end-close.service.ts:216  auditTrailService.recordWithManager(…, manager)
+    accounting/year-end-close.service.ts:327  auditTrailService.recordWithManager(…, manager)
+    journal-entries/journal-entries.service.ts:155  workflowsService.startApprovalProcess(…, manager)
+    journal-entries/journal-entries.service.ts:774  auditTrail.recordWithManager(…, manager)
+    journal-entries/journal-entries.service.ts:1128  workflowsService.startApprovalProcess(…, manager)
+
+  rrhh -> contabilidad  (8)
+    payroll/services/payroll-accounting.service.ts:67  ledgerLookup.requireDefault(…, manager)
+    payroll/services/payroll-accounting.service.ts:77  journalLookup.requireByCode(…, manager)
+    payroll/services/payroll-accounting.service.ts:120  narrative.describeAll(…, manager)
+    payroll/services/payroll-accounting.service.ts:152  posting.createWithManager(…, manager)
+    payroll/services/payroll-accounting.service.ts:191  ledgerLookup.requireDefault(…, manager)
+    payroll/services/payroll-accounting.service.ts:192  journalLookup.requireByCode(…, manager)
+    payroll/services/payroll-accounting.service.ts:201  narrative.describeAll(…, manager)
+    payroll/services/payroll-accounting.service.ts:217  posting.createWithManager(…, manager)
+
+  ventas -> inventario  (5)
+    invoices/invoices.service.ts:1656  inventoryService.increaseStock(…, manager)
+    invoices/invoices.service.ts:1688  inventoryService.decreaseStock(…, manager)
+    invoices/invoices.service.ts:2038  inventoryService.increaseStock(…, manager)
+    pos/till-stock.service.ts:25  inventory.decreaseStock(…, manager)
+    pos/till-stock.service.ts:44  inventory.increaseStock(…, manager)
+
+  ventas -> identidad  (4)
+    customers/customers.service.ts:140  saasService.enforceLimit(…, manager)
+    invoices/invoices.service.ts:585  saasService.enforceLimit(…, manager)
+    invoices/invoices.service.ts:2177  orgSettings.getForOrg(…, manager)
+    invoices/services/invoice-posting.service.ts:500  orgSettings.getForOrg(…, manager)
+
+  ventas -> plataforma  (4)
+    invoices/invoices.service.ts:1153  documentSequencesService.getNextNumber(…, manager)
+    invoices/invoices.service.ts:1939  documentSequencesService.getNextNumber(…, manager)
+    invoices/invoices.service.ts:2180  documentSequencesService.getNextNumber(…, manager)
+    sales/services/quotes.service.ts:100  documentSequencesService.getNextNumber(…, manager)
+
+  configuracion -> contabilidad  (3)
+    audit/adjustments/audit-adjustments.service.ts:231  journalAdjustmentsService.createAuditAdjustment(…, manager)
+    localization/services/localization.service.ts:486  bookkeeping.provision(…, manager)
+    localization/services/localization.service.ts:582  coaService.create(…, manager)
+
+  inventario -> contabilidad  (3)
+    inventory/inventory-posting.service.ts:486  posting.createWithManager(…, manager)
+    inventory/inventory-posting.service.ts:500  journalLookup.requireByCode(…, manager)
+    inventory/inventory-posting.service.ts:510  narrative.describeAll(…, manager)
+
+  compras -> identidad  (2)
+    accounts-payable/vendor-debit-notes.service.ts:133  orgSettings.getForOrg(…, manager)
+    suppliers/suppliers.service.ts:113  saasService.enforceLimit(…, manager)
+
+  identidad -> configuracion  (2)
+    auth/strategies/registration/profile-registration.strategy.ts:60  localizationService.applyFiscalPackage(…, manager)
+    organizations/organizations.service.ts:400  localizationService.applyFiscalPackage(…, manager)
+
+  plataforma -> identidad  (2)
+    currencies/exchange-rate-resolver.service.ts:247  orgSettings.getForOrg(…, manager)
+    currencies/exchange-rate-resolver.service.ts:322  orgSettings.getForOrg(…, manager)
+
+  contabilidad -> identidad  (2)
+    fixed-assets/depreciation.service.ts:671  orgSettings.getForOrg(…, em)
+    journal-entries/journal-entries.service.ts:147  saasService.enforceLimit(…, manager)
+
+  rrhh -> identidad  (2)
+    payroll/services/payroll-accounting.service.ts:66  orgSettings.getForOrg(…, manager)
+    payroll/services/payroll-accounting.service.ts:190  orgSettings.getForOrg(…, manager)
+
+  compras -> ventas  (1)
+    accounts-payable/accounts-payable.service.ts:641  withholding.resolveForPurchase(…, manager)
+
+  compras -> configuracion  (1)
+    accounts-payable/accounts-payable.service.ts:875  workflowsService.startApprovalProcess(…, manager)
+
+  inventario -> identidad  (1)
+    inventory/inventory-posting.service.ts:499  orgSettings.requireForOrg(…, manager)
+
+═══ forward-ref (29) ═══
+
+  identidad -> AuthModule  (4)
+    organizations/organizations.module.ts:54  AuthModule
+    payment/payment.module.ts:25  AuthModule
+    roles/roles.module.ts:14  AuthModule
+    users/users.module.ts:35  AuthModule
+
+  contabilidad -> JournalEntriesModule  (3)
+    chart-of-accounts/chart-of-accounts.module.ts:37  JournalEntriesModule
+    fixed-assets/depreciation.module.ts:39  JournalEntriesModule
+    fixed-assets/fixed-assets.module.ts:48  JournalEntriesModule
+
+  contabilidad -> AuthModule  (2)
+    accounting/accounting.module.ts:67  AuthModule
+    fixed-assets/depreciation.module.ts:40  AuthModule
+
+  identidad -> UsersModule  (2)
+    auth/auth.module.ts:93  UsersModule
+    organizations/organizations.module.ts:55  UsersModule
+
+  contabilidad -> AuditModule  (2)
+    chart-of-accounts/chart-of-accounts.module.ts:33  AuditModule
+    journal-entries/journal-entries.module.ts:76  AuditModule
+
+  identidad -> AuditModule  (2)
+    payment/payment.module.ts:26  AuditModule
+    users/users.module.ts:36  AuditModule
+
+  identidad -> PaymentModule  (1)
+    auth/auth.module.ts:136  PaymentModule
+
+  reportes -> FinancialReportingModule  (1)
+    datasheets/datasheets.module.ts:54  FinancialReportingModule
+
+  reportes -> TreasuryModule  (1)
+    datasheets/datasheets.module.ts:55  TreasuryModule
+
+  reportes -> CurrenciesModule  (1)
+    datasheets/datasheets.module.ts:56  CurrenciesModule
+
+  reportes -> AccountingModule  (1)
+    datasheets/datasheets.module.ts:58  AccountingModule
+
+  contabilidad -> ChartOfAccountsModule  (1)
+    journal-entries/journal-entries.module.ts:70  ChartOfAccountsModule
+
+  contabilidad -> WorkflowsModule  (1)
+    journal-entries/journal-entries.module.ts:75  WorkflowsModule
+
+  configuracion -> ChartOfAccountsModule  (1)
+    localization/localization-provisioning.module.ts:58  ChartOfAccountsModule
+
+  rrhh -> AuthModule  (1)
+    payroll/payroll.module.ts:53  AuthModule
+
+  rrhh -> JournalEntriesModule  (1)
+    payroll/payroll.module.ts:54  JournalEntriesModule
+
+  rrhh -> AccountingModule  (1)
+    payroll/payroll.module.ts:55  AccountingModule
+
+  configuracion -> AuthModule  (1)
+    taxes/taxes.module.ts:12  AuthModule
+
+  identidad -> OrganizationsModule  (1)
+    users/users.module.ts:37  OrganizationsModule
+
+  configuracion -> AuditModule  (1)
+    workflows/workflows.module.ts:23  AuditModule
+
+── Frontera entre módulos ──
+     428  private-import
+     232  private-import:spec
+     199  forbidden-dependency
+      96  cross-module-transaction
+      91  forbidden-dependency:spec
+      29  forward-ref
+      14  foreign-entity-registration
+       5  module-cycle
+    1094  TOTAL   (baseline: 1095)
+
+✓ 1 par(es) mejoraron. Fija el avance con:  npm run verify:boundaries -- --update
+
+✓ Sin regresiones de frontera.
+

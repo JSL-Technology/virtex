@@ -12,13 +12,11 @@ import {
   Min,
   IsOptional,
   Length,
-  IsEnum,
   IsObject,
   IsDefined,
 } from 'class-validator';
 import type { NarrativeRef } from '../../contracts/ledger-posting/ledger-text';
 import { StrictNumber } from '../../common/transformers/strict-number.transformer';
-import { JournalEntryType } from '../entities/journal-entry.entity';
 
 class LineValuationDto {
   @IsUUID('4', { message: 'validation.create_journal_entry.ledger_id_ledger_id_must_valid' })
@@ -74,6 +72,18 @@ export class CreateJournalEntryLineDto {
   @IsObject({ message: 'validation.create_journal_entry.dimensions_must_object' })
   @IsOptional()
   dimensions?: Record<string, string>;
+
+  /**
+   * The customer or the supplier the line is with: at most one. Required on a receivable, a payable
+   * or a customer advance, whose balance is the sum of what each of them owes or is owed (C-08).
+   */
+  @IsUUID('4', { message: 'validation.create_journal_entry.customer_id_must_valid' })
+  @IsOptional()
+  customerId?: string;
+
+  @IsUUID('4', { message: 'validation.create_journal_entry.supplier_id_must_valid' })
+  @IsOptional()
+  supplierId?: string;
 
   /**
    * When the amount originated, if not on the entry's date (`YYYY-MM-DD`): the date the restatement
@@ -177,8 +187,4 @@ export class CreateJournalEntryDto {
   @IsUUID('4', { message: 'validation.create_journal_entry.ledger_id_ledger_id_must_valid' })
   @IsOptional()
   ledgerId?: string;
-
-  @IsEnum(JournalEntryType, { message: 'validation.create_journal_entry.entry_type_entry_type_not_valid'})
-  @IsOptional()
-  entryType?: JournalEntryType;
 }

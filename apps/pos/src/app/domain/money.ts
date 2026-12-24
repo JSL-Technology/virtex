@@ -5,6 +5,11 @@ export function round2(value: number): number {
   return roundTyped(value);
 }
 
+/** A quantity as the server keeps it: six decimals at most. */
+export function roundQuantity(value: number): number {
+  return roundTyped(value, 6);
+}
+
 export function sum(values: readonly number[]): number {
   return sumAmounts(values.map(round2));
 }

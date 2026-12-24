@@ -6,6 +6,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { StatementQueryDto } from '../shared/statements/statement-query.dto';
+import { TieOutQueryDto } from '../shared/statements/tie-out-query.dto';
 import { SupplierStatementService } from './supplier-statement.service';
 import { InModule } from '../shared/product-scope/product-scope';
 
@@ -16,6 +17,14 @@ import { InModule } from '../shared/product-scope/product-scope';
 @Controller('suppliers')
 export class SupplierStatementsController {
   constructor(private readonly statements: SupplierStatementService) {}
+
+  /** The subledger against its control accounts, party by party: who does not tie, and by how much (C-08). */
+  @Get('statements/tie-out')
+  @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_VIEW)
+  @ApiOperation({ summary: 'Cuadre del submayor con sus cuentas de control en el mayor, por proveedor y moneda.' })
+  tieOut(@Query() query: TieOutQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.statements.companyTieOut(user.organizationId, query.asOf, user.id);
+  }
 
   @Get(':id/statement')
   @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_VIEW)

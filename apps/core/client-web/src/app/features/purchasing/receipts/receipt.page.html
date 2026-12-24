@@ -98,7 +98,17 @@
             <tbody>
               @for (line of doc.lines; track line.lineId) {
                 <tr>
-                  <td>{{ line.description }}</td>
+                  <td>
+                    {{ line.description }}
+                    @if (line.lots?.length) {
+                      <div class="muted">
+                        @for (lot of line.lots; track lot.lotId; let last = $last) {
+                          <a [routerLink]="['/inventory/lots', lot.lotId]">{{ lot.code }}</a>
+                          ({{ lot.quantity | vxNumber: '1.0-6' }}@if (lot.expiryDate) { · {{ lot.expiryDate | vxDate: 'date' }} })@if (!last) {, }
+                        }
+                      </div>
+                    }
+                  </td>
                   <td class="numeric">{{ line.quantity | vxNumber: '1.0-6' }}</td>
                   <td class="numeric">{{ line.unitCost | vxNumber: '1.2-6' }}</td>
                   <td class="numeric">{{ line.value | vxNumber: '1.2-2' }}</td>

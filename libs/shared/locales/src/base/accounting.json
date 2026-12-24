@@ -760,6 +760,11 @@
     "en": "Right for inventory, fixed assets or advances. If any is money held, receivable or payable, mark its account as revalued in the chart of accounts.",
     "pt": "Correto para estoque, ativo imobilizado ou adiantamentos. Se alguma for dinheiro a receber, a pagar ou em banco, marque-a como reavaliável no plano de contas."
   },
+  "accounting.checklist.items.accruals_reversed": {
+    "es": "Todos los devengos vencidos están revertidos.",
+    "en": "Every accrual past its reversal date has been reversed.",
+    "pt": "Todas as provisões vencidas estão estornadas."
+  },
   "accounting.checklist.items.historical_fx_balances": {
     "es": "{{count}} saldos en moneda extranjera quedan a la tasa histórica: {{accounts}}.",
     "en": "{{count}} foreign-currency balances stay at their historical rate: {{accounts}}.",
@@ -780,10 +785,25 @@
     "en": "The close restates {{period}} for inflation: {{count}} lines, gain or loss on the net monetary position {{result}}.",
     "pt": "O fechamento reexpressa {{period}} pela inflação: {{count}} linhas, resultado da exposição à inflação {{result}}."
   },
+  "accounting.checklist.items.mistyped_entries": {
+    "es": "Asientos con un tipo que ningún proceso les dio y que los informes dejan fuera: {{count}} ({{items}}).",
+    "en": "Entries with a type no process gave them, which reports leave out: {{count}} ({{items}}).",
+    "pt": "Lançamentos com um tipo que nenhum processo lhes deu e que os relatórios deixam de fora: {{count}} ({{items}})."
+  },
+  "accounting.checklist.items.payables_not_tied": {
+    "es": "Los documentos de proveedores no cuadran con el mayor al {{date}}. Diferencia: {{amounts}}. Proveedores: {{parties}}.",
+    "en": "Supplier documents do not agree with the ledger on {{date}}. Difference: {{amounts}}. Suppliers: {{parties}}.",
+    "pt": "Os documentos de fornecedores não conferem com o razão em {{date}}. Diferença: {{amounts}}. Fornecedores: {{parties}}."
+  },
+  "accounting.checklist.items.payables_tied": {
+    "es": "Los documentos de proveedores cuadran con el mayor al {{date}}.",
+    "en": "Supplier documents agree with the ledger on {{date}}.",
+    "pt": "Os documentos de fornecedores conferem com o razão em {{date}}."
+  },
   "accounting.checklist.items.pending_accrual_reversals": {
-    "es": "Devengos pendientes de revertir de períodos anteriores: {{count}}",
-    "en": "Accruals from earlier periods still pending reversal: {{count}}",
-    "pt": "Provisões de períodos anteriores ainda pendentes de reversão: {{count}}"
+    "es": "Devengos cuya reversión ya venció y siguen en pie: {{count}} ({{items}}).",
+    "en": "Accruals past their reversal date and still standing: {{count}} ({{items}}).",
+    "pt": "Provisões com o estorno já vencido e ainda de pé: {{count}} ({{items}})."
   },
   "accounting.checklist.items.pending_approvals": {
     "es": "Revisar y procesar todas las solicitudes de aprobación pendientes.",
@@ -804,6 +824,16 @@
     "es": "No se pudo comprobar el módulo «{{provider}}»; revísalo manualmente antes de cerrar.",
     "en": "Could not check the “{{provider}}” module; review it by hand before closing.",
     "pt": "Não foi possível verificar o módulo «{{provider}}»; revise-o manualmente antes de fechar."
+  },
+  "accounting.checklist.items.receivables_not_tied": {
+    "es": "Los documentos de clientes no cuadran con el mayor al {{date}}. Diferencia: {{amounts}}. Clientes: {{parties}}.",
+    "en": "Customer documents do not agree with the ledger on {{date}}. Difference: {{amounts}}. Customers: {{parties}}.",
+    "pt": "Os documentos de clientes não conferem com o razão em {{date}}. Diferença: {{amounts}}. Clientes: {{parties}}."
+  },
+  "accounting.checklist.items.receivables_tied": {
+    "es": "Los documentos de clientes cuadran con el mayor al {{date}}.",
+    "en": "Customer documents agree with the ledger on {{date}}.",
+    "pt": "Os documentos de clientes conferem com o razão em {{date}}."
   },
   "accounting.checklist.items.revaluation_nothing": {
     "es": "No hay saldos en moneda extranjera que revaluar al cierre.",
@@ -864,6 +894,16 @@
     "es": "Quedan {{count}} transacciones bancarias sin conciliar.",
     "en": "{{count}} bank transactions are still unreconciled.",
     "pt": "Restam {{count}} transações bancárias sem conciliar."
+  },
+  "accounting.checklist.items.years_not_cleared": {
+    "es": "Años cerrados cuyo resultado no se trasladó bien: {{items}}. Reábrelos y ciérralos otra vez.",
+    "en": "Closed years whose result was not transferred correctly: {{items}}. Reopen and close them again.",
+    "pt": "Anos encerrados cujo resultado não foi transferido corretamente: {{items}}. Reabra-os e encerre-os novamente."
+  },
+  "accounting.checklist.lines_without_party_note": {
+    "es": "La cuenta de control tiene líneas que no dicen de quién son.",
+    "en": "The control account has lines that do not say whose they are.",
+    "pt": "A conta de controle tem linhas que não dizem de quem são."
   },
   "accounting.checklist.no_checklists_have_been_created_yet": {
     "es": "Todavía no se ha creado ninguna lista de verificación.",
@@ -984,6 +1024,96 @@
     "es": "La empresa no tiene un libro contable principal configurado.",
     "en": "The company has no main ledger set up.",
     "pt": "A empresa não tem um livro contábil principal configurado."
+  },
+  "accounting.diagnostics.accrual_not_reversed": {
+    "es": "Devengos que debían haberse revertido",
+    "en": "Accruals that should have been reversed",
+    "pt": "Provisões que deveriam ter sido estornadas"
+  },
+  "accounting.diagnostics.accrual_not_reversed_remedy": {
+    "es": "Se intenta cada noche. Corrige el motivo y se revertirán solos, o reviértelos desde el asiento.",
+    "en": "It is tried every night. Correct the reason and they will reverse on their own, or reverse them from the entry.",
+    "pt": "A tentativa é feita toda noite. Corrija o motivo e eles serão estornados sozinhos, ou estorne-os a partir do lançamento."
+  },
+  "accounting.diagnostics.amount": {
+    "es": "Importe",
+    "en": "Amount",
+    "pt": "Valor"
+  },
+  "accounting.diagnostics.control_lines_without_party": {
+    "es": "Cuentas de control con líneas sin cliente ni proveedor",
+    "en": "Control accounts with lines that name no customer or supplier",
+    "pt": "Contas de controle com linhas sem cliente nem fornecedor"
+  },
+  "accounting.diagnostics.control_lines_without_party_remedy": {
+    "es": "Ese saldo no es de nadie en los estados de cuenta. Reversa los asientos y regístralos con su cliente o proveedor.",
+    "en": "That balance belongs to nobody in the statements of account. Reverse the entries and record them with their customer or supplier.",
+    "pt": "Esse saldo não é de ninguém nos extratos de conta. Estorne os lançamentos e registre-os com o cliente ou fornecedor."
+  },
+  "accounting.diagnostics.date": {
+    "es": "Fecha",
+    "en": "Date",
+    "pt": "Data"
+  },
+  "accounting.diagnostics.detail": {
+    "es": "Detalle",
+    "en": "Detail",
+    "pt": "Detalhe"
+  },
+  "accounting.diagnostics.entry_mistyped": {
+    "es": "Asientos con un tipo que ningún proceso les dio",
+    "en": "Entries with a type no process gave them",
+    "pt": "Lançamentos com um tipo que nenhum processo lhes deu"
+  },
+  "accounting.diagnostics.entry_mistyped_remedy": {
+    "es": "Los informes que excluyen ese tipo los dejan fuera. Reversa cada uno y vuelve a registrarlo.",
+    "en": "Reports that exclude that type leave them out. Reverse each one and record it again.",
+    "pt": "Os relatórios que excluem esse tipo os deixam de fora. Estorne cada um e registre-o novamente."
+  },
+  "accounting.diagnostics.first_shown": {
+    "es": "Se muestran {{shown}} de {{count}}. Al corregir estos aparecerán los siguientes.",
+    "en": "Showing {{shown}} of {{count}}. The next ones appear as you correct these.",
+    "pt": "Mostrando {{shown}} de {{count}}. Os próximos aparecem à medida que você corrige estes."
+  },
+  "accounting.diagnostics.lines": {
+    "es": "Líneas: {{count}}",
+    "en": "Lines: {{count}}",
+    "pt": "Linhas: {{count}}"
+  },
+  "accounting.diagnostics.load_failed": {
+    "es": "No se pudo revisar el mayor.",
+    "en": "The ledger could not be checked.",
+    "pt": "Não foi possível verificar o razão."
+  },
+  "accounting.diagnostics.nothing": {
+    "es": "No hay nada que corregir",
+    "en": "There is nothing to correct",
+    "pt": "Não há nada a corrigir"
+  },
+  "accounting.diagnostics.nothing_help": {
+    "es": "Los asientos, los cierres de año y las cuentas de control están en orden.",
+    "en": "The entries, the year closes and the control accounts are in order.",
+    "pt": "Os lançamentos, os encerramentos de ano e as contas de controle estão em ordem."
+  },
+  "accounting.diagnostics.subtitle": {
+    "es": "Lo que ya está mal en los libros y ninguna operación rechaza, con dónde corregirlo.",
+    "en": "What is already wrong in the books and no operation refuses, with where to correct it.",
+    "pt": "O que já está errado nos livros e nenhuma operação recusa, com onde corrigir."
+  },
+  "accounting.diagnostics.what": {
+    "es": "Qué",
+    "en": "What",
+    "pt": "O quê"
+  },
+  "accounting.diagnostics.year_result_not_cleared": {
+    "es": "Años cerrados cuyo resultado no se trasladó bien",
+    "en": "Closed years whose result was not transferred correctly",
+    "pt": "Anos encerrados cujo resultado não foi transferido corretamente"
+  },
+  "accounting.diagnostics.year_result_not_cleared_remedy": {
+    "es": "Las cuentas de ingresos y gastos no quedaron en cero. Reabre el año y ciérralo otra vez.",
+    "en": "The income and expense accounts were not left at zero. Reopen the year and close it again.",
+    "pt": "As contas de receitas e despesas não ficaram zeradas. Reabra o ano e encerre-o novamente."
   },
   "accounting.draft_entries_entries_draft_awaiting_approval": {
     "es": "Existen {{draftEntries}} asientos en borrador o pendientes de aprobación. Deben ser contabilizados o eliminados.",

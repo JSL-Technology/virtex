@@ -13,12 +13,15 @@ import { provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { NewInvoicePage } from './new.page';
+import { LineUnits, ProductUnits, ProductUnitsService } from '../../inventory/data/product-units.service';
+
 import { InvoicesService, InvoicingContext } from '../../../core/services/invoices';
 import { CustomersService } from '../../../core/api/customers.service';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { CurrenciesService } from '../../../core/api/currencies.service';
 import { NotificationService } from '../../../core/services/notification';
 import { provideTranslateService } from '@ngx-translate/core';
+import { removeRow, shownInRows, typeInRow } from '../../../shared/forms/form-rows.testing';
 
 /**
  * The form takes its defaults from the tenant's market, not from a constant.
@@ -157,6 +160,8 @@ describe('NewInvoicePage', () => {
             },
           },
           { provide: CurrenciesService, useValue: { getCurrencies: () => of([{ code: 'DOP', name: 'Peso', symbol: 'RD$' }]) } },
+          //  Mercancía (p-2) se guarda por unidad y se empaca en cajas de 24 (INV-14).
+          { provide: ProductUnitsService, useValue: productUnitsStub() },
           { provide: PriceListsService, useValue: priceLists },
           { provide: NotificationService, useValue: notifications },
           provideRouter([]),
@@ -306,6 +311,45 @@ describe('NewInvoicePage', () => {
     expect(component.lineItems.at(0).get('unitPrice')?.value).toBe(80);
     expect(component.lineItems.at(0).get('priceListName')?.value).toBe('Mayorista');
   }));
+
+  it('sells by the box: the price is 24 pieces, the list is asked in pieces, the line says CJ (INV-14)', fakeAsync(() => {
+    component.invoiceForm.patchValue({ customerId: 'c-1' });
+    component.lineItems.at(0).patchValue({ productId: catalogue[1].id });
+    component.onProductSelect(0, catalogue[1] as never);
+    tick(300);
+    expect(component.unitOptionsFor(0)).toEqual(['UND', 'CJ']);
+    priceLists.resolvePrices.mockClear();
+
+    component.lineItems.at(0).patchValue({ quantity: 2 });
+    component.onUnitChange(0, 'CJ');
+    //  At once, the catalogue's price per box; then the list's, asked for 48 pieces.
+    tick(300);
+    expect(priceLists.resolvePrices).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lines: [{ productId: catalogue[1].id, quantity: 48 }] }),
+    );
+    expect(component.lineItems.at(0).get('unitPrice')?.value).toBe(80 * 24);
+    expect(component.stockUnitOf(0)).toBe('UND');
+
+  }));
+
+  it('sends the line in its unit: two boxes at the catalogue price of a box (INV-14)', () => {
+    component.invoiceForm.patchValue({ customerId: 'c-1' });
+    component.lineItems.at(0).patchValue({ productId: catalogue[1].id, quantity: 2 });
+    component.onProductSelect(0, catalogue[1] as never);
+    component.onUnitChange(0, 'CJ');
+    //  Two boxes are 48 pieces, more than the 3 in stock: kept as a draft, not issued.
+    component.saveDraft();
+    const payload = invoicesService.createInvoice.mock.calls.at(-1)?.[0];
+    expect(payload?.lineItems[0]).toEqual(expect.objectContaining({ quantity: 2, unitOfMeasure: 'CJ', unitPrice: 2400 }));
+  });
+
+  it('counts a shortfall in pieces: 1 box of 24 is short of 3 in stock', () => {
+    component.lineItems.at(0).patchValue({ productId: catalogue[1].id });
+    component.onProductSelect(0, catalogue[1] as never);
+    component.onUnitChange(0, 'CJ');
+    component.lineItems.at(0).patchValue({ quantity: 1 });
+    expect(component.stockShortfall(0)).toBe(21);
+  });
 
   it('a price typed by hand is not moved by the list afterwards', fakeAsync(() => {
     component.lineItems.at(0).patchValue({ productId: catalogue[1].id });
@@ -485,6 +529,20 @@ describe('NewInvoicePage', () => {
     });
   });
 
+  // H-09: se quitaba una línea de la factura y desaparecía otra de la pantalla.
+  describe('las líneas', () => {
+    it('quita la que se pidió, en la pantalla y en la factura', () => {
+      while (component.lineItems.length < 3) component.addLineItem();
+      fixture.detectChanges();
+      ['A', 'B', 'C'].forEach((name, row) => typeInRow(fixture, 'description', row, name));
+
+      removeRow(fixture, 'description', 1);
+
+      expect(component.lineItems.value.map((line: { description: string }) => line.description)).toEqual(['A', 'C']);
+      expect(shownInRows(fixture, 'description')).toEqual(['A', 'C']);
+    });
+  });
+
   /**
    * Con las filas seguidas por su posición, quitar la primera línea dejaba en pantalla la quitada
    * mientras se emitía la otra (hallado en el navegador, 2026-12-22).
@@ -504,3 +562,16 @@ describe('NewInvoicePage', () => {
     expect(component.lineItems.value.map((line: { description: string }) => line.description)).toEqual(['Dos', 'Tres']);
   });
 });
+
+/** The units the server would offer: p-2 by the piece or by the box of 24; anything else, its own. */
+function productUnitsStub(): Pick<ProductUnitsService, 'unitsOf' | 'forForm'> {
+  const unitsOf = (productId: string) =>
+    of<ProductUnits | null>(
+      productId === 'p-2'
+        ? { productId, stockUnit: 'UND', purchaseUnit: 'CJ', salesUnit: 'UND', units: [{ unitOfMeasure: 'UND', factor: 1 }, { unitOfMeasure: 'CJ', factor: 24 }] }
+        : { productId, stockUnit: 'UND', purchaseUnit: 'UND', salesUnit: 'UND', units: [{ unitOfMeasure: 'UND', factor: 1 }] },
+    );
+  const stub = { unitsOf } as Pick<ProductUnitsService, 'unitsOf' | 'forForm'>;
+  stub.forForm = () => new LineUnits(stub as ProductUnitsService);
+  return stub;
+}

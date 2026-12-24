@@ -12,7 +12,7 @@ import { ContingencyDeclaration, DuplicatedSale, PosApiService, PosPayment, PosS
 import { TerminalConfigService } from '../core/terminal-config.service';
 import { TillScopeService } from '../core/till-scope.service';
 import { ToastService } from '../core/toast.service';
-import type { CartLine, CartTotals } from '../domain/cart';
+import { CartTotals, PricedLine, saleItems } from '../domain/cart';
 import { DocumentRefused } from '../domain/document-refused';
 import { newIdempotencyKey, newSaleId } from '../domain/idempotency';
 import {
@@ -43,8 +43,9 @@ const SPENT_KEPT_MS = 7 * 24 * 60 * 60_000;
 /** A ticket to be rung without the server. */
 export interface OfflineOrder {
   shift: PosShift;
-  lines: readonly CartLine[];
-  totals: Pick<CartTotals, 'subtotal' | 'tax' | 'total'>;
+  /** As they are charged, discounts included. */
+  lines: readonly PricedLine[];
+  totals: Pick<CartTotals, 'subtotal' | 'discount' | 'tax' | 'total'>;
   payments: PosPayment[];
   changeDue: number;
   customerName: string;
@@ -304,13 +305,11 @@ export class OfflineTillStore {
         key: saleId,
         payload: {
           terminalId,
-          items: order.lines.map((line) => ({
-            productId: line.productId,
-            productName: line.name,
-            price: line.price,
-            quantity: line.quantity,
-            taxRate: line.taxRate,
-            isService: line.kind === 'SERVICE',
+          // With the rate and the nature the sale was rung with: the catalogue may have moved since.
+          items: saleItems(order.lines).map((item, index) => ({
+            ...item,
+            taxRate: order.lines[index].line.taxRate,
+            isService: order.lines[index].line.kind === 'SERVICE',
           })),
           subtotal: order.totals.subtotal,
           tax: order.totals.tax,

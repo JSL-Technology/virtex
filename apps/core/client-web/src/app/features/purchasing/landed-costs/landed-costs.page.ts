@@ -10,6 +10,8 @@ import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
 import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { Account } from '../../../core/models/account.model';
+import { Supplier } from '../../../core/models/supplier.model';
+import { SuppliersService } from '../../contacts/data/suppliers.service';
 import {
   GoodsReceiptRow,
   LandedCostApplication,
@@ -40,6 +42,7 @@ export class LandedCostsPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
   private readonly accounts = inject(ChartOfAccountsApiService);
+  private readonly suppliers = inject(SuppliersService);
 
   readonly loading = signal(true);
   readonly error = signal(false);
@@ -53,8 +56,9 @@ export class LandedCostsPage implements OnInit {
     allocationMethod: 'VALUE',
     glAccountId: null,
   });
-  readonly draft = signal<{ landedCostId: string; receiptIds: string[]; amount: number | null; reference: string }>({
+  readonly draft = signal<{ landedCostId: string; supplierId: string | null; receiptIds: string[]; amount: number | null; reference: string }>({
     landedCostId: '',
+    supplierId: null,
     receiptIds: [],
     amount: null,
     reference: '',
@@ -69,6 +73,10 @@ export class LandedCostsPage implements OnInit {
   protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
   protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
   protected readonly accountId = (account: Account): string => account.id;
+  protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> => this.suppliers.searchSuppliers(query, limit);
+  protected readonly resolveSupplier = (id: string): Observable<Supplier> => this.suppliers.getSupplierById(id);
+  protected readonly supplierLabel = (supplier: Supplier): string => supplier.name;
+  protected readonly supplierId = (supplier: Supplier): string => supplier.id as string;
 
   ngOnInit(): void {
     this.load();
@@ -123,7 +131,7 @@ export class LandedCostsPage implements OnInit {
     });
   }
 
-  patch(patch: Partial<{ landedCostId: string; amount: number | null; reference: string }>): void {
+  patch(patch: Partial<{ landedCostId: string; supplierId: string | null; amount: number | null; reference: string }>): void {
     this.draft.update((draft) => ({ ...draft, ...patch }));
   }
 
@@ -138,11 +146,11 @@ export class LandedCostsPage implements OnInit {
     const draft = this.draft();
     if (!this.canApply()) return;
     this.purchasing
-      .applyLandedCost({ landedCostId: draft.landedCostId, receiptIds: draft.receiptIds, amount: Number(draft.amount), reference: draft.reference.trim() || undefined })
+      .applyLandedCost({ landedCostId: draft.landedCostId, supplierId: draft.supplierId ?? undefined, receiptIds: draft.receiptIds, amount: Number(draft.amount), reference: draft.reference.trim() || undefined })
       .subscribe({
         next: () => {
           this.notifications.showSuccess('purchasing.landed_costs.applied');
-          this.draft.set({ landedCostId: '', receiptIds: [], amount: null, reference: '' });
+          this.draft.set({ landedCostId: '', supplierId: null, receiptIds: [], amount: null, reference: '' });
           this.load();
         },
         error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.landed_costs.not_saved'),

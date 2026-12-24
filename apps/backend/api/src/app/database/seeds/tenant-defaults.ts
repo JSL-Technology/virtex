@@ -48,34 +48,58 @@ export interface TenantDefaultsContext {
  * Units of measure, keyed by the code products and documents carry (`UND` is the product default).
  * Platform reference data, shared by every tenant.
  */
-export const UNITS_OF_MEASURE: ReadonlyArray<{ symbol: string; category: string; nameKey: string }> = [
-  { symbol: 'UND', category: 'Units', nameKey: 'uom.unit' },
-  { symbol: 'PAR', category: 'Units', nameKey: 'uom.pair' },
-  { symbol: 'DOC', category: 'Units', nameKey: 'uom.dozen' },
-  { symbol: 'CJ', category: 'Units', nameKey: 'uom.box' },
-  { symbol: 'PAQ', category: 'Units', nameKey: 'uom.pack' },
-  { symbol: 'JGO', category: 'Units', nameKey: 'uom.set' },
-  { symbol: 'SRV', category: 'Units', nameKey: 'uom.service' },
-  { symbol: 'G', category: 'Weight', nameKey: 'uom.gram' },
-  { symbol: 'KG', category: 'Weight', nameKey: 'uom.kilogram' },
-  { symbol: 'LB', category: 'Weight', nameKey: 'uom.pound' },
-  { symbol: 'OZ', category: 'Weight', nameKey: 'uom.ounce' },
-  { symbol: 'QQ', category: 'Weight', nameKey: 'uom.hundredweight' },
-  { symbol: 'TON', category: 'Weight', nameKey: 'uom.tonne' },
-  { symbol: 'CM', category: 'Length', nameKey: 'uom.centimetre' },
-  { symbol: 'M', category: 'Length', nameKey: 'uom.metre' },
-  { symbol: 'IN', category: 'Length', nameKey: 'uom.inch' },
-  { symbol: 'FT', category: 'Length', nameKey: 'uom.foot' },
-  { symbol: 'M2', category: 'Area', nameKey: 'uom.square_metre' },
-  { symbol: 'FT2', category: 'Area', nameKey: 'uom.square_foot' },
-  { symbol: 'M3', category: 'Volume', nameKey: 'uom.cubic_metre' },
-  { symbol: 'ML', category: 'Volume', nameKey: 'uom.millilitre' },
-  { symbol: 'L', category: 'Volume', nameKey: 'uom.litre' },
-  { symbol: 'GAL', category: 'Volume', nameKey: 'uom.gallon' },
-  { symbol: 'HR', category: 'Time', nameKey: 'uom.hour' },
-  { symbol: 'DIA', category: 'Time', nameKey: 'uom.day' },
-  { symbol: 'MES', category: 'Time', nameKey: 'uom.month' },
+/**
+ * The shared catalogue. `ratio` is how many of its category's reference unit one of it is — the
+ * kilogram for weight, the metre for length, the square metre for area, the litre for volume, the
+ * hour for time and the piece for units — so any two units of a category convert into each other
+ * (audit 2026-11-07, INV-14). `null` where the size is the product's own: a box, a pack, a set or a
+ * month hold whatever the product says they hold (`product_unit_conversions`).
+ *
+ * The international avoirdupois pound (0.45359237 kg, exact), the US liquid gallon (3.785411784 L,
+ * exact) and the Dominican quintal of 100 lb are the definitions used.
+ */
+export const UNITS_OF_MEASURE: ReadonlyArray<{ symbol: string; category: string; nameKey: string; ratio: number | null }> = [
+  { symbol: 'UND', category: 'Units', nameKey: 'uom.unit', ratio: 1 },
+  { symbol: 'PAR', category: 'Units', nameKey: 'uom.pair', ratio: 2 },
+  { symbol: 'DOC', category: 'Units', nameKey: 'uom.dozen', ratio: 12 },
+  { symbol: 'CJ', category: 'Units', nameKey: 'uom.box', ratio: null },
+  { symbol: 'PAQ', category: 'Units', nameKey: 'uom.pack', ratio: null },
+  { symbol: 'JGO', category: 'Units', nameKey: 'uom.set', ratio: null },
+  { symbol: 'SRV', category: 'Units', nameKey: 'uom.service', ratio: null },
+  { symbol: 'G', category: 'Weight', nameKey: 'uom.gram', ratio: 0.001 },
+  { symbol: 'KG', category: 'Weight', nameKey: 'uom.kilogram', ratio: 1 },
+  { symbol: 'LB', category: 'Weight', nameKey: 'uom.pound', ratio: 0.45359237 },
+  { symbol: 'OZ', category: 'Weight', nameKey: 'uom.ounce', ratio: 0.028349523125 },
+  { symbol: 'QQ', category: 'Weight', nameKey: 'uom.hundredweight', ratio: 45.359237 },
+  { symbol: 'TON', category: 'Weight', nameKey: 'uom.tonne', ratio: 1000 },
+  { symbol: 'CM', category: 'Length', nameKey: 'uom.centimetre', ratio: 0.01 },
+  { symbol: 'M', category: 'Length', nameKey: 'uom.metre', ratio: 1 },
+  { symbol: 'IN', category: 'Length', nameKey: 'uom.inch', ratio: 0.0254 },
+  { symbol: 'FT', category: 'Length', nameKey: 'uom.foot', ratio: 0.3048 },
+  { symbol: 'M2', category: 'Area', nameKey: 'uom.square_metre', ratio: 1 },
+  { symbol: 'FT2', category: 'Area', nameKey: 'uom.square_foot', ratio: 0.09290304 },
+  { symbol: 'M3', category: 'Volume', nameKey: 'uom.cubic_metre', ratio: 1000 },
+  { symbol: 'ML', category: 'Volume', nameKey: 'uom.millilitre', ratio: 0.001 },
+  { symbol: 'L', category: 'Volume', nameKey: 'uom.litre', ratio: 1 },
+  { symbol: 'GAL', category: 'Volume', nameKey: 'uom.gallon', ratio: 3.785411784 },
+  { symbol: 'HR', category: 'Time', nameKey: 'uom.hour', ratio: 1 },
+  { symbol: 'DIA', category: 'Time', nameKey: 'uom.day', ratio: 24 },
+  { symbol: 'MES', category: 'Time', nameKey: 'uom.month', ratio: null },
 ];
+
+/**
+ * The ratio of each shared unit to its category's reference unit (INV-14). Writes only a ratio the
+ * catalogue does not have yet: one the platform corrected is not put back.
+ */
+export async function seedUnitRatios(runner: SqlRunner): Promise<void> {
+  for (const unit of UNITS_OF_MEASURE) {
+    if (unit.ratio === null) continue;
+    await runner.query(
+      `UPDATE "unit_of_measure" SET "ratio" = $2 WHERE "symbol" = $1 AND "ratio" IS NULL`,
+      [unit.symbol, unit.ratio],
+    );
+  }
+}
 
 /** The global unit-of-measure catalogue. Idempotent on the symbol. */
 export async function seedUnitsOfMeasure(runner: SqlRunner): Promise<void> {

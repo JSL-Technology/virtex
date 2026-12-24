@@ -819,10 +819,605 @@
     "en": "The chosen fixed tax does not exist in this company catalogue.",
     "pt": "O imposto fixo escolhido não existe no catálogo desta empresa."
   },
+  "inventory.expiry_needs_lot_tracking": {
+    "es": "«{{name}}» debe controlarse por lote o número de serie para controlar vencimiento.",
+    "en": "«{{name}}» must be tracked by lot or serial number to track expiry.",
+    "pt": "«{{name}}» deve ser controlado por lote ou número de série para controlar a validade."
+  },
   "inventory.goods_receipt_accounts_not_configured": {
     "es": "Configura la cuenta de inventario y la de mercancía recibida no facturada antes de registrar recepciones.",
     "en": "Set up the inventory account and the goods-received-not-invoiced account before recording receipts.",
     "pt": "Configure a conta de estoque e a de mercadorias recebidas não faturadas antes de registrar recebimentos."
+  },
+  "inventory.lot_code_required": {
+    "es": "Indica el código del lote o número de serie de «{{name}}».",
+    "en": "Enter the lot or serial number of «{{name}}».",
+    "pt": "Informe o código do lote ou número de série de «{{name}}»."
+  },
+  "inventory.lot_code_too_long": {
+    "es": "El código de lote de «{{name}}» admite como máximo {{max}} caracteres.",
+    "en": "The lot code of «{{name}}» takes at most {{max}} characters.",
+    "pt": "O código de lote de «{{name}}» admite no máximo {{max}} caracteres."
+  },
+  "inventory.lot_expired": {
+    "es": "El lote {{lot}} de «{{name}}» venció el {{expiry}}: no puede venderse ni consumirse.",
+    "en": "Lot {{lot}} of «{{name}}» expired on {{expiry}}: it cannot be sold or consumed.",
+    "pt": "O lote {{lot}} de «{{name}}» venceu em {{expiry}}: não pode ser vendido nem consumido."
+  },
+  "inventory.lot_expiry_mismatch": {
+    "es": "El lote {{lot}} de «{{name}}» vence el {{expiry}}, no el {{given}}. Si la fecha registrada está mal, corrígela en el lote.",
+    "en": "Lot {{lot}} of «{{name}}» expires on {{expiry}}, not {{given}}. If the recorded date is wrong, correct it on the lot.",
+    "pt": "O lote {{lot}} de «{{name}}» vence em {{expiry}}, não em {{given}}. Se a data registrada estiver errada, corrija-a no lote."
+  },
+  "inventory.lot_expiry_required": {
+    "es": "«{{name}}» controla vencimiento: indica la fecha de vencimiento del lote {{lot}}.",
+    "en": "«{{name}}» tracks expiry: enter the expiry date of lot {{lot}}.",
+    "pt": "«{{name}}» controla validade: informe a data de validade do lote {{lot}}."
+  },
+  "inventory.lot_id_not_found": {
+    "es": "No se encontró el lote.",
+    "en": "Lot not found.",
+    "pt": "Lote não encontrado."
+  },
+  "inventory.lot_in_quarantine": {
+    "es": "El lote {{lot}} de «{{name}}» está retenido: no puede venderse ni consumirse hasta que se libere.",
+    "en": "Lot {{lot}} of «{{name}}» is on hold: it cannot be sold or consumed until it is released.",
+    "pt": "O lote {{lot}} de «{{name}}» está retido: não pode ser vendido nem consumido até ser liberado."
+  },
+  "inventory.lot_made_after_expiry": {
+    "es": "El lote {{lot}} de «{{name}}» no puede fabricarse después de su vencimiento.",
+    "en": "Lot {{lot}} of «{{name}}» cannot be made after it expires.",
+    "pt": "O lote {{lot}} de «{{name}}» não pode ser fabricado depois do vencimento."
+  },
+  "inventory.lot_not_found": {
+    "es": "«{{name}}» no tiene el lote {{lot}}.",
+    "en": "«{{name}}» has no lot {{lot}}.",
+    "pt": "«{{name}}» não tem o lote {{lot}}."
+  },
+  "inventory.lot_quantities_mismatch": {
+    "es": "Los lotes de «{{name}}» suman {{lots}}, pero la línea mueve {{quantity}}.",
+    "en": "The lots of «{{name}}» add up to {{lots}}, but the line moves {{quantity}}.",
+    "pt": "Os lotes de «{{name}}» somam {{lots}}, mas a linha movimenta {{quantity}}."
+  },
+  "inventory.lot_quantity_positive": {
+    "es": "Cada lote de «{{name}}» debe llevar una cantidad mayor que cero.",
+    "en": "Each lot of «{{name}}» needs a quantity above zero.",
+    "pt": "Cada lote de «{{name}}» deve ter uma quantidade maior que zero."
+  },
+  "inventory.lot_recall_is_final": {
+    "es": "El lote {{lot}} fue retirado del mercado: un retiro es definitivo.",
+    "en": "Lot {{lot}} was recalled: a recall is final.",
+    "pt": "O lote {{lot}} foi recolhido: um recolhimento é definitivo."
+  },
+  "inventory.lot_recalled": {
+    "es": "El lote {{lot}} de «{{name}}» fue retirado del mercado: no puede venderse ni consumirse.",
+    "en": "Lot {{lot}} of «{{name}}» was recalled: it cannot be sold or consumed.",
+    "pt": "O lote {{lot}} de «{{name}}» foi recolhido: não pode ser vendido nem consumido."
+  },
+  "inventory.lot_required": {
+    "es": "«{{name}}» se controla por lote o número de serie: indica en qué lote o serie entran las unidades.",
+    "en": "«{{name}}» is tracked by lot or serial number: say which lot or serial the units come in.",
+    "pt": "«{{name}}» é controlado por lote ou número de série: indique em que lote ou série entram as unidades."
+  },
+  "inventory.lot_status_change_not_allowed": {
+    "es": "El lote {{lot}} no admite ese cambio en su estado actual.",
+    "en": "Lot {{lot}} does not allow that change in its current state.",
+    "pt": "O lote {{lot}} não permite essa alteração no estado atual."
+  },
+  "inventory.lots.back": {
+    "es": "Lotes y series",
+    "en": "Lots and serials",
+    "pt": "Lotes e séries"
+  },
+  "inventory.lots.code": {
+    "es": "Lote o serie",
+    "en": "Lot or serial",
+    "pt": "Lote ou série"
+  },
+  "inventory.lots.contact": {
+    "es": "Contacto",
+    "en": "Contact",
+    "pt": "Contato"
+  },
+  "inventory.lots.correct": {
+    "es": "Corregir fechas",
+    "en": "Correct dates",
+    "pt": "Corrigir datas"
+  },
+  "inventory.lots.correct_expiry_message": {
+    "es": "La caducidad de {{code}} es {{expiry}}. Escribe la que trae impresa la mercancía (AAAA-MM-DD).",
+    "en": "{{code}} expires on {{expiry}}. Type the date printed on the goods (YYYY-MM-DD).",
+    "pt": "A validade de {{code}} é {{expiry}}. Digite a data impressa na mercadoria (AAAA-MM-DD)."
+  },
+  "inventory.lots.correct_failed": {
+    "es": "No se pudo corregir la caducidad.",
+    "en": "The expiry could not be corrected.",
+    "pt": "Não foi possível corrigir a validade."
+  },
+  "inventory.lots.correct_reason_message": {
+    "es": "¿Por qué se corrige {{code}} de {{product}}? Queda en el historial del lote.",
+    "en": "Why is {{code}} of {{product}} being corrected? It stays in the lot history.",
+    "pt": "Por que {{code}} de {{product}} está sendo corrigido? Fica no histórico do lote."
+  },
+  "inventory.lots.correct_title": {
+    "es": "Corregir la caducidad",
+    "en": "Correct the expiry",
+    "pt": "Corrigir a validade"
+  },
+  "inventory.lots.corrected": {
+    "es": "Caducidad de {{code}} corregida.",
+    "en": "Expiry of {{code}} corrected.",
+    "pt": "Validade de {{code}} corrigida."
+  },
+  "inventory.lots.customer": {
+    "es": "Cliente",
+    "en": "Customer",
+    "pt": "Cliente"
+  },
+  "inventory.lots.customers": {
+    "es": "Clientes que lo recibieron",
+    "en": "Customers who received it",
+    "pt": "Clientes que o receberam"
+  },
+  "inventory.lots.date": {
+    "es": "Fecha",
+    "en": "Date",
+    "pt": "Data"
+  },
+  "inventory.lots.date_invalid": {
+    "es": "Escribe una fecha válida en formato AAAA-MM-DD.",
+    "en": "Type a valid date as YYYY-MM-DD.",
+    "pt": "Digite uma data válida no formato AAAA-MM-DD."
+  },
+  "inventory.lots.date_placeholder": {
+    "es": "AAAA-MM-DD",
+    "en": "YYYY-MM-DD",
+    "pt": "AAAA-MM-DD"
+  },
+  "inventory.lots.days_to_expiry": {
+    "es": "Vence en",
+    "en": "Expires in",
+    "pt": "Vence em"
+  },
+  "inventory.lots.document": {
+    "es": "Documento",
+    "en": "Document",
+    "pt": "Documento"
+  },
+  "inventory.lots.documents": {
+    "es": "Documentos",
+    "en": "Documents",
+    "pt": "Documentos"
+  },
+  "inventory.lots.editor.add_lot": {
+    "es": "Añadir lote",
+    "en": "Add lot",
+    "pt": "Adicionar lote"
+  },
+  "inventory.lots.editor.add_scanned": {
+    "es": "Añadir",
+    "en": "Add",
+    "pt": "Adicionar"
+  },
+  "inventory.lots.editor.add_serial": {
+    "es": "Añadir serie",
+    "en": "Add serial",
+    "pt": "Adicionar série"
+  },
+  "inventory.lots.editor.back_to_fefo": {
+    "es": "Volver a FEFO",
+    "en": "Back to FEFO",
+    "pt": "Voltar ao FEFO"
+  },
+  "inventory.lots.editor.choose_lot": {
+    "es": "Elige el lote",
+    "en": "Choose the lot",
+    "pt": "Escolha o lote"
+  },
+  "inventory.lots.editor.clear_serials": {
+    "es": "Quitar las series marcadas",
+    "en": "Clear the ticked serials",
+    "pt": "Limpar as séries marcadas"
+  },
+  "inventory.lots.editor.fefo_hint": {
+    "es": "Si no eliges, sale primero lo que vence antes (FEFO).",
+    "en": "If you choose none, what expires first leaves first (FEFO).",
+    "pt": "Se você não escolher, sai primeiro o que vence antes (FEFO)."
+  },
+  "inventory.lots.editor.lots_title": {
+    "es": "Lotes",
+    "en": "Lots",
+    "pt": "Lotes"
+  },
+  "inventory.lots.editor.mismatch": {
+    "es": "Los lotes suman {{total}} y la línea lleva {{quantity}}.",
+    "en": "The lots add up to {{total}} and the line holds {{quantity}}.",
+    "pt": "Os lotes somam {{total}} e a linha tem {{quantity}}."
+  },
+  "inventory.lots.editor.new_lot": {
+    "es": "Lote nuevo",
+    "en": "New lot",
+    "pt": "Lote novo"
+  },
+  "inventory.lots.editor.new_serial": {
+    "es": "Serie nueva",
+    "en": "New serial",
+    "pt": "Série nova"
+  },
+  "inventory.lots.editor.none_available": {
+    "es": "No hay lotes disponibles en este almacén.",
+    "en": "No lots available in this warehouse.",
+    "pt": "Não há lotes disponíveis neste depósito."
+  },
+  "inventory.lots.editor.not_in_warehouse": {
+    "es": "No están en este almacén: {{codes}}.",
+    "en": "Not in this warehouse: {{codes}}.",
+    "pt": "Não estão neste depósito: {{codes}}."
+  },
+  "inventory.lots.editor.remove": {
+    "es": "Quitar",
+    "en": "Remove",
+    "pt": "Remover"
+  },
+  "inventory.lots.editor.scan_lots": {
+    "es": "Escanea o pega códigos de lote",
+    "en": "Scan or paste lot codes",
+    "pt": "Escaneie ou cole códigos de lote"
+  },
+  "inventory.lots.editor.scan_serials": {
+    "es": "Escanea o pega números de serie, uno por línea",
+    "en": "Scan or paste serial numbers, one per line",
+    "pt": "Escaneie ou cole números de série, um por linha"
+  },
+  "inventory.lots.editor.serials_missing": {
+    "es": "Faltan {{count}} números de serie.",
+    "en": "{{count}} serial numbers missing.",
+    "pt": "Faltam {{count}} números de série."
+  },
+  "inventory.lots.editor.serials_title": {
+    "es": "Números de serie",
+    "en": "Serial numbers",
+    "pt": "Números de série"
+  },
+  "inventory.lots.editor.take": {
+    "es": "Tomar",
+    "en": "Take",
+    "pt": "Retirar"
+  },
+  "inventory.lots.editor.take_serial": {
+    "es": "Sale esta serie",
+    "en": "This serial leaves",
+    "pt": "Sai esta série"
+  },
+  "inventory.lots.editor.total": {
+    "es": "{{total}} de {{quantity}}",
+    "en": "{{total}} of {{quantity}}",
+    "pt": "{{total}} de {{quantity}}"
+  },
+  "inventory.lots.empty_help": {
+    "es": "Los lotes y series aparecen al recibir mercancía de un producto con seguimiento.",
+    "en": "Lots and serials appear when goods of a tracked product are received.",
+    "pt": "Lotes e séries aparecem ao receber mercadoria de um produto com rastreamento."
+  },
+  "inventory.lots.empty_title": {
+    "es": "No hay lotes ni series",
+    "en": "No lots or serials",
+    "pt": "Não há lotes nem séries"
+  },
+  "inventory.lots.event.dates_corrected": {
+    "es": "Fechas corregidas",
+    "en": "Dates corrected",
+    "pt": "Datas corrigidas"
+  },
+  "inventory.lots.event.quarantined": {
+    "es": "Puesto en cuarentena",
+    "en": "Put on hold",
+    "pt": "Colocado em quarentena"
+  },
+  "inventory.lots.event.recalled": {
+    "es": "Retirado del mercado",
+    "en": "Recalled",
+    "pt": "Recolhido do mercado"
+  },
+  "inventory.lots.event.released": {
+    "es": "Liberado",
+    "en": "Released",
+    "pt": "Liberado"
+  },
+  "inventory.lots.expired": {
+    "es": "Vencido",
+    "en": "Expired",
+    "pt": "Vencido"
+  },
+  "inventory.lots.expired_banner": {
+    "es": "Este lote está vencido: no se puede vender ni despachar.",
+    "en": "This lot has expired: it cannot be sold or dispatched.",
+    "pt": "Este lote está vencido: não pode ser vendido nem expedido."
+  },
+  "inventory.lots.expiry": {
+    "es": "Caducidad",
+    "en": "Expiry",
+    "pt": "Validade"
+  },
+  "inventory.lots.held": {
+    "es": "{{code}} quedó en cuarentena.",
+    "en": "{{code}} is now on hold.",
+    "pt": "{{code}} ficou em quarentena."
+  },
+  "inventory.lots.held_banner": {
+    "es": "En cuarentena: no se ofrece ni se vende hasta liberarlo.",
+    "en": "On hold: it is not offered or sold until released.",
+    "pt": "Em quarentena: não é oferecido nem vendido até ser liberado."
+  },
+  "inventory.lots.history": {
+    "es": "Historial",
+    "en": "History",
+    "pt": "Histórico"
+  },
+  "inventory.lots.hold": {
+    "es": "Poner en cuarentena",
+    "en": "Put on hold",
+    "pt": "Colocar em quarentena"
+  },
+  "inventory.lots.hold_failed": {
+    "es": "No se pudo poner en cuarentena.",
+    "en": "It could not be put on hold.",
+    "pt": "Não foi possível colocar em quarentena."
+  },
+  "inventory.lots.hold_message": {
+    "es": "{{code}} de {{product}} dejará de ofrecerse y venderse. ¿Por qué?",
+    "en": "{{code}} of {{product}} will no longer be offered or sold. Why?",
+    "pt": "{{code}} de {{product}} deixará de ser oferecido e vendido. Por quê?"
+  },
+  "inventory.lots.hold_title": {
+    "es": "Poner el lote en cuarentena",
+    "en": "Put the lot on hold",
+    "pt": "Colocar o lote em quarentena"
+  },
+  "inventory.lots.in_days": {
+    "es": "en {{days}} días",
+    "en": "in {{days}} days",
+    "pt": "em {{days}} dias"
+  },
+  "inventory.lots.include_empty": {
+    "es": "Incluir agotados",
+    "en": "Include empty",
+    "pt": "Incluir esgotados"
+  },
+  "inventory.lots.kind.lot": {
+    "es": "Lote",
+    "en": "Lot",
+    "pt": "Lote"
+  },
+  "inventory.lots.kind.serial": {
+    "es": "Serie",
+    "en": "Serial",
+    "pt": "Série"
+  },
+  "inventory.lots.load_failed": {
+    "es": "No se pudieron cargar los lotes.",
+    "en": "The lots could not be loaded.",
+    "pt": "Não foi possível carregar os lotes."
+  },
+  "inventory.lots.load_one_failed": {
+    "es": "No se pudo cargar el lote.",
+    "en": "The lot could not be loaded.",
+    "pt": "Não foi possível carregar o lote."
+  },
+  "inventory.lots.lot": {
+    "es": "Lote",
+    "en": "Lot",
+    "pt": "Lote"
+  },
+  "inventory.lots.lot_or_serial": {
+    "es": "Lote / serie",
+    "en": "Lot / serial",
+    "pt": "Lote / série"
+  },
+  "inventory.lots.made_from": {
+    "es": "Fabricado con",
+    "en": "Made from",
+    "pt": "Fabricado com"
+  },
+  "inventory.lots.made_into": {
+    "es": "Usado para fabricar",
+    "en": "Made into",
+    "pt": "Usado para fabricar"
+  },
+  "inventory.lots.manufactured": {
+    "es": "Fabricado",
+    "en": "Manufactured",
+    "pt": "Fabricado"
+  },
+  "inventory.lots.movement": {
+    "es": "Movimiento",
+    "en": "Movement",
+    "pt": "Movimento"
+  },
+  "inventory.lots.movements": {
+    "es": "Movimientos",
+    "en": "Movements",
+    "pt": "Movimentos"
+  },
+  "inventory.lots.no_customers": {
+    "es": "Ningún cliente lo ha recibido.",
+    "en": "No customer has received it.",
+    "pt": "Nenhum cliente o recebeu."
+  },
+  "inventory.lots.no_history": {
+    "es": "Sin cambios de estado.",
+    "en": "No status changes.",
+    "pt": "Sem mudanças de status."
+  },
+  "inventory.lots.no_suppliers": {
+    "es": "Sin recepciones de proveedor.",
+    "en": "No supplier receipts.",
+    "pt": "Sem recebimentos de fornecedor."
+  },
+  "inventory.lots.nothing_in_stock": {
+    "es": "No queda existencia de este lote.",
+    "en": "None of this lot is left in stock.",
+    "pt": "Não resta estoque deste lote."
+  },
+  "inventory.lots.on_hand": {
+    "es": "Existencia",
+    "en": "On hand",
+    "pt": "Estoque"
+  },
+  "inventory.lots.party": {
+    "es": "Tercero",
+    "en": "Party",
+    "pt": "Terceiro"
+  },
+  "inventory.lots.quantity": {
+    "es": "Cantidad",
+    "en": "Quantity",
+    "pt": "Quantidade"
+  },
+  "inventory.lots.quantity_held": {
+    "es": "Cantidad que tiene",
+    "en": "Quantity held",
+    "pt": "Quantidade em poder"
+  },
+  "inventory.lots.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "inventory.lots.reason_too_short": {
+    "es": "Escribe un motivo de al menos 3 caracteres.",
+    "en": "Type a reason of at least 3 characters.",
+    "pt": "Digite um motivo de pelo menos 3 caracteres."
+  },
+  "inventory.lots.recall": {
+    "es": "Retirar del mercado",
+    "en": "Recall",
+    "pt": "Recolher do mercado"
+  },
+  "inventory.lots.recall_failed": {
+    "es": "No se pudo retirar el lote.",
+    "en": "The lot could not be recalled.",
+    "pt": "Não foi possível recolher o lote."
+  },
+  "inventory.lots.recall_message": {
+    "es": "{{code}} de {{product}} se retira para siempre: ya no se vende ni se libera. ¿Por qué?",
+    "en": "{{code}} of {{product}} is recalled for good: it can never be sold or released. Why?",
+    "pt": "{{code}} de {{product}} é recolhido para sempre: não poderá ser vendido nem liberado. Por quê?"
+  },
+  "inventory.lots.recall_title": {
+    "es": "Retirar el lote del mercado",
+    "en": "Recall the lot",
+    "pt": "Recolher o lote do mercado"
+  },
+  "inventory.lots.recalled": {
+    "es": "{{code}} retirado del mercado.",
+    "en": "{{code}} recalled.",
+    "pt": "{{code}} recolhido do mercado."
+  },
+  "inventory.lots.recalled_banner": {
+    "es": "Retirado del mercado. {{quantity}} unidades están en manos de clientes: contáctalos.",
+    "en": "Recalled. {{quantity}} units are with customers: contact them.",
+    "pt": "Recolhido do mercado. {{quantity}} unidades estão com clientes: contate-os."
+  },
+  "inventory.lots.release": {
+    "es": "Liberar",
+    "en": "Release",
+    "pt": "Liberar"
+  },
+  "inventory.lots.release_failed": {
+    "es": "No se pudo liberar el lote.",
+    "en": "The lot could not be released.",
+    "pt": "Não foi possível liberar o lote."
+  },
+  "inventory.lots.release_message": {
+    "es": "{{code}} de {{product}} volverá a ofrecerse y venderse. ¿Por qué?",
+    "en": "{{code}} of {{product}} will be offered and sold again. Why?",
+    "pt": "{{code}} de {{product}} voltará a ser oferecido e vendido. Por quê?"
+  },
+  "inventory.lots.release_title": {
+    "es": "Liberar el lote",
+    "en": "Release the lot",
+    "pt": "Liberar o lote"
+  },
+  "inventory.lots.released": {
+    "es": "{{code}} liberado.",
+    "en": "{{code}} released.",
+    "pt": "{{code}} liberado."
+  },
+  "inventory.lots.search": {
+    "es": "Buscar lote, serie o producto",
+    "en": "Search lot, serial or product",
+    "pt": "Buscar lote, série ou produto"
+  },
+  "inventory.lots.serial": {
+    "es": "Serie",
+    "en": "Serial",
+    "pt": "Série"
+  },
+  "inventory.lots.show_all": {
+    "es": "Ver todos los lotes",
+    "en": "Show all lots",
+    "pt": "Ver todos os lotes"
+  },
+  "inventory.lots.status.active": {
+    "es": "Activo",
+    "en": "Active",
+    "pt": "Ativo"
+  },
+  "inventory.lots.status.all": {
+    "es": "Todos",
+    "en": "All",
+    "pt": "Todos"
+  },
+  "inventory.lots.status.quarantine": {
+    "es": "En cuarentena",
+    "en": "On hold",
+    "pt": "Em quarentena"
+  },
+  "inventory.lots.status.recalled": {
+    "es": "Retirado",
+    "en": "Recalled",
+    "pt": "Recolhido"
+  },
+  "inventory.lots.subtitle": {
+    "es": "Cada lote y número de serie: dónde está, cuándo vence, quién lo suministró y a quién se vendió.",
+    "en": "Every lot and serial number: where it is, when it expires, who supplied it and who bought it.",
+    "pt": "Cada lote e número de série: onde está, quando vence, quem o forneceu e a quem foi vendido."
+  },
+  "inventory.lots.suppliers": {
+    "es": "Proveedores",
+    "en": "Suppliers",
+    "pt": "Fornecedores"
+  },
+  "inventory.lots.title": {
+    "es": "Lotes y series",
+    "en": "Lots and serials",
+    "pt": "Lotes e séries"
+  },
+  "inventory.lots.where_now": {
+    "es": "Dónde está ahora",
+    "en": "Where it is now",
+    "pt": "Onde está agora"
+  },
+  "inventory.lots.window.any": {
+    "es": "Cualquier caducidad",
+    "en": "Any expiry",
+    "pt": "Qualquer validade"
+  },
+  "inventory.lots.window.days": {
+    "es": "Vence en {{days}} días",
+    "en": "Expires within {{days}} days",
+    "pt": "Vence em {{days}} dias"
+  },
+  "inventory.lots.window.expired": {
+    "es": "Vencidos",
+    "en": "Expired",
+    "pt": "Vencidos"
+  },
+  "inventory.lots.with_customers": {
+    "es": "En manos de clientes",
+    "en": "With customers",
+    "pt": "Com clientes"
   },
   "inventory.movements.all_products": {
     "es": "Todos los productos",
@@ -899,6 +1494,16 @@
     "en": "Opening balance",
     "pt": "Saldo inicial"
   },
+  "inventory.movements.type.production_issue": {
+    "es": "Consumo de producción",
+    "en": "Production issue",
+    "pt": "Consumo de produção"
+  },
+  "inventory.movements.type.production_receipt": {
+    "es": "Entrada de producción",
+    "en": "Production receipt",
+    "pt": "Entrada de produção"
+  },
   "inventory.movements.type.purchase_receipt": {
     "es": "Recepción de compra",
     "en": "Purchase receipt",
@@ -938,6 +1543,16 @@
     "es": "Tipo",
     "en": "Type",
     "pt": "Tipo"
+  },
+  "inventory.not_enough_lot_stock": {
+    "es": "No hay suficiente «{{name}}» del lote {{lot}} en {{warehouse}}: hay {{available}} y se necesitan {{quantity}}.",
+    "en": "Not enough «{{name}}» of lot {{lot}} in {{warehouse}}: {{available}} held, {{quantity}} needed.",
+    "pt": "Não há «{{name}}» suficiente do lote {{lot}} em {{warehouse}}: há {{available}} e são necessários {{quantity}}."
+  },
+  "inventory.not_enough_sellable_lots": {
+    "es": "No hay suficiente «{{name}}» vendible en {{warehouse}}: los lotes vigentes suman {{available}} y se necesitan {{quantity}}. Los lotes vencidos, retenidos o retirados no se toman.",
+    "en": "Not enough sellable «{{name}}» in {{warehouse}}: valid lots add up to {{available}} and {{quantity}} are needed. Expired, held or recalled lots are not taken.",
+    "pt": "Não há «{{name}}» vendável suficiente em {{warehouse}}: os lotes válidos somam {{available}} e são necessários {{quantity}}. Lotes vencidos, retidos ou recolhidos não são usados."
   },
   "inventory.not_enough_stock_in_warehouse": {
     "es": "No hay suficiente «{{name}}» en {{warehouse}}: hay {{available}} y se necesitan {{quantity}}.",
@@ -1079,6 +1694,11 @@
     "en": "No category",
     "pt": "Sem categoria"
   },
+  "inventory.product_form.opening_lots_help": {
+    "es": "Indica de qué lotes o series es la existencia inicial.",
+    "en": "Say which lots or serials the opening stock belongs to.",
+    "pt": "Indique de quais lotes ou séries é o estoque inicial."
+  },
   "inventory.product_form.opening_stock": {
     "es": "Existencia inicial",
     "en": "Opening stock",
@@ -1098,6 +1718,46 @@
     "es": "Organización",
     "en": "Organization",
     "pt": "Organização"
+  },
+  "inventory.product_form.packaging_add": {
+    "es": "Agregar empaque",
+    "en": "Add packaging",
+    "pt": "Adicionar embalagem"
+  },
+  "inventory.product_form.packaging_choose": {
+    "es": "Elige una unidad",
+    "en": "Choose a unit",
+    "pt": "Escolha uma unidade"
+  },
+  "inventory.product_form.packaging_holds": {
+    "es": "Contiene ({{unit}})",
+    "en": "Holds ({{unit}})",
+    "pt": "Contém ({{unit}})"
+  },
+  "inventory.product_form.packaging_needs_quantity": {
+    "es": "Indica cuánto contiene cada empaque: un número mayor que cero.",
+    "en": "State what each packaging holds: a number greater than zero.",
+    "pt": "Indique quanto contém cada embalagem: um número maior que zero."
+  },
+  "inventory.product_form.packaging_remove": {
+    "es": "Quitar empaque",
+    "en": "Remove packaging",
+    "pt": "Remover embalagem"
+  },
+  "inventory.product_form.packaging_repeated": {
+    "es": "Un empaque está repetido: cada unidad va una sola vez.",
+    "en": "A packaging is repeated: each unit goes only once.",
+    "pt": "Uma embalagem está repetida: cada unidade vai uma só vez."
+  },
+  "inventory.product_form.packaging_unit": {
+    "es": "Empaque",
+    "en": "Packaging",
+    "pt": "Embalagem"
+  },
+  "inventory.product_form.packagings": {
+    "es": "Empaques del producto",
+    "en": "Product packagings",
+    "pt": "Embalagens do produto"
   },
   "inventory.product_form.preview": {
     "es": "Vista previa",
@@ -1134,6 +1794,11 @@
     "en": "Product updated.",
     "pt": "Produto atualizado."
   },
+  "inventory.product_form.purchase_unit": {
+    "es": "Unidad de compra",
+    "en": "Purchase unit",
+    "pt": "Unidade de compra"
+  },
   "inventory.product_form.quantity_stock": {
     "es": "Existencias",
     "en": "Quantity in stock",
@@ -1149,10 +1814,35 @@
     "en": "Sale price",
     "pt": "Preço de venda"
   },
+  "inventory.product_form.sales_unit": {
+    "es": "Unidad de venta",
+    "en": "Sales unit",
+    "pt": "Unidade de venda"
+  },
+  "inventory.product_form.same_as_stock_unit": {
+    "es": "La de inventario ({{unit}})",
+    "en": "The stock unit ({{unit}})",
+    "pt": "A de estoque ({{unit}})"
+  },
   "inventory.product_form.save_product": {
     "es": "Guardar producto",
     "en": "Save product",
     "pt": "Salvar produto"
+  },
+  "inventory.product_form.scale_plu": {
+    "es": "PLU de balanza",
+    "en": "Scale PLU",
+    "pt": "PLU da balança"
+  },
+  "inventory.product_form.scale_plu_hint": {
+    "es": "El código de este artículo en tus balanzas (1 a 6 dígitos). La caja lo reconoce en la etiqueta que imprime la balanza.",
+    "en": "This item's code in your scales (1 to 6 digits). The till recognizes it on the label the scale prints.",
+    "pt": "O código deste item nas suas balanças (1 a 6 dígitos). O caixa o reconhece na etiqueta que a balança imprime."
+  },
+  "inventory.product_form.see_lots": {
+    "es": "Ver lotes y series",
+    "en": "See lots and serials",
+    "pt": "Ver lotes e séries"
   },
   "inventory.product_form.sku_product_code": {
     "es": "SKU (código de producto)",
@@ -1204,6 +1894,46 @@
     "en": "New product",
     "pt": "Novo produto"
   },
+  "inventory.product_form.tracking.lot": {
+    "es": "Por lote",
+    "en": "By lot",
+    "pt": "Por lote"
+  },
+  "inventory.product_form.tracking.none": {
+    "es": "Sin seguimiento",
+    "en": "No tracking",
+    "pt": "Sem rastreamento"
+  },
+  "inventory.product_form.tracking.serial_number": {
+    "es": "Por número de serie",
+    "en": "By serial number",
+    "pt": "Por número de série"
+  },
+  "inventory.product_form.tracking_fixed_with_stock": {
+    "es": "El seguimiento no se cambia mientras haya existencia.",
+    "en": "Tracking cannot change while there is stock.",
+    "pt": "O rastreamento não muda enquanto houver estoque."
+  },
+  "inventory.product_form.tracking_help": {
+    "es": "Por lote o por número de serie, para saber qué unidad entró, a quién se vendió y poder retirarla.",
+    "en": "By lot or by serial number, to know which unit came in, who bought it, and to recall it.",
+    "pt": "Por lote ou por número de série, para saber qual unidade entrou, a quem foi vendida e poder recolhê-la."
+  },
+  "inventory.product_form.tracking_method": {
+    "es": "Seguimiento",
+    "en": "Tracking",
+    "pt": "Rastreamento"
+  },
+  "inventory.product_form.tracking_section": {
+    "es": "Lotes, series y caducidad",
+    "en": "Lots, serials and expiry",
+    "pt": "Lotes, séries e validade"
+  },
+  "inventory.product_form.tracks_expiry": {
+    "es": "Controla caducidad",
+    "en": "Tracks expiry",
+    "pt": "Controla validade"
+  },
   "inventory.product_form.unit_cost": {
     "es": "Costo unitario",
     "en": "Unit cost",
@@ -1213,6 +1943,16 @@
     "es": "Unidad de medida",
     "en": "Unit of measure",
     "pt": "Unidade de medida"
+  },
+  "inventory.product_form.units_and_packagings": {
+    "es": "Unidades de compra, de venta y empaques",
+    "en": "Purchase and sales units, and packagings",
+    "pt": "Unidades de compra, de venda e embalagens"
+  },
+  "inventory.product_form.units_and_packagings_help": {
+    "es": "Las existencias se cuentan en {{unit}}. Compra o vende en otra unidad y cada documento la convierte a {{unit}} al mover inventario: una caja de 24 recibida son 24 {{unit}}.",
+    "en": "Stock is counted in {{unit}}. Buy or sell in another unit and each document converts it to {{unit}} when it moves stock: one box of 24 received is 24 {{unit}}.",
+    "pt": "O estoque é contado em {{unit}}. Compre ou venda em outra unidade e cada documento a converte em {{unit}} ao movimentar o estoque: uma caixa de 24 recebida são 24 {{unit}}."
   },
   "inventory.product_form.upload_image": {
     "es": "Subir imagen",
@@ -1244,10 +1984,50 @@
     "en": "One of the products does not exist in this company.",
     "pt": "Um dos produtos não existe nesta empresa."
   },
+  "inventory.product_not_lot_tracked": {
+    "es": "«{{name}}» no se controla por lote ni por número de serie: la línea no lleva lotes.",
+    "en": "«{{name}}» is not tracked by lot or serial number: the line takes no lots.",
+    "pt": "«{{name}}» não é controlado por lote nem por número de série: a linha não leva lotes."
+  },
   "inventory.product_product_id_not_found_organization": {
     "es": "Producto con ID \"{{productId}}\" no encontrado en esta organización.",
     "en": "Product \"{{productId}}\" was not found in this organization.",
     "pt": "Produto \"{{productId}}\" não encontrado nesta organização."
+  },
+  "inventory.production_component_not_found": {
+    "es": "El componente «{{id}}» de la lista de materiales no es un producto de la empresa.",
+    "en": "Component «{{id}}» of the bill of materials is not one of the company’s products.",
+    "pt": "O componente «{{id}}» da lista de materiais não é um produto da empresa."
+  },
+  "inventory.production_consumes_its_own_output": {
+    "es": "Un producto no puede consumirse en su propia producción.",
+    "en": "A product cannot be consumed in its own production.",
+    "pt": "Um produto não pode ser consumido na sua própria produção."
+  },
+  "inventory.production_inventory_account_missing": {
+    "es": "Configura la cuenta de inventario antes de reportar producción: es la que recibe el valor del producto terminado.",
+    "en": "Set up the inventory account before reporting output: it is the account that receives the value of the finished good.",
+    "pt": "Configure a conta de estoque antes de registrar produção: é a conta que recebe o valor do produto acabado."
+  },
+  "inventory.production_needs_a_stocked_component": {
+    "es": "Producir «{{name}}» no consume ningún componente con existencias, así que no hay costo que trasladarle. Revisa su lista de materiales.",
+    "en": "Producing «{{name}}» consumes no stocked component, so there is no cost to carry into it. Review its bill of materials.",
+    "pt": "Produzir «{{name}}» não consome nenhum componente com estoque, então não há custo a transferir. Revise a sua lista de materiais."
+  },
+  "inventory.production_quantity_must_be_positive": {
+    "es": "La cantidad producida debe ser mayor que cero.",
+    "en": "The quantity produced must be greater than zero.",
+    "pt": "A quantidade produzida deve ser maior que zero."
+  },
+  "inventory.production_unit_differs_from_stock_unit": {
+    "es": "La lista de materiales expresa «{{name}}» en {{unit}}, que no se convierte a {{stockUnit}}, la unidad en que ese producto se lleva en inventario. Define el empaque {{unit}} en el producto, dale una razón a la unidad o expresa la línea en {{stockUnit}}.",
+    "en": "The bill of materials states «{{name}}» in {{unit}}, which does not convert to {{stockUnit}}, the unit that product is stocked in. Define packaging {{unit}} on the product, give the unit a ratio, or state the line in {{stockUnit}}.",
+    "pt": "A lista de materiais expressa «{{name}}» em {{unit}}, que não se converte em {{stockUnit}}, a unidade em que esse produto é controlado em estoque. Defina a embalagem {{unit}} no produto, dê uma razão à unidade ou expresse a linha em {{stockUnit}}."
+  },
+  "inventory.production_unit_not_found": {
+    "es": "La unidad de medida «{{id}}» de la lista de materiales no existe.",
+    "en": "Unit of measure «{{id}}» of the bill of materials does not exist.",
+    "pt": "A unidade de medida «{{id}}» da lista de materiais não existe."
   },
   "inventory.products.category": {
     "es": "Categoría",
@@ -1414,6 +2194,151 @@
     "en": "Out of stock",
     "pt": "Esgotado"
   },
+  "inventory.reservations.consumed": {
+    "es": "Despachado",
+    "en": "Dispatched",
+    "pt": "Despachado"
+  },
+  "inventory.reservations.document": {
+    "es": "Documento",
+    "en": "Document",
+    "pt": "Documento"
+  },
+  "inventory.reservations.empty_help": {
+    "es": "Al aceptar una cotización se apartan sus productos en el almacén desde el que se despacha.",
+    "en": "Accepting a quote sets its products aside in the warehouse it ships from.",
+    "pt": "Ao aceitar uma cotação, seus produtos são reservados no depósito de onde sai."
+  },
+  "inventory.reservations.empty_title": {
+    "es": "No hay reservas",
+    "en": "No reservations",
+    "pt": "Não há reservas"
+  },
+  "inventory.reservations.load_failed": {
+    "es": "No se pudieron cargar las reservas",
+    "en": "Could not load the reservations",
+    "pt": "Não foi possível carregar as reservas"
+  },
+  "inventory.reservations.open": {
+    "es": "Pendiente",
+    "en": "Open",
+    "pt": "Pendente"
+  },
+  "inventory.reservations.quantity": {
+    "es": "Reservado",
+    "en": "Reserved",
+    "pt": "Reservado"
+  },
+  "inventory.reservations.reason.consumed": {
+    "es": "despachada",
+    "en": "dispatched",
+    "pt": "despachada"
+  },
+  "inventory.reservations.reason.discarded": {
+    "es": "borrador descartado",
+    "en": "draft discarded",
+    "pt": "rascunho descartado"
+  },
+  "inventory.reservations.reason.issued": {
+    "es": "factura emitida",
+    "en": "invoice issued",
+    "pt": "fatura emitida"
+  },
+  "inventory.reservations.reason.rejected": {
+    "es": "cotización rechazada",
+    "en": "quote rejected",
+    "pt": "cotação rejeitada"
+  },
+  "inventory.reservations.reason.transferred": {
+    "es": "pasó a la factura",
+    "en": "passed to the invoice",
+    "pt": "passou para a fatura"
+  },
+  "inventory.reservations.released": {
+    "es": "Liberado",
+    "en": "Released",
+    "pt": "Liberado"
+  },
+  "inventory.reservations.show_all": {
+    "es": "Ver todas",
+    "en": "Show all",
+    "pt": "Ver todas"
+  },
+  "inventory.reservations.since": {
+    "es": "Desde",
+    "en": "Since",
+    "pt": "Desde"
+  },
+  "inventory.reservations.source.invoice": {
+    "es": "Factura",
+    "en": "Invoice",
+    "pt": "Fatura"
+  },
+  "inventory.reservations.source.quote": {
+    "es": "Cotización",
+    "en": "Quote",
+    "pt": "Cotação"
+  },
+  "inventory.reservations.status.all": {
+    "es": "Todas",
+    "en": "All",
+    "pt": "Todas"
+  },
+  "inventory.reservations.status.fulfilled": {
+    "es": "Cumplida",
+    "en": "Fulfilled",
+    "pt": "Cumprida"
+  },
+  "inventory.reservations.status.open": {
+    "es": "Abierta",
+    "en": "Open",
+    "pt": "Aberta"
+  },
+  "inventory.reservations.status.released": {
+    "es": "Liberada",
+    "en": "Released",
+    "pt": "Liberada"
+  },
+  "inventory.reservations.status.transferred": {
+    "es": "Transferida",
+    "en": "Transferred",
+    "pt": "Transferida"
+  },
+  "inventory.reservations.subtitle": {
+    "es": "Lo apartado en cada almacén para un documento que lo llevará, y qué fue de ello",
+    "en": "What each warehouse has set aside for a document that will take it, and what became of it",
+    "pt": "O que cada depósito reservou para um documento que o levará, e o que aconteceu"
+  },
+  "inventory.reservations.title": {
+    "es": "Reservas de existencias",
+    "en": "Stock reservations",
+    "pt": "Reservas de estoque"
+  },
+  "inventory.reservations.transferred": {
+    "es": "Pasado",
+    "en": "Passed on",
+    "pt": "Transferido"
+  },
+  "inventory.serial_already_in_stock": {
+    "es": "El número de serie {{serial}} de «{{name}}» ya está en existencia: una serie es una sola unidad.",
+    "en": "Serial number {{serial}} of «{{name}}» is already in stock: a serial is a single unit.",
+    "pt": "O número de série {{serial}} de «{{name}}» já está em estoque: uma série é uma única unidade."
+  },
+  "inventory.serial_one_unit": {
+    "es": "El número de serie {{serial}} de «{{name}}» identifica una sola unidad.",
+    "en": "Serial number {{serial}} of «{{name}}» identifies a single unit.",
+    "pt": "O número de série {{serial}} de «{{name}}» identifica uma única unidade."
+  },
+  "inventory.serial_required": {
+    "es": "«{{name}}» se controla por número de serie: indica qué números de serie salen.",
+    "en": "«{{name}}» is tracked by serial number: say which serial numbers leave.",
+    "pt": "«{{name}}» é controlado por número de série: indique quais números de série saem."
+  },
+  "inventory.serial_whole_units": {
+    "es": "«{{name}}» se controla por número de serie: se mueve en unidades enteras.",
+    "en": "«{{name}}» is tracked by serial number: it moves in whole units.",
+    "pt": "«{{name}}» é controlado por número de série: movimenta-se em unidades inteiras."
+  },
   "inventory.service_holds_no_stock": {
     "es": "«{{name}}» es un servicio: no tiene existencias.",
     "en": "«{{name}}» is a service: it holds no stock.",
@@ -1423,6 +2348,11 @@
     "es": "El ISC específico {{code}} necesita el impuesto fijo con el monto vigente (salvo venta a granel).",
     "en": "Specific excise {{code}} needs the fixed tax with the amount in force (unless sold in bulk).",
     "pt": "O imposto específico {{code}} precisa do imposto fixo com o valor vigente (salvo venda a granel)."
+  },
+  "inventory.stock.available": {
+    "es": "Disponible",
+    "en": "Available",
+    "pt": "Disponível"
   },
   "inventory.stock.below_reorder": {
     "es": "Bajo el punto de pedido",
@@ -1454,6 +2384,16 @@
     "en": "On hand",
     "pt": "Em estoque"
   },
+  "inventory.stock.reserved": {
+    "es": "Reservado",
+    "en": "Reserved",
+    "pt": "Reservado"
+  },
+  "inventory.stock.reserved_hint": {
+    "es": "Apartado para cotizaciones aceptadas y facturas por emitir: ver quién lo tiene",
+    "en": "Set aside for accepted quotes and invoices not yet issued: see who holds it",
+    "pt": "Reservado para cotações aceitas e faturas a emitir: ver quem o detém"
+  },
   "inventory.stock.search": {
     "es": "Buscar por nombre o SKU",
     "en": "Search by name or SKU",
@@ -1478,6 +2418,21 @@
     "es": "Las existencias no se editan en el artículo: registra un ajuste de inventario (Inventario › Ajustes de inventario).",
     "en": "Stock is not edited on the product: record an inventory adjustment (Inventory › Inventory adjustments).",
     "pt": "O estoque não é editado no produto: registre um ajuste de estoque (Estoque › Ajustes de inventário)."
+  },
+  "inventory.stock_reserved_for_other_documents": {
+    "es": "«{{name}}» en {{warehouse}} está apartado para otros documentos: hay {{available}} disponibles ({{reserved}} reservados) y se necesitan {{quantity}}.",
+    "en": "«{{name}}» in {{warehouse}} is set aside for other documents: {{available}} available ({{reserved}} reserved), {{quantity}} needed.",
+    "pt": "«{{name}}» em {{warehouse}} está reservado para outros documentos: há {{available}} disponíveis ({{reserved}} reservados) e são necessários {{quantity}}."
+  },
+  "inventory.stock_unit_fixed_once_used": {
+    "es": "La unidad de inventario de «{{name}}» ({{stockUnit}}) ya no se puede cambiar: hay movimientos o documentos con cantidades en esa unidad, y pasarían a significar otra cosa. Usa empaques o unidades de compra y venta para comprar o vender en otra unidad.",
+    "en": "The stock unit of «{{name}}» ({{stockUnit}}) can no longer change: movements or documents hold quantities in it, and they would come to mean something else. Use packagings, or purchase and sales units, to buy or sell in another unit.",
+    "pt": "A unidade de estoque de «{{name}}» ({{stockUnit}}) já não pode mudar: há movimentos ou documentos com quantidades nessa unidade, que passariam a significar outra coisa. Use embalagens ou unidades de compra e venda para comprar ou vender em outra unidade."
+  },
+  "inventory.tracking_change_needs_zero_stock": {
+    "es": "«{{name}}» tiene existencias: el control por lote o serie solo cambia cuando no hay ninguna.",
+    "en": "«{{name}}» holds stock: lot or serial tracking only changes when there is none.",
+    "pt": "«{{name}}» tem estoque: o controle por lote ou série só muda quando não há nenhum."
   },
   "inventory.transfer_not_draft": {
     "es": "La transferencia {{number}} ya no es un borrador.",

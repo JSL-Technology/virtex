@@ -162,6 +162,11 @@
     "en": "Quote {{number}} accepted.",
     "pt": "Cotação {{number}} aceita."
   },
+  "sales.quotes.accepted_short_stock": {
+    "es": "Cotización {{number}} aceptada, pero el almacén no alcanza para {{count}} producto(s): {{items}}. Se apartó lo que había; compra o transfiere el resto antes de facturar.",
+    "en": "Quote {{number}} accepted, but the warehouse falls short for {{count}} product(s): {{items}}. What was there has been set aside; buy or transfer the rest before invoicing.",
+    "pt": "Cotação {{number}} aceita, mas o depósito não basta para {{count}} produto(s): {{items}}. O disponível foi reservado; compre ou transfira o restante antes de faturar."
+  },
   "sales.quotes.action_failed": {
     "es": "No se pudo completar la acción sobre la cotización.",
     "en": "The action on the quote could not be completed.",
@@ -472,6 +477,16 @@
     "en": "Choose the customer and complete the lines to see the totals with tax.",
     "pt": "Escolha o cliente e complete as linhas para ver os totais com impostos."
   },
+  "sales.quotes.unit": {
+    "es": "Unidad",
+    "en": "Unit",
+    "pt": "Unidade"
+  },
+  "sales.quotes.unit_equivalence": {
+    "es": "= {{factor}} {{unit}} c/u",
+    "en": "= {{factor}} {{unit}} each",
+    "pt": "= {{factor}} {{unit}} cada"
+  },
   "sales.quotes.unit_price": {
     "es": "Precio unitario",
     "en": "Unit price",
@@ -481,5 +496,10 @@
     "es": "Ver la factura",
     "en": "View the invoice",
     "pt": "Ver a fatura"
+  },
+  "sales.quotes.view_reservations": {
+    "es": "Ver reservas",
+    "en": "View reservations",
+    "pt": "Ver reservas"
   }
 }

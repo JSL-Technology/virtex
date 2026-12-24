@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -18,14 +17,10 @@ import {
   AccountingPeriod,
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
-import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
+import { tieOutBlocker } from '../shared/statements/tie-out-blocker';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { CustomerPaymentsService } from './customer-payments.service';
 import { CustomerStatementService } from './customer-statement.service';
@@ -41,6 +36,8 @@ import {
 } from '../treasury/entities/bank-account.entity';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
+import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * Collections from customers.
@@ -72,6 +69,7 @@ describeWithDb('customer collections', () => {
   /** Posts the receivable the ageing is then tied to. */
   let entries: JournalEntriesService;
   let salesJournalId: string;
+  let generalJournalId: string;
 
   let organizationId: string;
   let ledgerId: string;
@@ -95,22 +93,10 @@ describeWithDb('customer collections', () => {
     });
     await dataSource.initialize();
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     balances = new AccountBalancesService(dataSource);
     const numbering = new JournalEntryNumberingService();
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      numbering,
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { numbering, audit });
 
     receipts = new CustomerPaymentsService(
       dataSource.getRepository(CustomerPayment),
@@ -152,7 +138,9 @@ describeWithDb('customer collections', () => {
     const journals = await dataSource.getRepository(Journal).save([
       { organizationId, code: 'COBROS', name: 'Cobros', type: 'BANK' as const },
       { organizationId, code: 'VENTAS', name: 'Ventas', type: 'SALES' as const },
+      { organizationId, code: 'GENERAL', name: 'General', type: 'GENERAL' as const },
     ]);
+    generalJournalId = journals.find((journal) => journal.code === 'GENERAL')!.id;
     salesJournalId = journals.find((journal) => journal.code === 'VENTAS')!.id;
 
     const make = async (
@@ -659,6 +647,7 @@ describeWithDb('customer collections', () => {
           lines: [
             {
               accountId: account['receivable'],
+              customerId,
               debit: amount,
               credit: 0,
               valuations: [{ ledgerId, debit: amount, credit: 0 }],
@@ -672,9 +661,82 @@ describeWithDb('customer collections', () => {
           ],
         } as unknown as CreateJournalEntryDto,
         organizationId,
-        { actorUserId: ACTOR, systemReason: 'test' },
+        { ...testPosting(ACTOR), source: { type: 'SALES_INVOICE', id: randomUUID() } },
       ),
     );
+
+  /**
+   * An entry a person writes on a customer's receivable is owed by that customer (audit 2026-12-21,
+   * C-08). It used to reach the ledger and neither the statement nor the ageing: the ledger said
+   * 63,600 and the invoices 13,600.
+   */
+  it('counts what the ledger holds of a customer beside the documents, and ties to it', async () => {
+    const statements = new CustomerStatementService(dataSource);
+    const invoice = await openInvoice(10_000, { dueDate: '2026-06-30' });
+    await dataSource.getRepository(Invoice).update({ id: invoice.id }, { journalEntryId: randomUUID() } as never);
+    await recogniseInLedger('2026-05-01', 10_000);
+    const byHand = (amount: number, date: string) =>
+      entries.create(
+        {
+          date,
+          description: 'Saldo de apertura',
+          journalId: generalJournalId,
+          lines: [
+            { accountId: account['receivable'], customerId, debit: amount, credit: 0 },
+            { accountId: account['revenue'], debit: 0, credit: amount },
+          ],
+        } as unknown as CreateJournalEntryDto,
+        organizationId,
+        { actorUserId: ACTOR },
+      );
+    const opening = await byHand(2_500, '2026-05-02');
+    const undone = await byHand(700, '2026-05-03');
+    await entries.reverse(undone.id, organizationId, { reversalDate: '2026-05-04', reason: 'Duplicado' }, { actorUserId: ACTOR });
+    // A collection for more than the invoice: the rest is an advance, in its own account.
+    await receipts.create(
+      { customerId, paymentDate: '2026-05-15', bankAccountId, amountReceived: 6_000, lines: [{ invoiceId: invoice.id, amount: 4_000 }] },
+      organizationId,
+      ACTOR,
+    );
+
+    const may = await statements.statement(organizationId, customerId, { from: '2026-05-01', to: '2026-05-31' }, ACTOR);
+    expect(may.movements.map((m) => [m.date, m.kind, m.amount])).toEqual([
+      ['2026-05-01', 'invoice', 10_000],
+      ['2026-05-02', 'journal_entry', 2_500],
+      ['2026-05-03', 'journal_entry', 700],
+      ['2026-05-04', 'journal_entry', -700],
+      ['2026-05-15', 'receipt', -6_000],
+    ]);
+    expect(may.movements[1]).toMatchObject({ documentId: opening.id, reference: opening.entryNumber });
+
+    const aging = await receipts.aging(organizationId, '2026-05-25');
+    expect(aging.rows).toMatchObject([{ partyId: customerId, current: 6_000, total: 8_500 }]);
+    expect(aging.controlAccountDifference).toBe(0);
+
+    expect(await statements.tieOut(organizationId, '2026-05-31')).toMatchObject({
+      tied: true,
+      gaps: [],
+      totals: [{ currencyCode: 'DOP', subledger: 6_500, ledger: 6_500, difference: 0 }],
+    });
+    // Before the collection, on its own date.
+    expect((await statements.tieOut(organizationId, '2026-05-10')).totals).toMatchObject([{ subledger: 12_500, ledger: 12_500 }]);
+  });
+
+  it('names the customer whose documents and ledger disagree', async () => {
+    const statements = new CustomerStatementService(dataSource);
+    const invoice = await openInvoice(4_000);
+    await dataSource.getRepository(Invoice).update({ id: invoice.id }, { journalEntryId: randomUUID() } as never);
+    await recogniseInLedger('2026-05-01', 3_000);
+
+    const tieOut = await statements.tieOut(organizationId, '2026-05-31');
+    expect(tieOut).toMatchObject({
+      tied: false,
+      gaps: [{ partyId: customerId, partyName: 'Distribuidora Nacional', currencyCode: 'DOP', subledger: 4_000, ledger: 3_000, difference: 1_000 }],
+    });
+    expect(tieOutBlocker('customer', tieOut)).toMatchObject([
+      { id: 'receivables-tie-out', isCompleted: false, params: { amounts: 'DOP 1000.00', parties: 'Distribuidora Nacional' } },
+    ]);
+  });
 
   it('ties its total to the receivables control account in the general ledger', async () => {
     await openInvoice(4_000, { dueDate: '2026-06-30' });

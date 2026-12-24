@@ -1,0 +1,297 @@
+{
+ "resumen": {
+  "pantallas_abiertas": 6,
+  "pantallas_con_error": 0,
+  "acciones_buscadas": 25,
+  "vistas_y_habilitadas": 13,
+  "pantallas_sin_documento_qa": []
+ },
+ "resultados": [
+  {
+   "ruta": "/inventory/categories",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Nueva categoría",
+     "llamada": "creating.set(!creating())",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Nueva categoría"
+    },
+    {
+     "etiqueta": "Editar",
+     "llamada": "editing.set(row.category.id)",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 2,
+     "habilitadas": 2,
+     "texto": "Editar"
+    },
+    {
+     "etiqueta": "Retirar",
+     "llamada": "setActive(row.category, !row.category.isActive)",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 2,
+     "habilitadas": 2,
+     "texto": "Retirar"
+    },
+    {
+     "etiqueta": "Eliminar",
+     "llamada": "remove(row.category)",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 2,
+     "habilitadas": 2,
+     "texto": "Eliminar"
+    }
+   ]
+  },
+  {
+   "ruta": "/inventory/products",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "",
+     "llamada": "/inventory/products/:x/edit",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "QA-33 Café molido 500 g"
+    }
+   ]
+  },
+  {
+   "ruta": "/invoices",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Registrar cobro",
+     "llamada": "/customer-receipts/new",
+     "necesita": [
+      "accounts_receivable:collect"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Registrar cobro"
+    }
+   ]
+  },
+  {
+   "ruta": "/invoices/:id",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "(collectRequested)",
+     "llamada": "collect(inv)",
+     "necesita": [
+      "accounts_receivable:collect"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "(copyFrom)",
+     "llamada": "handleCopyFrom()",
+     "necesita": [
+      "invoices:edit"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "(copyTo)",
+     "llamada": "handleCopyTo()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Emitir comprobante",
+     "llamada": "previewIssue()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Reemitir corregido",
+     "llamada": "openReissue(inv)",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Anular por rechazo",
+     "llamada": "annulRejected(inv)",
+     "necesita": [
+      "invoices:void"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Entregar de nuevo",
+     "llamada": "retryDelivery()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Consultar de nuevo a {{authority}}",
+     "llamada": "retrySubmission()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Registrar Track ID",
+     "llamada": "recordAuthorityHandle()",
+     "necesita": [
+      "taxes:edit"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Autorizar reenvío",
+     "llamada": "authorizeRetransmission()",
+     "necesita": [
+      "taxes:edit"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    }
+   ]
+  },
+  {
+   "ruta": "/overview",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Registrar cobro",
+     "llamada": "/customer-receipts/new",
+     "necesita": [
+      "accounts_receivable:collect"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "",
+     "llamada": "/inventory/products/:x/edit",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 2,
+     "habilitadas": 2,
+     "texto": "Producto «QA-33 Café molido 500 g» añadido al catálogo hace "
+    }
+   ]
+  },
+  {
+   "ruta": "/quotes/:id/edit",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Guardar",
+     "llamada": "save()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Guardar"
+    },
+    {
+     "etiqueta": "Marcar como enviada",
+     "llamada": "markSent()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Marcar como enviada"
+    },
+    {
+     "etiqueta": "Aceptada por el cliente",
+     "llamada": "accept()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Aceptada por el cliente"
+    },
+    {
+     "etiqueta": "Convertir en factura",
+     "llamada": "convert()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Rechazada por el cliente",
+     "llamada": "reject()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Rechazada por el cliente"
+    },
+    {
+     "etiqueta": "Cancelar cotización",
+     "llamada": "cancelQuote()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Cancelar cotización"
+    },
+    {
+     "etiqueta": "Duplicar",
+     "llamada": "duplicate()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Duplicar"
+    }
+   ]
+  }
+ ]
+}

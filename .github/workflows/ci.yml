@@ -736,6 +736,85 @@ jobs:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
 
+      # The till (INV-02, INV-03), over the HTTP API of a Dominican QA company: no range in force, no
+      # sale and nothing kept; with a B02 range the same sale numbered and posted; a cash-up shortage
+      # and overage each posted to «Faltantes y Sobrantes de Caja» in the close, a balanced drawer
+      # nothing; above the threshold a cashier refused and a supervisor closing — and again as
+      # `virtex_app`.
+      - name: npm run verify:pos
+        if: ${{ !cancelled() }}
+        run: npm run verify:pos
+      - name: npm run verify:pos (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:pos
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
+      # Production orders (INV-20, INV-OP-1), over the HTTP API of a Dominican QA company: the audit's
+      # PATCH to COMPLETED refused by name; release copies the bill onto the order; reporting output
+      # issues the components in proportion at their cost, receives the finished good carrying that
+      # value and books it, with its kardex lines, once however often it is retried; output the
+      # warehouse cannot cover refused with nothing moved; complete and cancel by what the order did
+      # — and again as `virtex_app`.
+      - name: npm run verify:manufacturing
+        if: ${{ !cancelled() }}
+        run: npm run verify:manufacturing
+      - name: npm run verify:manufacturing (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:manufacturing
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
+      # Stock reservations (INV-07), over the HTTP API of a Dominican QA company: an accepted quote
+      # sets aside only what its warehouse has free and says what it lacks; the stock screen shows
+      # on hand, reserved and available; the till's catalogue offers what its terminal's warehouse
+      # can still sell and a sale that would take reserved goods is refused with nothing kept; the
+      # invoice the quote becomes takes the reservation over and issuing it consumes it; rejecting
+      # the quote or discarding the draft frees it; reserved = Σ open rows — and again as `virtex_app`.
+      - name: npm run verify:stock-reservations
+        if: ${{ !cancelled() }}
+        run: npm run verify:stock-reservations
+      - name: npm run verify:stock-reservations (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:stock-reservations
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+      # V4 (Retail): lots, serial numbers and expiry kept by the stock ledger itself. A receipt
+      # states its lots and their expiry (one code, one expiry); an invoice that names none takes the
+      # lot that expires first, never an expired, held or recalled one; a credit note puts back the
+      # lots its invoice took; a transfer carries them; a serial is named, one unit each, never in
+      # stock twice; a recall names the supplier and the customers who have it, and is final; lots
+      # add up to the warehouse level and to the product, and each lot to its movements — and again
+      # as `virtex_app`.
+      - name: npm run verify:stock-lots
+        if: ${{ !cancelled() }}
+        run: npm run verify:stock-lots
+      - name: npm run verify:stock-lots (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:stock-lots
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+      # INV-14: a line in any unit the product converts to; the warehouse, the kardex and the cost
+      # see it in the stock unit. The catalogue relates the units of one kind and a company adds its
+      # own with an equivalence; a product declares its packagings (1 CJ = 24) and the units it is
+      # bought and sold in; a purchase of 10 CJ at 480 receives 240 pieces at 20; an invoice of 2 CJ
+      # takes 48 out at 960; a quote of 3 CJ reserves 72; a recipe in grams consumes flour kept in
+      # kilos; a unit that does not convert and a change of a used stock unit are refused — and again
+      # as `virtex_app`.
+      - name: npm run verify:units-of-measure
+        if: ${{ !cancelled() }}
+        run: npm run verify:units-of-measure
+      - name: npm run verify:units-of-measure (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:units-of-measure
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
       # Pictures kept as keys and shown through signed links (PLT-STO-01..04), over the HTTP API of a
       # QA company with the local driver in a folder of its own: no static server, a photo, a logo and
       # a product photo each a link that opens without a session and is served inert, a forged link a

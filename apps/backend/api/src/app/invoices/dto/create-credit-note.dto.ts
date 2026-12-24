@@ -8,10 +8,12 @@ import {
   IsNumber,
   IsIn,
   MaxLength,
+  ArrayMaxSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { OmitType } from '@nestjs/mapped-types';
 import { CREDIT_NOTE_REASONS, type CreditNoteReason } from '../../markets';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 
 export class CreditNoteLineItemDto {
   /** The invoice LINE being credited. Identifying by product could not distinguish two lines of
@@ -22,6 +24,17 @@ export class CreditNoteLineItemDto {
   @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0.000001)
   quantity: number;
+
+  /**
+   * The lots or serial numbers that came back, in the line's unit — when the customer returns
+   * specific ones. Omitted, the lots the invoice took, net of earlier returns (V4).
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 }
 
 export class CreateCreditNoteDto {

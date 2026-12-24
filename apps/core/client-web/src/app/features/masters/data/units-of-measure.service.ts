@@ -13,7 +13,22 @@ export interface UnitOfMeasure {
   name?: string;
   /** `platform`: the shared catalogue. `company`: defined by this company, which may delete it. */
   scope?: 'platform' | 'company';
+  /**
+   * How many of its category's reference unit it is — 0.45359237 for the pound (INV-14). Any two
+   * units of a category with one convert; `null` when its size depends on the product (a box).
+   */
+  ratio?: number | null;
 }
+
+/** The unit every other unit of a category is measured against: what `ratio` counts. */
+export const CATEGORY_REFERENCE_UNIT: Readonly<Record<string, string>> = {
+  Units: 'UND',
+  Weight: 'KG',
+  Length: 'M',
+  Area: 'M2',
+  Volume: 'L',
+  Time: 'HR',
+};
 
 /** The categories units are grouped by, in the order the screen lists them. */
 export const UNIT_CATEGORIES = ['Units', 'Weight', 'Length', 'Area', 'Volume', 'Time'] as const;
@@ -22,6 +37,14 @@ export interface CompanyUnitInput {
   symbol: string;
   name: string;
   category: (typeof UNIT_CATEGORIES)[number];
+  /** Omitted or `null`: its size is the product's own. */
+  ratio?: number | null;
+}
+
+/** What can change of a company unit once created: its name and its ratio. */
+export interface CompanyUnitChanges {
+  name?: string;
+  ratio?: number | null;
 }
 
 export interface UnitOfMeasureInput {
@@ -54,6 +77,11 @@ export class UnitsOfMeasureService {
   /** A unit of the company's own — «saco de 50 kg», «bulto» (QA M-18). */
   createForCompany(input: CompanyUnitInput): Observable<UnitOfMeasure> {
     return this.http.post<UnitOfMeasure>(`${this.apiUrl}/company`, input);
+  }
+
+  /** A company unit's name or ratio; documents already written keep the factor they froze. */
+  updateForCompany(id: string, changes: CompanyUnitChanges): Observable<UnitOfMeasure> {
+    return this.http.patch<UnitOfMeasure>(`${this.apiUrl}/company/${id}`, changes);
   }
 
   /** Refused by the server while any product is counted in it. */

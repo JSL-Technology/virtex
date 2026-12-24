@@ -1,0 +1,9 @@
+Propietario de QA-DOCS33: login HTTP 200
+A. Consultora33: miembro de QA-DOCS33 y de otra empresa QA, 1 notificación → antes {"identidad":1,"membresia_docs33":1,"membresias":2,"notificaciones":1}
+   step-up HTTP 200; DELETE /api/v1/users/<Consultora33> → HTTP 200 
+   después {"identidad":1,"membresia_docs33":0,"membresias":1,"notificaciones":1}
+B. Auditora33: propuesta de ajuste y evidencia escritas por SQL (proponer exige un ejercicio cerrado) → antes {"identidad":1,"membresia_docs33":1,"membresias":1,"notificaciones":0}
+   step-up HTTP 200; DELETE /api/v1/users/<Auditora33> → HTTP 400 {"statusCode":400,"code":"REQUIRED_VALUE_MISSING","messageKey":"errors.request_not_valid_check_data_try","params":{},"timestamp":"2026-12-21T06:53:02.980Z","path":"/api/v1/users/7440d1f8-c27f-42fd-859d-e5c648f04dba"}
+   después {"identidad":1,"membresia_docs33":1,"membresias":1,"notificaciones":0}
+   sin la evidencia (borrada por SQL): step-up HTTP 200; DELETE → HTTP 200 
+   después {"identidad":0,"membresia_docs33":0,"membresias":0,"notificaciones":0}

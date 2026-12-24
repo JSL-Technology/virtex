@@ -6,6 +6,11 @@ export class ApplyLandedCostDto {
   @IsUUID()
   landedCostId: string;
 
+  /** Whom the cost is owed to. The ledger requires it when the type credits accounts payable. */
+  @IsUUID()
+  @IsOptional()
+  supplierId?: string;
+
   @IsArray()
   @ArrayNotEmpty()
   @ArrayMaxSize(50)

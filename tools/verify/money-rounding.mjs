@@ -43,6 +43,16 @@ const MONEY = join('libs', 'shared', 'money', 'src', 'lib', 'money.ts');
 /** `file:line-text` fragments that are not amounts, each with why. */
 const SANCTIONED = [
   {
+    file: join('libs', 'shared', 'types', 'src', 'lib', 'store-devices', 'mass-units.contract.ts'),
+    contains: 'MASS_UNIT_KILOGRAMS[to.toUpperCase()]',
+    why: 'A weight in another unit, to the six decimals of a quantity, not an amount.',
+  },
+  {
+    file: join('libs', 'shared', 'types', 'src', 'lib', 'store-devices', 'scale-label.contract.ts'),
+    contains: 'const scaled = Math.round(value * 10 ** layout.decimals)',
+    why: 'The digits a scale prints of a weight or a price that already has the decimals of its layout.',
+  },
+  {
     file: join('apps', 'backend', 'api', 'src', 'app', 'ai', 'close', 'close-assistant.service.ts'),
     contains: 'progress:',
     why: 'A whole-number progress percentage for a progress bar, not an amount.',

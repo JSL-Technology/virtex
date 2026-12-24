@@ -31,6 +31,8 @@ import {
   StockService,
 } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
+import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
+import type { DocumentLot } from '../data/stock.service';
 import { roundTyped } from '@virtex/shared/money';
 
 export const STOCK_DOCUMENT_TONE: Record<StockDocumentStatus, VxTone> = {
@@ -92,7 +94,7 @@ interface LineFigures {
 @Component({
   selector: 'app-inventory-adjustment-form',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [LotLinesEditorComponent, VxNumberInputDirective, 
     ReactiveFormsModule,
     RouterLink,
     LucideAngularModule,
@@ -651,19 +653,30 @@ export class InventoryAdjustmentFormPage implements OnInit {
           quantityChange: counted === null ? num(line['quantityChange']) : null,
           unitCost: num(line['unitCost']),
           newUnitCost: num(line['newUnitCost']),
+          ...lotFields(line['lots'] as DocumentLot[] | undefined),
         };
       }),
     };
   }
 
   private lineGroup(values: Partial<Record<string, unknown>> = {}): FormGroup {
-    return this.fb.group({
+    const group = this.fb.group({
       productId: [values['productId'] ?? '', [Validators.required]],
       countedQuantity: [values['countedQuantity'] ?? null, [Validators.min(0)]],
       quantityChange: [values['quantityChange'] ?? null],
       unitCost: [values['unitCost'] ?? null, [Validators.min(0)]],
       newUnitCost: [values['newUnitCost'] ?? null, [Validators.min(0)]],
+      //  El lote o la serie de la línea (V4): lo que guarda ese lote es lo que se cuenta.
+      lots: [(values['lots'] as DocumentLot[] | undefined) ?? []],
     });
+    group
+      .get('lots')!
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        const index = this.lines.controls.indexOf(group);
+        if (index >= 0) this.refreshOnHand(index);
+      });
+    return group;
   }
 
   /** What the warehouse holds of the line's product (or of every line's), from the register. */
@@ -676,15 +689,29 @@ export class InventoryAdjustmentFormPage implements OnInit {
         this.onHand.update((all) => ({ ...all, [i]: null }));
         continue;
       }
-      this.stock
-        .onHand({ productId, warehouseId, includeZero: true, limit: 1 })
-        .pipe(catchError(() => of(null)))
-        .subscribe((result) => {
-          // A late answer for a line that has since changed product or warehouse is dropped.
-          if (this.lines.at(i)?.value.productId !== productId || this.form.value.warehouseId !== warehouseId) return;
-          this.onHand.update((all) => ({ ...all, [i]: result ? Number(result.items[0]?.quantityOnHand ?? 0) : null }));
-          this.revision.update((n) => n + 1);
-        });
+      // A line of one lot counts what that lot holds here (V4); a new lot holds nothing yet.
+      const [lot] = (this.lines.at(i)?.value.lots as DocumentLot[] | undefined) ?? [];
+      const held$: Observable<number | null> = lot
+        ? this.stock.availableLots(productId, { warehouseId, sellableOnly: false }).pipe(
+            map((rows) => {
+              const code = lot.code?.trim().toUpperCase();
+              const found = rows.find((row) => (lot.lotId ? row.id === lot.lotId : row.code.toUpperCase() === code));
+              return Number(found?.quantityOnHand ?? 0);
+            }),
+            catchError(() => of(null)),
+          )
+        : this.stock.onHand({ productId, warehouseId, includeZero: true, limit: 1 }).pipe(
+            map((result) => Number(result.items[0]?.quantityOnHand ?? 0)),
+            catchError(() => of(null)),
+          );
+      held$.subscribe((held) => {
+        // A late answer for a line that has since changed product, lot or warehouse is dropped.
+        const [current] = (this.lines.at(i)?.value.lots as DocumentLot[] | undefined) ?? [];
+        if (this.lines.at(i)?.value.productId !== productId || this.form.value.warehouseId !== warehouseId) return;
+        if ((current?.lotId ?? current?.code ?? null) !== (lot?.lotId ?? lot?.code ?? null)) return;
+        this.onHand.update((all) => ({ ...all, [i]: held }));
+        this.revision.update((n) => n + 1);
+      });
     }
   }
 
@@ -734,6 +761,15 @@ export class InventoryAdjustmentFormPage implements OnInit {
           quantityChange: line.countedQuantity === null ? line.quantityChange || null : null,
           unitCost: line.unitCost,
           newUnitCost: line.newUnitCost,
+          lots: line.lotId || line.lotCode
+            ? [{
+                lotId: line.lotId ?? null,
+                code: line.lotDisplayCode ?? line.lotCode ?? null,
+                quantity: 0,
+                expiryDate: line.lotExpiryDate ?? line.lotDisplayExpiry ?? null,
+                manufacturedOn: line.lotManufacturedOn ?? null,
+              }]
+            : [],
         }),
         { emitEvent: false },
       );
@@ -764,4 +800,21 @@ export class InventoryAdjustmentFormPage implements OnInit {
     this.revision.update((n) => n + 1);
     this.tab?.markClean();
   }
+}
+
+/** The one lot an adjustment line names, as the API takes it: an existing lot, or a new code with its dates. */
+function lotFields(lots: DocumentLot[] | undefined): {
+  lotId?: string | null;
+  lotCode?: string | null;
+  lotExpiryDate?: string | null;
+  lotManufacturedOn?: string | null;
+} {
+  const [lot] = lots ?? [];
+  if (!lot) return {};
+  if (lot.lotId) return { lotId: lot.lotId };
+  return {
+    lotCode: lot.code?.trim().toUpperCase() || null,
+    lotExpiryDate: lot.expiryDate ?? null,
+    lotManufacturedOn: lot.manufacturedOn ?? null,
+  };
 }

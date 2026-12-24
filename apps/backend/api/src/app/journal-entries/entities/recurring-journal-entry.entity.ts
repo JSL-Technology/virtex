@@ -52,6 +52,10 @@ export class RecurringJournalEntry {
   @Column({ default: true, name: 'is_active' })
   isActive: boolean;
 
+  /** Whoever last said what it posts: they propose each occurrence, and cannot approve it. */
+  @Column({ type: 'uuid', nullable: true, name: 'created_by_user_id' })
+  createdByUserId: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

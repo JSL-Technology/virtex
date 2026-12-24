@@ -23,6 +23,7 @@ import { SuppliersService } from '../../../../core/api/suppliers.service';
 import { Supplier } from '../../../../core/models/supplier.model';
 import { InventoryService } from '../../../../core/api/inventory.service';
 import { Product } from '../../../../core/models/product.model';
+import { ProductUnitsService, pricePerLineUnit } from '../../../inventory/data/product-units.service';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
@@ -85,6 +86,8 @@ export class PurchaseOrderFormPage implements OnInit {
   private readonly purchasing = inject(PurchasingService);
   private readonly suppliersApi = inject(SuppliersService);
   private readonly inventory = inject(InventoryService);
+  /** The units each product's lines can be in (INV-14); the cost scales by the factor of the one chosen. */
+  readonly lineUnits = inject(ProductUnitsService).forForm();
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
   private readonly locale = inject(LocaleStore);
@@ -276,6 +279,9 @@ export class PurchaseOrderFormPage implements OnInit {
         unitPrice: [0, [Validators.required, Validators.min(0)]],
         taxRate: [0, [Validators.min(0), Validators.max(1)]],
         unitOfMeasure: ['UND'],
+        //  Page-only, never sent: the factor of the unit and the cost per stock unit (INV-14).
+        unitFactor: [1],
+        stockUnitCost: [null as number | null],
       }),
     );
   }
@@ -301,8 +307,47 @@ export class PurchaseOrderFormPage implements OnInit {
     line.patchValue({
       description: line.value.description || product.name,
       unitPrice: Number(product.cost) || 0,
+      stockUnitCost: Number(product.cost) || 0,
+      unitFactor: 1,
       taxRate: Number(product.taxRate) || 0,
       unitOfMeasure: product.unitOfMeasure ?? 'UND',
+    });
+    //  Then the line in the product's purchase unit, at the cost of one of it (INV-14).
+    this.lineUnits.load(product.id, (units) => {
+      if (line.get('productId')?.value !== product.id) return;
+      this.applyUnit(index, units.purchaseUnit);
+    });
+  }
+
+  /** The units a line's product can be in; the line's own alone while they load. */
+  unitOptionsFor(index: number): string[] {
+    const line = this.lines.at(index);
+    return this.lineUnits.options(line.get('productId')?.value, line.get('unitOfMeasure')?.value);
+  }
+
+  stockUnitOf(index: number): string | null {
+    return this.lineUnits.stockUnit(this.lines.at(index).get('productId')?.value);
+  }
+
+  /**
+   * A line moved to another unit: its factor and, while the order still carries the catalogue's
+   * cost, the cost of one of the new unit. A cost the buyer typed is theirs and stays.
+   */
+  onUnitChange(index: number, unit: string): void {
+    this.applyUnit(index, unit);
+  }
+
+  private applyUnit(index: number, unit: string): void {
+    const line = this.lines.at(index);
+    const before = Number(line.get('unitFactor')?.value) || 1;
+    const factor = this.lineUnits.factor(line.get('productId')?.value, unit);
+    const perStockUnit = line.get('stockUnitCost')?.value as number | null;
+    const current = Number(line.get('unitPrice')?.value) || 0;
+    const followsCatalogue = perStockUnit !== null && Math.abs(current - pricePerLineUnit(perStockUnit, before)) < 0.000001;
+    line.patchValue({
+      unitOfMeasure: unit,
+      unitFactor: factor,
+      ...(followsCatalogue ? { unitPrice: pricePerLineUnit(perStockUnit, factor) } : {}),
     });
   }
 
@@ -350,7 +395,7 @@ export class PurchaseOrderFormPage implements OnInit {
         quantity: Number(line['quantity']),
         unitPrice: Number(line['unitPrice']),
         taxRate: Number(line['taxRate']) || 0,
-        unitOfMeasure: String(line['unitOfMeasure'] || 'UND'),
+        unitOfMeasure: String(line['unitOfMeasure'] || '').trim() || (line['productId'] ? undefined : 'UND'),
       })),
     };
 
@@ -473,6 +518,8 @@ export class PurchaseOrderFormPage implements OnInit {
           unitPrice: [Number(line.unitPrice), [Validators.required, Validators.min(0)]],
           taxRate: [Number(line.taxRate ?? 0), [Validators.min(0), Validators.max(1)]],
           unitOfMeasure: [line.unitOfMeasure ?? 'UND'],
+          unitFactor: [Number((line as { stockFactor?: number }).stockFactor) || 1],
+          stockUnitCost: [null as number | null],
         }),
       );
     }

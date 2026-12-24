@@ -50,6 +50,8 @@ const productionEnv = (): Record<string, string> => ({
   // the task's role, so none are listed.
   AWS_S3_BUCKET_NAME: 'virtex-files',
   AWS_REGION: 'us-east-1',
+  // Every file people send is scanned before it is kept (PLT-STO-02): clamd answers here.
+  CLAMD_HOST: 'clamd.internal',
   // Every link the API hands out that must come back to it — SSO callbacks, file links — starts here.
   API_PUBLIC_URL: 'https://api.virtex.com/api/v1',
 });
@@ -371,6 +373,47 @@ describe('environment validation', () => {
       expect(check({ NODE_ENV: 'development' }).value.STORAGE_LINK_TTL_SECONDS).toBe(21_600);
       expect(keys({ NODE_ENV: 'development', STORAGE_LINK_TTL_SECONDS: '60' })).toContain('STORAGE_LINK_TTL_SECONDS');
       expect(keys({ NODE_ENV: 'development', STORAGE_LINK_TTL_SECONDS: '604800' })).toContain('STORAGE_LINK_TTL_SECONDS');
+    });
+  });
+
+  describe('every file people send is scanned for malware outside development (PLT-STO-02)', () => {
+    const keys = (env: Record<string, string>) => check(env).error?.details.map((d) => d.context?.key) ?? [];
+
+    it('scans with ClamAV in a deployment without being told, and asks where clamd answers', () => {
+      const env = productionEnv();
+      delete env.CLAMD_HOST;
+      const { error } = check(env);
+      expect(error?.details.map((d) => d.context?.key)).toContain('CLAMD_HOST');
+      expect(error?.message).toContain('where clamd answers');
+      expect(check(productionEnv()).value).toMatchObject({ MALWARE_SCANNER: 'clamav', CLAMD_PORT: 3310, CLAMD_TIMEOUT_MS: 30_000 });
+    });
+
+    it.each(['production', 'staging'])('refuses to keep files nobody scanned when NODE_ENV is %s', (nodeEnv) => {
+      const { error } = check({ ...productionEnv(), NODE_ENV: nodeEnv, MALWARE_SCANNER: 'none' });
+      expect(error?.details.map((d) => d.context?.key)).toContain('MALWARE_SCANNER');
+      expect(error?.message).toContain('a file nobody judged is not a clean file');
+    });
+
+    it('reaches clamd through its Unix socket instead of host and port', () => {
+      const env = { ...productionEnv(), CLAMD_SOCKET: '/run/clamav/clamd.ctl' };
+      delete (env as Record<string, string>).CLAMD_HOST;
+      const { error, value } = check(env);
+      expect(error).toBeUndefined();
+      expect(value.CLAMD_SOCKET).toBe('/run/clamav/clamd.ctl');
+    });
+
+    it('scans nothing in a development checkout unless told to, and needs no daemon then', () => {
+      const { error, value } = check({ NODE_ENV: 'development' });
+      expect(error).toBeUndefined();
+      expect(value.MALWARE_SCANNER).toBe('none');
+      expect(keys({ NODE_ENV: 'development', MALWARE_SCANNER: 'clamav' })).toContain('CLAMD_HOST');
+      expect(check({ NODE_ENV: 'test', MALWARE_SCANNER: 'clamav', CLAMD_HOST: 'localhost' }).error).toBeUndefined();
+    });
+
+    it('rejects an engine it has no implementation for, and bounds the scan', () => {
+      expect(keys({ NODE_ENV: 'development', MALWARE_SCANNER: 'virustotal' })).toContain('MALWARE_SCANNER');
+      expect(keys({ ...productionEnv(), CLAMD_TIMEOUT_MS: '10' })).toContain('CLAMD_TIMEOUT_MS');
+      expect(keys({ ...productionEnv(), CLAMD_PORT: '70000' })).toContain('CLAMD_PORT');
     });
   });
 

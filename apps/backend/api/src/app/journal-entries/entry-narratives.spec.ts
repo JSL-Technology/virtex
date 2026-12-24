@@ -111,8 +111,8 @@ describe('system narratives', () => {
   describe('the narratives that printed «[object Object]»', () => {
     const posted = () => {
       const create = jest.fn(async (dto: unknown) => dto);
-      const createWithQueryRunner = jest.fn(async (_runner: unknown, dto: unknown) => dto);
-      return { create, createWithQueryRunner };
+      const record = jest.fn(async (_manager: unknown, dto: unknown) => dto);
+      return { create, record };
     };
 
     it('names both accounts of a reclassification by code and name, in the books language, with the name kept whole', async () => {
@@ -149,13 +149,14 @@ describe('system narratives', () => {
 
     it('says the adjustment type in words of the books language — never the enum value', async () => {
       const entries = posted();
-      const manager = { ...managerFor('es'), queryRunner: {}, save: jest.fn() };
+      const manager = managerFor('es');
       const service = new AdjustmentsService(entries as never, { transaction: (work: (m: unknown) => unknown) => work(manager) } as never, narrative);
       await service.createPeriodEndAdjustment(
         { ledgerId: 'l', date: '2026-06-30', description: 'Intereses', adjustmentType: AdjustmentType.ACCRUAL, lines: [], journalId: JOURNAL },
         ORG,
+        'actor',
       );
-      const dto = entries.createWithQueryRunner.mock.calls[0][1] as { description: string; narrative: { params: Record<string, unknown> } };
+      const dto = entries.record.mock.calls[0][1] as { description: string; narrative: { params: Record<string, unknown> } };
       expect(dto.description).toBe('Ajuste de fin de período (devengo): Intereses');
       expect(dto.narrative.params['type']).toBe('ledger.adjustment_type.accrual');
     });

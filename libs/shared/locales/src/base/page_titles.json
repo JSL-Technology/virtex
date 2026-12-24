@@ -444,6 +444,11 @@
     "en": "Landed costs",
     "pt": "Custos de importação"
   },
+  "page_titles.ledger_diagnostics": {
+    "es": "Diagnóstico del mayor",
+    "en": "Ledger diagnostics",
+    "pt": "Diagnóstico do razão"
+  },
   "page_titles.ledger_edit": {
     "es": "Editar libro contable",
     "en": "Edit ledger",
@@ -654,6 +659,16 @@
     "en": "Import statement",
     "pt": "Importar extrato"
   },
+  "page_titles.stock_lot": {
+    "es": "Lote",
+    "en": "Lot",
+    "pt": "Lote"
+  },
+  "page_titles.stock_lots": {
+    "es": "Lotes y series",
+    "en": "Lots and serials",
+    "pt": "Lotes e séries"
+  },
   "page_titles.stock_movements": {
     "es": "Kárdex",
     "en": "Stock movements",
@@ -663,6 +678,11 @@
     "es": "Existencias",
     "en": "Stock on hand",
     "pt": "Estoque disponível"
+  },
+  "page_titles.stock_reservations": {
+    "es": "Reservas de existencias",
+    "en": "Stock reservations",
+    "pt": "Reservas de estoque"
   },
   "page_titles.stock_transfer": {
     "es": "Transferencia de inventario",

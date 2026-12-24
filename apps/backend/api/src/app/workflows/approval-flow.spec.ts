@@ -7,18 +7,13 @@ import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
 import { ApprovalDecision, ApprovalStepAction } from './entities/approval-step-action.entity';
 import { JournalEntry, JournalEntryStatus } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryApprovalHandler } from '../journal-entries/journal-entry-approval.handler';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
-import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { WorkflowActionRegistry } from '../workflow-engine/workflow-action.registry';
-import { WorkflowDefinitionsService } from '../workflow-engine/workflow-definitions.service';
-import { WorkflowEngineService } from '../workflow-engine/workflow-engine.service';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
+import { workflowEngineFor } from '../workflow-engine/contracts/workflow-engine.testing';
+import type { WorkflowDefinitionsService } from '../workflow-engine/workflow-definitions.service';
+import type { WorkflowEngineService } from '../workflow-engine/workflow-engine.service';
 import { WorkflowInstancesService } from '../workflow-engine/workflow-instances.service';
 import { WorkflowTasksService } from '../workflow-engine/workflow-tasks.service';
 import { WorkflowDefinition, WorkflowDefinitionStatus } from '../workflow-engine/entities/workflow-definition.entity';
@@ -173,16 +168,9 @@ describeWithDb('approval flow', () => {
       }),
     );
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     registry = new ApprovalHandlerRegistry();
-    engine = new WorkflowEngineService(dataSource, new WorkflowActionRegistry(), notifier as never);
-    definitions = new WorkflowDefinitionsService(
-      dataSource.getRepository(WorkflowDefinition),
-      dataSource.getRepository(WorkflowInstance),
-      dataSource,
-      new WorkflowActionRegistry(),
-      {} as never,
-    );
+    ({ engine, definitions } = workflowEngineFor(dataSource, notifier));
     workflows = new WorkflowsService(
       dataSource.getRepository(ApprovalPolicy),
       dataSource.getRepository(ApprovalRequest),
@@ -193,19 +181,7 @@ describeWithDb('approval flow', () => {
       definitions,
       events,
     );
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      workflows,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { workflows, audit });
     // The real handler, registered exactly as the module does it.
     new JournalEntryApprovalHandler(entries, registry).onModuleInit();
   });
@@ -259,7 +235,10 @@ describeWithDb('approval flow', () => {
       });
       expect(after.status).toBe(JournalEntryStatus.REJECTED);
       expect(after.entryNumber).toBeNull();
-      expect(after.modificationReason).toBe('Sin soporte documental');
+      // The reason is the decision's: `modificationReason` is why a correction was proposed.
+      expect(after.modificationReason).toBeNull();
+      const decision = await dataSource.manager.findOneOrFail(ApprovalRequest, { where: { id: request.id } });
+      expect(decision.status).toBe(ApprovalStatus.REJECTED);
     });
 
     /**
@@ -580,6 +559,20 @@ describeWithDb('approval flow', () => {
       const after = await versions();
       expect(after).toHaveLength(before.length + 1);
       expect(after.filter((version) => version.status === WorkflowDefinitionStatus.PUBLISHED)).toEqual([after.at(-1)]);
+    });
+
+    it('withdrawing the document closes its request, its run and what was asked of its approver', async () => {
+      const draft = await submit(2450);
+      const request = await requestFor(draft.id);
+      await expect(entries.withdraw(draft.id, ORG, ACCOUNTANT)).rejects.toMatchObject({ messageKey: 'journal_entries.only_author_withdraws' });
+
+      await entries.withdraw(draft.id, ORG, SUBMITTER);
+
+      expect((await requestFor(draft.id)).status).toBe(ApprovalStatus.CANCELLED);
+      expect(await run(request)).toMatchObject({ status: WorkflowInstanceStatus.CANCELLED });
+      expect(await engine.openTasksFor([request.instanceId ?? ''], ORG)).toEqual([]);
+      expect(await dataSource.manager.findOneByOrFail(JournalEntry, { id: draft.id })).toMatchObject({ status: JournalEntryStatus.WITHDRAWN, entryNumber: null });
+      await expect(workflows.approve(request.id, accountant())).rejects.toBeDefined();
     });
 
     it('is out of reach of the generic inbox, run list and designer', async () => {

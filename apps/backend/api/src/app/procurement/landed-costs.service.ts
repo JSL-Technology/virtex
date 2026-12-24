@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { perStockUnit, toStockQuantity } from '../inventory/contracts/unit-conversion.contract';
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { roundAmount, toCents } from '../common/money';
@@ -33,14 +35,18 @@ export class LandedCostsService {
     private readonly ledger: LedgerPostingRegistry,
   ) {}
 
-
-
-  list(organizationId: string): Promise<LandedCostAllocation[]> {
-    return this.dataSource.getRepository(LandedCostAllocation).find({
+  async list(organizationId: string): Promise<Array<LandedCostAllocation & { supplierName: string | null }>> {
+    const rows = await this.dataSource.getRepository(LandedCostAllocation).find({
       where: { organizationId },
       order: { createdAt: 'DESC' },
       take: 200,
     });
+    const suppliers = await this.dataSource.query<Array<{ id: string; name: string }>>(
+      `SELECT "id", "name" FROM "suppliers" WHERE "organization_id" = $1 AND "id" = ANY($2::uuid[])`,
+      [organizationId, rows.flatMap((row) => (row.supplierId ? [row.supplierId] : []))],
+    );
+    const names = new Map(suppliers.map((supplier) => [supplier.id, supplier.name]));
+    return rows.map((row) => Object.assign(row, { supplierName: row.supplierId ? (names.get(row.supplierId) ?? null) : null }));
   }
 
   async apply(dto: ApplyLandedCostDto, organizationId: string, actorUserId: string | null): Promise<LandedCostAllocation> {
@@ -61,7 +67,15 @@ export class LandedCostsService {
       const candidates = receipts.flatMap((receipt) =>
         (receipt.lines ?? [])
           .filter((line) => line.stocked && line.productId && Number(line.quantity) > 0)
-          .map((line) => ({ receiptId: receipt.id, productId: line.productId as string, description: line.description, quantity: Number(line.quantity), unitCost: Number(line.unitCost) })),
+          // In stock units, so weights by quantity, weight or volume compare like with like and the
+          // units absorbed are the kardex's own (INV-14).
+          .map((line) => ({
+            receiptId: receipt.id,
+            productId: line.productId as string,
+            description: line.description,
+            quantity: toStockQuantity(Number(line.quantity), line.stockFactor),
+            unitCost: perStockUnit(Number(line.unitCost), line.stockFactor),
+          })),
       );
       if (candidates.length === 0) throw new BadRequestError('procurement.landed_cost.no_stocked_lines');
 
@@ -88,6 +102,7 @@ export class LandedCostsService {
         throw new BadRequestError('procurement.landed_cost.cost_of_sales_account_not_configured');
       }
 
+      const id = randomUUID();
       const date = dto.date?.slice(0, 10) ?? (await organizationToday(manager, organizationId));
       const label = `${catalogue.name}${dto.reference ? ` · ${dto.reference}` : ''}`;
       const row = (accountId: string, debit: number, credit: number) => ({ accountId, debit, credit, description: label });
@@ -101,16 +116,18 @@ export class LandedCostsService {
           lines: [
             ...(toInventory !== 0 ? [row(settings.inventory, toInventory, 0)] : []),
             ...(toCostOfSales !== 0 ? [row(settings.cogs, toCostOfSales, 0)] : []),
-            row(catalogue.account, 0, roundAmount(dto.amount)),
+            { ...row(catalogue.account, 0, roundAmount(dto.amount)), supplierId: dto.supplierId },
           ],
         },
-        { actorUserId, systemReason: 'landed-cost', module: 'inventory' },
+        { actorUserId, systemReason: 'landed-cost', source: { type: 'LANDED_COST', id }, module: 'inventory' },
       );
 
       return manager.save(
         manager.create(LandedCostAllocation, {
+          id,
           organizationId,
           landedCostId: catalogue.id,
+          supplierId: dto.supplierId ?? null,
           date,
           amount: roundAmount(dto.amount).toFixed(2),
           allocationMethod: method,
@@ -166,7 +183,7 @@ export class LandedCostsService {
             description: reason,
             lines: notReturned > 0 ? [row(settings.inventory, amount, 0), row(settings.cogs, 0, amount)] : [row(settings.cogs, amount, 0), row(settings.inventory, 0, amount)],
           },
-          { actorUserId, systemReason: 'landed-cost-void', module: 'inventory' },
+          { actorUserId, systemReason: 'landed-cost-void', source: { type: 'LANDED_COST', id: doc.id }, module: 'inventory' },
         );
       }
       doc.status = LandedCostAllocationStatus.VOID;

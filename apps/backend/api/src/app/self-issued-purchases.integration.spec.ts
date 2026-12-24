@@ -32,14 +32,13 @@ import { SelfIssuedPurchaseDocumentsService } from './einvoicing/services/self-i
 import { I18nService } from './i18n/i18n.service';
 import { WithholdingResolverService } from './invoices/services/withholding-resolver.service';
 import { VendorBillFiguresService } from './accounts-payable/vendor-bill-figures.service';
-import { JournalEntryAttachment } from './journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntry } from './journal-entries/entities/journal-entry.entity';
-import { JournalEntriesService } from './journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from './journal-entries/journal-entry-numbering.service';
 import { LedgerNarrativeService } from './journal-entries/ledger-narrative.service';
 import { OrganizationSettings } from './organizations/entities/organization-settings.entity';
 import { OrgSettingsService } from './organizations/services/org-settings.service';
 import { AfterCommitService } from './shared/after-commit/after-commit.service';
+import { auditTrailFor } from './audit/contracts/audit-trail.testing';
+import { unitConversionsFor } from './inventory/contracts/unit-conversion.testing';
+import { ledgerServiceFor } from './journal-entries/journal-entries.testing';
 
 /**
  * QA-01 / R-02: the documents a company issues ITSELF for a purchase — E41, E43, E47 — from the bill
@@ -147,19 +146,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
     bills.onModuleInit();
     const workflows = { startApprovalProcess: async () => approval, announcePending: async () => undefined };
     const narrative = new LedgerNarrativeService(new I18nService());
-    const entries = new JournalEntriesService(
-      ds.getRepository(JournalEntry),
-      ds.getRepository(JournalEntryAttachment),
-      ds,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: async () => null, announcePending: async () => undefined } as never,
-      new EventEmitter2(),
-      { enforceLimit: async () => undefined } as never,
-      new JournalEntryNumberingService(),
-      new AuditTrailService(ds.getRepository(AuditLog)),
-      testExchangeRateResolver(ds),
-    );
+    const entries = ledgerServiceFor(ds, { audit: auditTrailFor(ds) });
     payables = new AccountsPayableService(
       ds.getRepository(VendorBill),
       new OrgSettingsService(ds.getRepository(OrganizationSettings)),
@@ -174,6 +161,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       new VendorBillFiguresService(new WithholdingResolverService(), testExchangeRateResolver(ds)),
       narrative,
       { holdGoods: async () => undefined, receiveGoods: async () => ({ journalEntryId: null, stocked: [], warehouseId: null }), returnGoods: async () => null, absorbReceivedCostDifferences: async () => [] } as never,
+      unitConversionsFor(ds),
       bills,
       new ReceivedDocumentAnswerRegistry(),
     );

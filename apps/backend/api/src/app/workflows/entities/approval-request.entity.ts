@@ -7,6 +7,8 @@ export enum ApprovalStatus {
   PENDING = 'PENDING',
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED',
+  /** Its document was withdrawn before anybody decided. */
+  CANCELLED = 'CANCELLED',
 }
 
 @Entity({ name: 'approval_requests' })

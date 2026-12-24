@@ -164,7 +164,7 @@
                   @for (line of billData.lines ?? []; track line.id ?? $index) {
                     <tr>
                       <td>{{ line.product }}</td>
-                      <td class="text-right">{{ line.quantity | vxNumber:'1.0-6' }}</td>
+                      <td class="text-right">{{ line.quantity | vxNumber:'1.0-6' }}@if (line.unitOfMeasure) { {{ line.unitOfMeasure }}}</td>
                       <td class="text-right">{{ line.unitPrice | vxNumber:'1.2-6' }}</td>
                       @if (hasLineRates()) {
                         <td class="text-right">{{ line.taxRate === null || line.taxRate === undefined ? '—' : (line.taxRate | vxPercent) }}</td>

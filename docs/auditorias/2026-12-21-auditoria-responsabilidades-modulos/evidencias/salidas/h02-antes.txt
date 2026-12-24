@@ -1,0 +1,70 @@
+FAIL client-web apps/core/client-web/src/app/features/documents/repository/repository.spec.ts
+  ● RepositoryPage — what a seat may change (H-02) › shows a reader the library and its downloads, and none of the doors the API would close
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+      223 |
+      224 |     expect(screen.newFolder?.hidden).toBe(true);
+    > 225 |     expect(screen.upload.hidden).toBe(true);
+          |                                  ^
+      226 |     expect(screen.rename?.hidden).toBe(true);
+      227 |     expect(screen.remove?.hidden).toBe(true);
+      228 |     // The type is still read — as text, not as a control that would only answer 403.
+
+      at src/app/features/documents/repository/repository.spec.ts:225:34
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:410:32)
+      at ProxyZoneSpec.onInvoke (../../../node_modules/zone.js/bundles/zone-testing.umd.js:2219:43)
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:409:38)
+      at ZoneImpl.run (../../../node_modules/zone.js/bundles/zone.umd.js:145:47)
+      at Object.wrappedFunc (../../../node_modules/zone.js/bundles/zone-testing.umd.js:449:38)
+
+  ● RepositoryPage — what a seat may change (H-02) › does not offer a reader the «upload as» choice of the templates view
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: undefined
+
+      235 |     const screen = render(['documents:view'], 'templates');
+      236 |
+    > 237 |     expect(screen.uploadAs?.hidden).toBe(true);
+          |                                     ^
+      238 |     expect(screen.upload.hidden).toBe(true);
+      239 |     expect(screen.typeSelect).toBeNull();
+      240 |   });
+
+      at src/app/features/documents/repository/repository.spec.ts:237:37
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:410:32)
+      at ProxyZoneSpec.onInvoke (../../../node_modules/zone.js/bundles/zone-testing.umd.js:2219:43)
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:409:38)
+      at ZoneImpl.run (../../../node_modules/zone.js/bundles/zone.umd.js:145:47)
+      at Object.wrappedFunc (../../../node_modules/zone.js/bundles/zone-testing.umd.js:449:38)
+
+  ● RepositoryPage — what a seat may change (H-02) › names an ordinary file as such when the reader reads its type
+
+    TypeError: page.templateTypeKey is not a function
+
+      262 |     };
+      263 |
+    > 264 |     expect(page.templateTypeKey({ ...contract, templateType: 'NONE' })).toBe('documents.repository.not_a_template');
+          |                 ^
+      265 |     expect(page.templateTypeKey(contract)).toBe('documents.templates.type.CONTRACT');
+      266 |   });
+      267 | });
+
+      at src/app/features/documents/repository/repository.spec.ts:264:17
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:410:32)
+      at ProxyZoneSpec.onInvoke (../../../node_modules/zone.js/bundles/zone-testing.umd.js:2219:43)
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:409:38)
+      at ZoneImpl.run (../../../node_modules/zone.js/bundles/zone.umd.js:145:47)
+      at Object.wrappedFunc (../../../node_modules/zone.js/bundles/zone-testing.umd.js:449:38)
+
+Test Suites: 1 failed, 1 total
+Tests:       3 failed, 8 passed, 11 total
+Snapshots:   0 total
+Time:        1.672 s, estimated 2 s
+Ran all test suites matching apps/core/client-web/src/app/features/documents/repository/repository.spec.ts.
+exit=1

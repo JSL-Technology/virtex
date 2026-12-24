@@ -241,9 +241,10 @@ for (const [key, entry] of Object.entries(source)) {
  * Republic among them, where the dot is the decimal point: «RD$1.000 millones» reads there as one
  * million. A figure that depends on the reader is a parameter, which each screen formats; one written
  * into the text goes without a separator («2000»), or as its only market writes it («RD$1,000»).
- * `1.234,56`, which shows a format, and `0.355`, which is a decimal, are not thousands.
+ * `1.234,56`, which shows a format, `0.355`, which is a decimal, and `192.168.x.x`, which is an
+ * address, are not thousands.
  */
-const DOTTED_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![.,]?\d)/;
+const DOTTED_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![.,]?\d|\.x\b)/;
 
 for (const [key, entry] of Object.entries(source)) {
   if (entry.literal !== undefined || typeof entry.es !== 'string') continue;
@@ -607,6 +608,46 @@ for (const file of walk(APP_ROOTS.api, /\.ts$/)) {
       'error raised with a key the API does not ship',
       `${path.relative(ROOT, file)} raises ${key}, which ${key in source ? "targets.json does not give the API" : 'no base catalogue defines'}: the reader would see the key itself`,
     );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 6f. Every key a browser screen translates by its shape must exist.
+// ---------------------------------------------------------------------------
+/*
+ * The same blind spot as 6d and 6e, in the browser applications. Check 6a lets an undefined dotted
+ * string through because most of them are not keys — but three shapes always are:
+ *
+ * - a literal piped straight into the translate pipe: `{{ 'inventory.lots.title' | translate }}`;
+ * - a static template attribute whose name ends in `Key` or `key`: `titleKey="inventory.lots.title"`
+ *   — the shell components (`vx-page`, `vx-document-shell`) translate those inputs themselves;
+ * - a TypeScript property whose name ends in `Key` holding a literal: `{ titleKey: 'page_titles.x' }`.
+ *
+ * A key in one of those shapes that the application's catalogue lacks is printed on the screen as
+ * `[[the.key]]` (V4: the stock-lot list shipped its title and subtitle that way, unnoticed by every
+ * check until a live screenshot showed them).
+ */
+const PIPED_KEY = /['"`]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"`]\s*\|\s*translate\b/g;
+const ATTRIBUTE_KEY = /\s[a-zA-Z]*[kK]ey="([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)"/g;
+const PROPERTY_KEY = /\b[a-zA-Z]*Key\s*:\s*['"`]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"`]/g;
+for (const app of ['client-web', 'pos']) {
+  const catalogue = emitted[app];
+  if (!catalogue) continue;
+  for (const file of walk(APP_ROOTS[app], /\.(ts|html)$/)) {
+    if (/\.spec\.ts$/.test(file)) continue;
+    const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+    const shapes = file.endsWith('.html') ? [PIPED_KEY, ATTRIBUTE_KEY] : [PIPED_KEY, PROPERTY_KEY];
+    for (const shape of shapes) {
+      for (const match of text.matchAll(shape)) {
+        const key = match[1];
+        if (catalogue.has(key)) continue;
+        if (PLURAL_SUFFIXES.some((suffix) => catalogue.has(`${key}_${suffix}`))) continue;
+        fail(
+          'screen translates a key its catalogue lacks',
+          `${path.relative(ROOT, file)} translates ${key}, which ${key in source ? `targets.json does not ship to ${app}` : 'no base catalogue defines'}: the screen would print [[${key}]]`,
+        );
+      }
+    }
   }
 }
 

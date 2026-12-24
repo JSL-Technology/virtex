@@ -7488,6 +7488,46 @@
     "en": "Are you sure you want to permanently delete the user",
     "pt": "Tem certeza de que deseja excluir permanentemente o usuário"
   },
+  "settings.declarations.pos": {
+    "es": "Punto de venta",
+    "en": "Point of sale",
+    "pt": "Ponto de venda"
+  },
+  "settings.sections.groups.pos_cash": {
+    "es": "Arqueo de caja",
+    "en": "Cashing up",
+    "pt": "Fechamento de caixa"
+  },
+  "settings.sections.fields.cash_over_short_account": {
+    "es": "Faltantes y sobrantes de caja",
+    "en": "Cash over and short",
+    "pt": "Quebras de caixa"
+  },
+  "settings.sections.fields.cash_over_short_account_help": {
+    "es": "Recibe la diferencia entre lo contado y lo esperado al cerrar un turno de caja: el faltante como gasto y el sobrante en contra.",
+    "en": "Receives the difference between what was counted and what was expected when a till shift is closed: a shortage as an expense, an overage against it.",
+    "pt": "Recebe a diferença entre o contado e o esperado ao fechar um turno de caixa: a falta como despesa e a sobra em sentido contrário."
+  },
+  "settings.sections.fields.cash_variance_approval_threshold": {
+    "es": "Diferencia máxima que cierra un cajero",
+    "en": "Largest difference a cashier closes",
+    "pt": "Diferença máxima que um operador fecha"
+  },
+  "settings.sections.fields.cash_variance_approval_threshold_help": {
+    "es": "En unidades de la moneda base. Por encima de este monto, el turno lo cierra un supervisor. Vacío: el cajero cierra cualquier diferencia que explique.",
+    "en": "In units of the base currency. Above this amount, a supervisor closes the shift. Empty: the cashier closes any difference they explain.",
+    "pt": "Em unidades da moeda base. Acima deste valor, o turno é fechado por um supervisor. Vazio: o operador fecha qualquer diferença que explique."
+  },
+  "settings.sections.fields.cashier_discount_limit": {
+    "es": "Descuento máximo que concede un cajero",
+    "en": "Largest discount a cashier grants",
+    "pt": "Desconto máximo que um operador concede"
+  },
+  "settings.sections.fields.cashier_discount_limit_help": {
+    "es": "Por línea, como porcentaje de su importe antes del descuento. Por encima, el descuento lo concede un supervisor. 0: todo descuento lo concede un supervisor.",
+    "en": "Per line, as a share of its amount before the discount. Above it, a supervisor grants the discount. 0: every discount is granted by a supervisor.",
+    "pt": "Por linha, como porcentagem do seu valor antes do desconto. Acima disso, quem concede o desconto é um supervisor. 0: todo desconto é concedido por um supervisor."
+  },
   "settings.fiscal.authority.title": {
     "es": "Autoridad fiscal",
     "en": "Tax authority",
@@ -7797,5 +7837,135 @@
     "es": "Recibe el costo de los bienes entregados gratis y el impuesto que tu empresa asume sobre ellos.",
     "en": "Receives the cost of goods given away and the tax your company bears on them.",
     "pt": "Recebe o custo dos bens entregues gratuitamente e o imposto que sua empresa assume sobre eles."
+  },
+  "settings.sections.fields.cash_count_by_denomination": {
+    "es": "Contar la caja por billetes y monedas",
+    "en": "Count the drawer by notes and coins",
+    "pt": "Contar o caixa por notas e moedas"
+  },
+  "settings.sections.fields.cash_count_by_denomination_help": {
+    "es": "Al abrir y al cerrar un turno, el cajero indica cuántos billetes y monedas hay de cada valor, y el conteo queda con el turno. Si está apagado, basta el total. Una moneda sin lista de denominaciones se cuenta por su total.",
+    "en": "When a shift opens and closes, the cashier says how many notes and coins of each value there are, and the count is kept with the shift. Off: the total is enough. A currency without a list of denominations is counted by its total.",
+    "pt": "Na abertura e no fechamento de um turno, o operador informa quantas notas e moedas há de cada valor, e a contagem fica com o turno. Desligado: basta o total. Uma moeda sem lista de denominações é contada pelo total."
+  },
+  "settings.sections_meta.scale_labels.label": {
+    "es": "Etiquetas de balanza",
+    "en": "Scale labels",
+    "pt": "Etiquetas de balança"
+  },
+  "settings.sections_meta.scale_labels.description": {
+    "es": "Cómo lee la caja las etiquetas que imprimen tus balanzas: prefijo, PLU y peso o precio.",
+    "en": "How the till reads the labels your scales print: prefix, PLU and weight or price.",
+    "pt": "Como o caixa lê as etiquetas que suas balanças imprimem: prefixo, PLU e peso ou preço."
+  },
+  "settings.sections_meta.scale_labels.keywords": {
+    "es": "balanza báscula peso etiqueta plu código de barras ean prefijo 20 caja punto de venta",
+    "en": "scale weight label plu barcode ean prefix 20 till point of sale",
+    "pt": "balança peso etiqueta plu código de barras ean prefixo 20 caixa ponto de venda"
+  },
+  "settings.scale_labels.intro": {
+    "es": "Una balanza imprime un código EAN-13 que empieza por 20–29 y lleva el PLU del artículo y el peso o el precio. Configura aquí lo mismo que en la balanza; la muestra de cada fila es la etiqueta que imprimiría para el PLU 123.",
+    "en": "A scale prints an EAN-13 code that starts with 20–29 and carries the item's PLU and the weight or the price. Set the same here as on the scale; each row's sample is the label it would print for PLU 123.",
+    "pt": "Uma balança imprime um código EAN-13 que começa com 20–29 e leva o PLU do item e o peso ou o preço. Configure aqui o mesmo que na balança; a amostra de cada linha é a etiqueta que ela imprimiria para o PLU 123."
+  },
+  "settings.scale_labels.empty": {
+    "es": "No hay formatos: la caja no lee etiquetas de balanza.",
+    "en": "No layouts: the till reads no scale labels.",
+    "pt": "Não há formatos: o caixa não lê etiquetas de balança."
+  },
+  "settings.scale_labels.prefix": {
+    "es": "Prefijo",
+    "en": "Prefix",
+    "pt": "Prefixo"
+  },
+  "settings.scale_labels.plu_digits": {
+    "es": "Dígitos del PLU",
+    "en": "PLU digits",
+    "pt": "Dígitos do PLU"
+  },
+  "settings.scale_labels.value": {
+    "es": "La etiqueta lleva",
+    "en": "The label carries",
+    "pt": "A etiqueta leva"
+  },
+  "settings.scale_labels.value_weight": {
+    "es": "Peso",
+    "en": "Weight",
+    "pt": "Peso"
+  },
+  "settings.scale_labels.value_price": {
+    "es": "Precio",
+    "en": "Price",
+    "pt": "Preço"
+  },
+  "settings.scale_labels.decimals": {
+    "es": "Decimales",
+    "en": "Decimals",
+    "pt": "Decimais"
+  },
+  "settings.scale_labels.weight_unit": {
+    "es": "Unidad de peso",
+    "en": "Weight unit",
+    "pt": "Unidade de peso"
+  },
+  "settings.scale_labels.value_check_digit": {
+    "es": "Dígito de control del valor",
+    "en": "Value check digit",
+    "pt": "Dígito de controle do valor"
+  },
+  "settings.scale_labels.sample": {
+    "es": "Muestra (PLU 123)",
+    "en": "Sample (PLU 123)",
+    "pt": "Amostra (PLU 123)"
+  },
+  "settings.scale_labels.sample_weight": {
+    "es": "{{value}} {{unit}}",
+    "en": "{{value}} {{unit}}",
+    "pt": "{{value}} {{unit}}"
+  },
+  "settings.scale_labels.sample_price": {
+    "es": "Precio {{value}}",
+    "en": "Price {{value}}",
+    "pt": "Preço {{value}}"
+  },
+  "settings.scale_labels.not_applicable": {
+    "es": "No aplica",
+    "en": "Not applicable",
+    "pt": "Não se aplica"
+  },
+  "settings.scale_labels.remove": {
+    "es": "Quitar",
+    "en": "Remove",
+    "pt": "Remover"
+  },
+  "settings.scale_labels.add": {
+    "es": "Agregar formato",
+    "en": "Add layout",
+    "pt": "Adicionar formato"
+  },
+  "settings.scale_labels.plu_note": {
+    "es": "El PLU de cada artículo se indica en su ficha, en Inventario › Productos.",
+    "en": "Each item's PLU is set on its record, in Inventory › Products & services.",
+    "pt": "O PLU de cada item é definido na sua ficha, em Estoque › Produtos."
+  },
+  "settings.scale_labels.blocked_invalid": {
+    "es": "Corrige las filas marcadas para poder guardar.",
+    "en": "Fix the marked rows to save.",
+    "pt": "Corrija as linhas marcadas para poder salvar."
+  },
+  "settings.scale_labels.saved": {
+    "es": "Formatos de etiqueta guardados.",
+    "en": "Label layouts saved.",
+    "pt": "Formatos de etiqueta salvos."
+  },
+  "settings.scale_labels.load_failed": {
+    "es": "No se pudieron cargar los formatos de etiqueta.",
+    "en": "The label layouts could not be loaded.",
+    "pt": "Não foi possível carregar os formatos de etiqueta."
+  },
+  "settings.scale_labels.save_failed": {
+    "es": "No se pudieron guardar los formatos de etiqueta.",
+    "en": "The label layouts could not be saved.",
+    "pt": "Não foi possível salvar os formatos de etiqueta."
   }
 }

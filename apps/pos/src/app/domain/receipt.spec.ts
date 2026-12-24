@@ -2,6 +2,7 @@ import type { PosSale, PosSaleReturn, ShiftReport } from '../core/pos-api.servic
 import {
   PrintFormat,
   escapeHtml,
+  fiscalDocumentLabel,
   receiptHtml,
   returnReceiptHtml,
   shiftReportHtml,
@@ -225,6 +226,54 @@ describe('receipt', () => {
     });
   });
 
+  describe('how a comprobante is named, on paper and on screen (audit 2026-11-07, INV-02)', () => {
+    it('a Dominican type is titled and numbered by NCF or e-NCF', () => {
+      expect(fiscalDocumentLabel({ fiscalNumber: 'B0200000001', fiscalDocumentType: 'B02' }, 'DO')).toEqual({
+        titleKey: 'pos.ticket.document_type.b02',
+        numberKey: 'pos.ticket.ncf',
+        number: 'B0200000001',
+      });
+      expect(fiscalDocumentLabel({ fiscalNumber: 'E310000000003', fiscalDocumentType: 'E31' }, 'DO')).toEqual({
+        titleKey: 'pos.ticket.document_type.e31',
+        numberKey: 'pos.ticket.encf',
+        number: 'E310000000003',
+      });
+    });
+
+    it('takes the type from the stamp when the sale does not state it', () => {
+      const label = fiscalDocumentLabel(
+        {
+          fiscalNumber: 'E340000000002',
+          fiscalDocumentType: null,
+          fiscalStamp: {
+            documentType: 'E34',
+            status: 'ACCEPTED',
+            securityCode: 'Ab1Cd2',
+            signedAt: null,
+            verificationUrl: null,
+            qrDataUri: null,
+            contingencyLegend: null,
+          },
+        },
+        'DO',
+      );
+      expect(label?.titleKey).toBe('pos.ticket.document_type.e34');
+      expect(label?.numberKey).toBe('pos.ticket.encf');
+    });
+
+    it('elsewhere, or for a type the DGII prints under no title, the number alone', () => {
+      const generic = { titleKey: null, numberKey: 'pos.ticket.fiscal_number', number: '001-002-000000123' };
+      expect(fiscalDocumentLabel({ fiscalNumber: '001-002-000000123', fiscalDocumentType: '01' }, 'EC')).toEqual(generic);
+      expect(fiscalDocumentLabel({ fiscalNumber: '001-002-000000123', fiscalDocumentType: 'B15' }, 'DO')).toEqual(generic);
+      expect(fiscalDocumentLabel({ fiscalNumber: '001-002-000000123', fiscalDocumentType: 'B02' }, null)).toEqual(generic);
+    });
+
+    it('nothing to name without a comprobante', () => {
+      expect(fiscalDocumentLabel({ fiscalNumber: null, fiscalDocumentType: 'B02' }, 'DO')).toBeNull();
+      expect(fiscalDocumentLabel({}, 'DO')).toBeNull();
+    });
+  });
+
   describe('a buyer who asked for crédito fiscal', () => {
     it('prints the buyer’s RNC under their name on a Dominican E31', () => {
       const html = receiptHtml(
@@ -338,5 +387,96 @@ describe('receipt', () => {
     expect(html).toContain('pos.report.cash_refunds');
     expect(html).toContain('RD$-118.00');
     expect(html).toContain('RD$618.00');
+  });
+  describe('discounts on paper (audit 2026-11-07, INV-04)', () => {
+    // 2 × 150.00 with 30.00 off, and 1 × 50.00 with 5.00 off: 365.00 less 35.00 is 330.00.
+    const discounted = sale({
+      items: [
+        { productId: 'p1', productName: 'Café', price: 150, quantity: 2, taxRate: 0.18, discountAmount: 30, lineSubtotal: 270, lineTax: 48.6 },
+        { productId: 'p2', productName: 'Té', price: 50, quantity: 1, taxRate: 0.18, discountAmount: 5, lineSubtotal: 45, lineTax: 8.1 },
+        { productId: 'p3', productName: 'Agua', price: 15, quantity: 1, taxRate: 0.18, lineSubtotal: 15, lineTax: 2.7 },
+      ],
+      subtotal: 330,
+      discountTotal: 35,
+      tax: 59.4,
+      total: 389.4,
+    });
+
+    it('each line at its price, its discount beneath, and the discounts between subtotal and taxes', () => {
+      const html = receiptHtml(discounted, header, f);
+      const rows = html.slice(html.indexOf('Café'), html.indexOf('pos.taxes'));
+      // The line before its discount, then the discount, so the paper adds up.
+      expect(rows).toContain('RD$300.00');
+      expect(rows).toContain('pos.discount.printed_line');
+      expect(rows).toContain('RD$-30.00');
+      expect(rows).toContain('RD$-5.00');
+      // Subtotal before the discounts, the discounts, then taxes on what is left and the total.
+      expect(rows).toContain('<td>pos.subtotal</td><td class="r">RD$365.00</td>');
+      expect(rows).toContain('<td>pos.discount.total</td><td class="r">RD$-35.00</td>');
+      expect(html).toContain('RD$389.40');
+      // The line without a discount prints no discount row.
+      expect((rows.match(/pos\.discount\.printed_line/g) ?? []).length).toBe(2);
+    });
+
+    it('a ticket without a discount prints exactly as before', () => {
+      const html = receiptHtml(sale(), header, f);
+      expect(html).not.toContain('pos.discount.');
+      expect(html).toContain('<td>pos.subtotal</td><td class="r">RD$200.00</td>');
+    });
+
+    it('the return’s slip gives back the line less its share of the discount', () => {
+      const html = returnReceiptHtml(
+        {
+          id: 'r1',
+          posSaleId: discounted.id,
+          shiftId: 's2',
+          terminalId: 'CAJA-1',
+          items: [
+            { lineIndex: 0, productId: 'p1', productName: 'Café', price: 150, quantity: 1, taxRate: 0.18, discountAmount: 15, lineSubtotal: 135, lineTax: 24.3 },
+          ],
+          subtotal: 135,
+          tax: 24.3,
+          total: 159.3,
+          refundMethod: 'cash',
+          fullReturn: false,
+          late: false,
+          reason: 'Defectuoso',
+          fiscalNumber: null,
+          fiscalDocumentType: null,
+          fiscalStamp: null,
+          createdAt: '2026-11-05T14:00:00Z',
+        },
+        discounted,
+        header,
+        f,
+      );
+      expect(html).toContain('RD$150.00');
+      expect(html).toContain('RD$-15.00');
+      expect(html).toContain('<td>pos.discount.total</td><td class="r">RD$-15.00</td>');
+      expect(html).toContain('RD$159.30');
+    });
+
+    it('the X and Z reports say how many sales were discounted and by how much', () => {
+      const report: ShiftReport = {
+        shift: { id: 's1', terminalId: 'CAJA-1', userId: 'u1', status: 'OPEN', openingBalance: 500, salesTotal: 389.4, salesCount: 1, openedAt: '2026-10-20T12:00:00Z' },
+        salesCount: 1,
+        subtotal: 330,
+        tax: 59.4,
+        total: 389.4,
+        byMethod: { cash: 389.4, card: 0, transfer: 0, other: 0 },
+        itemsSold: 4,
+        averageTicket: 389.4,
+        voidedCount: 0,
+        voidedTotal: 0,
+        discountsCount: 1,
+        discountsTotal: 35,
+        expectedCash: 889.4,
+        topProducts: [],
+      };
+      const html = shiftReportHtml(report, header, f);
+      expect(html).toContain(escapeHtml('pos.report.discounts:{"count":1}'));
+      expect(html).toContain('RD$-35.00');
+      expect(shiftReportHtml({ ...report, discountsCount: 0, discountsTotal: 0 }, header, f)).not.toContain('pos.report.discounts');
+    });
   });
 });

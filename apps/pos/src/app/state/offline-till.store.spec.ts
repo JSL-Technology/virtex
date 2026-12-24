@@ -13,7 +13,7 @@ import { OfflineSignerService } from '../core/offline-signer.service';
 import { OfflineStore } from '../core/offline-store.service';
 import { PosApiService, PosShift, ProcessSalePayload } from '../core/pos-api.service';
 import { ToastService } from '../core/toast.service';
-import type { CartLine } from '../domain/cart';
+import { CartLine, Discount, cartTotals, priceLines } from '../domain/cart';
 import type { OfflineHolding, QueuedSale } from '../domain/offline-sale';
 import { OfflineOrder, OfflineTillStore } from './offline-till.store';
 
@@ -46,8 +46,10 @@ describe('OfflineTillStore', () => {
     id: 's1', terminalId: 'main', userId: 'u1', status: 'OPEN', openingBalance: 0, salesTotal: 0, salesCount: 0, openedAt: '2026-12-22T12:00:00.000Z', ...over,
   });
   const line: CartLine = { productId: 'p1', name: 'Café', sku: 'CAF', price: 100, quantity: 1, taxRate: 0.18, kind: 'GOOD', stock: 5 };
+  /** A ticket's lines and totals, as the till charges them. */
+  const charged = (lines: CartLine[], ticket: Discount | null = null) => ({ lines: priceLines(lines, ticket), totals: cartTotals(lines, 0.18, ticket) });
   const order = (over: Partial<OfflineOrder> = {}): OfflineOrder => ({
-    shift: shift(), lines: [line], totals: { subtotal: 100, tax: 18, total: 118 }, payments: [{ method: 'cash', amount: 200 }], changeDue: 82,
+    shift: shift(), ...charged([line]), payments: [{ method: 'cash', amount: 200 }], changeDue: 82,
     customerName: '', customerTaxId: '', attemptKey: null, ...over,
   });
   const queued = (key: string, fiscalNumber: string, over: Partial<QueuedSale> = {}): QueuedSale =>
@@ -146,6 +148,17 @@ describe('OfflineTillStore', () => {
       expect(inStore<QueuedSale[]>('queue')).toEqual([]);
     });
 
+    it('keeps the discount and the serials of each line, on its document and in what it hands over', async () => {
+      await authorised();
+      connectivity.online.set(false);
+      const ticket = charged([{ ...line, discount: { kind: 'percent', value: 10 }, serials: ['IMEI-1'] }], { kind: 'amount', value: 5 });
+      const { sale } = await store.ring(order({ ...ticket, payments: [{ method: 'card', amount: 100.3 }], changeDue: 0 }));
+      expect(sale).toMatchObject({ subtotal: 85, discountTotal: 15, tax: 15.3, total: 100.3, items: [expect.objectContaining({ discountAmount: 15, lineSubtotal: 85 })] });
+      const [{ payload }] = inStore<QueuedSale[]>('queue');
+      expect(payload.items).toEqual([expect.objectContaining({ price: 100, quantity: 1, discountAmount: 15, lots: [{ code: 'IMEI-1', quantity: 1 }], taxRate: 0.18, isService: false })]);
+      expect(payload.offline.document?.payload).toContain('<DescuentoMonto>15.00</DescuentoMonto>');
+    });
+
     it('hands a taxpayer their own document, and none once those run out', async () => {
       await authorised();
       connectivity.online.set(false);
@@ -161,7 +174,7 @@ describe('OfflineTillStore', () => {
       await authorised();
       connectivity.online.set(false);
       const before = numbersKept();
-      const large = order({ lines: [{ ...line, price: 250_000 }], totals: { subtotal: 250_000, tax: 45_000, total: 295_000 }, payments: [{ method: 'card', amount: 295_000 }], changeDue: 0 });
+      const large = order({ ...charged([{ ...line, price: 250_000 }]), payments: [{ method: 'card', amount: 295_000 }], changeDue: 0 });
       await expect(store.ring(large)).rejects.toMatchObject({ messageKey: 'einvoicing.do.consumo_above_threshold_requires_buyer' });
       expect(numbersKept()).toEqual(before);
       expect(inStore('queue')).toBeUndefined();

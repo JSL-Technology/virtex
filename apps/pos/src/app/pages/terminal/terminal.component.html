@@ -40,15 +40,20 @@
           data-testid="pos-shift-chip"
         >
           <span class="dot dot--open" aria-hidden="true"></span>
-          {{
-            'pos.shift_open_summary'
-              | translate
-                : {
-                    count: till.shift()!.salesCount,
-                    amount:
-                      (till.shift()!.salesTotal | vxMoney: till.currency()),
-                  }
-          }}
+          @if (till.shiftIsMine()) {
+            {{
+              'pos.shift_open_summary'
+                | translate
+                  : {
+                      count: till.shift()!.salesCount,
+                      amount:
+                        (till.shift()!.salesTotal | vxMoney: till.currency()),
+                    }
+            }}
+          } @else {
+            <!-- Another cashier's shift: whose it is, none of its takings (V5). -->
+            {{ 'pos.shift_open_by_another' | translate }}
+          }
         </button>
         @if (till.shiftBranchName(); as branch) {
           <span class="chip">{{ branch }}</span>
@@ -167,6 +172,7 @@
       class="ticket"
       (chargeRequested)="open('payment')"
       (recallRequested)="open('parked')"
+      (discountRequested)="openDiscount($event)"
     />
   </main>
 </div>
@@ -190,7 +196,10 @@
     <pos-journal-dialog (closed)="closeDialog()" />
   }
   @case ('settings') {
-    <pos-settings-dialog (closed)="closeDialog()" (showShortcuts)="open('shortcuts')" />
+    <pos-settings-dialog (closed)="closeDialog()" (showShortcuts)="open('shortcuts')" (showDevices)="open('devices')" />
+  }
+  @case ('devices') {
+    <pos-devices-dialog (closed)="closeDialog()" />
   }
   @case ('shortcuts') {
     <pos-shortcuts-dialog (closed)="closeDialog()" />
@@ -198,9 +207,20 @@
   @case ('parked') {
     <pos-parked-dialog (closed)="closeDialog()" />
   }
+  @case ('discount') {
+    <pos-discount-dialog [target]="discountTarget()" (closed)="closeDialog()" />
+  }
   @case ('offline') {
     <pos-offline-dialog (closed)="closeDialog()" />
   }
+}
+
+@if (till.serialPending()) {
+  <pos-serial-dialog />
+}
+
+@if (till.weighPending()) {
+  <pos-weigh-dialog />
 }
 
 <pos-toasts />

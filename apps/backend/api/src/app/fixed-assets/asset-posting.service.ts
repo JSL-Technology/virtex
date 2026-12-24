@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager, QueryRunner } from 'typeorm';
-import { AccountingPostingPort, PostingContext } from '../journal-entries/accounting-posting.port';
+import { AccountingPostingPort, DocumentPostingContext, ReversalPostingContext } from '../journal-entries/accounting-posting.port';
+import type { ReversalReason } from '../contracts/ledger-posting/ledger-text';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 
@@ -23,7 +24,7 @@ export class AssetPostingService {
     manager: EntityManager,
     dto: CreateJournalEntryDto,
     organizationId: string,
-    context?: PostingContext,
+    context: DocumentPostingContext,
   ): Promise<JournalEntry> {
     return this.posting.createWithManager(manager, dto, organizationId, context);
   }
@@ -33,8 +34,8 @@ export class AssetPostingService {
     manager: EntityManager,
     journalEntryId: string,
     organizationId: string,
-    options: { reversalDate: string; reason: string },
-    context?: PostingContext,
+    options: { reversalDate: string; reason: ReversalReason },
+    context: ReversalPostingContext,
   ): Promise<JournalEntry> {
     return this.posting.createSystemReversal(journalEntryId, organizationId, options, manager, context);
   }
@@ -43,7 +44,7 @@ export class AssetPostingService {
     queryRunner: QueryRunner,
     dto: CreateJournalEntryDto,
     organizationId: string,
-    context?: PostingContext,
+    context: DocumentPostingContext,
   ): Promise<JournalEntry> {
     return this.posting.createWithQueryRunner(queryRunner, dto, organizationId, context);
   }

@@ -55,6 +55,8 @@ export interface EcfTillLine {
   price: number;
   /** As a fraction. Zero is exempt: the Dominican catalogue's «ITBIS Exento 0 %». */
   taxRate: number;
+  /** What was taken off `price × quantity`, before the tax; none on most lines. */
+  discount?: number;
   /** What the till charged on the line: declared, not worked out again. */
   tax: number;
   isService: boolean;
@@ -95,7 +97,7 @@ export function ecfOfTillSale(profile: EcfOfflineProfile, sale: EcfTillSale): Ec
       indicadorBienoServicio: line.isService ? '2' : '1',
       cantidad: line.quantity,
       precioUnitario: line.price,
-      descuentoMonto: 0,
+      descuentoMonto: line.discount ?? 0,
       itbisTasa: line.taxRate,
       exento: !(line.taxRate > 0),
       itbisMonto: line.tax,

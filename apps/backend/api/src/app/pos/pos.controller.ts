@@ -1,3 +1,4 @@
+import { PosCatalogueQueryDto } from './dto/catalogue-query.dto';
 import { BranchScoped } from '../organizations/contracts/branch-scope.interceptor';
 import { PosShift } from './entities/pos-shift.entity';
 import { PosSale } from './entities/pos-sale.entity';
@@ -7,6 +8,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   ParseUUIDPipe,
   Headers,
@@ -19,6 +21,8 @@ import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
 import { PosService } from './pos.service';
 import { OpenShiftDto } from './dto/open-shift.dto';
+import { ReplaceScaleLabelFormatsDto } from './dto/scale-label-format.dto';
+import { DrawerOpeningDto } from './dto/drawer-opening.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
 import { ProcessSaleDto, ReserveOfflineNumbersDto } from './dto/process-sale.dto';
 import { ReleaseOfflineNumbersDto } from './dto/offline-signing.dto';
@@ -54,8 +58,9 @@ export class PosController {
    */
   @Get('catalog')
   @HasPermission(PERMISSIONS.POS_VIEW)
-  catalogue(@CurrentUser() user: AuthenticatedUser) {
-    return this.pos.catalogue(user.organizationId);
+  catalogue(@Query() query: PosCatalogueQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    // The stock is the terminal's warehouse's (INV-07): its open shift's branch, else the user's.
+    return this.pos.catalogue(user.organizationId, { terminalId: query.terminalId ?? null, userId: user.id });
   }
 
   /** Currency, standard rate and the company's identity for the ticket header. */
@@ -65,10 +70,24 @@ export class PosController {
     return this.pos.context(user.organizationId);
   }
 
+  /** How the company's scales lay out their labels, by prefix (doc 15, V6). The till reads them with the context. */
+  @Get('scale-label-formats')
+  @HasPermission(PERMISSIONS.POS_VIEW)
+  scaleLabelFormats(@CurrentUser() user: AuthenticatedUser) {
+    return this.pos.scaleLabelFormats(user.organizationId);
+  }
+
+  /** Replaces the layouts: part of setting up the company, as its other settings are. */
+  @Put('scale-label-formats')
+  @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
+  replaceScaleLabelFormats(@Body() dto: ReplaceScaleLabelFormatsDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.pos.replaceScaleLabelFormats(user.organizationId, dto.formats, user.id);
+  }
+
   @Get('shifts/active')
   @HasPermission(PERMISSIONS.POS_VIEW)
   activeShift(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.pos.getActiveShift(user.organizationId, terminalId ?? DEFAULT_TERMINAL_ID);
+    return this.pos.activeShiftFor(user.organizationId, terminalId ?? DEFAULT_TERMINAL_ID, user);
   }
 
   @Post('shifts')
@@ -89,11 +108,22 @@ export class PosController {
   }
 
   /** The X report of an open shift, the Z report of a closed one. */
+  /** A supervisor opens the drawer with no sale, and says why (V6). Recorded before the till pulses it. */
+  @Post('shifts/:id/drawer-openings')
+  @HasPermission(PERMISSIONS.POS_MANAGE_SHIFTS)
+  recordDrawerOpening(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: DrawerOpeningDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pos.recordDrawerOpening(user.organizationId, id, dto.reason, user);
+  }
+
   @Get('shifts/:id/report')
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosShift)
   shiftReport(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.pos.shiftReport(user.organizationId, id);
+    return this.pos.shiftReport(user.organizationId, id, user);
   }
 
   /** The comprobantes this terminal keeps for the sales it may ring offline. */
@@ -164,7 +194,7 @@ export class PosController {
   ) {
     // A return is rung on a later shift than its sale: the till finds the ticket by the
     // comprobante printed on it (audit 2026-12-10, #18).
-    return this.pos.listSales(user.organizationId, shiftId || undefined, { branchId, actorUserId: user.id, fiscalNumber });
+    return this.pos.listSales(user.organizationId, shiftId || undefined, { branchId, actorUserId: user.id, fiscalNumber, actor: user });
   }
 
   @Get('sales/:id')
@@ -173,6 +203,7 @@ export class PosController {
   async getSale(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     // A reprint carries the e-CF's verification as it stands now: sealed, and the contingency
     // legend gone once the DGII has the document.
+    await this.pos.assertMaySeeSale(user.organizationId, { saleId: id }, user);
     return this.pos.withFiscalStamp(user.organizationId, await this.pos.getSale(user.organizationId, id));
   }
 
@@ -213,7 +244,8 @@ export class PosController {
   @Get('sales/:id/rejection')
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosSale)
-  saleRejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+  async saleRejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.pos.assertMaySeeSale(user.organizationId, { saleId: id }, user);
     return this.rejections.state(user.organizationId, { posSaleId: id });
   }
 
@@ -234,7 +266,8 @@ export class PosController {
   @Get('returns/:id/rejection')
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosSaleReturn)
-  returnRejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+  async returnRejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.pos.assertMaySeeSale(user.organizationId, { returnId: id }, user);
     return this.rejections.state(user.organizationId, { posSaleReturnId: id });
   }
 
@@ -255,7 +288,8 @@ export class PosController {
   @Get('sales/:id/returns')
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosSale)
-  listReturns(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+  async listReturns(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.pos.assertMaySeeSale(user.organizationId, { saleId: id }, user);
     return this.returns.listReturns(user.organizationId, id);
   }
 }

@@ -1,7 +1,5 @@
 import { DataSource } from 'typeorm';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSubsidiary } from '../organizations/entities/organization-subsidiary.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -13,13 +11,8 @@ import {
   AccountType,
 } from '../chart-of-accounts/enums/account-enums';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
-import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
 import { ExchangeRate, ExchangeRateType } from '../currencies/entities/exchange-rate.entity';
@@ -33,6 +26,9 @@ import { I18nService } from '../i18n/i18n.service';
 import { UnauthorizedException } from '@nestjs/common';
 import { GroupScope } from '../shared/tenancy/group-scope';
 import type { AuthenticatedUser } from '../security/principal';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
+import { orgSettingsFor } from '../organizations/contracts/org-settings.testing';
 
 /**
  * Consolidated statements: NIIF 10 and NIC 21.
@@ -81,7 +77,7 @@ describeWithDb('group consolidation', () => {
     });
     await dataSource.initialize();
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     const balances = new AccountBalancesService(dataSource);
     const reporting = new FinancialReportingService(
       dataSource,
@@ -90,23 +86,11 @@ describeWithDb('group consolidation', () => {
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
       // Este tercer argumento llegó con la separación modular de septiembre y el spec se quedó
       // llamando con dos, así que dejó de compilar y no se ha ejecutado desde entonces.
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
     );
     const resolver = testExchangeRateResolver(dataSource);
 
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { audit });
 
     consolidation = new ConsolidationService(
       dataSource.getRepository(Organization),
@@ -243,7 +227,7 @@ describeWithDb('group consolidation', () => {
     journalId: string,
     date: string,
     description: string,
-    lines: { accountId: string; debit?: number; credit?: number }[],
+    lines: { accountId: string; customerId?: string; supplierId?: string; debit?: number; credit?: number }[],
   ) =>
     entries.create(
       {
@@ -251,7 +235,7 @@ describeWithDb('group consolidation', () => {
         description,
         journalId,
         lines: lines.map((line) => ({
-          accountId: line.accountId,
+          ...line,
           debit: line.debit ?? 0,
           credit: line.credit ?? 0,
         })),
@@ -631,24 +615,24 @@ describeWithDb('group consolidation', () => {
     await dataSource.query(`UPDATE organization_settings SET default_accounts_receivable_id = $2, default_sales_revenue_id = $3 WHERE organization_id = $1`, [parentId, parentAccount['receivable'], parentAccount['revenue']]);
     await dataSource.query(`UPDATE organization_settings SET default_accounts_payable_id = $2 WHERE organization_id = $1`, [subsidiaryId, subAccount['payable']]);
 
+    const [{ id: customerId }] = await dataSource.query(`INSERT INTO customers ("companyName", "taxId", organization_id) VALUES ('QA Subsidiaria', '761234567', $1) RETURNING id`, [parentId]);
     // Parent: a 500 USD sale, on credit, to a customer that is the subsidiary.
     await post(parentId, parentJournal.id, '2026-12-31', 'Venta a la subsidiaria', [
-      { accountId: parentAccount['receivable'], debit: 500 },
+      { accountId: parentAccount['receivable'], customerId, debit: 500 },
       { accountId: parentAccount['revenue'], credit: 500 },
     ]);
-    const [{ id: customerId }] = await dataSource.query(`INSERT INTO customers ("companyName", "taxId", organization_id) VALUES ('QA Subsidiaria', '761234567', $1) RETURNING id`, [parentId]);
     await dataSource.query(
       `INSERT INTO invoices (organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total, balance,
                              total_in_base_currency, version, customer_id, status, exchange_rate, currency_code)
        VALUES ($1, 'QA-IG-1', 'QA Subsidiaria', '2026-12-31', '2027-01-30', 500, 0, 500, 500, 500, 1, $2, 'Pending', 1, (SELECT base_currency FROM organization_settings WHERE organization_id = $1))`,
       [parentId, customerId],
     );
+    const [{ id: supplierId }] = await dataSource.query(`INSERT INTO suppliers (name, "taxId", organization_id) VALUES ('QA Matriz', '101-01010-1', $1) RETURNING id`, [subsidiaryId]);
     // Subsidiary: the same purchase, 30.000 CLP, on credit, from a supplier that is the parent.
     await post(subsidiaryId, subJournal.id, '2026-12-31', 'Compra a la matriz', [
       { accountId: subAccount['expense'], debit: 30_000 },
-      { accountId: subAccount['payable'], credit: 30_000 },
+      { accountId: subAccount['payable'], supplierId, credit: 30_000 },
     ]);
-    const [{ id: supplierId }] = await dataSource.query(`INSERT INTO suppliers (name, "taxId", organization_id) VALUES ('QA Matriz', '101-01010-1', $1) RETURNING id`, [subsidiaryId]);
     await dataSource.query(
       `INSERT INTO vendor_bills (organization_id, vendor_id, date, "dueDate", total, balance, status, currency_code, exchange_rate, total_in_base_currency,
                                  version, services_amount, goods_amount, tax_amount, tax_withheld, income_tax_withheld, tax_to_cost, tax_proportional,

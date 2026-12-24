@@ -133,7 +133,7 @@ export class InvoicePostingService {
       return this.postGratuitousTax(invoice, settings, manager, isCredit, cancellation);
     }
 
-    push(debits, settings.defaultAccountsReceivableId, invoice.netReceivable, 'Cuenta por cobrar');
+    push(debits, settings.defaultAccountsReceivableId, invoice.netReceivable, 'Cuenta por cobrar', invoice.customerId);
 
     // Withholding is an ASSET, not a receivable from the customer.
     //
@@ -325,6 +325,7 @@ export class InvoicePostingService {
         actorUserId: null,
         module: ModuleSlug.AR,
         systemReason: cancellation ? 'invoice-cancelled' : 'invoice-issued',
+        source: { type: 'SALES_INVOICE', id: invoice.id },
         idempotencyKey: cancellation ? `invoice:${invoice.id}:cancellation-revenue` : `invoice:${invoice.id}:revenue`,
       },
     );
@@ -397,6 +398,7 @@ export class InvoicePostingService {
         actorUserId: null,
         module: ModuleSlug.AR,
         systemReason: cancellation ? 'invoice-cancelled' : 'invoice-cost-of-sale',
+        source: { type: 'SALES_INVOICE', id: invoice.id },
         idempotencyKey: cancellation ? `invoice:${invoice.id}:cancellation-cost` : `invoice:${invoice.id}:cost`,
       },
     );
@@ -431,6 +433,7 @@ export class InvoicePostingService {
       debit: isDebit ? line.amount : 0,
       credit: isDebit ? 0 : line.amount,
       description: line.description,
+      customerId: line.customerId,
     });
 
     return [
@@ -531,6 +534,8 @@ interface PostingLine {
   accountId: string;
   amount: number;
   description: string;
+  /** Whom the amount is with, on the receivable. */
+  customerId?: string;
 }
 
 /**
@@ -546,11 +551,12 @@ function push(
   accountId: string | null | undefined,
   amount: number,
   description: string,
+  customerId?: string,
 ): void {
   if (!Number.isFinite(amount) || amount <= 0) return;
   if (!accountId) {
     throw new BadRequestError('invoices.account_description_not_configured', { description });
   }
-  target.push({ accountId, amount, description });
+  target.push({ accountId, amount, description, customerId });
 }
 

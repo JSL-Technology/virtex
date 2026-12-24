@@ -85,6 +85,22 @@
                   }
                 </td>
               </tr>
+              @if (line.get('productId')?.value) {
+                <!-- Los lotes que viajan (V4); oculto si el artículo no lleva lotes. -->
+                <tr class="lot-row" [formGroupName]="i">
+                  <td [attr.colspan]="editable() ? 4 : 3">
+                    <vx-lot-lines
+                      formControlName="lots"
+                      direction="out"
+                      [sellableOnly]="false"
+                      [productId]="line.get('productId')?.value"
+                      [warehouseId]="form.get('fromWarehouseId')?.value || null"
+                      [quantity]="line.get('quantity')?.value"
+                      [readonly]="!editable()"
+                    />
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

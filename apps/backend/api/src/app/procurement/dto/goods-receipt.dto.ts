@@ -1,7 +1,8 @@
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsArray, IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { GoodsReceiptStatus } from '../entities/purchase-order-receipt.entity';
 import { ReceivePurchaseOrderDto } from './purchase-order.dto';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 
 /** A delivery recorded as its own document: which order it arrived against, and what arrived. */
 export class CreateGoodsReceiptDto extends ReceivePurchaseOrderDto {
@@ -75,6 +76,17 @@ export class ReturnLineDto {
   @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0.000001)
   quantity: number;
+
+  /**
+   * Which lots go back, in the receipt line's unit, adding up to `quantity`. Omitted, the lots the
+   * receipt brought in that are still there (V4).
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 }
 
 /** Send part of a receipt back to the supplier (CMP-15). */

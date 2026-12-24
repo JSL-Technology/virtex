@@ -25,6 +25,8 @@ import { AuthModule } from '../auth/auth.module';
 import { InventoryPostingService } from './inventory-posting.service';
 import { StockLedgerService } from './stock-ledger.service';
 import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
+import { ProductionStockPort } from './contracts/production-stock.contract';
+import { ProductionStockService } from './production-stock.service';
 import { GoodsReceiptPort } from './contracts/goods-receipt.contract';
 import { ProductImage } from './entities/product-image.entity';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
@@ -32,6 +34,16 @@ import { ProductImagesService } from './product-images.service';
 import { ProductPicturesPort } from './contracts/product-pictures.contract';
 import { ProductCatalogPort } from './contracts/product-catalog.contract';
 import { ProductsSearchSource } from './products-search.source';
+import { StockReservation } from './entities/stock-reservation.entity';
+import { StockReservationsService } from './stock-reservations.service';
+import { ProductUnitConversion } from './entities/product-unit-conversion.entity';
+import { UnitConversionService } from './unit-conversion.service';
+import { UnitConversionPort } from './contracts/unit-conversion.contract';
+import { StockLot } from './entities/stock-lot.entity';
+import { StockLotLevel } from './entities/stock-lot-level.entity';
+import { StockLotEvent } from './entities/stock-lot-event.entity';
+import { StockLotsService } from './stock-lots.service';
+import { StockLotsController } from './stock-lots.controller';
 
 @Module({
   imports: [
@@ -40,9 +52,14 @@ import { ProductsSearchSource } from './products-search.source';
       ProductCategory,
       ProductImage,
       ProductPriceHistory,
+      ProductUnitConversion,
       Location,
       StockLevel,
       StockMovement,
+      StockReservation,
+      StockLot,
+      StockLotLevel,
+      StockLotEvent,
       Warehouse,
       InventoryAdjustment,
       InventoryAdjustmentLine,
@@ -53,7 +70,7 @@ import { ProductsSearchSource } from './products-search.source';
     JournalEntriesModule,
   ],
   // The stock controller first: its literal paths must win over the catalogue's `inventory/:id`.
-  controllers: [StockController, InventoryController, ProductsPublicController, ProductCategoriesController],
+  controllers: [StockLotsController, StockController, InventoryController, ProductsPublicController, ProductCategoriesController],
   providers: [
     // Makes this module searchable without the search knowing it (contracts/search).
     ProductsSearchSource,ProductsDuplicatesSource, InventoryCopilotTools, 
@@ -67,12 +84,22 @@ import { ProductsSearchSource } from './products-search.source';
     ProductCategoriesService,
     // Purchasing brings goods into stock through the port, not through the service.
     { provide: GoodsReceiptPort, useExisting: InventoryService },
+    // Manufacturing turns components into a finished good through the port (INV-20).
+    ProductionStockService,
+    { provide: ProductionStockPort, useExisting: ProductionStockService },
+    // Sales sets goods aside for an accepted quote and the invoice it becomes (INV-07).
+    StockReservationsService,
+    // Lots, serials and expiry: list, trace, hold and recall (V4).
+    StockLotsService,
+    // Units that convert: documents of other modules resolve their lines through the port (INV-14).
+    UnitConversionService,
+    { provide: UnitConversionPort, useExisting: UnitConversionService },
     ProductImagesService,
     // Photo-assisted entry asks the catalogue through the port, not through the service.
     { provide: ProductCatalogPort, useExisting: ProductImagesService },
     // What a product shows as its picture: the till and every product read ask the same place.
     { provide: ProductPicturesPort, useExisting: ProductImagesService },
   ],
-  exports: [InventoryService, ProductCategoriesService, GoodsReceiptPort, StockLedgerService, ProductCatalogPort, ProductPicturesPort],
+  exports: [InventoryService, ProductCategoriesService, GoodsReceiptPort, ProductionStockPort, StockLedgerService, ProductCatalogPort, ProductPicturesPort, UnitConversionPort],
 })
 export class InventoryModule {}

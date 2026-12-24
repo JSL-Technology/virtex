@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import type { DocumentLot, MovedLot } from '../../inventory/data/stock.service';
 
 export type PurchaseRequisitionStatus =
   | 'DRAFT'
@@ -57,7 +58,10 @@ export interface PurchaseOrderLine {
   billedQuantity?: number;
   unitPrice: number;
   taxRate?: number;
+  /** The unit `quantity` and `unitPrice` are in. Omitted on writing: the product's purchase unit. */
   unitOfMeasure?: string;
+  /** Stock units in one unit of the line, frozen when it was written (INV-14). Read-only. */
+  stockFactor?: number;
 }
 
 export type GoodsReceiptStatus = 'POSTED' | 'VOID';
@@ -129,6 +133,8 @@ export interface GoodsReceipt {
     value: number;
     stocked: boolean;
     returnedQuantity?: number;
+    /** The lots or serial numbers it brought in, in stock units (V4). */
+    lots?: MovedLot[];
     ordered: number | null;
     receivedOnOrder: number | null;
     billedOnOrder: number | null;
@@ -154,6 +160,9 @@ export interface LandedCostApplication {
   amount: string;
   allocationMethod: LandedCostMethod;
   receiptIds: string[];
+  /** Whom it is owed to; null when the type's account is not a supplier's. */
+  supplierId: string | null;
+  supplierName: string | null;
   reference: string | null;
   status: 'POSTED' | 'VOID';
   lines: Array<{ description: string; quantity: number; share: number; absorbed: number; toCostOfSales: number }>;
@@ -173,7 +182,8 @@ export interface GoodsReceiptQuery {
 
 export interface CreateGoodsReceipt {
   orderId: string;
-  lines: { lineId: string; quantity: number }[];
+  /** `lots`: for a product tracked by lot or serial, the lots that arrived, in the line's unit (V4). */
+  lines: { lineId: string; quantity: number; lots?: DocumentLot[] }[];
   receivedAt?: string;
   warehouseId?: string;
   notes?: string;
@@ -477,7 +487,7 @@ export class PurchasingService {
     return this.http.get<LandedCostApplication[]>(`${environment.apiUrl}/procurement/landed-costs`);
   }
 
-  applyLandedCost(body: { landedCostId: string; receiptIds: string[]; amount: number; reference?: string; date?: string }): Observable<LandedCostApplication> {
+  applyLandedCost(body: { landedCostId: string; supplierId?: string; receiptIds: string[]; amount: number; reference?: string; date?: string }): Observable<LandedCostApplication> {
     return this.http.post<LandedCostApplication>(`${environment.apiUrl}/procurement/landed-costs`, body);
   }
 

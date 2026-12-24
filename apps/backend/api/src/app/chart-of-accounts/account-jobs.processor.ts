@@ -2,7 +2,7 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { Account } from './entities/account.entity';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { EventsGateway } from '../websockets/events.gateway';
@@ -11,7 +11,7 @@ import { ActionType } from '../audit/entities/audit-log.entity';
 import { MergeAccountsDto } from './dto/merge-accounts.dto';
 import { LocalizedMessage } from '../i18n/localized-message';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
-import { JournalEntry, LEDGER_STATUSES } from '../journal-entries/entities/journal-entry.entity';
+import { LEDGER_STATUSES } from '../journal-entries/entities/journal-entry.entity';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
 import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
@@ -24,8 +24,6 @@ interface MergeAccountsJobData {
   organizationId: string;
   userId: string;
 }
-
-const BATCH_SIZE = 500;
 
 @Processor('account-jobs')
 export class AccountJobsProcessor extends WorkerHost {
@@ -112,7 +110,7 @@ export class AccountJobsProcessor extends WorkerHost {
         // One untagged lump would lose the analytical attribution — both cost centres would keep
         // their balances on the retired account while the destination received an unattributed
         // total — and a mandatory dimension rule on either account would refuse the entry. The
-        // tags came out of the ledger, so they travel as they are (`tagsFromLedger`).
+        // tags came out of the ledger, so they travel as they are (`copiesLedger`).
         await this.progress(job, userId, 60, 'chart_of_accounts.reclassifying_posted_balance');
         const slices = (await this.journalQuery.postedBalanceByDimension(sourceAccountId, organizationId, manager))
           .map((slice) => ({ ...slice, balance: roundAmount(slice.balance) }))
@@ -148,11 +146,12 @@ export class AccountJobsProcessor extends WorkerHost {
             },
             {
               actorUserId: userId,
-              systemReason: `account-merge:${sourceAccount.code}->${destAccount.code}`,
+              systemReason: 'account-merge',
+              source: { type: 'ACCOUNT', id: sourceAccountId },
               // The queue retries three times; the entry is posted once.
               idempotencyKey: `account-merge:${job.id}`,
               module: 'general-ledger',
-              tagsFromLedger: true,
+              copiesLedger: true,
             },
           );
           reclassificationId = posted.id;

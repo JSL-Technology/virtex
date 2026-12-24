@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
+import { EntityManager, In, IsNull } from 'typeorm';
 import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
 import {
   JournalEntry,
+  JournalEntryStatus,
   JournalEntryType,
 } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
@@ -23,7 +24,13 @@ import { toIsoDate, type IsoDate } from '../common/dates';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
-import { described, NarrativeInput } from '../contracts/ledger-posting/ledger-text';
+import { described, NarrativeInput, type NarrativeSpec } from '../contracts/ledger-posting/ledger-text';
+
+/** What a transfer of result closes. */
+export interface ClosedInterval {
+  type: 'FISCAL_YEAR' | 'ACCOUNTING_PERIOD';
+  id: string;
+}
 
 /**
  * The entry that closes profit and loss into retained earnings.
@@ -113,7 +120,6 @@ export class ResultTransferService {
         organizationId,
         ledgerId: defaultLedger.id,
         accountIds: resultAccounts.map((a) => a.id),
-        excludeClosingEntries: true,
         from: range.from,
         to: range.to,
       },
@@ -147,6 +153,8 @@ export class ResultTransferService {
       label: { key: string; params?: Record<string, NarrativeInput> };
     },
     actorUserId: string | null,
+    /** What is being closed: how reopening finds this entry again (`undo`). */
+    source: ClosedInterval,
   ): Promise<JournalEntry | null> {
     const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
     if (!settings?.defaultRetainedEarningsAccountId) {
@@ -182,8 +190,10 @@ export class ResultTransferService {
     });
     if (resultAccounts.length === 0) return null;
 
-    // The interval's own movement, excluding any closing entry already in it — so re-running after
-    // a reopen closes what is genuinely left rather than the original result all over again.
+    // Everything the result accounts moved in the interval, closing entries and their reversals
+    // included: what is transferred is what is left, so the accounts end at zero whatever happened
+    // before. Leaving the closing entries out and counting their reversals in — which is what this
+    // did — closed a reopened year for twice its result (C-42).
     // Split by the dimension combination each balance was posted under, so the close returns the
     // profit and loss to zero BY COMBINATION and not only in total. A tenant with no dimensions
     // gets one row per account, exactly as before: there is no branch (FIN-AC-01).
@@ -192,7 +202,6 @@ export class ResultTransferService {
         organizationId,
         ledgerId: defaultLedger.id,
         accountIds: resultAccounts.map((a) => a.id),
-        excludeClosingEntries: true,
         from: range.from,
         to: range.to,
       },
@@ -227,7 +236,7 @@ export class ResultTransferService {
         credit,
         ...described(words.closingLine),
         // The tags of the balance being closed. They came out of the ledger, so the posting path
-        // carries them as they are (`tagsFromLedger`): a dimension value retired during the year
+        // carries them as they are (`copiesLedger`): a dimension value retired during the year
         // must not stop the close, and a mandatory rule on the account is satisfied by
         // construction rather than needing an exception carved into the validation.
         ...(movement.dimensions ? { dimensions: movement.dimensions } : {}),
@@ -276,16 +285,56 @@ export class ResultTransferService {
         ...described(words.header),
         lines,
         journalId: closingJournal.id,
-        entryType: JournalEntryType.CLOSING_ENTRY,
       } satisfies CreateJournalEntryDto,
       organizationId,
-      // The tags on these lines were copied from the balances being closed.
-      { actorUserId, systemReason: 'result-transfer', tagsFromLedger: true },
+      // Copied from the balances being closed: their tags travel as they are, and an account that was
+      // deactivated during the year is still closed.
+      { actorUserId, systemReason: 'result-transfer', source, entryType: JournalEntryType.CLOSING_ENTRY, copiesLedger: true },
     );
 
     this.logger.log(
       `Cierre de ${period}: ${lines.length - 1} cuentas de resultado, resultado neto ${roundAmount(-resultCents / 100)}, asiento ${entry.entryNumber}.`,
     );
     return entry;
+  }
+  /**
+   * Reverse every transfer posted for the year (or month) being reopened: its own, and the ones that
+   * carried an audit adjustment's effect to retained earnings.
+   *
+   * Found by what they close, not by «a closing entry dated in it»: an entry of that type written
+   * through the API would have been reversed along with them (C-01).
+   */
+  async undo(
+    manager: EntityManager,
+    organizationId: string,
+    source: ClosedInterval,
+    options: { reversalDate: string; reason: NarrativeSpec },
+    context: { actorUserId: string; systemReason: string },
+  ): Promise<JournalEntry[]> {
+    const standing = await manager.find(JournalEntry, {
+      where: {
+        organizationId,
+        sourceType: source.type,
+        sourceId: source.id,
+        entryType: JournalEntryType.CLOSING_ENTRY,
+        status: JournalEntryStatus.POSTED,
+        isReversed: false,
+        reversesEntryId: IsNull(),
+      },
+      order: { postedAt: 'DESC' },
+    });
+    const reversals: JournalEntry[] = [];
+    for (const entry of standing) {
+      const reversal = await this.journalEntriesService.createSystemReversal(
+        entry.id,
+        organizationId,
+        options,
+        manager,
+        context,
+      );
+      this.logger.log(`Asiento de cierre ${entry.entryNumber} revertido por ${reversal.entryNumber}.`);
+      reversals.push(reversal);
+    }
+    return reversals;
   }
 }

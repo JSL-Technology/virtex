@@ -1,9 +1,7 @@
 import { DataSource } from 'typeorm';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { AssetPostingService } from '../fixed-assets/asset-posting.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from './entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
@@ -23,11 +21,7 @@ import {
   JournalEntryStatus,
   JournalEntryType,
 } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
 import { PeriodClosingService } from './period-closing.service';
@@ -44,6 +38,7 @@ import { I18nService } from '../i18n/i18n.service';
 import { DepreciationService } from '../fixed-assets/depreciation.service';
 import { DepreciationRunTrigger } from '../fixed-assets/entities/fixed-asset-depreciation-run.entity';
 import { CurrencyRevaluationService } from './services/currency-revaluation.service';
+import { LedgerDiagnosticsService } from './ledger-diagnostics.service';
 import { ClosingChecklistService } from './closing-checklist.service';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { ClosingBlockerRegistry } from '../contracts/closing-blockers/closing-blocker.registry';
@@ -52,6 +47,10 @@ import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.t
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { DepreciationMethod, FixedAsset, FixedAssetStatus } from '../fixed-assets/entities/fixed-asset.entity';
 import { atInstant } from '../common/testing/clock';
+import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
+import { createTestParties } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
+import { orgSettingsFor } from '../organizations/contracts/org-settings.testing';
 
 /**
  * The period close, end to end, with the real pre-closing services.
@@ -87,6 +86,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
   let yearEnd: YearEndCloseService;
 
   let organizationId: string;
+  let customerId: string;
   let ledgerId: string;
   let generalJournalId: string;
   const account: Record<string, string> = {};
@@ -127,7 +127,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     });
     await dataSource.initialize();
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     balances = new AccountBalancesService(dataSource);
     reporting = new FinancialReportingService(
       dataSource,
@@ -136,25 +136,13 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
       // Este tercer argumento llegó con la separación modular de septiembre y el spec se quedó
       // llamando con dos, así que dejó de compilar y no se ha ejecutado desde entonces.
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
     );
 
     const workflows = { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() };
     const saas = { enforceLimit: jest.fn().mockResolvedValue(undefined) };
 
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      workflows as never,
-      new EventEmitter2(),
-      saas as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { workflows: workflows as never, saas: saas as never, audit });
 
     const schedulerLock = new SchedulerLockService(dataSource);
     // Cinco argumentos, y el primero ya no es el servicio de asientos sino `AssetPostingService`,
@@ -165,7 +153,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       new AssetPostingService(entries),
       schedulerLock,
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
       new JournalLookupService(dataSource.getRepository(Journal)),
       new TaxBookService(dataSource, new I18nService()),
     );
@@ -181,7 +169,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       balances,
       rateResolver,
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
       new JournalLookupService(dataSource.getRepository(Journal)),
     );
 
@@ -199,12 +187,13 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       new ClosingBlockerRegistry(),
       revaluation,
       inflation,
+      new LedgerDiagnosticsService(dataSource),
     );
 
     closing = new PeriodClosingService(
       dataSource.getRepository(AccountingPeriod),
       dataSource.getRepository(AccountPeriodLock),
-      entries,
+      new ResultTransferService(entries, balances),
       balances,
       dataSource,
       audit,
@@ -214,7 +203,6 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       dataSource,
       audit,
       new ResultTransferService(entries, balances),
-      entries,
     );
   });
 
@@ -236,6 +224,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       }),
     );
     organizationId = org.id;
+    ({ customerId } = await createTestParties(dataSource, organizationId));
 
     const ledger = await dataSource.getRepository(Ledger).save(
       dataSource.getRepository(Ledger).create({
@@ -332,7 +321,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
   const post = (
     date: string,
     description: string,
-    lines: { accountId: string; debit?: number; credit?: number }[],
+    lines: { accountId: string; customerId?: string; debit?: number; credit?: number }[],
   ): Promise<JournalEntry> =>
     entries.create(
       {
@@ -340,7 +329,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
         description,
         journalId: generalJournalId,
         lines: lines.map((line) => ({
-          accountId: line.accountId,
+          ...line,
           debit: line.debit ?? 0,
           credit: line.credit ?? 0,
         })),
@@ -372,6 +361,10 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     );
 
   // ─────────────────────────────────────────────────────────────────────────
+
+  /** Posted the way collections posts it: a document, whose rate its module resolved. */
+  const postAsCollections = (dto: CreateJournalEntryDto) =>
+    dataSource.transaction((manager) => entries.createWithManager(manager, dto, organizationId, testPosting(ACTOR, 'customer-payment')));
 
   it('closes a period whose tenant has fixed assets, instead of throwing on the date', async () => {
     await addAsset();
@@ -408,7 +401,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       new AssetPostingService(entries),
       new SchedulerLockService(dataSource),
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
       new JournalLookupService(dataSource.getRepository(Journal)),
       new TaxBookService(dataSource, new I18nService()),
     );
@@ -721,7 +714,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
   it('revalues an open foreign-currency position at the closing rate, once (FINB-01)', async () => {
     // A foreign-currency balance on a monetary account, booked at 58 and restated at 60 on 31 January.
     await dataSource.getRepository(OrganizationSettings).update({ organizationId }, { defaultCashId: account['cash'] });
-    await entries.create(
+    await postAsCollections(
       {
         date: '2026-01-10',
         description: 'Cobro en divisa',
@@ -731,10 +724,6 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
           { accountId: account['revenue'], debit: 0, credit: 5_800 },
         ],
       } as CreateJournalEntryDto,
-      organizationId,
-      // Posted the way collections posts it: a system posting whose rate the module resolved. A
-      // person typing this line by hand is held to the day's published quote (FIN-JE-01).
-      { ...ctx, systemReason: 'Cobro en divisa' },
     );
     await publishClosingRate();
 
@@ -750,7 +739,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
 
   it('stops instead of skipping when a currency to revalue has no closing rate (FINB-01)', async () => {
     await dataSource.getRepository(OrganizationSettings).update({ organizationId }, { defaultCashId: account['cash'] });
-    await entries.create(
+    await postAsCollections(
       {
         date: '2026-02-10',
         description: 'Cobro en divisa',
@@ -760,10 +749,6 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
           { accountId: account['revenue'], debit: 0, credit: 650 },
         ],
       } as CreateJournalEntryDto,
-      organizationId,
-      // Posted the way collections posts it: a system posting whose rate the module resolved. A
-      // person typing this line by hand is held to the day's published quote (FIN-JE-01).
-      { ...ctx, systemReason: 'Cobro en divisa' },
     );
     await expect(revaluation.run('2026-02-28', organizationId)).rejects.toMatchObject({
       messageKey: 'accounting.revaluation.closing_rate_missing',
@@ -781,7 +766,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
   describe('what the period-end revaluation restates (FIN-AC-03)', () => {
     /** One day's foreign-currency movements: cash in, a prepayment, a customer's advance, all at 58. */
     const postDollars = async () => {
-      await entries.create(
+      await postAsCollections(
         {
           date: '2026-01-12',
           description: 'Movimientos en divisa',
@@ -789,12 +774,10 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
           lines: [
             { accountId: account['cash'], debit: 5_800, credit: 0, currencyCode: RATED, foreignCurrencyDebit: 100, foreignCurrencyCredit: 0, exchangeRate: 58 },
             { accountId: account['prepaid'], debit: 2_900, credit: 0, currencyCode: RATED, foreignCurrencyDebit: 50, foreignCurrencyCredit: 0, exchangeRate: 58 },
-            { accountId: account['advances'], debit: 0, credit: 4_640, currencyCode: RATED, foreignCurrencyDebit: 0, foreignCurrencyCredit: 80, exchangeRate: 58 },
+            { accountId: account['advances'], customerId, debit: 0, credit: 4_640, currencyCode: RATED, foreignCurrencyDebit: 0, foreignCurrencyCredit: 80, exchangeRate: 58 },
             { accountId: account['revenue'], debit: 0, credit: 4_060 },
           ],
         } as CreateJournalEntryDto,
-        organizationId,
-        { ...ctx, systemReason: 'Movimientos en divisa' },
       );
       await publishClosingRate();
     };
@@ -859,7 +842,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     });
 
     it('names the currency the close cannot restate, and where to enter its rate', async () => {
-      await entries.create(
+      await postAsCollections(
         {
           date: '2026-01-14',
           description: 'Cobro en divisa',
@@ -869,8 +852,6 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
             { accountId: account['revenue'], debit: 0, credit: 650 },
           ],
         } as CreateJournalEntryDto,
-        organizationId,
-        { ...ctx, systemReason: 'Cobro en divisa' },
       );
 
       const items = await checklist.getChecklist(januaryId, organizationId);

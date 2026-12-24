@@ -1,6 +1,6 @@
 import { DataSource, EntityManager } from 'typeorm';
 import type { CompanyUnavailableReason } from '@virtex/shared/types';
-import { currentTenantStore, runInTenantContext } from './tenant-context';
+import { liveTenantStore, runInTenantContext, type TenantStore } from './tenant-context';
 import { availabilityOf, readPlacements } from './placement';
 
 /**
@@ -34,12 +34,11 @@ export async function runAsTenantJob<T>(
   await runner.connect();
   await runner.query(`SELECT set_config('app.current_organization', $1, false)`, [organizationId]);
 
+  const store: TenantStore = { organizationId, manager: dataSource.createEntityManager(runner), job: true };
   try {
-    return await runInTenantContext(
-      { organizationId, manager: dataSource.createEntityManager(runner), job: true },
-      work,
-    );
+    return await runInTenantContext(store, work);
   } finally {
+    store.ended = true;
     // RESET, never an empty string: the connection returns to a shared pool, and a value left
     // behind would be inherited by whoever picks it up next.
     await runner.query(`RESET app.current_organization`).catch(() => undefined);
@@ -49,11 +48,12 @@ export async function runAsTenantJob<T>(
 
 /**
  * Database work as one tenant, on the connection the current unit of work already holds — or, when
- * it holds none (a route under `ShortLivedConnections` while it waits on a model), on one opened
- * for just this work and given back straight after.
+ * it holds none (a route under `ShortLivedConnections` while it waits on a model) or has ended
+ * (what describes a response is read after its handler answered), on one opened for just this work
+ * and given back straight after.
  */
 export function withTenant<T>(dataSource: DataSource, organizationId: string, work: () => Promise<T>): Promise<T> {
-  return currentTenantStore() ? work() : runAsTenantJob(dataSource, organizationId, work);
+  return liveTenantStore() ? work() : runAsTenantJob(dataSource, organizationId, work);
 }
 
 /**

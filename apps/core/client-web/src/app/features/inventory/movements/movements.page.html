@@ -56,6 +56,9 @@
           <th appSortHeader="warehouse">{{ 'inventory.common.warehouse' | translate }}</th>
           <th appSortHeader="type">{{ 'inventory.movements.type_label' | translate }}</th>
           <th appSortHeader="reference">{{ 'inventory.movements.reference' | translate }}</th>
+          @if (hasLots()) {
+            <th>{{ 'inventory.lots.lot_or_serial' | translate }}</th>
+          }
           <th appSortHeader="quantity" class="numeric">{{ 'inventory.movements.in' | translate }}</th>
           <th class="numeric">{{ 'inventory.movements.out' | translate }}</th>
           <th appSortHeader="cost" class="numeric">{{ 'inventory.common.unit_cost' | translate }}</th>
@@ -68,7 +71,7 @@
       <tbody>
         @if (showsBalance() && openingBalance() !== null && page() === 1 && chronological()) {
           <tr class="kardex-opening">
-            <td [attr.colspan]="8">{{ 'inventory.movements.opening_balance' | translate }}</td>
+            <td [attr.colspan]="hasLots() ? 9 : 8">{{ 'inventory.movements.opening_balance' | translate }}</td>
             <td class="numeric">{{ openingBalance() | vxNumber: '1.0-6' }}</td>
           </tr>
         }
@@ -89,6 +92,16 @@
                 {{ row.reference }}
               }
             </td>
+            @if (hasLots()) {
+              <td>
+                @if (row.lotId) {
+                  <a class="table-link" [routerLink]="['/inventory/lots', row.lotId]">{{ row.lotCode }}</a>
+                  @if (row.lotExpiryDate) {
+                    <span class="muted"> · {{ row.lotExpiryDate | vxDate: 'date' }}</span>
+                  }
+                }
+              </td>
+            }
             <td class="numeric">{{ row.quantity > 0 ? (row.quantity | vxNumber: '1.0-6') : '' }}</td>
             <td class="numeric">{{ row.quantity < 0 ? (-row.quantity | vxNumber: '1.0-6') : '' }}</td>
             <td class="numeric">{{ row.unitCost | vxNumber: '1.2-6' }}</td>

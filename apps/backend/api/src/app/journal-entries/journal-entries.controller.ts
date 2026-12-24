@@ -33,9 +33,10 @@ import {
   UpdateJournalEntryDto,
   ReverseJournalEntryDto,
 } from './dto/journal-entry-actions.dto';
+import { JournalEntryAttachmentsService } from './journal-entry-attachments.service';
 import { JournalEntryImportService } from './journal-entry-import.service';
+import { JournalEntryQueriesService } from './journal-entry-queries.service';
 import { ConfirmImportDto, PreviewImportRequestDto } from './dto/journal-entry-import.dto';
-import { TemporalValidityGuard } from '../financial-reporting/guards/temporal-validity.guard';
 import { AuthenticatedUser } from '../security/principal';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { entryKeyOfRequest } from './entry-request-key';
@@ -46,6 +47,8 @@ import { InModule } from '../shared/product-scope/product-scope';
 export class JournalEntriesController {
   constructor(
     private readonly journalEntriesService: JournalEntriesService,
+    private readonly queries: JournalEntryQueriesService,
+    private readonly attachments: JournalEntryAttachmentsService,
     private readonly importService: JournalEntryImportService,
   ) {}
 
@@ -54,7 +57,7 @@ export class JournalEntriesController {
   // completion finds the entry it already posted instead of being refused for good.
   @Post()
   @Idempotent({ resumable: true })
-  @UseGuards(PeriodLockGuard, TemporalValidityGuard)
+  @UseGuards(PeriodLockGuard)
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
   async create(
     @Body() createJournalEntryDto: CreateJournalEntryDto,
@@ -71,13 +74,13 @@ export class JournalEntriesController {
   @Get()
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_VIEW)
   findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: JournalEntryListQueryDto) {
-    return this.journalEntriesService.findAll(user.organizationId, query);
+    return this.queries.findAll(user.organizationId, query);
   }
 
   @Get(':id')
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_VIEW)
   findOne(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.journalEntriesService.findOne(id, user.organizationId);
+    return this.queries.findOne(id, user.organizationId);
   }
 
   @Patch(':id')
@@ -95,7 +98,7 @@ export class JournalEntriesController {
   @Post(':id/reverse')
   @Idempotent()
   @UseGuards(PeriodLockGuard)
-  @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
+  @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_REVERSE)
   async reverse(
     @Param('id', UuidParamPipe) id: string,
     @Body() reverseDto: ReverseJournalEntryDto,
@@ -105,10 +108,20 @@ export class JournalEntriesController {
     return this.asRead(entry.id, user);
   }
   
+  /** Take back an entry still waiting for approval. Only whoever proposed it. */
+  @Post(':id/withdraw')
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
+  async withdraw(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.journalEntriesService.withdraw(id, user.organizationId, user.id);
+    return this.asRead(id, user);
+  }
+
+  /** Reverse an accrual by hand on its due date, without waiting for the nightly run. */
   @Post(':id/create-reversal')
   @Idempotent()
   @HttpCode(HttpStatus.CREATED)
-  @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_CREATE)
+  @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_REVERSE)
   async createReversal(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     const entry = await this.journalEntriesService.createReversalEntry(id, user.organizationId, { actorUserId: user.id });
     return this.asRead(entry.id, user);
@@ -123,7 +136,7 @@ export class JournalEntriesController {
    * same on the first request, on a replay and on a read.
    */
   private asRead(id: string, user: AuthenticatedUser) {
-    return this.journalEntriesService.findOne(id, user.organizationId);
+    return this.queries.findOne(id, user.organizationId);
   }
 
   /**
@@ -169,7 +182,7 @@ export class JournalEntriesController {
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFiles() files: InspectedFile<'journalAttachment'>[],
   ) {
-    return Promise.all(files.map((file) => this.journalEntriesService.addAttachment(id, file, user.organizationId, user.id)));
+    return Promise.all(files.map((file) => this.attachments.add(id, file, user.organizationId, user.id)));
   }
 
   @Get(':id/attachments')
@@ -178,11 +191,7 @@ export class JournalEntriesController {
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const entry = await this.journalEntriesService.findOne(
-      id,
-      user.organizationId,
-    );
-    return entry.attachments;
+    return this.attachments.listOf(id, user.organizationId);
   }
 
   @Get('attachments/:attachmentId/download')
@@ -193,7 +202,7 @@ export class JournalEntriesController {
     @Res({ passthrough: true }) reply: HttpResponse,
   ): Promise<StreamableFile> {
     const { metadata, streamable } =
-      await this.journalEntriesService.getAttachment(
+      await this.attachments.open(
         attachmentId,
         user.organizationId,
       );
@@ -212,7 +221,7 @@ export class JournalEntriesController {
     @Param('attachmentId', UuidParamPipe) attachmentId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    await this.journalEntriesService.deleteAttachment(
+    await this.attachments.remove(
       attachmentId,
       user.organizationId,
     );

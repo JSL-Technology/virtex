@@ -1,5 +1,4 @@
 import { DataSource, EntityManager } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
@@ -17,9 +16,6 @@ import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.serv
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
@@ -28,6 +24,9 @@ import { AccountCategory, AccountNature, AccountType } from '../chart-of-account
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { byLine, inLineOrder } from './testing/line-order';
+import { JournalEntriesService } from '../journal-entries/journal-entries.service';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * What an asset — and a cost added to one — was bought in (audit 2026-11-07, FINB-16), on a real
@@ -46,6 +45,7 @@ describeWithDb('fixed-asset transaction currency', () => {
 
   let dataSource: DataSource;
   let posting: AssetPostingService;
+  let ledger: JournalEntriesService;
   let assets: FixedAssetsService;
   let categories: FixedAssetCategoriesService;
   let events: FixedAssetEventsService;
@@ -82,20 +82,8 @@ describeWithDb('fixed-asset transaction currency', () => {
     dataSource = await openTestDataSource();
     organizationId = await createTestOrganization(dataSource, 'asset-currency');
     await dataSource.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
-      testExchangeRateResolver(dataSource),
-    );
-    posting = new AssetPostingService(entries);
+    ledger = ledgerServiceFor(dataSource);
+    posting = new AssetPostingService(ledger);
     const lookup = new JournalLookupService(dataSource.getRepository(Journal));
     const i18n = new I18nService();
     const narrative = new LedgerNarrativeService(i18n);
@@ -200,11 +188,11 @@ describeWithDb('fixed-asset transaction currency', () => {
         foreign: Number(line.fd ?? 0) + Number(line.fc ?? 0),
         rate: line.exchange_rate === null ? null : Number(line.exchange_rate),
       }))
-      .sort((a, b) => b.debit - a.debit || b.credit - a.credit);
+      .sort(byLine);
   /** A manual entry, in a currency of its own when named. */
   const post = (date: string, lines: Array<[key: string, debit: number, credit: number]>, currency?: { code: string; rate: number }): Promise<JournalEntry> =>
     dataSource.transaction((manager) =>
-      posting.createWithManager(
+      ledger.record(
         manager,
         {
           date,
@@ -223,10 +211,10 @@ describeWithDb('fixed-asset transaction currency', () => {
   it('bought in a foreign currency and paid from a bank in it: the cost at the day\'s rate, the foreign amount kept on its lines, depreciated in the books\' currency', async () => {
     server = (await register({ name: 'QA-Servidor', transactionCurrency: 'QQD', transactionAmount: 1_000 })) as FixedAsset;
     expect(server).toMatchObject({ cost: 60_000, transactionCurrency: 'QQD', transactionAmount: 1_000, transactionRate: 60 });
-    expect(await linesOf(server.capitalizationEntryId as string)).toEqual([
+    expect(await linesOf(server.capitalizationEntryId as string)).toEqual(inLineOrder([
       { account: 'equipment', debit: 60_000, credit: 0, currency: 'QQD', foreign: 1_000, rate: 60 },
       { account: 'bankQQD', debit: 0, credit: 60_000, currency: 'QQD', foreign: 1_000, rate: 60 },
-    ]);
+    ]));
     // Never restated: depreciated on the cost it was recorded at, in the books' currency.
     await run('2026-01-31');
     const [charge] = await dataSource.query<Array<{ amount: string; journal_entry_id: string }>>(
@@ -255,10 +243,10 @@ describeWithDb('fixed-asset transaction currency', () => {
     });
     // From the books' bank, a dollar purchase is posted in pesos there and in dollars on the asset.
     const projector = await register({ name: 'QA-Proyector', transactionCurrency: 'QQD', transactionAmount: 500, capitalization: { method: FixedAssetCapitalization.POSTED, offsetAccountId: account['bank'] } });
-    expect(await linesOf(projector.capitalizationEntryId as string)).toEqual([
+    expect(await linesOf(projector.capitalizationEntryId as string)).toEqual(inLineOrder([
       { account: 'equipment', debit: 30_000, credit: 0, currency: 'QQD', foreign: 500, rate: 60 },
       { account: 'bank', debit: 0, credit: 30_000, currency: null, foreign: 0, rate: null },
-    ]);
+    ]));
   });
 
   it('bought through an entry in a foreign currency: its currency and its rate, never another', async () => {
@@ -314,10 +302,10 @@ describeWithDb('fixed-asset transaction currency', () => {
       ACTOR,
     );
     expect(added).toMatchObject({ amount: 12_200, transactionCurrency: 'QQD', transactionAmount: 200, transactionRate: 61 });
-    expect(await linesOf(added.journalEntryId as string)).toEqual([
+    expect(await linesOf(added.journalEntryId as string)).toEqual(inLineOrder([
       { account: 'equipment', debit: 12_200, credit: 0, currency: 'QQD', foreign: 200, rate: 61 },
       { account: 'bankQQD', debit: 0, credit: 12_200, currency: 'QQD', foreign: 200, rate: 61 },
-    ]);
+    ]));
     expect(await reload(server.id)).toMatchObject({ cost: 72_200, transactionAmount: 1_000, transactionRate: 60 });
   });
 
@@ -328,10 +316,10 @@ describeWithDb('fixed-asset transaction currency', () => {
     const edited = await assets.update(tablet.id, { transactionAmount: 400 }, organizationId, ACTOR);
     expect(edited).toMatchObject({ cost: 23_400, transactionAmount: 400, transactionRate: 58.5 });
     expect(edited.capitalizationEntryId).not.toBe(first);
-    expect(await linesOf(edited.capitalizationEntryId as string)).toEqual([
+    expect(await linesOf(edited.capitalizationEntryId as string)).toEqual(inLineOrder([
       { account: 'equipment', debit: 23_400, credit: 0, currency: 'QQD', foreign: 400, rate: 58.5 },
       { account: 'bankQQD', debit: 0, credit: 23_400, currency: 'QQD', foreign: 400, rate: 58.5 },
-    ]);
+    ]));
     const [{ is_reversed }] = await dataSource.query<Array<{ is_reversed: boolean }>>(`SELECT "is_reversed" FROM "journal_entries" WHERE "id" = $1`, [first]);
     expect(is_reversed).toBe(true);
     await run('2026-02-28');

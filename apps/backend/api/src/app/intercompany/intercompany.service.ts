@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -189,6 +190,7 @@ export class IntercompanyService {
         fundsOut: { key: 'ledger.intercompany.funds_out' },
       });
 
+      const transactionId = randomUUID();
       const sourceEntry = await this.posting.createWithManager(
         manager,
         {
@@ -214,11 +216,12 @@ export class IntercompanyService {
           ],
         } satisfies CreateJournalEntryDto,
         fromOrganizationId,
-        { actorUserId, systemReason: 'intercompany-source' },
+        { actorUserId, systemReason: 'intercompany-source', source: { type: 'INTERCOMPANY_TRANSACTION', id: transactionId } },
       );
 
       return manager.save(
         manager.create(IntercompanyTransaction, {
+          id: transactionId,
           fromOrganizationId,
           toOrganizationId,
           amount: roundAmount(amount),
@@ -348,7 +351,11 @@ export class IntercompanyService {
           ],
         } satisfies CreateJournalEntryDto,
         transaction.toOrganizationId,
-        { actorUserId: null, systemReason: 'intercompany-destination' },
+        {
+          actorUserId: null,
+          systemReason: 'intercompany-destination',
+          source: { type: 'INTERCOMPANY_TRANSACTION', id: transaction.id },
+        },
       );
 
       transaction.destinationJournalEntryId = entry.id;

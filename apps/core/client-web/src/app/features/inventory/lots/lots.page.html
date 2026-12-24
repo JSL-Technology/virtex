@@ -1,0 +1,120 @@
+<vx-list-shell
+  titleKey="inventory.lots.title"
+  subtitleKey="inventory.lots.subtitle"
+  [count]="total()"
+  [loading]="loading()"
+  [error]="error()"
+  [empty]="empty()"
+  (reload)="load()"
+>
+  @if (narrowed()) {
+    <a listActions routerLink="/inventory/lots" class="secondary-button">
+      <span>{{ 'inventory.lots.show_all' | translate }}</span>
+    </a>
+  }
+
+  <div listFilters class="doc-filter">
+    <label for="lots-search">{{ 'inventory.lots.search' | translate }}</label>
+    <input
+      id="lots-search"
+      class="form-control"
+      type="search"
+      autocomplete="off"
+      [ngModel]="search()"
+      (ngModelChange)="search.set($event)"
+      (keydown.enter)="applyFilters()"
+      (search)="applyFilters()"
+    />
+  </div>
+  <div listFilters class="doc-filter">
+    <label for="lots-expiry">{{ 'inventory.lots.expiry' | translate }}</label>
+    <select id="lots-expiry" [ngModel]="window()" (ngModelChange)="window.set($event); applyFilters()">
+      @for (value of windows; track value) {
+        <option [value]="value">{{ windowKey(value) | translate: { days: value } }}</option>
+      }
+    </select>
+  </div>
+  <div listFilters class="doc-filter">
+    <label for="lots-status">{{ 'inventory.common.status_label' | translate }}</label>
+    <select id="lots-status" [ngModel]="status()" (ngModelChange)="status.set($event); applyFilters()">
+      <option value="">{{ 'inventory.lots.status.all' | translate }}</option>
+      @for (value of statuses; track value) {
+        <option [value]="value">{{ statusKey(value) | translate }}</option>
+      }
+    </select>
+  </div>
+  <div listFilters class="doc-filter">
+    <label for="lots-warehouse">{{ 'inventory.common.warehouse' | translate }}</label>
+    <select id="lots-warehouse" [ngModel]="warehouseFilter()" (ngModelChange)="warehouseFilter.set($event); applyFilters()">
+      <option value="">{{ 'inventory.common.all_warehouses' | translate }}</option>
+      @for (warehouse of warehouses(); track warehouse.id) {
+        <option [value]="warehouse.id">{{ warehouse.name | vxName: warehouse.nameTranslations }}</option>
+      }
+    </select>
+  </div>
+  <div listFilters class="doc-filter doc-filter--check">
+    <label>
+      <input type="checkbox" [ngModel]="includeEmpty()" (ngModelChange)="includeEmpty.set($event); applyFilters()" />
+      {{ 'inventory.lots.include_empty' | translate }}
+    </label>
+  </div>
+
+  <div listEmpty class="empty-copy">
+    <p class="ls__state-title">{{ 'inventory.lots.empty_title' | translate }}</p>
+    <p class="ls__state-help">{{ 'inventory.lots.empty_help' | translate }}</p>
+  </div>
+
+  <div class="table-container card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ 'inventory.lots.code' | translate }}</th>
+          <th>{{ 'inventory.common.product' | translate }}</th>
+          <th>{{ 'inventory.lots.expiry' | translate }}</th>
+          <th class="numeric">{{ 'inventory.lots.days_to_expiry' | translate }}</th>
+          <th>{{ 'inventory.common.status_label' | translate }}</th>
+          <th class="numeric">{{ 'inventory.lots.on_hand' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <td>
+              <a class="table-link" [routerLink]="['/inventory/lots', row.id]">{{ row.code }}</a>
+              <span class="muted"> · {{ trackingKey(row) | translate }}</span>
+            </td>
+            <td>
+              <a class="table-link" routerLink="/inventory/movements" [queryParams]="{ productId: row.productId }">{{ row.productName }}</a>
+              @if (row.sku) {
+                <span class="muted"> · {{ row.sku }}</span>
+              }
+            </td>
+            <td>{{ row.expiryDate ? (row.expiryDate | vxDate: 'date') : '—' }}</td>
+            <td class="numeric">
+              @if (row.expired) {
+                <vx-badge size="sm" tone="danger">{{ 'inventory.lots.expired' | translate }}</vx-badge>
+              } @else if (row.daysToExpiry !== null) {
+                {{ row.daysToExpiry | vxNumber: '1.0-0' }}
+              } @else {
+                —
+              }
+            </td>
+            <td><vx-badge size="sm" [tone]="tone[row.status]">{{ statusKey(row.status) | translate }}</vx-badge></td>
+            <td class="numeric">{{ row.quantityOnHand | vxNumber: '1.0-6' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <vx-pager
+    listFooter
+    [page]="page()"
+    [pageSize]="limit()"
+    [total]="total()"
+    [pageSizes]="[50, 100, 250]"
+    [disabled]="loading()"
+    (pageChange)="goToPage($event)"
+    (pageSizeChange)="changePageSize($event)"
+  />
+</vx-list-shell>

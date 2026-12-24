@@ -7,11 +7,10 @@ import { JournalEntry, JournalEntryType } from './entities/journal-entry.entity'
 import { CreatePeriodEndAdjustmentDto } from './dto/period-end-adjustment.dto';
 import { CreateAuditAdjustmentDto } from './dto/audit-adjustment.dto';
 import { FiscalYear, FiscalYearStatus } from '../accounting/entities/fiscal-year.entity';
-import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
-import { BadRequestError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
+import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { CreateJournalEntryLineDto } from './dto/create-journal-entry.dto';
 import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { organizationLedgerAccounts } from '../organizations/contracts/ledger-accounts.contract';
 import { Journal } from './entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { closingSideFor } from '../chart-of-accounts/account-balances.service';
@@ -21,7 +20,8 @@ import { LedgerNarrativeService } from './ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
-import { composeKey } from '@virtex/shared/types';
+import { assertLinesPostable } from './posting/account-rules';
+import { composeKey, type DocumentRef } from '@virtex/shared/types';
 
 @Injectable()
 export class AdjustmentsService {
@@ -76,9 +76,6 @@ export class AdjustmentsService {
       throw new BadRequestError('journal_entries.source_destination_accounts_cannot_same');
     }
 
-
-
-
     const manager = this.dataSource.manager;
     const [fromLabel, toLabel] = await Promise.all([
       this.accountLabel(manager, organizationId, dto.fromAccountId),
@@ -90,19 +87,24 @@ export class AdjustmentsService {
       in: { key: 'ledger.adjustment.transfer_in', params: { account: fromLabel } },
     });
 
+    // The amount changes account, not customer or supplier: both lines are with the same one.
+    const party = { customerId: dto.customerId, supplierId: dto.supplierId };
     const entryDto = {
       date: dto.date,
       ...described(words.header),
       journalId: dto.journalId,
+      ledgerId: dto.ledgerId,
       lines: [
         {
           accountId: dto.fromAccountId,
+          ...party,
           credit: dto.amount,
           debit: 0,
           ...described(words.out),
         },
         {
           accountId: dto.toAccountId,
+          ...party,
           debit: dto.amount,
           credit: 0,
           ...described(words.in),
@@ -115,39 +117,32 @@ export class AdjustmentsService {
     });
   }
 
-  async createPeriodEndAdjustment(dto: CreatePeriodEndAdjustmentDto, organizationId: string): Promise<{ adjustment: JournalEntry }> {
-    return this.dataSource.transaction(async manager => {
-        if (!manager.queryRunner) {
-            throw new InternalServerError('journal_entries.transaction_query_runner_could_not_obtained');
-        }
-        
-
-        const createWithManager = (d: CreateJournalEntryDto) => this.journalEntriesService.createWithQueryRunner(
-          manager.queryRunner!,
-          d,
-          organizationId,
-        );
-
-        const adjustment = await createWithManager({
-            date: dto.date,
-            ...described(await this.narrative.describe(
-              manager,
-              organizationId,
-              'ledger.adjustment.period_end',
-              // The type by its catalogue key: «(devengo)» in Spanish books, «(accrual)» on an
-              // English screen — never the enum value, which printed «(ACCRUAL)» in both.
-              { type: composeKey('ledger.adjustment_type', dto.adjustmentType), description: dto.description },
-            )),
-            journalId: dto.journalId,
-            lines: dto.lines,
-        });
-
-        if (dto.reversesNextPeriod) {
-            adjustment.reversesNextPeriod = true;
-            await manager.save(adjustment);
-        }
-        
-        return { adjustment };
+  /**
+   * An accrual, a deferral or a provision at the end of a period: an entry a person writes, with the
+   * same quota, budget and approval as any other. It used to be posted straight to the ledger with no
+   * author, in the default ledger whichever one was asked for (C-02).
+   */
+  async createPeriodEndAdjustment(
+    dto: CreatePeriodEndAdjustmentDto,
+    organizationId: string,
+    actorUserId: string,
+  ): Promise<{ adjustment: JournalEntry }> {
+    return this.dataSource.transaction(async (manager) => {
+      const words = await this.narrative.describe(
+        manager,
+        organizationId,
+        'ledger.adjustment.period_end',
+        // The type by its catalogue key: «(devengo)» in Spanish books, «(accrual)» on an English
+        // screen — never the enum value, which printed «(ACCRUAL)» in both.
+        { type: composeKey('ledger.adjustment_type', dto.adjustmentType), description: dto.description },
+      );
+      const adjustment = await this.journalEntriesService.record(
+        manager,
+        { date: dto.date, ...described(words), journalId: dto.journalId, ledgerId: dto.ledgerId, lines: dto.lines },
+        organizationId,
+        { actorUserId, reversesNextPeriod: dto.reversesNextPeriod === true },
+      );
+      return { adjustment };
     });
   }
 
@@ -172,8 +167,8 @@ export class AdjustmentsService {
    * ## What it does now
    *
    * Dates are `YYYY-MM-DD` throughout, via the helper the rest of the product uses. The posting
-   * carries `AUDIT_ADJUSTMENT`, which is the one entry type `resolvePostingPeriod` admits into a
-   * closed period — never into a locked (archived) year, which is refused above.
+   * says in its context that it may land in a closed period (`allowClosedPeriod`) — never in a locked
+   * (archived) year, which is refused above.
    *
    * And an adjustment that touches profit and loss is followed by its own transfer to retained
    * earnings. Without it, a closed year would end with a result its closing entry does not account
@@ -186,6 +181,8 @@ export class AdjustmentsService {
     organizationId: string,
     /** Null when the proposer's account has since been deleted; the entry is then unattributed. */
     actorUserId: string | null,
+    /** The proposal it comes from, which its entry links back to. */
+    source: DocumentRef,
     /**
      * Run on the caller's transaction instead of opening one.
      *
@@ -221,19 +218,26 @@ export class AdjustmentsService {
       // given, which is why it exists.
       const adjustmentDate = toIsoDate(fiscalYear.endDate);
 
+      await assertLinesPostable(manager, organizationId, entryData.lines, adjustmentDate);
       const entry = await this.journalEntriesService.createWithManager(
         manager,
         {
           ...entryData,
           date: adjustmentDate,
+        },
+        organizationId,
+        {
+          actorUserId,
+          systemReason: 'audit-adjustment',
+          source,
           entryType: JournalEntryType.AUDIT_ADJUSTMENT,
           affectsOpeningBalance: true,
-        } as CreateJournalEntryDto,
-        organizationId,
-        { actorUserId, systemReason: 'audit-adjustment' },
+          // The year is closed, which is the point of the adjustment; its approval is what allows it.
+          allowClosedPeriod: true,
+        },
       );
 
-      await this.transferAdjustedResult(manager, organizationId, entry, adjustmentDate, actorUserId);
+      await this.transferAdjustedResult(manager, organizationId, entry, fiscalYear.id, adjustmentDate, actorUserId);
 
       this.logger.log(
         `Ajuste de auditoría ${entry.entryNumber} contabilizado en el ejercicio cerrado ` +
@@ -261,6 +265,7 @@ export class AdjustmentsService {
     manager: EntityManager,
     organizationId: string,
     entry: JournalEntry,
+    fiscalYearId: string,
     date: string,
     actorUserId: string | null,
   ): Promise<void> {
@@ -283,8 +288,8 @@ export class AdjustmentsService {
     }
     if (resultCents === 0) return;
 
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    if (!settings?.defaultRetainedEarningsAccountId) {
+    const settings = await organizationLedgerAccounts(manager, organizationId);
+    if (!settings?.retainedEarningsId) {
       throw new BadRequestError(
         'accounting.retained_earnings_account_not_configured_organization',
       );
@@ -331,7 +336,7 @@ export class AdjustmentsService {
 
     const retained = closingSideFor(-roundAmount(resultCents / 100));
     lines.push({
-      accountId: settings.defaultRetainedEarningsAccountId,
+      accountId: settings.retainedEarningsId,
       debit: retained.debit,
       credit: retained.credit,
       ...described(words.resultTransfer),
@@ -345,16 +350,17 @@ export class AdjustmentsService {
         ...described(words.closeEntry),
         journalId: closingJournal.id,
         lines,
-        entryType: JournalEntryType.CLOSING_ENTRY,
-      } as CreateJournalEntryDto,
+      },
       organizationId,
       {
         actorUserId,
         systemReason: 'audit-adjustment-result-transfer',
-        // Typed `CLOSING_ENTRY` so every report that excludes closing entries excludes it too,
-        // which means it earns no period exemption of its own — this grants it, on the strength of
-        // the adjustment it completes.
+        // Part of the close of that year: reopening it undoes this transfer with the others, and
+        // closing it again takes the adjusted result once and not twice (C-42).
+        source: { type: 'FISCAL_YEAR', id: fiscalYearId },
+        entryType: JournalEntryType.CLOSING_ENTRY,
         allowClosedPeriod: true,
+        copiesLedger: true,
         // One transfer per adjustment, whatever happens to the transaction that posts it.
         idempotencyKey: `audit-adjustment-close:${entry.id}`,
       },

@@ -41,7 +41,6 @@ import { JournalEntriesService } from '../../apps/backend/api/src/app/journal-en
 import { CreateJournalEntryDto } from '../../apps/backend/api/src/app/journal-entries/dto/create-journal-entry.dto';
 import { PeriodClosingService } from '../../apps/backend/api/src/app/accounting/period-closing.service';
 import { YearEndCloseService } from '../../apps/backend/api/src/app/accounting/year-end-close.service';
-import { TemporalValidityGuard } from '../../apps/backend/api/src/app/financial-reporting/guards/temporal-validity.guard';
 import { Dimension } from '../../apps/backend/api/src/app/dimensions/entities/dimension.entity';
 import { DimensionValue } from '../../apps/backend/api/src/app/dimensions/entities/dimension-value.entity';
 import { DimensionRule } from '../../apps/backend/api/src/app/dimensions/entities/dimension-rule.entity';
@@ -157,15 +156,7 @@ async function main(): Promise<void> {
   const [created] = await ds.query(`SELECT to_char(effective_from, 'YYYY-MM-DD') AS d FROM accounts WHERE id = $1`, [source.id]);
   check('una cuenta creada hoy también vale desde el inicio del ejercicio', created.d === fiscalYear.start, created.d);
 
-  const guard = new TemporalValidityGuard(ds);
-  const asRequest = (body: unknown) =>
-    ({ switchToHttp: () => ({ getRequest: () => ({ body, user: { organizationId: orgId } }) }) }) as never;
   const early = `${year}-01-02`;
-  check(
-    'la guarda admite un asiento del 2 de enero',
-    (await refusal(() => guard.canActivate(asRequest({ date: early, lines: [{ accountId: cash.id }, { accountId: revenue.id }] })))) === null,
-  );
-
   const post = (date: string, description: string, lines: Array<Record<string, unknown>>) =>
     entries.create({ date, description, journalId: general.id, lines } as unknown as CreateJournalEntryDto, orgId, ctx);
   const sale = await post(early, 'QA venta de apertura', [
@@ -430,11 +421,14 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   );
   const cash = await one(`SELECT id FROM accounts WHERE organization_id = $1 AND system_role = 'CASH'`, [orgId]);
   const move = (date: string, debit: Record<string, unknown>, credit: Record<string, unknown>) =>
-    entries.create(
-      { date, description: 'QA movimiento en dólares', journalId, lines: [debit, credit] } as unknown as CreateJournalEntryDto,
-      orgId,
-      // Posted as treasury posts a foreign receipt: a system posting whose rate the module resolved.
-      { actorUserId: actor, systemReason: 'QA cobro en divisa' },
+    ds.transaction((manager) =>
+      entries.createWithManager(
+        manager,
+        { date, description: 'QA movimiento en dólares', journalId, lines: [debit, credit] } as unknown as CreateJournalEntryDto,
+        orgId,
+        // Posted as treasury posts a foreign receipt: the accounting of a document, whose rate the module resolved.
+        { actorUserId: actor, systemReason: 'QA cobro en divisa', source: { type: 'BANK_ACCOUNT', id: ledgerAccount.id } },
+      ),
     );
   const deposit = `${january.start.slice(0, 8)}10`;
   check(

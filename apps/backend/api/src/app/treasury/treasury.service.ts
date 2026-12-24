@@ -14,7 +14,7 @@ import { Ledger } from '../accounting/entities/ledger.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { AccountRole } from '../chart-of-accounts/enums/account-enums';
-import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
+import { AccountingPostingPort, JournalEntryType } from '../journal-entries/accounting-posting.port';
 import {
   CreateJournalEntryDto,
   CreateJournalEntryLineDto,
@@ -387,6 +387,8 @@ export class TreasuryService {
       {
         actorUserId,
         systemReason: 'bank-account-opening-balance',
+        source: { type: 'BANK_ACCOUNT', id: account.id },
+        entryType: JournalEntryType.OPENING_BALANCE,
         // The opening balance IS the bank's balance on that date — it is typed from the bank's own
         // figure — so its bank-side line is reconciled as it is posted: the account's initial
         // reconciliation. Left open, it sat in every reconciliation as an item "in the books but not
@@ -721,7 +723,7 @@ export class TreasuryService {
           lines,
         } as CreateJournalEntryDto,
         organizationId,
-        { actorUserId, systemReason: 'bank-transfer' },
+        { actorUserId, systemReason: 'bank-transfer', source: { type: 'BANK_TRANSFER', id: transfer.id } },
       );
 
       transfer.journalEntryId = entry.id;

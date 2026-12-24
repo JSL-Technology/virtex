@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import type { JournalType } from '../entities/journal.entity';
 import { IsLocalizedName } from '../../common/validators/is-localized-name.validator';
 import type { LocalizedName } from '@virtex/shared/types';
@@ -31,6 +31,11 @@ export class CreateJournalDto {
   @IsIn(JOURNAL_TYPES)
   @IsNotEmpty()
   type: JournalType;
+
+  /** Whether a person may post in it by hand. Of the product's own journals, the product decides. */
+  @IsBoolean()
+  @IsOptional()
+  acceptsManualEntries?: boolean;
 }
 
 export class UpdateJournalDto extends PartialType(CreateJournalDto) {}

@@ -1,0 +1,188 @@
+[
+ {
+  "parte": 1,
+  "pasos": [
+   {
+    "n": 1,
+    "nombre": "Nuevo empleado",
+    "url": "/hcm/employees/new",
+    "api": [],
+    "avisos": [],
+    "nota": "documentos: Cédula, Pasaporte"
+   },
+   {
+    "n": 2,
+    "nombre": "Pasaporte y guardar",
+    "url": "/hcm/employees/:id/edit",
+    "api": [
+     "401 POST /hcm/employees",
+     "200 POST /auth/step-up",
+     "201 POST /hcm/employees"
+    ],
+    "avisos": [
+     "Éxito Empleado guardado."
+    ],
+    "nota": "Verificación de seguridad Acción protegida Contraseña Cancelar Confirmar | errores: Éxito\n\nEmpleado guardado."
+   }
+  ]
+ },
+ {
+  "parte": 2,
+  "pasos": [
+   {
+    "n": 1,
+    "nombre": "Nueva nómina",
+    "url": "/payroll/runs/:id",
+    "api": [
+     "201 POST /payroll/runs"
+    ],
+    "avisos": [],
+    "nota": ""
+   },
+   {
+    "n": 2,
+    "nombre": "Abrir la corrida",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [],
+    "nota": ""
+   },
+   {
+    "n": 3,
+    "nombre": "Calcular",
+    "url": "/payroll/runs/:id",
+    "api": [
+     "201 POST /payroll/runs/:id/calculate"
+    ],
+    "avisos": [],
+    "nota": ""
+   },
+   {
+    "n": 4,
+    "nombre": "Aprobar",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [
+     "Advertencia Quien aprueba la nómina no puede ser quien la calculó (segregación de funciones)."
+    ],
+    "nota": ""
+   },
+   {
+    "n": 5,
+    "nombre": "Pagar: elegir la cuenta",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [],
+    "nota": "FALLÓ: locator.click: Timeout 8000ms exceeded."
+   },
+   {
+    "n": 6,
+    "nombre": "Pagar: confirmar",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [],
+    "nota": "FALLÓ: locator.click: Timeout 8000ms exceeded."
+   },
+   {
+    "n": 7,
+    "nombre": "Estado final",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [],
+    "nota": "Nómina 11/2026 CALCULADA 01/11/2026 – 30/11/2026 · Ordinaria Calcular Aprobar Anular Mapa de relaciones DEVENGADO RD$45,000.00 DEDUCCIONES RD$3,807.83 NETO A PAGAR RD$41,192.17 APORTES PATRONALES RD$7,330.50 Volantes de pago Empleado Devengado AFP y SFS del empleado ISR Neto QA- Ana Prueba 45,000.00 2,659.50 1,148.33 41,192.17"
+   }
+  ]
+ },
+ {
+  "parte": 3,
+  "pasos": [
+   {
+    "n": 1,
+    "nombre": "Otra persona abre la corrida",
+    "url": "/payroll/runs/:id",
+    "api": [
+     "200 POST /auth/step-up"
+    ],
+    "avisos": [],
+    "nota": "Verificación de seguridad Acción protegida Contraseña Cancelar Confirmar"
+   },
+   {
+    "n": 2,
+    "nombre": "Aprobar",
+    "url": "/payroll/runs/:id",
+    "api": [
+     "401 POST /payroll/runs/:id/approve",
+     "200 POST /auth/step-up",
+     "201 POST /payroll/runs/:id/approve"
+    ],
+    "avisos": [],
+    "nota": "Aprobar la nómina Aprobar contabiliza el asiento y cierra la nómina a cambios. Un error posterior solo se corrige con una nómina de ajuste. ¿Continuar? Cancelar Aprobar ‖ Verificación de seguridad Acción protegida Contraseña Cancelar Confirmar"
+   },
+   {
+    "n": 3,
+    "nombre": "Pagar: elegir la cuenta",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [],
+    "nota": "FALLÓ: locator.click: Timeout 8000ms exceeded."
+   },
+   {
+    "n": 4,
+    "nombre": "Pagar: confirmar",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [],
+    "nota": "FALLÓ: locator.click: Timeout 8000ms exceeded."
+   },
+   {
+    "n": 5,
+    "nombre": "Estado final",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [],
+    "nota": "Nómina 11/2026 APROBADA 01/11/2026 – 30/11/2026 · Ordinaria Marcar como pagada DEVENGADO RD$45,000.00 DEDUCCIONES RD$3,807.83 NETO A PAGAR RD$41,192.17 APORTES PATRONALES RD$7,330.50 Volantes de pago Empleado Devengado AFP y SFS del empleado ISR Neto QA- Ana Prueba 45,000.00 2,659.50 1,148.33 41,192.17"
+   }
+  ]
+ },
+ {
+  "parte": 4,
+  "pasos": [
+   {
+    "n": 1,
+    "nombre": "Otra persona abre la corrida",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [],
+    "nota": ""
+   },
+   {
+    "n": 2,
+    "nombre": "Pagar: elegir la cuenta",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [],
+    "nota": "Pagar la nómina Cuenta de la que sale el pago Caja general — RD$49,416.00 QA- Banco operativo · ••••0001 — RD$1,486,745.00 Neto a pagar: RD$41,192.17 Registrar el pago Cancelar"
+   },
+   {
+    "n": 3,
+    "nombre": "Pagar: confirmar",
+    "url": "/payroll/runs/:id",
+    "api": [
+     "401 POST /payroll/runs/:id/pay",
+     "200 POST /auth/step-up",
+     "201 POST /payroll/runs/:id/pay"
+    ],
+    "avisos": [],
+    "nota": "Verificación de seguridad Acción protegida Contraseña Cancelar Confirmar"
+   },
+   {
+    "n": 4,
+    "nombre": "Estado final",
+    "url": "/payroll/runs/:id",
+    "api": [],
+    "avisos": [],
+    "nota": "Nómina 11/2026 PAGADA 01/11/2026 – 30/11/2026 · Ordinaria DEVENGADO RD$45,000.00 DEDUCCIONES RD$3,807.83 NETO A PAGAR RD$41,192.17 APORTES PATRONALES RD$7,330.50 Volantes de pago Empleado Devengado AFP y SFS del empleado ISR Neto QA- Ana Prueba 45,000.00 2,659.50 1,148.33 41,192.17"
+   }
+  ]
+ }
+]

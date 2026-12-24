@@ -19,6 +19,7 @@ import { WorkflowEngineApprovalSource } from './workflow-approval.source';
 import { BuiltinWorkflowActions, WorkflowSubprocessStarter } from './actions/builtin-actions';
 import { DocumentWorkflowActions } from './actions/document-actions';
 import { WorkflowDomainEventsListener } from './events/workflow-domain-events.listener';
+import { WorkflowOutboxConsumer } from './events/workflow-outbox.consumer';
 import { WorkflowEngineController } from './workflow-engine.controller';
 
 /**
@@ -52,6 +53,7 @@ import { WorkflowEngineController } from './workflow-engine.controller';
     WorkflowNotifier,
     WorkflowEngineApprovalSource,
     WorkflowDomainEventsListener,
+    WorkflowOutboxConsumer,
     BuiltinWorkflowActions,
     DocumentWorkflowActions,
     WorkflowSubprocessService,

@@ -63,7 +63,7 @@ export class RecurringJournalEntriesService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async create(dto: CreateRecurringJournalEntryDto, organizationId: string): Promise<RecurringJournalEntryView> {
+  async create(dto: CreateRecurringJournalEntryDto, organizationId: string, actorUserId: string): Promise<RecurringJournalEntryView> {
     return this.recurringRepository.manager.transaction(async (manager) => {
       const lines = await this.validate(manager, organizationId, {
         journalId: dto.journalId,
@@ -81,6 +81,7 @@ export class RecurringJournalEntriesService {
           startDate: toIsoDate(dto.startDate),
           endDate: dto.endDate ? toIsoDate(dto.endDate) : null,
           isActive: dto.isActive ?? true,
+          createdByUserId: actorUserId,
         }),
       );
       return this.view(saved, await organizationToday(manager, organizationId));
@@ -106,7 +107,12 @@ export class RecurringJournalEntriesService {
    * from the next one. Pausing (`isActive: false`) stops the posting without losing the schedule;
    * resuming catches up what fell due meanwhile — or move the start date to skip it.
    */
-  async update(id: string, dto: UpdateRecurringJournalEntryDto, organizationId: string): Promise<RecurringJournalEntryView> {
+  async update(
+    id: string,
+    dto: UpdateRecurringJournalEntryDto,
+    organizationId: string,
+    actorUserId: string,
+  ): Promise<RecurringJournalEntryView> {
     return this.recurringRepository.manager.transaction(async (manager) => {
       const entry = await this.load(manager, id, organizationId, true);
       const next = {
@@ -118,6 +124,8 @@ export class RecurringJournalEntriesService {
       const lines = await this.validate(manager, organizationId, next);
       entry.description = dto.description?.trim() ?? entry.description;
       entry.journalId = next.journalId;
+      // Whoever changes what it posts becomes its author: pausing or moving a date does not.
+      if (dto.lines || dto.journalId) entry.createdByUserId = actorUserId;
       entry.lines = lines as never;
       entry.frequency = dto.frequency ?? entry.frequency;
       entry.startDate = toIsoDate(next.startDate);
@@ -135,7 +143,7 @@ export class RecurringJournalEntriesService {
     }
   }
 
-  /** The entries it has posted, newest first — found by the idempotency key each one carries. */
+  /** The entries it has posted, newest first — found by the origin each one carries. */
   async postedEntries(id: string, organizationId: string): Promise<RecurringPostedEntry[]> {
     await this.load(this.recurringRepository.manager, id, organizationId);
     const rows = await this.recurringRepository.manager.query<
@@ -144,10 +152,10 @@ export class RecurringJournalEntriesService {
       `SELECT e.id, e.entry_number, TO_CHAR(e.date, 'YYYY-MM-DD') AS date, e.status,
               COALESCE((SELECT SUM(l.debit) FROM journal_entry_lines l WHERE l.journal_entry_id = e.id), 0) AS amount
          FROM journal_entries e
-        WHERE e.organization_id = $1 AND e.idempotency_key LIKE $2
+        WHERE e.organization_id = $1 AND e.source_type = 'RECURRING_ENTRY' AND e.source_id = $2 AND e.reverses_entry_id IS NULL
         ORDER BY e.date DESC
         LIMIT 200`,
-      [organizationId, `recurring:${id}:%`],
+      [organizationId, id],
     );
     return rows.map((row) => ({
       id: row.id,
@@ -172,7 +180,7 @@ export class RecurringJournalEntriesService {
       const today = await organizationToday(this.recurringRepository.manager, organizationId).catch(() => todayIso());
       for (const entry of recurringEntries) {
         for (const date of this.dueDates(entry, today)) {
-          await this.enqueue(entry, date);
+          await this.enqueue(entry, date, today);
         }
       }
     });
@@ -192,19 +200,23 @@ export class RecurringJournalEntriesService {
     return this.dueDates(entry, today).includes(today);
   }
 
-  private async enqueue(entry: RecurringJournalEntry, date: IsoDate): Promise<void> {
+  private async enqueue(entry: RecurringJournalEntry, date: IsoDate, today: IsoDate): Promise<void> {
     // The durable claim, not just BullMQ's `jobId`. A completed job is removed from the queue,
     // which frees its id — so with two replicas firing the same minute the dedup window is
     // whatever the queue happens to be retaining.
+    //
+    // Claimed for the day, not for good: an occurrence that failed — an account blocked, a budget
+    // spent — is due again tomorrow. Claimed once and for all, one failed night lost it. Posting it
+    // twice is not possible whatever is queued: the entry carries the occurrence's own key.
     const claimed = await this.schedulerLock.runOnce(
       'queue-recurring-journal-entries',
-      `${entry.organizationId}:${entry.id}:${date}`,
+      `${entry.organizationId}:${entry.id}:${date}@${today}`,
       async () => {
         await this.recurringQueue.add(
           'generate-recurring-entry',
           { recurringEntryId: entry.id, dateToPost: date, organizationId: entry.organizationId },
           {
-            jobId: `recurring-${entry.id}-${date}`,
+            jobId: `recurring-${entry.id}-${date}-${today}`,
             attempts: 3,
             backoff: { type: 'exponential', delay: 60000 },
           },
@@ -229,6 +241,8 @@ export class RecurringJournalEntriesService {
       debit: roundAmount(Number(line.debit ?? 0)),
       credit: roundAmount(Number(line.credit ?? 0)),
       dimensions: line.dimensions ?? null,
+      customerId: line.customerId,
+      supplierId: line.supplierId,
     }));
     assertBalancedLines(lines);
     return assertStoredLines(manager, organizationId, lines);

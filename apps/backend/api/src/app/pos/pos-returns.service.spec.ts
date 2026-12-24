@@ -54,6 +54,47 @@ describe('returnLines', () => {
     ]);
   });
 
+  /** Audit 2026-11-07, INV-04: a discounted line refunds what was paid for it, not its list price. */
+  describe('a discounted line', () => {
+    // Three at 100.00 with 10.00 off: 290.00 net, 52.20 of ITBIS.
+    const discountedSale = {
+      items: [{ productId: 'p1', productName: 'Café', price: 100, quantity: 3, taxRate: 0.18, discountAmount: 10, lineSubtotal: 290, lineTax: 52.2 }],
+    } as PosSale;
+
+    it('a part takes back its share of the discount, in proportion to the units', () => {
+      expect(returnLines(discountedSale, [], [{ lineIndex: 0, quantity: 1 }], false)).toEqual([
+        expect.objectContaining({ quantity: 1, price: 100, discountAmount: 3.33, lineSubtotal: 96.67, lineTax: 17.4 }),
+      ]);
+    });
+
+    it('the shares of every return add up to the discount, and the refunds to what the line took', () => {
+      const first = returnLines(discountedSale, [], [{ lineIndex: 0, quantity: 1 }], false);
+      const second = returnLines(discountedSale, [{ items: first } as PosSaleReturn], [{ lineIndex: 0, quantity: 1 }], false);
+      const last = returnLines(discountedSale, [{ items: [...first, ...second] } as PosSaleReturn], [{ lineIndex: 0, quantity: 1 }], false);
+      const refunded = [...first, ...second, ...last];
+      expect(refunded.map((l) => l.discountAmount)).toEqual([3.33, 3.33, 3.34]);
+      expect(refunded.reduce((t, l) => t + l.lineSubtotal, 0)).toBeCloseTo(290, 2);
+      expect(refunded.reduce((t, l) => t + l.lineTax, 0)).toBeCloseTo(52.2, 2);
+    });
+
+    it('the whole line in one return refunds it exactly', () => {
+      expect(returnLines(discountedSale, [], [{ lineIndex: 0, quantity: 3 }], false)).toEqual([
+        expect.objectContaining({ quantity: 3, discountAmount: 10, lineSubtotal: 290, lineTax: 52.2 }),
+      ]);
+    });
+
+    it('a line given away refunds nothing, and a return of it alone has nothing to refund', () => {
+      const free = { items: [{ productId: 'p1', productName: 'Regalo', price: 50, quantity: 1, taxRate: 0.18, discountAmount: 50, lineSubtotal: 0, lineTax: 0 }] } as PosSale;
+      expect(returnLines(free, [], [{ lineIndex: 0, quantity: 1 }], false)).toEqual([
+        expect.objectContaining({ discountAmount: 50, lineSubtotal: 0, lineTax: 0 }),
+      ]);
+    });
+
+    it('a line rung before discounts carries none back', () => {
+      expect(returnLines(sale, [], [{ lineIndex: 0, quantity: 1 }], false)[0]).not.toHaveProperty('discountAmount');
+    });
+  });
+
   it('counts calendar days', () => {
     expect(creditNoteRefundsTax('DO', '2026-12-10', '2027-01-09')).toBe(true);
     expect(creditNoteRefundsTax('DO', '2026-12-10', '2027-01-10')).toBe(false);
@@ -95,7 +136,7 @@ describe('PosPostingService.postReturn', () => {
     await service.postReturn(
       manager,
       target,
-      { cash: 413, nonCash: 0, goodsRevenue: 250, servicesRevenue: 100, tax: 63, cost: 120.5 },
+      { cash: 413, nonCash: 0, goodsRevenue: 250, servicesRevenue: 100, goodsDiscount: 0, servicesDiscount: 0, tax: 63, cost: 120.5 },
       { id: 'sale-1', fiscalNumber: 'E320000000001' },
       '2026-12-15',
       'sup-1',
@@ -119,7 +160,7 @@ describe('PosPostingService.postReturn', () => {
     await service.postReturn(
       manager,
       { id: 'ret-2', organizationId: 'org-1', terminalId: 'T1', fiscalNumber: null } as PosSaleReturn,
-      { cash: 0, nonCash: 250, goodsRevenue: 250, servicesRevenue: 0, tax: 0, cost: 0 },
+      { cash: 0, nonCash: 250, goodsRevenue: 250, servicesRevenue: 0, goodsDiscount: 0, servicesDiscount: 0, tax: 0, cost: 0 },
       { id: 'sale-1', fiscalNumber: null },
       '2027-01-20',
       'sup-1',
@@ -185,7 +226,7 @@ describe('PosReturnsService.returnSale', () => {
       createEntityManager: jest.fn(() => manager),
       getRepository: jest.fn(() => ({ findOne: jest.fn(async () => sale), find: jest.fn(async () => []) })),
     };
-    const inventory = { hold: jest.fn(async () => undefined), increaseStock: jest.fn(async () => ({ unitCost: 120 })) };
+    const inventory = { hold: jest.fn(async () => undefined), increaseStock: jest.fn(async () => ({ unitCost: 120, lots: [] })) };
     const posting = { postReturn: jest.fn(async (...args: unknown[]) => Object.assign(args[1] as PosSaleReturn, { journalEntryId: 'je-1' })) };
     const assignCreditNoteNumber = jest.fn(async () => ({ fiscalNumber: 'E340000000003', documentType: 'E34', expiresAt: null, sequence: 3, series: '' }));
     const numbering = { forCountry: jest.fn(() => ({ assignCreditNoteNumber })) };
@@ -246,7 +287,7 @@ describe('PosReturnsService.returnSale', () => {
     expect(posting.postReturn).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
-      { cash: 295, nonCash: 0, goodsRevenue: 250, servicesRevenue: 0, tax: 45, cost: 120 },
+      { cash: 295, nonCash: 0, goodsRevenue: 250, servicesRevenue: 0, goodsDiscount: 0, servicesDiscount: 0, tax: 45, cost: 120 },
       expect.anything(),
       expect.any(String),
       'sup-1',

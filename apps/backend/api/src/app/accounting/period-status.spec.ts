@@ -1,7 +1,6 @@
 import { EntityManager } from 'typeorm';
-import { resolvePostingPeriod } from './period-status';
+import { checkPostingPeriod, resolvePostingPeriod } from './period-status';
 import { AccountingPeriod, PeriodStatus } from './entities/accounting-period.entity';
-import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import * as fiscalCalendar from './provisioning/fiscal-calendar';
 import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
 
@@ -10,14 +9,15 @@ import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
  * manager — the behaviour under test is which lookups happen, which refusal is raised and when the
  * calendar is materialised, not SQL.
  *
- * A posting into a year nobody has opened used to dead-end on «la fecha no pertenece a ningún
- * período»; it opens that year the first time a transaction needs it, never into a sealed book —
- * and never for a date past the company's horizon (FIN-JE-02): a year mistyped by one opened a
- * whole fiscal year.
+ * A posting into the year after the last one opens it, so the first sale of January does not wait for
+ * an accountant. No other year: one mistyped as 2016 created a fiscal year of twelve open months,
+ * and the request that created it had been refused (C-07). And never for a date past the company's
+ * horizon (FIN-JE-02).
  */
 jest.mock('./provisioning/fiscal-calendar');
 
-const ensureMock = fiscalCalendar.ensureFiscalYearWithPeriods as jest.Mock;
+const openMock = fiscalCalendar.openFollowingFiscalYear as jest.Mock;
+const followingMock = fiscalCalendar.followingFiscalYear as jest.Mock;
 const ORG = 'org-1';
 /** The company's today, on the clock the function reads (no country, no zone: the default). */
 const today = fiscalDate(organizationTimeZone({ country: null, timezone: null }));
@@ -42,9 +42,9 @@ function openPeriod(name = 'Test', endDate = addDays(today, 10)): AccountingPeri
 
 /**
  * A manager over a scripted calendar: `periods` answers «which period covers this date», in order,
- * for each lookup after the horizon's own (today's period, `current`); `fiscalYear` answers the
- * lookup of the year that covers a date; `days` is the company's horizon setting. `held` lists the
- * lock each lookup of a period asked for, inside the posting's transaction.
+ * for each lookup after the horizon's own (today's period, `current`); `days` is the company's
+ * horizon setting. `held` lists the lock each lookup of a period asked for, inside the posting's
+ * transaction.
  */
 function managerFor(options: {
   days?: number | null;
@@ -52,12 +52,10 @@ function managerFor(options: {
   closing?: string | null;
   current?: AccountingPeriod | null;
   periods?: Array<AccountingPeriod | null>;
-  fiscalYear?: { status: FiscalYearStatus } | null;
 }) {
   const periods = [...(options.periods ?? [])];
   const held: unknown[] = [];
   const findOne = jest.fn(async (entity: { name: string }, { where, lock }: { where: { startDate: { value: string } }; lock?: unknown }) => {
-    if (entity === FiscalYear) return options.fiscalYear ?? null;
     if (entity === AccountingPeriod) {
       held.push(lock);
       if (where.startDate.value === today && options.current !== undefined) return options.current;
@@ -77,14 +75,17 @@ function managerFor(options: {
 }
 
 describe('resolvePostingPeriod', () => {
-  beforeEach(() => ensureMock.mockReset());
+  beforeEach(() => {
+    openMock.mockReset();
+    followingMock.mockReset().mockResolvedValue(null);
+  });
 
   it('returns the covering period and creates nothing when one exists', async () => {
     const period = openPeriod('Now');
     const { manager } = managerFor({ current: period, periods: [period] });
 
     await expect(resolvePostingPeriod(manager, ORG, addDays(today, 2))).resolves.toBe(period);
-    expect(ensureMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
   });
 
   // What the lock then sees when a close was under way is PostgreSQL's: `posting-period.integration.spec`.
@@ -99,24 +100,53 @@ describe('resolvePostingPeriod', () => {
     expect(held).toEqual([{ mode: 'pessimistic_read' }]);
   });
 
-  it('refuses, as unprocessable, a date no period covers when creation was not requested', async () => {
+  it('refuses, as unprocessable, a date no period covers when no year follows', async () => {
     const { manager } = managerFor({ current: null, periods: [null] });
 
     await expect(resolvePostingPeriod(manager, ORG, today)).rejects.toMatchObject({
       messageKey: 'accounting.transaction_date_p1_does_not_fall',
       status: 422,
     });
-    expect(ensureMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
   });
 
-  it('opens the calendar-year fiscal year on demand, within the horizon, and resolves the new period', async () => {
+  describe('a date in the year after the last one', () => {
     const date = addDays(today, 60);
-    const period = openPeriod('Materialised', date);
-    // A company that allows postings a year ahead; nothing covers the date, nor does a fiscal year.
-    const { manager } = managerFor({ days: 366, current: null, periods: [null, period], fiscalYear: null });
+    beforeEach(() => followingMock.mockResolvedValue({ startDate: addDays(today, 30), endDate: addDays(today, 395), months: 12 }));
 
-    await expect(resolvePostingPeriod(manager, ORG, date, undefined, { createIfMissing: true })).resolves.toBe(period);
-    expect(ensureMock).toHaveBeenCalledWith(manager, ORG, `${date.slice(0, 4)}-01-01`, 12);
+    it('opens that year when the posting asks for it, and resolves the new period', async () => {
+      const period = openPeriod('Materialised', date);
+      const { manager } = managerFor({ days: 366, current: null, periods: [null, period] });
+
+      await expect(resolvePostingPeriod(manager, ORG, date, undefined, { openNextYear: true })).resolves.toBe(period);
+      expect(openMock).toHaveBeenCalledWith(manager, ORG);
+    });
+
+    it('refuses it, and opens nothing, when it does not', async () => {
+      const { manager } = managerFor({ days: 366, current: null, periods: [null] });
+      await expect(resolvePostingPeriod(manager, ORG, date)).rejects.toMatchObject({
+        messageKey: 'accounting.transaction_date_p1_does_not_fall',
+      });
+      expect(openMock).not.toHaveBeenCalled();
+    });
+
+    it('a check admits it without opening or locking anything: the request may still be refused (C-07)', async () => {
+      const { manager, held } = managerFor({ days: 366, current: null, periods: [null] });
+      await expect(checkPostingPeriod(manager, ORG, date)).resolves.toBeNull();
+      expect(openMock).not.toHaveBeenCalled();
+      expect(held).not.toContainEqual({ mode: 'pessimistic_read' });
+    });
+  });
+
+  it('opens no year that is not the next one: 2016 typed for 2026 is refused (C-07)', async () => {
+    followingMock.mockResolvedValue({ startDate: addDays(today, 30), endDate: addDays(today, 395), months: 12 });
+    const mistyped = `${Number(today.slice(0, 4)) - 10}${today.slice(4)}`;
+    const { manager } = managerFor({ days: 366, current: null, periods: [null] });
+
+    await expect(resolvePostingPeriod(manager, ORG, mistyped, undefined, { openNextYear: true })).rejects.toMatchObject({
+      messageKey: 'accounting.transaction_date_p1_does_not_fall',
+    });
+    expect(openMock).not.toHaveBeenCalled();
   });
 
   it('refuses a date past the horizon before any year can open for it (FIN-JE-02)', async () => {
@@ -125,12 +155,12 @@ describe('resolvePostingPeriod', () => {
     const { manager } = managerFor({ current });
     const mistyped = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
 
-    await expect(resolvePostingPeriod(manager, ORG, mistyped, undefined, { createIfMissing: true })).rejects.toMatchObject({
+    await expect(resolvePostingPeriod(manager, ORG, mistyped, undefined, { openNextYear: true })).rejects.toMatchObject({
       messageKey: 'accounting.posting_date_beyond_horizon',
       status: 422,
       params: { date: mistyped, limit: addDays(today, 31), days: 31 },
     });
-    expect(ensureMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
   });
 
   it('never ends the horizon before the end of the current period: a month-end entry always fits', async () => {
@@ -155,25 +185,5 @@ describe('resolvePostingPeriod', () => {
     await expect(resolvePostingPeriod(managerFor({ closing: end, current: null }).manager, ORG, addDays(end, 1))).rejects.toMatchObject({
       messageKey: 'accounting.posting_date_beyond_horizon',
     });
-  });
-
-  it('will not open a year outside the sane window even when the horizon would allow it', async () => {
-    // A horizon of a year, and a date more than fifteen years back: no calendar conjured for it.
-    const { manager } = managerFor({ days: 366, current: null, periods: [null], fiscalYear: null });
-    const farBack = `${Number(today.slice(0, 4)) - 20}-03-15`;
-
-    await expect(resolvePostingPeriod(manager, ORG, farBack, undefined, { createIfMissing: true })).rejects.toMatchObject({
-      messageKey: 'accounting.transaction_date_p1_does_not_fall',
-    });
-    expect(ensureMock).not.toHaveBeenCalled();
-  });
-
-  it('never reopens a closed or locked fiscal year', async () => {
-    const { manager } = managerFor({ current: null, periods: [null], fiscalYear: { status: FiscalYearStatus.CLOSED } });
-
-    await expect(resolvePostingPeriod(manager, ORG, today, undefined, { createIfMissing: true })).rejects.toMatchObject({
-      messageKey: 'accounting.transaction_date_p1_does_not_fall',
-    });
-    expect(ensureMock).not.toHaveBeenCalled();
   });
 });

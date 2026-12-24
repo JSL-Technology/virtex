@@ -35,8 +35,11 @@ import type { NarrativeRef } from '@virtex/shared/types';
   'CHK_journal_entry_lines_description_narrative',
   `("description_key" IS NULL AND "description_params" IS NULL) OR ("description_key" IS NOT NULL AND "description_params" IS NOT NULL AND "description_key" ~ '^[a-z0-9][a-z0-9_]*(\\.[a-z0-9_]+)+$' AND jsonb_typeof("description_params") = 'object')`,
 )
+@Check('CHK_journal_entry_lines_one_party', '"customer_id" IS NULL OR "supplier_id" IS NULL')
 @Entity({ name: 'journal_entry_lines' })
 @Index('IDX_journal_entry_lines_account', ['accountId'])
+@Index('IDX_journal_entry_lines_customer', ['customerId'], { where: '"customer_id" IS NOT NULL' })
+@Index('IDX_journal_entry_lines_supplier', ['supplierId'], { where: '"supplier_id" IS NOT NULL' })
 export class JournalEntryLine {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -57,6 +60,28 @@ export class JournalEntryLine {
 
   @Column({ name: 'journal_entry_id', type: 'uuid' })
   journalEntryId: string;
+
+  /** Its place in the entry, from 1: the order it was written in, and the order it is read in. */
+  @Column({ name: 'line_number', type: 'int', default: 0 })
+  lineNumber: number;
+
+  /**
+   * Whom the line concerns, on a receivable, a payable or an advance (C-08): what lets the ledger's
+   * control account be broken down by customer or supplier without going through the documents.
+   */
+  @ManyToOne('Customer', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
+  @JoinColumn({ name: 'customer_id', foreignKeyConstraintName: 'FK_journal_entry_lines_customer' })
+  customer?: unknown;
+
+  @Column({ name: 'customer_id', type: 'uuid', nullable: true })
+  customerId?: string | null;
+
+  @ManyToOne('Supplier', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
+  @JoinColumn({ name: 'supplier_id', foreignKeyConstraintName: 'FK_journal_entry_lines_supplier' })
+  supplier?: unknown;
+
+  @Column({ name: 'supplier_id', type: 'uuid', nullable: true })
+  supplierId?: string | null;
 
   /**
    * Not eager.

@@ -5,7 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { EcfOfflineProfile, buildTillEcf, ecfSchemaName, signTillEcf } from '@virtex/shared/ecf';
 import { netTenders, percentageOf, roundAmount, sumAmounts } from '@virtex/shared/money';
 import { OfflineSigningKit, createDeviceKeyPair, deviceKeyFingerprint, devicePublicKey, internalNumberOf, openSigningKey } from '@virtex/shared/offline-signing';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { createTestOrganization, describeWithDb, openTestDataSource, purgeFiscalRecords } from './common/database/testing/integration-db';
 import { IssuedFiscalNumbersRegistry } from './contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { SelfIssuedPurchaseRegistry } from './contracts/fiscal-records/self-issued-purchase.contract';
@@ -80,6 +80,8 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   let sent: string[] = [];
   let answer: () => Promise<unknown>;
   let audited: Array<{ entity: string; after: Record<string, unknown> }> = [];
+  /** The differences of closed shifts booked again. */
+  let restated: Array<{ variance: number; saleId?: string; closedOn?: string }> = [];
 
   const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService);
   const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
@@ -116,8 +118,11 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     authority = new AuthorityStatusService(ds, submissions);
     contingencies = new FiscalContingencyService(ds);
     const numbering = new FiscalAdapterFactory(ranges, ds);
-    const ledger = { post: async () => undefined, postReturn: async () => undefined, reverse: async () => undefined } as never;
-    const stock = new GoodsOfSaleService(new InventoryService({} as never, ds, {} as never, {} as never, new StockLedgerService(), {} as never));
+    const ledger = {
+      post: async () => undefined, postReturn: async () => undefined, reverse: async () => undefined, postCashVariance: async () => undefined,
+      restateCashVariance: async (_manager: unknown, _shift: unknown, variance: number, late: object) => void restated.push({ variance, ...late }),
+    } as never;
+    const stock = new GoodsOfSaleService(new InventoryService({} as never, ds, {} as never, {} as never, new StockLedgerService(), {} as never, {} as never));
     const kits = new OfflineSigningKitService(regimes as never, signing);
     policies = new PosOfflinePolicyService(ds, numbering, kits, audit);
     offline = new PosOfflineNumbersService(ds, numbering, contingencies, policies, kits, ranges);
@@ -133,6 +138,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   beforeEach(async () => {
     sent = [];
     audited = [];
+    restated = [];
     answer = async () => ({ status: 'ACCEPTED', messages: [], trackingId: randomUUID() });
     organizationId = await createTestOrganization(ds, 'QA-Firma-Caja');
     await ds.query(
@@ -151,11 +157,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     haircut = await product('Corte de cabello', 'SERVICE', 100);
     shampoo = await product('Champú «Brisa» & sal', 'GOOD', 13.25);
     [{ id: warehouse }] = await ds.query(`INSERT INTO warehouses (organization_id, name, "isActive", is_default) VALUES ($1, 'Tienda', true, true) RETURNING id`, [organizationId]);
-    await ds.transaction((manager) =>
-      new StockLedgerService().move(manager, organizationId, {
-        productId: shampoo, warehouseId: warehouse, quantity: 2, unitCost: 5, type: 'PURCHASE_RECEIPT' as never, reference: 'Inicial', sourceType: 'test', sourceId: null,
-      }),
-    );
+    await ds.transaction((manager) => receive(manager, 2));
     const [{ today }] = await ds.query(`SELECT to_char(now() AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD') AS today`);
     for (const documentType of ['B02', 'E31', 'E32', 'E34']) {
       await ds.transaction((manager) =>
@@ -174,7 +176,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     await purgeFiscalRecords(
       ds,
       ['fiscal_reusable_numbers', 'fiscal_submissions', 'pos_sale_returns', 'pos_offline_numbers', 'pos_sales', 'pos_signing_leases', 'pos_signing_devices',
-        'pos_offline_policies', 'pos_shifts', 'stock_movements', 'stock_levels', 'warehouses']
+        'pos_offline_policies', 'pos_shifts', 'stock_movements', 'stock_lot_levels', 'stock_lots', 'stock_levels', 'warehouses']
         .map((table) => [`DELETE FROM ${table} WHERE organization_id = $1`, [organizationId]] as [string, unknown[]])
         .concat([[`DELETE FROM organizations WHERE id = $1`, [organizationId]]]),
     );
@@ -183,6 +185,11 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   afterAll(async () => {
     await ds?.destroy();
   });
+
+  const receive = (manager: EntityManager, quantity: number) =>
+    new StockLedgerService().move(manager, organizationId, {
+      productId: shampoo, warehouseId: warehouse, quantity, unitCost: 5, type: 'PURCHASE_RECEIPT' as never, reference: 'Entrada', sourceType: 'test', sourceId: null,
+    });
 
   const openShift = (terminalId = TILL, openedAgo = '3 hours') =>
     ds.query(
@@ -209,7 +216,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   interface Ticket {
     type?: 'E31' | 'E32' | 'B02';
     issuedAt?: Date;
-    lines?: Array<{ productId: string; name: string; price: number; quantity: number; isService: boolean; taxRate?: number }>;
+    lines?: Array<{ productId: string; name: string; price: number; quantity: number; isService: boolean; taxRate?: number; discount?: number; lots?: ProcessSaleDto['items'][number]['lots'] }>;
     payments?: Settlement;
     buyer?: { taxId: string; name: string };
     attemptKey?: string;
@@ -227,7 +234,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
       { productId: shampoo, name: 'Champú «Brisa» & sal', price: 13.25, quantity: 2, isService: false },
     ]).map((line) => {
       const taxRate = line.taxRate ?? 0.18;
-      const base = roundAmount(line.price * line.quantity);
+      const base = roundAmount(line.price * line.quantity - (line.discount ?? 0));
       return { ...line, taxRate, base, tax: percentageOf(base, taxRate * 100) };
     });
     const subtotal = sumAmounts(lines.map(({ base }) => base));
@@ -240,7 +247,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
       {
         internalNumber: internalNumberOf(saleId), fiscalNumber: number.fiscalNumber, numberExpiresOn: number.expiresOn, issuedAt,
         buyerTaxId: ticket.buyer?.taxId ?? null, buyerName: ticket.buyer?.name ?? null,
-        lines: lines.map(({ name, quantity, price, taxRate, tax: lineTax, isService }) => ({ name, quantity, price, taxRate, tax: lineTax, isService })),
+        lines: lines.map(({ name, quantity, price, discount, taxRate, tax: lineTax, isService }) => ({ name, quantity, price, discount, taxRate, tax: lineTax, isService })),
         settlement: netTenders(payments, change),
       },
       signingKey(kit, key),
@@ -251,7 +258,9 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
       securityCode: signed.securityCode,
       dto: {
         terminalId: from.terminalId,
-        items: lines.map(({ productId, name, price, quantity, taxRate, isService }) => ({ productId, productName: name, price, quantity, taxRate, isService })),
+        items: lines.map(({ productId, name, price, quantity, discount, taxRate, isService, lots }) => ({
+          productId, productName: name, price, quantity, taxRate, isService, ...(discount ? { discountAmount: discount } : {}), ...(lots ? { lots } : {}),
+        })),
         subtotal, tax, total, payments,
         ...(ticket.buyer ? { customerName: ticket.buyer.name, customerTaxId: ticket.buyer.taxId } : {}),
         offline: {
@@ -308,13 +317,18 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
 
   it('writes the e-CF the server writes for the same sale, for a consumer and for a taxpayer', async () => {
     const device = await authorisedTill();
+    await ds.transaction((manager) => receive(manager, 2));
     const unsigned = (xml: string) => xml.replace(/<Signature[\s\S]*<\/Signature>/, '').replace(/<FechaHoraFirma>[^<]*<\/FechaHoraFirma>/, '');
-    for (const buyer of [null, { customerName: 'Comprador «QA» SRL', customerTaxId: '101234563' }]) {
+    const whole = { discountAmount: undefined, subtotal: 113.25, tax: 20.39, total: 133.64, change: 16.36 };
+    const discounted = { discountAmount: 10, subtotal: 103.25, tax: 18.59, total: 121.84, change: 28.16 };
+    const company = { customerName: 'Comprador «QA» SRL', customerTaxId: '101234563' };
+    for (const [buyer, figures] of [[null, whole], [company, whole], [null, discounted]] as const) {
       sent = [];
-      const sale = await till.processSale(organizationId, operator(CASHIER), {
+      const { discountAmount, change, ...totals } = figures;
+      const sale = await till.processSale(organizationId, operator(CASHIER, 'pos:manage_shifts'), {
         terminalId: TILL,
-        items: [{ productId: haircut, price: 100, quantity: 1 }, { productId: shampoo, price: 13.25, quantity: 1 }],
-        subtotal: 113.25, tax: 20.39, total: 133.64,
+        items: [{ productId: haircut, price: 100, quantity: 1, discountAmount }, { productId: shampoo, price: 13.25, quantity: 1 }],
+        ...totals,
         payments: [{ method: 'cash', amount: 100 }, { method: 'card', amount: 50 }],
         ...buyer,
       } as ProcessSaleDto);
@@ -322,11 +336,32 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
       const byTill = buildTillEcf(device.kit.profile as unknown as EcfOfflineProfile, {
         internalNumber: internalNumberOf(sale.id), fiscalNumber: sale.fiscalNumber as string, numberExpiresOn: sale.fiscalNumberExpiresAt ?? null, issuedAt: sale.createdAt,
         buyerTaxId: buyer?.customerTaxId ?? null, buyerName: buyer?.customerName ?? null,
-        lines: sale.items.map((line) => ({ name: line.productName, quantity: line.quantity, price: line.price, taxRate: line.taxRate, tax: line.lineTax, isService: line.isService === true })),
-        settlement: netTenders([{ method: 'cash', amount: 100 }, { method: 'card', amount: 50 }], 16.36),
+        lines: sale.items.map((line) => ({
+          name: line.productName, quantity: line.quantity, price: line.price, discount: line.discountAmount, taxRate: line.taxRate, tax: line.lineTax, isService: line.isService === true,
+        })),
+        settlement: netTenders([{ method: 'cash', amount: 100 }, { method: 'card', amount: 50 }], change),
       });
       expect(unsigned(byTill)).toBe(unsigned(sent[0]));
     }
+  });
+
+  it('declares the discount the till granted, and takes it even past what a cashier grants now (INV-04)', async () => {
+    const device = await authorisedTill();
+    const line = { productId: haircut, name: 'Corte de cabello', price: 100, quantity: 1, isService: true, discount: 15 };
+    const rung = await ringOffline(device, { lines: [line], payments: [{ method: 'cash', amount: 100.3 }] });
+    expect(rung.xml).toContain('<DescuentoMonto>15.00</DescuentoMonto>');
+    expect(await schema.validate(rung.xml, ecfSchemaName('32'))).toEqual([]);
+
+    // The document says 15.00 off; a sale that says anything else is not its sale.
+    const [item] = rung.dto.items;
+    await expect(handOver({ ...rung.dto, items: [{ ...item, discountAmount: 5 }], subtotal: 95, tax: 17.1, total: 112.1, payments: [{ method: 'cash', amount: 112.1 }] } as ProcessSaleDto)).rejects.toMatchObject({
+      messageKey: 'einvoicing.do.offline_document_differs',
+    });
+    // The company grants its cashiers no discount: online it would need a supervisor.
+    const sale = await handOver(rung.dto);
+    expect(sale).toMatchObject({ subtotal: 85, discountTotal: 15, tax: 15.3, total: 100.3 });
+    await until(rung.saleId, 'ACCEPTED');
+    expect(sent).toEqual([rung.xml]);
   });
 
   it('takes the document that credits a taxpayer, whoever hands it over', async () => {
@@ -450,7 +485,70 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     expect(await ds.getRepository(PosShift).findOneByOrFail({ id: shift.id })).toMatchObject({
       status: 'CLOSED', closingBalance: 578.18, expectedBalance: 578.18, closingVariance: 0, salesCount: 1, closingNotes: 'Sobra una venta sin registrar',
     });
+    // And in the books: the 78.18 over the close booked is the sale's cash, and is not there twice.
+    const [{ today }] = await ds.query(`SELECT to_char(now() AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD') AS today`);
+    expect(restated).toEqual([{ variance: 0, saleId: rung.saleId, closedOn: today }]);
     await until(rung.saleId, 'ACCEPTED');
+  });
+
+  it('takes the lots the goods left from as far as the books know them, and writes the rest with none (V4)', async () => {
+    const [{ id: syrup }] = await ds.query(
+      `INSERT INTO products (organization_id, name, sku, price, kind, tax_treatment, tax_rate, "trackingMethod", tracks_expiry)
+       VALUES ($1, 'Jarabe', 'JAR', 10, 'GOOD', 'TAXED', 0.18, 'LOT', true) RETURNING id`,
+      [organizationId],
+    );
+    const receiveLot = (code: string, quantity: number, expiryDate: string) =>
+      ds.transaction((manager) =>
+        new StockLedgerService().move(manager, organizationId, {
+          productId: syrup, warehouseId: warehouse, quantity, unitCost: 4, type: 'PURCHASE_RECEIPT', reference: code, sourceType: 'test', sourceId: null, lots: [{ code, quantity, expiryDate }],
+        }),
+      );
+    await receiveLot('A-1', 2, '2030-01-31');
+    await receiveLot('A-2', 1, '2029-01-31');
+    const device = await authorisedTill();
+    const line = { productId: syrup, name: 'Jarabe', price: 10, isService: false };
+    const rung = await ringOffline(device, { lines: [{ ...line, quantity: 5 }], payments: [{ method: 'cash', amount: 59 }] });
+
+    const sale = await handOver(rung.dto);
+
+    // The ones that expire first, then the others; the two that no lot accounts for, with none.
+    const moved = await ds.query(
+      `SELECT lot.code, movement.quantity::float FROM stock_movements movement LEFT JOIN stock_lots lot ON lot.id = movement.lot_id WHERE movement.source_id = $1 ORDER BY lot.code NULLS LAST`,
+      [sale.id],
+    );
+    expect(moved).toEqual([{ code: 'A-1', quantity: -2 }, { code: 'A-2', quantity: -1 }, { code: null, quantity: -2 }]);
+    expect(sale.items[0].lots?.map(({ code, quantity }) => [code, quantity])).toEqual([['A-2', -1], ['A-1', -2]]);
+    const [{ held, lots }] = await ds.query(
+      `SELECT level.quantity_on_hand::float AS held, (SELECT sum(quantity_on_hand)::float FROM stock_lot_levels WHERE product_id = $1) AS lots FROM stock_levels level WHERE level.product_id = $1`,
+      [syrup],
+    );
+    expect({ held, lots }).toEqual({ held: -2, lots: 0 });
+    await until(rung.saleId, 'ACCEPTED');
+
+    // The customer brings all five back: the lots that left return, and the rest as it left.
+    await returns.returnSale(
+      organizationId, sale.id, { terminalId: TILL, reason: 'Devuelto', refundMethod: 'cash', lines: [{ lineIndex: 0, quantity: 5 }] } as never, operator(CASHIER, 'pos:manage_shifts'),
+    );
+    const levels = await ds.query(
+      `SELECT lot.code, level.quantity_on_hand::float AS quantity FROM stock_lot_levels level JOIN stock_lots lot ON lot.id = level.lot_id WHERE level.product_id = $1 ORDER BY lot.code`,
+      [syrup],
+    );
+    expect(levels).toEqual([{ code: 'A-1', quantity: 2 }, { code: 'A-2', quantity: 1 }]);
+    expect(Number((await ds.query(`SELECT quantity_on_hand AS q FROM stock_levels WHERE product_id = $1`, [syrup]))[0].q)).toBe(3);
+  });
+
+  /** F-06, INV-02: the server would refuse the sale after the customer took the comprobante home. */
+  it('hands out no number to print while the company cannot issue any', async () => {
+    const reserve = () => offline.reserve(organizationId, CASHIER, { terminalId: TILL });
+    const drawn = async () => (await ds.query(`SELECT count(*)::int AS n FROM pos_offline_numbers WHERE organization_id = $1`, [organizationId]))[0].n;
+    for (const [column, value] of [['fiscal_profile', '{}'], ['tax_id', null]] as const) {
+      const [before] = await ds.query(`SELECT ${column} AS value FROM organizations WHERE id = $1`, [organizationId]);
+      await ds.query(`UPDATE organizations SET ${column} = $2 WHERE id = $1`, [organizationId, value]);
+      await expect(reserve()).rejects.toMatchObject({ messageKey: 'pos.offline_numbers_unavailable' });
+      expect(await drawn()).toBe(0);
+      await ds.query(`UPDATE organizations SET ${column} = $2 WHERE id = $1`, [organizationId, before.value]);
+    }
+    expect((await reserve()).numbers.map(({ fiscalNumber }) => fiscalNumber)).toEqual(['B0200000001']);
   });
 
   it('tells a purchase recorded twice, and refuses the second when it has not been yet', async () => {

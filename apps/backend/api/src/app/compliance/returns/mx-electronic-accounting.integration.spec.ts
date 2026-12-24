@@ -1,7 +1,4 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../../currencies/exchange-rate-resolver.testing';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
 import { Ledger } from '../../accounting/entities/ledger.entity';
@@ -17,18 +14,16 @@ import {
   AccountingPeriod,
   PeriodStatus,
 } from '../../accounting/entities/accounting-period.entity';
-import { JournalEntry } from '../../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../../journal-entries/journal-entry-numbering.service';
-import { AuditTrailService } from '../../audit/audit.service';
-import { AuditLog } from '../../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../../chart-of-accounts/account-balances.service';
 import { CreateJournalEntryDto } from '../../journal-entries/dto/create-journal-entry.dto';
 import { PurchaseFiscalRecordsRegistry } from '../../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { PayrollFiscalRecordsRegistry } from '../../contracts/fiscal-records/payroll-fiscal-records.registry';
 import { ReturnDatasetFactory } from './return-dataset';
 import { ReturnsService } from './returns.service';
+import { ledgerServiceFor } from '../../journal-entries/journal-entries.testing';
+import { createTestParties } from '../../common/database/testing/integration-db';
+import { auditTrailFor } from '../../audit/contracts/audit-trail.testing';
 
 /**
  * Mexico's electronic accounting: the three files of Anexo 24.
@@ -88,19 +83,7 @@ describeWithDb('Mexican electronic accounting', () => {
       dataSource.getRepository('Organization'),
       new ReturnDatasetFactory(dataSource, balances, purchases, payrollRecords),
     );
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
   });
 
   afterAll(async () => {
@@ -185,7 +168,7 @@ describeWithDb('Mexican electronic accounting', () => {
   const post = (
     date: string,
     description: string,
-    lines: { accountId: string; debit?: number; credit?: number; description?: string }[],
+    lines: { accountId: string; customerId?: string; supplierId?: string; debit?: number; credit?: number; description?: string }[],
   ) =>
     entries.create(
       {
@@ -193,7 +176,7 @@ describeWithDb('Mexican electronic accounting', () => {
         description,
         journalId: generalJournalId,
         lines: lines.map((line) => ({
-          accountId: line.accountId,
+          ...line,
           debit: line.debit ?? 0,
           credit: line.credit ?? 0,
           description: line.description,
@@ -259,7 +242,7 @@ describeWithDb('Mexican electronic accounting', () => {
         { accountId: account['revenue'], credit: 4_000 },
       ]);
       await post('2026-06-20', 'Pago a proveedor', [
-        { accountId: account['payable'], debit: 1_500 },
+        { accountId: account['payable'], supplierId: (await createTestParties(dataSource, organizationId)).supplierId, debit: 1_500 },
         { accountId: account['bank'], credit: 1_500 },
       ]);
 

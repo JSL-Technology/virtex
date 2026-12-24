@@ -135,7 +135,8 @@
           @for (item of filteredLineItems(); track item.id) {
           <tr>
             <td class="text-left">{{ item.description }}</td>
-            <td class="text-center">{{ item.quantity }}</td>
+            <!-- La cantidad en la unidad en que se vendió: «2 CJ», no «2» (INV-14). -->
+            <td class="text-center">{{ item.quantity | vxNumber: '1.0-6' }}@if (item.unitOfMeasure) { {{ item.unitOfMeasure }}}</td>
             <td class="text-right"><vx-amount [value]="item.price" /></td>
             @if (hasLineDiscounts()) {
               <td class="text-right"><vx-amount [value]="item.discountAmount || 0" /></td>

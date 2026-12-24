@@ -1,0 +1,313 @@
+{
+ "light": [
+  {
+   "ruta": "/overview",
+   "oscuro": false,
+   "axe": {
+    "fallos": 0,
+    "sin_decidir": 44
+   },
+   "propios": []
+  },
+  {
+   "ruta": "/invoices",
+   "oscuro": false,
+   "axe": {
+    "fallos": 0,
+    "sin_decidir": 20
+   },
+   "propios": []
+  },
+  {
+   "ruta": "/contacts/customers",
+   "oscuro": false,
+   "axe": {
+    "fallos": 0,
+    "sin_decidir": 8
+   },
+   "propios": []
+  },
+  {
+   "ruta": "/accounting/journal-entries",
+   "oscuro": false,
+   "axe": {
+    "fallos": 0,
+    "sin_decidir": 19
+   },
+   "propios": []
+  },
+  {
+   "ruta": "/accounting/chart-of-accounts",
+   "oscuro": false,
+   "axe": {
+    "fallos": 0,
+    "sin_decidir": 31
+   },
+   "propios": []
+  },
+  {
+   "ruta": "/accounting/periods",
+   "oscuro": false,
+   "axe": {
+    "fallos": 0,
+    "sin_decidir": 63
+   },
+   "propios": []
+  },
+  {
+   "ruta": "/purchasing/orders",
+   "oscuro": false,
+   "axe": {
+    "fallos": 0,
+    "sin_decidir": 9
+   },
+   "propios": []
+  },
+  {
+   "ruta": "#settings/users",
+   "oscuro": false,
+   "axe": {
+    "fallos": 0,
+    "sin_decidir": 53
+   },
+   "propios": []
+  }
+ ],
+ "dark": [
+  {
+   "ruta": "/overview",
+   "oscuro": true,
+   "axe": {
+    "fallos": 1,
+    "sin_decidir": 44
+   },
+   "propios": [
+    {
+     "elemento": "span.label",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(51, 48, 62)",
+     "contraste": 2.26,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "Inicio"
+     ]
+    },
+    {
+     "elemento": "span.",
+     "color": "rgb(36, 36, 36)",
+     "fondo": "rgb(106, 71, 232)",
+     "contraste": 2.72,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "Nueva factura"
+     ]
+    }
+   ]
+  },
+  {
+   "ruta": "/invoices",
+   "oscuro": true,
+   "axe": {
+    "fallos": 1,
+    "sin_decidir": 20
+   },
+   "propios": [
+    {
+     "elemento": "span.label",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(51, 48, 62)",
+     "contraste": 2.26,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "Facturas"
+     ]
+    },
+    {
+     "elemento": "a.table-link",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(36, 36, 36)",
+     "contraste": 2.72,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "FAC-00000001"
+     ]
+    },
+    {
+     "elemento": "a.row-action",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(36, 36, 36)",
+     "contraste": 2.72,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "Registrar cobro"
+     ]
+    }
+   ]
+  },
+  {
+   "ruta": "/contacts/customers",
+   "oscuro": true,
+   "axe": {
+    "fallos": 1,
+    "sin_decidir": 8
+   },
+   "propios": [
+    {
+     "elemento": "span.label",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(51, 48, 62)",
+     "contraste": 2.26,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "Clientes"
+     ]
+    },
+    {
+     "elemento": "a.table-link",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(36, 36, 36)",
+     "contraste": 2.72,
+     "pide": 4.5,
+     "veces": 2,
+     "ejemplos": [
+      "Consumidor final",
+      "QA-33 Colmado La Esquina"
+     ]
+    }
+   ]
+  },
+  {
+   "ruta": "/accounting/journal-entries",
+   "oscuro": true,
+   "axe": {
+    "fallos": 1,
+    "sin_decidir": 19
+   },
+   "propios": [
+    {
+     "elemento": "span.label",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(51, 48, 62)",
+     "contraste": 2.26,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "Asientos"
+     ]
+    },
+    {
+     "elemento": "a.table-link",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(36, 36, 36)",
+     "contraste": 2.72,
+     "pide": 4.5,
+     "veces": 2,
+     "ejemplos": [
+      "GENERAL-2026-000001",
+      "VENTAS-2026-000001"
+     ]
+    }
+   ]
+  },
+  {
+   "ruta": "/accounting/chart-of-accounts",
+   "oscuro": true,
+   "axe": {
+    "fallos": 1,
+    "sin_decidir": 31
+   },
+   "propios": [
+    {
+     "elemento": "span.label",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(51, 48, 62)",
+     "contraste": 2.26,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "Plan de cuentas"
+     ]
+    }
+   ]
+  },
+  {
+   "ruta": "/accounting/periods",
+   "oscuro": true,
+   "axe": {
+    "fallos": 0,
+    "sin_decidir": 63
+   },
+   "propios": []
+  },
+  {
+   "ruta": "/purchasing/orders",
+   "oscuro": true,
+   "axe": {
+    "fallos": 1,
+    "sin_decidir": 9
+   },
+   "propios": [
+    {
+     "elemento": "span.label",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(51, 48, 62)",
+     "contraste": 2.26,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "Órdenes de compra"
+     ]
+    },
+    {
+     "elemento": "a.table-link",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(36, 36, 36)",
+     "contraste": 2.72,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "PO-2026-000001"
+     ]
+    }
+   ]
+  },
+  {
+   "ruta": "#settings/users",
+   "oscuro": true,
+   "axe": {
+    "fallos": 1,
+    "sin_decidir": 53
+   },
+   "propios": [
+    {
+     "elemento": "span.label",
+     "color": "rgb(106, 71, 232)",
+     "fondo": "rgb(51, 48, 62)",
+     "contraste": 2.26,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "Inicio"
+     ]
+    },
+    {
+     "elemento": "span.",
+     "color": "rgb(36, 36, 36)",
+     "fondo": "rgb(106, 71, 232)",
+     "contraste": 2.72,
+     "pide": 4.5,
+     "veces": 1,
+     "ejemplos": [
+      "Nueva factura"
+     ]
+    }
+   ]
+  }
+ ]
+}

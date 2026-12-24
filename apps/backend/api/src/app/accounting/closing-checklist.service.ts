@@ -13,6 +13,7 @@ import { ClosingBlocker } from '../contracts/closing-blockers/closing-blocker.co
 import { CurrencyRevaluationService } from './services/currency-revaluation.service';
 import { InflationAdjustmentService } from './inflation-adjustment.service';
 import { toIsoMonth } from '../common/dates';
+import { LedgerDiagnosticsService, type LedgerFindingKind } from './ledger-diagnostics.service';
 
 /**
  * Una línea del checklist, tal como la ve el cliente.
@@ -21,6 +22,13 @@ import { toIsoMonth } from '../common/dates';
  * demás módulos rellenan tienen que ser la misma, o el contrato no estaría diciendo nada.
  */
 export type ChecklistItem = ClosingBlocker;
+
+/** The findings of the diagnostic a close asks about, and their line. */
+const DIAGNOSED: ReadonlyArray<readonly [kind: LedgerFindingKind, id: string, descriptionKey: string]> = [
+  ['ACCRUAL_NOT_REVERSED', 'pending-accrual-reversals', 'accounting.checklist.items.pending_accrual_reversals'],
+  ['ENTRY_MISTYPED', 'mistyped-entries', 'accounting.checklist.items.mistyped_entries'],
+  ['YEAR_RESULT_NOT_CLEARED', 'years-not-cleared', 'accounting.checklist.items.years_not_cleared'],
+];
 
 @Injectable()
 export class ClosingChecklistService {
@@ -32,6 +40,7 @@ export class ClosingChecklistService {
     private readonly closingBlockers: ClosingBlockerRegistry,
     private readonly revaluation: CurrencyRevaluationService,
     private readonly inflation: InflationAdjustmentService,
+    private readonly diagnostics: LedgerDiagnosticsService,
   ) {}
 
   async getChecklist(
@@ -81,25 +90,22 @@ export class ClosingChecklistService {
       })),
     );
 
-    // Accruals that should have reversed into this period and did not.
-    //
-    // `AutoReversalService` reverses each flagged accrual on the first of the following month and
-    // logs the ones it cannot — a closed period, a reconciled line. That log is read by nobody: an
-    // accrual left standing overstates the next period's result by its own amount, and the person
-    // closing that period is exactly who needs to know. Here it is a line of the checklist, with
-    // the entries named.
-    const pendingReversals = await this.journalQuery.countPendingAccrualReversals(
-      organizationId,
-      toIsoDate(period.startDate),
-    );
-    checklist.push({
-      id: 'pending-accrual-reversals',
-      descriptionKey: 'accounting.checklist.items.pending_accrual_reversals',
-      params: { count: pendingReversals },
-      isCompleted: pendingReversals === 0,
-      details: { pendingCount: pendingReversals },
-      resolutionLink: `/accounting/journal-entries?reversesNextPeriod=true&isReversed=false`,
-    });
+    // What is wrong in the books already and no rule will refuse again: a year whose result was not
+    // transferred whole, an entry of a type no process gave it, an accrual that could not be reversed.
+    // Each left standing makes a statement say something else, and whoever closes is who needs to know.
+    const diagnostics = await this.diagnostics.run(organizationId, toIsoDate(period.endDate));
+    for (const [kind, id, descriptionKey] of DIAGNOSED) {
+      const finding = diagnostics.findings.find((candidate) => candidate.kind === kind);
+      if (!finding && kind !== 'ACCRUAL_NOT_REVERSED') continue;
+      checklist.push({
+        id,
+        descriptionKey: finding ? descriptionKey : 'accounting.checklist.items.accruals_reversed',
+        params: { count: finding?.count ?? 0, items: (finding?.items ?? []).slice(0, 5).map((item) => item.subject.label).join(', ') },
+        isCompleted: !finding,
+        details: { pendingCount: finding?.count ?? 0 },
+        resolutionLink: '/accounting/ledger-diagnostics',
+      });
+    }
 
     // The revaluation is not a manual step: the close runs it, restating the open foreign-currency
     // balances of the revalued accounts at the period's closing rate, and stops if a rate is

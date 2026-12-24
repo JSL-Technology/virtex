@@ -66,6 +66,8 @@ export class PurchaseAgreementsService {
       const validFrom = dto.validFrom.slice(0, 10);
       const validTo = dto.validTo.slice(0, 10);
       if (validTo < validFrom) throw new BadRequestError('procurement.agreement_validity_inverted');
+      // Each line in a unit that converts to its product's stock unit (INV-14).
+      const units = await this.orders.resolvePurchaseUnits(organizationId, dto.lines);
       const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_AGREEMENT, 'CTR', Number(validFrom.slice(0, 4)));
       const saved = await manager.save(
         manager.create(PurchaseAgreement, {
@@ -88,7 +90,7 @@ export class PurchaseAgreementsService {
               unitPrice: line.unitPrice,
               taxRate: line.taxRate ?? 0,
               maxQuantity: line.maxQuantity ?? null,
-              unitOfMeasure: line.unitOfMeasure ?? 'UND',
+              unitOfMeasure: units[index].unitOfMeasure,
               sortOrder: index,
             }),
           ),

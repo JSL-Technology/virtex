@@ -1348,6 +1348,11 @@
   "accounts_payable.form.total": {
     "literal": "Total"
   },
+  "accounts_payable.form.unit_from_order": {
+    "es": "La unidad de la línea de la orden de compra",
+    "en": "The unit of the purchase order line",
+    "pt": "A unidade da linha do pedido de compra"
+  },
   "accounts_payable.form.withholdings": {
     "es": "Retenciones",
     "en": "Withholdings",
@@ -2125,6 +2130,11 @@
     "es": "La línea «{{description}}» de la orden es de otro producto.",
     "en": "The order line “{{description}}” is for another product.",
     "pt": "A linha “{{description}}” do pedido é de outro produto."
+  },
+  "accounts_payable.purchase_order_line_unit_mismatch": {
+    "es": "La línea «{{description}}» de la orden se pidió en {{ordered}}; la factura la cobra en {{unit}}. Una línea contra la orden va en la unidad de la orden: así se comparan lo pedido, lo recibido y lo facturado.",
+    "en": "Order line «{{description}}» was ordered in {{ordered}}; the bill charges it in {{unit}}. A line against the order is in the order's unit: that is how ordered, received and billed are compared.",
+    "pt": "A linha «{{description}}» do pedido foi pedida em {{ordered}}; a fatura a cobra em {{unit}}. Uma linha contra o pedido vai na unidade do pedido: assim se comparam o pedido, o recebido e o faturado."
   },
   "accounts_payable.purchase_order_not_billable": {
     "es": "La orden de compra {{order}} no se puede facturar en su estado actual: debe estar aprobada, enviada o en recepción.",

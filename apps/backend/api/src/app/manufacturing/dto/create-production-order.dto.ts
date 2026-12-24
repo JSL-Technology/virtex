@@ -1,6 +1,6 @@
 import {
   IsDateString,
-  IsEnum,
+  IsEmpty,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -8,7 +8,6 @@ import {
   IsUUID,
   Min,
 } from 'class-validator';
-import { ProductionStatus } from '../entities/production-order.entity';
 
 /**
  * A production order the caller may create.
@@ -17,6 +16,14 @@ import { ProductionStatus } from '../entities/production-order.entity';
  * set `organizationId` to any value or omit fields the column requires. The tenant is now stamped
  * by the service from the authenticated principal and never read from the body, and every field is
  * validated here.
+ *
+ * ## The status and the quantity produced are not fields
+ *
+ * They were, and an order could be PATCHed to `COMPLETED` with three units produced while no
+ * component left the warehouse and the finished good never entered it (audit 2026-11-07, INV-20 and
+ * INV-OP-1). They are the result of the order's transitions — release, report output, complete,
+ * cancel — which move the stock and book it; a body that tries to set them is refused by name, so
+ * the client learns which route does it instead of being told the property «should not exist».
  */
 export class CreateProductionOrderDto {
   @IsString()
@@ -35,15 +42,6 @@ export class CreateProductionOrderDto {
   @Min(0.01)
   quantityPlanned: number;
 
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @IsOptional()
-  quantityProduced?: number;
-
-  @IsEnum(ProductionStatus)
-  @IsOptional()
-  status?: ProductionStatus;
-
   @IsDateString({ strict: true })
   @IsOptional()
   startDate?: string;
@@ -51,4 +49,12 @@ export class CreateProductionOrderDto {
   @IsDateString({ strict: true })
   @IsOptional()
   endDate?: string;
+
+  /** Refused: the status moves through `release`, `output`, `complete` and `cancel`. */
+  @IsEmpty({ message: 'manufacturing.order_status_through_transitions' })
+  status?: never;
+
+  /** Refused: output is reported, which issues the components and receives the finished good. */
+  @IsEmpty({ message: 'manufacturing.order_output_through_reports' })
+  quantityProduced?: never;
 }

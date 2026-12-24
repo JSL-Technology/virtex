@@ -4,19 +4,20 @@ import { DataSource, Repository } from 'typeorm';
 import { Journal } from './entities/journal.entity';
 import { CreateJournalDto, UpdateJournalDto } from './dto/journal.dto';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
+import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { assertNotInUse } from '../common/database/dependents';
 import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
 
 /**
- * The journals the product's own services look up by code (see `TenantBookkeepingProvisioner`).
+ * The journals the product's own services look up by code: the catalogue itself (`SYSTEM_JOURNALS`), and
+ * not a copy of it. The copy was two journals short, and deleting «ACT-FIJOS» left the company unable
+ * to register a fixed asset (C-10).
  *
  * Renaming or deleting one would not fail where it happened: it would fail later, in an invoice,
  * a payroll or a period close that can no longer find where to post. Their names can change; their
  * codes and their existence cannot.
  */
-export const SYSTEM_JOURNAL_CODES: ReadonlySet<string> = new Set([
-  'VENTAS', 'COMPRAS', 'COBROS', 'PAGOS', 'BANCOS', 'CAJA', 'NOMINA', 'GENERAL', 'DEPREC', 'CIERRE', 'CONCIL', 'ASC',
-]);
+export const SYSTEM_JOURNAL_CODES: ReadonlySet<string> = new Set(Object.values(SYSTEM_JOURNALS).map((journal) => journal.code));
 
 /** A journal as the screens read it: whether it is the product's own, and whether it was used. */
 export interface JournalView extends Journal {
@@ -79,12 +80,17 @@ export class JournalsService {
       throw new BadRequestError('journal_entries.journal_type_fixed_once_used', { count: journal.entryCount });
     }
 
+    if (dto.acceptsManualEntries !== undefined && dto.acceptsManualEntries !== journal.acceptsManualEntries && journal.isSystem) {
+      throw new BadRequestError('journal_entries.system_journal_manual_entries_fixed', { code: journal.code });
+    }
+
     await this.journalRepository.update(
       { id, organizationId },
       {
         code,
         ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
         ...(dto.type !== undefined ? { type: dto.type } : {}),
+        ...(dto.acceptsManualEntries !== undefined ? { acceptsManualEntries: dto.acceptsManualEntries } : {}),
         // A system journal's name is the company's to word, in the books and in any other language.
         ...(dto.nameTranslations !== undefined
           ? { nameTranslations: await translationsAfterEdit(this.dataSource.manager, organizationId, journal.nameTranslations, dto.nameTranslations) }

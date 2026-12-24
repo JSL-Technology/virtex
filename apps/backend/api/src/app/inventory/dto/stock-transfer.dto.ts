@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { IsPositive } from 'class-validator';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../contracts/document-lot.dto';
 
 export class StockTransferLineDto {
   @IsUUID()
@@ -21,6 +22,14 @@ export class StockTransferLineDto {
   @IsNumber({ maxDecimalPlaces: 6 })
   @IsPositive({ message: 'validation.constraints.min|{"min":0}' })
   quantity: number;
+
+  /** The lots or serials to move, in stock units (V4); omitted, the ones that expire first. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 }
 
 export class SaveStockTransferDto {

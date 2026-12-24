@@ -1,7 +1,4 @@
 import { DataSource } from 'typeorm';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -13,21 +10,17 @@ import {
   AccountType,
 } from '../chart-of-accounts/enums/account-enums';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
-import { JournalEntry } from './entities/journal-entry.entity';
-import { JournalEntryAttachment } from './entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from './journal-entries.service';
-import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { JournalEntryImportService } from './journal-entry-import.service';
 import {
   ImportBatchStatus,
   JournalEntryImportBatch,
 } from './entities/journal-entry-import-batch.entity';
 import { FileParserService } from './parsers/file-parser.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { PreviewImportRequestDto } from './dto/journal-entry-import.dto';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
+import { ledgerServiceFor } from './journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * Importing a journal from a file.
@@ -162,20 +155,8 @@ describeWithDb('journal entry import', () => {
       },
     ]);
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    const audit = auditTrailFor(dataSource);
+    const entries = ledgerServiceFor(dataSource, { audit });
 
     const fileParser = {
       parse: jest.fn(async () => ({ headers: Object.keys(parsedRows[0] ?? {}), data: parsedRows })),
@@ -356,7 +337,7 @@ describeWithDb('journal entry import', () => {
 
       const result = await preview(rows);
       expect(result.previews[0].rows[0].error?.messageKey).toBe(
-        'journal_entries.import.account_code_grouping_account_cannot_take',
+        'journal_entries.account_code_p2_does_not_accept',
       );
     });
 
@@ -366,7 +347,7 @@ describeWithDb('journal entry import', () => {
 
       const result = await preview(rows);
       expect(result.previews[0].rows[0].error?.messageKey).toBe(
-        'journal_entries.import.account_code_inactive',
+        'journal_entries.account_inactive',
       );
     });
   });

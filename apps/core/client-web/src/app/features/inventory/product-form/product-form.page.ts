@@ -26,6 +26,9 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { UnitOfMeasure, UnitsOfMeasureService } from '../../masters/data/units-of-measure.service';
 import { CountryPackService } from '../../../core/api/country-pack.service';
+import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
+import { ProductTrackingService } from '../data/product-tracking.service';
+import { TRACKING_METHODS, TrackingMethod } from '../data/stock.service';
 import { roundTyped } from '@virtex/shared/money';
 
 /** The form's controls and their label keys: what the problem summary names. */
@@ -39,6 +42,7 @@ const PRODUCT_FIELD_LABELS: Record<string, string> = {
   reorderLevel: 'inventory.product_form.reorder_level',
   categoryId: 'inventory.product_form.category',
   status: 'inventory.product_form.status',
+  scalePlu: 'inventory.product_form.scale_plu',
 };
 
 /** What a product's numeric(18,6) price and cost columns hold; the API refuses more. */
@@ -46,7 +50,7 @@ const MAX_UNIT_AMOUNT = 999_999_999_999;
 
 @Component({
   selector: 'app-product-form-page',
-  imports: [VxNumberInputDirective, ReactiveFormsModule, RouterLink, HasPermissionDirective, LucideAngularModule, TranslateModule, DraftShellComponent, BarcodeScannerComponent, ...VX_FORM_A11Y, ...FORMAT_PIPES],
+  imports: [VxNumberInputDirective, ReactiveFormsModule, RouterLink, HasPermissionDirective, LucideAngularModule, TranslateModule, DraftShellComponent, BarcodeScannerComponent, LotLinesEditorComponent, ...VX_FORM_A11Y, ...FORMAT_PIPES],
   templateUrl: './product-form.page.html',
   styleUrls: ['./product-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -164,6 +168,48 @@ export class ProductFormPage implements OnInit {
       : units.length ? units : [{ symbol: 'UND', nameKey: 'uom.unit' }];
   });
   private readonly currentUnit = signal<string | null>(null);
+
+  /**
+   * Its packagings (audit 2026-11-07, INV-14): what one box, pack or sack holds of the unit stock
+   * is counted in. A row with no unit is ignored; one with a unit needs a positive quantity.
+   */
+  readonly packagings = signal<Array<{ unitOfMeasure: string; factor: number | null }>>([]);
+  /** The stock unit as the form has it now, for the «= 24 UND» beside each packaging. */
+  readonly stockUnit = signal<string>('UND');
+
+  /** Units a packaging, a purchase or a sales unit can be: any but the stock unit. */
+  readonly otherUnits = computed(() => this.unitOptions().filter((unit) => unit.symbol !== this.stockUnit()));
+
+  /** A packaging row the server would refuse: a unit with no positive quantity, or one repeated. */
+  readonly packagingProblem = computed<string | null>(() => {
+    const seen = new Set<string>();
+    for (const row of this.packagings()) {
+      if (!row.unitOfMeasure) continue;
+      if (!(Number(row.factor) > 0)) return 'inventory.product_form.packaging_needs_quantity';
+      if (seen.has(row.unitOfMeasure)) return 'inventory.product_form.packaging_repeated';
+      seen.add(row.unitOfMeasure);
+    }
+    return null;
+  });
+
+  addPackaging(): void {
+    this.packagings.update((rows) => [...rows, { unitOfMeasure: '', factor: null }]);
+  }
+
+  removePackaging(index: number): void {
+    this.packagings.update((rows) => rows.filter((_, i) => i !== index));
+  }
+
+  setPackaging(index: number, change: Partial<{ unitOfMeasure: string; factor: number | null }>): void {
+    this.packagings.update((rows) => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
+  }
+
+  /** `number` inputs give a string; blank is «not given». */
+  factorInput(value: string): number | null {
+    if (value === '' || value === null || value === undefined) return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
   isEditMode = signal(false);
   isLoading = signal(true);
   imagePreview = signal<string | ArrayBuffer | null>(null);
@@ -206,6 +252,15 @@ export class ProductFormPage implements OnInit {
       kind: ['GOOD'],
       //  Unit of measure, from the platform catalogue. `UND` is what the column defaults to.
       unitOfMeasure: ['UND'],
+      //  Las unidades en que se compra y se vende por defecto (INV-14): vacías, la de inventario.
+      purchaseUnitOfMeasure: [null as string | null],
+      salesUnitOfMeasure: [null as string | null],
+      //  Seguimiento por lote o por número de serie, y fecha de vencimiento por lote (V4). Cambia
+      //  solo mientras no hay existencias; el servidor lo hace cumplir.
+      trackingMethod: ['NONE' as TrackingMethod],
+      tracksExpiry: [{ value: false, disabled: true }],
+      //  Al crear con saldo inicial un artículo con lotes: qué lotes son ese saldo.
+      openingLots: [[] as Array<{ code?: string | null; quantity: number; expiryDate?: string | null; manufacturedOn?: string | null }>],
       //  Tratamiento fiscal y tasa. El formulario no los tenía, así que todo producto nacía
       //  «gravado al 0 %» y el punto de venta cobraba sin impuesto (QA C-08). La tasa se elige de
       //  las que el mercado del inquilino aplica y viaja como fracción (0.18), nunca como 18.
@@ -215,9 +270,13 @@ export class ProductFormPage implements OnInit {
       exciseTaxId: [null as string | null],
       barcode: ['', [Validators.maxLength(64), Validators.pattern(/^[0-9A-Za-z-]*$/)]],
       brand: ['', [Validators.maxLength(120)]],
+      //  El código del artículo en las balanzas de la tienda (V6): la etiqueta que imprime la
+      //  balanza lo lleva y la caja lo reconoce. De 1 a 6 dígitos; los ceros a la izquierda no cuentan.
+      scalePlu: ['', [Validators.pattern(/^\s*\d{0,6}\s*$/)]],
     });
 
     this.productForm.get('cost')?.valueChanges.subscribe((cost) => this.costValue.set(Number(cost) || 0));
+    this.productForm.get('unitOfMeasure')?.valueChanges.subscribe((unit) => this.stockUnit.set(unit || 'UND'));
     this.productForm.get('price')?.valueChanges.subscribe((price) => this.priceValue.set(Number(price) || 0));
 
     // A suggestion stops being one as soon as the person changes the field.
@@ -237,9 +296,28 @@ export class ProductFormPage implements OnInit {
       if (treatment !== 'TAXED') rate?.setValue(0, { emitEvent: false });
       else if (!Number(rate?.value)) rate?.setValue(this.taxRates()[0] ?? null, { emitEvent: false });
     });
+    this.productForm.get('trackingMethod')?.valueChanges.subscribe((method: TrackingMethod) => {
+      this.trackingValue.set(method);
+      const expiry = this.productForm.get('tracksExpiry');
+      // An expiry is written on a lot: without lots there is nothing to write it on.
+      if (method === 'NONE') {
+        expiry?.setValue(false, { emitEvent: false });
+        expiry?.disable({ emitEvent: false });
+        this.productForm.get('openingLots')?.setValue([], { emitEvent: false });
+      } else {
+        expiry?.enable({ emitEvent: false });
+      }
+    });
+    this.productForm.get('tracksExpiry')?.valueChanges.subscribe((value) => this.expiryValue.set(Boolean(value)));
+    this.productForm.get('stock')?.valueChanges.subscribe((value) => this.openingStock.set(Number(value) || 0));
     this.productForm.get('kind')?.valueChanges.subscribe((kind) => {
       // A service is sold by the service unless someone already chose a unit.
       const unit = this.productForm.get('unitOfMeasure');
+      if (kind === 'SERVICE') {
+        this.packagings.set([]);
+        // A service is not kept in a warehouse, so it has no lots either.
+        this.productForm.get('trackingMethod')?.setValue('NONE');
+      }
       if (unit && !unit.dirty) unit.setValue(kind === 'SERVICE' ? 'SRV' : 'UND', { emitEvent: false });
       const stock = this.productForm.get('stock');
       if (kind === 'SERVICE') {
@@ -298,7 +376,19 @@ export class ProductFormPage implements OnInit {
         );
         this.fiscalCodes.set({ ...(product.fiscalCodes ?? {}) });
         this.currentUnit.set(product.unitOfMeasure ?? null);
+        this.stockUnit.set(product.unitOfMeasure ?? 'UND');
+        this.packagings.set(
+          (product.unitConversions ?? []).map((row) => ({ unitOfMeasure: row.unitOfMeasure, factor: Number(row.factor) })),
+        );
         this.onHand.set(Number(product.stock ?? 0));
+        this.trackingValue.set(product.trackingMethod ?? 'NONE');
+        this.expiryValue.set(Boolean(product.tracksExpiry));
+        if ((product.trackingMethod ?? 'NONE') !== 'NONE') this.productForm.get('tracksExpiry')?.enable({ emitEvent: false });
+        // Tracking changes only with nothing in stock: said here, enforced by the server.
+        if (Number(product.stock ?? 0) !== 0) {
+          this.productForm.get('trackingMethod')?.disable({ emitEvent: false });
+          this.productForm.get('tracksExpiry')?.disable({ emitEvent: false });
+        }
         //  Las existencias son el saldo de los movimientos: se ven aquí y se cambian con un ajuste
         //  de inventario, que tiene almacén, motivo, número y asiento. El costo de lo que ya se tiene
         //  también: cambiarlo revalúa existencias, y eso es un ajuste.
@@ -497,6 +587,19 @@ export class ProductFormPage implements OnInit {
   /** Stock as loaded: it is shown, never edited here. */
   readonly onHand = signal<number | null>(null);
 
+  // ── Lots and serial numbers (V4) ───────────────────────────────────────────────────────────
+  protected readonly trackingMethods = TRACKING_METHODS;
+  private readonly productTracking = inject(ProductTrackingService);
+  readonly trackingValue = signal<TrackingMethod>('NONE');
+  readonly expiryValue = signal(false);
+  readonly openingStock = signal(0);
+  /** A new tracked product with an opening stock states which lots that stock is. */
+  readonly needsOpeningLots = computed(() => !this.isEditMode() && this.trackingValue() !== 'NONE' && this.openingStock() > 0);
+
+  protected trackingKey(method: TrackingMethod): string {
+    return `inventory.product_form.tracking.${method.toLowerCase()}`;
+  }
+
   /** The kardex of this product, and a new adjustment for it — where its stock is changed. */
   protected readonly kardexLink = computed(() => this.organization.urlFor('/inventory/movements'));
   protected readonly adjustLink = computed(() => this.organization.urlFor('/inventory/adjustments/new'));
@@ -512,8 +615,28 @@ export class ProductFormPage implements OnInit {
 
     this.problems.set([]);
 
+    const packagingProblem = this.packagingProblem();
+    if (packagingProblem) {
+      this.notificationService.showError(packagingProblem);
+      return;
+    }
+
     const formValue = this.productForm.getRawValue();
+    //  Todos los empaques: lo que se envía reemplaza lo que había (INV-14).
+    formValue.unitConversions = this.packagings()
+      .filter((row) => row.unitOfMeasure)
+      .map((row) => ({ unitOfMeasure: row.unitOfMeasure, factor: Number(row.factor) }));
+    formValue.purchaseUnitOfMeasure ||= null;
+    formValue.salesUnitOfMeasure ||= null;
+    formValue.scalePlu = String(formValue.scalePlu ?? '').trim() || null;
     const productId = this.id();
+    //  Los lotes del saldo inicial solo existen al crear un artículo con lotes y con saldo.
+    if (productId || !this.needsOpeningLots() || !formValue.openingLots?.length) delete (formValue as { openingLots?: unknown }).openingLots;
+    //  Un seguimiento bloqueado (hay existencias) no se envía: no cambió.
+    if (this.productForm.get('trackingMethod')?.disabled) {
+      delete (formValue as { trackingMethod?: unknown }).trackingMethod;
+      delete (formValue as { tracksExpiry?: unknown }).tracksExpiry;
+    }
     formValue.attributes = this.attributes().length
       ? Object.fromEntries(this.attributes().map((a) => [a.key, a.value]))
       : null;
@@ -539,6 +662,7 @@ export class ProductFormPage implements OnInit {
 
     operation.subscribe({
       next: () => {
+        if (productId) this.productTracking.forget(productId);
         this.notificationService.showSuccess(this.isEditMode() ? 'inventory.product_form.product_updated' : 'inventory.product_form.product_created');
         //  Esta ventana ya cumplió: el registro existe y la página se va a la lista. Si se dejara
         //  abierta seguiría anunciándose como «el formulario nuevo», y el siguiente clic en «Nuevo»

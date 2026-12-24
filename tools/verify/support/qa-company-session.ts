@@ -26,6 +26,8 @@ import {
   PendingRegistrationStatus,
 } from '../../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
 import { runAsTenantJob } from '../../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { organizationTimeZone } from '../../../apps/backend/api/src/app/shared/fiscal-clock';
+import { companyDay } from './company-calendar';
 import { purgeProbeAccounts } from '../probe-cleanup';
 import { Test } from '@nestjs/testing';
 
@@ -55,8 +57,18 @@ function argentineCompanyCuit(seed: number): string {
 export const QA_OWNER_PASSWORD = 'QaVerificador!2026';
 
 /** What the signup of a QA company in each market needs that differs between them. */
-export const MARKET_FIXTURES: Record<string, (stamp: number) => { taxId: string; city: string; state: string; postalCode: string }> = {
-  DO: (stamp) => ({ taxId: dominicanRnc(String(13400000 + (stamp % 500000))), city: 'Santo Domingo', state: '32', postalCode: '10101' }),
+export const MARKET_FIXTURES: Record<
+  string,
+  (stamp: number) => { taxId: string; city: string; state: string; postalCode: string; fiscalProfile?: Record<string, string> }
+> = {
+  // The Dominican signup asks the income type every document declares (audit 2026-12-13, F-06).
+  DO: (stamp) => ({
+    taxId: dominicanRnc(String(13400000 + (stamp % 500000))),
+    city: 'Santo Domingo',
+    state: '32',
+    postalCode: '10101',
+    fiscalProfile: { tipoIngreso: '01' },
+  }),
   AR: (stamp) => ({ taxId: argentineCompanyCuit(stamp), city: 'Buenos Aires', state: 'C', postalCode: 'C1001' }),
 };
 
@@ -111,6 +123,11 @@ export async function bootApplication(overrides: ProviderOverride[] = []): Promi
 export interface QaCompanySessionOptions {
   /** Seeded platform roles (`organization_id IS NULL`) to hand the owner before they sign in. */
   platformRoles?: string[];
+  /**
+   * The company's answers to its authority (`organizations.fiscal_profile`), in place of the ones
+   * its market's signup asks for — `{}` is a company that signed up before they were asked.
+   */
+  fiscalProfile?: Record<string, string>;
   /** Leaves the companies of other probes as they are, instead of releasing their addresses and tax identifiers. */
   besideOthers?: boolean;
 }
@@ -134,6 +151,8 @@ export interface QaCompanySession {
   query<T = Record<string, string>>(sql: string, params?: unknown[]): Promise<T[]>;
   /** Whether the owner signed in (the first check every verifier makes). */
   signedIn: boolean;
+  /** A calendar day as the company's books read it, `offset` days from its today (`support/company-calendar.ts`). */
+  day(offset?: number): string;
 }
 
 /**
@@ -170,7 +189,7 @@ export async function qaCompanySession(
       organizationName: `QA-${label.toUpperCase()} ${stamp}`,
       taxId: market.taxId,
       taxpayerKind: 'company',
-      fiscalProfile: {},
+      fiscalProfile: options.fiscalProfile ?? market.fiscalProfile ?? {},
       fiscalRegionId: region.id,
       industry: 'technology',
       companySize: '1-10',
@@ -213,10 +232,13 @@ export async function joinQaCompany(
 ): Promise<QaCompanySession> {
   const ds = app.get(DataSource);
   const session = await signIn(app, email, QA_OWNER_PASSWORD, remoteAddress);
+  const [organization] = await ds.query(`SELECT country, timezone FROM organizations WHERE id = $1`, [organizationId]);
+  const timeZone = organizationTimeZone(organization);
   return {
     organizationId,
     email,
     signedIn: session.signedIn,
+    day: (offset = 0) => companyDay(timeZone, offset),
     call: session.call,
     query: <T>(sql: string, params: unknown[] = []) => runAsTenantJob(ds, organizationId, () => ds.query(sql, params)) as Promise<T[]>,
   };

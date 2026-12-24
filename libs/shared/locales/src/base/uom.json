@@ -29,10 +29,40 @@
     "en": "The unit “{{symbol}}” is used by {{count}} product(s); change their unit before deleting it.",
     "pt": "A unidade “{{symbol}}” é usada por {{count}} produto(s); altere a unidade deles antes de excluí-la."
   },
+  "uom.errors.no_conversion": {
+    "es": "«{{product}}» se lleva en inventario en {{stockUnit}} y no hay conversión de {{unit}} a {{stockUnit}}. Define cuánto contiene un {{unit}} en los empaques del producto, o dale una razón a la unidad dentro de su categoría.",
+    "en": "«{{product}}» is stocked in {{stockUnit}} and there is no conversion from {{unit}} to {{stockUnit}}. State what one {{unit}} holds in the product's packagings, or give the unit a ratio within its category.",
+    "pt": "«{{product}}» é controlado em estoque em {{stockUnit}} e não há conversão de {{unit}} para {{stockUnit}}. Defina quanto contém um {{unit}} nas embalagens do produto, ou dê à unidade uma razão dentro da sua categoria."
+  },
   "uom.errors.not_found": {
     "es": "La unidad no existe o ya fue eliminada.",
     "en": "The unit doesn't exist or was already deleted.",
     "pt": "A unidade não existe ou já foi excluída."
+  },
+  "uom.errors.packaging_is_stock_unit": {
+    "es": "{{unit}} es la unidad de inventario del producto: un empaque es otra unidad.",
+    "en": "{{unit}} is the product's stock unit: a packaging is another unit.",
+    "pt": "{{unit}} é a unidade de estoque do produto: uma embalagem é outra unidade."
+  },
+  "uom.errors.packaging_repeated": {
+    "es": "El empaque {{unit}} está repetido.",
+    "en": "Packaging {{unit}} is repeated.",
+    "pt": "A embalagem {{unit}} está repetida."
+  },
+  "uom.errors.purchase_unit_does_not_convert": {
+    "es": "La unidad de compra {{unit}} no se convierte a la unidad de inventario {{stockUnit}}. Agrega el empaque {{unit}} con lo que contiene, o elige otra unidad.",
+    "en": "Purchase unit {{unit}} does not convert to stock unit {{stockUnit}}. Add packaging {{unit}} with what it holds, or choose another unit.",
+    "pt": "A unidade de compra {{unit}} não se converte na unidade de estoque {{stockUnit}}. Adicione a embalagem {{unit}} com o que contém, ou escolha outra unidade."
+  },
+  "uom.errors.ratio_fixed_in_use": {
+    "es": "La equivalencia de {{symbol}} ya no puede cambiar: {{count}} producto(s) se guardan, compran o venden en esa unidad. Los documentos ya escritos conservan la suya; crea otra unidad si el empaque cambió.",
+    "en": "The equivalence of {{symbol}} can no longer change: {{count}} product(s) are kept, bought or sold in it. Documents already written keep theirs; create another unit if the packaging changed.",
+    "pt": "A equivalência de {{symbol}} não pode mais mudar: {{count}} produto(s) são guardados, comprados ou vendidos nessa unidade. Os documentos já escritos conservam a sua; crie outra unidade se a embalagem mudou."
+  },
+  "uom.errors.sales_unit_does_not_convert": {
+    "es": "La unidad de venta {{unit}} no se convierte a la unidad de inventario {{stockUnit}}. Agrega el empaque {{unit}} con lo que contiene, o elige otra unidad.",
+    "en": "Sales unit {{unit}} does not convert to stock unit {{stockUnit}}. Add packaging {{unit}} with what it holds, or choose another unit.",
+    "pt": "A unidade de venda {{unit}} não se converte na unidade de estoque {{stockUnit}}. Adicione a embalagem {{unit}} com o que contém, ou escolha outra unidade."
   },
   "uom.errors.symbol_format": {
     "es": "El símbolo solo admite letras, números y guiones.",
@@ -43,6 +73,11 @@
     "es": "Ya existe una unidad con el símbolo «{{symbol}}».",
     "en": "A unit with the symbol “{{symbol}}” already exists.",
     "pt": "Já existe uma unidade com o símbolo “{{symbol}}”."
+  },
+  "uom.errors.unknown_unit": {
+    "es": "La unidad «{{unit}}» no existe: ni en el catálogo compartido ni entre las unidades de la empresa.",
+    "en": "Unit «{{unit}}» does not exist: neither in the shared catalogue nor among the company's own units.",
+    "pt": "A unidade «{{unit}}» não existe: nem no catálogo compartilhado nem entre as unidades da empresa."
   },
   "uom.foot": {
     "es": "Pie",

@@ -21,7 +21,10 @@ import {
   JournalEntryImportBatch,
 } from './entities/journal-entry-import-batch.entity';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
-import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
+import { BadRequestError, isLocalizedError, NotFoundError } from '../i18n/localized.exception';
+import { organizationLedgerAccounts, type OrganizationControlAccounts } from '../organizations/contracts/ledger-accounts.contract';
+import { JournalEntryStatus } from './entities/journal-entry.entity';
+import { assertControlLine, assertPostable } from './posting/account-rules';
 import { LocalizedResult } from '../i18n/localized-message';
 import { parseDecimal } from '../common/parse-decimal';
 import { toCents } from '../common/money';
@@ -66,6 +69,28 @@ const MAX_ROWS = 20_000;
  * And no check that the account it mapped to could take a movement at all, so an import could post
  * to a grouping account — which no other path in the product allows.
  */
+/** What the rows of a file are read against. */
+interface ImportReading {
+  accountsByCode: ReadonlyMap<string, Account>;
+  controlAccounts: OrganizationControlAccounts;
+  /** The company's customers and suppliers the file names, by tax id with letters and digits only. */
+  customers: ReadonlyMap<string, string>;
+  suppliers: ReadonlyMap<string, string>;
+}
+
+const taxIdKey = (value: unknown): string => String(value ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+
+/** Ask a rule of the ledger and keep its refusal as this row's error. */
+function refusalOf(rule: () => void): ImportRowErrorDto | null {
+  try {
+    rule();
+    return null;
+  } catch (error) {
+    if (isLocalizedError(error)) return { messageKey: error.messageKey, params: error.params as ImportRowErrorDto['params'] };
+    throw error;
+  }
+}
+
 @Injectable()
 export class JournalEntryImportService {
   private readonly logger = new Logger(JournalEntryImportService.name);
@@ -99,11 +124,15 @@ export class JournalEntryImportService {
       });
     }
 
-    const accounts = await this.dataSource.manager.find(Account, {
-      where: { organizationId },
-      select: ['id', 'code', 'isPostable', 'isActive'],
-    });
-    const accountsByCode = new Map(accounts.map((account) => [account.code, account]));
+    const accounts = await this.dataSource.manager.find(Account, { where: { organizationId } });
+    const settings = await organizationLedgerAccounts(this.dataSource.manager, organizationId);
+    if (!settings) throw new BadRequestError('shared.organization_settings_not_found');
+    const reading: ImportReading = {
+      accountsByCode: new Map(accounts.map((account) => [account.code, account])),
+      controlAccounts: settings.control,
+      customers: await this.partiesByTaxId(organizationId, 'customers', data, mapping.columnMapping.customerTaxId),
+      suppliers: await this.partiesByTaxId(organizationId, 'suppliers', data, mapping.columnMapping.supplierTaxId),
+    };
 
     const generalJournal = await this.dataSource
       .getRepository(Journal)
@@ -127,7 +156,7 @@ export class JournalEntryImportService {
     const postable: CreateJournalEntryDto[] = [];
 
     for (const [entryId, rows] of this.groupRows(data, mapping.columnMapping.entryId)) {
-      const preview = this.previewEntry(entryId, rows, mapping, accountsByCode);
+      const preview = this.previewEntry(entryId, rows, mapping, reading);
       previews.push(preview.dto);
       if (preview.entry) {
         postable.push({
@@ -172,7 +201,7 @@ export class JournalEntryImportService {
     entryId: string,
     rows: Record<string, string>[],
     mapping: PreviewImportRequestDto,
-    accountsByCode: Map<string, Pick<Account, 'id' | 'code' | 'isPostable' | 'isActive'>>,
+    reading: ImportReading,
   ): { dto: PreviewedJournalEntryDto; entry: CreateJournalEntryDto | null } {
     const columns = mapping.columnMapping;
     const entryErrors: ImportRowErrorDto[] = [];
@@ -184,9 +213,27 @@ export class JournalEntryImportService {
     let creditCents = 0;
     let allRowsValid = true;
 
+    // The date and description come from the first row, so they are read once, here, rather than per
+    // row. An unreadable date used to become `Invalid Date` and then throw out of `toISOString()` —
+    // a 500 for a typo in a spreadsheet.
+    const first = rows[0] ?? {};
+    const rawDate = String(first[columns.date] ?? '').trim();
+    const parsed = parseDate(rawDate, mapping.dateFormat, new Date());
+    const date = rawDate && isValid(parsed) ? this.toIsoDate(parsed) : null;
+    if (!date) {
+      entryErrors.push({
+        messageKey: 'journal_entries.import.date_value_does_not_match_format',
+        params: { value: rawDate, format: mapping.dateFormat },
+      });
+    }
+
     const lines: CreateJournalEntryDto['lines'] = [];
     const validatedRows = rows.map((row, index) => {
-      const error = this.validateRow(row, columns, mapping.decimalSeparator, accountsByCode);
+      const party = {
+        customerId: this.partyOf(row, columns.customerTaxId, reading.customers),
+        supplierId: this.partyOf(row, columns.supplierTaxId, reading.suppliers),
+      };
+      const error = this.validateRow(row, index + 1, mapping, reading, party, date);
       if (error) {
         allRowsValid = false;
         return { lineNumber: index + 1, isValid: false, error, data: row };
@@ -198,7 +245,9 @@ export class JournalEntryImportService {
       creditCents += toCents(credit);
 
       lines.push({
-        accountId: accountsByCode.get(String(row[columns.accountCode]).trim())!.id,
+        accountId: (reading.accountsByCode.get(String(row[columns.accountCode]).trim()) as Account).id,
+        ...(party.customerId ? { customerId: party.customerId } : {}),
+        ...(party.supplierId ? { supplierId: party.supplierId } : {}),
         debit,
         credit,
         description: columns.lineDescription ? (row[columns.lineDescription] ?? '') : '',
@@ -210,19 +259,6 @@ export class JournalEntryImportService {
       entryErrors.push({
         messageKey: 'journal_entries.import.entry_does_not_balance_debits_debit',
         params: { debit: debitCents / 100, credit: creditCents / 100 },
-      });
-    }
-
-    // The date and description come from the first row, so they are validated once, here, rather
-    // than per row. An unreadable date used to become `Invalid Date` and then throw out of
-    // `toISOString()` — a 500 for a typo in a spreadsheet.
-    const first = rows[0] ?? {};
-    const rawDate = String(first[columns.date] ?? '').trim();
-    const parsed = parseDate(rawDate, mapping.dateFormat, new Date());
-    if (!rawDate || !isValid(parsed)) {
-      entryErrors.push({
-        messageKey: 'journal_entries.import.date_value_does_not_match_format',
-        params: { value: rawDate, format: mapping.dateFormat },
       });
     }
 
@@ -241,15 +277,12 @@ export class JournalEntryImportService {
       rows: validatedRows,
     };
 
-    if (!allRowsValid || entryErrors.length > 0) return { dto, entry: null };
+    if (!allRowsValid || entryErrors.length > 0 || !date) return { dto, entry: null };
 
     return {
       dto,
       entry: {
-        // `date-fns` builds a local `Date` and these getters read it back locally, so the two
-        // halves agree in every zone. Routing this through `common/dates`, whose `toIsoDate` is
-        // UTC, would move every imported entry by a day east of Greenwich.
-        date: this.toIsoDate(parsed),
+        date,
         description,
         journalId: '',
         lines,
@@ -257,25 +290,32 @@ export class JournalEntryImportService {
     };
   }
 
-  /** Everything that can be wrong with one row, in the order a reader would want to hear it. */
+  /**
+   * Everything that can be wrong with one row, in the order a reader would want to hear it. What an
+   * account takes and whom its line must name are the ledger's own rules, asked here: a row the
+   * preview calls good is a row the ledger accepts.
+   */
   private validateRow(
     row: Record<string, string>,
-    columns: PreviewImportRequestDto['columnMapping'],
-    decimalSeparator: '.' | ',',
-    accountsByCode: Map<string, Pick<Account, 'id' | 'code' | 'isPostable' | 'isActive'>>,
+    lineNumber: number,
+    mapping: PreviewImportRequestDto,
+    reading: ImportReading,
+    party: { customerId?: string; supplierId?: string },
+    date: string | null,
   ): ImportRowErrorDto | null {
+    const columns = mapping.columnMapping;
     for (const column of [columns.debit, columns.credit]) {
       const raw = row[column];
-      if (parseDecimal(raw, decimalSeparator) === null) {
+      if (parseDecimal(raw, mapping.decimalSeparator) === null) {
         return {
           messageKey: 'journal_entries.import.amount_value_cannot_read_with_decimal',
-          params: { value: String(raw ?? ''), separator: decimalSeparator },
+          params: { value: String(raw ?? ''), separator: mapping.decimalSeparator },
         };
       }
     }
 
-    const debit = parseDecimal(row[columns.debit], decimalSeparator) ?? 0;
-    const credit = parseDecimal(row[columns.credit], decimalSeparator) ?? 0;
+    const debit = parseDecimal(row[columns.debit], mapping.decimalSeparator) ?? 0;
+    const credit = parseDecimal(row[columns.credit], mapping.decimalSeparator) ?? 0;
 
     // A negative debit is a credit written in the wrong column; accepting it would let one line
     // silently reverse the sense of the entry.
@@ -290,30 +330,51 @@ export class JournalEntryImportService {
     }
 
     const code = String(row[columns.accountCode] ?? '').trim();
-    const account = accountsByCode.get(code);
+    const account = reading.accountsByCode.get(code);
     if (!account) {
       return { messageKey: 'journal_entries.import.no_account_with_code_code_exists', params: { code } };
     }
-    // Nothing checked either of these. An import could post to a grouping account, which no other
-    // path in the product allows, and to an account someone had deactivated.
-    if (!account.isPostable) {
-      return {
-        messageKey: 'journal_entries.import.account_code_grouping_account_cannot_take',
-        params: { code },
-      };
+    for (const [column, id, messageKey] of [
+      [columns.customerTaxId, party.customerId, 'journal_entries.import.customer_not_found'],
+      [columns.supplierTaxId, party.supplierId, 'journal_entries.import.supplier_not_found'],
+    ] as const) {
+      const taxId = column ? String(row[column] ?? '').trim() : '';
+      if (taxId && !id) return { messageKey, params: { taxId } };
     }
-    if (!account.isActive) {
-      return { messageKey: 'journal_entries.import.account_code_inactive', params: { code } };
-    }
+    return refusalOf(() => {
+      if (date) assertPostable(account, date);
+      assertControlLine(party, lineNumber, account, reading.controlAccounts);
+    });
+  }
 
-    return null;
+  /** The customer or supplier a row names, by tax id written with or without dashes. */
+  private partyOf(row: Record<string, string>, column: string | undefined, parties: ReadonlyMap<string, string>): string | undefined {
+    return column ? parties.get(taxIdKey(row[column])) : undefined;
+  }
+
+  /** The company's customers or suppliers whose tax ids the file names, all read at once. */
+  private async partiesByTaxId(
+    organizationId: string,
+    table: 'customers' | 'suppliers',
+    data: Array<Record<string, string>>,
+    column: string | undefined,
+  ): Promise<ReadonlyMap<string, string>> {
+    if (!column) return new Map();
+    const keys = [...new Set(data.map((row) => taxIdKey(row[column])).filter(Boolean))];
+    if (keys.length === 0) return new Map();
+    const rows: Array<{ id: string; key: string }> = await this.dataSource.query(
+      `SELECT "id", upper(regexp_replace("taxId", '[^0-9A-Za-z]', '', 'g')) AS "key" FROM "${table}"
+        WHERE "organization_id" = $1 AND upper(regexp_replace("taxId", '[^0-9A-Za-z]', '', 'g')) = ANY($2::text[])`,
+      [organizationId, keys],
+    );
+    return new Map(rows.map((row) => [row.key, row.id]));
   }
 
   async confirm(
     confirmDto: ConfirmImportDto,
     organizationId: string,
     userId: string,
-  ): Promise<LocalizedResult<{ createdEntriesCount: number }>> {
+  ): Promise<LocalizedResult<{ createdEntriesCount: number; pendingApprovalCount: number }>> {
     const batch = await this.batchRepository.findOneBy({
       id: confirmDto.batchId,
       organizationId,
@@ -328,6 +389,7 @@ export class JournalEntryImportService {
 
     const totalEntries = batch.entries.length;
     let processedCount = 0;
+    let pendingApproval = 0;
 
     try {
       await this.dataSource.transaction(async (manager) => {
@@ -349,9 +411,12 @@ export class JournalEntryImportService {
         }
 
         for (const entryDto of batch.entries) {
-          await this.journalEntriesService.createWithManager(manager, entryDto, organizationId, {
+          // Entries a person wrote, in a file: the same quota, budget and approval as on the form.
+          const entry = await this.journalEntriesService.record(manager, entryDto, organizationId, {
             actorUserId: userId,
+            source: { type: 'JOURNAL_ENTRY_IMPORT', id: batch.id },
           });
+          if (entry.status === JournalEntryStatus.PENDING_APPROVAL) pendingApproval += 1;
           processedCount += 1;
         }
       });
@@ -380,6 +445,7 @@ export class JournalEntryImportService {
       status: 'SUCCESS',
       messageKey: 'journal_entries.import_confirmed_processed',
       createdEntriesCount: totalEntries,
+      pendingApprovalCount: pendingApproval,
     });
 
     this.logger.log(`Lote de importación ${batch.id} confirmado: ${totalEntries} asientos.`);
@@ -387,6 +453,8 @@ export class JournalEntryImportService {
     return {
       messageKey: 'journal_entries.import_confirmed_processed',
       createdEntriesCount: totalEntries,
+      // The ones above the company's approval threshold: written, and not in the books yet.
+      pendingApprovalCount: pendingApproval,
     };
   }
 
@@ -417,6 +485,11 @@ export class JournalEntryImportService {
    * Deliberately not `common/dates`, whose `toIsoDate` is UTC: `date-fns` builds a *local* `Date`,
    * so reading it in UTC would move every imported entry by a day for any deployment east of
    * Greenwich. `csv-parser.spec.ts` pins the same invariant for bank statements.
+   */
+  /**
+   * `date-fns` builds a local `Date` and these getters read it back locally, so the two halves agree
+   * in every zone. `toIsoDate` of `common/dates` is UTC, and would move every imported entry by a day
+   * east of Greenwich.
    */
   private toIsoDate(date: Date): string {
     const year = date.getFullYear().toString().padStart(4, '0');

@@ -1,0 +1,103 @@
+<vx-list-shell
+  titleKey="inventory.reservations.title"
+  subtitleKey="inventory.reservations.subtitle"
+  [count]="total()"
+  [loading]="loading()"
+  [error]="error()"
+  [empty]="empty()"
+  (reload)="load()"
+>
+  @if (narrowed()) {
+    <a listActions routerLink="/inventory/reservations" class="secondary-button">
+      <span>{{ 'inventory.reservations.show_all' | translate }}</span>
+    </a>
+  }
+
+  <div listFilters class="doc-filter">
+    <label for="reservations-status">{{ 'inventory.common.status_label' | translate }}</label>
+    <select id="reservations-status" [ngModel]="status()" (ngModelChange)="status.set($event); applyFilters()">
+      @for (value of statuses; track value) {
+        <option [value]="value">{{ statusKey(value) | translate }}</option>
+      }
+      <option value="ALL">{{ 'inventory.reservations.status.all' | translate }}</option>
+    </select>
+  </div>
+  <div listFilters class="doc-filter">
+    <label for="reservations-warehouse">{{ 'inventory.common.warehouse' | translate }}</label>
+    <select id="reservations-warehouse" [ngModel]="warehouseFilter()" (ngModelChange)="warehouseFilter.set($event); applyFilters()">
+      <option value="">{{ 'inventory.common.all_warehouses' | translate }}</option>
+      @for (warehouse of warehouses(); track warehouse.id) {
+        <option [value]="warehouse.id">{{ warehouse.name | vxName: warehouse.nameTranslations }}</option>
+      }
+    </select>
+  </div>
+
+  <div listEmpty class="empty-copy">
+    <p class="ls__state-title">{{ 'inventory.reservations.empty_title' | translate }}</p>
+    <p class="ls__state-help">{{ 'inventory.reservations.empty_help' | translate }}</p>
+  </div>
+
+  <div class="table-container card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ 'inventory.reservations.document' | translate }}</th>
+          <th>{{ 'inventory.common.product' | translate }}</th>
+          <th>{{ 'inventory.common.warehouse' | translate }}</th>
+          <th class="numeric">{{ 'inventory.reservations.quantity' | translate }}</th>
+          <th class="numeric">{{ 'inventory.reservations.open' | translate }}</th>
+          <th class="numeric">{{ 'inventory.reservations.consumed' | translate }}</th>
+          <th class="numeric">{{ 'inventory.reservations.released' | translate }}</th>
+          <th class="numeric">{{ 'inventory.reservations.transferred' | translate }}</th>
+          <th>{{ 'inventory.common.status_label' | translate }}</th>
+          <th>{{ 'inventory.reservations.since' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <td>
+              <span class="muted">{{ sourceTypeKey(row.sourceType) | translate }}</span>
+              @if (documentLink(row); as link) {
+                <a class="table-link" [routerLink]="link">{{ row.reference }}</a>
+              } @else {
+                {{ row.reference }}
+              }
+            </td>
+            <td>
+              <a class="table-link" routerLink="/inventory/movements"
+                 [queryParams]="{ productId: row.productId, warehouseId: row.warehouseId }">{{ row.productName }}</a>
+              @if (row.sku) {
+                <span class="muted"> · {{ row.sku }}</span>
+              }
+            </td>
+            <td>{{ row.warehouseName }}</td>
+            <td class="numeric">{{ row.quantity | vxNumber: '1.0-6' }}</td>
+            <td class="numeric">{{ row.quantityOpen | vxNumber: '1.0-6' }}</td>
+            <td class="numeric">{{ row.quantityConsumed | vxNumber: '1.0-6' }}</td>
+            <td class="numeric">{{ row.quantityReleased | vxNumber: '1.0-6' }}</td>
+            <td class="numeric">{{ row.quantityTransferred | vxNumber: '1.0-6' }}</td>
+            <td>
+              {{ statusKey(row.status) | translate }}
+              @if (row.closeReason) {
+                <span class="muted"> · {{ reasonKey(row.closeReason) | translate }}</span>
+              }
+            </td>
+            <td>{{ row.createdAt | vxDate: 'dateTime' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <vx-pager
+    listFooter
+    [page]="page()"
+    [pageSize]="limit()"
+    [total]="total()"
+    [pageSizes]="[50, 100, 250]"
+    [disabled]="loading()"
+    (pageChange)="goToPage($event)"
+    (pageSizeChange)="changePageSize($event)"
+  />
+</vx-list-shell>

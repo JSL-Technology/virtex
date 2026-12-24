@@ -274,6 +274,16 @@
     "en": "Freight, customs and insurance applied to received goods.",
     "pt": "Fretes, alfândega e seguros aplicados à mercadoria recebida."
   },
+  "purchasing.landed_costs.supplier": {
+    "es": "Proveedor",
+    "en": "Supplier",
+    "pt": "Fornecedor"
+  },
+  "purchasing.landed_costs.supplier_hint": {
+    "es": "A quién se le debe. Hace falta si el tipo abona a cuentas por pagar.",
+    "en": "Whom it is owed to. Needed when the type credits accounts payable.",
+    "pt": "A quem é devido. Necessário quando o tipo credita contas a pagar."
+  },
   "purchasing.landed_costs.title": {
     "es": "Costos de importación",
     "en": "Landed costs",
@@ -546,6 +556,16 @@
     "es": "Impuesto",
     "en": "Tax",
     "pt": "Imposto"
+  },
+  "purchasing.orders.form.unit": {
+    "es": "Unidad",
+    "en": "Unit",
+    "pt": "Unidade"
+  },
+  "purchasing.orders.form.unit_equivalence": {
+    "es": "= {{factor}} {{unit}} c/u",
+    "en": "= {{factor}} {{unit}} each",
+    "pt": "= {{factor}} {{unit}} cada"
   },
   "purchasing.orders.form.unit_price": {
     "es": "Precio acordado",
@@ -1074,6 +1094,16 @@
     "es": "Enviar a aprobación",
     "en": "Send for approval",
     "pt": "Enviar para aprovação"
+  },
+  "purchasing.requisitions.form.unit": {
+    "es": "Unidad",
+    "en": "Unit",
+    "pt": "Unidade"
+  },
+  "purchasing.requisitions.form.unit_equivalence": {
+    "es": "= {{factor}} {{unit}} c/u",
+    "en": "= {{factor}} {{unit}} each",
+    "pt": "= {{factor}} {{unit}} cada"
   },
   "purchasing.requisitions.items": {
     "es": "Artículos",

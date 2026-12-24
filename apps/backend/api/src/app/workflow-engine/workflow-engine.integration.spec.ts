@@ -11,6 +11,7 @@ import { WorkflowInstance, WorkflowInstanceStatus } from './entities/workflow-in
 import { WorkflowTask, WorkflowTaskStatus } from './entities/workflow-task.entity';
 import { WorkflowTransition } from './entities/workflow-transition.entity';
 import { WorkflowActionRegistry } from './workflow-action.registry';
+import { afterCommitOf } from '../shared/after-commit/after-commit.testing';
 import { WorkflowEngineService } from './workflow-engine.service';
 import { WorkflowNotifier } from './workflow-notifier.service';
 
@@ -50,7 +51,7 @@ describeWithDb('WorkflowEngineService (integration)', () => {
       params: [],
       run: async () => ({ outcome: 'error', summaryKey: 'workflow_engine.webhook_result.private_address' }),
     });
-    engine = new WorkflowEngineService(dataSource, registry, notifier as unknown as WorkflowNotifier);
+    engine = new WorkflowEngineService(dataSource, registry, notifier as unknown as WorkflowNotifier, afterCommitOf(dataSource));
   });
 
   afterAll(() => dropTestOrganization(dataSource, organizationId));

@@ -1,13 +1,14 @@
 import { createHash, createVerify } from 'node:crypto';
 import { createDeviceKeyPair, devicePublicKey, WebCrypto, WebCryptoKeyPair } from '@virtex/shared/offline-signing';
 import { CompanyKey, companyKey, sealedKit, useWebCrypto } from '../../testing/signing-kit';
-import type { CartLine } from './cart';
+import { CartLine, Discount, priceLines } from './cart';
 import { DocumentRefused } from './document-refused';
 import { DocumentedSale, openDocumentIssuer } from './till-document';
 
 const line = (over: Partial<CartLine> = {}): CartLine => ({
   productId: 'p1', name: 'Champú «Brisa» & sal', sku: null, price: 13.25, quantity: 2, taxRate: 0.18, kind: 'GOOD', stock: 9, ...over,
 });
+const priced = (over: Partial<CartLine> = {}, ticket: Discount | null = null) => priceLines([line(over)], ticket);
 
 /** R-05: the document a till issues by itself, with a key it can use and cannot read. */
 describe('the documents a till signs', () => {
@@ -31,7 +32,7 @@ describe('the documents a till signs', () => {
     issuedAt: new Date('2026-12-22T21:04:05.678Z'),
     buyerTaxId: null,
     buyerName: null,
-    lines: [line()],
+    lines: priced(),
     payments: [{ method: 'cash', amount: 50 }],
     changeDue: 18.73,
     ...over,
@@ -65,6 +66,17 @@ describe('the documents a till signs', () => {
     expect(document?.stamp.qrDataUri).toMatch(/^data:image\/png;base64,/);
   });
 
+  it('states what was taken off a line, its own discount and its share of the ticket’s (INV-04)', async () => {
+    // 26.50 less 10 % is 23.85; 3.85 off the ticket leaves 20.00, and 3.60 of ITBIS.
+    const lines = priced({ discount: { kind: 'percent', value: 10 } }, { kind: 'amount', value: 3.85 });
+    const xml = (await (await issuer())?.issue(sale({ lines, payments: [{ method: 'card', amount: 23.6 }], changeDue: 0 })))?.payload ?? '';
+    expect(field(xml, 'PrecioUnitarioItem')).toMatch(/^13\.25/);
+    expect(field(xml, 'DescuentoMonto')).toBe('6.50');
+    expect(field(xml, 'MontoItem')).toBe('20.00');
+    expect(field(xml, 'TotalITBIS')).toBe('3.60');
+    expect(field(xml, 'MontoTotal')).toBe('23.60');
+  });
+
   it('issues a crédito fiscal to a buyer who gives an RNC and a name', async () => {
     const document = await (await issuer())?.issue(
       sale({ fiscalNumber: 'E310000000007', numberExpiresOn: '2027-12-31', buyerTaxId: '101-12345-1', buyerName: 'Ferretería Sol SRL' }),
@@ -76,10 +88,10 @@ describe('the documents a till signs', () => {
 
   it('refuses a sale the authority would not take, saying which rule it breaks', async () => {
     const till = await issuer();
-    const large = till?.issue(sale({ lines: [line({ price: 250_000, quantity: 1 })], payments: [{ method: 'card', amount: 295_000 }], changeDue: 0 }));
+    const large = till?.issue(sale({ lines: priced({ price: 250_000, quantity: 1 }), payments: [{ method: 'card', amount: 295_000 }], changeDue: 0 }));
     await expect(large).rejects.toBeInstanceOf(DocumentRefused);
     await expect(large).rejects.toMatchObject({ messageKey: 'einvoicing.do.consumo_above_threshold_requires_buyer' });
-    await expect(till?.issue(sale({ lines: [line({ taxRate: 0.11 })] }))).rejects.toMatchObject({ messageKey: 'einvoicing.do.item_tax_rate_not_in_force' });
+    await expect(till?.issue(sale({ lines: priced({ taxRate: 0.11 }) }))).rejects.toMatchObject({ messageKey: 'einvoicing.do.item_tax_rate_not_in_force' });
   });
 
   it('signs nothing in a format it does not know, nor with a kit made for another device', async () => {

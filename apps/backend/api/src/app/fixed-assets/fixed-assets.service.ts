@@ -724,7 +724,7 @@ export class FixedAssetsService {
         organizationId,
         // A disposal is a document of the register: the entry says so and leads back to the asset,
         // instead of reading as a hand-made entry nobody can trace (FINB-17).
-        { actorUserId, systemReason: REGISTER_REASON.disposal, idempotencyKey: `fixed-asset-disposal:${asset.id}` },
+        { actorUserId, systemReason: REGISTER_REASON.disposal, source: { type: 'FIXED_ASSET', id: asset.id }, idempotencyKey: `fixed-asset-disposal:${asset.id}` },
       );
 
       await this.depreciation.recordDisposalCharge(manager, asset, depreciation, entry.id);

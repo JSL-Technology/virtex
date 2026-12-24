@@ -82,6 +82,38 @@ export const INVENTARIO_MODULE: ModuleManifest = {
       menu: { group: 'analysis', labelKey: 'page_titles.stock_movements' },
       load: () => import('../../../features/inventory/movements/movements.page').then((m) => m.StockMovementsPage),
     },
+    //  Lo apartado para cotizaciones aceptadas y facturas por emitir, y qué fue de ello (INV-07).
+    {
+      path: 'reservations',
+      kind: WindowKind.LIST,
+      permission: 'inventory:view_stock',
+      titleKey: 'page_titles.stock_reservations',
+      icon: 'PackageCheck',
+      entityKeyFn: () => 'inventario:reservations',
+      menu: { group: 'analysis', labelKey: 'page_titles.stock_reservations' },
+      load: () => import('../../../features/inventory/reservations/reservations.page').then((m) => m.StockReservationsPage),
+    },
+    //  Lotes y números de serie: qué guarda cada lote, cuándo vence y si puede venderse (V4).
+    {
+      path: 'lots',
+      kind: WindowKind.LIST,
+      permission: 'inventory:view_stock',
+      titleKey: 'page_titles.stock_lots',
+      icon: 'Layers',
+      entityKeyFn: () => 'inventario:lots',
+      menu: { group: 'analysis', labelKey: 'page_titles.stock_lots' },
+      load: () => import('../../../features/inventory/lots/lots.page').then((m) => m.StockLotsPage),
+    },
+    //  Un lote, trazado hacia atrás y hacia adelante: el retiro se hace desde aquí.
+    {
+      path: 'lots/:id',
+      kind: WindowKind.DOCUMENT,
+      permission: 'inventory:view_stock',
+      titleKey: 'page_titles.stock_lot',
+      icon: 'Layers',
+      entityKeyFn: (p) => `inventario:lot:${p['id']}`,
+      load: () => import('../../../features/inventory/lots/lot.page').then((m) => m.StockLotPage),
+    },
     // The name people know it by, as an address of its own: the same window as «movements».
     {
       path: 'kardex',

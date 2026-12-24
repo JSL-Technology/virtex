@@ -1,0 +1,10 @@
+-- rol propietario de la base (sin RLS): filas del repositorio de la empresa QA-DOCS33
+6
+-- RLS activada | forzada
+t|t
+-- políticas
+tenant_isolation (ALL): (organization_id = (NULLIF(current_setting('app.current_organization'::text, true), ''::text))::uuid)
+-- rol de la aplicación (virtex_app), sin contexto de empresa
+0
+-- rol de la aplicación con el contexto de esa empresa (app.current_organization, como lo fija la API en cada petición)
+6

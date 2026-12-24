@@ -15,9 +15,8 @@ import { valuationOrigin } from './valuation-origin';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { CreateJournalEntryDto, CreateJournalEntryLineDto } from '../journal-entries/dto/create-journal-entry.dto';
-import { ModuleSlug } from '../journal-entries/accounting-posting.port';
 import { Ledger } from '../accounting/entities/ledger.entity';
-import { resolvePostingPeriod } from '../accounting/period-status';
+import { admitsPosting } from '../accounting/period-status';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
@@ -421,7 +420,7 @@ export class FixedAssetEventsService {
       if (event.journalEntryId) {
         const label = `${asset.number} ${asset.name}`;
         const text = await this.narrative.describe(manager, organizationId, 'ledger.fixed_asset.event_voided', { asset: label, reason: why });
-        const reversalDate = (await this.isPostable(manager, organizationId, event.date)) ? toIsoDate(event.date) : await organizationToday(manager, organizationId);
+        const reversalDate = (await admitsPosting(manager, organizationId, event.date)) ? toIsoDate(event.date) : await organizationToday(manager, organizationId);
         const reversal = await this.assetPosting.reverse(manager, event.journalEntryId, organizationId, { reversalDate, reason: text.text }, {
           actorUserId,
           systemReason: REGISTER_REASON.event,
@@ -1251,7 +1250,7 @@ export class FixedAssetEventsService {
       { date: assessed.date, ...narrated(words.header), journalId: journal.id, lines } as CreateJournalEntryDto,
       organizationId,
       // A document of the register: locked in the journal, leading back to the asset.
-      { actorUserId, systemReason: REGISTER_REASON.event, idempotencyKey: `fixed-asset-event:${asset.id}:${eventId}` },
+      { actorUserId, systemReason: REGISTER_REASON.event, source: { type: 'FIXED_ASSET', id: asset.id }, idempotencyKey: `fixed-asset-event:${asset.id}:${eventId}` },
     );
     return entry.id;
   }
@@ -1408,15 +1407,6 @@ export class FixedAssetEventsService {
     const asset = await manager.findOne(FixedAsset, { where: { id, organizationId } });
     if (!asset) throw new NotFoundError('fixed_assets.fixed_asset_id_not_found', { id });
     return asset;
-  }
-
-  private async isPostable(manager: EntityManager, organizationId: string, date: Date | string): Promise<boolean> {
-    try {
-      await resolvePostingPeriod(manager, organizationId, toIsoDate(date), ModuleSlug.GL);
-      return true;
-    } catch {
-      return false;
-    }
   }
 }
 

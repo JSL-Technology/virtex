@@ -75,6 +75,14 @@
                              [attr.aria-label]="'purchasing.receipts.receiving_now' | translate" />
                     </td>
                   </tr>
+                  @if (line.value.productId) {
+                    <!-- Lotes o series de lo que llega (V4); se oculta para un artículo sin seguimiento. -->
+                    <tr class="lot-row" [formGroupName]="i">
+                      <td colspan="4">
+                        <vx-lot-lines formControlName="lots" direction="in" [productId]="line.value.productId" [quantity]="line.value.quantity" />
+                      </td>
+                    </tr>
+                  }
                 }
               </tbody>
             </table>

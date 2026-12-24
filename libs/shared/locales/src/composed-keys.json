@@ -773,6 +773,8 @@
       "encrypted",
       "unpacks_too_large",
       "unreadable_image",
+      "infected",
+      "unscannable",
       "count",
       "not_in_plan",
       "reader_unavailable"
@@ -849,7 +851,81 @@
       "SALE_RETURN",
       "ADJUSTMENT",
       "TRANSFER_OUT",
-      "TRANSFER_IN"
+      "TRANSFER_IN",
+      "PRODUCTION_ISSUE",
+      "PRODUCTION_RECEIPT"
+    ],
+    "inventory.lots.status": [
+      "ACTIVE",
+      "QUARANTINE",
+      "RECALLED"
+    ],
+    "inventory.lots.event": [
+      "QUARANTINED",
+      "RELEASED",
+      "RECALLED",
+      "DATES_CORRECTED"
+    ],
+    "pos.scale_label": [
+      "invalid_prefix",
+      "invalid_plu_digits",
+      "invalid_decimals",
+      "invalid_weight_unit",
+      "value_check_digit_needs_4_or_5_digits"
+    ],
+    "pos.scan": [
+      "scale_label_unreadable",
+      "scale_plu_unknown",
+      "scale_label_not_weighed",
+      "scale_label_no_price",
+      "gs1_unknown_gtin",
+      "gs1_expired"
+    ],
+    "pos.weigh.status": [
+      "unstable",
+      "overload",
+      "underload",
+      "zero",
+      "unreadable",
+      "stable"
+    ],
+    "pos.devices": [
+      "device_timeout",
+      "device_unavailable",
+      "serial_unsupported",
+      "serial_port_missing",
+      "network_unsupported",
+      "network_refused"
+    ],
+    "pos.devices.printer_via": ["browser", "serial", "network", "simulator"],
+    "pos.devices.scale_via": ["none", "serial", "simulator"],
+    "pos.cash_count": [
+      "unknown_denomination",
+      "repeated_denomination",
+      "invalid_quantity"
+    ],
+    "inventory.product_form.tracking": [
+      "NONE",
+      "LOT",
+      "SERIAL_NUMBER"
+    ],
+    "inventory.reservations.reason": [
+      "consumed",
+      "issued",
+      "transferred",
+      "discarded",
+      "rejected"
+    ],
+    "inventory.reservations.source": [
+      "quote",
+      "invoice"
+    ],
+    "inventory.reservations.status": [
+      "OPEN",
+      "FULFILLED",
+      "RELEASED",
+      "TRANSFERRED",
+      "ALL"
     ],
     "invoices.adjustment_reason": [
       "ANNULMENT",
@@ -1081,6 +1157,10 @@
     ],
     "permissions.actions": [],
     "permissions.groups": [],
+    "pos.discount.kind": [
+      "percent",
+      "amount"
+    ],
     "pos.pay.method": [
       "cash",
       "card",
@@ -1664,13 +1744,18 @@
       "customer_id",
       "customer_name",
       "decision",
+      "description",
       "document_id",
       "document_type",
       "due_date",
       "email",
+      "entry_date",
       "entry_id",
+      "entry_number",
+      "entry_type",
       "invoice_id",
       "invoice_number",
+      "journal_code",
       "journal_entry_id",
       "number",
       "payment_id",

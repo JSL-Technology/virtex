@@ -15,21 +15,14 @@ import {
   ModuleSlug,
   PeriodStatus,
 } from './entities/accounting-period.entity';
-import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
+import { Account } from '../chart-of-accounts/entities/account.entity';
 import {
   JournalEntry,
   JournalEntryStatus,
-  JournalEntryType,
 } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { Journal } from '../journal-entries/entities/journal.entity';
-import { Ledger } from './entities/ledger.entity';
+import { ResultTransferService } from './result-transfer.service';
 import { LockAccountInPeriodDto } from './dto/lock-account-period.dto';
 import { AccountPeriodLock } from './entities/account-period-lock.entity';
-import {
-  CreateJournalEntryDto,
-  CreateJournalEntryLineDto,
-} from '../journal-entries/dto/create-journal-entry.dto';
 import { ReopenPeriodDto } from './dto/reopen-period.dto';
 import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
@@ -92,7 +85,7 @@ export class PeriodClosingService {
     private readonly periodRepository: Repository<AccountingPeriod>,
     @InjectRepository(AccountPeriodLock)
     private readonly accountLockRepository: Repository<AccountPeriodLock>,
-    private readonly journalEntriesService: JournalEntriesService,
+    private readonly resultTransfer: ResultTransferService,
     private readonly balances: AccountBalancesService,
     private readonly dataSource: DataSource,
     private readonly auditTrailService: AuditTrailService,
@@ -335,7 +328,7 @@ export class PeriodClosingService {
   // ───────────────────────────────────────────────────────────────────────────
 
   /**
-   * Reopen a closed period, reversing any closing entry dated inside it.
+   * Reopen a closed period, reversing any transfer of result posted for it.
    *
    * ## Why this could never work before
    *
@@ -395,32 +388,14 @@ export class PeriodClosingService {
       period.inventoryStatus = PeriodStatus.OPEN;
       const reopened = await manager.save(period);
 
-      const closingEntries = await manager.find(JournalEntry, {
-        where: {
-          organizationId,
-          entryType: JournalEntryType.CLOSING_ENTRY,
-          status: JournalEntryStatus.POSTED,
-          isReversed: false,
-          date: Between(period.startDate, period.endDate),
-        },
-      });
-
-      for (const closingEntry of closingEntries) {
-        const reversal = await this.journalEntriesService.createSystemReversal(
-          closingEntry.id,
-          organizationId,
-          {
-            reversalDate: toIsoDate(period.endDate),
-            reason: `Reapertura de período: ${reason}`,
-          },
-          manager,
-          { actorUserId: userId, systemReason: 'period-reopen' },
-        );
-        reopened.reopeningJournalEntryId = reversal.id;
-        this.logger.log(
-          `Asiento de cierre ${closingEntry.entryNumber} revertido por ${reversal.entryNumber}.`,
-        );
-      }
+      const [reversal] = await this.resultTransfer.undo(
+        manager,
+        organizationId,
+        { type: 'ACCOUNTING_PERIOD', id: period.id },
+        { reversalDate: toIsoDate(period.endDate), reason: { key: 'ledger.reversal.period_reopened', params: { reason } } },
+        { actorUserId: userId, systemReason: 'period-reopen' },
+      );
+      if (reversal) reopened.reopeningJournalEntryId = reversal.id;
       await manager.save(reopened);
 
       await this.auditTrailService.recordWithManager(manager, {

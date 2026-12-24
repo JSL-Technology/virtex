@@ -230,8 +230,9 @@ export class Account {
   inflationAdjustmentAccountId: string | null;
 
 
-  @Column({ name: 'effective_from', type: 'date', default: () => 'CURRENT_DATE' })
-  effectiveFrom: Date;
+  /** The first day it takes entries; none when nobody set one. */
+  @Column({ name: 'effective_from', type: 'date', nullable: true })
+  effectiveFrom: Date | null;
 
   @Column({ name: 'effective_to', type: 'date', nullable: true })
   effectiveTo?: Date;

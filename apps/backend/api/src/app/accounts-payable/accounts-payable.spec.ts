@@ -1,6 +1,6 @@
+import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { DataSource } from 'typeorm';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -22,11 +22,6 @@ import {
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { AccountsPayableService } from './accounts-payable.service';
@@ -46,6 +41,9 @@ import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-
 import { VendorPaymentsService } from './vendor-payments.service';
 import { SupplierStatementService } from './supplier-statement.service';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
+import { orgSettingsFor } from '../organizations/contracts/org-settings.testing';
 import { selfIssuedBills } from './testing/self-issued-bills';
 
 /**
@@ -111,7 +109,7 @@ describeWithDb('accounts payable', () => {
     });
     await dataSource.initialize();
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     // A recording stub rather than a no-op: the direction of the stock movement is the defect
     // under test. Approving a purchase never increased stock and annulling one increased it, so
     // every annulment added goods that had never arrived.
@@ -130,25 +128,13 @@ describeWithDb('accounts payable', () => {
     const afterCommit = new AfterCommitService(dataSource);
     afterCommit.onModuleInit();
     balances = new AccountBalancesService(dataSource);
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    const entries = ledgerServiceFor(dataSource, { audit });
 
     payables = new AccountsPayableService(
       dataSource.getRepository(VendorBill),
       // El servicio, no el repositorio: la lectura de los ajustes del inquilino tiene dueño desde
       // la separación modular, y pasarle el repositorio ya no compila.
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
       entries,
       dataSource,
       eventBus,
@@ -171,6 +157,7 @@ describeWithDb('accounts payable', () => {
       // carry rather than a stub's.
       new LedgerNarrativeService(new I18nService()),
       inventory as never,
+      unitConversionsFor(dataSource),
       selfIssuedBills(dataSource, afterCommit),
       refusals,
     );
@@ -190,7 +177,7 @@ describeWithDb('accounts payable', () => {
         requireByCode: (org: string, code: string, manager = dataSource.manager) =>
           manager.findOneOrFail(Journal, { where: { organizationId: org, code } }),
       } as never,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
     );
 
     vendorPayments = new VendorPaymentsService(dataSource.getRepository(PaymentBatch), dataSource, entries);
@@ -1278,6 +1265,45 @@ describeWithDb('accounts payable', () => {
       expect(aging.controlAccountDifference).toBe(0);
       expect(aging.currencyCode).toBe('DOP');
       expect(aging.unconvertedDocuments).toBe(0);
+    });
+
+    it('counts what the ledger holds of a supplier beside the bills, and ties to it (C-08)', async () => {
+      const bill = await payables.create(
+        {
+          vendorId,
+          date: '2026-03-01',
+          dueDate: '2026-04-10',
+          lines: [{ product: 'Insumos', quantity: 1, unitPrice: 4_000, expenseAccountId: account['expense'] }],
+        } as CreateVendorBillDto,
+        organizationId,
+      );
+      await payables.submitForApproval(bill.id, organizationId, ACTOR);
+      const journal = await dataSource
+        .getRepository(Journal)
+        .save({ organizationId, code: 'GENERAL', name: 'General', type: 'GENERAL' as const });
+      await ledgerServiceFor(dataSource).create(
+        {
+          date: '2026-03-20',
+          description: 'Ajuste de auditoría',
+          journalId: journal.id,
+          lines: [
+            { accountId: account['expense'], debit: 900, credit: 0 },
+            { accountId: account['payable'], supplierId: vendorId, debit: 0, credit: 900 },
+          ],
+        } as never,
+        organizationId,
+        { actorUserId: ACTOR },
+      );
+
+      const aging = await payables.aging(organizationId, '2026-04-15');
+      expect(aging.rows).toMatchObject([{ partyId: vendorId, total: 4_900 }]);
+      expect(aging.controlAccountDifference).toBe(0);
+      const statements = new SupplierStatementService(dataSource);
+      expect((await statements.statement(organizationId, vendorId, { from: '2026-03-01', to: '2026-03-31' }, ACTOR)).movements).toMatchObject([
+        { kind: 'bill', amount: 4_000 },
+        { kind: 'journal_entry', amount: 900, balance: 4_900 },
+      ]);
+      expect(await statements.tieOut(organizationId, '2026-03-31')).toMatchObject({ tied: true, totals: [{ subledger: 4_900, ledger: 4_900 }] });
     });
 
     it('ages a foreign-currency bill at the closing rate, not the rate it was booked at', async () => {

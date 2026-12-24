@@ -1,3 +1,4 @@
+import { normaliseDocumentLots } from './contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { StockTransfer, StockTransferLine, StockTransferStatus } from './entities/stock-transfer.entity';
@@ -105,7 +106,12 @@ export class StockTransfersService {
           notes: dto.notes?.trim() || null,
           status: StockTransferStatus.DRAFT,
           createdByUserId: actorUserId,
-          lines: dto.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+          lines: dto.lines.map((line) => ({
+            productId: line.productId,
+            quantity: line.quantity,
+            lots: normaliseDocumentLots(line.lots),
+            movedLots: null,
+          })),
         }),
       );
       return transfer.id;
@@ -123,7 +129,13 @@ export class StockTransfersService {
       transfer.toWarehouseId = dto.toWarehouseId;
       transfer.notes = dto.notes?.trim() || null;
       transfer.lines = dto.lines.map((line) =>
-        manager.create(StockTransferLine, { productId: line.productId, quantity: line.quantity, transferId: transfer.id }),
+        manager.create(StockTransferLine, {
+          productId: line.productId,
+          quantity: line.quantity,
+          lots: normaliseDocumentLots(line.lots),
+          movedLots: null,
+          transferId: transfer.id,
+        }),
       );
       await manager.save(transfer);
     });
@@ -156,19 +168,27 @@ export class StockTransfersService {
           sourceType: 'stock_transfer',
           sourceId: transfer.id,
         };
-        const { product } = await this.ledger.move(manager, organizationId, {
+        const { product, lots } = await this.ledger.move(manager, organizationId, {
           ...leg,
           warehouseId: transfer.fromWarehouseId,
           quantity: -Number(line.quantity),
           type: 'TRANSFER_OUT',
+          // The lots named, or those that expire first (V4).
+          lots: line.lots ?? undefined,
         });
+        // The same lots arrive: a lot keeps its identity, its dates and its standing across warehouses.
         await this.ledger.move(manager, organizationId, {
           ...leg,
           warehouseId: transfer.toWarehouseId,
           quantity: Number(line.quantity),
           unitCost: Number(product.cost),
           type: 'TRANSFER_IN',
+          lots: lots.length ? lots.map((lot) => ({ lotId: lot.lotId, quantity: Math.abs(lot.quantity) })) : undefined,
         });
+        if (lots.length) {
+          line.movedLots = lots;
+          await manager.save(StockTransferLine, line);
+        }
       }
 
       transfer.status = StockTransferStatus.POSTED;

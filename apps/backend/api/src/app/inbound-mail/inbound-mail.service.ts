@@ -179,8 +179,9 @@ export class InboundMailService {
   /**
    * The attachments the mailbox keeps, stored as what their bytes are, and the ones it does not,
    * with why. Kept in the order they came, up to `MAX_ATTACHMENTS`; an attachment refused for what
-   * it is does not use up a place. When storing one fails, the ones already stored are removed:
-   * the message is not received, and the sender's server delivers it again.
+   * it is does not use up a place. When storing one fails, or the malware scanner gives no verdict
+   * on one, the ones already stored are removed: the message is not received, the webhook fails,
+   * and whatever receives the company's mail has to post it again.
    */
   private async keep(
     organizationId: string,

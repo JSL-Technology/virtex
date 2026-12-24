@@ -1,0 +1,22 @@
+┌───────────────────────────────────────────────────────────────────────────┐
+  │  ⚠  No database configured (DB_HOST / DB_NAME unset).                       │
+  │     Integration suites — ledger integrity, period close, reconciliation,   │
+  │     invoicing — will be SKIPPED, not run. A green result does not cover     │
+  │     them.                                                                   │
+  │                                                                             │
+  │     Run them locally with a throwaway database:                             │
+  │       docker compose -f docker-compose.test.yml up -d                       │
+  │       DB_HOST=localhost DB_NAME=virtex_test DB_USERNAME=postgres \         │
+  │         DB_PASSWORD=postgres npx nx test api                                │
+  └───────────────────────────────────────────────────────────────────────────┘
+
+[Nest] 15280  - 12/22/2026, 2:28:56 AM   ERROR [TenantConnectionInterceptor] Conexión devuelta con una transacción abierta (organización :id); se revierte para no dejar bloqueos. Algún trabajo de la petición no se esperó.
+[Nest] 15273  - 12/22/2026, 2:28:53 AM    WARN [PlanFeaturesInterceptor] Could not read the plan features of org-1: redis down
+[Nest] 15273  - 12/22/2026, 2:28:53 AM    WARN [PlanFeaturesInterceptor] Could not read the products of org-1: redis down
+[Nest] 15273  - 12/22/2026, 2:28:53 AM    WARN [PlanFeaturesInterceptor] Could not read where org-1 is placed: redis down
+
+Test Suites: 3 passed, 3 total
+Tests:       26 passed, 26 total
+Snapshots:   0 total
+Time:        20.993 s
+Ran all test suites matching src/app/saas/plan-features.spec.ts|src/app/shared/tenancy/tenant-job.spec.ts|src/app/shared/tenancy/tenant-connection.interceptor.spec.ts.

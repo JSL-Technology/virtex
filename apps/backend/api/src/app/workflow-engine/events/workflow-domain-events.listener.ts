@@ -5,11 +5,13 @@ import { DataSource } from 'typeorm';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { WorkflowTriggerService } from '../workflow-trigger.service';
 import { WORKFLOW_EVENT_CATALOGUE } from './workflow-event.catalogue';
+import { OUTBOX_EVENTS } from './workflow-outbox.consumer';
 
 /**
  * Bridges the business events the domain modules emit to the processes subscribed to them.
  *
- * It subscribes by name to every catalogued event, so the engine never imports the module that
+ * It subscribes by name to every catalogued event that travels on the in-process bus — the ones in the
+ * outbox reach the engine through `WorkflowOutboxConsumer` —, so the engine never imports the module that
  * emitted it. The work is deferred off the emitter's call stack and run in its own tenant job: the
  * request that emitted the event has usually finished (and released its connection) by the time a
  * process starts, and a process failing to start must never fail the invoice that triggered it.
@@ -27,6 +29,7 @@ export class WorkflowDomainEventsListener implements OnModuleInit, OnModuleDestr
 
   onModuleInit(): void {
     for (const definition of WORKFLOW_EVENT_CATALOGUE) {
+      if (OUTBOX_EVENTS.has(definition.key)) continue;
       const handler = (payload: unknown) => {
         setImmediate(() => void this.handle(definition.key, payload));
       };

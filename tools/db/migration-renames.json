@@ -33,6 +33,17 @@
         "name": "PasskeyMetadata1789300000001"
       },
       "reason": "Shared its timestamp with SameTenantReferences1789300000000 after the 2026-12-09 merge; TypeORM's order between equal timestamps is not deterministic. Its columns are independent of that migration, so running it right after is equivalent."
+    },
+    {
+      "from": {
+        "timestamp": 1790130000000,
+        "name": "PosCashVariance1790130000000"
+      },
+      "to": {
+        "timestamp": 1790135000000,
+        "name": "PosCashVariance1790135000000"
+      },
+      "reason": "Shared its timestamp with AuthorityConductStandards1790130000000 after the 2026-12-13 merge; TypeORM's order between equal timestamps is not deterministic. Moved after the last migration main brought (InvoiceStatedTerms1790131100000) rather than by one millisecond, so a new database applies them in the order every deployed one does; its columns and accounts are independent of those migrations."
     }
   ]
 }

@@ -15,6 +15,11 @@ export interface WorkflowEventPayload {
   actorUserId?: string | null;
 }
 
+interface SubscribedProcess {
+  definition: WorkflowDefinition;
+  start: () => Promise<unknown>;
+}
+
 /**
  * Starts the processes subscribed to a business event.
  *
@@ -44,23 +49,10 @@ export class WorkflowTriggerService {
 
   /** Start every published definition whose event trigger matches. Returns how many started. */
   async fire(organizationId: string, eventName: string, payload: WorkflowEventPayload = {}): Promise<number> {
-    if (!isKnownWorkflowEvent(eventName)) throw new BadRequestError('workflow_engine.unknown_event', { event: eventName });
-    const published = await this.definitions
-      .createQueryBuilder('d')
-      .where('d.organization_id = :organizationId AND d.status = :status', { organizationId, status: WorkflowDefinitionStatus.PUBLISHED })
-      .andWhere(`d.trigger->>'mode' = 'event' AND d.trigger->>'event' = :eventName`, { eventName })
-      .getMany();
-
-    const context = { event: eventName, ...sanitizeContext(payload.context ?? {}) };
     let started = 0;
-    for (const definition of published) {
-      if (definition.trigger.filter && !evaluatePredicate(definition.trigger.filter, context)) continue;
+    for (const { definition, start } of await this.subscribed(organizationId, eventName, payload)) {
       try {
-        await this.engine.start(
-          definition,
-          { context, subject: payload.subject ?? null, startedByUserId: payload.actorUserId ?? null },
-          organizationId,
-        );
+        await start();
         started += 1;
       } catch (error) {
         this.logger.error(
@@ -69,5 +61,36 @@ export class WorkflowTriggerService {
       }
     }
     return started;
+  }
+
+  /**
+   * The published processes a domain event starts, each with what starts it. For the outbox, which
+   * starts each one once and tries again the ones that failed (`WorkflowOutboxConsumer`).
+   */
+  async subscribedToDomainEvent(organizationId: string, eventName: string, raw: Record<string, unknown>): Promise<SubscribedProcess[]> {
+    const definition = eventDefinition(eventName);
+    return definition ? this.subscribed(organizationId, eventName, definition.map(raw)) : [];
+  }
+
+  private async subscribed(organizationId: string, eventName: string, payload: WorkflowEventPayload): Promise<SubscribedProcess[]> {
+    if (!isKnownWorkflowEvent(eventName)) throw new BadRequestError('workflow_engine.unknown_event', { event: eventName });
+    const published = await this.definitions
+      .createQueryBuilder('d')
+      .where('d.organization_id = :organizationId AND d.status = :status', { organizationId, status: WorkflowDefinitionStatus.PUBLISHED })
+      .andWhere(`d.trigger->>'mode' = 'event' AND d.trigger->>'event' = :eventName`, { eventName })
+      .getMany();
+
+    const context = { event: eventName, ...sanitizeContext(payload.context ?? {}) };
+    return published
+      .filter((definition) => !definition.trigger.filter || evaluatePredicate(definition.trigger.filter, context))
+      .map((definition) => ({
+        definition,
+        start: () =>
+          this.engine.start(
+            definition,
+            { context, subject: payload.subject ?? null, startedByUserId: payload.actorUserId ?? null },
+            organizationId,
+          ),
+      }));
   }
 }

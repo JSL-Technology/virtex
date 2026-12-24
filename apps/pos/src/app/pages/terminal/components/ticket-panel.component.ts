@@ -19,13 +19,18 @@ import {
   UserRound,
   Lock,
   Eraser,
+  BadgePercent,
 } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
-import { lineTotal } from '../../../domain/cart';
+import { lineDiscount, lineTotal } from '../../../domain/cart';
 import { OfflineTillStore } from '../../../state/offline-till.store';
 import { TillStore } from '../../../state/till.store';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { DiscountTarget } from './discount-dialog.component';
+import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
+import type { CashCount } from './cash-count.component';
+import { OpeningCountDialogComponent } from './opening-count-dialog.component';
 import { roundTyped } from '@virtex/shared/money';
 
 /**
@@ -37,7 +42,7 @@ import { roundTyped } from '@virtex/shared/money';
 @Component({
   selector: 'pos-ticket-panel',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
+  imports: [FormsModule, ...VX_FORM_A11Y, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, OpeningCountDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="head">
@@ -125,6 +130,17 @@ import { roundTyped } from '@virtex/shared/money';
                 · {{ 'pos.tax_exempt' | translate }}
               }
             </span>
+            @if (own(line) > 0) {
+              <span class="line__discount num" [attr.data-testid]="'pos-line-discount-amount-' + line.productId">
+                {{
+                  'pos.discount.line_off'
+                    | translate: { amount: (own(line) | vxMoney: till.currency()) }
+                }}
+                @if (line.discount?.kind === 'percent') {
+                  ({{ line.discount!.value / 100 | vxPercent }})
+                }
+              </span>
+            }
           </div>
           <div class="qty">
             <button
@@ -172,16 +188,41 @@ import { roundTyped } from '@virtex/shared/money';
           <span class="line__total num">{{
             total(line) | vxMoney: till.currency()
           }}</span>
-          <button
-            type="button"
-            class="icon-btn remove"
-            (click)="till.remove(line.productId); $event.stopPropagation()"
-            [attr.aria-label]="
-              'pos.remove_item' | translate: { name: line.name }
-            "
-          >
-            <lucide-icon [img]="TrashIcon" size="16" aria-hidden="true" />
-          </button>
+          <div class="line__tools">
+            @if (till.discountsOffered()) {
+              <button
+                type="button"
+                class="icon-btn discount"
+                [class.discount--on]="!!line.discount"
+                (click)="
+                  discountRequested.emit({ kind: 'line', productId: line.productId });
+                  $event.stopPropagation()
+                "
+                [attr.aria-label]="
+                  'pos.discount.line_action' | translate: { name: line.name }
+                "
+                [title]="'pos.discount.line_action' | translate: { name: line.name }"
+                [attr.data-testid]="'pos-line-discount-' + line.productId"
+              >
+                <lucide-icon [img]="DiscountIcon" size="16" aria-hidden="true" />
+              </button>
+            }
+            <button
+              type="button"
+              class="icon-btn remove"
+              (click)="till.remove(line.productId); $event.stopPropagation()"
+              [attr.aria-label]="
+                'pos.remove_item' | translate: { name: line.name }
+              "
+            >
+              <lucide-icon [img]="TrashIcon" size="16" aria-hidden="true" />
+            </button>
+          </div>
+          @if (line.serials?.length) {
+            <span class="line__serials" [attr.data-testid]="'pos-line-serials-' + line.productId">
+              {{ 'pos.serial.on_line' | translate: { serials: line.serials!.join(', ') } }}
+            </span>
+          }
         </div>
       } @empty {
         <div class="empty">
@@ -193,11 +234,46 @@ import { roundTyped } from '@virtex/shared/money';
     </div>
 
     <footer class="foot">
+      @if (till.discountsOffered() && till.lines().length) {
+        <button
+          type="button"
+          class="ticket-discount"
+          [class.ticket-discount--on]="!!till.ticketDiscount()"
+          (click)="discountRequested.emit({ kind: 'ticket' })"
+          data-testid="pos-ticket-discount"
+        >
+          <lucide-icon [img]="DiscountIcon" size="16" aria-hidden="true" />
+          @if (till.ticketDiscount(); as d) {
+            <span>{{
+              'pos.discount.ticket_set'
+                | translate
+                  : {
+                      value:
+                        d.kind === 'percent'
+                          ? (d.value / 100 | vxPercent)
+                          : (d.value | vxMoney: till.currency()),
+                    }
+            }}</span>
+          } @else {
+            <span>{{ 'pos.discount.ticket_action' | translate }}</span>
+          }
+          <kbd aria-hidden="true">⇧F3</kbd>
+        </button>
+      }
       <dl class="kv totals">
+        <!-- Before the discounts, so the lines, the discounts and the tax add up to the total. -->
         <div>
           <dt>{{ 'pos.subtotal' | translate }}</dt>
-          <dd>{{ till.totals().subtotal | vxMoney: till.currency() }}</dd>
+          <dd>{{ till.totals().gross | vxMoney: till.currency() }}</dd>
         </div>
+        @if (till.totals().discount > 0) {
+          <div class="discounts">
+            <dt>{{ 'pos.discount.total' | translate }}</dt>
+            <dd data-testid="pos-discount-total">
+              −{{ till.totals().discount | vxMoney: till.currency() }}
+            </dd>
+          </div>
+        }
         <div>
           <dt>
             @if (till.totals().rate !== null) {
@@ -222,6 +298,20 @@ import { roundTyped } from '@virtex/shared/money';
       @if (till.taxNeedsConfiguration()) {
         <p class="alert alert-warning">
           {{ 'pos.tax_needs_configuration' | translate }}
+        </p>
+      }
+
+      <!-- A discount more than whoever is signed in grants: the server would refuse the sale. -->
+      @if (till.discountPastLimit(); as past) {
+        <p class="alert alert-warning" role="status" data-testid="pos-discount-past-limit">
+          {{ past.key | translate: past.params }}
+        </p>
+      }
+
+      <!-- Where every sale carries a fiscal receipt, say before the first charge that none can be drawn. -->
+      @if (till.receiptBlocked(); as blocked) {
+        <p class="alert alert-warning" role="status" data-testid="pos-receipt-blocked">
+          {{ blocked.key | translate: blocked.params }}
         </p>
       }
 
@@ -255,10 +345,22 @@ import { roundTyped } from '@virtex/shared/money';
                 step="0.01"
                 inputmode="decimal"
                 [(ngModel)]="openingFloat"
+                [readonly]="openingCount().length > 0 || countRequired()"
                 required
                 data-testid="pos-opening-float"
               />
             </label>
+            @if (countable()) {
+              <!-- The float counted note by note (V5): required by the company, or the cashier's choice. -->
+              <button
+                type="button"
+                class="btn btn-sm open-shift__count"
+                (click)="countingFloat.set(true)"
+                data-testid="pos-count-float"
+              >
+                {{ (openingCount().length ? 'pos.cash_count.edit_count' : 'pos.cash_count.count_float') | translate }}
+              </button>
+            }
             @if (till.branches().length > 1) {
               <label class="field">
                 {{ 'pos.branch' | translate }}
@@ -281,6 +383,9 @@ import { roundTyped } from '@virtex/shared/money';
               </label>
             }
           </div>
+          @if (countRequired() && !openingCount().length) {
+            <p class="field-hint">{{ 'pos.cash_count.required_hint' | translate }}</p>
+          }
           @if (!auth.canOperate()) {
             <p class="alert alert-info">{{ 'pos.view_only' | translate }}</p>
           }
@@ -321,7 +426,10 @@ import { roundTyped } from '@virtex/shared/money';
             class="btn btn-success btn-lg charge"
             (click)="chargeRequested.emit()"
             [disabled]="
-              till.lines().length === 0 || !till.canSell() || till.charging()
+              till.lines().length === 0 ||
+              !till.canSell() ||
+              till.charging() ||
+              !!till.discountPastLimit()
             "
             data-testid="pos-charge"
           >
@@ -336,6 +444,13 @@ import { roundTyped } from '@virtex/shared/money';
         </div>
       }
     </footer>
+    @if (countingFloat()) {
+      <pos-opening-count-dialog
+        [initial]="openingCount()"
+        (confirmed)="useOpeningCount($event)"
+        (closed)="countingFloat.set(false)"
+      />
+    }
   `,
   styles: [
     `
@@ -449,6 +564,48 @@ import { roundTyped } from '@virtex/shared/money';
         font-weight: 700;
         min-width: 84px;
         text-align: right;
+      }
+      .line__serials {
+        grid-column: 1 / -1;
+        color: var(--pos-faint);
+        font-size: 0.75rem;
+        font-family: var(--pos-font-mono, ui-monospace, monospace);
+        overflow-wrap: anywhere;
+      }
+      .line__discount {
+        color: var(--pos-success);
+        font-size: 0.8rem;
+      }
+      .line__tools {
+        display: flex;
+        align-items: center;
+      }
+      .discount--on {
+        color: var(--pos-success) !important;
+      }
+      .ticket-discount {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 0 12px;
+        border-radius: var(--pos-radius);
+        border: 1px dashed var(--pos-border-strong);
+        background: transparent;
+        color: var(--pos-muted);
+        font-weight: 600;
+      }
+      .ticket-discount span {
+        flex: 1;
+        text-align: left;
+      }
+      .ticket-discount--on {
+        border-style: solid;
+        border-color: var(--pos-success);
+        color: var(--pos-success);
+      }
+      .totals .discounts dd {
+        color: var(--pos-success);
       }
       .qty {
         display: flex;
@@ -569,6 +726,8 @@ export class TicketPanelComponent {
 
   readonly chargeRequested = output<void>();
   readonly recallRequested = output<void>();
+  /** A discount on a line or on the ticket (INV-04), granted in the terminal's discount dialog. */
+  readonly discountRequested = output<DiscountTarget>();
 
   protected readonly MinusIcon = Minus;
   protected readonly PlusIcon = Plus;
@@ -580,14 +739,30 @@ export class TicketPanelComponent {
   protected readonly UserIcon = UserRound;
   protected readonly LockIcon = Lock;
   protected readonly ClearIcon = Eraser;
+  protected readonly DiscountIcon = BadgePercent;
 
   protected openingFloat: number | null = 0;
   protected readonly opening = signal(false);
+  /** The float counted note by note, when it was (V5). */
+  protected readonly openingCount = signal<CashCountLine[]>([]);
+  protected readonly countingFloat = signal(false);
+  protected readonly countable = computed(() => cashDenominationsOf(this.till.currency()).length > 0);
+  /** The company requires the float counted note by note; the server refuses a total alone. */
+  protected readonly countRequired = computed(() => this.countable() && this.till.context()?.requireCashCountByDenomination === true);
+
+  protected useOpeningCount(count: CashCount): void {
+    this.openingCount.set(count.lines);
+    this.openingFloat = count.total;
+    this.countingFloat.set(false);
+  }
 
   protected total = lineTotal;
+  /** The line's own discount; its share of the ticket's shows in the totals. */
+  protected own = lineDiscount;
 
   protected validFloat(): boolean {
     const value = Number(this.openingFloat);
+    if (this.countRequired() && !this.openingCount().length) return false;
     return this.openingFloat !== null && Number.isFinite(value) && value >= 0;
   }
 
@@ -595,9 +770,12 @@ export class TicketPanelComponent {
     if (this.opening() || !this.validFloat()) return;
     this.opening.set(true);
     this.till
-      .openShift(roundTyped(this.openingFloat))
+      .openShift(roundTyped(this.openingFloat), this.openingCount())
       .subscribe({
-        next: () => this.opening.set(false),
+        next: () => {
+          this.opening.set(false);
+          this.openingCount.set([]);
+        },
         error: () => this.opening.set(false),
       });
   }

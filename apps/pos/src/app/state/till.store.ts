@@ -1,5 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CashCountLine } from '@virtex/shared/types';
+import { FormatService } from '@virtex/shared/ui-i18n';
 import {
   Observable,
   catchError,
@@ -8,6 +10,7 @@ import {
   from,
   map,
   of,
+  switchMap,
   tap,
   throwError,
 } from 'rxjs';
@@ -30,17 +33,27 @@ import { TillScopeService } from '../core/till-scope.service';
 import { ToastService } from '../core/toast.service';
 import {
   CartLine,
+  Discount,
+  CartChange,
+  PricedLine,
   addToCart,
   cartTotals,
-  findByCode,
+  firstPastDiscountLimit,
   isOutOfStock,
+  needsSerial,
+  normalizeDiscount,
+  priceLines,
   repriceCart,
+  saleItems,
   setQuantity,
 } from '../domain/cart';
 import { newIdempotencyKey } from '../domain/idempotency';
+import { roundQuantity } from '../domain/money';
 import { TenderDraft, changeDue, tenders } from '../domain/payment';
+import { resolveScan } from '../domain/scan';
 import { DocumentRefused } from '../domain/document-refused';
 import { isUnreachable } from '../domain/offline-sale';
+import { DevicesService } from '../devices/devices.service';
 import { sumAmounts } from '@virtex/shared/money';
 import { OfflineTillStore } from './offline-till.store';
 
@@ -51,12 +64,27 @@ export interface ParkedTicket {
   customer: string;
   /** The buyer's tax ID, kept with the ticket (absent on a ticket parked by an older till). */
   customerTaxId?: string;
+  /** The discount on the whole ticket; absent or null: none (the lines carry their own). */
+  ticketDiscount?: Discount | null;
   parkedAt: string;
 }
 
 const PARKED_KEY = 'virtex.pos.parked';
 /** More than this many tickets on hold is a forgotten queue, not a busy counter. */
 const MAX_PARKED = 20;
+
+/** Refusals for want of the receipt the market requires: the till re-reads what it knows. */
+const RECEIPT_REFUSALS: ReadonlySet<string> = new Set([
+  'pos.consumer_receipt_unavailable',
+  'pos.issuer_tax_id_required',
+  'pos.fiscal_attributes_missing',
+]);
+/** Refusals of a discount: the till re-reads the policy, which may have changed since it was read. */
+const DISCOUNT_REFUSALS: ReadonlySet<string> = new Set([
+  'pos.discount_exceeds_line',
+  'pos.discount_needs_supervisor',
+  'pos.discount_supervisor_only',
+]);
 
 /**
  * The till's state: what it sells, the shift it sells into, and the ticket being rung up.
@@ -72,9 +100,11 @@ export class TillStore {
   private readonly config = inject(TerminalConfigService);
   private readonly toast = inject(ToastService);
   private readonly words = inject(ErrorWordsService);
+  private readonly format = inject(FormatService);
   private readonly connectivity = inject(ConnectivityService);
   private readonly scopes = inject(TillScopeService);
   private readonly offline = inject(OfflineTillStore);
+  private readonly devices = inject(DevicesService);
 
   readonly terminalId = this.config.terminalId;
 
@@ -111,6 +141,9 @@ export class TillStore {
   readonly shiftError = signal<string | null>(null);
   readonly shiftReady = computed(() => this.shift()?.status === 'OPEN');
   /** The open shift was opened by someone else: only a supervisor may ring on it or close it. */
+  /** The asker sees the shift whole: theirs, or theirs to supervise. Another's comes without its money (V5). */
+  readonly shiftIsMine = computed(() => !this.shiftIsForeign() || this.auth.canSupervise());
+
   readonly shiftIsForeign = computed(() => {
     const shift = this.shift();
     const user = this.auth.user();
@@ -135,10 +168,50 @@ export class TillStore {
   /** The buyer's tax ID; empty for a consumer sale. Offered where the market takes it at the till. */
   readonly customerTaxId = signal('');
   readonly buyerTaxIdAccepted = computed(() => this.context()?.buyerTaxIdAccepted === true);
+  /**
+   * Why no sale can carry the receipt the market requires, as the message to show above the ticket
+   * (audit 2026-11-07, INV-02); null when it can, or where the market requires none. The server
+   * checks every sale anyway: a range can run out after this was read.
+   */
+  readonly receiptBlocked = computed<{ key: string; params: Record<string, unknown> } | null>(() => {
+    const receipt = this.context()?.fiscalReceipt;
+    if (!receipt?.required || !receipt.blocker) return null;
+    switch (receipt.blocker) {
+      case 'issuer_tax_id':
+        return { key: 'pos.issuer_tax_id_required', params: {} };
+      case 'fiscal_attributes':
+        // What every receipt declares and the company has not set (audit 2026-12-13, F-06).
+        return { key: 'pos.fiscal_attributes_missing', params: { fields: (receipt.missingFields ?? []).join(', ') } };
+      default:
+        return { key: 'pos.consumer_receipt_unavailable', params: { types: receipt.types.join(', ') } };
+    }
+  });
   /** The line the keyboard acts on (+, −, Delete). */
   readonly selectedId = signal<string | null>(null);
+  /** The discount on the whole ticket, spread over its lines (audit 2026-11-07, INV-04); null: none. */
+  readonly ticketDiscount = signal<Discount | null>(null);
+  /** Every line as the sale charges it: its own discount, its share of the ticket's, its tax. */
+  readonly pricedLines = computed<PricedLine[]>(() => priceLines(this.lines(), this.ticketDiscount()));
   readonly totals = computed(() =>
-    cartTotals(this.lines(), this.standardRate()),
+    cartTotals(this.lines(), this.standardRate(), this.ticketDiscount()),
+  );
+  /**
+   * The most a cashier grants on a line on their own, in basis points of the line's amount; null
+   * while the server has not said, and a till that does not know the policy offers no discount.
+   */
+  readonly discountLimitBps = computed<number | null>(() => {
+    const limit = this.context()?.cashierDiscountLimitBps;
+    return typeof limit === 'number' && Number.isFinite(limit) ? limit : null;
+  });
+  readonly discountsOffered = computed(() => this.discountLimitBps() !== null);
+  /**
+   * Why the open ticket cannot be charged by whoever is signed in, for a discount more than a
+   * cashier grants: the server would refuse it. A limit lowered since the discount was granted, a
+   * quantity cut under an amount off, a supervisor's ticket recalled by a cashier — the ticket says
+   * so and the charge waits for a supervisor or a smaller discount. Null when nothing is past it.
+   */
+  readonly discountPastLimit = computed<{ key: string; params: Record<string, unknown> } | null>(() =>
+    this.discountRefusal(this.lines(), this.ticketDiscount()),
   );
   readonly charging = signal(false);
   /** The sale just completed, for the receipt dialog. */
@@ -208,7 +281,7 @@ export class TillStore {
     this.catalogueLoading.set(true);
     this.catalogueError.set(false);
     this.api
-      .catalogue()
+      .catalogue(this.terminalId())
       .pipe(finalize(() => this.catalogueLoading.set(false)))
       .subscribe({
         next: (items) => {
@@ -229,6 +302,8 @@ export class TillStore {
     this.servedScope = this.scopes.scope();
     this.parked.set(this.readParked());
     this.loadShift();
+    // Another till may sell from another branch's warehouse: its stock is read again (INV-07).
+    this.loadCatalogue();
     void this.offline.restore();
     return true;
   }
@@ -273,15 +348,21 @@ export class TillStore {
   // ── Shift ────────────────────────────────────────────────────────────────────
 
   /** Open a shift with the float the cashier counted into the drawer. */
-  openShift(openingBalance: number): Observable<PosShift> {
+  openShift(openingBalance: number, openingCount?: CashCountLine[]): Observable<PosShift> {
     this.shiftError.set(null);
     return this.api
-      .openShift(this.terminalId(), openingBalance, this.branchId())
+      .openShift(this.terminalId(), openingBalance, this.branchId(), openingCount)
       .pipe(
         tap((shift) => {
           this.shift.set(shift);
           this.toast.success('pos.shift_opened');
+          // The float goes in the drawer (V6).
+          void this.devices.openDrawer();
           void this.offline.prepare(true);
+          // A new shift re-reads what the till may issue: a range registered since is now in force.
+          this.loadContext();
+          // And what it can sell: the shift's branch decides the warehouse its sales leave from (INV-07).
+          this.loadCatalogue();
         }),
         catchError((err) => {
           const key = this.errorKey(err, 'pos.open_shift_error');
@@ -289,29 +370,56 @@ export class TillStore {
           if (key === 'pos.there_already_active_shift_for_this_terminal')
             this.loadShift();
           this.shiftError.set(key);
-          this.toast.error(key);
+          // A count that does not add up names both amounts (V5).
+          this.toast.error(key, this.inCurrency(this.errorParams(err), ['value', 'counted', 'stated']));
           return throwError(() => err);
         }),
       );
   }
 
   /**
+   * A supervisor opens the drawer with no sale (V6): the opening and its reason are recorded on the
+   * shift first, and the drawer opens only once the server has them. True when it opened.
+   */
+  openDrawerWithoutSale(reason: string): Observable<boolean> {
+    const shift = this.shift();
+    if (!shift) return throwError(() => new Error('no shift'));
+    return this.api.recordDrawerOpening(shift.id, reason).pipe(
+      switchMap(() => from(this.devices.openDrawer())),
+      tap((opened) => {
+        if (opened) this.toast.success('pos.drawer.opened');
+        else this.toast.warning('pos.drawer.recorded_not_opened');
+      }),
+      catchError((err) => {
+        this.toast.error(this.errorKey(err, 'pos.drawer.open_error'));
+        return throwError(() => err);
+      }),
+    );
+  }
+
+  /**
    * Close with the cash the cashier COUNTED. The till once sent the shift's sales total as the
    * closing balance, so the cash-up compared the takings with themselves and always balanced.
    */
-  closeShift(countedCash: number, notes?: string): Observable<PosShift> {
+  closeShift(countedCash: number, notes?: string, count?: CashCountLine[]): Observable<PosShift> {
     const shift = this.shift();
     if (!shift) return throwError(() => new Error('no shift'));
-    return this.api.closeShift(shift.id, countedCash, notes).pipe(
+    return this.api.closeShift(shift.id, countedCash, notes, count).pipe(
       tap((closed) => {
         this.shift.set(null);
+        // The counted cash comes out of the drawer (V6).
+        void this.devices.openDrawer();
         this.offline.shiftClosed();
         const variance = Number(closed?.closingVariance ?? 0);
         if (variance === 0) this.toast.success('pos.shift_closed');
         else this.toast.warning('pos.shift_closed_with_variance');
       }),
       catchError((err) => {
-        this.toast.error(this.errorKey(err, 'pos.close_shift_error'));
+        // A difference above what a cashier may close with names both amounts.
+        this.toast.error(
+          this.errorKey(err, 'pos.close_shift_error'),
+          this.inCurrency(this.errorParams(err), ['variance', 'threshold', 'value', 'counted', 'stated']),
+        );
         return throwError(() => err);
       }),
     );
@@ -323,17 +431,29 @@ export class TillStore {
 
   // ── Ticket editing ───────────────────────────────────────────────────────────
 
-  add(item: CatalogueItem, quantity = 1): boolean {
+  add(item: CatalogueItem, quantity?: number, serial?: string): boolean {
+    // A weighed product waits for its weight: the scale, or the cashier where there is none (V6).
+    if (item.weighed && quantity === undefined) {
+      if (isOutOfStock(item)) {
+        this.toast.warning('pos.out_of_stock_named', { name: item.name });
+        return false;
+      }
+      this.weighPending.set(item);
+      return true;
+    }
+    quantity ??= 1;
     if (isOutOfStock(item)) {
       this.toast.warning('pos.out_of_stock_named', { name: item.name });
       return false;
     }
-    const change = addToCart(this.lines(), item, quantity);
+    // A serial product waits for its serial: the till asks for it, and `addSerial` adds the unit.
+    if (needsSerial(item) && !serial) {
+      this.serialPending.set(item);
+      return true;
+    }
+    const change = addToCart(this.lines(), item, quantity, serial);
     if (change.refused) {
-      this.toast.warning('pos.not_enough_stock', {
-        name: item.name,
-        available: change.refused.available,
-      });
+      this.refusedChange(change.refused, item.name);
       return false;
     }
     this.lines.set(change.lines);
@@ -342,21 +462,60 @@ export class TillStore {
     return true;
   }
 
-  /** A scan or a typed code: adds the exact match, if there is one. */
-  addByCode(code: string): boolean {
-    const item = findByCode(this.catalogue(), code);
+  /** The serial product the till is asking a serial for (V4); null when it is asking for none. */
+  readonly serialPending = signal<CatalogueItem | null>(null);
+
+  /** The serial scanned for the pending product: adds that unit, and stops asking. */
+  addSerial(serial: string): boolean {
+    const item = this.serialPending();
     if (!item) return false;
-    return this.add(item);
+    const added = this.add(item, 1, serial);
+    if (added) this.serialPending.set(null);
+    return added;
+  }
+
+  cancelSerial(): void {
+    this.serialPending.set(null);
+  }
+
+  /** The weighed product the till is asking a weight for (V6); null when it is asking for none. */
+  readonly weighPending = signal<CatalogueItem | null>(null);
+
+  /** The weight for the pending product, from the scale or typed: adds the line, and stops asking. */
+  addWeighed(quantity: number): boolean {
+    const item = this.weighPending();
+    if (!item || !(quantity > 0)) return false;
+    const added = this.add(item, roundQuantity(quantity));
+    if (added) this.weighPending.set(null);
+    return added;
+  }
+
+  cancelWeigh(): void {
+    this.weighPending.set(null);
+  }
+
+  /**
+   * A scan or a typed code (V6): an exact barcode or SKU; a scale label, whose weight or price is
+   * the line's quantity; a GS1 2D code, whose serial fills a serial product's line. True when the
+   * code was handled — added, or refused with a reason the cashier is told — so the box is cleared
+   * for the next scan; false when nothing answers to it.
+   */
+  addByCode(code: string): boolean {
+    const scan = resolveScan(code, this.catalogue(), this.context()?.scaleLabelFormats ?? []);
+    if (scan.kind === 'unknown') return false;
+    if (scan.kind === 'refused') {
+      this.toast.warning(`pos.scan.${scan.reason}`, scan.params);
+      return true;
+    }
+    if (scan.serial && needsSerial(scan.item)) return this.add(scan.item, 1, scan.serial);
+    return this.add(scan.item, scan.quantity);
   }
 
   setQuantity(productId: string, quantity: number): void {
     const change = setQuantity(this.lines(), productId, quantity);
     if (change.refused) {
       const line = this.lines().find((l) => l.productId === productId);
-      this.toast.warning('pos.not_enough_stock', {
-        name: line?.name ?? '',
-        available: change.refused.available,
-      });
+      this.refusedChange(change.refused, line?.name ?? '');
       return;
     }
     this.lines.set(change.lines);
@@ -368,7 +527,23 @@ export class TillStore {
 
   increment(productId: string, delta: number): void {
     const line = this.lines().find((l) => l.productId === productId);
-    if (line) this.setQuantity(productId, line.quantity + delta);
+    if (!line) return;
+    // One more unit of a serial product is one more scanned serial: ask for it (V4).
+    // A weighed line grows by weighing more, never by a whole kilo; it shrinks by removing it (V6).
+    if (line.weighed) {
+      const item = this.catalogue().find((i) => i.id === productId);
+      if (delta > 0 && item) this.weighPending.set(item);
+      else if (delta < 0) this.toast.info('pos.weigh.remove_to_reweigh', { name: line.name });
+      return;
+    }
+    if (line.serials && delta > 0) {
+      const item = this.catalogue().find((i) => i.id === productId);
+      if (item) {
+        this.serialPending.set(item);
+        return;
+      }
+    }
+    this.setQuantity(productId, line.quantity + delta);
   }
 
   remove(productId: string): void {
@@ -376,11 +551,59 @@ export class TillStore {
   }
 
   clearTicket(): void {
-    this.lines.set([]);
-    this.customer.set('');
-    this.customerTaxId.set('');
-    this.selectedId.set(null);
+    this.emptyTicket();
     this.cartChanged();
+  }
+
+  // ── Discounts ────────────────────────────────────────────────────────────────
+
+  /**
+   * Grant a discount on a line, or take it off (null). Refused, and said, when it is more than a
+   * cashier grants on their own and whoever is signed in is not a supervisor: the server would
+   * refuse the sale (audit 2026-11-07, INV-04). Taking a discount off is never refused.
+   */
+  setLineDiscount(productId: string, discount: Discount | null): boolean {
+    if (!this.lines().some((line) => line.productId === productId)) return false;
+    const granted = normalizeDiscount(discount);
+    const lines = this.lines().map((line) => (line.productId === productId ? { ...line, discount: granted } : line));
+    if (granted && !this.discountAllowed(lines, this.ticketDiscount())) return false;
+    this.lines.set(lines);
+    this.cartChanged();
+    return true;
+  }
+
+  /** Grant a discount on the whole ticket, or take it off (null); refused as a line's is. */
+  setTicketDiscount(discount: Discount | null): boolean {
+    const granted = normalizeDiscount(discount);
+    if (granted && !this.discountAllowed(this.lines(), granted)) return false;
+    this.ticketDiscount.set(granted);
+    this.cartChanged();
+    return true;
+  }
+
+  /**
+   * Why whoever is signed in cannot grant these discounts on their own, naming the first line past
+   * the cashier's limit, as the message the server would refuse the sale with; null when they can.
+   */
+  discountRefusal(
+    lines: readonly CartLine[],
+    ticket: Discount | null,
+  ): { key: string; params: Record<string, unknown> } | null {
+    const limit = this.discountLimitBps();
+    if (limit === null || this.auth.canSupervise()) return null;
+    const past = firstPastDiscountLimit(lines, ticket, limit);
+    if (!past) return null;
+    return limit > 0
+      ? { key: 'pos.discount_needs_supervisor', params: this.format.localizeParams({ product: past.line.name, limit: limit / 100 }) }
+      : { key: 'pos.discount_supervisor_only', params: { product: past.line.name } };
+  }
+
+  private discountAllowed(lines: readonly CartLine[], ticket: Discount | null): boolean {
+    if (!this.discountsOffered()) return false;
+    const refusal = this.discountRefusal(lines, ticket);
+    if (!refusal) return true;
+    this.toast.warning(refusal.key, refusal.params);
+    return false;
   }
 
   // ── Parked tickets ───────────────────────────────────────────────────────────
@@ -396,6 +619,7 @@ export class TillStore {
       lines: this.lines(),
       customer: this.customer(),
       customerTaxId: this.customerTaxId(),
+      ticketDiscount: this.ticketDiscount(),
       parkedAt: new Date().toISOString(),
     };
     this.parked.update((list) => [...list, ticket]);
@@ -415,6 +639,7 @@ export class TillStore {
           lines: this.lines(),
           customer: this.customer(),
           customerTaxId: this.customerTaxId(),
+          ticketDiscount: this.ticketDiscount(),
           parkedAt: new Date().toISOString(),
         }
       : null;
@@ -427,6 +652,7 @@ export class TillStore {
     this.lines.set(repriceCart(ticket.lines, this.catalogue()));
     this.customer.set(ticket.customer);
     this.customerTaxId.set(ticket.customerTaxId ?? '');
+    this.ticketDiscount.set(normalizeDiscount(ticket.ticketDiscount ?? null));
     this.selectedId.set(ticket.lines.at(-1)?.productId ?? null);
     this.cartChanged();
   }
@@ -445,7 +671,14 @@ export class TillStore {
    */
   charge(draft: TenderDraft): Observable<PosSale | null> {
     if (this.charging() || this.lines().length === 0) return of(null);
+    // A discount past what the signed-in user grants: the server would refuse it, so it never leaves.
+    const refusal = this.discountPastLimit();
+    if (refusal) {
+      this.toast.error(refusal.key, refusal.params);
+      return throwError(() => new Error(refusal.key));
+    }
     const totals = this.totals();
+    const items = saleItems(this.pricedLines());
     this.charging.set(true);
     const customer = this.customer().trim();
     const customerTaxId = this.buyerTaxIdAccepted() ? this.customerTaxId().trim() : '';
@@ -458,12 +691,7 @@ export class TillStore {
       .processSale(
         {
           terminalId: this.terminalId(),
-          items: this.lines().map((line) => ({
-            productId: line.productId,
-            productName: line.name,
-            price: line.price,
-            quantity: line.quantity,
-          })),
+          items,
           subtotal: totals.subtotal,
           tax: totals.tax,
           total: totals.total,
@@ -490,10 +718,7 @@ export class TillStore {
                 }
               : shift,
           );
-          this.lines.set([]);
-          this.customer.set('');
-          this.customerTaxId.set('');
-          this.selectedId.set(null);
+          this.emptyTicket();
           this.saleKey = newIdempotencyKey();
           this.toast.success('pos.sale_completed');
           // Reflect the stock the sale consumed.
@@ -518,7 +743,9 @@ export class TillStore {
             this.cartChanged();
           }
           if (reason === 'pos.no_open_shift') this.loadShift();
-          this.toast.error(reason, this.errorParams(err));
+          if (RECEIPT_REFUSALS.has(reason) || DISCOUNT_REFUSALS.has(reason)) this.loadContext();
+          const params = this.errorParams(err);
+          this.toast.error(reason, DISCOUNT_REFUSALS.has(reason) ? this.format.localizeParams(params) : params);
           return throwError(() => err);
         }),
         finalize(() => this.charging.set(false)),
@@ -540,7 +767,7 @@ export class TillStore {
       if (customerTaxId && !customerName) throw new DocumentRefused('pos.buyer_name_required');
       const { sale, route } = await this.offline.ring({
         shift,
-        lines,
+        lines: this.pricedLines(),
         totals,
         payments: tenders(draft, totals.total),
         changeDue: changeDue(draft, totals.total),
@@ -678,6 +905,20 @@ export class TillStore {
   }
 
   /**
+   * The server names amounts as plain numbers, so that each reader formats them; the till shows
+   * them in its own currency and the tenant's number format.
+   */
+  private inCurrency(params: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+    const shown = { ...params };
+    for (const key of keys) {
+      const value = shown[key];
+      const amount = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+      if (Number.isFinite(amount)) shown[key] = this.format.money(amount, this.currency());
+    }
+    return shown;
+  }
+
+  /**
    * The key a failure is shown with, or the caller's own when the server said nothing specific.
    * Never the server's own sentence: it is written for whoever reads the logs, and forwarding it
    * is how an English string reached a Spanish till.
@@ -691,8 +932,32 @@ export class TillStore {
     return this.words.params(err);
   }
 
+  /** Why the ticket did not change, said at the counter. */
+  private refusedChange(refused: NonNullable<CartChange['refused']>, name: string): void {
+    switch (refused.reason) {
+      case 'not_enough_stock':
+        this.toast.warning('pos.not_enough_stock', { name, available: refused.available });
+        return;
+      case 'serial_required':
+        this.toast.warning('pos.serial_scan_each', { name });
+        return;
+      case 'serial_repeated':
+        this.toast.warning('pos.serial_repeated', { name, serial: refused.serial });
+        return;
+    }
+  }
+
   private cartChanged(): void {
     this.saleKey = newIdempotencyKey();
+  }
+
+  /** A fresh ticket for the walk-in customer: no lines, no buyer, no discount. */
+  private emptyTicket(): void {
+    this.lines.set([]);
+    this.customer.set('');
+    this.customerTaxId.set('');
+    this.ticketDiscount.set(null);
+    this.selectedId.set(null);
   }
 
   private readParked(): ParkedTicket[] {

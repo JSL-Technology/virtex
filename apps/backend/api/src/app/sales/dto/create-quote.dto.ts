@@ -35,6 +35,15 @@ export class QuoteLineDto {
   quantity: number;
 
   /**
+   * The unit the line is quoted in — a box, when the product is stocked by the piece (INV-14).
+   * Omitted: the product's sales unit, else its stock unit. Must convert to the stock unit.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  unitOfMeasure?: string;
+
+  /**
    * Omitted: the customer's price list, the default list for the currency, then the catalogue
    * (FAC-PL-01). Sent: that price, and the line records the list price it was typed over.
    */

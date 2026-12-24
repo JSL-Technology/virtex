@@ -8,9 +8,8 @@ import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contra
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { CreateJournalEntryDto, CreateJournalEntryLineDto } from '../journal-entries/dto/create-journal-entry.dto';
-import { ModuleSlug } from '../journal-entries/accounting-posting.port';
 import { Ledger } from '../accounting/entities/ledger.entity';
-import { resolvePostingPeriod } from '../accounting/period-status';
+import { admitsPosting } from '../accounting/period-status';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { LEDGER_STATUSES_SQL } from '../contracts/accounting/ledger-statuses.contract';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
@@ -388,7 +387,7 @@ export class FixedAssetCapitalizationService {
     );
     if (!entry || entry.is_reversed) return;
     const reason = await this.narrative.describe(manager, asset.organizationId, reasonKey, { asset: `${asset.number} ${asset.name}` });
-    const reversalDate = (await this.isPostable(manager, asset.organizationId, entry.date)) ? entry.date : await organizationToday(manager, asset.organizationId);
+    const reversalDate = (await admitsPosting(manager, asset.organizationId, entry.date)) ? entry.date : await organizationToday(manager, asset.organizationId);
     await this.assetPosting.reverse(manager, asset.capitalizationEntryId, asset.organizationId, { reversalDate, reason: reason.text }, {
       actorUserId,
       systemReason: REGISTER_REASON.acquisition,
@@ -863,7 +862,7 @@ export class FixedAssetCapitalizationService {
       { date, ...narrated(words.header), journalId: journal.id, lines } as CreateJournalEntryDto,
       organizationId,
       // A document of the register: locked in the journal, leading back to the asset.
-      { actorUserId, systemReason: REGISTER_REASON.acquisition, idempotencyKey: `fixed-asset-acquisition:${asset.id}:${previousEntryId ?? 'first'}` },
+      { actorUserId, systemReason: REGISTER_REASON.acquisition, source: { type: 'FIXED_ASSET', id: asset.id }, idempotencyKey: `fixed-asset-acquisition:${asset.id}:${previousEntryId ?? 'first'}` },
     );
   }
 
@@ -945,15 +944,6 @@ export class FixedAssetCapitalizationService {
     const ledger = await manager.findOne(Ledger, { where: { organizationId, isDefault: true }, select: ['id'] });
     if (!ledger) throw new BadRequestError('fixed_assets.no_default_ledger_has_configured_organization');
     return ledger.id;
-  }
-
-  private async isPostable(manager: EntityManager, organizationId: string, date: IsoDate): Promise<boolean> {
-    try {
-      await resolvePostingPeriod(manager, organizationId, date, ModuleSlug.GL);
-      return true;
-    } catch {
-      return false;
-    }
   }
 }
 

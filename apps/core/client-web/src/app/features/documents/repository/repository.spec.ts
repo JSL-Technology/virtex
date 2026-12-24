@@ -1,8 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { RepositoryPage } from './repository.page';
+import { AuthService } from '../../../core/services/auth';
 import { environment } from '../../../../environments/environment';
 
 /**
@@ -141,5 +142,126 @@ describe('RepositoryPage', () => {
     update.flush(node({ templateType: 'CONTRACT' }));
     httpMock.expectOne((c) => c.url === `${API}/documents`).flush(page([]));
     httpMock.verify();
+  });
+});
+
+/**
+ * Audit 2026-12-21, H-02. The API guards upload, retag, rename and delete with `documents:manage`;
+ * the screen asked only before «Nueva carpeta». A reader (`documents:view` alone) was offered the
+ * other four, and each ended in a 403 — or, for the type column, in a select that snapped back.
+ */
+describe('RepositoryPage — what a seat may change (H-02)', () => {
+  const API = environment.apiUrl;
+  const permissions = signal<string[]>([]);
+  const auth = {
+    hasPermissions: (required: string[]) => required.every((p) => permissions().includes(p) || permissions().includes('*')),
+    // The company's products and plan allow everything here: what this pins is the role.
+    hasModule: () => true,
+    hasFeature: () => true,
+  };
+
+  const contract = {
+    id: 'n1',
+    parentId: null,
+    kind: 'FILE',
+    name: 'QA-Contrato.pdf',
+    mimeType: 'application/pdf',
+    fileSize: 1024,
+    templateType: 'CONTRACT',
+    description: null,
+    createdByUserId: null,
+    createdAt: '2026-12-21T10:00:00.000Z',
+    updatedAt: '2026-12-21T10:00:00.000Z',
+  };
+
+  /** A control the screen must render for every seat (it may still be hidden): failing loudly beats `!`. */
+  function present<T>(value: T | null | undefined, what: string): T {
+    if (value === null || value === undefined) throw new Error(`${what} is not on the screen`);
+    return value;
+  }
+
+  function render(seat: string[], view: 'files' | 'templates' = 'files') {
+    permissions.set(seat);
+    TestBed.configureTestingModule({
+      imports: [RepositoryPage],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: auth }],
+    });
+    const fixture = TestBed.createComponent(RepositoryPage);
+    const httpMock = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    const listing = { rows: [contract], page: 1, pageSize: 50, total: 1, hasMore: false };
+    httpMock.expectOne((c) => c.url === `${API}/documents`).flush(listing);
+    if (view === 'templates') {
+      fixture.componentInstance.showView('templates');
+      httpMock.expectOne((c) => c.url === `${API}/documents` && c.params.get('templatesOnly') === 'true').flush(listing);
+    }
+    fixture.detectChanges();
+    httpMock.verify();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const row = present(
+      Array.from(root.querySelectorAll<HTMLElement>('tbody tr')).find((tr) => tr.textContent?.includes(contract.name)),
+      `the row of ${contract.name}`,
+    );
+    const rowButton = (label: string) =>
+      Array.from(row.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.getAttribute('aria-label') === label);
+    return {
+      upload: present(root.querySelector<HTMLElement>('label.upload-label'), 'the upload label'),
+      // Only the folder view has folders to create: the templates view does not render it at all.
+      newFolder: root.querySelector<HTMLElement>('button.secondary-button[appRequires]'),
+      uploadAs: root.querySelector<HTMLElement>('label.inline-field[appRequires]'),
+      typeSelect: row.querySelector<HTMLSelectElement>('select'),
+      typeText: row.querySelector<HTMLElement>('.template-type'),
+      download: rowButton('documents.repository.download'),
+      rename: rowButton('documents.repository.rename'),
+      remove: rowButton('common.delete'),
+    };
+  }
+
+  it('shows a reader the library and its downloads, and none of the doors the API would close', () => {
+    const screen = render(['documents:view']);
+
+    expect(screen.newFolder?.hidden).toBe(true);
+    expect(screen.upload.hidden).toBe(true);
+    expect(screen.rename?.hidden).toBe(true);
+    expect(screen.remove?.hidden).toBe(true);
+    // The type is still read — as text, not as a control that would only answer 403.
+    expect(screen.typeSelect).toBeNull();
+    expect(screen.typeText?.textContent?.trim()).toBe('documents.templates.type.CONTRACT');
+    expect(screen.download?.hidden ?? false).toBe(false);
+  });
+
+  it('does not offer a reader the «upload as» choice of the templates view', () => {
+    const screen = render(['documents:view'], 'templates');
+
+    expect(screen.uploadAs?.hidden).toBe(true);
+    expect(screen.upload.hidden).toBe(true);
+    expect(screen.typeSelect).toBeNull();
+  });
+
+  it('gives a seat with documents:manage every action, the type as an editable control', () => {
+    const screen = render(['documents:view', 'documents:manage']);
+
+    expect(screen.newFolder?.hidden).toBe(false);
+    expect(screen.upload.hidden).toBe(false);
+    expect(screen.rename?.hidden).toBe(false);
+    expect(screen.remove?.hidden).toBe(false);
+    expect(screen.typeSelect).not.toBeNull();
+    expect(screen.typeSelect?.value).toBe('CONTRACT');
+    expect(screen.typeText).toBeNull();
+  });
+
+  it('names an ordinary file as such when the reader reads its type', () => {
+    permissions.set(['documents:view']);
+    TestBed.configureTestingModule({
+      imports: [RepositoryPage],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: auth }],
+    });
+    const page = TestBed.createComponent(RepositoryPage).componentInstance as unknown as {
+      templateTypeKey(node: unknown): string;
+    };
+
+    expect(page.templateTypeKey({ ...contract, templateType: 'NONE' })).toBe('documents.repository.not_a_template');
+    expect(page.templateTypeKey(contract)).toBe('documents.templates.type.CONTRACT');
   });
 });

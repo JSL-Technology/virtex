@@ -1,5 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { PurchaseOrderReceipt } from './purchase-order-receipt.entity';
+import type { DocumentLot } from '../../inventory/contracts/stock-lots.contract';
 
 export interface PurchaseReturnLine {
   lineId: string;
@@ -8,6 +9,8 @@ export interface PurchaseReturnLine {
   quantity: number;
   /** At the cost the goods came in at, in the books' currency. */
   unitCost: number;
+  /** The lots sent back, in the receipt line's unit, when the return named them (V4). */
+  lots?: DocumentLot[];
 }
 
 /**

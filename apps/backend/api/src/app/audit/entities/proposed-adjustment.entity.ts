@@ -29,6 +29,10 @@ export class ProposedAdjustmentLine {
 
   @Column({ type: 'jsonb', nullable: true })
   dimensions?: Record<string, string>;
+
+  /** Whom the line is with, on a receivable or a payable. Part of the `lines` document, like the rest. */
+  customerId?: string;
+  supplierId?: string;
 }
 
 @Entity({ name: 'proposed_audit_adjustments' })

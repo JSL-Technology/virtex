@@ -7,13 +7,11 @@ import {
   Patch,
   Param,
   Delete,
-  UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { RecurringJournalEntriesService } from './recurring-journal-entries.service';
 import {
   CreateRecurringJournalEntryDto,
@@ -37,7 +35,7 @@ export class RecurringJournalEntriesController {
     @Body() createDto: CreateRecurringJournalEntryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.recurringService.create(createDto, user.organizationId);
+    return this.recurringService.create(createDto, user.organizationId, user.id);
   }
 
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_VIEW)
@@ -66,7 +64,7 @@ export class RecurringJournalEntriesController {
     @Body() updateDto: UpdateRecurringJournalEntryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.recurringService.update(id, updateDto, user.organizationId);
+    return this.recurringService.update(id, updateDto, user.organizationId, user.id);
   }
 
   @HasPermission(PERMISSIONS.JOURNAL_ENTRIES_EDIT)

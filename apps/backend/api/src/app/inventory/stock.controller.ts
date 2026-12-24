@@ -8,7 +8,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { StockQueriesService } from './stock-queries.service';
 import { InventoryAdjustmentsService } from './inventory-adjustments.service';
 import { StockTransfersService } from './stock-transfers.service';
-import { StockMovementsQueryDto, StockOnHandQueryDto } from './dto/stock-query.dto';
+import { StockMovementsQueryDto, StockOnHandQueryDto, StockReservationsQueryDto } from './dto/stock-query.dto';
 import {
   AdjustmentDateQueryDto,
   InventoryAdjustmentQueryDto,
@@ -40,6 +40,13 @@ export class StockController {
   @ApiOperation({ summary: 'Existencias por artículo y almacén, valoradas.' })
   onHand(@Query() query: StockOnHandQueryDto, @CurrentUser() user: AuthenticatedUser) {
     return this.queries.onHand(user.organizationId, query);
+  }
+
+  @Get('reservations')
+  @HasPermission(PERMISSIONS.INVENTORY_VIEW_STOCK)
+  @ApiOperation({ summary: 'Existencias apartadas para documentos (cotizaciones aceptadas, facturas por emitir).' })
+  reservations(@Query() query: StockReservationsQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.queries.reservations(user.organizationId, query);
   }
 
   @Get('movements')

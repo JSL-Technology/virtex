@@ -5,6 +5,7 @@
   [loading]="loading()"
   [error]="error()"
   [empty]="empty()"
+  stacked
   (reload)="load()"
 >
   <div listFilters class="doc-filter" role="group" [attr.aria-label]="'partner_ledger.kind' | translate">
@@ -51,6 +52,56 @@
     <p class="pl-hint">{{ 'partner_ledger.choose_hint' | translate }}</p>
   }
 
+  @if (tieOut(); as t) {
+    <section class="card pl-tie" [class.pl-tie--open]="!t.tied" aria-labelledby="pl-tie-title">
+      <h2 id="pl-tie-title">{{ (t.tied ? 'partner_ledger.tie_out.tied' : 'partner_ledger.tie_out.not_tied') | translate: { date: (t.asOf | vxDate: 'date' : true) } }}</h2>
+      <p>{{ 'partner_ledger.tie_out.explained' | translate }}</p>
+      @if (t.totals.length > 0) {
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ (kind() === 'customer' ? 'partner_ledger.customer' : 'partner_ledger.supplier') | translate }}</th>
+                <th>{{ 'partner_ledger.currency' | translate }}</th>
+                <th class="numeric">{{ 'partner_ledger.tie_out.documents' | translate }}</th>
+                <th class="numeric">{{ 'partner_ledger.tie_out.ledger' | translate }}</th>
+                <th class="numeric">{{ 'partner_ledger.tie_out.difference' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (gap of t.gaps; track gap.partyId + gap.currencyCode) {
+                <tr>
+                  <td>
+                    @if (gap.partyId; as id) {
+                      <button type="button" class="table-link" (click)="setPartner(id)">{{ gap.partyName }}</button>
+                    } @else {
+                      {{ 'partner_ledger.tie_out.nobody' | translate }}
+                    }
+                  </td>
+                  <td>{{ gap.currencyCode }}</td>
+                  <td class="numeric">{{ gap.subledger | vxNumber: '1.2-2' }}</td>
+                  <td class="numeric">{{ gap.ledger | vxNumber: '1.2-2' }}</td>
+                  <td class="numeric">{{ gap.difference | vxNumber: '1.2-2' }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              @for (total of t.totals; track total.currencyCode) {
+                <tr>
+                  <th scope="row">{{ 'partner_ledger.tie_out.total' | translate }}</th>
+                  <th>{{ total.currencyCode }}</th>
+                  <th class="numeric">{{ total.subledger | vxNumber: '1.2-2' }}</th>
+                  <th class="numeric">{{ total.ledger | vxNumber: '1.2-2' }}</th>
+                  <th class="numeric">{{ total.difference | vxNumber: '1.2-2' }}</th>
+                </tr>
+              }
+            </tfoot>
+          </table>
+        </div>
+      }
+    </section>
+  }
+
   @if (statement(); as st) {
     <div class="table-container card">
       <table class="data-table">
@@ -76,7 +127,7 @@
               <td>{{ 'partner_ledger.kinds.' + row.kind | translate }}</td>
               <td>
                 @if (route(row.kind, row.documentId); as link) {
-                  <a [routerLink]="link">{{ row.reference ?? '—' }}</a>
+                  <a [routerLink]="link | appLink">{{ row.reference ?? '—' }}</a>
                 } @else {
                   {{ row.reference ?? '—' }}
                 }

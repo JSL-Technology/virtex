@@ -27,6 +27,7 @@ import { SaasCacheKeyFactory } from './utils/saas-cache-key.factory';
 import { knownMarket } from '../markets';
 import { UserCacheService } from '../auth/modules/user-cache.service';
 import type { ResourceQuota } from './contracts/entitlements.contract';
+import { withTenant } from '../shared/tenancy/tenant-job';
 
 /** One row of the usage report: a metered quota, or a capability the plan includes or not. */
 export type UsageRow =
@@ -490,6 +491,12 @@ export class SaasService implements OnModuleInit {
    * rather than at TTL expiry. Keyed without it, an upgrade left the customer refused for up to a
    * minute after paying. One entry per company rather than one per feature: the session needs all
    * of them on every load.
+   *
+   * Read with `withTenant`: the session is described after its handler answered
+   * (`PlanFeaturesInterceptor`), when the request's connection is already back in the pool. Read
+   * through that connection the lookup failed whenever the answer was not cached, so a minute after
+   * signing in a reload named no feature at all: the company's paid windows left its menu and their
+   * addresses answered «access denied», to its own owner.
    */
   async features(organizationId: string): Promise<SaasFeatureKey[]> {
     const version = (await this.cacheManager.get<number>(SaasCacheKeyFactory.limitVersion(organizationId))) || 0;
@@ -497,10 +504,12 @@ export class SaasService implements OnModuleInit {
     const cached = await this.cacheManager.get<SaasFeatureKey[]>(cacheKey);
     if (Array.isArray(cached)) return cached;
 
-    const org = await this.orgRepository.findOne({
-      where: { id: organizationId },
-      relations: ['plan', 'plan.features'],
-    });
+    const org = await withTenant(this.dataSource, organizationId, () =>
+      this.orgRepository.findOne({
+        where: { id: organizationId },
+        relations: ['plan', 'plan.features'],
+      }),
+    );
     const granted = new Set((org?.plan?.features ?? []).filter((feature) => feature.isEnabled).map((feature) => feature.featureKey));
     const features = SAAS_FEATURE_KEYS.filter((key) => granted.has(key));
 

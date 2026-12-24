@@ -31,6 +31,8 @@ export interface TillSaleRecord {
     /** As a fraction. */
     taxRate: number;
     tax: number;
+    /** What was taken off the line, its share of the ticket's discount included; 0 when nothing was. */
+    discount: number;
     isService: boolean;
   }>;
   /** What each way of paying contributed, net of change. */

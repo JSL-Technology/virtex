@@ -20,11 +20,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** Records of a moment, and copies of others' documents: neither is corrected afterwards. */
+/** Records of a moment, copies of others' documents, and the list of what is still to be saved: what they name is not of this tree. */
 export const HISTORICAL = [
   { path: /^docs\/auditorias\//, why: 'auditorías fechadas y su evidencia' },
   { path: /^docs\/fiscal\//, why: 'documentos oficiales y sus fichas' },
   { path: /^docs\/fluent2\//, why: 'copia de la documentación de Fluent 2' },
+  { path: /^docs\/plataforma\/[\w-]+\/evidencias\//, why: 'copias de especificaciones y librerías de terceros, y mediciones fechadas' },
+  { path: /^docs\/plataforma\/fuentes-por-descargar\.md$/, why: 'lista de documentos que faltan por guardar, con el nombre que llevarán' },
   { path: /^docs\/superpowers\//, why: 'planes de trabajo ya ejecutados' },
   { path: /^docs\/qa\//, why: 'rondas de QA fechadas' },
   { path: /^docs\/plataforma\/01-evaluacion-de-la-propuesta\.md$/, why: 'evaluación de partida, del 29-11-2026' },
@@ -44,6 +46,10 @@ export const NOT_OF_THE_REPOSITORY = new Map([
   ['do-ca-bundle.manifest.json', 'lo escribe tools/trust/build-ca-bundle.mjs'],
   ['indice.csv', 'archivo fiscal que descarga el cliente'],
   ['LEEME.txt', 'archivo fiscal que descarga el cliente'],
+  ['RNC_Contribuyentes_Actualizado_19_Dic_2026.csv', 'padrón que publica la DGII, de 117 MB: se midió y no se guarda'],
+  ['security.txt', 'lo publica cada dominio en /.well-known (RFC 9116)'],
+  ['openapi.public.json', 'nombre que la propuesta dio al contrato; el que existe es docs/api/public-api-v1.openapi.json'],
+  ['docs/fiscal/do-republica-dominicana/14-rnc', 'carpeta que se crea al guardar las fuentes por descargar'],
 ]);
 
 const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter((path) => path && existsSync(join(ROOT, path)));

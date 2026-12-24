@@ -32,6 +32,7 @@ import { Client } from 'pg';
 import { DataSource, MigrationInterface } from 'typeorm';
 
 import { AppDataSource } from '../../apps/backend/api/src/app/database/data-source';
+import { insertBooks, verifyBooks } from './upgrade-path.books';
 
 const PROBE_DB = process.env['UPGRADE_PROBE_DB'] ?? 'virtex_upgrade_probe';
 const ORG_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
@@ -105,6 +106,90 @@ async function insertTenant(ds: DataSource): Promise<void> {
   );
 }
 
+/**
+ * Rows a migration has to carry across, beyond the tenant: what a company that used manufacturing
+ * before INV-20 holds — products, a bill of materials with lines, and orders naming it in every
+ * status; one of them planned for zero (the body was saved verbatim before MFG-02), and one line
+ * whose component was deleted (a component was not among a product's dependents before INV-20).
+ *
+ * `ProductionReporting1790150000000` failed on exactly such a base and passed on an empty one: its
+ * backfill updated the same orders twice, the second update of a row this transaction already
+ * wrote queued the deferred bill-of-materials key, and the ALTER TABLE after it was refused with
+ * pending trigger events. The zero order and the orphan line are what its quantities CHECK and its
+ * product keys must not stop a deploy on.
+ *
+ * Inserted with the columns the tables have had since the baseline, as soon as they all exist, so
+ * every later migration runs over them.
+ */
+interface DomainRows {
+  name: string;
+  tables: readonly string[];
+  /** Inserted right before this migration rather than as soon as the tables exist: what it carries. */
+  before?: number;
+  insert: (ds: DataSource) => Promise<void>;
+  /** What must be true of the rows once every migration has run over them. Returns what is not. */
+  verify?: (ds: DataSource) => Promise<string[]>;
+}
+
+const DOMAIN_ROWS: readonly DomainRows[] = [
+  {
+    // The books of a company that has been posting for a year when its entries learn where they came
+    // from (`JournalEntryProvenance1790210000000`).
+    name: 'contabilidad',
+    tables: ['journal_entries', 'journal_entry_lines'],
+    before: 1790210000000,
+    insert: (ds) => insertBooks(ds, ORG_ID),
+    verify: (ds) => verifyBooks(ds, ORG_ID),
+  },
+  {
+    name: 'fabricación',
+    tables: ['products', 'bill_of_materials', 'bill_of_material_items', 'production_orders'],
+    insert: async (ds) => {
+      const product = async (name: string): Promise<string> => {
+        const [row] = await ds.query(`INSERT INTO "products" ("organization_id", "name") VALUES ($1, $2) RETURNING "id"`, [
+          ORG_ID,
+          name,
+        ]);
+        return row.id;
+      };
+      const finished = await product('upgrade-probe finished good');
+      const [bom] = await ds.query(
+        `INSERT INTO "bill_of_materials" ("organization_id", "name", "product_id") VALUES ($1, 'upgrade-probe', $2) RETURNING "id"`,
+        [ORG_ID, finished],
+      );
+      for (const [name, quantity] of [
+        ['upgrade-probe component A', 2],
+        ['upgrade-probe component B', 0.5],
+        ['upgrade-probe component deleted', 1],
+      ] as const) {
+        await ds.query(
+          `INSERT INTO "bill_of_material_items" ("organization_id", "bill_of_material_id", "component_product_id", "quantity")
+           VALUES ($1, $2, $3, $4)`,
+          [ORG_ID, bom.id, await product(name), quantity],
+        );
+      }
+      await ds.query(`DELETE FROM "products" WHERE "organization_id" = $1 AND "name" = 'upgrade-probe component deleted'`, [
+        ORG_ID,
+      ]);
+      for (const [label, status, planned, produced] of [
+        ['PLANNED', 'PLANNED', 3, 0],
+        ['RELEASED', 'RELEASED', 3, 0],
+        ['IN_PROGRESS', 'IN_PROGRESS', 3, 1],
+        ['COMPLETED', 'COMPLETED', 3, 3],
+        ['CANCELLED', 'CANCELLED', 3, 0],
+        ['ZERO', 'PLANNED', 0, 0],
+      ] as const) {
+        await ds.query(
+          `INSERT INTO "production_orders"
+             ("organization_id", "orderNumber", "product_id", "bill_of_material_id", "quantityPlanned", "quantityProduced", "status")
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [ORG_ID, `UPGRADE-PROBE-${label}`, finished, bom.id, planned, produced, status],
+        );
+      }
+    },
+  },
+];
+
 async function main() {
   const a = admin();
   await a.connect();
@@ -117,6 +202,7 @@ async function main() {
 
   let applied = 0;
   let tenantInserted = false;
+  const seeded = new Set<string>();
   const failures: string[] = [];
 
   // TypeORM crea esta tabla dentro de `runMigrations()`, y aquí las migraciones se aplican una a
@@ -148,7 +234,8 @@ async function main() {
   // actualización: probaría otra cosa.
   const stampOf = (m: MigrationInterface): number => {
     const name = m.name ?? m.constructor.name;
-    const digits = /(\d{13,})$/.exec(name);
+    // The last thirteen, as TypeORM reads them: a name may itself end in a number (`…Ifrs10`, `…2027`).
+    const digits = /(\d{13})$/.exec(name);
     if (!digits) throw new Error(`la migración "${name}" no termina en su marca de tiempo`);
     return Number(digits[1]);
   };
@@ -157,6 +244,11 @@ async function main() {
   try {
     for (const migration of ordered) {
       const name = migration.name ?? migration.constructor.name;
+      for (const rows of DOMAIN_ROWS.filter((candidate) => candidate.before === stampOf(migration))) {
+        await rows.insert(ds);
+        seeded.add(rows.name);
+        console.log(`  · filas de ${rows.name} insertadas antes de ${name}`);
+      }
       const runner = ds.createQueryRunner();
       await runner.connect();
       await runner.startTransaction();
@@ -188,6 +280,28 @@ async function main() {
           console.log(`  · inquilino sintético insertado tras ${name}`);
         }
       }
+      if (tenantInserted) {
+        for (const rows of DOMAIN_ROWS) {
+          if (rows.before || seeded.has(rows.name)) continue;
+          const [{ n }] = await ds.query(
+            `SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ANY($1)`,
+            [rows.tables],
+          );
+          if (Number(n) < rows.tables.length) continue;
+          await rows.insert(ds);
+          seeded.add(rows.name);
+          console.log(`  · filas de ${rows.name} insertadas tras ${name}`);
+        }
+      }
+    }
+    if (failures.length === 0) {
+      for (const rows of DOMAIN_ROWS) {
+        if (!seeded.has(rows.name)) failures.push(`${rows.name}: no se insertó; ninguna migración es la ${rows.before}`);
+        for (const wrong of (await rows.verify?.(ds)) ?? []) {
+          failures.push(`${rows.name}: ${wrong}`);
+          console.error(`✗ ${rows.name}: ${wrong}`);
+        }
+      }
     }
   } finally {
     await ds.destroy();
@@ -212,7 +326,7 @@ async function main() {
   console.log(
     failures.length === 0
       ? `\n✓ Las ${applied} migraciones se aplican sobre una base que ya tiene un inquilino.\n`
-      : `\n✗ La actualización se detiene en:\n  - ${failures.join('\n  - ')}\n`,
+      : `\n✗ La actualización falla en:\n  - ${failures.join('\n  - ')}\n`,
   );
   process.exit(failures.length === 0 ? 0 : 1);
 }

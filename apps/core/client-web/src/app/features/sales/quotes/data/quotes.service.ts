@@ -12,6 +12,10 @@ export interface QuoteLine {
   product?: { id: string; name?: string } | null;
   description: string;
   quantity: number;
+  /** The unit `quantity` and `unitPrice` are in; null on lines written before INV-14. */
+  unitOfMeasure?: string | null;
+  /** Stock units in one unit of the line, frozen when it was written (INV-14). */
+  stockFactor?: number;
   unitPrice: number;
   discountRate: number;
   taxRate: number;
@@ -43,12 +47,32 @@ export interface Quote {
   /** Where it was quoted from; null for a company without branches. */
   branchId?: string | null;
   lines: QuoteLine[];
+  /**
+   * On accepting: the goods the warehouse could not set aside in full (INV-07). The quote is
+   * accepted all the same — a promise made beyond stock is the seller's call — and this says so.
+   */
+  stockShortfalls?: QuoteStockShortfall[];
+}
+
+export interface QuoteStockShortfall {
+  productId: string;
+  productName: string;
+  warehouseId: string;
+  /** What the quote asked to set aside. */
+  requested: number;
+  /** What the warehouse had free and set aside. */
+  setAside: number;
+  onHand: number;
+  /** `requested − setAside`: what has to arrive before the invoice. */
+  shortfall: number;
 }
 
 export interface QuoteLineInput {
   productId?: string;
   description: string;
   quantity: number;
+  /** Omitted: the product's sales unit (INV-14). */
+  unitOfMeasure?: string;
   unitPrice: number;
   discountRate?: number;
 }

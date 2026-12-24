@@ -12,21 +12,12 @@ import { NotificationService } from '../../../core/services/notification';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { Product } from '../../../core/models/product.model';
 import { STOCK_MOVEMENT_TYPES, StockMovementRow, StockMovementSort, StockMovementType, StockService } from '../data/stock.service';
+import { stockSourceLink } from '../data/stock-source-routes';
 import { TableSort, VX_SORT } from '../../../shared/components/sort';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
 /** Where a movement's source document opens, when it has a screen of its own. */
-const SOURCE_ROUTES: Record<string, (id: string) => string> = {
-  invoice: (id) => `/invoices/${id}`,
-  credit_note: (id) => `/invoices/${id}`,
-  vendor_bill: (id) => `/accounts-payable/${id}`,
-  vendor_bill_void: (id) => `/accounts-payable/${id}`,
-  inventory_adjustment: (id) => `/inventory/adjustments/${id}`,
-  stock_transfer: (id) => `/inventory/transfers/${id}`,
-  product_opening: (id) => `/inventory/products/${id}/edit`,
-};
-
 /**
  * The kardex: every movement of stock, with the balance after each one.
  *
@@ -52,10 +43,14 @@ export class StockMovementsPage implements OnInit {
   /** From the URL: the stock register and the product form open the kardex already filtered. */
   readonly productId = input<string>();
   readonly warehouseId = input<string>();
+  /** One lot's movements only (V4), from a lot's trace. */
+  readonly lotId = input<string>();
 
   protected readonly types = STOCK_MOVEMENT_TYPES;
 
   readonly rows = signal<StockMovementRow[]>([]);
+  /** A lot column, while any row moved a lot or serial number (V4). */
+  readonly hasLots = computed(() => Boolean(this.lotId()) || this.rows().some((row) => row.lotCode));
   readonly warehouses = signal<Warehouse[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -124,6 +119,7 @@ export class StockMovementsPage implements OnInit {
         productId: this.productFilter(),
         warehouseId: this.warehouseFilter() || null,
         type: this.typeFilter() || null,
+        lotId: this.lotId() || null,
         from: this.from(),
         to: this.to(),
         page: this.page(),
@@ -173,8 +169,6 @@ export class StockMovementsPage implements OnInit {
   }
 
   protected sourceLink(row: StockMovementRow): string | null {
-    if (!row.sourceId || !row.sourceType) return null;
-    const route = SOURCE_ROUTES[row.sourceType];
-    return route ? route(row.sourceId) : null;
+    return stockSourceLink(row.sourceType, row.sourceId);
   }
 }

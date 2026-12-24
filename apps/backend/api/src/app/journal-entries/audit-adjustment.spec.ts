@@ -1,7 +1,4 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -19,15 +16,13 @@ import {
 } from '../accounting/entities/accounting-period.entity';
 import { FiscalYear, FiscalYearStatus } from '../accounting/entities/fiscal-year.entity';
 import { JournalEntry, JournalEntryType } from './entities/journal-entry.entity';
-import { JournalEntryAttachment } from './entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from './journal-entries.service';
-import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { AdjustmentsService } from './adjustments.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { CreateAuditAdjustmentDto } from './dto/audit-adjustment.dto';
 import { toIsoDate } from '../common/dates';
+import { ledgerServiceFor } from './journal-entries.testing';
+import { createTestParties } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * The correction an external audit makes to a year that has already been closed.
@@ -52,6 +47,7 @@ describeWithDb('audit adjustments to a closed year', () => {
   let balances: AccountBalancesService;
 
   let organizationId: string;
+  let supplierId: string;
   let ledgerId: string;
   let generalJournalId: string;
   let fiscalYearId: string;
@@ -74,19 +70,7 @@ describeWithDb('audit adjustments to a closed year', () => {
     await dataSource.initialize();
 
     balances = new AccountBalancesService(dataSource);
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
-    );
+    const entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
     adjustments = new AdjustmentsService(entries, dataSource);
   });
 
@@ -102,6 +86,7 @@ describeWithDb('audit adjustments to a closed year', () => {
       }),
     );
     organizationId = org.id;
+    ({ supplierId } = await createTestParties(dataSource, organizationId));
 
     const ledger = await dataSource.getRepository(Ledger).save(
       dataSource.getRepository(Ledger).create({
@@ -178,7 +163,7 @@ describeWithDb('audit adjustments to a closed year', () => {
   });
 
   const propose = (
-    lines: { accountId: string; debit?: number; credit?: number }[],
+    lines: { accountId: string; supplierId?: string; debit?: number; credit?: number }[],
   ): Promise<JournalEntry> =>
     adjustments.createAuditAdjustment(
       {
@@ -186,13 +171,14 @@ describeWithDb('audit adjustments to a closed year', () => {
         description: 'Gasto devengado no registrado',
         journalId: generalJournalId,
         lines: lines.map((line) => ({
-          accountId: line.accountId,
+          ...line,
           debit: line.debit ?? 0,
           credit: line.credit ?? 0,
         })),
       } as CreateAuditAdjustmentDto,
       organizationId,
       ACTOR,
+      { type: 'AUDIT_ADJUSTMENT', id: '00000000-0000-4000-8000-00000000ad10' },
     );
 
   const signedBalance = async (key: string, asOf = '2025-12-31') =>
@@ -201,7 +187,7 @@ describeWithDb('audit adjustments to a closed year', () => {
   it('posts into the closed year, dated its last day', async () => {
     const entry = await propose([
       { accountId: account['expense'], debit: 25_000 },
-      { accountId: account['payable'], credit: 25_000 },
+      { accountId: account['payable'], supplierId, credit: 25_000 },
     ]);
 
     expect(entry.entryType).toBe(JournalEntryType.AUDIT_ADJUSTMENT);
@@ -228,7 +214,7 @@ describeWithDb('audit adjustments to a closed year', () => {
     );
     const entry = await propose([
       { accountId: account['expense'], debit: 1_250.5 },
-      { accountId: account['payable'], credit: 1_250.5 },
+      { accountId: account['payable'], supplierId, credit: 1_250.5 },
     ]);
     expect(entry.entryType).toBe(JournalEntryType.AUDIT_ADJUSTMENT);
     expect(await signedBalance('payable')).toBe(-1_250.5);
@@ -237,7 +223,7 @@ describeWithDb('audit adjustments to a closed year', () => {
   it('carries the adjustment through to retained earnings', async () => {
     await propose([
       { accountId: account['expense'], debit: 25_000 },
-      { accountId: account['payable'], credit: 25_000 },
+      { accountId: account['payable'], supplierId, credit: 25_000 },
     ]);
 
     // The year is closed. An expense added to it without a matching transfer would leave retained
@@ -250,7 +236,7 @@ describeWithDb('audit adjustments to a closed year', () => {
   it('leaves retained earnings alone for a balance-sheet reclassification', async () => {
     await propose([
       { accountId: account['prepaid'], debit: 4_000 },
-      { accountId: account['payable'], credit: 4_000 },
+      { accountId: account['payable'], supplierId, credit: 4_000 },
     ]);
 
     expect(await signedBalance('prepaid')).toBe(4_000);
@@ -265,7 +251,7 @@ describeWithDb('audit adjustments to a closed year', () => {
     await expect(
       propose([
         { accountId: account['expense'], debit: 100 },
-        { accountId: account['payable'], credit: 100 },
+        { accountId: account['payable'], supplierId, credit: 100 },
       ]),
     ).rejects.toMatchObject({
       messageKey: 'journal_entries.audit_adjustments_can_only_applied_closed',
@@ -282,7 +268,7 @@ describeWithDb('audit adjustments to a closed year', () => {
     await expect(
       propose([
         { accountId: account['expense'], debit: 100 },
-        { accountId: account['payable'], credit: 100 },
+        { accountId: account['payable'], supplierId, credit: 100 },
       ]),
     ).rejects.toMatchObject({
       messageKey: 'journal_entries.fiscal_year_archived_cannot_changed',
@@ -291,19 +277,7 @@ describeWithDb('audit adjustments to a closed year', () => {
 
   it('still refuses an ordinary entry into the same closed period', async () => {
     // The exception is for this entry type and no other. A closed period is closed.
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
-    );
+    const entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
 
     await expect(
       entries.create(
@@ -313,7 +287,7 @@ describeWithDb('audit adjustments to a closed year', () => {
           journalId: generalJournalId,
           lines: [
             { accountId: account['expense'], debit: 100, credit: 0 },
-            { accountId: account['payable'], debit: 0, credit: 100 },
+            { accountId: account['payable'], supplierId, debit: 0, credit: 100 },
           ],
         } as never,
         organizationId,

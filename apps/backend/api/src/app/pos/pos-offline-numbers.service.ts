@@ -4,7 +4,7 @@ import { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
 import { PosSigningDevice, PosSigningDeviceStatus } from './entities/pos-signing-device.entity';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
-import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
+import { organizationFiscalIdentity, unansweredDocumentFiscalFields } from '../organizations/contracts/fiscal-identity.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { FiscalRangeService } from '../einvoicing/services/fiscal-range.service';
@@ -92,7 +92,10 @@ export class PosOfflineNumbersService {
 
   /**
    * Top the terminal up to what the company's policy says, drawn now from its ranges. Refused when
-   * the terminal ends up with none: offline the till would have nothing valid to print.
+   * the terminal ends up with none: offline the till would have nothing valid to print. Refused too
+   * while the company cannot issue the receipt at all — no identifier, or an answer every document
+   * must declare and it has not given (audit 2026-12-13, F-06): the till would print a comprobante
+   * the server must refuse when the sale arrives, after the customer took it home.
    *
    * Idempotent by nature: it fills up to a count, so a retried top-up draws nothing more.
    */
@@ -110,7 +113,8 @@ export class PosOfflineNumbersService {
       if (!shift) throw new BadRequestError('pos.no_open_shift');
 
       const organization = await organizationFiscalIdentity(manager, organizationId);
-      const targets = organization?.taxId?.trim() ? await this.targets(manager, organizationId, terminalId, deviceId, dto.count ?? null) : [];
+      const issues = Boolean(organization?.taxId?.trim()) && unansweredDocumentFiscalFields(organization).length === 0;
+      const targets = issues ? await this.targets(manager, organizationId, terminalId, deviceId, dto.count ?? null) : [];
       const today = await organizationToday(manager, organizationId);
       const adapter = this.numbering.forCountry(organization?.country);
       for (const target of targets) {

@@ -19,11 +19,24 @@ export interface InboundMailbox {
 /**
  * Why an attachment was not kept, or not read: what the server's inspection found in its bytes
  * (empty, too large, a type its purpose does not take, macros, a password, an archive that unpacks
- * to far more than a document, an image that does not decode); `count`: beyond the most one
- * message is read for; `not_in_plan` and `reader_unavailable`: one only a model could read, where
- * the plan has none or it did not answer.
+ * to far more than a document, an image that does not decode, malware the scanner recognised, a
+ * file too large or complex for the scanner to judge whole); `count`: beyond the most one message is
+ * read for; `not_in_plan` and `reader_unavailable`: one only a model could read, where the plan has
+ * none or it did not answer.
  */
-export type AttachmentRefusal = 'empty' | 'too_large' | 'not_allowed' | 'macros' | 'encrypted' | 'unpacks_too_large' | 'unreadable_image' | 'count' | 'not_in_plan' | 'reader_unavailable';
+export type AttachmentRefusal =
+  | 'empty'
+  | 'too_large'
+  | 'not_allowed'
+  | 'macros'
+  | 'encrypted'
+  | 'unpacks_too_large'
+  | 'unreadable_image'
+  | 'infected'
+  | 'unscannable'
+  | 'count'
+  | 'not_in_plan'
+  | 'reader_unavailable';
 
 export interface RefusedAttachment {
   fileName: string;

@@ -474,6 +474,21 @@
     "en": "Opening quantity of {{product}}",
     "pt": "Existência inicial de {{product}}"
   },
+  "ledger.inventory.production_component": {
+    "es": "Consumo en producción: {{product}}",
+    "en": "Issued to production: {{product}}",
+    "pt": "Consumo na produção: {{product}}"
+  },
+  "ledger.inventory.production_entry": {
+    "es": "Producción {{reference}}",
+    "en": "Production {{reference}}",
+    "pt": "Produção {{reference}}"
+  },
+  "ledger.inventory.production_output": {
+    "es": "Entrada de producto terminado: {{product}}",
+    "en": "Finished good received: {{product}}",
+    "pt": "Entrada de produto acabado: {{product}}"
+  },
   "ledger.opening_balances.entry": {
     "es": "Asiento de apertura: saldos iniciales importados",
     "en": "Opening entry: imported opening balances",
@@ -569,10 +584,35 @@
     "en": "Cash refunded at the till",
     "pt": "Dinheiro devolvido no caixa"
   },
+  "ledger.pos.cash_over": {
+    "es": "Sobrante de caja al cerrar el turno",
+    "en": "Cash over at the close of the shift",
+    "pt": "Sobra de caixa no fechamento do turno"
+  },
+  "ledger.pos.cash_short": {
+    "es": "Faltante de caja al cerrar el turno",
+    "en": "Cash short at the close of the shift",
+    "pt": "Falta de caixa no fechamento do turno"
+  },
+  "ledger.pos.cash_variance": {
+    "es": "Diferencia de caja del turno {{shift}} ({{terminal}})",
+    "en": "Cash difference of shift {{shift}} ({{terminal}})",
+    "pt": "Diferença de caixa do turno {{shift}} ({{terminal}})"
+  },
   "ledger.pos.cost_of": {
     "es": "Costo de la venta de punto de venta {{ticket}}",
     "en": "Cost of point-of-sale sale {{ticket}}",
     "pt": "Custo da venda de ponto de venda {{ticket}}"
+  },
+  "ledger.pos.discount": {
+    "es": "Descuentos concedidos en caja, venta {{ticket}}",
+    "en": "Discounts granted at the till, sale {{ticket}}",
+    "pt": "Descontos concedidos no caixa, venda {{ticket}}"
+  },
+  "ledger.pos.discount_returned": {
+    "es": "Descuento que vuelve con la devolución de la venta {{ticket}}",
+    "en": "Discount given back with the return of sale {{ticket}}",
+    "pt": "Desconto estornado com a devolução da venda {{ticket}}"
   },
   "ledger.pos.non_cash_in": {
     "es": "Cobro con tarjeta o transferencia",
@@ -1013,5 +1053,60 @@
     "es": "Bienes entregados gratuitamente",
     "en": "Goods given away free of charge",
     "pt": "Bens entregues gratuitamente"
+  },
+  "ledger.reversal.period_reopened": {
+    "es": "Reapertura de período: {{reason}}",
+    "en": "Period reopened: {{reason}}",
+    "pt": "Reabertura de período: {{reason}}"
+  },
+  "ledger.reversal.year_reopened": {
+    "es": "Reapertura de año fiscal: {{reason}}",
+    "en": "Fiscal year reopened: {{reason}}",
+    "pt": "Reabertura do exercício: {{reason}}"
+  },
+  "ledger.reversal.scheduled_reason": {
+    "es": "Reversión automática del devengo",
+    "en": "Automatic reversal of the accrual",
+    "pt": "Estorno automático da provisão"
+  },
+  "ledger.reversal.modification_reason": {
+    "es": "Corrección: {{reason}}",
+    "en": "Correction: {{reason}}",
+    "pt": "Correção: {{reason}}"
+  },
+  "ledger.reversal.vendor_bill_voided": {
+    "es": "Factura de proveedor anulada: {{reason}}",
+    "en": "Supplier invoice voided: {{reason}}",
+    "pt": "Fatura de fornecedor anulada: {{reason}}"
+  },
+  "ledger.reversal.vendor_payment_voided": {
+    "es": "Pago {{number}} anulado: {{reason}}",
+    "en": "Payment {{number}} voided: {{reason}}",
+    "pt": "Pagamento {{number}} anulado: {{reason}}"
+  },
+  "ledger.reversal.vendor_debit_note_voided": {
+    "es": "Nota de débito anulada: {{reason}}",
+    "en": "Debit note voided: {{reason}}",
+    "pt": "Nota de débito anulada: {{reason}}"
+  },
+  "ledger.reversal.customer_payment_voided": {
+    "es": "Cobro anulado: {{reason}}",
+    "en": "Receipt voided: {{reason}}",
+    "pt": "Recebimento anulado: {{reason}}"
+  },
+  "ledger.reversal.reconciliation_undone": {
+    "es": "Se deshizo la conciliación que generó el asiento",
+    "en": "The reconciliation that generated the entry was undone",
+    "pt": "A conciliação que gerou o lançamento foi desfeita"
+  },
+  "ledger.reversal.inflation_run_replaced": {
+    "es": "El mes se reexpresó de nuevo",
+    "en": "The month was restated again",
+    "pt": "O mês foi reexpresso novamente"
+  },
+  "ledger.pos.cash_variance_restated": {
+    "es": "Venta {{sale}} hecha sin conexión, registrada después del cierre del turno",
+    "en": "Sale {{sale}} rung offline, recorded after the shift closed",
+    "pt": "Venda {{sale}} feita sem conexão, registrada após o fechamento do turno"
   }
 }

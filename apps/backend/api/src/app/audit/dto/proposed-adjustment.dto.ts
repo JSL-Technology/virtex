@@ -36,6 +36,15 @@ export class ProposedAdjustmentLineDto {
   @IsObject()
   @IsOptional()
   dimensions?: Record<string, string>;
+
+  /** Whom the line is with, on a receivable or a payable. */
+  @IsUUID('4', { message: 'validation.create_journal_entry.customer_id_must_valid' })
+  @IsOptional()
+  customerId?: string;
+
+  @IsUUID('4', { message: 'validation.create_journal_entry.supplier_id_must_valid' })
+  @IsOptional()
+  supplierId?: string;
 }
 
 export class CreateProposedAdjustmentDto {

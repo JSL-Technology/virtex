@@ -3,6 +3,7 @@ import {
   IsDateString,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsString,
   IsUUID,
   Min,
@@ -38,4 +39,13 @@ export class CreateReclassificationEntryDto {
   @IsUUID()
   @IsNotEmpty()
   journalId: string;
+
+  /** Whom the amount is with, when one of the accounts is a receivable or a payable. */
+  @IsUUID()
+  @IsOptional()
+  customerId?: string;
+
+  @IsUUID()
+  @IsOptional()
+  supplierId?: string;
 }

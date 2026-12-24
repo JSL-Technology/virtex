@@ -90,4 +90,23 @@ describe('ProductFormPage', () => {
     component.saveProduct();
     expect(mockInventoryService.createProduct).toHaveBeenCalledWith(expect.objectContaining({ fiscalCodes: null }));
   });
+  it('sends the scale PLU trimmed, and none when it is left blank (V6)', () => {
+    component.productForm.patchValue({ name: 'Queso', price: 100, scalePlu: ' 0123 ' });
+    component.saveProduct();
+    expect(mockInventoryService.createProduct).toHaveBeenLastCalledWith(expect.objectContaining({ scalePlu: '0123' }));
+
+    component.productForm.patchValue({ scalePlu: '' });
+    component.saveProduct();
+    expect(mockInventoryService.createProduct).toHaveBeenLastCalledWith(expect.objectContaining({ scalePlu: null }));
+  });
+
+  it('refuses a scale PLU that is not 1 to 6 digits before sending it', () => {
+    const plu = component.productForm.get('scalePlu');
+    plu?.setValue('12A');
+    expect(plu?.invalid).toBe(true);
+    plu?.setValue('1234567');
+    expect(plu?.invalid).toBe(true);
+    plu?.setValue('123456');
+    expect(plu?.valid).toBe(true);
+  });
 });

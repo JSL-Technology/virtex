@@ -57,6 +57,17 @@ Los «Estándares de Comportamiento Esperado en la Integración» de la DGII (§
 - **Sondeo.** Mientras la autoridad no haya dado veredicto (aceptado o rechazado) sobre un comprobante enviado después de la última vez que no respondió, solo salen los 3 más antiguos por pasada. El estado se guarda en `fiscal_authority_reachability`. Esos 3 salen en cuanto el portal de estado de la DGII dice que el servicio está arriba; sin portal, salen a su hora de reintento. El resto espera el veredicto. Si una de esas consultas pasa 30 minutos sin veredicto, deja de retener el resto.
 - **Vaciado.** Con el primer veredicto, lo pendiente se reprograma para ya y sale del más antiguo al más reciente. Cada pasada envía como máximo `FISCAL_RECOVERY_PER_PASS` comprobantes (200 por defecto, máximo 2000). Si la autoridad vuelve a no responder, la empresa vuelve a sondeo.
 
+### Escaneo antimalware
+
+Métricas del escaneo antimalware de los archivos que se suben ([DEPLOYMENT §4d](../DEPLOYMENT.md)):
+
+- `upload_scans_total{purpose,outcome}`: cada archivo juzgado, por propósito de la subida y resultado (`clean`, `infected`, `unscannable`, `unavailable`, `not_scanned`). `unavailable` es alguien que no pudo enviar un archivo porque clamd no dio veredicto (503); `unscannable`, un archivo rechazado porque alcanzó un límite de clamd antes de revisarse completo (422), que puede ser legítimo.
+- `malware_scanner_info{scanner}`: 1 para el motor con el que escanea la instancia (`clamav`; `none` solo en desarrollo).
+
+Las reglas de alerta están en `deploy/monitoring/upload-scanning-alerts.yml`. Las verifica `scan-metrics.spec.ts`: solo nombran métricas y valores de etiqueta que la API publica.
+
+### Reglas de alerta fiscales
+
 Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`, y sus pruebas, en `fiscal-alerts.test.yml` (`promtool test rules`).
 
 ## Apagado de una réplica
@@ -113,3 +124,4 @@ En otro proveedor hace falta lo mismo:
 - PostgreSQL gestionado con PITR, réplicas, y copias en almacenamiento WORM o con *object lock* durante 10 años.
 - Claves de cifrado de certificados (`SIGNING_*`) en un KMS o gestor de secretos.
 - TLS, WAF y límites de tasa en el borde, delante de `/fe/*` (receptor DGII).
+- ClamAV (`clamav/clamav:1.4`, clamd y freshclam) en la red privada de la API, con 3 GiB de memoria y la configuración de [DEPLOYMENT §4d](../DEPLOYMENT.md). La API no lo necesita para arrancar, pero sin él rechaza con 503 todo archivo que se suba.

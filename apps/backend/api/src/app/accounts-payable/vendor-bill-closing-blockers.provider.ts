@@ -7,6 +7,8 @@ import {
   ClosingPeriodQuery,
 } from '../contracts/closing-blockers/closing-blocker.contract';
 import { ClosingBlockerRegistry } from '../contracts/closing-blockers/closing-blocker.registry';
+import { tieOutBlocker } from '../shared/statements/tie-out-blocker';
+import { SupplierStatementService } from './supplier-statement.service';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 
 /**
@@ -25,6 +27,7 @@ export class VendorBillClosingBlockersProvider implements ClosingBlockerProvider
   constructor(
     @InjectRepository(VendorBill)
     private readonly vendorBills: Repository<VendorBill>,
+    private readonly statements: SupplierStatementService,
     private readonly registry: ClosingBlockerRegistry,
   ) {}
 
@@ -51,6 +54,8 @@ export class VendorBillClosingBlockersProvider implements ClosingBlockerProvider
         details: { pendingCount },
         resolutionLink: `/accounts-payable?periodId=${period.periodId}&status=draft,pending_approval`,
       },
+      // Whether the suppliers' documents tie to the ledger (C-08).
+      ...tieOutBlocker('supplier', await this.statements.tieOut(period.organizationId, period.endDate)),
     ];
   }
 }

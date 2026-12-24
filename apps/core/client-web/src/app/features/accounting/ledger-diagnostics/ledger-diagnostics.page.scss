@@ -1,0 +1,9 @@
+.ld-finding {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+
+  h2 { font-size: var(--text-lg); margin: 0; }
+  p { color: var(--content-secondary); margin: 0; }
+}

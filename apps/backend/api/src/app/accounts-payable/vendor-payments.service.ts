@@ -177,7 +177,7 @@ export class VendorPaymentsService {
           organizationId,
           {
             reversalDate: (dto.reversalDate ?? (await organizationToday(manager, organizationId))).slice(0, 10),
-            reason: `Anulación de pago ${batch.number}: ${reason}`,
+            reason: { key: 'ledger.reversal.vendor_payment_voided', params: { number: batch.number, reason } },
           },
           manager,
           { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-payment-void' },

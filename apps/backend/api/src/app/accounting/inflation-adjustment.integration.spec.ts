@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Ledger } from './entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
@@ -9,12 +8,9 @@ import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import { Dimension } from '../dimensions/entities/dimension.entity';
 import { DimensionValue } from '../dimensions/entities/dimension-value.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { PriceIndicesService } from '../currencies/price-indices.service';
 import { ChartOfAccountsService } from '../chart-of-accounts/chart-of-accounts.service';
 import { defaultFxTreatment } from '../contracts/accounting/fx-treatment.contract';
@@ -22,6 +18,7 @@ import { defaultInflationRestatement } from '@virtex/shared/types';
 import { InflationAdjustmentService } from './inflation-adjustment.service';
 import { InflationAdjustmentRun, InflationAdjustmentRunStatus } from './entities/inflation-adjustment-run.entity';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * The restatement for inflation (IAS 29; FIN-AC-04), against PostgreSQL, through the real posting
@@ -60,19 +57,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
     ds = await openTestDataSource();
     // The audit trail is not what is under test: the posting writes to it, nothing here reads it.
     const audit = { recordWithManager: jest.fn().mockResolvedValue(undefined) };
-    entries = new JournalEntriesService(
-      ds.getRepository(JournalEntry),
-      ds.getRepository(JournalEntryAttachment),
-      ds,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit as never,
-      testExchangeRateResolver(ds),
-    );
+    entries = ledgerServiceFor(ds, { audit });
     indices = new PriceIndicesService(ds);
     service = new InflationAdjustmentService(ds, entries, indices, new JournalLookupService(ds.getRepository(Journal)));
   });

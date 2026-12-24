@@ -1,4 +1,5 @@
 import { roundAmount, sumAmounts } from '../../common/money';
+import type { OpenPartyEntry } from '../../contracts/accounting/party-ledger.contract';
 
 /**
  * The ageing report, for receivables and payables alike.
@@ -102,6 +103,23 @@ export function addToAgingRow(row: AgingRow, daysOverdue: number, amount: number
     bucket.amount = roundAmount(bucket.amount + amount);
   }
   row.total = roundAmount(row.total + amount);
+}
+
+/**
+ * The entries of the ledger no document of the subledger states, each aged from its own date: it was
+ * due the day it was written. `toBooks` converts as the documents are converted.
+ */
+export function addEntriesToAging(
+  rows: Map<string, AgingRow>,
+  entries: readonly OpenPartyEntry[],
+  asOfDate: string,
+  toBooks: (amount: number, currencyCode: string) => number | null,
+): void {
+  for (const entry of entries) {
+    const row = rows.get(entry.partyId) ?? emptyAgingRow(entry.partyId, entry.partyName);
+    addToAgingRow(row, daysPastDue(entry.date, asOfDate), toBooks(entry.amount, entry.currencyCode) ?? entry.booksAmount);
+    rows.set(entry.partyId, row);
+  }
 }
 
 /** The rows largest first, and the totals line summed over them. */

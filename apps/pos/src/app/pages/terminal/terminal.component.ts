@@ -32,7 +32,15 @@ import { PosSale } from '../../core/pos-api.service';
 import { TerminalConfigService } from '../../core/terminal-config.service';
 import { OfflineTillStore } from '../../state/offline-till.store';
 import { TillStore } from '../../state/till.store';
+import { ToastService } from '../../core/toast.service';
+import { DevicesService } from '../../devices/devices.service';
+import { CustomerDisplayPublisher } from '../../devices/customer-display-publisher.service';
+import { TranslateService } from '@ngx-translate/core';
 import { CatalogPanelComponent } from './components/catalog-panel.component';
+import { DiscountDialogComponent, DiscountTarget } from './components/discount-dialog.component';
+import { SerialDialogComponent } from './components/serial-dialog.component';
+import { WeighDialogComponent } from './components/weigh-dialog.component';
+import { DevicesDialogComponent } from './components/devices-dialog.component';
 import { JournalDialogComponent } from './components/journal-dialog.component';
 import { OfflineDialogComponent } from './components/offline-dialog.component';
 import { ParkedDialogComponent } from './components/parked-dialog.component';
@@ -50,8 +58,10 @@ type Dialog =
   | 'shift'
   | 'journal'
   | 'settings'
+  | 'devices'
   | 'shortcuts'
   | 'parked'
+  | 'discount'
   | 'offline'
   | null;
 
@@ -93,6 +103,10 @@ interface OfflineNotice {
     SettingsDialogComponent,
     ShortcutsDialogComponent,
     ParkedDialogComponent,
+    DiscountDialogComponent,
+    SerialDialogComponent,
+    WeighDialogComponent,
+    DevicesDialogComponent,
     OfflineDialogComponent,
     ToastsComponent,
   ],
@@ -106,6 +120,11 @@ export class TerminalComponent {
   protected readonly auth = inject(AuthService);
   private readonly config = inject(TerminalConfigService);
   private readonly documents = inject(DocumentsService);
+  private readonly devices = inject(DevicesService);
+  private readonly toast = inject(ToastService);
+  private readonly translate = inject(TranslateService);
+  /** Keeps the customer's screen in step with the ticket, when this till has one (V6). */
+  private readonly customerDisplay = inject(CustomerDisplayPublisher);
   private readonly router = inject(Router);
 
   private readonly catalog = viewChild(CatalogPanelComponent);
@@ -128,6 +147,8 @@ export class TerminalComponent {
   };
 
   protected readonly dialog = signal<Dialog>(null);
+  /** What the discount dialog grants a discount on, while it is open. */
+  protected readonly discountTarget = signal<DiscountTarget>({ kind: 'ticket' });
   protected readonly fullscreen = signal(false);
   protected readonly now = signal(new Date());
   protected readonly organization = computed(
@@ -169,6 +190,7 @@ export class TerminalComponent {
 
   constructor() {
     this.till.init();
+    this.customerDisplay.start();
     const clock = setInterval(() => {
       this.now.set(new Date());
       this.offline.tick(this.till.shiftReady());
@@ -185,7 +207,9 @@ export class TerminalComponent {
   protected open(dialog: Exclude<Dialog, null>): void {
     if (
       dialog === 'payment' &&
-      (this.till.lines().length === 0 || !this.till.canSell())
+      (this.till.lines().length === 0 ||
+        !this.till.canSell() ||
+        this.till.discountPastLimit())
     )
       return;
     // Without a contingency nothing may be printed: say it before the money changes hands, not after.
@@ -197,6 +221,17 @@ export class TerminalComponent {
     this.dialog.set(dialog);
   }
 
+  /**
+   * The discount dialog, for a line or for the whole ticket (INV-04). Offered only where the server
+   * says what a cashier grants: a till that does not know the policy grants nothing.
+   */
+  protected openDiscount(target: DiscountTarget): void {
+    if (!this.till.discountsOffered() || this.till.lines().length === 0) return;
+    if (target.kind === 'line' && !this.till.lines().some((line) => line.productId === target.productId)) return;
+    this.discountTarget.set(target);
+    this.dialog.set('discount');
+  }
+
   protected closeDialog(): void {
     this.dialog.set(null);
     // Back to the search box: the next scan must land in it.
@@ -205,7 +240,17 @@ export class TerminalComponent {
 
   protected saleCompleted(sale: PosSale): void {
     this.dialog.set('receipt');
-    if (this.config.autoPrint()) void this.documents.printReceipt(sale);
+    // Cash goes in the drawer: it opens with the ticket, or on its own when tickets are not
+    // printed automatically (V6). A sale paid otherwise never opens it.
+    const cash = (sale.payments ?? []).some((payment) => payment.method === 'cash');
+    if (this.config.autoPrint()) void this.documents.printReceipt(sale, { openDrawer: cash }).catch(() => this.deviceFailed());
+    else if (cash) void this.devices.openDrawer();
+  }
+
+  /** A ticket that did not print: said once, the sale stands and the cashier reprints. */
+  private deviceFailed(): void {
+    const failure = this.devices.lastFailure();
+    if (failure) this.toast.warning('pos.devices.print_failed', { reason: this.translate.instant('pos.devices.' + failure) });
   }
 
   protected newSale(): void {
@@ -252,6 +297,13 @@ export class TerminalComponent {
       case 'F2':
         event.preventDefault();
         this.catalog()?.focusSearch();
+        return;
+      case 'F3':
+        // The selected line's discount; with Shift, or with no line selected, the ticket's.
+        event.preventDefault();
+        this.openDiscount(
+          !event.shiftKey && selected ? { kind: 'line', productId: selected } : { kind: 'ticket' },
+        );
         return;
       case 'F4':
         event.preventDefault();

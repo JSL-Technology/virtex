@@ -379,11 +379,6 @@
     "en": "My payslips",
     "pt": "Os meus recibos"
   },
-  "payroll.no_account_configured_other_deductions_benefits": {
-    "es": "No hay una cuenta configurada para otras deducciones/beneficios por pagar.",
-    "en": "No account is configured for other deductions/benefits payable.",
-    "pt": "Nenhuma conta configurada para outras deduções/benefícios a pagar."
-  },
   "payroll.no_contribution_parameters_p1_p2": {
     "es": "No hay parámetros de contribución para {{p1}} en {{p2}}.",
     "en": "No contribution parameters for {{p1}} on {{p2}}.",

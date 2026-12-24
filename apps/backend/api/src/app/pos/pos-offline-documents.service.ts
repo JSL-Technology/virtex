@@ -85,6 +85,7 @@ export class PosOfflineDocumentsService {
           name: line.productName,
           quantity: line.quantity,
           price: line.price,
+          discount: line.discountAmount ?? 0,
           taxRate: line.taxRate,
           tax: line.lineTax,
           isService: line.isService === true,
