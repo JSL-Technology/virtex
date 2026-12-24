@@ -15,6 +15,8 @@ export interface Tax {
   /** The period the rate may be applied in (LOC-06); null bounds are open. */
   effectiveFrom?: string | null;
   effectiveTo?: string | null;
+  /** Set where the law fixes the rate: the platform keeps it, and only its name is the company's. */
+  statutoryCode?: string | null;
   organizationId: string;
   createdAt: Date;
   updatedAt: Date;

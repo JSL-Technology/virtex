@@ -7,11 +7,13 @@ import { DataSource } from 'typeorm';
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { type CompanyDataConsumer, CompanyDataRegistry, oneAtATimeForCompany } from '../contracts/published-data/company-data.contract';
 import type { PublishedContent } from '../markets';
+import { ClusterGauges } from '../shared/observability/cluster-gauges';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { forEachTenant, runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { PublishedDataDelivery } from './entities/published-data-delivery.entity';
 import { PublishedDataRollout } from './entities/published-data-rollout.entity';
 import { PublishedDataCatalogue } from './published-data.catalogue';
+import { PUBLISHED_DATA_GAUGES } from './published-data.metrics';
 import { PublishedDataOperations } from './published-data.operations';
 
 /** Companies worked on at once: well under the connection pool, which the requests also use. */
@@ -49,6 +51,7 @@ export class CompanyDeliveryService {
     private readonly consumers: CompanyDataRegistry,
     private readonly operations: PublishedDataOperations,
     private readonly auditTrail: ChangeAuditPort,
+    private readonly gauges: ClusterGauges,
   ) {}
 
   @Cron('*/5 * * * *')
@@ -152,6 +155,17 @@ export class CompanyDeliveryService {
       }
       return changed;
     });
+  }
+
+  @Cron('*/10 * * * *')
+  @ExclusiveJob()
+  async measure(): Promise<void> {
+    const rollouts = await this.rollouts();
+    const readings = this.inForce().map(({ dataset, revision }) => ({
+      labels: { dataset },
+      value: rollouts.find((row) => row.dataset === dataset && row.revision === revision)?.failed ?? 0,
+    }));
+    await this.gauges.publish('published-data-deliveries', { [PUBLISHED_DATA_GAUGES.behind]: readings });
   }
 
   /** Every dataset some module copies to the companies, with the version this process answers from. */

@@ -2,7 +2,7 @@ import { Component, ChangeDetectionStrategy, signal, inject, OnInit, computed } 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DialogService } from '../../../core/services/dialog.service';
 import { RouterLink } from '@angular/router';
-import { LucideAngularModule, PlusCircle, Trash2 } from 'lucide-angular';
+import { LucideAngularModule, Pencil, PlusCircle, Trash2 } from 'lucide-angular';
 import { Tax, taxTypeLabel } from '../../../core/models/tax.model';
 import { TaxesService } from '../../../core/api/taxes.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -11,6 +11,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxAmountComponent } from '../../../shared/components/amount';
+import { VxBadgeComponent } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { CountryPackService } from '../../../core/api/country-pack.service';
@@ -37,7 +38,7 @@ import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
 @Component({
   selector: 'app-taxes-page',
   standalone: true,
-  imports: [CountryNamePipe, VxNumberInputDirective, ...VX_SORT, ReactiveFormsModule, ...VX_FORM_A11Y, VxDateFieldComponent, CanOpenDirective, LucideAngularModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, HasPermissionDirective, VxAmountComponent],
+  imports: [CountryNamePipe, VxBadgeComponent, VxNumberInputDirective, ...VX_SORT, ReactiveFormsModule, ...VX_FORM_A11Y, VxDateFieldComponent, CanOpenDirective, LucideAngularModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, HasPermissionDirective, VxAmountComponent],
   templateUrl: './taxes.page.html',
   styleUrls: ['./taxes.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +51,7 @@ export class TaxesPage implements OnInit {
   private readonly dialog = inject(DialogService);
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly TrashIcon = Trash2;
+  protected readonly EditIcon = Pencil;
 
   private taxesService = inject(TaxesService);
   private notificationService = inject(NotificationService);

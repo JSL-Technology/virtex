@@ -127,6 +127,7 @@
           <th appSortHeader="name">{{ 'masters.taxes.name' | translate }}</th>
           <th appSortHeader="type">{{ 'masters.taxes.type' | translate }}</th>
           <th appSortHeader="rate" class="text-right">{{ 'masters.taxes.rate' | translate }}</th>
+          <th appSortHeader="effectiveFrom">{{ 'masters.taxes.in_force' | translate }}</th>
           <th appSortHeader="countryCode" class="text-center">{{ 'masters.taxes.country' | translate }}</th>
           <th class="actions-column"></th>
         </tr>
@@ -134,17 +135,35 @@
       <tbody>
         @for (tax of table.rows(); track tax.id) {
           <tr>
-            <td>{{ tax.name | vxName: tax.nameTranslations }}</td>
+            <td>
+              {{ tax.name | vxName: tax.nameTranslations }}
+              @if (tax.statutoryCode) {
+                <vx-badge tone="neutral">{{ 'masters.taxes.by_law' | translate }}</vx-badge>
+              }
+            </td>
             <td>{{ taxTypeLabel(tax.type) | translate }}</td>
             <td class="text-right"><vx-amount [value]="tax.rate" />%</td>
+            <td>
+              @if (tax.effectiveFrom && tax.effectiveTo) {
+                {{ 'masters.taxes.in_force_between' | translate: { from: (tax.effectiveFrom | vxDate), to: (tax.effectiveTo | vxDate) } }}
+              } @else if (tax.effectiveFrom) {
+                {{ 'masters.taxes.in_force_from' | translate: { from: (tax.effectiveFrom | vxDate) } }}
+              } @else if (tax.effectiveTo) {
+                {{ 'masters.taxes.in_force_until' | translate: { to: (tax.effectiveTo | vxDate) } }}
+              } @else {
+                —
+              }
+            </td>
             <td class="text-center">{{ tax.countryCode | vxCountryName }}</td>
             <td class="actions-column">
-              <!--
-                El botón «…» que había aquí no hacía nada: `deleteTax()` existía en el componente,
-                con su diálogo de confirmación, y ninguna plantilla lo llamaba. Un menú que no
-                responde es peor que no tenerlo, así que se conecta la acción que ya estaba escrita,
-                con el permiso que el servidor exige para ella.
-              -->
+              <a
+                class="icon-button"
+                *appHasPermission="'taxes:edit'"
+                [routerLink]="['/masters/taxes', tax.id, 'edit']"
+                [attr.aria-label]="'masters.taxes.edit' | translate: { name: (tax.name | vxName: tax.nameTranslations) }"
+              >
+                <lucide-icon [img]="EditIcon" size="18" aria-hidden="true"></lucide-icon>
+              </a>
               <button
                 type="button"
                 class="icon-button"

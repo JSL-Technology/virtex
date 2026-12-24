@@ -783,5 +783,10 @@
     "es": "Registro de contribuyentes",
     "en": "Taxpayer registry",
     "pt": "Cadastro de contribuintes"
+  },
+  "page_titles.tax_edit": {
+    "es": "Editar impuesto",
+    "en": "Edit tax",
+    "pt": "Editar imposto"
   }
 }

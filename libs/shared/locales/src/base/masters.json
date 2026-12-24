@@ -125,24 +125,24 @@
     "pt": "Novo banco"
   },
   "masters.banks.reference_empty_help": {
-    "en": "Or add at once the {{count}} institutions the banking regulator lists in {{country}}, with their legal name, tax ID and the SWIFT code an official source confirms.",
-    "es": "O agrega de una vez las {{count}} entidades que el regulador bancario lista en {{country}}, con su razón social, identificación fiscal y el SWIFT confirmado por fuente oficial.",
-    "pt": "Ou adicione de uma vez as {{count}} instituições que o regulador bancário lista em {{country}}, com razão social, identificação fiscal e o SWIFT confirmado por fonte oficial."
+    "es": "La lista oficial tiene {{count}} bancos de {{country}} que no están aquí.",
+    "en": "The official list has {{count}} banks of {{country}} that are not here.",
+    "pt": "A lista oficial tem {{count}} bancos de {{country}} que não estão aqui."
   },
   "masters.banks.reference_import": {
-    "en": "Add banks of {{country}} ({{count}})",
-    "es": "Agregar bancos de {{country}} ({{count}})",
-    "pt": "Adicionar bancos de {{country}} ({{count}})"
+    "es": "Traer los que faltan de la lista oficial ({{count}})",
+    "en": "Bring in the missing ones from the official list ({{count}})",
+    "pt": "Trazer os que faltam da lista oficial ({{count}})"
   },
   "masters.banks.reference_import_failed": {
-    "en": "The banks could not be added.",
-    "es": "No se pudieron agregar los bancos.",
-    "pt": "Não foi possível adicionar os bancos."
+    "es": "No se pudieron traer los bancos.",
+    "en": "The banks could not be brought in.",
+    "pt": "Não foi possível trazer os bancos."
   },
   "masters.banks.reference_imported": {
-    "en": "{{count}} banks of {{country}} were added. The ones you already had were left unchanged.",
-    "es": "Se agregaron {{count}} bancos de {{country}}. Los que ya tenías no se modificaron.",
-    "pt": "Foram adicionados {{count}} bancos de {{country}}. Os que você já tinha não foram alterados."
+    "es": "Bancos agregados: {{count}}. Los que ya tenías no cambiaron.",
+    "en": "Banks added: {{count}}. The ones you had did not change.",
+    "pt": "Bancos adicionados: {{count}}. Os que você já tinha não mudaram."
   },
   "masters.banks.reference_up_to_date": {
     "en": "Your catalogue already has every bank on the official list.",
@@ -160,9 +160,9 @@
     "pt": "Estado"
   },
   "masters.banks.subtitle": {
-    "es": "Las instituciones con las que trabaja la empresa. Las cuentas bancarias eligen su banco de aquí.",
-    "en": "The institutions the company deals with. Bank accounts pick their bank from here.",
-    "pt": "As instituições com que a empresa trabalha. As contas bancárias escolhem o seu banco aqui."
+    "es": "Los bancos del país se mantienen al día con la lista oficial. Agrega los demás que uses.",
+    "en": "The country's banks are kept up with the official list. Add any others you use.",
+    "pt": "Os bancos do país são mantidos em dia com a lista oficial. Adicione os outros que usar."
   },
   "masters.banks.swift_code": {
     "es": "Código SWIFT",
@@ -1398,5 +1398,40 @@
     "es": "Almacenes",
     "en": "Warehouses",
     "pt": "Depósitos"
+  },
+  "masters.taxes.edit": {
+    "es": "Editar {{name}}",
+    "en": "Edit {{name}}",
+    "pt": "Editar {{name}}"
+  },
+  "masters.taxes.by_law": {
+    "es": "Por ley",
+    "en": "By law",
+    "pt": "Por lei"
+  },
+  "masters.taxes.in_force": {
+    "es": "Vigencia",
+    "en": "In force",
+    "pt": "Vigência"
+  },
+  "masters.taxes.in_force_between": {
+    "es": "Del {{from}} al {{to}}",
+    "en": "From {{from}} to {{to}}",
+    "pt": "De {{from}} a {{to}}"
+  },
+  "masters.taxes.in_force_from": {
+    "es": "Desde el {{from}}",
+    "en": "From {{from}}",
+    "pt": "Desde {{from}}"
+  },
+  "masters.taxes.in_force_until": {
+    "es": "Hasta el {{to}}",
+    "en": "Until {{to}}",
+    "pt": "Até {{to}}"
+  },
+  "masters.tax_form.statutory_help": {
+    "es": "La ley fija esta tasa y VIRTEX la actualiza cuando cambia. Aquí solo puedes cambiarle el nombre.",
+    "en": "The law sets this rate and VIRTEX updates it when it changes. You can only rename it here.",
+    "pt": "A lei fixa esta alíquota e a VIRTEX a atualiza quando muda. Aqui você só pode mudar o nome."
   }
 }

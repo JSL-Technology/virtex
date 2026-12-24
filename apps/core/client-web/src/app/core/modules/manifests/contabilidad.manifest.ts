@@ -700,6 +700,15 @@ export const CONTABILIDAD_MASTERS_MODULE: ModuleManifest = {
       load: () => import('../../../features/masters/taxes/tax-form/tax-form.page').then((m) => m.TaxFormPage),
     },
     {
+      path: 'taxes/:id/edit',
+      kind: WindowKind.DRAFT,
+      permission: 'taxes:edit',
+      titleKey: 'page_titles.tax_edit',
+      icon: 'Percent',
+      entityKeyFn: (p) => `contabilidad:tax:${p['id']}`,
+      load: () => import('../../../features/masters/taxes/tax-form/tax-form.page').then((m) => m.TaxFormPage),
+    },
+    {
       path: 'currencies',
       kind: WindowKind.LIST,
       permission: 'currencies:view',

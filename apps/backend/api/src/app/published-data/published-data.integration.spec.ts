@@ -6,6 +6,7 @@ import { type CompanyDataConsumer, CompanyDataRegistry } from '../contracts/publ
 import { PublishedDataRegistry } from '../contracts/published-data/published-data.contract';
 import { PUBLISHED_DATA_IN_FORCE, PUBLISHED_DATA_NEEDS_ATTENTION, type PublishedDataNeedsAttentionEvent } from '../contracts/published-data/published-data.events';
 import { type PublishedContent, type PublishedDatasetHandle, publishedDataset, type PublishedTable } from '../markets';
+import type { ClusterGauges } from '../shared/observability/cluster-gauges';
 import { CompanyDeliveryService } from './company-delivery.service';
 import { PublishedDataConfirmation } from './entities/published-data-confirmation.entity';
 import { PublishedDataDelivery } from './entities/published-data-delivery.entity';
@@ -45,6 +46,7 @@ describeWithDb('Published data', () => {
   let matters: PublishedDataNeedsAttentionEvent[];
   let inForce: string[];
   let projected: string[];
+  let measured: object;
   let failFor: string | null = null;
   let ana: string;
   let luis: string;
@@ -105,7 +107,7 @@ describeWithDb('Published data', () => {
       ds.getRepository(PublishedDataVersion), ds.getRepository(PublishedDataConfirmation), ds.getRepository(PublishedDataWatch),
       ds, catalogue, new PublishedDataStore(), memory, audit, events,
     );
-    deliveries = new CompanyDeliveryService(ds, catalogue, consumers, operations, audit);
+    deliveries = new CompanyDeliveryService(ds, catalogue, consumers, operations, audit, { publish: async (_topic: string, readings: object) => void (measured = readings) } as unknown as ClusterGauges);
   });
 
   afterAll(async () => {
@@ -245,6 +247,8 @@ describeWithDb('Published data', () => {
   it('tells the team when a company stays behind after several attempts', async () => {
     failFor = companies[0];
     for (let attempt = 0; attempt < 3; attempt++) await deliveries.deliverAll();
+    await deliveries.measure();
+    expect(measured).toEqual({ published_data_companies_behind: [{ labels: { dataset: KEY }, value: 1 }] });
     expect(matters.map((event) => event.matter)).toEqual(['delivery_failed']);
   });
 

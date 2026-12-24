@@ -99,10 +99,7 @@ export class BanksPage implements OnInit {
       next: (result) => {
         this.importing.set(false);
         if (result.added > 0) {
-          this.notifications.showSuccess('masters.banks.reference_imported', {
-            count: result.added,
-            country: this.countryNames.nameOf(result.country),
-          });
+          this.notifications.showSuccess('masters.banks.reference_imported', { count: result.added });
         } else {
           this.notifications.showInfo('masters.banks.reference_up_to_date');
         }

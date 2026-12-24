@@ -15,7 +15,7 @@ describeWithDb('The official list of banks in a company’s catalogue', () => {
   let organizationId: string;
   let given: Parameters<typeof companyBanks.bringUpToDate>[1]['given'] = null;
   const bring = async (...banks: object[]) => {
-    const update = await companyBanks.bringUpToDate(ds.manager, { organizationId, country: 'DO', content: { banks } as unknown as PublishedContent, given });
+    const update = await ds.transaction((manager) => companyBanks.bringUpToDate(manager, { organizationId, country: 'DO', content: { banks } as unknown as PublishedContent, given }));
     given = update.given;
     return update.changed;
   };

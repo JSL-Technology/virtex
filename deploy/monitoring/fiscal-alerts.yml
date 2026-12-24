@@ -142,3 +142,34 @@ groups:
         annotations:
           summary: "El registro de contribuyentes perdió más del 1 % en dos días ({{ $labels.country }})"
           runbook: "docs/operacion/registro-de-contribuyentes.md"
+      - alert: LegalDataEnding
+        # Facts an authority publishes for a period (ADR-0035): past it, returns and payroll have no answer.
+        expr: max by (dataset) (published_data_days_left) <= 14 and max by (dataset) (published_data_days_left) >= 0
+        for: 1h
+        labels: { severity: warn }
+        annotations:
+          summary: "El dato legal {{ $labels.dataset }} vence en 14 días o menos"
+          runbook: "docs/operacion/datos-legales.md"
+      - alert: LegalDataExpired
+        expr: max by (dataset) (published_data_days_left) < 0
+        for: 1h
+        labels: { severity: page }
+        annotations:
+          summary: "El dato legal {{ $labels.dataset }} está vencido"
+          runbook: "docs/operacion/datos-legales.md"
+      - alert: LegalDataWaiting
+        # Read by the machine or proposed by somebody, and nobody has decided.
+        expr: max by (dataset) (published_data_versions_waiting) > 0 or max by (dataset) (published_data_sources_changed) > 0
+        for: 48h
+        labels: { severity: warn }
+        annotations:
+          summary: "El dato legal {{ $labels.dataset }} tiene algo sin decidir desde hace más de 48 h"
+          runbook: "docs/operacion/datos-legales.md"
+      - alert: LegalDataNotDelivered
+        # Attempts go on by themselves; three hours of them means something is wrong with a company's data.
+        expr: max by (dataset) (published_data_companies_behind) > 0
+        for: 3h
+        labels: { severity: page }
+        annotations:
+          summary: "El dato legal {{ $labels.dataset }} no ha llegado a todas las empresas"
+          runbook: "docs/operacion/datos-legales.md"

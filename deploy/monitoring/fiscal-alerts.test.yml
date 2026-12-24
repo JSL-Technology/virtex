@@ -99,3 +99,42 @@ tests:
             exp_annotations:
               summary: 'Un archivo del registro de contribuyentes no termina de cargarse (DO)'
               runbook: 'docs/operacion/registro-de-contribuyentes.md'
+  - name: legal data comes to its end, and a version that does not reach every company
+    interval: 1m
+    input_series:
+      - { series: 'published_data_days_left{dataset="DO.HOLIDAYS"}', values: '15x1439 14x1439 0x1439 -1x1439' }
+      - { series: 'published_data_companies_behind{dataset="DO.BANKS"}', values: '0x59 2x600' }
+      - { series: 'published_data_versions_waiting{dataset="DO.PAYROLL"}', values: '1x4000' }
+    alert_rule_test:
+      - { eval_time: 24h, alertname: LegalDataEnding, exp_alerts: [] }
+      - eval_time: 26h
+        alertname: LegalDataEnding
+        exp_alerts:
+          - exp_labels: { severity: warn, dataset: DO.HOLIDAYS }
+            exp_annotations:
+              summary: 'El dato legal DO.HOLIDAYS vence en 14 días o menos'
+              runbook: 'docs/operacion/datos-legales.md'
+      - { eval_time: 71h, alertname: LegalDataExpired, exp_alerts: [] }
+      - eval_time: 74h
+        alertname: LegalDataExpired
+        exp_alerts:
+          - exp_labels: { severity: page, dataset: DO.HOLIDAYS }
+            exp_annotations:
+              summary: 'El dato legal DO.HOLIDAYS está vencido'
+              runbook: 'docs/operacion/datos-legales.md'
+      - { eval_time: 3h, alertname: LegalDataNotDelivered, exp_alerts: [] }
+      - eval_time: 5h
+        alertname: LegalDataNotDelivered
+        exp_alerts:
+          - exp_labels: { severity: page, dataset: DO.BANKS }
+            exp_annotations:
+              summary: 'El dato legal DO.BANKS no ha llegado a todas las empresas'
+              runbook: 'docs/operacion/datos-legales.md'
+      - { eval_time: 47h, alertname: LegalDataWaiting, exp_alerts: [] }
+      - eval_time: 49h
+        alertname: LegalDataWaiting
+        exp_alerts:
+          - exp_labels: { severity: warn, dataset: DO.PAYROLL }
+            exp_annotations:
+              summary: 'El dato legal DO.PAYROLL tiene algo sin decidir desde hace más de 48 h'
+              runbook: 'docs/operacion/datos-legales.md'

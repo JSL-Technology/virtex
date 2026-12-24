@@ -61,6 +61,8 @@ Los «Estándares de Comportamiento Esperado en la Integración» de la DGII (§
 
 Cada diez minutos se miden `taxpayer_registry_age_days`, `taxpayer_registry_taxpayers`, `taxpayer_registry_reviews_waiting` y `taxpayer_registry_loads_stuck`, por país (`country`). Qué significan, qué alertas tienen y qué hacer: [registro-de-contribuyentes.md](registro-de-contribuyentes.md).
 
+También cada diez minutos, por dato legal (`dataset`): `published_data_days_left`, `published_data_versions_waiting`, `published_data_sources_unread`, `published_data_sources_changed` y `published_data_companies_behind`. Qué hacer con cada alerta: [datos-legales.md](datos-legales.md).
+
 ### Alertas
 
 Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`, y sus pruebas, en `fiscal-alerts.test.yml` (`promtool test rules`).

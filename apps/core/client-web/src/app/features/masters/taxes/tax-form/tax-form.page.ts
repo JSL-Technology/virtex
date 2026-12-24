@@ -41,6 +41,8 @@ export class TaxFormPage implements OnInit {
    * abierto es inválido por definición y regañar por ello enseña a no leer los avisos.
    */
   readonly problems = signal<DraftProblem[]>([]);
+  /** The law's rate: what it fixes is read, not edited. */
+  readonly statutory = signal(false);
   /** A rate starts on a date the law sets, usually with no end; the periods only help when it has one. */
   protected readonly validityPresets = VALIDITY_PRESETS;
   cancel(): void {
@@ -82,6 +84,8 @@ export class TaxFormPage implements OnInit {
     this.taxesService.getTaxById(id).subscribe({
       next: (tax) => {
         this.taxForm.patchValue(tax);
+        this.statutory.set(!!tax.statutoryCode);
+        if (tax.statutoryCode) for (const fixed of ['rate', 'type', 'countryCode', 'effectiveFrom', 'effectiveTo']) this.taxForm.get(fixed)?.disable();
         this.isLoading.set(false);
       },
       error: () => {
@@ -122,8 +126,8 @@ export class TaxFormPage implements OnInit {
         //  la enfocaría con el documento ya guardado dentro. Ver `TabContext.close`.
         void this.router.navigate(['/masters/taxes']).then(() => this.tab?.close());
       },
-      error: () => {
-        this.notificationService.showError(this.isEditMode() ? 'masters.tax_form.error_updating_tax' : 'masters.tax_form.error_creating_tax');
+      error: (error: unknown) => {
+        this.notificationService.showHttpError(error, this.isEditMode() ? 'masters.tax_form.error_updating_tax' : 'masters.tax_form.error_creating_tax');
         this.isLoading.set(false);
       },
     });
