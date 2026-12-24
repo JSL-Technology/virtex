@@ -21,6 +21,7 @@ describe('access requests', () => {
     { sendToUser: jest.fn() } as never,
     { translate: (key: string) => key } as never,
     { query } as never,
+    {} as never,
   );
   const requester = { id: 'me', organizationId: 'org', firstName: 'Ana', lastName: 'Pérez', email: 'ana@x.test' };
 

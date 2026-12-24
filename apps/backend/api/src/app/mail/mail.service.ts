@@ -500,6 +500,30 @@ export class MailService {
   }
 
   /**
+   * A notice that is also in the product's bell, for somebody who may not open the product today: a
+   * deadline, a decision that waits for them, an answer to what they asked.
+   */
+  async sendNotice(
+    recipient: { email: string; preferredLanguage?: string | null },
+    notice: { titleKey: string; bodyKey: string; params?: Record<string, unknown>; link?: string | null },
+  ): Promise<void> {
+    await this.enqueue({
+      to: recipient.email,
+      subjectKey: notice.titleKey,
+      subjectParams: notice.params,
+      language: this.languageFor(recipient),
+      template: 'notice',
+      context: {
+        ...this.baseContext(),
+        titleKey: notice.titleKey,
+        bodyKey: notice.bodyKey,
+        params: notice.params ?? {},
+        actionUrl: notice.link ? this.links.screen(notice.link) : null,
+      },
+    });
+  }
+
+  /**
    * The welcome, sent once an account actually exists.
    *
    * Fired from `WelcomeEmailListener`, which holds it until the registration transaction commits:

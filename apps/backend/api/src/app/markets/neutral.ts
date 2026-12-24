@@ -55,7 +55,6 @@ export function neutralMarket(code: string): NeutralMarket {
     payroll: PAYROLL_NOT_IMPLEMENTED,
     returns: {
       generator: null,
-      dueDay: null,
       prepareWith: PREPARE_WITH_LEDGERS,
       obligations: [],
     // A market with no package of its own files nothing: there is no authority to file to.

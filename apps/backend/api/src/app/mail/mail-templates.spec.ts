@@ -49,6 +49,12 @@ const CONTEXTS: Record<string, Record<string, unknown>> = {
     resetLink: 'https://app.example.test/es/auth/reset-password#token=abc',
     expiration: { unitKey: 'TIME.MINUTES', count: 30 },
   },
+  notice: {
+    titleKey: 'notifications.filing_deadlines.tomorrow.title_one',
+    bodyKey: 'notifications.filing_deadlines.body',
+    params: { name: 'QA-606' },
+    actionUrl: 'https://app.example.test/accounting/fiscal-returns',
+  },
   'account-locked': {
     name: 'Ana',
     minutes: 15,

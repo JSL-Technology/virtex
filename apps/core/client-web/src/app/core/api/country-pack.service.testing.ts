@@ -55,7 +55,7 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
   taxes: { model: 'NATIONAL_RATES', nameKey: 'invoices.new.tax_column_header', principalName: 'Impuesto' },
   paymentMethods: { catalogue: 'AUTHORITY_FIXED', authority: 'DGII' },
   payroll: { statutoryParameters: 'PLATFORM' },
-  fiscalReturns: { generator: 'DGII', dueDay: 15, prepareWith: [] },
+  fiscalReturns: { generator: 'DGII', prepareWith: [] },
   taxpayerRegistry: { authority: 'DGII', documentTypes: ['RNC', 'CEDULA'] },
   examples: { city: 'Santo Domingo', postalCode: '10101', phone: '809 555 0100' },
   divisionLabel: 'Provincia',

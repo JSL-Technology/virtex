@@ -538,5 +538,50 @@
     "es": "Los datos en vigor no han llegado a todas las empresas después de varios intentos. Se sigue intentando.",
     "en": "The data in force has not reached every company after several attempts. It keeps being tried.",
     "pt": "Os dados em vigor não chegaram a todas as empresas depois de várias tentativas. Continua-se a tentar."
+  },
+  "notifications.filing_deadlines.today.title_one": {
+    "es": "Hoy vence {{name}}",
+    "en": "{{name}} is due today",
+    "pt": "{{name}} vence hoje"
+  },
+  "notifications.filing_deadlines.today.title_many": {
+    "es": "Hoy vencen {{count}} declaraciones",
+    "en": "{{count}} returns are due today",
+    "pt": "{{count}} declarações vencem hoje"
+  },
+  "notifications.filing_deadlines.tomorrow.title_one": {
+    "es": "Mañana vence {{name}}",
+    "en": "{{name}} is due tomorrow",
+    "pt": "{{name}} vence amanhã"
+  },
+  "notifications.filing_deadlines.tomorrow.title_many": {
+    "es": "Mañana vencen {{count}} declaraciones",
+    "en": "{{count}} returns are due tomorrow",
+    "pt": "{{count}} declarações vencem amanhã"
+  },
+  "notifications.filing_deadlines.soon.title_one": {
+    "es": "{{name}} vence el {{date}}",
+    "en": "{{name}} is due on {{date}}",
+    "pt": "{{name}} vence em {{date}}"
+  },
+  "notifications.filing_deadlines.soon.title_many": {
+    "es": "{{count}} declaraciones vencen el {{date}}",
+    "en": "{{count}} returns are due on {{date}}",
+    "pt": "{{count}} declarações vencem em {{date}}"
+  },
+  "notifications.filing_deadlines.overdue.title_one": {
+    "es": "{{name}} venció y no consta como presentada",
+    "en": "{{name}} is past due and not recorded as filed",
+    "pt": "{{name}} venceu e não consta como apresentada"
+  },
+  "notifications.filing_deadlines.overdue.title_many": {
+    "es": "{{count}} declaraciones vencieron y no constan como presentadas",
+    "en": "{{count}} returns are past due and not recorded as filed",
+    "pt": "{{count}} declarações venceram e não constam como apresentadas"
+  },
+  "notifications.filing_deadlines.body": {
+    "es": "{{company}} · Fecha límite: {{date}} · {{list}}. Si ya se presentó, márcalo en Declaraciones fiscales y no volverás a recibir este aviso.",
+    "en": "{{company}} · Deadline: {{date}} · {{list}}. If it has been filed already, mark it in Tax returns and this reminder stops.",
+    "pt": "{{company}} · Prazo: {{date}} · {{list}}. Se já foi apresentada, marque em Declarações fiscais e este aviso não se repete."
   }
 }

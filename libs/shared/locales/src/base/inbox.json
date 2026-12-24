@@ -38,5 +38,15 @@
     "es": "{{count}} pendientes",
     "en": "{{count}} pending",
     "pt": "{{count}} pendentes"
+  },
+  "inbox.due_on": {
+    "es": "Vence el {{date}}",
+    "en": "Due {{date}}",
+    "pt": "Vence em {{date}}"
+  },
+  "inbox.accounting.return_due": {
+    "es": "Presentar {{name}} de {{period}}",
+    "en": "File {{name}} for {{period}}",
+    "pt": "Apresentar {{name}} de {{period}}"
   }
 }

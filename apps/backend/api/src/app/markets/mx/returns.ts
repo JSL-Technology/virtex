@@ -6,7 +6,6 @@ import { MX_FILINGS } from './returns/index';
 /** Mexico: the periodic returns its authority requires, and what the product files. */
 export const returns: MarketReturns = {
   generator: 'SAT',
-  dueDay: null,
   prepareWith: [],
   obligations: ['DIOT'],
   filings: MX_FILINGS,

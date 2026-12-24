@@ -40,6 +40,8 @@ export interface InboxItem {
    * porque el coste de una cosa parada crece con lo que lleva parada.
    */
   blockedSince: string;
+  /** El día en que vence, en lo que tiene un plazo: se lee eso, y no desde cuándo espera. */
+  dueOn?: string;
 }
 
 /** Lo que un módulo responde sobre su propio trabajo pendiente. */

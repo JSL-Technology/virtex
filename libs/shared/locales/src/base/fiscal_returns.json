@@ -89,11 +89,6 @@
     "en": "The file could not be generated.",
     "pt": "Não foi possível gerar o arquivo."
   },
-  "fiscal_returns.due": {
-    "es": "Vence",
-    "en": "Due",
-    "pt": "Vencimento"
-  },
   "fiscal_returns.future_year_title": {
     "es": "Ese año aún no ha comenzado",
     "en": "That year has not started yet",
@@ -278,5 +273,10 @@
     "es": "No requerida",
     "en": "Not required",
     "pt": "Não exigida"
+  },
+  "fiscal_returns.due_on": {
+    "es": "Vence el {{date}}",
+    "en": "Due {{date}}",
+    "pt": "Vence em {{date}}"
   }
 }

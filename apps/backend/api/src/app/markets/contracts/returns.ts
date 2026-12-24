@@ -559,8 +559,6 @@ export interface MarketReturns {
    * or null where it produces no return files there.
    */
   generator: string | null;
-  /** Day of the following month a monthly return falls due, where the product knows it. */
-  dueDay: number | null;
   /** The reports to prepare the returns with where there is no generator. */
   prepareWith: readonly ReturnPreparationReport[];
   /**

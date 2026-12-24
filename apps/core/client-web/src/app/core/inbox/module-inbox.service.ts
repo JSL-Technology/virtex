@@ -11,6 +11,8 @@ export interface InboxItem {
   /** Ruta del manifiesto, SIN empresa: la pone `ActiveOrganizationService`. */
   route: string;
   blockedSince: string;
+  /** El día en que vence, en lo que tiene un plazo. */
+  dueOn?: string;
 }
 
 export interface ModuleInbox {

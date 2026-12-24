@@ -14,6 +14,8 @@ import { NotificationService } from '../../../core/services/notification';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { CountryNamesService } from '../../../core/i18n/countries';
 import { saveFile } from '../../../core/files/browser-files';
+import { FilingDeadlinesComponent } from './filing-deadlines.component';
+import { CompanyDeadline, FilingCalendarService } from '../data/filing-calendar.service';
 import {
   FiscalReturnFiling,
   FiscalReturnsService,
@@ -53,13 +55,14 @@ const pad = (n: number) => String(n).padStart(2, '0');
 @Component({
   selector: 'app-fiscal-returns-page',
   standalone: true,
-  imports: [...VX_DATE, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent],
+  imports: [...VX_DATE, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, FilingDeadlinesComponent],
   templateUrl: './fiscal-returns.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss', './fiscal-returns.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FiscalReturnsPage implements OnInit {
   private readonly returns = inject(FiscalReturnsService);
+  private readonly calendars = inject(FilingCalendarService);
   private readonly countryPack = inject(CountryPackService);
   private readonly countryNames = inject(CountryNamesService);
   /** The pack once it has been read (or failed), for the one decision `ngOnInit` waits on. */
@@ -89,12 +92,11 @@ export class FiscalReturnsPage implements OnInit {
   readonly activeSince = signal<string | null>(null);
 
   /**
-   * The day of the following month a return falls due, from the market's pack: the DGII's 15th.
-   * Mexico's deadlines depend on the kind of taxpayer (the 3rd or the 5th of the second month after,
-   * and a different rule for the Catálogo), which the product does not record — so its pack names no
-   * day and nothing is flagged overdue there rather than the wrong month.
+   * When each monthly file of the year is due for this company, by `code|period`: its own date,
+   * moved by the market's holidays and by the company's tax number where the authority staggers them.
+   * A file with no deadline here is never flagged overdue.
    */
-  readonly dueDay = computed(() => this.countryPack.pack()?.fiscalReturns.dueDay ?? null);
+  private readonly deadlines = signal<ReadonlyMap<string, CompanyDeadline>>(new Map());
 
   /** Where the product generates no return files: the market's name and the reports to use instead. */
   readonly countryName = computed(() => this.countryNames.nameOf(this.countryPack.pack()?.countryCode));
@@ -195,9 +197,16 @@ export class FiscalReturnsPage implements OnInit {
     }
     this.loading.set(true);
     this.error.set(null);
-    this.returns.filings(this.year()).subscribe({
-      next: (rows) => {
+    const year = this.year();
+    forkJoin({
+      rows: this.returns.filings(year),
+      // The last months of a year fall due in the next one. Without the calendar the page still
+      // says what was generated and filed; it only stops saying what is late.
+      calendar: this.calendars.between(`${year}-01-01`, `${year + 1}-06-30`).pipe(catchError(() => of(null))),
+    }).subscribe({
+      next: ({ rows, calendar }) => {
         this.filings.set(rows);
+        this.deadlines.set(new Map((calendar?.deadlines ?? []).flatMap((deadline) => (deadline.filing ? [[`${deadline.filing}|${deadline.period}`, deadline] as const] : []))));
         this.loading.set(false);
       },
       error: (error: unknown) => {
@@ -236,7 +245,10 @@ export class FiscalReturnsPage implements OnInit {
     if (!filing && this.beforeActivity(month)) return 'not_applicable';
     // Not owed (F-08): never «Overdue» for a filing the authority does not ask this company for.
     if (this.dispensationOf(kind, month)) return 'dispensed';
-    if (this.dueDay() !== null && this.isPastDue(month)) return 'overdue';
+    const deadline = this.deadlineOf(kind, month);
+    // Marked as filed among the company's deadlines, without the acknowledgement of this file.
+    if (deadline?.status === 'FILED') return 'submitted';
+    if (deadline?.status === 'OVERDUE') return 'overdue';
     return filing ? 'generated' : 'missing';
   }
 
@@ -265,10 +277,15 @@ export class FiscalReturnsPage implements OnInit {
     return `${this.year()}-${pad(month)}-01`;
   }
 
-  /** A month's due date: the market's due day of the following month. */
-  dueDate(month: number): string {
-    const due = new Date(this.year(), month, this.dueDay() ?? 1);
-    return `${due.getFullYear()}-${pad(due.getMonth() + 1)}-${pad(due.getDate())}`;
+  /** When one month's file is due for this company; null where nothing says so. */
+  deadlineOf(kind: string, month: number): CompanyDeadline | null {
+    return this.deadlines().get(`${kind}|${this.year()}-${pad(month)}`) ?? null;
+  }
+
+  /** The day to file a month by, while it is still to be filed. */
+  dueOn(kind: string, month: number): string | null {
+    const open = ['missing', 'generated', 'overdue'].includes(this.state(kind, month));
+    return open ? (this.deadlineOf(kind, month)?.dueOn ?? null) : null;
   }
 
   isBusy(kind: string, month: number, action: string): boolean {
@@ -437,10 +454,5 @@ export class FiscalReturnsPage implements OnInit {
         this.notifications.showHttpError(error, failureKey);
       },
     });
-  }
-
-  private isPastDue(month: number): boolean {
-    const due = new Date(this.year(), month, this.dueDay() ?? 1, 23, 59, 59);
-    return this.today.getTime() > due.getTime();
   }
 }

@@ -101,7 +101,8 @@ describe('market capabilities', () => {
     expect(dominican.taxes.withholding.applies).toBe(true);
     expect(dominican.documents.fiscalNumbering).toBe(true);
     expect(dominican.purchases).toMatchObject({ supplierFiscalNumber: true, purchaseClassification: true });
-    expect(dominican.returns).toMatchObject({ generator: 'DGII', dueDay: 15 });
+    expect(dominican.returns).toMatchObject({ generator: 'DGII' });
+    expect(dominican.calendar.deadlines).not.toBeNull();
     expect(dominican.payroll.statutoryParameters).toBe('PLATFORM');
     expect(es[dominican.documents.defaultCustomer.nameKey]).toBe('Consumidor final');
   });

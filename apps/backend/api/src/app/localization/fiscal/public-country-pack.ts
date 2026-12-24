@@ -73,7 +73,6 @@ export function publicCountryPack(countryCode: string | null | undefined): Tenan
     },
     fiscalReturns: {
       generator: market.returns.generator as FiscalReturnGenerator | null,
-      dueDay: market.returns.dueDay,
       prepareWith: [...market.returns.prepareWith],
     },
     taxpayerRegistry: registry && { authority: registry.authority, documentTypes: registry.documentTypes },

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
@@ -8,6 +8,7 @@ import { I18nService } from '../i18n/i18n.service';
 import { currentLanguage } from '../i18n/request-locale';
 import { Notification } from './entities/notification.entity';
 import { PushNotificationsService } from '../push-notifications/push-notifications.service';
+import { MailService } from '../mail/mail.service';
 import { EventsGateway } from '../websockets/events.gateway';
 import { PushSubscription } from '../push-notifications/entities/push-subscription.entity';
 
@@ -16,6 +17,8 @@ const NOTIFICATION_PAGE = 100;
 
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(
     @InjectRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
@@ -25,6 +28,7 @@ export class NotificationsService {
     private readonly eventsGateway: EventsGateway,
     private readonly i18n: I18nService,
     private readonly dataSource: DataSource,
+    private readonly mail: MailService,
   ) {}
 
   /**
@@ -99,6 +103,8 @@ export class NotificationsService {
       link?: string | null;
       /** The company it is about, so a person in two companies sees each one's in its place. */
       organizationId?: string | null;
+      /** Also by e-mail: for what cannot wait until the person opens the product. */
+      byEmail?: boolean;
     },
   ): Promise<Notification> {
     const params = message.params ?? {};
@@ -128,8 +134,19 @@ export class NotificationsService {
         { title, body },
       );
     }
+    if (message.byEmail) await this.sendByEmail(userId, language, message);
 
     return savedNotification;
+  }
+
+  /** The notice is already in the bell: an e-mail that cannot be handed over is logged and no more. */
+  private async sendByEmail(userId: string, language: LanguageCode, message: { titleKey: string; bodyKey: string; params?: Record<string, unknown>; link?: string | null }): Promise<void> {
+    try {
+      const [person]: Array<{ email: string }> = await this.dataSource.query(`SELECT email FROM users WHERE id = $1 AND status = 'ACTIVE'`, [userId]);
+      if (person) await this.mail.sendNotice({ email: person.email, preferredLanguage: language }, message);
+    } catch (error) {
+      this.logger.error({ event: 'notice_email_failed', userId, titleKey: message.titleKey }, (error as Error).message);
+    }
   }
 
   /**

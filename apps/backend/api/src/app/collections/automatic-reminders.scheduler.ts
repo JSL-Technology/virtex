@@ -4,8 +4,7 @@ import { DataSource } from 'typeorm';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
-import { fiscalDate, localHour, organizationTimeZone } from '../shared/fiscal-clock';
-import { inService } from '../saas/contracts/entitlements.contract';
+import { type CompanyDue, companiesDueAt } from '../saas/contracts/company-mornings.contract';
 import { AutomaticRemindersService } from './automatic-reminders.service';
 
 const JOB = 'collections-automatic-reminders';
@@ -67,38 +66,8 @@ export class AutomaticRemindersScheduler {
       });
   }
 
-  /**
-   * Companies in service whose clock has passed the sending hour and whose run for their date has
-   * not happened. Read in two queries rather than one transaction per company and hour.
-   */
-  async companiesDue(at: Date): Promise<Array<{ organizationId: string; today: string }>> {
-    const organizations: Array<{
-      id: string;
-      country: string | null;
-      timezone: string | null;
-      subscription_status: string | null;
-      grace_period_end: Date | null;
-    }> = await this.dataSource.query(
-      `SELECT id, country, timezone, subscription_status, grace_period_end FROM organizations`,
-    );
-    const ready = organizations
-      .filter((organization) =>
-        inService({ subscriptionStatus: organization.subscription_status, gracePeriodEnd: organization.grace_period_end }, at),
-      )
-      .map((organization) => {
-        const zone = organizationTimeZone(organization);
-        return { organizationId: organization.id, today: fiscalDate(zone, at), hour: localHour(zone, at) };
-      })
-      .filter((company) => company.hour >= REMINDER_SEND_HOUR);
-    if (ready.length === 0) return [];
-
-    const done: Array<{ run_key: string }> = await this.dataSource.query(
-      `SELECT run_key FROM scheduled_job_runs WHERE job_name = $1 AND run_key = ANY($2::text[])`,
-      [JOB, ready.map((company) => `${company.organizationId}:${company.today}`)],
-    );
-    const finished = new Set(done.map((row) => row.run_key));
-    return ready
-      .filter((company) => !finished.has(`${company.organizationId}:${company.today}`))
-      .map(({ organizationId, today }) => ({ organizationId, today }));
+  /** Companies in service whose clock has passed the sending hour and whose run for their date has not happened. */
+  companiesDue(at: Date): Promise<CompanyDue[]> {
+    return companiesDueAt(this.dataSource, JOB, REMINDER_SEND_HOUR, at);
   }
 }

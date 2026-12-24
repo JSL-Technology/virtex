@@ -141,6 +141,12 @@ export class FrontendUrlService {
     return `${this.origin}/settings/my-profile#email_change_token=${encodeURIComponent(token)}`;
   }
 
+  /** A screen of the workspace by its own path, as a notification names it (`/accounting/periods`). */
+  screen(path: string): string {
+    // Ours to choose, and still checked: `//host` and `/\\host` are another site to a browser.
+    return /^\/(?![\\/])/.test(path) ? `${this.origin}${path}` : this.workspaceHome();
+  }
+
   /** Billing screen; also the return target for Stripe Checkout and the billing portal. */
   billing(withCheckoutSession = false): string {
     const base = `${this.origin}/settings/billing`;

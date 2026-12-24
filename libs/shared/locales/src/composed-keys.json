@@ -654,6 +654,12 @@
       "business_closure",
       "books_lost_or_stolen"
     ],
+    "filing_deadlines.status": [
+      "pending",
+      "overdue",
+      "filed",
+      "dispensed"
+    ],
     "fiscal_returns.states": [
       "missing",
       "overdue",

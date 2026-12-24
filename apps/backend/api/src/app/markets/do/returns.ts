@@ -6,7 +6,6 @@ import { DO_FILINGS } from './returns/index';
 /** Dominican Republic: the periodic returns its authority requires, and what the product files. */
 export const returns: MarketReturns = {
   generator: 'DGII',
-  dueDay: 15,
   prepareWith: [],
   obligations: ['606', '607', '608', 'IT-1', 'IR-17', 'IR-3', '623'],
   filings: DO_FILINGS,

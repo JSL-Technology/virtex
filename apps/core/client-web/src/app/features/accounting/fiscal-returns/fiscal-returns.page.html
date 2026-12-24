@@ -19,6 +19,9 @@
     </div>
   }
 
+  <!-- What is due, in every market whose deadlines the platform keeps: also where no file is prepared. -->
+  <app-filing-deadlines listCreate (changed)="load()" />
+
   <div listEmpty class="empty-copy">
     @if (filesNothing()) {
       <!--
@@ -52,9 +55,6 @@
             @for (filing of kinds(); track filing.code) {
               <th scope="col">{{ filing.labelKey | translate }}</th>
             }
-            @if (dueDay() !== null) {
-              <th scope="col">{{ 'fiscal_returns.due' | translate }}</th>
-            }
           </tr>
         </thead>
         <tbody>
@@ -75,16 +75,10 @@
                     @if (filingOf(column.code, month); as record) {
                       <span class="fr-cell__count">{{ 'fiscal_returns.records' | translate: { count: record.recordCount } }}</span>
                     }
+                    @if (dueOn(column.code, month); as due) {
+                      <span class="fr-cell__count">{{ 'fiscal_returns.due_on' | translate: { date: (due | vxDate: 'date' : true) } }}</span>
+                    }
                   </button>
-                </td>
-              }
-              @if (dueDay() !== null) {
-                <td>
-                  @if (beforeActivity(month)) {
-                    <span aria-hidden="true">—</span>
-                  } @else {
-                    {{ dueDate(month) | vxDate: 'date' : true }}
-                  }
                 </td>
               }
             </tr>

@@ -54,7 +54,7 @@ export class PublishedDataNotificationsListener {
       for (const operator of await platformOperatorsWith(this.dataSource, permission, event.actorUserId)) {
         await this.notifications.createLocalizedNotification(operator.id, matchLanguage(operator.language) ?? 'es', {
           ...MATTER_KEYS[event.matter],
-          params: { subjectKey: PUBLISHED_SUBJECT_KEYS[event.subject], country: event.country, authority: event.authority, date: event.coversUntil ?? '' },
+          params: { subjectKey: PUBLISHED_SUBJECT_KEYS[event.subject], country: event.country, authority: event.authority, date: event.coversUntil ? `${event.coversUntil}T12:00:00.000Z` : '' },
           link: `/platform/legal-data/${event.dataset}${event.versionId ? `/versions/${event.versionId}` : ''}`,
           // About the platform, not about the company they happen to be working in.
           organizationId: null,

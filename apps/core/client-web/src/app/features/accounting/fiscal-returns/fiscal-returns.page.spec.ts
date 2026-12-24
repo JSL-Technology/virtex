@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { FiscalReturnsPage } from './fiscal-returns.page';
+import { FilingCalendar, FilingCalendarService } from '../data/filing-calendar.service';
 import { FiscalReturnFiling, FiscalReturnsService, ReturnFiling } from '../data/fiscal-returns.service';
 import { signal } from '@angular/core';
 import { CountryPackService } from '../../../core/api/country-pack.service';
@@ -94,14 +95,47 @@ describe('FiscalReturnsPage', () => {
   ];
 
   const FILES: Record<string, readonly ReturnFiling[]> = { DO: DGII, MX: SAT, CO: [], US: [] };
+  let calendars: { between: jest.Mock };
   let dialog: { prompt: jest.Mock; confirm: jest.Mock };
 
-  /** The slice of the country pack this page reads (QA C-06): its return generator and due day. */
-  const PACKS: Record<string, { generator: 'DGII' | 'SAT' | null; dueDay: number | null }> = {
-    DO: { generator: 'DGII', dueDay: 15 },
-    MX: { generator: 'SAT', dueDay: null },
-    CO: { generator: null, dueDay: null },
-    US: { generator: null, dueDay: null },
+  /** The slice of the country pack this page reads (QA C-06): its return generator. */
+  const PACKS: Record<string, { generator: 'DGII' | 'SAT' | null }> = {
+    DO: { generator: 'DGII' },
+    MX: { generator: 'SAT' },
+    CO: { generator: null },
+    US: { generator: null },
+  };
+
+  /** The deadlines of the monthly files, as the server counts them: the 15th of the following month. */
+  const calendarOf = (from: string): FilingCalendar => {
+    const year = Number(from.slice(0, 4));
+    const today = new Date().toISOString().slice(0, 10);
+    return {
+      maintained: true,
+      today,
+      obligations: [],
+      reminderDays: [7, 1, 0],
+      deadlines: ['606', '607', '608', '609'].flatMap((code) =>
+        Array.from({ length: 12 }, (_, index) => {
+          const dueOn = new Date(Date.UTC(year, index + 1, 15)).toISOString().slice(0, 10);
+          return {
+            obligation: code,
+            name: `Formato ${code}`,
+            authority: 'DGII',
+            period: `${year}-${String(index + 1).padStart(2, '0')}`,
+            periodEnd: new Date(Date.UTC(year, index + 1, 0)).toISOString().slice(0, 10),
+            dueOn,
+            movedFrom: null,
+            provisional: false,
+            legalBasis: 'NG 07-2018',
+            filing: code,
+            status: dueOn < today ? ('OVERDUE' as const) : ('PENDING' as const),
+            filed: null,
+            dispensation: null,
+          };
+        }),
+      ),
+    };
   };
 
   function create(
@@ -120,9 +154,11 @@ describe('FiscalReturnsPage', () => {
       clearSubmission: jest.fn(),
     };
     dialog = { prompt: jest.fn(), confirm: jest.fn() };
+    calendars = { between: jest.fn((from: string) => of(country.startsWith('DO') ? calendarOf(from) : { ...calendarOf(from), deadlines: [] })) };
     TestBed.configureTestingModule({
       imports: [FiscalReturnsPage],
       providers: [
+        { provide: FilingCalendarService, useValue: calendars },
         { provide: FiscalReturnsService, useValue: service },
         {
           provide: CountryPackService,
@@ -246,16 +282,35 @@ describe('FiscalReturnsPage', () => {
     expect(page.months()).toHaveLength(12);
   });
 
-  it('flags nothing overdue in Mexico, whose deadlines depend on the taxpayer', () => {
+  it('flags nothing overdue where no deadline is known for the file', () => {
     const { page } = create('MX');
     page.setYear(2025);
     expect(page.state('balanza', 1)).toBe('missing');
   });
 
-  it('dates the DGII deadline on the 15th of the following month', () => {
+  it('dates each file by its own deadline, and only while it is still to be filed', () => {
     const { page } = create('DO');
     page.setYear(2025);
-    expect(page.dueDate(12)).toBe('2026-01-15');
+    expect(calendars.between).toHaveBeenLastCalledWith('2025-01-01', '2026-06-30');
+    expect(page.dueOn('606', 12)).toBe('2026-01-15');
+
+    // Marked among the company's deadlines, without an acknowledgement on the file: filed all the same.
+    const answer = calendarOf('2025-01-01');
+    calendars.between.mockReturnValue(
+      of({ ...answer, deadlines: answer.deadlines.map((deadline) => (deadline.period === '2025-12' ? { ...deadline, status: 'FILED', filed: { on: '2026-01-14', reference: null, withFile: false } } : deadline)) }),
+    );
+    page.load();
+    expect(page.state('606', 12)).toBe('submitted');
+    expect(page.dueOn('606', 12)).toBeNull();
+    expect(page.state('606', 11)).toBe('overdue');
+  });
+
+  it('still says what was generated and filed when the deadlines cannot be read', () => {
+    const { page } = create('DO');
+    calendars.between.mockReturnValue(throwError(() => new Error('offline')));
+    page.setYear(2025);
+    expect(page.error()).toBeNull();
+    expect(page.state('606', 1)).toBe('missing');
   });
 
   it('declares a month filed with the acknowledgement the user enters', async () => {

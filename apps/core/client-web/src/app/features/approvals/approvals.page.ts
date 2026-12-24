@@ -82,7 +82,9 @@ export class ApprovalsPage implements OnInit {
       items: module.items.map((item) => ({
         id: `${module.moduleId}:${item.id}`,
         title: this.translate.instant(item.titleKey, item.titleParams),
-        when: this.translate.instant('inbox.blocked_since', { date: item.blockedSince.slice(0, 10) }),
+        when: item.dueOn
+          ? this.translate.instant('inbox.due_on', { date: this.format.date(item.dueOn) })
+          : this.translate.instant('inbox.blocked_since', { date: this.format.date(item.blockedSince.slice(0, 10)) }),
         link: this.tenancy.urlFor(item.route),
       })),
     })),

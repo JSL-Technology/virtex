@@ -1,0 +1,169 @@
+@if (failed()) {
+  <div class="card fd" role="alert">
+    <p>{{ 'filing_deadlines.load_failed' | translate }}</p>
+    <button type="button" class="secondary-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+  </div>
+} @else if (calendar(); as view) {
+  @if (view.maintained) {
+    <section class="card fd" aria-labelledby="fd-title">
+      <header class="fd__header">
+        <h2 id="fd-title">{{ 'filing_deadlines.title' | translate }}</h2>
+        @if (settledCount() > 0) {
+          <label class="doc-check">
+            <input type="checkbox" [ngModel]="showSettled()" (ngModelChange)="showSettled.set($event)" />
+            {{ 'filing_deadlines.show_settled' | translate: { count: settledCount() } }}
+          </label>
+        }
+      </header>
+      <p class="fd__hint">{{ 'filing_deadlines.subtitle' | translate }}</p>
+
+      @if (unanswered().length > 0 && canDecide()) {
+        <div class="fd__questions" role="group" aria-labelledby="fd-questions">
+          <h3 id="fd-questions">{{ 'filing_deadlines.questions_title' | translate }}</h3>
+          <p class="fd__hint">{{ 'filing_deadlines.questions_help' | translate }}</p>
+          <ul>
+            @for (obligation of unanswered(); track obligation.code) {
+              <li>
+                <span [id]="'fd-q-' + obligation.code">{{ obligation.name }} <span class="muted">({{ obligation.authority }})</span></span>
+                <span class="fd__buttons">
+                  <button type="button" class="secondary-button" [disabled]="saving()" [attr.aria-describedby]="'fd-q-' + obligation.code" (click)="answer(obligation, 'yes')">
+                    {{ 'filing_deadlines.answer.yes' | translate }}
+                  </button>
+                  <button type="button" class="ghost-button" [disabled]="saving()" [attr.aria-describedby]="'fd-q-' + obligation.code" (click)="answer(obligation, 'no')">
+                    {{ 'filing_deadlines.answer.no' | translate }}
+                  </button>
+                </span>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
+      @if (deadlines().length === 0) {
+        <p class="fd__empty">{{ 'filing_deadlines.nothing_due' | translate }}</p>
+      } @else {
+        <div class="table-container">
+          <table class="data-table">
+            <caption class="sr-only">{{ 'filing_deadlines.title' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'filing_deadlines.column.due' | translate }}</th>
+                <th scope="col">{{ 'filing_deadlines.column.return' | translate }}</th>
+                <th scope="col">{{ 'filing_deadlines.column.period' | translate }}</th>
+                <th scope="col">{{ 'filing_deadlines.column.status' | translate }}</th>
+                <th scope="col"><span class="sr-only">{{ 'filing_deadlines.column.actions' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (deadline of deadlines(); track keyOf(deadline)) {
+                @let when = distance(deadline);
+                @let covers = period(deadline.period);
+                <tr>
+                  <td>
+                    <span class="fd__date">{{ deadline.dueOn | vxDate: 'date' : true }}</span>
+                    @if (deadline.status === 'PENDING' || deadline.status === 'OVERDUE') {
+                      <span class="fd__note">{{ when.key | translate: when.params }}</span>
+                    }
+                    @if (deadline.movedFrom; as original) {
+                      <span class="fd__note">{{ 'filing_deadlines.moved' | translate: { date: (original | vxDate: 'date' : true) } }}</span>
+                    }
+                  </td>
+                  <td>
+                    {{ deadline.name }}
+                    <span class="fd__note">{{ deadline.authority }} · {{ deadline.legalBasis }}</span>
+                  </td>
+                  <td>{{ covers.key | translate: covers.params }}</td>
+                  <td>
+                    <vx-badge [tone]="tone(deadline.status)">{{ 'filing_deadlines.status.' + deadline.status.toLowerCase() | translate }}</vx-badge>
+                    @if (deadline.filed; as filed) {
+                      <span class="fd__note">
+                        {{ filed.on | vxDate: 'date' : true }}
+                        @if (filed.reference) {
+                          · {{ filed.reference }}
+                        }
+                      </span>
+                    }
+                    @if (deadline.status === 'DISPENSED' && deadline.dispensation; as dispensation) {
+                      <span class="fd__note">{{ dispensation.messageKey | translate: dispensation.params ?? {} }}</span>
+                    }
+                  </td>
+                  <td class="fd__actions">
+                    @if (canDecide()) {
+                      @if (deadline.status === 'PENDING' || deadline.status === 'OVERDUE') {
+                        @if (marking()?.key !== keyOf(deadline)) {
+                          <button type="button" class="secondary-button" [disabled]="saving()" (click)="startMarking(deadline)">
+                            {{ 'filing_deadlines.mark' | translate }}<span class="sr-only"> {{ deadline.name }} {{ covers.key | translate: covers.params }}</span>
+                          </button>
+                        }
+                      } @else if (deadline.filed && !deadline.filed.withFile) {
+                        <button type="button" class="ghost-button" [disabled]="saving()" (click)="unmark(deadline)">
+                          {{ 'filing_deadlines.unmark' | translate }}<span class="sr-only"> {{ deadline.name }} {{ covers.key | translate: covers.params }}</span>
+                        </button>
+                      }
+                    }
+                  </td>
+                </tr>
+                @if (marking(); as draft) {
+                  @if (draft.key === keyOf(deadline)) {
+                    <tr class="fd__marking">
+                      <td colspan="5">
+                        <form class="fd__form" (ngSubmit)="confirmMarking(deadline)">
+                          <div class="doc-filter">
+                            <label for="fd-filed-on">{{ 'filing_deadlines.filed_on' | translate }}</label>
+                            <vx-date-field inputId="fd-filed-on" name="filedOn" [required]="true" [ngModel]="draft.filedOn" (ngModelChange)="update({ filedOn: $event })" />
+                          </div>
+                          <div class="doc-filter">
+                            <label for="fd-reference">{{ 'filing_deadlines.reference' | translate }}</label>
+                            <input id="fd-reference" name="reference" type="text" maxlength="80" autocomplete="off" [ngModel]="draft.reference" (ngModelChange)="update({ reference: $event })" />
+                          </div>
+                          <button type="submit" class="primary-button" [disabled]="saving() || !draft.filedOn">{{ 'filing_deadlines.confirm' | translate }}</button>
+                          <button type="button" class="ghost-button" (click)="marking.set(null)">{{ 'common.cancel' | translate }}</button>
+                        </form>
+                      </td>
+                    </tr>
+                  }
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (anyProvisional()) {
+          <p class="fd__hint">{{ 'filing_deadlines.provisional' | translate }}</p>
+        }
+      }
+
+      <details class="fd__settings">
+        <summary>{{ 'filing_deadlines.settings_title' | translate }}</summary>
+        <fieldset [disabled]="!canDecide() || saving()">
+          <legend>{{ 'filing_deadlines.reminders_title' | translate }}</legend>
+          <p class="fd__hint">{{ 'filing_deadlines.reminders_help' | translate }}</p>
+          <div class="fd__reminders">
+            @for (option of reminderOptions(); track option.days) {
+              @let phrase = reminderPhrase(option.days);
+              <label class="doc-check">
+                <input type="checkbox" [ngModel]="option.chosen" (ngModelChange)="toggleReminder(option.days, $event)" />
+                {{ phrase.key | translate: phrase.params }}
+              </label>
+            }
+          </div>
+        </fieldset>
+        <fieldset [disabled]="!canDecide() || saving()">
+          <legend>{{ 'filing_deadlines.obligations_title' | translate }}</legend>
+          <p class="fd__hint">{{ 'filing_deadlines.obligations_help' | translate }}</p>
+          <ul class="fd__obligations">
+            @for (obligation of view.obligations; track obligation.code) {
+              <li>
+                <label [attr.for]="'fd-o-' + obligation.code">{{ obligation.name }} <span class="muted">({{ obligation.authority }})</span></label>
+                <select [id]="'fd-o-' + obligation.code" [ngModel]="answerOf(obligation)" (ngModelChange)="answer(obligation, $event)">
+                  <option value="auto">{{ automaticKey(obligation) | translate }}</option>
+                  <option value="yes">{{ 'filing_deadlines.answer.yes' | translate }}</option>
+                  <option value="no">{{ 'filing_deadlines.answer.no' | translate }}</option>
+                </select>
+              </li>
+            }
+          </ul>
+        </fieldset>
+      </details>
+    </section>
+  }
+}

@@ -14,7 +14,6 @@ const PREPARE_WITH: readonly ReturnPreparationReport[] = [
 /** United States: the periodic returns its authority requires, and what the product files. */
 export const returns: MarketReturns = {
   generator: null,
-  dueDay: null,
   prepareWith: PREPARE_WITH,
   obligations: [],
   // No generator here: the product produces no return file for this market yet.

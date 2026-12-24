@@ -9,18 +9,23 @@ import {
   ModuleInboxPort,
 } from '../../shared/inbox/module-inbox.port';
 import { toIsoDate } from '../../common/dates';
+import { DeadlinesToMeetRegistry } from '../../contracts/filing-deadlines/filing-deadlines.contract';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { JournalEntry, JournalEntryStatus } from '../../journal-entries/entities/journal-entry.entity';
 import { AccountingPeriod, PeriodStatus } from '../entities/accounting-period.entity';
 import { periodCloseDueSql } from '../../shared/database/period-close-due';
 
+/** Con cuántos días de adelanto aparece una declaración que vence. */
+const DEADLINE_DAYS = 7;
+
 /**
- * Lo que tiene bloqueado Contabilidad.
+ * Lo que tiene pendiente Contabilidad.
  *
- * Dos cosas, y las dos son de la EMPRESA y no de una persona: un asiento en borrador es un hecho
- * económico que ocurrió y no está en los libros, y un periodo cuya fecha de fin ya pasó y sigue
- * abierto es un mes que nadie ha cerrado. Las dos cuestan dinero cuanto más tiempo pasan ahí, que
- * es por lo que la bandeja ordena por antigüedad y no por fecha de creación.
+ * Tres cosas, y las tres son de la EMPRESA y no de una persona: un asiento en borrador es un hecho
+ * económico que ocurrió y no está en los libros; un periodo cuya fecha de fin ya pasó y sigue
+ * abierto es un mes que nadie ha cerrado; y una declaración que vence esta semana y no consta como
+ * presentada es una multa en camino. Las tres cuestan dinero cuanto más tiempo pasan ahí, que es por
+ * lo que la bandeja ordena por antigüedad y no por fecha de creación.
  */
 @Injectable()
 export class AccountingInboxProvider extends ModuleInboxPort implements OnModuleInit {
@@ -32,6 +37,7 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
     @InjectRepository(AccountingPeriod)
     private readonly periods: Repository<AccountingPeriod>,
     private readonly registry: ModuleInboxRegistry,
+    private readonly deadlines: DeadlinesToMeetRegistry,
   ) {
     super();
   }
@@ -60,7 +66,17 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
       .take(INBOX_ITEM_LIMIT)
       .getManyAndCount();
 
+    const deadlines = await this.deadlines.within(organizationId, DEADLINE_DAYS);
+
     const items: InboxItem[] = [
+      ...deadlines.map((deadline) => ({
+        id: `${deadline.code}|${deadline.period}`,
+        titleKey: 'inbox.accounting.return_due',
+        titleParams: { name: deadline.name, period: deadline.period },
+        route: '/accounting/fiscal-returns',
+        blockedSince: new Date(deadline.dueOn).toISOString(),
+        dueOn: deadline.dueOn,
+      })),
       ...overdue.map((period) => ({
         id: period.id,
         titleKey: 'inbox.accounting.period_overdue',
@@ -80,6 +96,6 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
       .sort((a, b) => a.blockedSince.localeCompare(b.blockedSince))
       .slice(0, INBOX_ITEM_LIMIT);
 
-    return { moduleId: this.moduleId, count: draftCount + overdueCount, items };
+    return { moduleId: this.moduleId, count: draftCount + overdueCount + deadlines.length, items };
   }
 }

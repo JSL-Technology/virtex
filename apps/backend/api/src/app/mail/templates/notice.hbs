@@ -1,0 +1,10 @@
+{{#> shell title=(t titleKey params=params) preheader=(t bodyKey params=params)}}
+<h1 class="ink" style="margin:0 0 18px; font:600 24px/1.28 {{brand 'font'}}; letter-spacing:-0.02em; color:{{brand 'ink'}};">{{t titleKey params=params}}</h1>
+<p class="ink2" style="margin:0; font:400 16px/1.65 {{brand 'font'}}; color:{{brand 'ink2'}};">{{t bodyKey params=params}}</p>
+{{#if actionUrl}}
+
+{{> button href=actionUrl label=(t 'mail.notice.open')}}
+
+{{> link-fallback href=actionUrl label=(t 'mail.common.if_button_does_not_work_copy')}}
+{{/if}}
+{{/shell}}

@@ -19,6 +19,7 @@ import { BudgetControlRegistry } from './budget-control/budget-control.contract'
 import { ReceivedDocumentVerifierRegistry } from './fiscal-records/received-document-verification.contract';
 import { SelfIssuedPurchaseRegistry } from './fiscal-records/self-issued-purchase.contract';
 import { ReceivedDocumentAnswerRegistry } from './fiscal-records/received-document-answer.contract';
+import { DeadlinesToMeetRegistry } from './filing-deadlines/filing-deadlines.contract';
 import { CompanyDataRegistry } from './published-data/company-data.contract';
 import { PublishedDataRegistry } from './published-data/published-data.contract';
 import { TaxpayerSubjectRegistry } from './taxpayer-registry/taxpayer-registry.contract';
@@ -39,7 +40,7 @@ import { TaxpayerSubjectRegistry } from './taxpayer-registry/taxpayer-registry.c
  */
 @Global()
 @Module({
-  providers: [ClosingBlockerRegistry, DataTransferRegistry, ApprovalSourceRegistry, PurchaseFiscalRecordsRegistry, PayrollFiscalRecordsRegistry, IssuedFiscalNumbersRegistry, CopilotToolRegistry, CashPositionRegistry, PaymentLikelihoodRegistry, DuplicateSourceRegistry, ReorderSuggestionRegistry, InboundMailHandlerRegistry, CloseReadinessRegistry, LedgerPostingRegistry, PeriodGateRegistry, SearchSourceRegistry, BudgetControlRegistry, ReceivedDocumentVerifierRegistry, SelfIssuedPurchaseRegistry, ReceivedDocumentAnswerRegistry, PublishedDataRegistry, CompanyDataRegistry, TaxpayerSubjectRegistry],
-  exports: [ClosingBlockerRegistry, DataTransferRegistry, ApprovalSourceRegistry, PurchaseFiscalRecordsRegistry, PayrollFiscalRecordsRegistry, IssuedFiscalNumbersRegistry, CopilotToolRegistry, CashPositionRegistry, PaymentLikelihoodRegistry, DuplicateSourceRegistry, ReorderSuggestionRegistry, InboundMailHandlerRegistry, CloseReadinessRegistry, LedgerPostingRegistry, PeriodGateRegistry, SearchSourceRegistry, BudgetControlRegistry, ReceivedDocumentVerifierRegistry, SelfIssuedPurchaseRegistry, ReceivedDocumentAnswerRegistry, PublishedDataRegistry, CompanyDataRegistry, TaxpayerSubjectRegistry],
+  providers: [ClosingBlockerRegistry, DataTransferRegistry, ApprovalSourceRegistry, PurchaseFiscalRecordsRegistry, PayrollFiscalRecordsRegistry, IssuedFiscalNumbersRegistry, CopilotToolRegistry, CashPositionRegistry, PaymentLikelihoodRegistry, DuplicateSourceRegistry, ReorderSuggestionRegistry, InboundMailHandlerRegistry, CloseReadinessRegistry, LedgerPostingRegistry, PeriodGateRegistry, SearchSourceRegistry, BudgetControlRegistry, ReceivedDocumentVerifierRegistry, SelfIssuedPurchaseRegistry, ReceivedDocumentAnswerRegistry, PublishedDataRegistry, CompanyDataRegistry, TaxpayerSubjectRegistry, DeadlinesToMeetRegistry],
+  exports: [ClosingBlockerRegistry, DataTransferRegistry, ApprovalSourceRegistry, PurchaseFiscalRecordsRegistry, PayrollFiscalRecordsRegistry, IssuedFiscalNumbersRegistry, CopilotToolRegistry, CashPositionRegistry, PaymentLikelihoodRegistry, DuplicateSourceRegistry, ReorderSuggestionRegistry, InboundMailHandlerRegistry, CloseReadinessRegistry, LedgerPostingRegistry, PeriodGateRegistry, SearchSourceRegistry, BudgetControlRegistry, ReceivedDocumentVerifierRegistry, SelfIssuedPurchaseRegistry, ReceivedDocumentAnswerRegistry, PublishedDataRegistry, CompanyDataRegistry, TaxpayerSubjectRegistry, DeadlinesToMeetRegistry],
 })
 export class ContractsModule {}

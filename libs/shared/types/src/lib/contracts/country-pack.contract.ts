@@ -217,8 +217,6 @@ export interface PublicCountryPack {
   fiscalReturns: {
     /** The generator the product has, or null where it produces no return files for the market. */
     generator: FiscalReturnGenerator | null;
-    /** Day of the following month a monthly return falls due, where the product knows it. */
-    dueDay: number | null;
     /** The reports to prepare the returns with where there is no generator. */
     prepareWith: CountryPackReportLink[];
   };

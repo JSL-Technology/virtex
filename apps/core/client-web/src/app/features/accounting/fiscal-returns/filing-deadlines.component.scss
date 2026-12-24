@@ -1,0 +1,56 @@
+@use '../../../../assets/styles/design-system' as ds;
+
+.fd {
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    h2 { margin: 0; font-size: var(--text-lg); }
+  }
+  &__hint { margin: var(--space-1) 0 var(--space-3); color: var(--content-secondary); font-size: var(--text-sm); }
+  &__empty { margin: var(--space-4) 0; }
+  &__date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  &__note { display: block; color: var(--content-tertiary); font-size: var(--text-xs); }
+  &__actions { text-align: right; white-space: nowrap; }
+  &__buttons { display: inline-flex; gap: var(--space-2); }
+  &__form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
+
+  &__questions {
+    margin: var(--space-3) 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--info-border);
+    border-radius: var(--radius-md);
+    background: var(--info-surface);
+    h3 { margin: 0; font-size: var(--text-md); }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) 0; }
+  }
+
+  &__settings {
+    margin-top: var(--space-4);
+    summary { cursor: pointer; font-weight: var(--font-semibold); }
+    fieldset { border: 0; margin: var(--space-4) 0 0; padding: 0; min-width: 0; }
+    legend { padding: 0; font-weight: var(--font-semibold); }
+  }
+  &__reminders { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+  &__obligations {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2) var(--space-4);
+      padding: var(--space-2) 0;
+      border-top: 1px solid var(--border-default);
+    }
+    select { @include ds.input-base; height: var(--control-height-md); width: auto; max-width: 100%; }
+  }
+}

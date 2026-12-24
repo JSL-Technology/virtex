@@ -35,11 +35,12 @@ export const FILING_FREQUENCIES = ['MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'FOUR_MO
 export type FilingFrequency = (typeof FILING_FREQUENCIES)[number];
 
 /**
- * Who files it. `ALL`: every company. `EMPLOYERS`: whoever has people on the payroll. `CHOICE`: it
- * turns on something only the company knows —its size, its regime, what it withholds— so it says
+ * Who files it. `ALL`: every taxpayer. `COMPANIES` and `INDIVIDUALS`: one kind of them, where the
+ * income tax of each has its own return. `EMPLOYERS`: whoever has people on the payroll. `CHOICE`:
+ * it turns on something only the taxpayer knows —its size, its regime, what it withholds— so it says
  * which are its own.
  */
-export const FILING_AUDIENCES = ['ALL', 'EMPLOYERS', 'CHOICE'] as const;
+export const FILING_AUDIENCES = ['ALL', 'COMPANIES', 'INDIVIDUALS', 'EMPLOYERS', 'CHOICE'] as const;
 export type FilingAudience = (typeof FILING_AUDIENCES)[number];
 
 export const DEADLINE_RULES = ['DAY_OF_MONTH', 'BUSINESS_DAY', 'LAST_DAY', 'LAST_BUSINESS_DAY', 'DAYS_AFTER'] as const;
@@ -64,7 +65,7 @@ export interface FilingObligation {
   readonly authority: string;
   readonly frequency: FilingFrequency;
   readonly audience: FilingAudience;
-  /** The return the product prepares for it (`MarketReturnFiling.code`), where it does. */
+  /** The return the product prepares for it, or that it pays a part of (`MarketReturnFiling.code`), where it does. */
   readonly filing: string | null;
 }
 

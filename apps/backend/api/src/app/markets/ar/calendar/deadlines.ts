@@ -23,8 +23,8 @@ export const deadlines = deadlinesDataset({
     obligation('IIBB-CM', 'Ingresos Brutos, Convenio Multilateral: anticipo (CM03)', 'Comisión Arbitral', 'MONTHLY', 'CHOICE'),
     obligation('MONOTRIBUTO', 'Monotributo: cuota mensual', 'ARCA', 'MONTHLY', 'CHOICE'),
     obligation('MONOTRIBUTO-RECATEGORIZACION', 'Monotributo: recategorización semestral', 'ARCA', 'SEMIANNUAL', 'CHOICE'),
-    obligation('GANANCIAS', 'Ganancias de sociedades: declaración jurada', 'ARCA', 'FISCAL_YEAR'),
-    obligation('GANANCIAS-PAGO', 'Ganancias de sociedades: pago del saldo', 'ARCA', 'FISCAL_YEAR'),
+    obligation('GANANCIAS', 'Ganancias de sociedades: declaración jurada', 'ARCA', 'FISCAL_YEAR', 'COMPANIES'),
+    obligation('GANANCIAS-PAGO', 'Ganancias de sociedades: pago del saldo', 'ARCA', 'FISCAL_YEAR', 'COMPANIES'),
     obligation('GANANCIAS-ANTICIPO', 'Ganancias de sociedades: anticipo mensual', 'ARCA', 'MONTHLY', 'CHOICE'),
   ],
   rules: [

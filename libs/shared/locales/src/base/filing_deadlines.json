@@ -1,0 +1,272 @@
+{
+  "filing_deadlines.title": {
+    "es": "Vencimientos de tu empresa",
+    "en": "Your company's deadlines",
+    "pt": "Vencimentos da sua empresa"
+  },
+  "filing_deadlines.subtitle": {
+    "es": "VIRTEX mantiene las fechas de cada autoridad, con los feriados del país. Marca lo que ya presentaste para que no se te recuerde.",
+    "en": "VIRTEX keeps each authority's dates up to date, with your country's holidays. Mark what you have filed so you are not reminded of it.",
+    "pt": "O VIRTEX mantém as datas de cada autoridade, com os feriados do país. Marque o que já apresentou para não receber avisos."
+  },
+  "filing_deadlines.show_settled": {
+    "es": "Ver también las presentadas ({{count}})",
+    "en": "Also show the ones filed ({{count}})",
+    "pt": "Ver também as apresentadas ({{count}})"
+  },
+  "filing_deadlines.questions_title": {
+    "es": "¿Tu empresa presenta estas declaraciones?",
+    "en": "Does your company file these returns?",
+    "pt": "Sua empresa apresenta estas declarações?"
+  },
+  "filing_deadlines.questions_help": {
+    "es": "Depende de tu régimen o de tu actividad, y solo tú lo sabes. Tu contador puede ayudarte a responder.",
+    "en": "It depends on your tax regime or your activity, which only you know. Your accountant can help you answer.",
+    "pt": "Depende do seu regime ou da sua atividade, e só você sabe. Seu contador pode ajudar a responder."
+  },
+  "filing_deadlines.nothing_due": {
+    "es": "No hay declaraciones pendientes en los próximos tres meses.",
+    "en": "No returns are pending in the next three months.",
+    "pt": "Não há declarações pendentes nos próximos três meses."
+  },
+  "filing_deadlines.column.due": {
+    "es": "Vence",
+    "en": "Due",
+    "pt": "Vence"
+  },
+  "filing_deadlines.column.return": {
+    "es": "Declaración",
+    "en": "Return",
+    "pt": "Declaração"
+  },
+  "filing_deadlines.column.period": {
+    "es": "Período",
+    "en": "Period",
+    "pt": "Período"
+  },
+  "filing_deadlines.column.status": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Situação"
+  },
+  "filing_deadlines.column.actions": {
+    "es": "Acciones",
+    "en": "Actions",
+    "pt": "Ações"
+  },
+  "filing_deadlines.status.pending": {
+    "es": "Pendiente",
+    "en": "Pending",
+    "pt": "Pendente"
+  },
+  "filing_deadlines.status.overdue": {
+    "es": "Vencida",
+    "en": "Overdue",
+    "pt": "Vencida"
+  },
+  "filing_deadlines.status.filed": {
+    "es": "Presentada",
+    "en": "Filed",
+    "pt": "Apresentada"
+  },
+  "filing_deadlines.status.dispensed": {
+    "es": "No requerida",
+    "en": "Not required",
+    "pt": "Não exigida"
+  },
+  "filing_deadlines.when.today": {
+    "es": "Hoy",
+    "en": "Today",
+    "pt": "Hoje"
+  },
+  "filing_deadlines.when.tomorrow": {
+    "es": "Mañana",
+    "en": "Tomorrow",
+    "pt": "Amanhã"
+  },
+  "filing_deadlines.when.yesterday": {
+    "es": "Ayer",
+    "en": "Yesterday",
+    "pt": "Ontem"
+  },
+  "filing_deadlines.when.in_days": {
+    "es": "En {{count}} días",
+    "en": "In {{count}} days",
+    "pt": "Em {{count}} dias"
+  },
+  "filing_deadlines.when.days_ago": {
+    "es": "Hace {{count}} días",
+    "en": "{{count}} days ago",
+    "pt": "Há {{count}} dias"
+  },
+  "filing_deadlines.moved": {
+    "es": "Sería el {{date}}, que no es laborable",
+    "en": "It would be {{date}}, a non-working day",
+    "pt": "Seria em {{date}}, que não é dia útil"
+  },
+  "filing_deadlines.provisional": {
+    "es": "Algunas fechas son provisionales: la autoridad aún no ha publicado los feriados de ese año. Se corrigen solas cuando los publique.",
+    "en": "Some dates are provisional: the authority has not published that year's holidays yet. They correct themselves once it does.",
+    "pt": "Algumas datas são provisórias: a autoridade ainda não publicou os feriados desse ano. Elas se corrigem sozinhas quando publicar."
+  },
+  "filing_deadlines.period.month": {
+    "es": "{{month}}",
+    "en": "{{month}}",
+    "pt": "{{month}}"
+  },
+  "filing_deadlines.period.bimester": {
+    "es": "Bimestre {{number}} de {{year}}",
+    "en": "Two-month period {{number}} of {{year}}",
+    "pt": "Bimestre {{number}} de {{year}}"
+  },
+  "filing_deadlines.period.quarter": {
+    "es": "Trimestre {{number}} de {{year}}",
+    "en": "Quarter {{number}} of {{year}}",
+    "pt": "Trimestre {{number}} de {{year}}"
+  },
+  "filing_deadlines.period.four_months": {
+    "es": "Cuatrimestre {{number}} de {{year}}",
+    "en": "Four-month period {{number}} of {{year}}",
+    "pt": "Quadrimestre {{number}} de {{year}}"
+  },
+  "filing_deadlines.period.semester": {
+    "es": "Semestre {{number}} de {{year}}",
+    "en": "Half {{number}} of {{year}}",
+    "pt": "Semestre {{number}} de {{year}}"
+  },
+  "filing_deadlines.period.year": {
+    "es": "Año {{year}}",
+    "en": "Year {{year}}",
+    "pt": "Ano {{year}}"
+  },
+  "filing_deadlines.mark": {
+    "es": "Ya se presentó",
+    "en": "Already filed",
+    "pt": "Já foi apresentada"
+  },
+  "filing_deadlines.unmark": {
+    "es": "Deshacer",
+    "en": "Undo",
+    "pt": "Desfazer"
+  },
+  "filing_deadlines.filed_on": {
+    "es": "Fecha de presentación",
+    "en": "Date filed",
+    "pt": "Data de apresentação"
+  },
+  "filing_deadlines.reference": {
+    "es": "Número de acuse (opcional)",
+    "en": "Acknowledgement number (optional)",
+    "pt": "Número do recibo (opcional)"
+  },
+  "filing_deadlines.confirm": {
+    "es": "Marcar como presentada",
+    "en": "Mark as filed",
+    "pt": "Marcar como apresentada"
+  },
+  "filing_deadlines.marked": {
+    "es": "Declaración marcada como presentada.",
+    "en": "Return marked as filed.",
+    "pt": "Declaração marcada como apresentada."
+  },
+  "filing_deadlines.mark_failed": {
+    "es": "No se pudo marcar la declaración.",
+    "en": "The return could not be marked.",
+    "pt": "Não foi possível marcar a declaração."
+  },
+  "filing_deadlines.unmarked": {
+    "es": "La declaración vuelve a estar pendiente.",
+    "en": "The return is pending again.",
+    "pt": "A declaração voltou a ficar pendente."
+  },
+  "filing_deadlines.unmark_failed": {
+    "es": "No se pudo deshacer la marca.",
+    "en": "The mark could not be undone.",
+    "pt": "Não foi possível desfazer a marcação."
+  },
+  "filing_deadlines.saved": {
+    "es": "Calendario actualizado.",
+    "en": "Calendar updated.",
+    "pt": "Calendário atualizado."
+  },
+  "filing_deadlines.save_failed": {
+    "es": "No se pudo guardar el cambio.",
+    "en": "The change could not be saved.",
+    "pt": "Não foi possível salvar a alteração."
+  },
+  "filing_deadlines.load_failed": {
+    "es": "No se pudieron cargar los vencimientos.",
+    "en": "The deadlines could not be loaded.",
+    "pt": "Não foi possível carregar os vencimentos."
+  },
+  "filing_deadlines.settings_title": {
+    "es": "Avisos y declaraciones de tu empresa",
+    "en": "Your company's reminders and returns",
+    "pt": "Avisos e declarações da sua empresa"
+  },
+  "filing_deadlines.reminders_title": {
+    "es": "¿Cuándo quieres que se te avise?",
+    "en": "When do you want to be reminded?",
+    "pt": "Quando você quer ser avisado?"
+  },
+  "filing_deadlines.reminders_help": {
+    "es": "El aviso llega por la mañana, en el producto y por correo, a quien puede cerrar períodos contables.",
+    "en": "Reminders arrive in the morning, in the product and by e-mail, to whoever may close accounting periods.",
+    "pt": "O aviso chega pela manhã, no produto e por e-mail, a quem pode fechar períodos contábeis."
+  },
+  "filing_deadlines.reminder.same_day": {
+    "es": "El mismo día",
+    "en": "On the day",
+    "pt": "No mesmo dia"
+  },
+  "filing_deadlines.reminder.day_before": {
+    "es": "El día anterior",
+    "en": "The day before",
+    "pt": "No dia anterior"
+  },
+  "filing_deadlines.reminder.days_before": {
+    "es": "{{count}} días antes",
+    "en": "{{count}} days before",
+    "pt": "{{count}} dias antes"
+  },
+  "filing_deadlines.obligations_title": {
+    "es": "Qué declaraciones presenta tu empresa",
+    "en": "Which returns your company files",
+    "pt": "Quais declarações sua empresa apresenta"
+  },
+  "filing_deadlines.obligations_help": {
+    "es": "Lo normal es dejar la opción automática. Cámbiala solo si tu régimen es distinto.",
+    "en": "Leaving the automatic option is usually right. Change it only if your regime is different.",
+    "pt": "O normal é deixar a opção automática. Altere apenas se o seu regime for diferente."
+  },
+  "filing_deadlines.answer.yes": {
+    "es": "Sí, la presenta",
+    "en": "Yes, it files it",
+    "pt": "Sim, apresenta"
+  },
+  "filing_deadlines.answer.no": {
+    "es": "No la presenta",
+    "en": "It does not file it",
+    "pt": "Não apresenta"
+  },
+  "filing_deadlines.answer.auto": {
+    "es": "Automático",
+    "en": "Automatic",
+    "pt": "Automático"
+  },
+  "filing_deadlines.answer.auto_yes": {
+    "es": "Automático: la presenta",
+    "en": "Automatic: it files it",
+    "pt": "Automático: apresenta"
+  },
+  "filing_deadlines.answer.auto_no": {
+    "es": "Automático: no la presenta",
+    "en": "Automatic: it does not file it",
+    "pt": "Automático: não apresenta"
+  },
+  "filing_deadlines.answer.unanswered": {
+    "es": "Sin responder",
+    "en": "Not answered",
+    "pt": "Sem resposta"
+  }
+}

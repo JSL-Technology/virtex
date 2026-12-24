@@ -15,8 +15,8 @@ export const deadlines = deadlinesDataset({
     obligation('104', 'Formulario 104: IVA mensual', 'SRI', 'MONTHLY'),
     obligation('103', 'Formulario 103: retenciones en la fuente de renta', 'SRI', 'MONTHLY'),
     obligation('104-SEMESTRAL', 'Formulario 104: IVA semestral', 'SRI', 'SEMIANNUAL', 'CHOICE'),
-    obligation('101', 'Formulario 101: impuesto a la renta de sociedades', 'SRI', 'ANNUAL'),
-    obligation('102', 'Formulario 102: impuesto a la renta de personas naturales', 'SRI', 'ANNUAL', 'CHOICE'),
+    obligation('101', 'Formulario 101: impuesto a la renta de sociedades', 'SRI', 'ANNUAL', 'COMPANIES'),
+    obligation('102', 'Formulario 102: impuesto a la renta de personas naturales', 'SRI', 'ANNUAL', 'INDIVIDUALS'),
   ],
   rules: [
     // The fifteenth of the month, and the authority says nothing of a day nobody works: the one before.

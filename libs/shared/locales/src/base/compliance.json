@@ -198,5 +198,35 @@
     "es": "El año no es válido.",
     "en": "The year is not valid.",
     "pt": "O ano não é válido."
+  },
+  "compliance.deadlines.window_not_valid": {
+    "es": "El rango de fechas del calendario no es válido.",
+    "en": "The date range of the calendar is not valid.",
+    "pt": "O intervalo de datas do calendário não é válido."
+  },
+  "compliance.deadlines.obligation_not_found": {
+    "es": "«{{code}}» no es una declaración del país de tu empresa.",
+    "en": "“{{code}}” is not a return of your company's country.",
+    "pt": "«{{code}}» não é uma declaração do país da sua empresa."
+  },
+  "compliance.deadlines.period_not_valid": {
+    "es": "«{{period}}» no es un período de esa declaración.",
+    "en": "“{{period}}” is not a period of that return.",
+    "pt": "«{{period}}» não é um período dessa declaração."
+  },
+  "compliance.deadlines.filed_in_the_future": {
+    "es": "La fecha de presentación no puede ser posterior a hoy.",
+    "en": "The filing date cannot be later than today.",
+    "pt": "A data de apresentação não pode ser posterior a hoje."
+  },
+  "compliance.deadlines.filed_before_period": {
+    "es": "Esa fecha es anterior al período que se declara.",
+    "en": "That date is before the period being filed.",
+    "pt": "Essa data é anterior ao período declarado."
+  },
+  "compliance.deadlines.not_marked": {
+    "es": "Esa declaración no está marcada como presentada.",
+    "en": "That return is not marked as filed.",
+    "pt": "Essa declaração não está marcada como apresentada."
   }
 }
