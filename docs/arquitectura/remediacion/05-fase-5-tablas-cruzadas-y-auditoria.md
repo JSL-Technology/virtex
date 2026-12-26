@@ -1757,6 +1757,38 @@ repositorio.
 
 Estado: I · P · PG. Pendiente: CI.
 
+### La numeración
+
+**`1790202500000-NumberingOnlyOnTheSeries`** deja la serie como único camino a un número
+(ADR-0032). Se retiran:
+
+- las vistas `document_sequences` y `journal_entry_sequences`, con sus disparadores INSTEAD OF;
+- el disparador que daba a cada contador sus dos claves, y el que abría el contador del período 0;
+- la segunda clave `legacy_scope_id` y su índice único;
+- `document_sequences_type_enum`, que solo usaba la vista.
+
+Ningún número cambia. El down vuelve a poner la capa con la misma función que la instaló, ahora en
+`migrations/support/previous-version-numbering-1790140100000.ts`: TypeORM toma por migración toda
+función que exporte un archivo de `migrations/`. Antes devuelve a cada contador la clave que el
+disparador le habría dado.
+
+**F-18**, encontrado al quitar el disparador. Cambiar el siguiente número de una serie mientras se
+numera su primer documento del año producía un interbloqueo, con la capa o sin ella. Cambiar la
+serie y numerar tomaban los bloqueos en orden contrario. Ahora la serie se bloquea con
+`FOR NO KEY UPDATE`, y el contador se abre con arbitraje antes de bloquearlo
+(`soluciones-fragiles.md`).
+
+**Evidencia.**
+
+- `numbering-only-on-the-series.migration.spec.ts`, 3 pruebas en una base propia:
+  - el up conserva cada contador;
+  - el down devuelve a cada contador su clave, y las vistas leen los mismos números;
+  - un segundo up deja los mismos contadores.
+- `number-series.service.spec.ts`: 16 pruebas, la de F-18 incluida, con la capa y sin ella.
+- La ida y vuelta en `virtex_probe` es exacta: el mismo esquema byte a byte.
+
+Estado: I · P · PG. Pendiente: CI.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una

@@ -774,3 +774,73 @@ pueda cambiar.
   los mismos permisos.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-18 · Cambiar el siguiente número mientras se numeraba el primer documento del año: interbloqueo
+
+**Evidencia.** `apps/backend/api/src/app/shared/number-series/number-series.service.ts`, en `4b10f68b`.
+La serie se bloqueaba con `FOR UPDATE` (línea 122):
+
+```ts
+      const series = await manager.findOne(NumberSeries, {
+        where: { id, organizationId },
+        lock: { mode: 'pessimistic_write' },
+      });
+```
+
+y el contador del período se buscaba y, si no se veía, se creaba (líneas 148-149):
+
+```ts
+        const counter =
+          (await manager.findOne(NumberSeriesCounter, { where: { seriesId: saved.id, period }, lock: { mode: 'pessimistic_write' } })) ??
+          manager.create(NumberSeriesCounter, { seriesId: saved.id, period, organizationId, lastNumber: '0' });
+```
+
+Un documento toma los bloqueos en el orden contrario. `allocate` inserta el contador con
+`INSERT … ON CONFLICT … DO UPDATE` y después, por la clave foránea hacia la serie, toma `FOR KEY SHARE`
+sobre ella. `FOR UPDATE` choca con `FOR KEY SHARE`. Así se cruzaban:
+
+1. Ajustes bloquea la serie y no ve contador para este año.
+2. El primer documento del año inserta ese contador y espera a la serie.
+3. Ajustes inserta su contador detrás del del documento y espera al documento.
+
+Cada uno esperaba al otro, y PostgreSQL terminaba una de las dos transacciones (40P01). Si el
+documento llegaba primero y aún no había confirmado, leer y luego crear insertaba detrás de él.
+
+Reproducido de forma determinista con el servicio real, como `virtex_app` en PostgreSQL. La prueba
+retiene la auditoría del cambio de Ajustes (`LOCK TABLE public.audit_row_changes IN SHARE MODE`)
+justo después de que bloquea la serie, y numera el primer documento del año en ese momento:
+
+```text
+- "status": "fulfilled",
+- "value": "PO-2026-000001",
++ "reason": [QueryFailedError: deadlock detected],
++ "status": "rejected",
+```
+
+**Alcance.** Basta que alguien mueva el siguiente número de una serie anual mientras se emite el
+primer documento del año de esa serie. Pierde una de las dos operaciones: el documento o el cambio.
+No sale ningún número repetido.
+
+**Corrección.** Los dos caminos toman los bloqueos en el mismo orden:
+
+- la serie, con `FOR NO KEY UPDATE`. Es lo que toma un `UPDATE` de columnas que no son clave, y no
+  choca con el `FOR KEY SHARE` del documento. Dos cambios de la misma serie siguen turnándose;
+- el contador: se abre con `INSERT … ON CONFLICT DO NOTHING` (`orIgnore`, la forma oficial de
+  TypeORM), que espera al documento que lo está abriendo y después no hace nada. Luego se bloquea
+  con `FOR UPDATE`.
+
+Ningún documento espera a un cambio de serie, y un cambio espera a lo sumo al contador que un
+documento abre.
+
+**Regla general.** Leer y luego crear si no se vio no sirve cuando otra transacción puede crear la
+misma fila. Se inserta con arbitraje (`ON CONFLICT`) y después se lee con bloqueo. Dos caminos que
+bloquean las mismas filas las toman en el mismo orden.
+
+**Pruebas.**
+
+- `number-series.service.spec.ts`, «moves the next number while the year's first document is
+  numbered, whichever locks first»: el orden de arriba, de forma determinista. Falla con «deadlock
+  detected» contra el código anterior y pasa con la corrección, cuatro veces seguidas.
+- Las 16 pruebas del servicio, con la capa de la versión anterior y sin ella.
+
+Estado: I · P · PG. Pendiente: CI.

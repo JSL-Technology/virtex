@@ -188,6 +188,68 @@ describeWithDb('NumberSeriesService', () => {
         expect(await allocate(organizationId, 'FIXED_ASSET', { year })).toBe(`AF-${year}-000004`);
       }));
 
+    /**
+     * F-18. Settings locks the series and then opens this year's counter; a document opens the same
+     * counter and then, through its key, waits on the series. Settings paused between the two —here,
+     * by holding the audit of its change— used to find no counter, insert one behind the document's
+     * and wait on it: each waited on the other, and PostgreSQL ended one (40P01).
+     */
+    it("moves the next number while the year's first document is numbered, whichever locks first", async () => {
+      await allocate(organizationId, 'PURCHASE_ORDER', { year: 2020 });
+      const { id, period } = await db.asTenant(organizationId, () => seriesOf('PURCHASE_ORDER'));
+      expect(period).toBeGreaterThan(2020);
+      const waitingOn = async (statement: string) =>
+        (
+          await db.admin.query(
+            `SELECT count(*)::int AS n FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE $1`,
+            [`${statement}%`],
+          )
+        )[0].n > 0;
+      const until = async (reached: () => Promise<boolean> | boolean, what: string) => {
+        for (let tries = 0; !(await reached()); tries++) {
+          if (tries > 400) throw new Error(`never: ${what}`);
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+      };
+
+      const audit = db.admin.createQueryRunner();
+      await audit.connect();
+      await audit.startTransaction();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      try {
+        await audit.query(`LOCK TABLE public.audit_row_changes IN SHARE MODE`);
+        // Settings has locked the series; its change waits to be audited.
+        const setting = db.asTenant(organizationId, () => series.update(organizationId, id, { prefix: 'OC', nextNumber: 50 }));
+        await until(() => waitingOn('UPDATE "number_series" SET'), 'the setting waits with the series locked');
+        // A document opens this year's counter, and keeps its transaction open.
+        let numbered = false;
+        const document = db.asTenant(organizationId, (manager) =>
+          manager.transaction(async (tx) => {
+            const number = await series.allocate(tx, organizationId, 'PURCHASE_ORDER', { year: period });
+            numbered = true;
+            await held;
+            return number;
+          }),
+        );
+        await until(() => waitingOn('INSERT INTO "number_series_counters"'), "the document's counter is in flight");
+        await audit.rollbackTransaction();
+        const outcome = Promise.allSettled([document, setting]);
+        await Promise.race([until(() => numbered, 'the document numbered'), outcome]);
+        release();
+
+        const [numberedDocument, moved] = await outcome;
+        expect(numberedDocument).toEqual({ status: 'fulfilled', value: `PO-${period}-000001` });
+        expect(moved).toMatchObject({ status: 'fulfilled', value: { prefix: 'OC', nextNumber: 50 } });
+        expect(await allocate(organizationId, 'PURCHASE_ORDER', { year: period })).toBe(`OC-${period}-000050`);
+      } finally {
+        release();
+        if (audit.isTransactionActive) await audit.rollbackTransaction();
+        await audit.release();
+      }
+    });
+
     it('refuses a yearly format without the year, which would repeat last year’s numbers', () =>
       db.asTenant(organizationId, async () => {
         await allocate(organizationId, 'PURCHASE_REQUISITION', { year: 2026 });

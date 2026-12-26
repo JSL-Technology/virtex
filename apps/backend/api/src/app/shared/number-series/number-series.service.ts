@@ -114,12 +114,17 @@ export class NumberSeriesService implements DocumentNumbering {
    * would give two documents the same number. Forward is legitimate (continuing a numbering started
    * in another system) and leaves a declared gap rather than a duplicate. A yearly series must keep
    * the year in its format, or the second year would repeat the first year's numbers.
+   *
+   * Two changes of a series take turns; a document never waits on one. The series is locked as an
+   * UPDATE of its columns locks it (FOR NO KEY UPDATE), which leaves alone the FOR KEY SHARE a
+   * document's counter takes on it through its key. The counter is then opened or found, and locked:
+   * locks taken in the order a document takes them, so neither can wait on the other (F-18).
    */
   async update(organizationId: string, id: string, change: SeriesChange): Promise<NumberSeriesView> {
     return this.series.manager.transaction(async (manager) => {
       const series = await manager.findOne(NumberSeries, {
         where: { id, organizationId },
-        lock: { mode: 'pessimistic_write' },
+        lock: { mode: 'for_no_key_update' },
       });
       if (!series) throw new NotFoundError('shared.number_series_not_found');
 
@@ -144,9 +149,19 @@ export class NumberSeriesService implements DocumentNumbering {
         const next = Number(change.nextNumber);
         if (!Number.isInteger(next) || next < 1) throw new BadRequestError('shared.document_sequence_next_number_positive');
         const period = await this.currentPeriod(manager, saved, year);
-        const counter =
-          (await manager.findOne(NumberSeriesCounter, { where: { seriesId: saved.id, period }, lock: { mode: 'pessimistic_write' } })) ??
-          manager.create(NumberSeriesCounter, { seriesId: saved.id, period, organizationId, lastNumber: '0' });
+        // A document may be opening this period's counter right now: the insert waits for it and then
+        // does nothing. Reading first and inserting when none was seen inserted behind it.
+        await manager
+          .createQueryBuilder()
+          .insert()
+          .into(NumberSeriesCounter)
+          .values({ seriesId: saved.id, period, organizationId, lastNumber: '0' })
+          .orIgnore()
+          .execute();
+        const counter = await manager.findOneOrFail(NumberSeriesCounter, {
+          where: { seriesId: saved.id, period },
+          lock: { mode: 'pessimistic_write' },
+        });
         const current = Number(counter.lastNumber) + 1;
         if (next < current) throw new BadRequestError('shared.document_sequence_cannot_go_back', { current });
         counter.lastNumber = String(next - 1);

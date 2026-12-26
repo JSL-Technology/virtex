@@ -62,6 +62,13 @@ tenían. Una empresa no podía poner su prefijo a sus órdenes de compra.
   se copian.
 - `virtex_app` no puede borrar series ni contadores, porque eso reiniciaría una numeración. Al
   eliminar una empresa, sus series se van con ella por la cascada.
+- Las tablas viejas convivieron como vistas sobre los mismos contadores mientras existió una versión
+  anterior que numeraba con ellas. Esa versión (`de0f62de`) nunca se publicó, y
+  `NumberingOnlyOnTheSeries1790202500000` retira las vistas, sus disparadores y la segunda clave de
+  los contadores. Desde entonces la serie es el único camino a un número.
+- Cambiar una serie y numerar toman los bloqueos en el mismo orden (F-18). Primero va la serie, con
+  `FOR NO KEY UPDATE`, que no choca con el `FOR KEY SHARE` que un contador toma por su clave. Luego va
+  el contador, que se abre si falta y después se bloquea. Ninguno espera al otro.
 - Al extraer un módulo, se lleva una implementación de `DocumentNumbering` sobre sus propias tablas,
   y sus llamadores no cambian.
 
@@ -82,7 +89,11 @@ tenían. Una empresa no podía poner su prefijo a sus órdenes de compra.
 - `shared/number-series/number-series.service.spec.ts`: formatos heredados, sin huecos tras un
   rollback, sin repetidos bajo concurrencia, aislamiento por empresa, solo avanzar y validación del
   formato. Las contrapruebas (leer y luego escribir, quitar la regla de no retroceder, olvidar
-  `{year}`) hacen fallar cada una su prueba.
+  `{year}`) hacen fallar cada una su prueba. Una prueba determinista cambia el siguiente número
+  mientras se numera el primer documento del año, con los bloqueos en el orden que producía el
+  interbloqueo (F-18).
+- `shared/number-series/numbering-only-on-the-series.migration.spec.ts`: la contracción conserva
+  cada contador, y su down devuelve a cada uno la clave que tenía.
 - `verify:boundaries`: los consumidores no suman `cross-module-transaction` ni dependencias de
   plataforma hacia Identidad.
 - Evidencia de la migración, el aislamiento (RLS y privilegios) y la emisión en vivo:
