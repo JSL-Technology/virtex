@@ -23,6 +23,10 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *   compliance_settings   compliance          whether the authority's dispensations from a filing are taken (R-19)
  *   security_policies     auth                require_mfa
  *
+ * The columns stay in `organization_settings` for the version before this one, which still reads and
+ * writes them; the database keeps them equal to the domains' tables, whichever version writes
+ * (`previousVersionKeepsSettings`). The next version drops them (`tools/db/awaiting-removal.json`).
+ *
  * Every value is copied as it stands. Two things are made stricter on the way:
  *  - Every default account becomes a foreign key to `accounts` (ON DELETE SET NULL) with the
  *    same-tenant guard. Only the excise account was constrained; a default pointing at an account
@@ -32,7 +36,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *    them could only have been written by hand; it is brought to the nearest bound.
  * Both are reported (RAISE NOTICE) with how many rows they touched.
  *
- * `down` restores the columns, their constraints and their values.
+ * `down` copies the values back (they are already equal) and drops the domains' tables.
  */
 export class DomainOwnedSettings1790140600000 implements MigrationInterface {
   name = 'DomainOwnedSettings1790140600000';
@@ -290,54 +294,18 @@ export class DomainOwnedSettings1790140600000 implements MigrationInterface {
     // table under row-level security (SchemaOwnerMaintainsEveryRow1790134400000; verify:rls).
     await q.query(`SELECT virtex_let_owner_maintain()`);
 
-    // ── What Identity no longer holds ─────────────────────────────────────────────────────────────
-    for (const constraint of OLD_CHECKS) {
-      await q.query(`ALTER TABLE "organization_settings" DROP CONSTRAINT IF EXISTS "${constraint}"`);
-    }
-    await q.query(`ALTER TABLE "organization_settings" DROP CONSTRAINT IF EXISTS "FK_organization_settings_excise_tax_payable"`);
-    // The same-tenant guard of the excise column is a trigger on that column: it goes with it.
-    await q.query(`
-      DO $$
-      DECLARE t record;
-      BEGIN
-        FOR t IN
-          SELECT tg.tgname FROM pg_trigger tg JOIN pg_class c ON c.oid = tg.tgrelid
-           WHERE c.relname = 'organization_settings' AND NOT tg.tgisinternal AND tg.tgname LIKE 'tg_same_tenant_%'
-        LOOP
-          EXECUTE format('DROP TRIGGER %I ON "organization_settings"', t.tgname);
-        END LOOP;
-      END $$`);
-    for (const column of [...ACCOUNT_COLUMNS, ...POLICY_COLUMNS]) {
-      await q.query(`ALTER TABLE "organization_settings" DROP COLUMN "${column}"`);
-    }
-    await q.query(`DROP TYPE IF EXISTS "organization_settings_exchange_rate_type_enum"`);
+    // ── What Identity keeps, for the version before this one ─────────────────────────────────────
+    // The previous version reads and writes these columns; going back to it is how a bad release is
+    // undone. They stay, with their constraints, and the database keeps both places equal whichever
+    // version writes (`previousVersionKeepsSettings`). The next version drops them.
+    await previousVersionKeepsSettings(q);
   }
 
   public async down(q: QueryRunner): Promise<void> {
-    await q.query(`CREATE TYPE "organization_settings_exchange_rate_type_enum" AS ENUM ('OFFICIAL', 'MARKET', 'BUY', 'SELL')`);
-    for (const column of ACCOUNT_COLUMNS) {
-      await q.query(`ALTER TABLE "organization_settings" ADD "${column}" uuid`);
-    }
-    await q.query(`
-      ALTER TABLE "organization_settings"
-        ADD "exchange_rate_type" "organization_settings_exchange_rate_type_enum" NOT NULL DEFAULT 'OFFICIAL',
-        ADD "fx_rate_tolerance" numeric(9,6) NOT NULL DEFAULT 0.02,
-        ADD "fx_rate_max_age_days" integer NOT NULL DEFAULT 10,
-        ADD "max_future_posting_days" integer NOT NULL DEFAULT 31,
-        ADD "fiscal_archive_after_years" integer NOT NULL DEFAULT 5,
-        ADD "inflation_adjustment_policy" character varying(16) NOT NULL DEFAULT 'NONE',
-        ADD "inflation_index_series_code" character varying(40),
-        ADD "default_depreciation_convention" character varying(20) NOT NULL DEFAULT 'FULL_MONTH',
-        ADD "ap_match_price_tolerance_bps" integer NOT NULL DEFAULT 200,
-        ADD "po_receipt_over_tolerance_bps" integer NOT NULL DEFAULT 0,
-        ADD "budget_control_mode" character varying(5) NOT NULL DEFAULT 'block',
-        ADD "budget_tolerance_bps" integer NOT NULL DEFAULT 0,
-        ADD "collections_automatic_reminders" boolean NOT NULL DEFAULT false,
-        ADD "collections_reminder_days" integer array NOT NULL DEFAULT '{-3,1,7,15,30}',
-        ADD "fiscal_emission_mode" character varying(16) NOT NULL DEFAULT 'BOTH',
-        ADD "return_dispensations" character varying(16) NOT NULL DEFAULT 'APPLY',
-        ADD "require_mfa" boolean NOT NULL DEFAULT false`);
-
+    // The columns never left: only the database's copy of them goes, after a last copy back (they
+    // are equal while the triggers run; the copy makes that true even if a row was written with them
+    // disabled).
+    await dropPreviousVersionSettings(q);
     await q.query(`
       UPDATE "organization_settings" s SET "default_inventory_id" = d."default_inventory_id", "default_accounts_receivable_id" = d."default_accounts_receivable_id", "default_accounts_payable_id" = d."default_accounts_payable_id", "default_sales_revenue_id" = d."default_sales_revenue_id", "default_sales_tax_id" = d."default_sales_tax_id", "default_excise_tax_payable_id" = d."default_excise_tax_payable_id", "default_purchase_tax_id" = d."default_purchase_tax_id", "default_service_revenue_id" = d."default_service_revenue_id", "default_cost_of_goods_sold_id" = d."default_cost_of_goods_sold_id", "default_sales_discounts_id" = d."default_sales_discounts_id", "default_service_charge_payable_id" = d."default_service_charge_payable_id", "default_tax_withheld_receivable_id" = d."default_tax_withheld_receivable_id", "default_tax_withheld_payable_id" = d."default_tax_withheld_payable_id", "default_cash_id" = d."default_cash_id", "default_bank_id" = d."default_bank_id", "default_retained_earnings_account_id" = d."default_retained_earnings_account_id", "default_customer_advances_account_id" = d."default_customer_advances_account_id", "default_goods_received_not_invoiced_account_id" = d."default_goods_received_not_invoiced_account_id", "default_opening_balance_equity_account_id" = d."default_opening_balance_equity_account_id", "default_inventory_adjustment_account_id" = d."default_inventory_adjustment_account_id", "default_forex_gain_loss_account_id" = d."default_forex_gain_loss_account_id", "default_unrealized_forex_gain_loss_account_id" = d."default_unrealized_forex_gain_loss_account_id", "default_bank_fees_account_id" = d."default_bank_fees_account_id", "default_depreciation_expense_account_id" = d."default_depreciation_expense_account_id", "default_accumulated_depreciation_account_id" = d."default_accumulated_depreciation_account_id", "default_inflation_adjustment_account_id" = d."default_inflation_adjustment_account_id", "default_salary_expense_account_id" = d."default_salary_expense_account_id", "default_employer_contributions_expense_account_id" = d."default_employer_contributions_expense_account_id", "default_payroll_net_payable_account_id" = d."default_payroll_net_payable_account_id", "default_pension_contributions_payable_account_id" = d."default_pension_contributions_payable_account_id", "default_health_contributions_payable_account_id" = d."default_health_contributions_payable_account_id", "default_other_payroll_contributions_payable_account_id" = d."default_other_payroll_contributions_payable_account_id", "default_payroll_tax_withholding_payable_account_id" = d."default_payroll_tax_withholding_payable_account_id", "default_intercompany_receivable_id" = d."default_intercompany_receivable_id", "default_intercompany_payable_id" = d."default_intercompany_payable_id", "default_giveaway_expense_account_id" = d."default_giveaway_expense_account_id"
         FROM "account_defaults" d WHERE d."organization_id" = s."organization_id"`);
@@ -356,16 +324,6 @@ export class DomainOwnedSettings1790140600000 implements MigrationInterface {
     await q.query(`UPDATE "organization_settings" s SET "return_dispensations" = c."return_dispensations" FROM "compliance_settings" c WHERE c."organization_id" = s."organization_id"`);
     await q.query(`UPDATE "organization_settings" s SET "require_mfa" = p."require_mfa" FROM "security_policies" p WHERE p."organization_id" = s."organization_id"`);
 
-    await q.query(`ALTER TABLE "organization_settings" ADD CONSTRAINT "FK_organization_settings_excise_tax_payable" FOREIGN KEY ("default_excise_tax_payable_id") REFERENCES "accounts"("id") ON DELETE SET NULL`);
-    await q.query(`ALTER TABLE "organization_settings" ADD CONSTRAINT "CK_organization_settings_fiscal_emission_mode" CHECK ("fiscal_emission_mode" IN ('BOTH', 'ELECTRONIC', 'TRADITIONAL'))`);
-    await q.query(`ALTER TABLE "organization_settings" ADD CONSTRAINT "CK_organization_settings_return_dispensations" CHECK ("return_dispensations" IN ('APPLY', 'IGNORE'))`);
-    await q.query(`ALTER TABLE "organization_settings" ADD CONSTRAINT "CHK_organization_settings_po_receipt_over_tolerance" CHECK ("po_receipt_over_tolerance_bps" BETWEEN 0 AND 5000)`);
-    await q.query(`ALTER TABLE "organization_settings" ADD CONSTRAINT "CHK_organization_settings_budget_control_mode" CHECK ("budget_control_mode" IN ('block', 'warn', 'none'))`);
-    await q.query(`ALTER TABLE "organization_settings" ADD CONSTRAINT "CHK_organization_settings_budget_tolerance" CHECK ("budget_tolerance_bps" BETWEEN 0 AND 5000)`);
-    await q.query(`ALTER TABLE "organization_settings" ADD CONSTRAINT "CHK_organization_settings_max_future_posting_days" CHECK ("max_future_posting_days" BETWEEN 0 AND 366)`);
-    await q.query(`ALTER TABLE "organization_settings" ADD CONSTRAINT "CHK_organization_settings_inflation_adjustment_policy" CHECK ("inflation_adjustment_policy" IN ('NONE', 'YEAR_END', 'EVERY_PERIOD'))`);
-    await q.query(`ALTER TABLE "organization_settings" ADD CONSTRAINT "CHK_organization_settings_depreciation_convention" CHECK ("default_depreciation_convention" IN ('FULL_MONTH', 'NEXT_MONTH', 'MID_MONTH', 'DAILY'))`);
-    await q.query(`ALTER TABLE "organization_settings" ADD CONSTRAINT "CHK_organization_settings_reminder_days" CHECK (cardinality("collections_reminder_days") BETWEEN 1 AND 8 AND -60 <= ALL ("collections_reminder_days") AND 365 >= ALL ("collections_reminder_days"))`);
 
     for (const table of [...TABLES].reverse()) {
       await q.query(`DROP TABLE "${table}"`);
@@ -426,34 +384,144 @@ const ACCOUNT_COLUMNS = [
   'default_giveaway_expense_account_id',
 ] as const;
 
-const POLICY_COLUMNS = [
-  'exchange_rate_type',
-  'fx_rate_tolerance',
-  'fx_rate_max_age_days',
-  'max_future_posting_days',
-  'fiscal_archive_after_years',
-  'inflation_adjustment_policy',
-  'inflation_index_series_code',
-  'default_depreciation_convention',
-  'ap_match_price_tolerance_bps',
-  'po_receipt_over_tolerance_bps',
-  'budget_control_mode',
-  'budget_tolerance_bps',
-  'collections_automatic_reminders',
-  'collections_reminder_days',
-  'fiscal_emission_mode',
-  'return_dispensations',
-  'require_mfa',
-] as const;
+/** Which columns of `organization_settings` each domain's table holds now, by the same name. */
+const DOMAIN_COLUMNS: ReadonlyArray<readonly [table: (typeof TABLES)[number], columns: readonly string[]]> = [
+  ['account_defaults', ACCOUNT_COLUMNS],
+  ['ledger_settings', ['exchange_rate_type', 'fx_rate_tolerance', 'fx_rate_max_age_days', 'max_future_posting_days', 'fiscal_archive_after_years', 'inflation_adjustment_policy', 'inflation_index_series_code']],
+  ['fixed_asset_settings', ['default_depreciation_convention']],
+  ['procurement_settings', ['ap_match_price_tolerance_bps', 'po_receipt_over_tolerance_bps']],
+  ['budget_settings', ['budget_control_mode', 'budget_tolerance_bps']],
+  ['collections_settings', ['collections_automatic_reminders', 'collections_reminder_days']],
+  ['invoicing_settings', ['fiscal_emission_mode']],
+  ['compliance_settings', ['return_dispensations']],
+  ['security_policies', ['require_mfa']],
+];
 
-const OLD_CHECKS = [
-  'CK_organization_settings_fiscal_emission_mode',
-  'CK_organization_settings_return_dispensations',
-  'CHK_organization_settings_po_receipt_over_tolerance',
-  'CHK_organization_settings_budget_control_mode',
-  'CHK_organization_settings_budget_tolerance',
-  'CHK_organization_settings_max_future_posting_days',
-  'CHK_organization_settings_inflation_adjustment_policy',
-  'CHK_organization_settings_depreciation_convention',
-  'CHK_organization_settings_reminder_days',
-] as const;
+/** The one column whose type differs: each table has its own enum of the same four values. */
+const ENUM_COLUMN = 'exchange_rate_type';
+const intoDomain = (expression: string, column: string) =>
+  column === ENUM_COLUMN ? `${expression}::text::"ledger_settings_exchange_rate_type_enum"` : expression;
+const intoSettings = (expression: string, column: string) =>
+  column === ENUM_COLUMN ? `${expression}::text::"organization_settings_exchange_rate_type_enum"` : expression;
+const quoted = (columns: readonly string[], prefix = '') => columns.map((c) => `${prefix}"${c}"`).join(', ');
+
+/**
+ * `organization_settings` keeps the 53 columns the domains took, for the previous version, and the
+ * database keeps them equal to the domains' tables whichever version writes.
+ *
+ * The previous version reads and writes these columns; this one reads and writes the domains'
+ * tables. Both may run at once (a rolling deploy), and either may run alone over this schema (going
+ * back to the previous image is how a bad release is undone). So:
+ *
+ *  - A change to these columns of `organization_settings` (the previous version) is written to the
+ *    domain's row, which is created if the company had none. Only the domains whose columns changed
+ *    are touched.
+ *  - A change to a domain's row (this version) is written to `organization_settings`.
+ *  - A new `organization_settings` row creates the domains' rows with its values, and never
+ *    overwrites one that exists: a company this version created already has its own.
+ *  - Each write compares before writing (IS DISTINCT FROM), so the echo of a change finds the other
+ *    side equal and stops there: one round trip, never a loop.
+ *  - A domain's row is written only while its company exists: deleting a company deletes both
+ *    sides by cascade, and a row re-created for a company being deleted would fail its foreign key.
+ *
+ * The triggers run with the writer's rights: row-level security applies to both sides, and both
+ * sides belong to the same company. The domains' tables are stricter (every default account is a
+ * foreign key with the same-tenant guard; the ledger's bounds are CHECKs): a value the previous
+ * version's API already refused is refused by the database too, and fails that version's write
+ * instead of reaching the books.
+ *
+ * Limitation, documented in docs/operacion/releases-y-reversion.md: two people saving the same
+ * company's settings at the same moment, one on each version, lock the two sides in opposite
+ * order; PostgreSQL detects the deadlock within a second and rolls one of them back, which then
+ * has to be saved again. Nothing is written half.
+ */
+async function previousVersionKeepsSettings(q: QueryRunner): Promise<void> {
+  const all = DOMAIN_COLUMNS.flatMap(([, columns]) => columns);
+
+  // Both sides start equal. The domains' copy is the corrected one: the defaults that named an
+  // account of no company's, or of another company's, were cleared there and only there.
+  for (const [table, columns] of DOMAIN_COLUMNS) {
+    await q.query(`
+      UPDATE "organization_settings" s
+         SET ${columns.map((c) => `"${c}" = ${intoSettings(`d."${c}"`, c)}`).join(', ')}
+        FROM "${table}" d
+       WHERE d."organization_id" = s."organization_id"
+         AND ROW(${quoted(columns, 's.')}) IS DISTINCT FROM ROW(${columns.map((c) => intoSettings(`d."${c}"`, c)).join(', ')})`);
+  }
+  const companyExists = `
+      PERFORM 1 FROM "organizations" WHERE "id" = NEW."organization_id";
+      IF NOT FOUND THEN RETURN NULL; END IF;`;
+
+  const onInsert = DOMAIN_COLUMNS.map(
+    ([table, columns]) => `
+      INSERT INTO "${table}" ("organization_id", ${quoted(columns)})
+      VALUES (NEW."organization_id", ${columns.map((c) => intoDomain(`NEW."${c}"`, c)).join(', ')})
+      ON CONFLICT ("organization_id") DO NOTHING;`,
+  ).join('');
+  // Only the columns that changed: a column the previous version did not touch may hold what the
+  // domain already moved on from — an account deleted since, which the domain's foreign key cleared
+  // and this column, with none, still names.
+  const onUpdate = DOMAIN_COLUMNS.map(([table, columns]) => {
+    const changed = (c: string) => `OLD."${c}" IS DISTINCT FROM NEW."${c}"`;
+    return `
+      IF ${columns.map(changed).join(' OR ')} THEN
+        UPDATE "${table}" t
+           SET ${columns.map((c) => `"${c}" = CASE WHEN ${changed(c)} THEN ${intoDomain(`NEW."${c}"`, c)} ELSE t."${c}" END`).join(', ')},
+               "updated_at" = now()
+         WHERE t."organization_id" = NEW."organization_id"
+           AND (${columns.map((c) => `(${changed(c)} AND t."${c}" IS DISTINCT FROM ${intoDomain(`NEW."${c}"`, c)})`).join(' OR ')});
+        IF NOT FOUND AND NOT EXISTS (SELECT 1 FROM "${table}" WHERE "organization_id" = NEW."organization_id") THEN
+          INSERT INTO "${table}" ("organization_id", ${quoted(columns)})
+          VALUES (NEW."organization_id", ${columns.map((c) => intoDomain(`NEW."${c}"`, c)).join(', ')})
+          ON CONFLICT ("organization_id") DO NOTHING;
+        END IF;
+      END IF;`;
+  }).join('');
+  await q.query(`
+    CREATE FUNCTION virtex_organization_settings_to_domains() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      ${companyExists}
+      IF TG_OP = 'INSERT' THEN
+        ${onInsert}
+        RETURN NULL;
+      END IF;
+      ${onUpdate}
+      RETURN NULL;
+    END $$`);
+  await q.query(`
+    CREATE TRIGGER "tg_organization_settings_to_domains"
+      AFTER INSERT OR UPDATE OF ${quoted(all)} ON "organization_settings"
+      FOR EACH ROW EXECUTE FUNCTION virtex_organization_settings_to_domains()`);
+
+  for (const [table, columns] of DOMAIN_COLUMNS) {
+    await q.query(`
+      CREATE FUNCTION virtex_${table}_to_organization_settings() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        UPDATE "organization_settings" s
+           SET ${columns.map((c) => `"${c}" = ${intoSettings(`NEW."${c}"`, c)}`).join(', ')}
+         WHERE s."organization_id" = NEW."organization_id"
+           AND ROW(${quoted(columns, 's.')}) IS DISTINCT FROM ROW(${columns.map((c) => intoSettings(`NEW."${c}"`, c)).join(', ')});
+        RETURN NULL;
+      END $$`);
+    await q.query(`
+      CREATE TRIGGER "tg_${table}_to_organization_settings"
+        AFTER INSERT OR UPDATE OF ${quoted(columns)} ON "${table}"
+        FOR EACH ROW EXECUTE FUNCTION virtex_${table}_to_organization_settings()`);
+  }
+
+  // The catalogue says why each column is still here.
+  for (const column of all) {
+    await q.query(`COMMENT ON COLUMN "organization_settings"."${column}" IS 'Kept for the previous version, equal to its domain''s table by trigger; see tools/db/awaiting-removal.json.'`);
+  }
+}
+
+/** Takes away what {@link previousVersionKeepsSettings} added. */
+async function dropPreviousVersionSettings(q: QueryRunner): Promise<void> {
+  await q.query(`DROP TRIGGER IF EXISTS "tg_organization_settings_to_domains" ON "organization_settings"`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_organization_settings_to_domains()`);
+  for (const [table, columns] of DOMAIN_COLUMNS) {
+    await q.query(`DROP TRIGGER IF EXISTS "tg_${table}_to_organization_settings" ON "${table}"`);
+    await q.query(`DROP FUNCTION IF EXISTS virtex_${table}_to_organization_settings()`);
+    for (const column of columns) await q.query(`COMMENT ON COLUMN "organization_settings"."${column}" IS NULL`);
+  }
+}

@@ -4,10 +4,13 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * The receipt tolerance trigger reads the setting where it now lives.
  *
  * `DomainOwnedSettings` moved `po_receipt_over_tolerance_bps` from `organization_settings` to
- * `procurement_settings` and dropped the old column. PostgreSQL does not track what a PL/pgSQL body
- * reads, so the DROP succeeded and `virtex_po_line_received_within_tolerance` kept selecting the
- * dropped column: every receipt above the ordered quantity — the case the tolerance exists for —
- * failed with «column does not exist» (found by `verify:purchasing`).
+ * `procurement_settings`. When that migration still dropped the old column, PostgreSQL — which does
+ * not track what a PL/pgSQL body reads — let the DROP succeed, and
+ * `virtex_po_line_received_within_tolerance` kept selecting the dropped column: every receipt above
+ * the ordered quantity, the case the tolerance exists for, failed with «column does not exist»
+ * (found by `verify:purchasing`; `verify:function-bodies` now catches the kind). The column stays
+ * for the previous version, equal to the new one by trigger; the body reads the setting where its
+ * owner keeps it.
  *
  * ## Deployment and recovery
  *
