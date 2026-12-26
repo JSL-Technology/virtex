@@ -38,17 +38,17 @@ export class RowChangeAuditApiKey1790200800000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Added bare, then given its default: a default in the ADD would be evaluated once, in this
     // session, and kept for every existing row; set afterwards it applies to new rows only.
-    await queryRunner.query(`ALTER TABLE audit.row_changes ADD COLUMN api_key_id uuid NULL`);
+    await queryRunner.query(`ALTER TABLE public.audit_row_changes ADD COLUMN api_key_id uuid NULL`);
     await queryRunner.query(
-      `ALTER TABLE audit.row_changes ALTER COLUMN api_key_id SET DEFAULT audit.claimed_uuid('app.current_api_key_id')`,
+      `ALTER TABLE public.audit_row_changes ALTER COLUMN api_key_id SET DEFAULT audit.claimed_uuid('app.current_api_key_id')`,
     );
     await queryRunner.query(`
-      COMMENT ON COLUMN audit.row_changes.api_key_id IS
+      COMMENT ON COLUMN public.audit_row_changes.api_key_id IS
         'The API key the change came with (claim app.current_api_key_id), as audit_logs.api_key_id names it (R-16). NULL when none.'
     `);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`ALTER TABLE audit.row_changes DROP COLUMN IF EXISTS api_key_id`);
+    await queryRunner.query(`ALTER TABLE public.audit_row_changes DROP COLUMN IF EXISTS api_key_id`);
   }
 }

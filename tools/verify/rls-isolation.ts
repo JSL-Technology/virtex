@@ -254,11 +254,31 @@ async function main() {
     .sort();
   check('ninguna tabla declarada sin inquilino lleva política', contradictory, []);
 
-  // Las de políticas propias: RLS activado y forzado, y cada política declarada instalada.
-  check('toda tabla con políticas propias las tiene instaladas, con RLS forzado', gaps.scopedUnenforced, []);
-  const scopedWithTenantPolicy = SCOPED_TABLES.map((entry) => entry.table).filter((table) => protectedTables.has(table));
-  // `tenant_isolation` es permisiva: sumada a las propias, abriría por OR lo que estas acotan.
-  check('ninguna tabla con políticas propias lleva además tenant_isolation', scopedWithTenantPolicy, []);
+  // Las de políticas propias: RLS activado y forzado, cada política declarada instalada, y ninguna
+  // que no se declare: toda política es permisiva, y una de más abriría por OR lo que las suyas
+  // acotan. `tenant_isolation` incluida, salvo donde se declara.
+  check('toda tabla con políticas propias tiene instaladas las suyas y ninguna más, con RLS forzado', gaps.scopedUnenforced, []);
+  // Donde se declara (el rastro de filas, que la versión anterior reconoce por ella como tabla de
+  // empresa), solo lee: la de una tabla de empresa normal es FOR ALL y le dejaría escribir.
+  const scopedTenantPolicies = await owner.query(
+    `SELECT CASE WHEN schemaname = 'public' THEN tablename ELSE schemaname || '.' || tablename END AS name, cmd
+       FROM pg_policies WHERE policyname = 'tenant_isolation'`,
+  );
+  const declaresTenantPolicy = new Set(
+    SCOPED_TABLES.filter((entry) => entry.companyReadNamedTenantIsolation).map((entry) => entry.table),
+  );
+  check(
+    'una tabla con políticas propias que declara tenant_isolation la lleva solo para leer',
+    scopedTenantPolicies.rows
+      .filter((row: { name: string; cmd: string }) => declaresTenantPolicy.has(row.name) && row.cmd !== 'SELECT')
+      .map((row: { name: string }) => row.name),
+    [],
+  );
+  check(
+    'toda tabla con políticas propias que lleva tenant_isolation la declara',
+    SCOPED_TABLES.map((entry) => entry.table).filter((table) => protectedTables.has(table) && !declaresTenantPolicy.has(table)),
+    [],
+  );
 
   // Toda hija declarada tiene que tener política de verdad: declararla y no instalarla es
   // exactamente el silencio que esto viene a eliminar.

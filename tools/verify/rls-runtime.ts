@@ -331,7 +331,7 @@ async function main() {
   const capturedChange = async () =>
     (
       (await uow.query(
-        `SELECT count(*)::int AS n FROM audit.row_changes
+        `SELECT count(*)::int AS n FROM audit_row_changes
           WHERE table_name = 'customers' AND entity_id = $1 AND operation = 'UPDATE' AND new_values ->> 'industry' = $2`,
         [probe.id, marker],
       )) as Array<{ n: number }>
@@ -341,7 +341,7 @@ async function main() {
   const forgedChange = await asTenant(ORG_A, () =>
     uow
       .query(
-        `INSERT INTO audit.row_changes (origin, database_role, table_name, entity_id, row_key, operation)
+        `INSERT INTO audit_row_changes (origin, database_role, table_name, entity_id, row_key, operation)
          VALUES ('forjada', 'virtex_app', 'customers', $1, '{}', 'UPDATE')`,
         [probe.id],
       )

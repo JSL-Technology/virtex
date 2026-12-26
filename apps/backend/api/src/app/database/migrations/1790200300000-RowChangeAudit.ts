@@ -15,13 +15,14 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * ## What changes
  *
- *   - Schema `audit`, outside `public` and its default privileges, with one table:
- *     `audit.row_changes`. One row per row changed: when, the transaction, the company, the person,
+ *   - One table, `public.audit_row_changes`. One row per row changed: when, the transaction, the company, the person,
  *     who impersonated them, the origin (`request POST /invoices/:id/issue`, `job`, or
  *     `sql:<role>@<application>` when no unit of work stamped one), the role the session acted as
  *     and the role that logged in, the table, the record's key, the operation, and the values: the
  *     whole row for INSERT and DELETE, the changed columns only (before and after) for UPDATE. A
  *     TRUNCATE is one row with key `*`.
+ *   - Schema `audit`, with the capture's code and nothing else: nobody but its owner creates or
+ *     replaces anything in it.
  *   - `audit.capture_row_change()`: AFTER INSERT/UPDATE/DELETE FOR EACH ROW and AFTER TRUNCATE on
  *     each table whose entity is `@Audited()`, in the same statement as the change. If the row
  *     cannot be written, the change fails with it: a change without its trail is not committed.
@@ -36,14 +37,26 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * ## Who can do what
  *
  *   - The functions are SECURITY DEFINER, owned by `virtex_audit_capture`: a role nobody logs in
- *     as, without BYPASSRLS, that can insert into `audit.row_changes` (it has a policy for exactly
+ *     as, without BYPASSRLS, that can insert into `audit_row_changes` (it has a policy for exactly
  *     that), read back the erasures recorded there, and read the ids of `organizations`. Nothing
  *     else.
- *   - `virtex_app` has USAGE on the schema and SELECT on the table, under a policy: the rows of the
- *     current company. No INSERT, UPDATE, DELETE or TRUNCATE, and no EXECUTE on the functions. It
- *     cannot drop or disable a trigger (it owns no table), replace a function (no CREATE on the
- *     schema), or set `session_replication_role` (only a superuser can): it cannot stop the
- *     capture, nor rewrite what was captured.
+ *   - `virtex_app` has SELECT on the table, under a policy: the rows of the current company. No
+ *     INSERT, UPDATE, DELETE or TRUNCATE, no USAGE on the schema `audit` and no EXECUTE on the
+ *     functions. It cannot drop or disable a trigger (it owns no table), replace a function (no
+ *     CREATE on the schema), or set `session_replication_role` (only a superuser can): it cannot
+ *     stop the capture, nor rewrite what was captured.
+ *   - The table's privileges are set here and only here. A table created in `public` receives the
+ *     application role's write privileges by default (`TenantRowLevelSecurity1789002100000`), so the
+ *     migration revokes every privilege anybody was given on it, and grants the two above.
+ *
+ * ## Why in `public`
+ *
+ * The previous version refuses to start in a deployment where a table lives in a schema it does not
+ * declare (its `TenantIsolationCheck`), and it recognises a company's table by its `tenant_isolation`
+ * policy. With the trail in a schema of its own there was no way back: the previous image stopped at
+ * boot with «tabla en un esquema que la aplicación no declara: audit.row_changes». The table lives
+ * where both versions look, and its read policy — the one of any company's table, its rows for its
+ * company — carries the name both know it by. The capture's code stays in `audit`.
  *
  * ## The company of a row
  *
@@ -61,7 +74,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *   - A table without row-level security (the platform's payroll tables): no company.
  *   - What an erasure does to the trail the company already had is the retention decision
  *     `audit_logs` already defers to an operator (`TenantErasureCompleteness1789008100000`):
- *     `DELETE FROM audit.row_changes WHERE organization_id = $1`, as the migration role.
+ *     `DELETE FROM audit_row_changes WHERE organization_id = $1`, as the migration role.
  *
  * ## Coexistence with the subscriber
  *
@@ -80,7 +93,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *     connection without them is recorded with origin `sql:<role>@<application>`.
  *   - `down` drops the triggers, the functions, the table and the schema, and revokes the grants:
  *     everything returns to its previous state, **and the rows captured are lost**. Before reverting
- *     in production, copy them (`COPY audit.row_changes TO …`). The role stays, as
+ *     in production, copy them (`COPY audit_row_changes TO …`). The role stays, as
  *     `virtex_inbound_lookup` does.
  */
 export class RowChangeAudit1790200300000 implements MigrationInterface {
@@ -125,7 +138,7 @@ export class RowChangeAudit1790200300000 implements MigrationInterface {
     await queryRunner.query(`CREATE SCHEMA audit`);
     await queryRunner.query(`REVOKE ALL ON SCHEMA audit FROM PUBLIC`);
     await queryRunner.query(`
-      CREATE TABLE audit.row_changes (
+      CREATE TABLE public.audit_row_changes (
         id bigint GENERATED ALWAYS AS IDENTITY,
         occurred_at timestamptz NOT NULL DEFAULT statement_timestamp(),
         transaction_id xid8 NOT NULL DEFAULT pg_current_xact_id(),
@@ -148,32 +161,56 @@ export class RowChangeAudit1790200300000 implements MigrationInterface {
     // A record's history, and a company's changes by date.
     await queryRunner.query(`
       CREATE INDEX "IDX_audit_row_changes_record"
-        ON audit.row_changes (organization_id, table_name, entity_id, occurred_at)
+        ON public.audit_row_changes (organization_id, table_name, entity_id, occurred_at)
     `);
-    await queryRunner.query(`CREATE INDEX "IDX_audit_row_changes_occurred_at" ON audit.row_changes USING brin (occurred_at)`);
+    await queryRunner.query(`CREATE INDEX "IDX_audit_row_changes_occurred_at" ON public.audit_row_changes USING brin (occurred_at)`);
     // The erasures of a transaction, which the capture asks about: a handful of rows ever.
     await queryRunner.query(`
-      CREATE INDEX "IDX_audit_row_changes_erasures" ON audit.row_changes (transaction_id)
+      CREATE INDEX "IDX_audit_row_changes_erasures" ON public.audit_row_changes (transaction_id)
         WHERE table_name = 'organizations' AND operation = 'DELETE'
     `);
 
-    await queryRunner.query(`ALTER TABLE audit.row_changes ENABLE ROW LEVEL SECURITY`);
-    await queryRunner.query(`ALTER TABLE audit.row_changes FORCE ROW LEVEL SECURITY`);
+    // Whatever the defaults gave anybody on it (the application role's writes), and then only what
+    // is granted below.
     await queryRunner.query(`
-      CREATE POLICY row_changes_company_reads ON audit.row_changes FOR SELECT
+      DO $$
+      DECLARE
+        grantee text;
+      BEGIN
+        REVOKE ALL ON TABLE public.audit_row_changes FROM PUBLIC;
+        REVOKE ALL ON SEQUENCE public.audit_row_changes_id_seq FROM PUBLIC;
+        FOR grantee IN
+          SELECT DISTINCT a.grantee::regrole::text
+            FROM pg_class c, aclexplode(c.relacl) a
+           WHERE c.oid IN ('public.audit_row_changes'::regclass, 'public.audit_row_changes_id_seq'::regclass)
+             AND a.grantee <> 0 AND a.grantee <> c.relowner
+        LOOP
+          EXECUTE format('REVOKE ALL ON TABLE public.audit_row_changes FROM %s', grantee);
+          EXECUTE format('REVOKE ALL ON SEQUENCE public.audit_row_changes_id_seq FROM %s', grantee);
+        END LOOP;
+      END
+      $$
+    `);
+
+    await queryRunner.query(`ALTER TABLE public.audit_row_changes ENABLE ROW LEVEL SECURITY`);
+    await queryRunner.query(`ALTER TABLE public.audit_row_changes FORCE ROW LEVEL SECURITY`);
+    // The read of any company's table, under the name both versions know a company's table by. FOR
+    // SELECT only: nobody but the capture writes here.
+    await queryRunner.query(`
+      CREATE POLICY tenant_isolation ON public.audit_row_changes FOR SELECT
         USING (organization_id = ${COMPANY})
     `);
     await queryRunner.query(`
-      CREATE POLICY row_changes_capture ON audit.row_changes FOR INSERT TO virtex_audit_capture
+      CREATE POLICY row_changes_capture ON public.audit_row_changes FOR INSERT TO virtex_audit_capture
         WITH CHECK (true)
     `);
     await queryRunner.query(`
-      CREATE POLICY row_changes_capture_reads_erasures ON audit.row_changes FOR SELECT TO virtex_audit_capture
+      CREATE POLICY row_changes_capture_reads_erasures ON public.audit_row_changes FOR SELECT TO virtex_audit_capture
         USING (table_name = 'organizations' AND operation = 'DELETE')
     `);
 
     await queryRunner.query(`GRANT USAGE ON SCHEMA audit TO virtex_audit_capture`);
-    await queryRunner.query(`GRANT INSERT, SELECT ON audit.row_changes TO virtex_audit_capture`);
+    await queryRunner.query(`GRANT INSERT, SELECT ON public.audit_row_changes TO virtex_audit_capture`);
     await queryRunner.query(`GRANT USAGE ON SCHEMA public TO virtex_audit_capture`);
     await queryRunner.query(`GRANT SELECT (id) ON public.organizations TO virtex_audit_capture`);
 
@@ -244,7 +281,7 @@ export class RowChangeAudit1790200300000 implements MigrationInterface {
       BEGIN
         IF TG_OP = 'TRUNCATE' THEN
           -- It empties the table for every company: a platform event, recorded without one.
-          INSERT INTO audit.row_changes
+          INSERT INTO public.audit_row_changes
                  (organization_id, actor_user_id, impersonator_user_id, origin, database_role, table_name, entity_id,
                   row_key, operation)
           VALUES (NULL, person, impersonator, origin, acting_role, TG_TABLE_NAME, '*', '{}'::jsonb, 'TRUNCATE');
@@ -264,7 +301,7 @@ export class RowChangeAudit1790200300000 implements MigrationInterface {
         ELSIF company_source = 'context' THEN
           -- A company was erased in this transaction: its cascades went past row-level security,
           -- so the connection's company says nothing about the rows they took.
-          IF EXISTS (SELECT 1 FROM audit.row_changes r
+          IF EXISTS (SELECT 1 FROM public.audit_row_changes r
                       WHERE r.table_name = 'organizations' AND r.operation = 'DELETE'
                         AND r.transaction_id = pg_current_xact_id()) THEN
             RETURN NULL;
@@ -300,7 +337,7 @@ export class RowChangeAudit1790200300000 implements MigrationInterface {
 
         SELECT jsonb_object_agg(k, the_row -> k) INTO key FROM unnest(key_columns) AS k;
 
-        INSERT INTO audit.row_changes
+        INSERT INTO public.audit_row_changes
                (organization_id, actor_user_id, impersonator_user_id, origin, database_role, table_name, entity_id,
                 row_key, operation, old_values, new_values)
         VALUES (company, person, impersonator, origin, acting_role, TG_TABLE_NAME,
@@ -320,7 +357,7 @@ export class RowChangeAudit1790200300000 implements MigrationInterface {
         SET search_path = pg_catalog, pg_temp
       AS $$
       BEGIN
-        INSERT INTO audit.row_changes
+        INSERT INTO public.audit_row_changes
                (organization_id, actor_user_id, impersonator_user_id, origin, database_role, table_name, entity_id,
                 row_key, operation)
         VALUES (NULL, audit.claimed_uuid('app.current_user_id'), audit.claimed_uuid('app.current_impersonator_id'),
@@ -345,8 +382,7 @@ export class RowChangeAudit1790200300000 implements MigrationInterface {
       DO $$
       BEGIN
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'virtex_app') THEN
-          GRANT USAGE ON SCHEMA audit TO virtex_app;
-          GRANT SELECT ON audit.row_changes TO virtex_app;
+          GRANT SELECT ON public.audit_row_changes TO virtex_app;
         END IF;
       END
       $$
@@ -410,7 +446,7 @@ export class RowChangeAudit1790200300000 implements MigrationInterface {
     await queryRunner.query(`DROP FUNCTION IF EXISTS audit.change_origin()`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS audit.acting_role()`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS audit.is_secret_column(text)`);
-    await queryRunner.query(`DROP TABLE IF EXISTS audit.row_changes`);
+    await queryRunner.query(`DROP TABLE IF EXISTS public.audit_row_changes`);
     await queryRunner.query(`DROP SCHEMA IF EXISTS audit`);
     await queryRunner.query(`
       DO $$

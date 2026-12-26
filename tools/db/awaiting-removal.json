@@ -39,6 +39,11 @@
       "what": "the view analytical_report_data over analytical_ledger_facts (security_invoker)",
       "leftUnusedBy": "1790140800000-AnalyticalLedgerFacts",
       "why": "The previous version's analytical reports query it by name, its dimensions as columns."
+    },
+    {
+      "what": "the table audit_row_changes in public, with its read policy named tenant_isolation",
+      "leftUnusedBy": "1790200300000-RowChangeAudit",
+      "why": "Not unused: kept where the previous version looks. Its TenantIsolationCheck refuses to start with a table in a schema it does not declare, and this version declares audit. The next version may move it with ALTER TABLE ... SET SCHEMA audit (metadata only) and rename its policy."
     }
   ]
 }

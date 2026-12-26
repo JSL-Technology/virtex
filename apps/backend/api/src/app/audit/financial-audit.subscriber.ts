@@ -50,7 +50,7 @@ import { appendTrailEvents, companyOf } from './audit.service';
  *
  * Entity events are all it sees. An update or a delete by criteria, the query builder and SQL
  * written by hand changed documents and left no row here. Every `@Audited()` table now also has a
- * trigger that records each row changed, whatever wrote it, in `audit.row_changes`
+ * trigger that records each row changed, whatever wrote it, in `audit_row_changes`
  * (`RowChangeAudit1790200300000`). This subscriber stays until that capture has been compared with
  * it through a CI cycle (`row-change-audit.integration.spec.ts`); then it goes, and the trail the
  * product shows is read from there.

@@ -121,7 +121,7 @@ recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id I
 
 | Cambio | Estado | Evidencia |
 |---|---|---|
-| `audit.row_changes`, en un esquema propio: una fila por fila cambiada, con empresa, persona, suplantador, origen, rol de la sesión y de inicio de sesión, tabla, clave, operación y valores (la fila entera en INSERT y DELETE; solo lo cambiado en UPDATE). | I · PG | `row-change-audit.integration.spec.ts` (13 de 13) |
+| `public.audit_row_changes` (el código de la captura en el esquema `audit`): una fila por fila cambiada, con empresa, persona, suplantador, origen, rol de la sesión y de inicio de sesión, tabla, clave, operación y valores (la fila entera en INSERT y DELETE; solo lo cambiado en UPDATE). | I · PG | `row-change-audit.integration.spec.ts` (13 de 13) |
 | Triggers `audit_row_change` y `audit_row_truncate` en las 70 tablas de las entidades `@Audited()`, en la misma sentencia que el cambio. | I · PG | «captures every table whose entity is @Audited(), and no other» |
 | Criterio de aceptación: un UPDATE con SQL directo sobre `invoices` deja una fila con autor. | PG | «records who changed an invoice with SQL written by hand»; `verify:rls-runtime` «un UPDATE con SQL a mano deja su fila…» |
 | Actualizaciones y borrados por criterio, que el subscriber no veía, dejan una fila por registro. | PG | «records each row of an update by criteria…», «records a delete by criteria…» |
@@ -130,10 +130,11 @@ recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id I
 | `virtex_app` solo lee las filas de su empresa. No escribe, no reescribe, no vacía, no desactiva triggers, no fija `session_replication_role` ni ejecuta las funciones. | PG | «gives the application no way to write, rewrite or stop the capture»; «shows each company its own changes…»; `verify:rls-runtime` |
 | Los secretos se registran como cambiados, sin copiarse. | PG | «records that a secret changed without copying it» |
 | El borrado de una empresa queda como un evento y no copia sus filas a nadie. | PG | «records an erasure once, and copies none of the erased company's rows» |
-| `audit.row_changes` en `SCOPED_TABLES` y el esquema `audit` en `APPLICATION_SCHEMAS`. | I · PG | `verify:rls`: «4 con políticas propias» |
+| `audit_row_changes` en `SCOPED_TABLES`, con sus tres políticas y ninguna más, y el esquema `audit` en `APPLICATION_SCHEMAS`. | I · PG | `verify:rls`: «toda tabla con políticas propias tiene instaladas las suyas y ninguna más» |
+| La tabla vive en `public`, no en `audit`. Con ella en `audit`, la versión anterior no arrancaba en producción: su `TenantIsolationCheck` aborta ante una tabla en un esquema que no declara. Su política de lectura se llama `tenant_isolation` (solo `FOR SELECT`), que es como la versión anterior reconoce una tabla de empresa. La migración revoca los privilegios que `public` da por defecto y concede solo SELECT a la aplicación. | I · PG | La regla de arranque de la versión anterior (de0f62de), con `NODE_ENV=production`: antes `undeclaredSchemas: ["audit.row_changes"]`, ahora sin huecos. ACL: `{virtex_audit_capture=ar, virtex_app=r}` |
 | Recuperación: `down` probado. Quita triggers, funciones, tabla y esquema; `up` se vuelve a aplicar limpio. | PG | `migration:revert` y `migration:run` |
-| Retirar el subscriber y pasar el lector del rastro a `audit.row_changes`. | Pendiente | Tras un ciclo de CI con la comparación en verde (plan de la auditoría). |
-| Particionado por mes y política de retención de `audit.row_changes`. | Inf | Sin purga automática por ahora. |
+| Retirar el subscriber y pasar el lector del rastro a `audit_row_changes`. | Pendiente | Tras un ciclo de CI con la comparación en verde (plan de la auditoría). |
+| Particionado por mes y política de retención de `audit_row_changes`. | Inf | Sin purga automática por ahora. |
 | Alerta cuando un superusuario desactive un trigger `audit_*`. | Inf | El rol de la aplicación no puede; un superusuario sí. |
 
 ### Defectos encontrados al probarlo en PostgreSQL
@@ -150,8 +151,8 @@ recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id I
   empresa en cada tabla y el valor de cada secuencia antes y después. La previsualización ejecuta la
   emisión real en una transacción que siempre se deshace, así que los triggers escriben sus filas y
   esas filas se deshacen con ella. Lo que no se deshace es el valor que tomó la identidad de
-  `audit.row_changes`: PostgreSQL nunca devuelve un valor a una secuencia. La comprobación ahora:
-  - compara también las filas de la empresa en `audit.row_changes`, que antes no miraba;
+  `audit_row_changes`: PostgreSQL nunca devuelve un valor a una secuencia. La comprobación ahora:
+  - compara también las filas de la empresa en `audit_row_changes`, que antes no miraba;
   - deja fuera solo la secuencia de esa clave sustituta, que nadie lee.
 - `row-change-audit.integration.spec.ts` nombra la tabla de clientes por su nombre (`'customers'`) y
   no importa su entidad: lo que prueba es la captura de una tabla, no el módulo de clientes, y así
@@ -165,9 +166,9 @@ recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id I
 - **Escritura:** desde que se aplica, cada escritura a una tabla auditada escribe además su fila. Es
   un INSERT más por fila cambiada, en la misma sentencia.
 - **Recuperación:** `down` borra las filas capturadas. Antes de revertir en producción hay que
-  copiarlas: `COPY audit.row_changes TO …`.
+  copiarlas: `COPY audit_row_changes TO …`.
 - **Borrado de una empresa:** su rastro anterior se queda. Si se decide eliminarlo, como rol de
-  migraciones: `DELETE FROM audit.row_changes WHERE organization_id = $1`.
+  migraciones: `DELETE FROM audit_row_changes WHERE organization_id = $1`.
 
 ## 5d-1 · Los avisos (`notification`)
 

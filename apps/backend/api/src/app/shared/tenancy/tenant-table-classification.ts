@@ -257,7 +257,27 @@ export interface ScopedTable {
   readonly scope: string;
   /** The migration that installs the policies. */
   readonly migration: string;
+  /**
+   * The policies kept for the previous version until the next one drops them, by name, with whom
+   * they admit (docs/operacion/releases-y-reversion.md). Only these, `policies` and the schema
+   * owner's may exist on the table: any other permissive policy would open by OR what these bound.
+   */
+  readonly previousVersion?: { readonly policies: readonly string[]; readonly admits: string };
+  /**
+   * The table's company read is installed under the name `tenant_isolation`, for SELECT only.
+   * That name is how a version recognises a company's table at boot, and the previous one stops a
+   * deployment over a table it does not recognise. On a table with policies of its own the name is
+   * otherwise refused: there it would be the generic FOR ALL policy, and open by OR to the company
+   * every write the table's own policies bound. `verify:rls` checks it reads and nothing else.
+   */
+  readonly companyReadNamedTenantIsolation?: true;
 }
+
+/** The generic policy of a company's table: its rows, for its company (TenantRowLevelSecurity1789002100000). */
+export const TENANT_ISOLATION_POLICY = 'tenant_isolation';
+
+/** The policy every table under row-level security carries for the schema's owner (R-14). */
+export const SCHEMA_OWNER_POLICY = 'schema_owner';
 
 /** Tables with policies of their own, one migration each (AUDIT-008). */
 export const SCOPED_TABLES: readonly ScopedTable[] = [
@@ -286,10 +306,11 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     migration: '1790200200000-AuditLogsRowSecurity',
   },
   {
-    table: 'audit.row_changes',
-    policies: ['row_changes_company_reads', 'row_changes_capture', 'row_changes_capture_reads_erasures'],
+    table: 'audit_row_changes',
+    policies: ['row_changes_capture', 'row_changes_capture_reads_erasures'],
+    companyReadNamedTenantIsolation: true,
     scope:
-      'Cada empresa lee los cambios de sus propias filas. Solo la captura de los triggers (`virtex_audit_capture`) anexa, y solo lee de vuelta los borrados de empresa. Nadie lo modifica ni lo borra.',
+      'Cada empresa lee los cambios de sus propias filas (`tenant_isolation`, solo SELECT). Solo la captura de los triggers (`virtex_audit_capture`) anexa, y solo lee de vuelta los borrados de empresa. Nadie lo modifica ni lo borra.',
     migration: '1790200300000-RowChangeAudit',
   },
   {
@@ -374,6 +395,12 @@ export const CLASSIFIED_TABLE_NAMES: ReadonlySet<string> = new Set([
  * Los esquemas de la aplicación. Toda tabla de cada uno se clasifica, y una tabla en un esquema que
  * no esté aquí —ni sea de PostgreSQL— falla igual que una sin clasificar: un esquema nuevo
  * (`finance` cuando un dominio se separe, 02 §9) no puede nacer fuera de la clasificación.
+ *
+ * Un esquema se declara una versión ANTES de que una tabla viva en él. La versión anterior también
+ * se niega a arrancar ante una tabla en un esquema que no declara, y es la que vuelve a correr si
+ * este despliegue se revierte (docs/operacion/releases-y-reversion.md): `audit` se declara aquí,
+ * con solo el código de la captura dentro, para que la tabla del rastro pueda mudarse a él en la
+ * versión siguiente.
  */
 export const APPLICATION_SCHEMAS: readonly string[] = ['public', 'control_plane', 'audit'];
 
@@ -431,8 +458,9 @@ export interface CoverageGaps {
   /** Tablas en un esquema que la aplicación no declara (`APPLICATION_SCHEMAS`). */
   readonly undeclaredSchemas: string[];
   /**
-   * Tablas de `SCOPED_TABLES` cuyo aislamiento no rige: RLS sin activar o sin forzar, o una de sus
-   * políticas ausente. Cada una con el motivo, que es lo que alguien tendrá que arreglar.
+   * Tablas de `SCOPED_TABLES` cuyo aislamiento no rige: RLS sin activar o sin forzar, una de sus
+   * políticas ausente, o una política que nadie declaró (permisiva, abriría por OR lo que las suyas
+   * acotan). Cada una con el motivo, que es lo que alguien tendrá que arreglar.
    */
   readonly scopedUnenforced: string[];
 }
@@ -450,11 +478,15 @@ export function coverageGaps(rows: readonly BaseTableRow[], scoped: readonly Sco
 
     const entry = declaredScoped.get(name);
     if (!entry) continue;
-    const missing = entry.policies.filter((policy) => !(row.policies ?? []).includes(policy));
+    const required = [...entry.policies, ...(entry.companyReadNamedTenantIsolation ? [TENANT_ISOLATION_POLICY] : [])];
+    const missing = required.filter((policy) => !(row.policies ?? []).includes(policy));
+    const declared = new Set([...required, ...(entry.previousVersion?.policies ?? []), SCHEMA_OWNER_POLICY]);
+    const undeclared = (row.policies ?? []).filter((policy) => !declared.has(policy));
     const problems = [
       row.rls ? '' : 'RLS desactivado',
       row.forced ? '' : 'RLS sin FORCE',
       missing.length ? `sin ${missing.join(', ')}` : '',
+      undeclared.length ? `con ${undeclared.join(', ')}, que no declara` : '',
     ].filter(Boolean);
     if (problems.length) scopedUnenforced.push(`${name} (${problems.join('; ')})`);
   }

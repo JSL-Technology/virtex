@@ -102,6 +102,29 @@ describe('la clasificación de tablas por inquilino', () => {
     it('sin declarar, una tabla sin tenant_isolation sigue sin clasificar aunque tenga políticas', () => {
       expect(coverageGaps([row({})], []).unclassified).toEqual(['two_party']);
     });
+
+    it('la denuncia con una política que no declara, tenant_isolation incluida: abriría por OR lo que las suyas acotan', () => {
+      expect(coverageGaps([row({ policies: ['party_read', 'party_write', 'tenant_isolation', 'opens_all'] })], scoped).scopedUnenforced).toEqual([
+        'two_party (con tenant_isolation, opens_all, que no declara)',
+      ]);
+    });
+
+    it('admite la política del dueño del esquema y las que declara para la versión anterior', () => {
+      const keptForRollback = [{ ...scoped[0], previousVersion: { policies: ['previous_sessions'], admits: 'La versión anterior.' } }];
+      const policies = ['party_read', 'party_write', 'schema_owner', 'previous_sessions'];
+      expect(coverageGaps([row({ policies })], keptForRollback).scopedUnenforced).toEqual([]);
+      expect(coverageGaps([row({ policies })], scoped).scopedUnenforced).toEqual(['two_party (con previous_sessions, que no declara)']);
+    });
+
+    it('exige tenant_isolation a la que declara su lectura de empresa con ese nombre', () => {
+      const readsAsCompany = [{ ...scoped[0], companyReadNamedTenantIsolation: true as const }];
+      expect(coverageGaps([row({})], readsAsCompany).scopedUnenforced).toEqual(['two_party (sin tenant_isolation)']);
+      expect(coverageGaps([row({ protected: true, policies: ['party_read', 'party_write', 'tenant_isolation'] })], readsAsCompany)).toEqual({
+        unclassified: [],
+        undeclaredSchemas: [],
+        scopedUnenforced: [],
+      });
+    });
   });
 
   it('cada hija nombra su padre y la columna que los une', () => {

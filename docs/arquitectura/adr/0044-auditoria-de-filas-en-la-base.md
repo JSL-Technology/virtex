@@ -25,8 +25,8 @@ conexión lleva junto a la empresa.
 
 ## Decisión
 
-1. **Un esquema propio, `audit`, con una tabla: `audit.row_changes`.** Una fila por cada fila
-   cambiada, con:
+1. **Una tabla, `public.audit_row_changes`, y un esquema `audit` con el código de la captura.**
+   Una fila por cada fila cambiada, con:
    - cuándo (`statement_timestamp()`) y en qué transacción (`pg_current_xact_id()`);
    - la empresa, la persona, quien la suplanta y el origen (`request POST /invoices/:id/issue`,
      `job`, o `sql:<rol>@<programa>` cuando ninguna unidad de trabajo estampó uno);
@@ -35,7 +35,19 @@ conexión lleva junto a la empresa.
    - los valores: la fila entera en INSERT y DELETE; solo las columnas que cambiaron, antes y
      después, en UPDATE. Un TRUNCATE es una fila con clave `*`.
 
-   Fuera de `public`, el esquema no hereda sus privilegios por defecto.
+   La tabla vive en `public` porque la versión anterior no arranca en producción con una tabla en
+   un esquema que no declara (su `TenantIsolationCheck`). Con la tabla en `audit` no había vuelta
+   atrás: la imagen anterior se detenía al arrancar con «tabla en un esquema que la aplicación no
+   declara: audit.row_changes». La versión anterior reconoce una tabla de empresa por su política
+   `tenant_isolation`. La lectura del rastro es la de una tabla de empresa (sus filas, para su
+   empresa), así que su política lleva ese nombre, y es solo `FOR SELECT`.
+
+   En `public`, una tabla nueva recibe por defecto los privilegios de escritura de la aplicación
+   (`TenantRowLevelSecurity1789002100000`). La migración revoca todo lo que alguien recibió sobre
+   la tabla y su secuencia, y concede solo lo del punto 6. El esquema `audit` guarda las funciones,
+   donde nadie salvo su dueño crea ni reemplaza nada. Ya está declarado en `APPLICATION_SCHEMAS`,
+   para que una versión posterior pueda mudar la tabla a él: un esquema se declara una versión
+   antes de que una tabla viva en él.
 2. **Un trigger por tabla auditada, en la misma sentencia que el cambio.** `audit_row_change`
    (AFTER INSERT, UPDATE o DELETE, por fila) y `audit_row_truncate` (AFTER TRUNCATE, por
    sentencia) llaman a `audit.capture_row_change()`. Si la fila del rastro no se puede escribir, el
@@ -66,10 +78,11 @@ conexión lleva junto a la empresa.
    `certificate`, `cvv`, un `pin`) se guardan como `"[redactado]"`.
 6. **Nadie de la aplicación puede escribir, reescribir ni detener la captura.**
    - Las funciones son `SECURITY DEFINER` y pertenecen a `virtex_audit_capture`: un rol sin
-     inicio de sesión y sin BYPASSRLS. Puede anexar a `audit.row_changes`, leer los borrados de
+     inicio de sesión y sin BYPASSRLS. Puede anexar a `audit_row_changes`, leer los borrados de
      empresa registrados ahí y leer los ids de `organizations`. Nada más.
-   - `virtex_app` tiene USAGE en el esquema y SELECT en la tabla, bajo una política: las filas de
-     la empresa actual. No tiene INSERT, UPDATE, DELETE, TRUNCATE ni EXECUTE sobre las funciones.
+   - `virtex_app` tiene SELECT en la tabla, bajo una política: las filas de la empresa actual. No
+     tiene INSERT, UPDATE, DELETE, TRUNCATE, USAGE en el esquema `audit` ni EXECUTE sobre las
+     funciones.
    - No puede desactivar ni borrar un trigger (no es dueño de ninguna tabla), reemplazar una
      función (no tiene CREATE en el esquema) ni fijar `session_replication_role` (solo un
      superusuario puede).
@@ -80,9 +93,9 @@ conexión lleva junto a la empresa.
 8. **El subscriber convive con los triggers hasta un ciclo de CI.** Es el plan de la auditoría.
    El subscriber sigue escribiendo `audit_logs`, que es lo que muestra el producto. La prueba de
    integración compara ambos: cada fila que escribe el subscriber tiene la suya en
-   `audit.row_changes`, y lo que el subscriber no ve (actualizaciones y borrados por criterio, SQL
+   `audit_row_changes`, y lo que el subscriber no ve (actualizaciones y borrados por criterio, SQL
    a mano) tiene sus filas. Cuando esa comparación haya pasado un ciclo de CI, se elimina el
-   subscriber y el lector del rastro pasa a `audit.row_changes`.
+   subscriber y el lector del rastro pasa a `audit_row_changes`.
 
 ## Alternativas descartadas
 
@@ -119,7 +132,7 @@ conexión lleva junto a la empresa.
   retención están pendientes; no hay purga automática.
 - **El borrado de una empresa** deja un evento sin empresa y no copia las filas de la empresa. Su
   rastro anterior se queda hasta que un operador decida. Es la misma decisión que ya tenía
-  `audit_logs` (`TenantErasureCompleteness1789008100000`): `DELETE FROM audit.row_changes WHERE
+  `audit_logs` (`TenantErasureCompleteness1789008100000`): `DELETE FROM audit_row_changes WHERE
   organization_id = $1`, como rol de migraciones.
 - **En una transacción que borró una empresa** no se registran los cambios de tablas sin
   `organization_id`, aunque sean de otra empresa (por ejemplo, el enlace de subsidiaria de la
@@ -138,8 +151,8 @@ conexión lleva junto a la empresa.
 ## Estado en el código
 
 - Migración: `database/migrations/1790200300000-RowChangeAudit.ts`.
-- Clasificación: `audit.row_changes` en `SCOPED_TABLES`, y el esquema `audit` en
-  `APPLICATION_SCHEMAS` (`shared/tenancy/tenant-table-classification.ts`).
+- Clasificación: `audit_row_changes` en `SCOPED_TABLES` con sus tres políticas (ninguna otra), y el
+  esquema `audit` en `APPLICATION_SCHEMAS` (`shared/tenancy/tenant-table-classification.ts`).
 - Subscriber, que convive hasta su retirada: `audit/financial-audit.subscriber.ts`.
 
 ## Cómo se verifica
@@ -162,6 +175,9 @@ Todas las pruebas corren en PostgreSQL 16.
   - un TRUNCATE es una fila sin empresa;
   - el borrado de una empresa deja un evento y no copia sus filas a nadie, aunque la conexión
     actuara con otra empresa.
-- `verify:rls`: `audit.row_changes` tiene RLS forzado y sus tres políticas.
+- `verify:rls`: `audit_row_changes` tiene RLS forzado, sus tres políticas y ninguna más, y su
+  `tenant_isolation` es solo `FOR SELECT`.
+- `verify:previous-version`: la comprobación de arranque de la versión anterior, en modo producción
+  y como `virtex_app`, no encuentra tablas sin clasificar ni esquemas sin declarar.
 - `verify:rls-runtime`: un UPDATE con SQL a mano deja su fila en el rastro de la empresa, otra
   empresa no la ve y la aplicación no escribe en el rastro.
