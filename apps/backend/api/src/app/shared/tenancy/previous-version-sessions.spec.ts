@@ -33,7 +33,9 @@ import { SCOPED_TABLES } from './tenant-table-classification';
  *   - auth/services/webauthn.service.ts:177 and :234 — the passkey sign-in, with nobody signed in,
  *     and the sign-in it records; :247, :263 and :273 — listing, renaming and revoking them;
  *   - auth/services/mfa-orchestrator.service.ts:240-255 and :322-349 — the sign-up's code: issuing it
- *     and checking it, with nobody signed in.
+ *     and checking it, with nobody signed in;
+ *   - legal/legal.service.ts:59-72 — joining the waitlist of a market not served yet, with nobody
+ *     signed in.
  * It stamps only `app.current_organization`, at session level, on the connection a request pins
  * (tenant-connection.interceptor.ts:164).
  */
@@ -530,6 +532,33 @@ describeWithDb('the previous version over the person tables', () => {
     }
   });
 
+  it("joins the previous version's visitors to the waitlist, and this version's only through its function", async () => {
+    const email = `previous-waitlist-${randomUUID()}@example.test`;
+    // Its upsert, as its query builder sends it, with nobody signed in. The entity is named, not
+    // imported: the connection's metadata resolves it, `RETURNING` of its generated columns included.
+    const join = (language: string) =>
+      asPreviousVersion(null, (runner) =>
+        runner.manager
+          .createQueryBuilder()
+          .insert()
+          .into('MarketWaitlistEntry')
+          .values({ email, countryCode: 'PT', language, ipAddress: '203.0.113.9' })
+          .orUpdate(['language', 'ip_address', 'updated_at'], ['email', 'country_code'])
+          .execute(),
+      );
+    try {
+      await join('pt');
+      await join('es');
+      expect(await db.admin.query(`SELECT country_code, language FROM market_waitlist WHERE email = $1`, [email])).toEqual([
+        { country_code: 'PT', language: 'es' },
+      ]);
+      // This version's connections do not reach the table at all.
+      expect(await db.app.query(`SELECT count(*)::int AS n FROM market_waitlist WHERE email = $1`, [email])).toEqual([{ n: 0 }]);
+    } finally {
+      await db.admin.query(`DELETE FROM market_waitlist WHERE email = $1`, [email]);
+    }
+  });
+
   it('holds the previous version to company isolation everywhere else', async () => {
     const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
       `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
@@ -557,6 +586,7 @@ describeWithDb('the previous version over the person tables', () => {
     expect(admitting.map((row) => row.name)).toEqual(declared);
     expect(declared).toEqual([
       'audit_logs',
+      'market_waitlist',
       'mcp_oauth_codes',
       'mcp_oauth_tokens',
       'notification',

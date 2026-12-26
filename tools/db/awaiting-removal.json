@@ -104,6 +104,16 @@
       "what": "DELETE on users granted to virtex_app",
       "leftUnusedBy": "1790201900000-UserRowSecurity",
       "why": "The previous version deletes a person who leaves their last company with the plain repository (users.service.ts:467 of de0f62de); this one leaves that to membership_leave, which deletes as virtex_memberships, and no policy of users lets this version's sessions delete. Revoked with the previous_version_sessions policy on users."
+    },
+    {
+      "what": "the policy previous_version_sessions on market_waitlist",
+      "leftUnusedBy": "1790202000000-MarketWaitlistRowSecurity",
+      "why": "The previous version joins a visitor to the waitlist with its own upsert, as virtex_app and with nobody stamped (legal.service.ts:59-72 of de0f62de); this one does it through market_waitlist_join. Without the policy the public form of a market not served yet would fail. Dropped with the other person tables' policies, before virtex_session_declares_person()."
+    },
+    {
+      "what": "SELECT, INSERT and UPDATE on market_waitlist granted to virtex_app",
+      "leftUnusedBy": "1790202000000-MarketWaitlistRowSecurity",
+      "why": "What the previous version's upsert needs: INSERT, UPDATE for ON CONFLICT DO UPDATE, and SELECT for its RETURNING (legal.service.ts:59-72 of de0f62de). This version reaches the table only through market_waitlist_join, whose owner writes it. Revoked with the previous_version_sessions policy on market_waitlist."
     }
   ]
 }

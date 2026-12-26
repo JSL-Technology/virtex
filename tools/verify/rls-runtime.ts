@@ -30,6 +30,7 @@ import { SessionRevocationService } from '../../apps/backend/api/src/app/auth/se
 import { McpOAuthService } from '../../apps/backend/api/src/app/ai/mcp/mcp-oauth.service';
 import { CredentialStore } from '../../apps/backend/api/src/app/users/persistence/credential-store';
 import { SecurityAnalysisService } from '../../apps/backend/api/src/app/auth/services/security-analysis.service';
+import { LegalService } from '../../apps/backend/api/src/app/legal/legal.service';
 import { createHash } from 'node:crypto';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
@@ -829,6 +830,31 @@ async function main() {
       () => 'nombrados',
       (error: Error & { code?: string }) => (error.code === '42501' && /none is claimed/.test(error.message) ? 'rechazado' : error.message),
     ),
+    'rechazado',
+  );
+
+  // 27. La lista de espera de los mercados sin producto (AUDIT-008,
+  // `MarketWaitlistRowSecurity1790202000000`). El servicio real apunta al visitante sin nadie
+  // autenticado, por su función; nadie de dentro la lee, la escribe ni la borra directamente. Un
+  // visitante fijo en un país que no existe: volver a apuntarlo renueva su fila, no añade otra.
+  const legal = app.get(LegalService);
+  const waitlistRefusal = (error: Error & { code?: string }) => (error.code === '42501' ? 'rechazado' : error.message);
+  check(
+    'lista de espera: el servicio real apunta a un visitante sin nadie autenticado',
+    await legal.joinWaitlist({ email: 'rls-runtime-waitlist@example.test', countryCode: 'zz', language: 'es' }, '192.0.2.1').then(() => 'apuntado', waitlistRefusal),
+    'apuntado',
+  );
+  const waitlistRows = () => uow.query(`SELECT count(*)::int AS n FROM market_waitlist`).then((r: Array<{ n: number }>) => r[0].n);
+  check('lista de espera: sin nadie autenticado no se lee', await waitlistRows(), 0);
+  check('lista de espera: una empresa no la lee', await asTenant(ORG_A, waitlistRows), 0);
+  check(
+    'lista de espera: nadie la escribe directamente',
+    await uow.query(`INSERT INTO market_waitlist (email, country_code) VALUES ('rls-runtime-intruso@example.test', 'ZZ')`).then(() => 'escrita', waitlistRefusal),
+    'rechazado',
+  );
+  check(
+    'lista de espera: nadie la borra',
+    await uow.query(`DELETE FROM market_waitlist`).then(() => 'borrada', waitlistRefusal),
     'rechazado',
   );
 

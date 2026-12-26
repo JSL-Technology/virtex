@@ -1,10 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Repository } from 'typeorm';
 import { LEGAL_DOCUMENTS, LegalDocumentEdition, LegalDocumentId, matchLanguage } from '@virtex/shared/types';
-import { MarketWaitlistEntry } from './market-waitlist.entity';
 import { MarketWaitlistDto } from './dto/market-waitlist.dto';
-import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** What the public legal pages need from the server. */
 export interface LegalInfo {
@@ -26,7 +24,7 @@ export class LegalService {
 
   constructor(
     private readonly config: ConfigService,
-    @InjectTenantRepository(MarketWaitlistEntry) private readonly waitlist: Repository<MarketWaitlistEntry>,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -52,24 +50,19 @@ export class LegalService {
    * Idempotent per address and country: asking again refreshes the row instead of adding one, so
    * the list counts people rather than clicks. The answer is the same whether the row was new or
    * not — it says nothing about who else asked.
+   *
+   * Through its function (`market_waitlist_join`, `MarketWaitlistRowSecurity1790202000000`): the
+   * application writes the list and never reads it, and this version's connections reach the table
+   * no other way. Whoever contacts the visitors reads the list as the operator, outside the product.
    */
   async joinWaitlist(dto: MarketWaitlistDto, ipAddress: string | null): Promise<void> {
     const countryCode = dto.countryCode.toUpperCase();
-    // tenant-scope-guard-allow: market_waitlist is platform data (visitors with no tenant yet), and this is an upsert, not a read.
-    await this.waitlist
-      // tenant-scope-guard-allow: the waitlist is global — a visitor asking for a country we do not
-      // serve yet belongs to no company, and the write happens before any tenant exists.
-      .createQueryBuilder()
-      .insert()
-      .into(MarketWaitlistEntry)
-      .values({
-        email: dto.email,
-        countryCode,
-        language: matchLanguage(dto.language) ?? null,
-        ipAddress: ipAddress?.slice(0, 64) ?? null,
-      })
-      .orUpdate(['language', 'ip_address', 'updated_at'], ['email', 'country_code'])
-      .execute();
+    await this.db.query(`SELECT public.market_waitlist_join($1, $2, $3, $4)`, [
+      dto.email,
+      countryCode,
+      matchLanguage(dto.language) ?? null,
+      ipAddress,
+    ]);
     this.logger.log({ event: 'market_waitlist_joined', countryCode }, 'A visitor asked to be told when we open in their country.');
   }
 }

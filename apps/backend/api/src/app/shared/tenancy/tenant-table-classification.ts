@@ -214,7 +214,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'organizations', why: 'El registro de inquilinos. Acotarlo por inquilino es circular.' },
 
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
-  { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
 
   // El plano de control (ADR-0005): POR ENCIMA de las empresas, así que una política por empresa no
   // puede describirlo. `virtex_app` lee clientes y tenants y no los escribe: lo hacen las funciones
@@ -519,6 +518,17 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'La gente que cada empresa ha tenido, pasada y presente: una fila por empresa y persona que fue alguna vez de ella, escrita por la base de datos al crearse la pertenencia y desde los registros de la empresa en su migración, y que solo se va con la persona o con la empresa. Cada empresa lee la suya (`tenant_isolation`, solo SELECT); `organization_people_names` la usa para dar los nombres, y nada más, de quien firmó sus registros.',
     migration: '1790201900000-UserRowSecurity',
+  },
+  {
+    table: 'market_waitlist',
+    policies: ['market_waitlist_join'],
+    scope:
+      'De nadie de dentro: visitantes de países donde aún no hay producto, sin empresa ni persona. La aplicación la escribe y nunca la lee: `market_waitlist_join` apunta al visitante para su país, o renueva su idioma y su dirección si vuelve a pedirlo, y no devuelve nada. Su dueño, `virtex_market_waitlist`, inserta las cuatro columnas que da el visitante, actualiza las tres que renueva, lee solo las dos con las que se decide el conflicto y no borra. Las conexiones de esta versión no alcanzan la tabla; la lee el operador, fuera del producto.',
+    migration: '1790202000000-MarketWaitlistRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
   },
 ];
 

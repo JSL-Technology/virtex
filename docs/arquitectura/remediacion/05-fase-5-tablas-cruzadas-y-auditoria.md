@@ -1397,7 +1397,7 @@ PostgreSQL 16 local, no CI.
   - con el cuerpo anterior de `saveIdentity`, el `save` desde la otra empresa termina sin error y
     el nombre guardado no cambia;
   - con el código de `01b6b1c9`, el principal sale con versión 0 sobre una guardada de 2.
-- `verify:rls-runtime`: 9 comprobaciones nuevas, 102 en total, con los servicios reales.
+- `verify:rls-runtime`: 9 comprobaciones nuevas, 101 en total, con los servicios reales.
   - Sin nadie no se ve a nadie. La persona ve su fila y su empresa la ve; otra empresa ni la ve ni
     la renombra.
   - Nadie cambia la casa escribiendo la fila.
@@ -1432,6 +1432,102 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 
   Las pertenencias de casa que escribió se quedan: cada una es lo que habría escrito el inicio de
   sesión.
+
+## 5e-8 · La lista de espera de los mercados sin producto (`market_waitlist`)
+
+Migración `1790202000000-MarketWaitlistRowSecurity`.
+
+### El problema, con evidencia
+
+Un visitante de un país donde aún no hay producto deja su correo para que se le avise. La fila no
+es de ninguna empresa ni de ninguna persona de dentro, y la tabla estaba en `CROSS_TENANT_TABLES`
+sin RLS. `virtex_app` tenía `SELECT`, `INSERT`, `UPDATE` y `DELETE` sobre ella, así que cualquier
+conexión de la aplicación, de cualquier empresa, podía leer las direcciones de todos los
+visitantes, reescribirlas o borrarlas. La aplicación solo escribe la lista: la escribe
+`LegalService.joinWaitlist` (`legal.service.ts:56-74` en `01b6b1c9`) y no la lee en ningún sitio.
+
+La prueba `market-waitlist-row-security`, contra el esquema anterior a la migración y como
+`virtex_app`:
+
+```
+-   "read": 0,          +   "read": 1,
+-   "removed": "refused", +   "removed": "removed",
+-   "written": "refused", +   "written": "written",
+```
+
+### La solución
+
+La tabla pasa a `SCOPED_TABLES`, con `ENABLE` y `FORCE ROW LEVEL SECURITY`.
+
+- **Una función.** `market_waitlist_join(visitor_address, visitor_country, visitor_language,
+  visitor_ip)` apunta al visitante para su país, o renueva su idioma y su dirección si vuelve a
+  pedirlo. Devuelve `void`, así que no dice si la fila ya existía, ni nada de quién más lo pidió.
+  - Comprueba lo que recibe (error `22023`): una dirección de 3 a 254 caracteres con una `@` que no
+    esté al principio, un país de dos mayúsculas y un idioma de 5 caracteres como mucho.
+  - Guarda solo 64 caracteres de la dirección IP, como hacía el servicio.
+  - Es `SECURITY DEFINER` con `search_path = pg_catalog, pg_temp`. Se le retira a `PUBLIC` y se
+    concede a `virtex_app`.
+- **Su dueño.** `virtex_market_waitlist` es `NOLOGIN` y `NOBYPASSRLS`, y la política
+  `market_waitlist_join` está dirigida a él. Sus permisos son exactos:
+  - `INSERT` de las cuatro columnas que da el visitante;
+  - `UPDATE` de las tres que se renuevan (`language`, `ip_address`, `updated_at`);
+  - `SELECT` solo de las dos con las que se decide el conflicto (`email`, `country_code`);
+  - ni `DELETE` ni `TRUNCATE`.
+
+  La renovación toma los argumentos de la función, no `EXCLUDED`. Leer `EXCLUDED.language`
+  pide `SELECT` sobre esa columna, y se comprobó en PostgreSQL: con `EXCLUDED` y sin ese permiso,
+  el `ON CONFLICT DO UPDATE` falla con `permission denied for table market_waitlist`.
+- **La aplicación.** `LegalService` ya no tiene repositorio: llama a la función por la unidad de
+  trabajo, y `LegalModule` ya no registra la entidad. La entidad se queda para la fuente de datos
+  de las migraciones.
+- **Las conexiones de esta versión** no tienen política: no leen ni cambian ninguna fila, un
+  `INSERT` directo se rechaza y `DELETE` ya no se concede.
+
+### La versión anterior
+
+La versión anterior (`de0f62de`) escribe la lista con su propio upsert, como `virtex_app` y sin
+nadie estampado. `previous_version_sessions` la admite solo a ella, por
+`virtex_session_declares_person()`. Conserva `INSERT`, `UPDATE` y `SELECT`: el upsert de TypeORM
+los necesita, y el `SELECT` es por su `RETURNING`. Se le retira el `DELETE`, que no usa.
+
+La versión siguiente retira la política y esos tres permisos (`tools/db/awaiting-removal.json`).
+
+### Evidencia
+
+- `market-waitlist-row-security`, 5 pruebas en PostgreSQL real como `virtex_app`:
+  - sin camino directo: no lee, no reescribe, no borra, no inserta;
+  - un visitante por país, y al volver se renuevan su idioma y su dirección;
+  - las validaciones y el recorte a 64 caracteres;
+  - el servicio real apunta al visitante por la función;
+  - los permisos exactos del dueño.
+
+  Contra el esquema anterior fallan las 5, cada una por lo que prueba.
+- `previous-version-sessions`: el upsert de la versión anterior, tal como lo envía su query
+  builder, apunta y renueva al visitante sobre este esquema. Las conexiones de esta versión no lo
+  ven. `market_waitlist` entra en la lista de tablas que admiten a la versión anterior.
+- `verify:rls-runtime`: 5 comprobaciones nuevas, 106 en total, con el servicio real.
+  - Apunta a un visitante sin nadie autenticado.
+  - Sin nadie autenticado no se lee, y una empresa tampoco la lee.
+  - Nadie la escribe ni la borra directamente.
+- `verify:rls`: 20 tablas con políticas propias. Quedan 7 de identidad o tenencia.
+- `verify:previous-version` con de0f62de sobre este esquema: los 10 pasos pasan.
+- Ida y vuelta de la migración, sin la clave aleatoria `\restrict` de `pg_dump`:
+  - antes `7ce4d5ead038d2da`, `down` `7ce4d5ead038d2da`;
+  - `up` `0c60b6b3b4c18324`, `up` otra vez `0c60b6b3b4c18324`.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos.** La migración no cambia ni borra ninguna fila.
+- **Versión anterior.** Sigue apuntando visitantes con su upsert; solo pierde un `DELETE` que no
+  usa.
+- **Recuperación.** Se revierte la imagen, no el esquema. El `down`:
+  - quita las tres políticas (la de la versión anterior, la del dueño de la función y la del
+    dueño del esquema) y la función;
+  - desactiva RLS y devuelve el `DELETE` a `virtex_app`;
+  - retira los permisos de `virtex_market_waitlist`. El rol se queda, como los demás roles de
+    función: es de todo el clúster.
 
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
@@ -1599,12 +1695,12 @@ de código de producción. Se corrigieron sin tocar la línea base:
 
 ## Tablas que siguen sin política propia
 
-Las 8 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 7 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
 | D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), ~~`roles`~~, ~~`user_roles`~~ (5d-6) | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
-| E | ~~`users`~~ (5e-7), ~~`user_security`~~ (5e-6), ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), ~~`mcp_oauth_tokens`~~ (5e-5), `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
+| E | ~~`users`~~ (5e-7), ~~`user_security`~~ (5e-6), ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), ~~`mcp_oauth_tokens`~~ (5e-5), `pending_registrations`, ~~`market_waitlist`~~ (5e-8) | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

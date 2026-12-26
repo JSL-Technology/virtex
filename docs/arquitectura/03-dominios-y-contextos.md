@@ -98,21 +98,21 @@ La tabla se genera desde `module-boundaries.baseline.json` y las metas desde
 `--update` la regenera al fijar un avance y `--write-doc` la reescribe sin tocar el baseline.
 
 <!-- verify:boundaries:estado — generado por tools/verify/module-boundaries.mjs --write-doc; no editar a mano -->
-Baseline de `verify:boundaries`: 705 violaciones en total, 445 en código de producción. Metas en `tools/verify/module-boundaries.goals.json`.
+Baseline de `verify:boundaries`: 702 violaciones en total, 442 en código de producción. Metas en `tools/verify/module-boundaries.goals.json`.
 
 | Regla | Hoy (producción) | Fin de fase 1 — Fundación de la plataforma (exigible: sin fecha) | Fin de fase 3 — primer vertical (exigible: sin fecha) |
 |---|---|---|---|
 | `forbidden-dependency` | 79 (+82 en pruebas) | 60 | 0 |
 | `module-cycle` | 0 | 0 | 0 |
-| `private-import` | 268 (+175 en pruebas) | 200 | 0 |
-| `foreign-entity-registration` | 29 | 0 | 0 |
+| `private-import` | 266 (+175 en pruebas) | 200 | 0 |
+| `foreign-entity-registration` | 28 | 0 | 0 |
 | `cross-module-transaction` | 31 | 40 | 0 |
 | `forward-ref` | 5 | 0 | 0 |
 | `foreign-raw-write` | 10 (+3 en pruebas) | 0 | 0 |
 | `foreign-entity-in-controller` | 23 | 0 | 0 |
 | `vendor-sdk-outside-adapter` | 0 | 0 | 0 |
 | `testing-helper-in-production` | 0 | — | — |
-| **Total** | **445** | **400** | **0** |
+| **Total** | **442** | **400** | **0** |
 <!-- /verify:boundaries:estado -->
 
 La puerta tiene tres capas:
