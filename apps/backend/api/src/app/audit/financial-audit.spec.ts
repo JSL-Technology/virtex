@@ -155,6 +155,11 @@ describeWithDb('the financial audit trail', () => {
    * AUDIT-009: ARQ-03 moved the company's configuration into tables of each domain, and none was
    * on the subscriber's list — turning MFA off left no trace. Every domain's settings entity is
    * now audited by construction, under the row's own key (the company), with its author.
+   *
+   * The domains' rows are created by the database, with the general row: the previous version
+   * writes only `organization_settings` (migration 1790140600000). The subscriber sees only what
+   * TypeORM writes, so it records each change and not that creation; the row trail, which a trigger
+   * writes for every row (AUDIT-010), records both.
    */
   it('records who changed the security policy and the default accounts, in the domains\' own tables', () =>
     db.asTenant(organizationId, async () => {
@@ -177,9 +182,22 @@ describeWithDb('the financial audit trail', () => {
       });
 
       const mfa = await rowsFor('security_policies', organizationId);
-      expect(mfa.map((r) => r.actionType)).toEqual([ActionType.CREATE, ActionType.UPDATE]);
-      expect(mfa[1]).toMatchObject({ userId: actor.userId, ipAddress: actor.ipAddress, organizationId });
-      expect(mfa[1].newValue).toMatchObject({ requireMfa: false });
+      expect(mfa.map((r) => r.actionType)).toEqual([ActionType.UPDATE, ActionType.UPDATE]);
+      for (const change of mfa) expect(change).toMatchObject({ userId: actor.userId, ipAddress: actor.ipAddress, organizationId });
+      expect([mfa[0].newValue, mfa[1].newValue]).toMatchObject([{ requireMfa: true }, { requireMfa: false }]);
+      expect(mfa[1].previousValue).toMatchObject({ requireMfa: true });
+      // The row trail's author is the person the connection carries; this suite stamps only the
+      // company (row-change-audit.integration.spec.ts proves the author with one).
+      const rowTrail = await db.admin.query(
+        `SELECT operation, new_values->>'require_mfa' AS "requireMfa"
+           FROM audit_row_changes WHERE table_name = 'security_policies' AND organization_id = $1 ORDER BY id`,
+        [organizationId],
+      );
+      expect(rowTrail).toEqual([
+        { operation: 'INSERT', requireMfa: 'false' },
+        { operation: 'UPDATE', requireMfa: 'true' },
+        { operation: 'UPDATE', requireMfa: 'false' },
+      ]);
 
       // Through the product's own path: the security page's service, whose store wrote with an
       // upsert that the trail could only read as «created».
@@ -192,7 +210,7 @@ describeWithDb('the financial audit trail', () => {
 
       const defaults = await rowsFor('account_defaults', organizationId);
       expect(defaults).toHaveLength(1);
-      expect(defaults[0]).toMatchObject({ userId: actor.userId, actionType: ActionType.CREATE });
+      expect(defaults[0]).toMatchObject({ userId: actor.userId, actionType: ActionType.UPDATE });
       expect(defaults[0].newValue).toMatchObject({ defaultAccountsReceivableId: glAccount.id });
     }));
 
