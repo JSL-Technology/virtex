@@ -34,6 +34,11 @@
       "what": "the trigger tg_roles_store_compact_permissions and virtex_roles_store_compact_permissions(): a role holding all six purchasing permissions stores procurement:manage",
       "leftUnusedBy": "1790140300000-SplitProcurementManage",
       "why": "The previous version checks only procurement:manage. The migration that drops the trigger first rewrites every stored role into the six; readStoredPermissions keeps expanding the word for tokens issued before."
+    },
+    {
+      "what": "the view analytical_report_data over analytical_ledger_facts (security_invoker)",
+      "leftUnusedBy": "1790140800000-AnalyticalLedgerFacts",
+      "why": "The previous version's analytical reports query it by name, its dimensions as columns."
     }
   ]
 }

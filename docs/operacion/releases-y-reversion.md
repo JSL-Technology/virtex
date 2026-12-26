@@ -113,6 +113,7 @@ Todas las migraciones de esta rama admiten la versión anterior encima. Las que 
 | `1790140300000-SplitProcurementManage` | Un rol con los seis permisos de compras guarda `procurement:manage`, la palabra que ella comprueba: el comprador completo sigue pudiendo todo. A un rol con solo algunos de los seis ella no le da nada de compras, porque no los conoce, y su pantalla de roles no deja guardarlo. Falla cerrado: nunca amplía. |
 | `1790140400000-PaymentTerms` | Calcula el vencimiento con los días del cliente, del proveedor y de la empresa, como antes. La base de datos los mantiene iguales a los términos de pago, escriba quien escriba. Una frase que sus días no explican queda en el informe de revisión. Un término en cuotas llega como su última cuota. Una empresa que ella cree recibe los términos estándar. |
 | `1790140600000-DomainOwnedSettings` | Lee y escribe la configuración en `organization_settings`, como antes. La base de datos mantiene cada valor igual al de la tabla de su dominio, escriba quien escriba, con las mismas restricciones. |
+| `1790140800000-AnalyticalLedgerFacts` | Sus informes analíticos consultan `analytical_report_data`, que ahora es una vista sobre los hechos y respeta la seguridad por fila de quien consulta. No puede reconstruirla ni refrescarla. Ya no podía antes («must be owner»): ahora falla con «is not a materialized view». |
 
 ## Pendiente (requiere administración del repositorio)
 
