@@ -142,6 +142,36 @@ describeWithDb('the previous version over the person tables', () => {
     expect(await db.asTenant(companyB, (m) => m.query(`SELECT organization_id AS id FROM user_organizations WHERE user_id = $1`, [person]))).toEqual([{ id: companyB }]);
   });
 
+  it('keeps the identity of someone the previous version removes from one company while they belong to another', async () => {
+    const [{ id: leaving }] = await db.admin.query<{ id: string }[]>(
+      `INSERT INTO users ("firstName", "lastName", email, organization_id) VALUES ('Saliente', 'QA', $1, $2) RETURNING id`,
+      [`previous-sessions-${randomUUID()}@example.test`, companyA],
+    );
+    try {
+      await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($1, $3)`, [leaving, companyA, companyB]);
+      // users.service.ts:454: the membership goes (membership.service.ts:91), then the identity
+      // only if none is left (:464, :467), in one transaction with the removing company stamped.
+      const left = await asPreviousVersion(companyA, async (runner) => {
+        await runner.startTransaction();
+        await runner.query(`DELETE FROM user_organizations WHERE user_id = $1 AND organization_id = $2`, [leaving, companyA]);
+        const [{ count }] = await runner.query(`SELECT count(*)::int AS count FROM user_organizations WHERE user_id = $1`, [leaving]);
+        if (count === 0) await runner.query(`DELETE FROM users WHERE id = $1`, [leaving]);
+        await runner.commitTransaction();
+        return count;
+      });
+      expect(left).toBe(1);
+      expect(await db.admin.query(`SELECT count(*)::int AS count FROM users WHERE id = $1`, [leaving])).toEqual([{ count: 1 }]);
+      // The same count from this version's connection of that company sees none: which is why this
+      // version decides through membership_leave, and the previous one can count.
+      expect(
+        await db.asTenant(companyA, (m) => m.query(`SELECT count(*)::int AS count FROM user_organizations WHERE user_id = $1`, [leaving])),
+      ).toEqual([{ count: 0 }]);
+    } finally {
+      await db.admin.query(`DELETE FROM user_organizations WHERE user_id = $1`, [leaving]);
+      await db.admin.query(`DELETE FROM users WHERE id = $1`, [leaving]);
+    }
+  });
+
   it("serves the previous version's inbox, and this version's only to the person", async () => {
     // notifications.service.ts:172: the active company's notices and the person's own.
     const inbox = (runner: QueryRunner | { query: QueryRunner['query'] }) =>

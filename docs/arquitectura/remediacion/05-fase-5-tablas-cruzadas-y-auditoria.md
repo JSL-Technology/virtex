@@ -108,10 +108,11 @@ Decidir qué control terminó corresponde a una persona.
 
 ### Despliegue
 
-La migración no cambia datos. Debe ir **antes o junto con** la versión de la aplicación que
-escribe los eventos sin empresa por la función. Una versión anterior seguiría escribiendo bien
-todo lo de una empresa. Sus eventos sin empresa (inicios de sesión, cambios de plataforma)
-fallarían por la política y quedarían registrados como fallos de auditoría.
+La migración no cambia datos y no depende del orden del despliegue. La versión anterior sobre este
+esquema sigue registrando sus eventos sin empresa (inicios de sesión, cambios de plataforma): sus
+conexiones no declaran a su persona, y `previous_version_sessions` les da lo que les daba su
+propio esquema. Medido: antes de esa política esos eventos fallaban por RLS y quedaban registrados
+como fallos de auditoría. Lo que hace la versión anterior sobre este esquema está en [Reversión](#reversión-la-versión-anterior-sobre-estas-políticas).
 
 Las filas antiguas sin empresa de la fusión y del bloqueo de cuentas se quedan como están. Este
 recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id IS NULL AND entity
@@ -247,11 +248,11 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 ### Despliegue
 
 - **Datos:** la migración no cambia datos.
-- **Orden:** se despliega junto con la versión de la aplicación que inserta sin `RETURNING`. Si
-  queda la versión anterior con este esquema, sus trabajos no pueden enviar avisos y
-  `markReadByLink` solo resuelve los avisos de quien lo llama.
-- **Recuperación:** primero se revierte la aplicación y después la migración. `down` deja la tabla
-  como estaba y no pierde filas. El rol se queda, como los demás dueños de funciones.
+- **Orden:** no depende del orden. La versión anterior sobre este esquema envía sus avisos y sirve
+  su bandeja como antes (`previous_version_sessions`). Lo que hace la versión anterior sobre este esquema está en [Reversión](#reversión-la-versión-anterior-sobre-estas-políticas).
+- **Recuperación:** se revierte la imagen, no el esquema (docs/operacion/releases-y-reversion.md).
+  `down` deja la tabla como estaba y no pierde filas. El rol se queda, como los demás dueños de
+  funciones.
 
 ## 5d-2 · Las suscripciones push (`push_subscription`)
 
@@ -312,11 +313,10 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 ### Despliegue
 
 - **Datos:** la migración no cambia datos.
-- **Orden:** se despliega junto con la versión de la aplicación que suscribe y envía por las
-  funciones. Si queda la versión anterior con este esquema, no puede suscribir y solo envía a la
-  persona que está actuando.
-- **Recuperación:** primero se revierte la aplicación y después la migración. `down` deja la tabla
-  como estaba y conserva los roles.
+- **Orden:** no depende del orden. La versión anterior sobre este esquema suscribe navegadores y
+  envía como antes (`previous_version_sessions`). Lo que hace la versión anterior sobre este esquema está en [Reversión](#reversión-la-versión-anterior-sobre-estas-políticas).
+- **Recuperación:** se revierte la imagen, no el esquema. `down` deja la tabla como estaba y
+  conserva los roles.
 
 ## 5d-3 · Las pertenencias (`user_organizations`)
 
@@ -411,11 +411,13 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 ### Despliegue
 
 - **Datos:** la migración no cambia datos.
-- **Orden:** esta migración y la aplicación tienen que desplegarse juntas. Con la versión anterior
-  de la aplicación, las personas inician sesión sin empresas, y retirar a alguien borraría su
-  identidad aunque pertenezca a otra empresa.
-- **Recuperación:** primero se revierte la aplicación y después la migración. `down` deja la tabla
-  como estaba y no pierde filas.
+- **Orden:** no depende del orden. La versión anterior sobre este esquema lista las empresas de
+  cada persona y cuenta sus pertenencias como en su propio esquema (`previous_version_sessions`):
+  inicia sesión con todas sus empresas, cambia entre ellas, y al retirar a alguien que sigue en
+  otra empresa conserva su identidad. Medido: sin esa política veía una sola empresa y el cambio
+  daba 403. Lo que hace la versión anterior sobre este esquema está en [Reversión](#reversión-la-versión-anterior-sobre-estas-políticas).
+- **Recuperación:** se revierte la imagen, no el esquema. `down` deja la tabla como estaba y no
+  pierde filas.
 - **5e:** `membership_leave` actualiza `users.organization_id`. Cuando `users` reciba políticas, la
   migración que las añada tiene que dar a `virtex_memberships` su lectura y esa actualización.
 
@@ -435,6 +437,7 @@ hace en producción. Se midió con el código de la versión anterior (de0f62de)
 | Cambiar a la segunda empresa | 200 | 403 `organizations.you_do_not_have_access_organization` | 200 |
 | Bandeja: aviso de la empresa y aviso personal | los 2 | `[]` | los 2 |
 | Registrar un navegador para push | 200, 1 fila | 500 (42501) | 200, 1 fila |
+| Retirar de una empresa a alguien que sigue en otra (sus sentencias, en PostgreSQL) | conserva la identidad | **borra la identidad**: el recuento de pertenencias da 0 | conserva la identidad |
 | Alta de empresa: términos de pago | — | solo NET00 y sin término por defecto | NET00 (por defecto), NET15, NET30, NET60 |
 
 ### La causa, y por qué la corrección no abre nada a esta versión
@@ -467,7 +470,7 @@ hace en producción. Se midió con el código de la versión anterior (de0f62de)
 |---|---|---|
 | La versión anterior arranca en producción como `virtex_app` | PG | `tools/verify/previous-version/boot-gate.ts`, que `verify:previous-version` ejecuta dentro del árbol de la versión anterior |
 | Su contrato de autenticación como `virtex_app` | PG | `verify:auth-contract` de la versión anterior, en `verify:previous-version` |
-| Sus sentencias sobre las cuatro tablas, y que esta versión sigue estricta | PG | `shared/tenancy/previous-version-sessions.spec.ts` (7). Sin las cuatro políticas fallan 5 de 7 |
+| Sus sentencias sobre las cuatro tablas, y que esta versión sigue estricta | PG | `shared/tenancy/previous-version-sessions.spec.ts` (8). Sin las cuatro políticas fallan 6 de 8 |
 | La declaración llega y sobrevive a `RESET` y `DISCARD ALL` | PG | «tells this version's connections from the previous version's…» |
 | Sin la declaración, esta versión no arranca | I | `tenant-isolation.check.spec.ts`, en producción y en desarrollo |
 | Alta de empresa de la versión anterior | PG | `previous-version-terms.spec.ts`: «still gives them when the previous version's signup has already put a customer on a term» |

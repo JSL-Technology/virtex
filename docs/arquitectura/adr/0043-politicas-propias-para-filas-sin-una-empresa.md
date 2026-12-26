@@ -53,8 +53,14 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
 
    `coverageGaps`, el arranque y `verify:rls` exigen RLS activado y forzado y todas las políticas
    declaradas. Una tabla declarada sin inquilino no puede llevar ninguna política. Una tabla con
-   políticas propias no puede llevar además `tenant_isolation`: las políticas permisivas se
-   combinan con OR, y abriría lo que las propias acotan.
+   políticas propias no puede llevar ninguna política que no declare, `tenant_isolation` incluida:
+   las políticas permisivas se combinan con OR, y una de más abriría lo que las propias acotan.
+   Hay dos excepciones, y las dos se declaran:
+   - **`companyReadNamedTenantIsolation`.** La lectura de la empresa se instala con el nombre
+     `tenant_isolation` y solo `FOR SELECT`. Es el nombre con el que una versión reconoce una tabla
+     de empresa al arrancar (el rastro de filas, ADR-0044). `verify:rls` comprueba que solo lee.
+   - **`previousVersion`.** Políticas que se conservan para la versión anterior hasta que la
+     siguiente las retira, con a quién admiten (punto 8).
 4. **Una migración por tabla, con su verificación.** Cada migración:
    - deja la tabla en `SCOPED_TABLES` en el mismo commit;
    - lleva pruebas de sus políticas como `virtex_app` y, donde aporta, una comprobación en
@@ -78,6 +84,22 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
    código preguntaba (`organizationId()`, un `TenantRepository`, `withTenant`) respondía otra
    empresa que la de la conexión. Ahora el trabajo corre en una unidad de trabajo de esa empresa,
    sobre el mismo manager, con la persona y el origen de quien llama.
+
+8. **La versión anterior conserva lo suyo, y solo ella.** Las tablas de persona no tenían RLS en
+   la versión anterior, y esa versión nunca estampa `app.current_user_id`: para estas políticas,
+   sus peticiones no eran nadie. Un release malo se deshace arrancando la imagen anterior sobre
+   este esquema, así que se distinguen sus conexiones de las de esta versión:
+   - cada conexión de esta versión declara al abrirse que siempre declara a su persona, con el
+     parámetro de arranque `app.declares_person=on` (`common/database/session-declarations.ts`),
+     que `RESET` y `DISCARD ALL` conservan;
+   - `previous_version_sessions`, solo para `virtex_app`, da a una conexión que no lo declara lo
+     que le daba su propio esquema, y solo en las tablas que lo declaran en `previousVersion`;
+   - `TenantIsolationCheck` no arranca, en ningún entorno, si la conexión no lleva la declaración.
+     Si un intermediario descartara los parámetros de arranque, la política abriría esas tablas a
+     esta versión; por eso, sin la declaración, esta versión no arranca.
+
+   La versión siguiente retira las políticas y `virtex_session_declares_person()`
+   (`tools/db/awaiting-removal.json`).
 
 ## Políticas instaladas
 
