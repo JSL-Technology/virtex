@@ -131,6 +131,9 @@ export class ImpersonationService {
       throw new ForbiddenError('auth.you_do_not_have_permission_impersonate');
     }
 
+    // tenant-scope-guard-allow: `users` es global; la persona se busca por su id y lo de abajo
+    // rechaza a quien no sea miembro vivo de la empresa del actor, con la misma respuesta que «no
+    // existe». Sus roles llegan por RLS, solo los de la empresa en curso (5d-6).
     const targetUser = await this.userRepository.findOne({
       where: { id: targetUserId },
       relations: ['roles'],

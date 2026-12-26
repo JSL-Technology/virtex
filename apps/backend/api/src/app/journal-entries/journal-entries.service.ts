@@ -171,7 +171,7 @@ export class JournalEntriesService {
       this.logger.log(`Asiento ${prepared.entry.id} enviado para aprobación.`);
       return prepared.entry;
     });
-    if (raisedRequestId) await this.workflowsService.announcePending(raisedRequestId);
+    if (raisedRequestId) await this.workflowsService.announcePending(organizationId, raisedRequestId);
     return created;
   }
 
@@ -1146,7 +1146,7 @@ export class JournalEntriesService {
       entry.status = JournalEntryStatus.PENDING_APPROVAL;
       return manager.save(entry);
     });
-    if (raisedRequestId) await this.workflowsService.announcePending(raisedRequestId);
+    if (raisedRequestId) await this.workflowsService.announcePending(organizationId, raisedRequestId);
     return submitted;
   }
 

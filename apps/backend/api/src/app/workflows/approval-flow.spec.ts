@@ -359,6 +359,25 @@ describeWithDb('approval flow', () => {
         });
         expect(untouched.status).toBe(ApprovalStatus.PENDING);
       }));
+
+    it('announces a request only to the company that raised it', () =>
+      db.asTenant(ORG, async () => {
+        await setPolicySteps([{ order: 1, minAmount: 0, roleId: ROLE_ACCOUNTANT }]);
+        const request = await requestFor((await submit(1300)).id);
+        const heard: unknown[] = [];
+        const listen = (event: { roleId?: string }) => heard.push(event.roleId);
+        events.on('approval.requested', listen);
+        try {
+          // Named as another company, in this company's unit: the lookup is the named company's,
+          // not whatever the session can see.
+          await workflows.announcePending(OTHER_ORG, request.id);
+          expect(heard).toEqual([]);
+          await workflows.announcePending(ORG, request.id);
+          expect(heard).toEqual([ROLE_ACCOUNTANT]);
+        } finally {
+          events.off('approval.requested', listen);
+        }
+      }));
   });
 
   // ───────────────────────────────────────────────────────────────────────────

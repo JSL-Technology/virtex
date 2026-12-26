@@ -347,10 +347,7 @@ export class DatasheetVariablesService {
 
       // ── Fiscal ────────────────────────────────────────────────────────────
       case 'TAX_RATE': {
-        const organization = await this.organizations.findOne({
-          where: { id: org },
-          select: ['id', 'country'],
-        });
+        const organization = await this.ownCompany(org, ['country']);
         const scheme = taxSchemeFor(organization?.country);
         const standard = scheme?.taxes.find((tax) => tax.rate > 0);
         if (!standard) {
@@ -395,22 +392,10 @@ export class DatasheetVariablesService {
       }
 
       // ── System ────────────────────────────────────────────────────────────
-      case 'COMPANY_NAME': {
-        // tenant-scope-guard-allow: `org` ES la empresa activa; esta búsqueda filtra por ella, solo
-        // que la variable no se llama `organizationId`.
-        const organization = await this.organizations.findOne({
-          where: { id: org },
-          select: ['id', 'legalName'],
-        });
-        return organization?.legalName ?? '';
-      }
-      case 'COMPANY_TAX_ID': {
-        const organization = await this.organizations.findOne({
-          where: { id: org },
-          select: ['id', 'taxId'],
-        });
-        return organization?.taxId ?? '';
-      }
+      case 'COMPANY_NAME':
+        return (await this.ownCompany(org, ['legalName']))?.legalName ?? '';
+      case 'COMPANY_TAX_ID':
+        return (await this.ownCompany(org, ['taxId']))?.taxId ?? '';
       case 'TODAY_DATE':
         return today;
       case 'CURRENT_USER_NAME':
@@ -571,6 +556,11 @@ export class DatasheetVariablesService {
         .filter((line) => depreciationIds.has(line.accountId))
         .map((line) => line.amount),
     );
+  }
+
+  /** The acting company's own row: the id it is looked up by is the company. */
+  private ownCompany<K extends keyof Organization>(organizationId: string, columns: K[]): Promise<Pick<Organization, 'id' | K> | null> {
+    return this.organizations.findOne({ where: { id: organizationId }, select: ['id', ...columns] });
   }
 
   private async baseCurrency(organizationId: string): Promise<string> {

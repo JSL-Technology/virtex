@@ -478,6 +478,8 @@ export class UsersService extends UserProfilePort {
    * OTP — and have no business loading an authorization graph to get it.
    */
   async findBasicById(id: string): Promise<User | null> {
+    // tenant-scope-guard-allow: `users` es global; una identidad sin roles ni datos de empresa,
+    // para quien ya sabe qué persona es (el código de un solo uso de quien inicia sesión).
     return this.userRepository.findOne({ where: { id } });
   }
 
@@ -1136,18 +1138,6 @@ export class UsersService extends UserProfilePort {
     });
 
     return { messageKey: 'users.user_has_blocked_their_session_closed' };
-  }
-
-  async setOnlineStatus(userId: string, isOnline: boolean): Promise<User> {
-    const user = await this.userRepository.findOneBy({ id: userId });
-    if (!user) {
-      throw new NotFoundError('users.user_not_found');
-    }
-    user.isOnline = isOnline;
-    await this.userRepository.update({ id: userId }, { isOnline });
-    const updatedUser = user;
-    this.eventEmitter.emit('user.status.changed', { userId, isOnline });
-    return updatedUser;
   }
 
   // --- Auth Abstraction Methods ---

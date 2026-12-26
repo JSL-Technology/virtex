@@ -299,10 +299,13 @@ export class WorkflowsService {
    * Called by whoever owns the transaction that raised the request, once it has committed —
    * `startApprovalProcess` runs inside the caller's transaction and cannot know when that is.
    * Never throws: the request exists either way, and a notice that fails is logged.
+   *
+   * Looked up within the company that raised it, so a request id from another company announces
+   * nothing to anybody.
    */
-  async announcePending(requestId: string): Promise<void> {
+  async announcePending(organizationId: string, requestId: string): Promise<void> {
     try {
-      const request = await this.requestRepository.findOne({ where: { id: requestId } });
+      const request = await this.requestRepository.findOne({ where: { id: requestId, organizationId } });
       if (!request?.instanceId || request.status !== ApprovalStatus.PENDING) return;
       const [task] = await this.engine.openTasksFor([request.instanceId], request.organizationId);
       if (task) this.announceStep(request, task);

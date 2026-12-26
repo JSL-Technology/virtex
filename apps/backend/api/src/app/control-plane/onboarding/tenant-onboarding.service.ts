@@ -762,6 +762,8 @@ export class TenantOnboardingService {
       );
     }
 
+    // tenant-scope-guard-allow: `pending_registrations` es del plano de control, anterior a toda
+    // empresa: el registro que acaba de fallar, por su propio id.
     const pending = await this.pendingRegistrationRepository.findOne({ where: { id: pendingId } });
     if (pending) {
       try {

@@ -31,6 +31,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const SCAN_DIR = join(ROOT, 'apps', 'backend', 'api', 'src', 'app');
@@ -70,14 +71,21 @@ const UNSCOPED_BY_ID =
 const UNSCOPED_BY_ID_SHORTHAND =
   /\.(findOneBy|findOneByOrFail)\(\s*\{\s*id\s*(:\s*[A-Za-z0-9_.[\]'"]+\s*)?\}/;
 
-/** The line a single-row lookup starts on. The window after it decides whether it is scoped. */
+/** The line a single-row lookup starts on. Its own arguments decide whether it is scoped. */
 const FINDS_ONE = /\.(findOne|findOneBy|findOneOrFail|findOneByOrFail)\(/;
+const LOOKUP_METHODS = new Set(['findOne', 'findOneBy', 'findOneOrFail', 'findOneByOrFail']);
 
 /** The start of a query-builder chain; the window decides whether the tenant ever appears. */
 const QUERY_BUILDER = /\.createQueryBuilder\(/;
 
 /**
- * How many lines after a match count as the same call.
+ * How many lines after a query-builder start count as the same chain.
+ *
+ * Only the query builder uses it, because a chain is not one call: the builder is often created in
+ * one statement and given its `where` in the next (`const qb = …; qb.where(…)`), and no syntax
+ * says where the chain ends. That is this guard's known limit: a chain whose 40 lines reach a
+ * later statement that names the tenant passes. Row-level security is what holds the line there;
+ * this check only catches the chain that forgot the tenant entirely.
  *
  * Generous on purpose. A query-builder chain in this codebase routinely runs past thirty lines —
  * a `select([...])` of twelve columns before the `where` is ordinary — and a short window reports
@@ -140,11 +148,46 @@ function stripComments(source) {
   return codeLines;
 }
 
+const printer = ts.createPrinter({ removeComments: true });
+
+/**
+ * The lines (0-based) of one file's single-row lookups that look a row up by its id and name no
+ * tenant. Exported for the test.
+ *
+ * A lookup is one call, so its own arguments decide, read by the TypeScript parser and printed
+ * without comments. It used to be the 40 lines after the call, which ran into whatever came next:
+ * `UsersService.setOnlineStatus` looked a user up by id alone and passed for as long as the method
+ * below it read `user.organizationId`. The receiver is left out, so `this.tenantRepository` does
+ * not scope anything; `where: { id: organizationId }` does, because that id is the tenant.
+ */
+export function unscopedLookupsIn(source, fileName = 'file.ts') {
+  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
+  const lines = new Set();
+  const visit = (node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      LOOKUP_METHODS.has(node.expression.name.text)
+    ) {
+      const args = node.arguments.map((arg) => printer.printNode(ts.EmitHint.Expression, arg, file)).join(', ');
+      const call = `.${node.expression.name.text}(${args})`;
+      if ((UNSCOPED_BY_ID.test(call) || UNSCOPED_BY_ID_SHORTHAND.test(call)) && !MENTIONS_TENANT.test(call)) {
+        lines.add(file.getLineAndCharacterOfPosition(node.expression.name.getStart()).line);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return lines;
+}
+
 const violations = [];
 
-for (const file of collect(SCAN_DIR)) {
-  const raw = readFileSync(file, 'utf8').split('\n');
-  const code = stripComments(readFileSync(file, 'utf8'));
+for (const file of process.argv[1] === fileURLToPath(import.meta.url) ? collect(SCAN_DIR) : []) {
+  const source = readFileSync(file, 'utf8');
+  const raw = source.split('\n');
+  const code = stripComments(source);
+  const unscopedLookups = unscopedLookupsIn(source, file);
 
   code.forEach((line, index) => {
     // The call as written, which may run over several lines.
@@ -154,18 +197,9 @@ for (const file of collect(SCAN_DIR)) {
     if (BARE_FIND.test(line)) {
       reason = 'read with no filter at all';
     } else if (FINDS_ONE.test(line)) {
-      // Anchored on the line where the CALL STARTS, then read forward. Testing the whole window
-      // for every index reported the same call once per line of context — 266 "violations" from a
-      // few dozen calls, which is a checker nobody would run twice.
-      //
       // `findOne({ where: { id, organizationId } })` is the correct form and names the tenant
       // inside the same call, so it is excluded by the tenant test rather than by a second regex.
-      if (
-        (UNSCOPED_BY_ID.test(forward) || UNSCOPED_BY_ID_SHORTHAND.test(forward)) &&
-        !MENTIONS_TENANT.test(forward)
-      ) {
-        reason = 'lookup by id with no tenant filter';
-      }
+      if (unscopedLookups.has(index)) reason = 'lookup by id with no tenant filter';
     } else if (QUERY_BUILDER.test(line) && !MENTIONS_TENANT.test(forward)) {
       reason = 'query builder that never names the tenant';
     }
@@ -193,7 +227,9 @@ for (const file of collect(SCAN_DIR)) {
   });
 }
 
-if (violations.length > 0) {
+if (process.argv[1] !== fileURLToPath(import.meta.url)) {
+  // Imported by the test: the matcher only.
+} else if (violations.length > 0) {
   console.error(
     `\n✗ tenant-scope-guard: ${violations.length} unscoped repository read(s) found.\n` +
       `  A read with no tenant filter returns — or reaches — another customer's rows. Add a\n` +
@@ -207,6 +243,6 @@ if (violations.length > 0) {
   }
   console.error('');
   process.exit(1);
+} else {
+  console.log('✓ tenant-scope-guard: no unscoped repository reads.');
 }
-
-console.log('✓ tenant-scope-guard: no unscoped repository reads.');

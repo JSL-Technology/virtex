@@ -388,7 +388,7 @@ describeWithDb('proposing an audit adjustment', () => {
       const [, , , , requester, manager] = workflows.startApprovalProcess.mock.calls.at(-1)!;
       expect(requester).toBeTruthy();
       expect(manager).toBeDefined();
-      expect(workflows.announcePending).toHaveBeenCalledWith('ffffffff-ffff-4fff-8fff-ffffffffffff');
+      expect(workflows.announcePending).toHaveBeenCalledWith(organizationId, 'ffffffff-ffff-4fff-8fff-ffffffffffff');
     }));
 
   it('lists the proposals of the tenant, newest first', () =>

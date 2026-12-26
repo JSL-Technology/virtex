@@ -945,7 +945,7 @@ export class AccountsPayableService {
       // rather than announced to an event handler that swallowed its own failures.
       return this.postApprovedBill(manager, bill, organizationId, actorUserId);
     });
-    if (raisedRequestId) await this.workflowsService.announcePending(raisedRequestId);
+    if (raisedRequestId) await this.workflowsService.announcePending(organizationId, raisedRequestId);
     return submitted;
   }
 

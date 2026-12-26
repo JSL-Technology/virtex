@@ -92,7 +92,7 @@ export class AuditAdjustmentsService {
       await this.postApproved(manager, savedAdjustment.id, organizationId);
       return manager.findOneByOrFail(ProposedAdjustment, { id: savedAdjustment.id });
     });
-    if (raisedRequestId) await this.workflowsService.announcePending(raisedRequestId);
+    if (raisedRequestId) await this.workflowsService.announcePending(organizationId, raisedRequestId);
     return proposed;
   }
 

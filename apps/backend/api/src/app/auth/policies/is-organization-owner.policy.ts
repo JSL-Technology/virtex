@@ -50,6 +50,9 @@ export class IsOrganizationOwnerPolicy implements IPolicy {
         // `findOneByOrg`, `findMemberWithSecurity` and `findAllByOrg` all resolve authority by
         // membership. This is the same question, so it gets the same answer.
         if (resourceId) {
+            // tenant-scope-guard-allow: `users` es global y aquí solo se pregunta si el id nombra a
+            // una persona (se lee el id y nada más). Si esta empresa puede administrarla lo decide
+            // la pertenencia de abajo, consultada como la empresa del actor.
             const targetUser = await this.userRepository.findOne({
                 where: { id: resourceId },
                 select: ['id'],
