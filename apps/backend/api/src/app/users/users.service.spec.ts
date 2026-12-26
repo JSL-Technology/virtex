@@ -21,6 +21,7 @@ import { AuditTrailService } from '../audit/audit.service';
 import { ForbiddenException, Logger } from '@nestjs/common';
 import { expectLocalizedError } from '../i18n/testing/expect-localized-error';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
+import { CredentialStore } from './persistence/credential-store';
 import { UserStatus } from './entities/user.entity/user.entity';
 import * as identityWrites from './persistence/identity-writes';
 
@@ -32,6 +33,7 @@ describe('UsersService', () => {
   let managerMock: any;
   let membershipMock: any;
   let invitationsMock: any;
+  let credentialsMock: { issuePasswordReset: jest.Mock };
   let sessionInvalidatorMock: any;
   let mailMock: any;
 
@@ -94,6 +96,9 @@ describe('UsersService', () => {
         // `user_organizations` is written by this service now, not just read by a raw query.
         { provide: MembershipService, useValue: (membershipMock = { grant: jest.fn(), revoke: jest.fn(), suspend: jest.fn(), reinstate: jest.fn(), isMember: jest.fn().mockResolvedValue(false), hasMembershipRow: jest.fn().mockResolvedValue(false), listFor: jest.fn().mockResolvedValue([]) }) },
         { provide: OrganizationInvitationsService, useValue: (invitationsMock = { invite: jest.fn().mockResolvedValue({ id: 'inv-1' }) }) },
+        // A company sends a member a reset link through `user_password_reset_issue`, which also
+        // refuses, in the database, a person whose home is not that company.
+        { provide: CredentialStore, useValue: (credentialsMock = { issuePasswordReset: jest.fn().mockResolvedValue(true) }) },
         // The activity log is served from the audit trail now; it used to return a hardcoded [].
         { provide: AuditTrailService, useValue: { findByActor: jest.fn().mockResolvedValue([]), record: jest.fn() } }
       ],
@@ -313,6 +318,7 @@ describe('UsersService', () => {
         'users.identity_managed_by_home_organization',
       );
       expect(managerMock.save).not.toHaveBeenCalled();
+      expect(credentialsMock.issuePasswordReset).not.toHaveBeenCalled();
     });
 
     it('refuses to end the global sessions of a member homed in another organization', async () => {
@@ -414,6 +420,7 @@ describe('UsersService', () => {
     ])('refuses to %s when the actor does not outrank them', async (_label, act) => {
       await expect(act(service)).rejects.toThrow('users.cannot_manage_higher_role');
       expect(managerMock.save).not.toHaveBeenCalled();
+      expect(credentialsMock.issuePasswordReset).not.toHaveBeenCalled();
       expect(sessionInvalidatorMock.terminateAllSessions).not.toHaveBeenCalled();
     });
 

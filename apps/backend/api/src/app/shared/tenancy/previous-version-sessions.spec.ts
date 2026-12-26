@@ -486,6 +486,47 @@ describeWithDb('the previous version over the person tables', () => {
     }
   });
 
+  it("signs in, counts, clears and resets the previous version's credentials, and this version's only as the person or through its functions", async () => {
+    const [{ id: credentialsId }] = await db.admin.query<{ id: string }[]>(`SELECT id FROM user_security WHERE user_id = $1`, [person]);
+    const link = randomUUID().replace(/-/g, '').padEnd(64, 'c');
+    try {
+      const reached = await asPreviousVersion(null, async (runner) => {
+        // users.service.ts:1166-1170 of de0f62de: the sign-in reads the person with their credentials, nobody stamped.
+        const signIn = await runner.query(
+          `SELECT u.id, s.password_hash FROM users u JOIN user_security s ON s.user_id = u.id WHERE u.id = $1`,
+          [person],
+        );
+        // security-analysis.service.ts:229-240: a failed attempt counted by the row's id; :289-296, cleared.
+        const [, counted] = await runner.query(
+          `UPDATE user_security SET failed_login_attempts = failed_login_attempts + 1 WHERE id = $1`,
+          [credentialsId],
+        );
+        const [, cleared] = await runner.query(
+          `UPDATE user_security SET failed_login_attempts = 0, lockout_until = NULL WHERE id = $1 AND failed_login_attempts <> 0`,
+          [credentialsId],
+        );
+        // password-recovery.service.ts:78 and :90-98: the link written, then found by its hash.
+        const [, issued] = await runner.query(
+          `UPDATE user_security SET password_reset_token = $2, password_reset_expires = now() + interval '15 minutes' WHERE id = $1`,
+          [credentialsId, link],
+        );
+        const found = await runner.query(`SELECT user_id FROM user_security WHERE password_reset_token = $1 AND password_reset_expires > now()`, [link]);
+        return { signIn: signIn.length, counted, cleared, issued, found: found.length };
+      });
+      expect(reached).toEqual({ signIn: 1, counted: 1, cleared: 1, issued: 1, found: 1 });
+
+      // This version: the person's own, as the person; a company or nobody sees no one's.
+      const visible = (runner: { query: (sql: string, parameters: unknown[]) => Promise<unknown> }) =>
+        runner.query(`SELECT count(*)::int AS count FROM user_security WHERE user_id = $1`, [person]);
+      expect(await db.asPerson(person, visible)).toEqual([{ count: 1 }]);
+      expect(await db.asTenant(companyA, visible)).toEqual([{ count: 0 }]);
+      expect(await visible(db.app)).toEqual([{ count: 0 }]);
+      expect(await db.app.query(`SELECT user_password_reset_holder($1) AS holder`, [link])).toEqual([{ holder: person }]);
+    } finally {
+      await db.admin.query(`UPDATE user_security SET password_reset_token = NULL, password_reset_expires = NULL, failed_login_attempts = 0 WHERE user_id = $1`, [person]);
+    }
+  });
+
   it('holds the previous version to company isolation everywhere else', async () => {
     const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
       `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
@@ -523,6 +564,7 @@ describeWithDb('the previous version over the person tables', () => {
       'roles',
       'user_organizations',
       'user_roles',
+      'user_security',
       'verification_codes',
     ]);
   });

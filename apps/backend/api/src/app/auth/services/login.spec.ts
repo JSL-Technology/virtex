@@ -21,6 +21,7 @@ import { UserStatus } from '../../users/entities/user.entity/user.entity';
 import { AuthError } from '../enums/auth-error.enum';
 import { AuthException } from '../exceptions/auth.exception';
 import { AccountUnlockService } from './account-unlock.service';
+import { CredentialStore } from '../../users/persistence/credential-store';
 import { LockedError } from '../../i18n/localized.exception';
 
 /**
@@ -74,13 +75,18 @@ describe('AuthService — sign in', () => {
   const mfaOrchestratorService = { sendLoginOtp: jest.fn(), complete2faLogin: jest.fn() };
   const eventEmitter = { emit: jest.fn() };
   const accountUnlockService = { notifyLocked: jest.fn() };
+  const credentials = { upgradePasswordHash: jest.fn().mockResolvedValue(true) };
 
+  // The sign-in candidate carries what the password sign-in compares (`credential`, from
+  // `user_sign_in_credential`); the principal read once it is proven carries the person's own row
+  // (`security`). The look-ups are one mock here, so the fixture carries both, saying the same.
   const activeUser = () => ({
     id: 'user-1',
     email: 'someone@example.com',
     status: UserStatus.ACTIVE,
     isPhoneVerified: false,
     phone: null,
+    credential: { passwordHash: '$argon2id$hash', lockoutUntil: null as Date | null },
     security: {
       passwordHash: '$argon2id$hash',
       isTwoFactorEnabled: false,
@@ -108,6 +114,7 @@ describe('AuthService — sign in', () => {
         { provide: TwoFactorAuthService, useValue: { verifyCode: jest.fn() } },
         { provide: PasswordService, useValue: passwordService },
         { provide: AccountUnlockService, useValue: accountUnlockService },
+        { provide: CredentialStore, useValue: credentials },
         // The session describes the company of the asking window; these suites ask with none.
         { provide: ActiveCompanyResolver, useValue: { principalFor: jest.fn(async (user: unknown) => user) } },
         { provide: EventEmitter2, useValue: eventEmitter },
@@ -200,7 +207,7 @@ describe('AuthService — sign in', () => {
         .login({ email: 'someone@example.com', password: 'wrong' } as never)
         .catch(() => undefined);
 
-      expect(securityAnalysisService.handleFailedLoginAttempt).toHaveBeenCalled();
+      expect(securityAnalysisService.handleFailedLoginAttempt).toHaveBeenCalledWith('user-1');
     });
   });
 
@@ -214,7 +221,8 @@ describe('AuthService — sign in', () => {
      */
     const lockedOutUser = () => {
       const user = activeUser();
-      user.security.lockoutUntil = new Date(Date.now() + 10 * 60_000) as never;
+      user.credential.lockoutUntil = new Date(Date.now() + 10 * 60_000);
+      user.security.lockoutUntil = user.credential.lockoutUntil as never;
       return user;
     };
 
@@ -262,7 +270,7 @@ describe('AuthService — sign in', () => {
 
       expect((error as AuthException).message).toContain(AuthError.INVALID_CREDENTIALS);
       expect(JSON.stringify((error as AuthException).getResponse())).not.toContain('lockout');
-      expect(securityAnalysisService.handleFailedLoginAttempt).toHaveBeenCalled();
+      expect(securityAnalysisService.handleFailedLoginAttempt).toHaveBeenCalledWith('user-1');
     });
 
     it('emails the owner when a wrong password is the one that engages the lock', async () => {
@@ -314,7 +322,8 @@ describe('AuthService — sign in', () => {
     // Sign-in is the only moment the plaintext is legitimately in memory, so it is the only
     // opportunity to re-hash rows created under weaker settings.
     expect(passwordService.hash).toHaveBeenCalledWith('right');
-    expect(usersService.save).toHaveBeenCalled();
+    // As the person, and only over the hash that verified (`CredentialStore.upgradePasswordHash`).
+    expect(credentials.upgradePasswordHash).toHaveBeenCalledWith('user-1', '$argon2id$hash', '$argon2id$stronger');
   });
 
   it('never fails a legitimate sign-in because the hash upgrade failed', async () => {

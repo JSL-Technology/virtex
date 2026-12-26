@@ -18,7 +18,6 @@ import { RolesService } from '../roles/roles.service';
 import { Role } from '../roles/entities/role.entity';
 import * as crypto from 'crypto';
 import { UserCacheService } from '../auth/modules/user-cache.service';
-import { UserSecurity } from './entities/user-security.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
@@ -28,6 +27,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { AuditTrailService } from '../audit/audit.service';
 import { saveIdentity, replaceRolesInOrganization } from './persistence/identity-writes';
+import { CredentialStore, type SignInCandidate, type SignInCredential } from './persistence/credential-store';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../i18n/localized.exception';
 import { LocalizedMessage } from '../i18n/localized-message';
@@ -64,6 +64,9 @@ export class UsersService extends UserProfilePort {
     private readonly membershipService: MembershipService,
     private readonly auditTrailService: AuditTrailService,
     private readonly invitations: OrganizationInvitationsService,
+    // What a company may do to a member's credentials, and the sign-in's look-up of them
+    // (`UserSecurityRowSecurity1790201800000`).
+    private readonly credentials: CredentialStore,
   ) { super(); }
 
   /**
@@ -288,7 +291,7 @@ export class UsersService extends UserProfilePort {
     organizationId: string,
     actor: AuthenticatedUser,
   ): Promise<User> {
-    const user = await this.findMemberWithSecurity(id, organizationId);
+    const user = await this.findMemberToAdminister(id, organizationId);
     this.assertActorOutranks(actor, user);
 
     const { roleId, firstName, lastName } = updateUserDto;
@@ -433,7 +436,7 @@ export class UsersService extends UserProfilePort {
 
   async remove(id: string, organizationId: string, actor: AuthenticatedUser): Promise<void> {
     const actorId = actor.id;
-    const user = await this.findMemberWithSecurity(id, organizationId);
+    const user = await this.findMemberToAdminister(id, organizationId);
 
     if (actorId && actorId === id) {
       throw new ForbiddenError('users.you_cannot_delete_your_own_account');
@@ -560,8 +563,13 @@ export class UsersService extends UserProfilePort {
     return user;
   }
 
-  /** Same check, with the relations the mutating paths need. */
-  private async findMemberWithSecurity(id: string, organizationId: string): Promise<User> {
+  /**
+   * Same check, with the relations the mutating paths need: the roles the company granted. Not the
+   * member's credentials: they are the person's, and no administrator reads them
+   * (`UserSecurityRowSecurity1790201800000`). What a company may do to them — send a reset link,
+   * end every session — is a bounded function of its own.
+   */
+  private async findMemberToAdminister(id: string, organizationId: string): Promise<User> {
     const user = await this.userRepository
       .createQueryBuilder('user')
       .innerJoin(
@@ -570,7 +578,6 @@ export class UsersService extends UserProfilePort {
         'membership.user_id = user.id AND membership.organization_id = :organizationId',
         { organizationId },
       )
-      .leftJoinAndSelect('user.security', 'security')
       .leftJoinAndSelect(
         'user.roles',
         'roles',
@@ -614,7 +621,7 @@ export class UsersService extends UserProfilePort {
     actor: AuthenticatedUser,
   ): Promise<User> {
     const actorId = actor.id;
-    const user = await this.findMemberWithSecurity(id, organizationId);
+    const user = await this.findMemberToAdminister(id, organizationId);
     this.assertActorOutranks(actor, user);
 
     if (actorId && actorId === id && status !== UserStatus.ACTIVE) {
@@ -654,23 +661,19 @@ export class UsersService extends UserProfilePort {
   }
 
   async resetPassword(id: string, organizationId: string, actor: AuthenticatedUser): Promise<void> {
-    const user = await this.findMemberWithSecurity(id, organizationId);
+    const user = await this.findMemberToAdminister(id, organizationId);
     this.assertActorOutranks(actor, user);
     // Credentials belong to the identity; only the organization that owns it may reset them.
     this.assertHomeOrganization(user, organizationId);
 
-    // Ensure security entity exists (it should, but for safety)
-    if (!user.security) {
-        user.security = new UserSecurity();
-    }
-
     const rawToken = crypto.randomBytes(32).toString('base64url');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
-    user.security.passwordResetToken = tokenHash;
-    user.security.passwordResetExpires = new Date(Date.now() + 3600000);
-
-    await saveIdentity(this.userRepository.manager, user);
+    // Written by `user_password_reset_issue`, which also refuses, in the database, a person whose
+    // home is not this request's company. Every person has a row (`users_open_credential`).
+    if (!(await this.credentials.issuePasswordReset(id, tokenHash, 3600))) {
+      throw new Error(`No credentials row for ${id}: every person has one (users_open_credential).`);
+    }
     await this.userCacheService.clearUserSession(id);
 
     try {
@@ -953,7 +956,8 @@ export class UsersService extends UserProfilePort {
       status: UserStatus.PENDING,
       invitationToken: invitationTokenHash,
       invitationTokenExpires: tokenExpires,
-      security: new UserSecurity() // Initialize security
+      // No credentials row here: the database creates it with the person, when this transaction
+      // commits (`users_open_credential`). It is theirs, and written as them when they accept.
     });
 
     const created = await this.db.transaction(async (manager) => {
@@ -1056,7 +1060,7 @@ export class UsersService extends UserProfilePort {
       throw new BadRequestError('users.invalid_email_format');
     }
 
-    const user = await this.findMemberWithSecurity(userId, organizationId);
+    const user = await this.findMemberToAdminister(userId, organizationId);
     this.assertHomeOrganization(user, organizationId);
     this.assertActorOutranks(actor, user);
 
@@ -1096,7 +1100,7 @@ export class UsersService extends UserProfilePort {
    */
   // H-11: org is required so force-logout is always tenant-scoped (no IDOR).
   async forceLogout(userId: string, organizationId: string, actor: AuthenticatedUser): Promise<LocalizedMessage> {
-    const user = await this.findMemberWithSecurity(userId, organizationId);
+    const user = await this.findMemberToAdminister(userId, organizationId);
     this.assertHomeOrganization(user, organizationId);
     this.assertActorOutranks(actor, user);
 
@@ -1118,7 +1122,7 @@ export class UsersService extends UserProfilePort {
    * everywhere else.
    */
   async blockAndLogout(userId: string, organizationId: string, actor: AuthenticatedUser): Promise<LocalizedMessage> {
-    const user = await this.findMemberWithSecurity(userId, organizationId);
+    const user = await this.findMemberToAdminister(userId, organizationId);
     this.assertActorOutranks(actor, user);
 
     if (UsersService.isAdministrator(user)) {
@@ -1154,9 +1158,29 @@ export class UsersService extends UserProfilePort {
    * also cost an unknown address nothing and a real one a unit of work of its own, a difference in
    * time that tells whether an address is registered — which `AuthService.login` equalises for the
    * password check and must not reopen around it.
+   *
+   * The credential comes from `user_sign_in_credential` (`UserSecurityRowSecurity1790201800000`),
+   * in the same statement: a person's row is theirs, and nobody is proven yet. One round trip for a
+   * real address and for an unknown one alike.
    */
-  async findCredentialsForSignIn(email: string): Promise<User | null> {
-    return this.userRepository.findOne({ where: { email }, relations: ['security'] });
+  async findCredentialsForSignIn(email: string): Promise<SignInCandidate | null> {
+    // tenant-scope-guard-allow: `users` is global; one identity, found by the address presented.
+    const lookup = this.userRepository
+      .createQueryBuilder('user')
+      .addSelect(`(SELECT row_to_json(c) FROM user_sign_in_credential("user"."id") AS c)`, 'sign_in_credential')
+      .where('user.email = :email', { email });
+    const {
+      entities: [user],
+      raw: [row],
+    } = await lookup.getRawAndEntities<{ sign_in_credential: { credential_hash: string | null; locked_until: string | null } | null }>();
+    if (!user) return null;
+    const found = row?.sign_in_credential ?? null;
+    const credential: SignInCredential | null = found
+      ? { passwordHash: found.credential_hash, lockoutUntil: found.locked_until ? new Date(found.locked_until) : null }
+      : null;
+    // A plain object, not the entity: the type says nothing may save it, and so does its shape.
+    const { security: _notLoaded, ...identity } = user;
+    return { ...identity, credential };
   }
 
   /**

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { PasswordRecoveryService } from './password-recovery.service';
 
 /**
@@ -8,6 +9,10 @@ import { PasswordRecoveryService } from './password-recovery.service';
  * while an unknown address got 200. Recovery was unusable, and the difference in status codes told
  * anyone which addresses had accounts. These tests pin both halves: the token is actually issued,
  * and the answer is identical whatever happens.
+ *
+ * The link is written by `user_password_reset_issue` (`CredentialStore.issuePasswordReset`), whose
+ * expiry and bounds are the database's and are checked against PostgreSQL in
+ * `user-security-row-security.integration.spec.ts`. Here: what is e-mailed is what is stored.
  */
 describe('PasswordRecoveryService.sendPasswordResetLink', () => {
   function build(overrides: { user?: unknown; sendMail?: jest.Mock } = {}) {
@@ -20,6 +25,7 @@ describe('PasswordRecoveryService.sendPasswordResetLink', () => {
     const mailService = {
       sendPasswordResetEmail: overrides.sendMail ?? jest.fn().mockResolvedValue(undefined),
     };
+    const credentials = { issuePasswordReset: jest.fn().mockResolvedValue(true) };
     const service = new PasswordRecoveryService(
       userRepository as never,
       mailService as never,
@@ -28,24 +34,38 @@ describe('PasswordRecoveryService.sendPasswordResetLink', () => {
       {} as never,
       {} as never,
       {} as never,
+      credentials as never,
     );
     // The simulated delay protects timing parity in production; it only slows the suite here.
     (service as unknown as { simulateDelay: () => Promise<void> }).simulateDelay = async () => undefined;
-    return { service, userRepository, mailService };
+    return { service, userRepository, mailService, credentials };
   }
 
-  it('issues a token with a real expiry for an existing account', async () => {
-    const user = { id: 'u-1', email: 'ana@example.com', security: null as null | Record<string, unknown> };
-    const { service, mailService } = build({ user });
+  it('issues a token with a real expiry for an existing account, and stores the hash of the one it mails', async () => {
+    const user = { id: 'u-1', email: 'ana@example.com' };
+    const { service, mailService, credentials } = build({ user });
 
-    const before = Date.now();
     const result = await service.sendPasswordResetLink({ email: 'Ana@Example.com ' } as never);
 
     expect(result.message).toContain('Si existe una cuenta');
     expect(mailService.sendPasswordResetEmail).toHaveBeenCalledTimes(1);
-    const security = user.security as unknown as { passwordResetToken: string; passwordResetExpires: Date };
-    expect(security.passwordResetToken).toMatch(/^[0-9a-f]{64}$/);
-    expect(security.passwordResetExpires.getTime()).toBeGreaterThan(before);
+    expect(credentials.issuePasswordReset).toHaveBeenCalledTimes(1);
+    const [person, storedHash, ttlSeconds] = credentials.issuePasswordReset.mock.calls[0];
+    const [, mailedToken, expiresIn] = mailService.sendPasswordResetEmail.mock.calls[0];
+    expect(person).toBe('u-1');
+    expect(storedHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(storedHash).toBe(createHash('sha256').update(mailedToken).digest('hex'));
+    // The link's lifetime, as the e-mail states it (`JWT_RESET_PASSWORD_EXPIRATION`, 15m by default).
+    expect(expiresIn).toBe('15m');
+    expect(ttlSeconds).toBe(15 * 60);
+  });
+
+  it('mails nothing when no credentials row could be written', async () => {
+    const { service, mailService, credentials } = build({ user: { id: 'u-3', email: 'z@example.com' } });
+    credentials.issuePasswordReset.mockResolvedValue(false);
+    const result = await service.sendPasswordResetLink({ email: 'z@example.com' } as never);
+    expect(mailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+    expect(result.message).toContain('Si existe una cuenta');
   });
 
   it('looks the address up normalised', async () => {

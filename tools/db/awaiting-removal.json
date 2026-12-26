@@ -89,6 +89,11 @@
       "what": "the policy previous_version_sessions on mcp_oauth_tokens",
       "leftUnusedBy": "1790201700000-McpOAuthTokenRowSecurity",
       "why": "The previous version writes, renews, resolves and revokes an agent's tokens with the plain repository and nobody stamped (mcp-oauth.service.ts:187, :195, :209, :218 and :228 of de0f62de). Without the policy no agent could obtain, renew or use a token. Dropped with the other person tables' policies, before virtex_session_declares_person()."
+    },
+    {
+      "what": "the policy previous_version_sessions on user_security",
+      "leftUnusedBy": "1790201800000-UserSecurityRowSecurity",
+      "why": "The previous version reads a person's credentials at sign-in, counts and clears failed attempts, and writes and finds reset links with the plain repository and nobody stamped (users.service.ts:1166-1170, security-analysis.service.ts:229-240 and :289-296, password-recovery.service.ts:78 and :90-98 of de0f62de), and writes the row with its person by cascade. Without the policy nobody could sign in. Dropped with the other person tables' policies, before virtex_session_declares_person()."
     }
   ]
 }

@@ -12,8 +12,8 @@ import { UserSecurity } from '../../users/entities/user-security.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { UsersService } from '../../users/users.service';
 import { TwoFactorAuthService } from './two-factor-auth.service';
-import { returnedRows } from '../../shared/database/returned-rows';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { CredentialStore } from '../../users/persistence/credential-store';
 
 @Injectable()
 export class SecurityAnalysisService {
@@ -24,8 +24,6 @@ export class SecurityAnalysisService {
     private readonly auditService: AuditTrailService,
     private readonly usersService: UsersService,
     private readonly codes: VerificationCodeStore,
-    @InjectTenantRepository(UserSecurity)
-    private readonly userSecurityRepository: Repository<UserSecurity>,
     @InjectTenantRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
     private readonly eventEmitter: EventEmitter2,
@@ -33,6 +31,8 @@ export class SecurityAnalysisService {
     // Where a person was last seen is in their own session rows, read as them
     // (`RefreshTokenRowSecurity1790201500000`).
     private readonly db: TenantUnitOfWork,
+    // A failed attempt is counted before anyone is proven (`UserSecurityRowSecurity1790201800000`).
+    private readonly credentials: CredentialStore,
   ) {}
 
   /**
@@ -194,46 +194,13 @@ export class SecurityAnalysisService {
    * and the lockout is applied in the same statement so there is no window between passing the
    * threshold and being locked.
    */
-  async handleFailedLoginAttempt(user: User): Promise<{ lockedNow: boolean }> {
-    if (!user.security) return { lockedNow: false };
-
-    const maxAttempts = AuthConfig.MAX_FAILED_ATTEMPTS;
-    const lockoutMs = AuthConfig.LOCKOUT_DURATION;
-
-    // `was_locked` is read from the row as it was BEFORE this statement (the `FROM` subquery sees
-    // the pre-update snapshot), so the caller can tell the attempt that ENGAGED the lock from the
-    // ones made while it was already on. Only the first deserves an email to the owner (QA C-09);
-    // the rest are the same lockout continuing.
-    const [updated] = returnedRows<{
-      failed_login_attempts: number;
-      lockout_until: string | null;
-      was_locked: boolean;
-    }>(await this.userSecurityRepository.query(
-      `
-      UPDATE "user_security" us
-         SET "failed_login_attempts" = us."failed_login_attempts" + 1,
-             "lockout_until" = CASE
-               WHEN us."failed_login_attempts" + 1 >= $2 THEN now() + ($3 || ' milliseconds')::interval
-               ELSE us."lockout_until"
-             END
-        FROM (
-          SELECT "id", ("lockout_until" IS NOT NULL AND "lockout_until" > now()) AS was_locked
-            FROM "user_security" WHERE "id" = $1
-        ) prev
-       WHERE us."id" = $1 AND prev."id" = us."id"
-       RETURNING us."failed_login_attempts", us."lockout_until", prev.was_locked
-      `,
-      [user.security.id, maxAttempts, String(lockoutMs)],
-    ));
-
-    // Keep the in-memory copy consistent with what the row now holds, so a caller that inspects
-    // it after this call (the login path reports lockout state) does not see a stale value.
-    if (!updated) return { lockedNow: false };
-    user.security.failedLoginAttempts = Number(updated.failed_login_attempts);
-    user.security.lockoutUntil = updated.lockout_until ? new Date(updated.lockout_until) : null;
-    const lockedNow =
-      !updated.was_locked && !!user.security.lockoutUntil && user.security.lockoutUntil > new Date();
-    return { lockedNow };
+  async handleFailedLoginAttempt(userId: string): Promise<{ lockedNow: boolean; lockedUntil: Date | null }> {
+    // Nobody is proven yet, or only half: the attempt is counted by `user_sign_in_failed`, the one
+    // write to a person's credentials that a failed attempt may make (`CredentialStore`).
+    return this.credentials.countFailedAttempt(userId, {
+      maxAttempts: AuthConfig.MAX_FAILED_ATTEMPTS,
+      lockoutSeconds: Math.ceil(AuthConfig.LOCKOUT_DURATION / 1000),
+    });
   }
 
   /**
@@ -265,18 +232,20 @@ export class SecurityAnalysisService {
    * only when there is something to clear.
    */
   async resetLoginAttempts(user: User): Promise<void> {
-    const securityId = user.security?.id;
-    if (!securityId) return;
-
-    await this.userSecurityRepository.query(
-      `
-      UPDATE "user_security"
-         SET "failed_login_attempts" = 0,
-             "lockout_until" = NULL
-       WHERE "id" = $1
-         AND ("failed_login_attempts" <> 0 OR "lockout_until" IS NOT NULL)
-      `,
-      [securityId],
+    // As the person, who just authenticated (`TokenService.generateAuthResponse` runs as them): by
+    // their id, whichever copy of them the caller holds — every person has a row
+    // (`UserSecurityRowSecurity1790201800000`).
+    await this.db.withinPerson(user.id, () =>
+      this.db.query(
+        `
+        UPDATE "user_security"
+           SET "failed_login_attempts" = 0,
+               "lockout_until" = NULL
+         WHERE "user_id" = $1
+           AND ("failed_login_attempts" <> 0 OR "lockout_until" IS NOT NULL)
+        `,
+        [user.id],
+      ),
     );
 
     // Keep the in-memory copy truthful for anything that inspects it later in the request.

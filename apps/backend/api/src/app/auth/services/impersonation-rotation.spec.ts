@@ -38,6 +38,9 @@ describeWithDb('impersonation survives token rotation', () => {
   let target: User;
 
   const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  /** A person's principal as the real loader reads it: as them (`UsersService.findUserByIdForAuth`). */
+  const principalOf = (id: string) =>
+    db.asPerson(id, async (m) => (await m.getRepository(User).findOne({ where: { id }, relations: ['roles', 'security'] })) ?? null);
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
@@ -54,7 +57,7 @@ describeWithDb('impersonation survives token rotation', () => {
       db.asTenant(org.id, (m) => m.getRepository(User).save({
         firstName: name, lastName: 'X', email: `${name}-${unique()}@example.test`,
         organizationId: org.id, status: UserStatus.ACTIVE, roles: [role],
-        security: Object.assign(new UserSecurity(), { tokenVersion: 0 }),
+        // Their credentials row is the database's to create with them (`users_open_credential`).
       } as unknown as User));
     operator = await mk('operator');
     target = await mk('target');
@@ -62,8 +65,7 @@ describeWithDb('impersonation survives token rotation', () => {
     // Read as the real loader reads it: in the person's unit of work, where their roles are theirs
     // (`UsersService.findUserByIdForAuth`).
     const usersService = {
-      findUserByIdForAuth: (id: string) =>
-        db.asPerson(id, async (m) => (await m.getRepository(User).findOne({ where: { id }, relations: ['roles', 'security'] })) ?? null),
+      findUserByIdForAuth: principalOf,
     };
     const securityAnalysis = {
       resetLoginAttempts: jest.fn(),
@@ -116,7 +118,7 @@ describeWithDb('impersonation survives token rotation', () => {
   const claimsOf = (accessToken: string) => jwt.decode(accessToken) as JwtPayload;
 
   async function impersonate() {
-    const full = (await ds.getRepository(User).findOne({ where: { id: target.id }, relations: ['roles', 'security'] }))!;
+    const full = (await principalOf(target.id))!;
     return tokens.generateAuthResponse(full, {
       isImpersonating: true,
       originalUserId: operator.id,
@@ -161,7 +163,7 @@ describeWithDb('impersonation survives token rotation', () => {
   });
 
   it('a normal session cannot be turned into an impersonation by a rotation', async () => {
-    const full = (await ds.getRepository(User).findOne({ where: { id: target.id }, relations: ['roles', 'security'] }))!;
+    const full = (await principalOf(target.id))!;
     const start = await tokens.generateAuthResponse(full);
     const rotated = await sessions.refreshAccessToken(start.refreshToken);
     expect(claimsOf(rotated.accessToken).isImpersonating).toBeUndefined();

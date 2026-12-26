@@ -1092,6 +1092,138 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 - **Recuperación:** se revierte la imagen, no el esquema. El `down` quita las políticas y las
   funciones, y retira los permisos del rol dueño.
 
+## 5e-6 · Las credenciales (`user_security`)
+
+Una fila son las credenciales de una persona:
+
+- el hash de su contraseña y la versión que lleva cada token suyo;
+- el presupuesto de intentos fallidos y su bloqueo;
+- los enlaces para restablecer y para desbloquear (como hashes);
+- el secreto del segundo factor, su último paso y sus códigos de respaldo;
+- un cambio de correo pendiente.
+
+La tabla no tenía política. Cualquier petición de cualquier empresa podía leer el hash y el secreto
+TOTP de todos, o escribirlos, y borrarlos. Que una persona tuviera fila lo decidía cada camino, y seis
+la creaban tarde, uno detrás de un `catch` vacío. Al revisar los caminos aparecieron cuatro defectos
+más, con evidencia en `soluciones-fragiles.md`:
+
+- F-08: el segundo factor devolvía un código de respaldo ya gastado.
+- F-09: un enlace de restablecimiento servía dos veces.
+- F-10: la caducidad del enlace dependía de la zona horaria del proceso.
+- F-11: en una ráfaga, varios intentos fallidos se creían el que bloqueó.
+
+Migración `1790201800000-UserSecurityRowSecurity`:
+
+- **De su persona.** `user_security_own` (lectura), `user_security_own_changes` (cambio) y
+  `user_security_own_opening` (alta): la fila de la persona de la conexión. Nadie la borra; se va
+  con la persona.
+  - Su principal se lee como ella.
+  - Lo que hace con su contraseña, su segundo factor o su correo es una petición suya.
+  - Un enlace o un primer factor, una vez verificado, se usa como la persona que probó.
+- **Toda persona tiene la suya.** El disparador diferido `users_open_credential` la crea al
+  confirmar la transacción que crea a la persona, si esta no la escribió. Las que faltaban se
+  crean en la migración. La invitación y el SSO ya no la crean. La del fundador se escribe como él,
+  en la transacción del alta (`actAsCreatedPersonWithin`).
+- **Antes de autenticar,** seis funciones de `virtex_user_credentials`:
+
+| Función | Qué hace |
+|---|---|
+| `user_sign_in_credential(persona)` | El hash y el fin del bloqueo, lo que compara un inicio de sesión con contraseña. Nada más de la fila. |
+| `user_sign_in_failed(persona, intentos, segundos)` | Cuenta un intento con la fila bloqueada, engancha el bloqueo al agotar el presupuesto y dice si ya estaba (F-11). Rechaza un presupuesto fuera de 1–100 intentos y de 1 s a un día. |
+| `user_unlock_link_issue(persona, hash, ttl)` | Escribe el enlace de desbloqueo solo mientras la cuenta está bloqueada. Devuelve cuándo acaba el bloqueo. |
+| `user_unlock_link_redeem(hash)` | Con un enlace vivo: limpia bloqueo, contador y enlace, una vez. Devuelve de quién es. |
+| `user_password_reset_issue(persona, hash, ttl)` | Escribe el enlace de restablecimiento. En una petición de empresa, solo a la propia persona o a quien tiene en ella su casa. |
+| `user_password_reset_holder(hash)` | De quién es un enlace vivo. El restablecimiento se hace como esa persona. |
+
+- El dueño no inicia sesión ni salta RLS.
+  - Lee solo las columnas que comparan las funciones.
+  - Actualiza solo el presupuesto, el bloqueo y los dos enlaces.
+  - Inserta solo la fila vacía de una persona.
+  - Nunca lee el segundo factor ni escribe un hash de contraseña.
+- `password_reset_expires` pasa a `timestamptz` (F-10), y las caducidades las calcula la base de
+  datos.
+- **Límite que no se elimina.** Las funciones acotan lo que alcanza una conexión sin persona o de
+  otro contexto. No acotan el código de la aplicación: como `virtex_app` puede emitir un enlace sin
+  nadie y canjearlo como la persona. Lo que llama a estas funciones lo acotan la revisión,
+  `verify:security` y la auditoría.
+
+### Cambios en la aplicación
+
+- `CredentialStore` (`users/persistence/credential-store.ts`) envuelve las funciones y los cambios
+  que se hacen como la persona.
+- **Inicio de sesión.** `UsersService.findCredentialsForSignIn` trae el hash por su función en la
+  misma sentencia y devuelve un candidato que no es la entidad (`SignInCandidate`), así que nada
+  puede guardarlo. La mejora del hash se hace como la persona y solo sobre el que se verificó.
+- **Intentos y desbloqueo.** `SecurityAnalysisService.handleFailedLoginAttempt` recibe la persona y
+  usa su función. `resetLoginAttempts` limpia como la persona. `AccountUnlockService` emite y canjea
+  el enlace por sus funciones y toma los minutos del bloqueo de la base de datos.
+- **Segundo factor.** `MfaOrchestratorService.complete2faLogin` comprueba el segundo factor como la
+  persona y ya no guarda la fila entera (F-08).
+- **Restablecer contraseña.** `PasswordRecoveryService.resetPassword` busca el titular del enlace y
+  escribe el hash nuevo y el consumo en una sentencia (F-09). La invitación consume el enlace, activa
+  la cuenta y escribe la contraseña como la persona, en una transacción. El restablecimiento que
+  pide un administrador va por `user_password_reset_issue`. `findMemberWithSecurity` pasa a
+  `findMemberToAdminister` y ya no carga las credenciales del miembro.
+- **Lectura de la fila en 2FA.** `TwoFactorAuthService.ensureSecurityEntity` lee la fila propia y,
+  si falta, lo dice como el invariante roto que es. Ya no la crea dentro de un `catch` vacío.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `user-security-row-security.integration.spec.ts`, como `virtex_app`, 11 pruebas.
+  - Ni otra persona, ni la empresa sin persona, ni nadie ve, cambia o borra la fila. Ella la ve y la
+    cambia, y tampoco la borra. Nadie abre la fila de otro.
+  - Una persona escrita sola tiene fila al acabar. Una que escribe la suya la conserva. Una creada y
+    borrada en la misma transacción no deja nada. Ninguna transacción ajena se convierte en la
+    persona que creó.
+  - El inicio de sesión real lee el hash por su función. Sin nadie no se lee de la tabla.
+  - 5 ráfagas de 10 intentos simultáneos: siempre 10 contados, exactamente uno dice que bloqueó
+    (F-11). Un presupuesto fuera de rango se rechaza. Limpiar como la persona no escribe nada si no
+    hay nada que limpiar.
+  - El enlace de desbloqueo solo se emite bloqueada, se canjea una vez y caducado no sirve.
+  - Restablecer la contraseña:
+    - el enlace lo emiten la persona y su empresa de casa, y otra empresa no;
+    - un hash mal formado se rechaza;
+    - con 3 restablecimientos simultáneos escribe uno (F-09).
+  - El segundo factor ya no devuelve un código gastado (F-08).
+  - La caducidad es la misma leída en tres zonas, y la spec pasa con el proceso en
+    `America/Santo_Domingo` y `Asia/Tokyo` (F-10).
+  - La mejora del hash solo sobre el que se verificó.
+  - Los permisos exactos del rol dueño.
+- `previous-version-sessions.spec.ts`: 16 pruebas, 1 nueva (`users.service.ts:1166-1170`,
+  `security-analysis.service.ts:229-240` y `:289-296`, `password-recovery.service.ts:78` y `:90-98`
+  de de0f62de).
+- Discriminación:
+  - Sin RLS, otra empresa ve, cambia y borra la fila de la persona: `{seen:1, changed:1, removed:1}`.
+  - Sin las políticas de persona, fallan 6 de las 11.
+  - Con el cuerpo anterior de `user_sign_in_failed`, falla la ráfaga («Received length: 6»).
+  - Sin `previous_version_sessions`, fallan 2 de las 16.
+- `verify:rls-runtime`: 10 comprobaciones nuevas, 93 en total, con los servicios reales.
+  - El inicio de sesión encuentra el hash sin nadie, y un intento fallido se cuenta sin nadie.
+  - La persona ve y limpia lo suyo. Otra persona, la empresa sin persona y nadie no ven nada.
+  - Una empresa que no es su casa no le envía un enlace. La persona sí lo pide, y el enlace se
+    reconoce sin nadie.
+- `verify:rls`: 17 tablas con políticas propias. 9 siguen siendo de identidad o tenencia.
+- Ida y vuelta de la migración, sin la clave aleatoria `\restrict` de `pg_dump`:
+  - antes `8c2b89ae832dc62f`, `down` `8c2b89ae832dc62f`;
+  - `up` `4ffef339caef0747`, `up` otra vez `4ffef339caef0747`.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración crea las filas que faltaban, con sus valores por defecto, y convierte la
+  caducidad del enlace leyendo como UTC lo guardado. Un enlace vivo escrito por un proceso en otra
+  zona adelanta o atrasa su caducidad esa diferencia, una vez, dentro de su hora. Con la zona de la
+  migración en UTC, PostgreSQL convierte la columna sin reescribir la tabla.
+- **Versión anterior:** conserva lo suyo (`previous_version_sessions`). Sin la política nadie podría
+  iniciar sesión. Su cascada convive con el disparador. Conserva sus propias carreras.
+- **Recuperación:** se revierte la imagen, no el esquema. El `down` quita políticas, disparador,
+  funciones e índice, retira los permisos del rol dueño, desactiva RLS y devuelve la caducidad a
+  `timestamp`. Las filas creadas se quedan: una fila con sus valores por defecto es lo que creaba el
+  camino perezoso.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -1258,12 +1390,12 @@ de código de producción. Se corrigieron sin tocar la línea base:
 
 ## Tablas que siguen sin política propia
 
-Las 10 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 9 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
 | D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), ~~`roles`~~, ~~`user_roles`~~ (5d-6) | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
-| E | `users`, `user_security`, ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), ~~`mcp_oauth_tokens`~~ (5e-5), `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
+| E | `users`, ~~`user_security`~~ (5e-6), ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), ~~`mcp_oauth_tokens`~~ (5e-5), `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

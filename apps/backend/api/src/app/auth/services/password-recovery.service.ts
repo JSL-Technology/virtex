@@ -11,12 +11,12 @@ import { ResetPasswordDto } from '../dto/reset-password.dto';
 import { SetPasswordFromInvitationDto } from '../dto/set-password-from-invitation.dto';
 import { AuthConfig } from '../auth.config';
 import { UserStatus } from '../../users/entities/user.entity/user.entity';
-import { UserSecurity } from '../../users/entities/user-security.entity';
 import { PasswordService } from './password.service';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../i18n/localized.exception';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { CredentialStore } from '../../users/persistence/credential-store';
 
 /**
  * The stored form of a reset or invitation token.
@@ -46,6 +46,10 @@ export class PasswordRecoveryService {
     // The reset link proves who the person is; their sessions are ended as them
     // (`RefreshTokenRowSecurity1790201500000`).
     private readonly db: TenantUnitOfWork,
+    // Nobody is signed in to write a reset link, or to find whose a link is: two bounded functions
+    // (`UserSecurityRowSecurity1790201800000`). What a link or an invitation then proves is done as
+    // that person.
+    private readonly credentials: CredentialStore,
   ) {}
 
   public async sendPasswordResetLink(forgotPasswordDto: ForgotPasswordDto): Promise<{ message: string }> {
@@ -53,7 +57,7 @@ export class PasswordRecoveryService {
     const genericMessage = 'Si existe una cuenta con ese correo, se ha enviado un enlace para restablecer la contraseña.';
 
     const normalizedEmail = email.trim().toLowerCase();
-    const user = await this.userRepository.findOne({ where: { email: normalizedEmail }, relations: ['security'] });
+    const user = await this.userRepository.findOne({ where: { email: normalizedEmail } });
     if (!user) {
       await this.simulateDelay();
       return { message: genericMessage };
@@ -75,12 +79,13 @@ export class PasswordRecoveryService {
 
   private async issueResetToken(user: User): Promise<void> {
     const rawToken = crypto.randomBytes(32).toString('base64url');
-    const tokenHash = hashOpaqueToken(rawToken);
     const expirationTime = AuthConfig.JWT_RESET_PASSWORD_EXPIRATION;
-    if (!user.security) user.security = new UserSecurity();
-    user.security.passwordResetToken = tokenHash;
-    user.security.passwordResetExpires = new Date(Date.now() + this.convertToMs(expirationTime));
-    await saveIdentity(this.userRepository.manager, user);
+    const issued = await this.credentials.issuePasswordReset(
+      user.id,
+      hashOpaqueToken(rawToken),
+      Math.round(this.convertToMs(expirationTime) / 1000),
+    );
+    if (!issued) throw new Error(`No credentials row for ${user.id}: every person has one (users_open_credential).`);
 
     await this.mailService.sendPasswordResetEmail(user, rawToken, expirationTime);
   }
@@ -90,15 +95,19 @@ export class PasswordRecoveryService {
 
     const tokenHash = hashOpaqueToken(token);
 
-    const user = await this.userRepository
-      // tenant-scope-guard-allow: recuperación de contraseña. Se busca por correo, que es global, y
-      // ocurre sin sesión: no hay empresa activa por la que filtrar.
-      .createQueryBuilder('user')
-      .innerJoinAndSelect('user.security', 'security')
-      .where('security.passwordResetToken = :tokenHash', { tokenHash })
-      .andWhere('security.passwordResetExpires > :now', { now: new Date() })
-      .getOne();
+    // Nobody is signed in: whose unexpired link this is, and nothing else
+    // (`user_password_reset_holder`). From here on the link is the proof, and the reset is done as
+    // the person it proves.
+    const holder = await this.credentials.passwordResetHolder(tokenHash);
+    if (!holder) {
+      throw new UnauthorizedError('auth.verification_token_invalid_or_expired');
+    }
+    return this.db.withinPerson(holder, () => this.resetAs(holder, tokenHash, password, twoFactorCode));
+  }
 
+  private async resetAs(holder: string, tokenHash: string, password: string, twoFactorCode: string | undefined): Promise<User> {
+    // tenant-scope-guard-allow: `users` is global; the person the reset link just proved, read as them.
+    const user = await this.userRepository.findOne({ where: { id: holder }, relations: ['security'] });
     if (!user || !user.security) {
       throw new UnauthorizedError('auth.verification_token_invalid_or_expired');
     }
@@ -144,13 +153,21 @@ export class PasswordRecoveryService {
     // Calling argon2.hash() directly here silently ignored ARGON2_* config — the same class of
     // dead-configuration bug that was already fixed inside PasswordService.
     await this.passwordService.assertNotBreached(password);
-    user.security.passwordHash = await this.passwordService.hash(password);
+    const passwordHash = await this.passwordService.hash(password);
+
+    // The new hash written and the link spent in ONE statement, conditional on the link: of two
+    // resets with the same link, exactly one writes (F-09). This used to find the person by the link
+    // and save the whole row later, after hashing and the breach lookup: two requests with one link
+    // both found it, both wrote, and the first was told its password was set when the second's won.
+    if (!(await this.credentials.resetPassword(user.id, tokenHash, passwordHash))) {
+      throw new UnauthorizedError('auth.verification_token_invalid_or_expired');
+    }
+    user.security.passwordHash = passwordHash;
     user.security.passwordResetToken = null;
     user.security.passwordResetExpires = null;
     user.security.tokenVersion = (user.security.tokenVersion || 0) + 1;
 
     await this.userCacheService.clearUserSession(user.id);
-    const saved = await saveIdentity(this.userRepository.manager, user);
 
     // End every session, exactly as `AuthService.changePassword` does.
     //
@@ -163,9 +180,9 @@ export class PasswordRecoveryService {
     //
     // NIST SP 800-63B §7.1 — which `changePassword` already cites — does not distinguish between
     // the two ways of changing a password.
-    await this.db.withinPerson(user.id, () => this.sessionInvalidator.terminateAllSessions(user.id));
+    await this.sessionInvalidator.terminateAllSessions(user.id);
 
-    return saved;
+    return user;
   }
 
   async getInvitationDetails(token: string) {
@@ -197,22 +214,19 @@ export class PasswordRecoveryService {
         status: UserStatus.PENDING,
         invitationTokenExpires: MoreThan(new Date()),
       },
-      // No roles: nothing here reads them, and nobody is signed in to read them as. The session
-      // that follows loads the principal through the sign-in path (`AuthFacade`).
-      relations: ['security'],
+      // No roles and no credentials: nothing here reads them, and nobody is signed in to read them
+      // as. The session that follows loads the principal through the sign-in path (`AuthFacade`).
     });
 
     if (!user) {
       throw new UnauthorizedError('auth.invitation_token_invalid_has_expired');
     }
 
-    if (!user.security) user.security = new UserSecurity();
-
     // Routed through PasswordService so the configured Argon2id parameters actually apply.
     // Calling argon2.hash() directly here silently ignored ARGON2_* config — the same class of
     // dead-configuration bug that was already fixed inside PasswordService.
     await this.passwordService.assertNotBreached(password);
-    user.security.passwordHash = await this.passwordService.hash(password);
+    const passwordHash = await this.passwordService.hash(password);
     user.status = UserStatus.ACTIVE;
     //  Llegar aquí ES la prueba de que la dirección funciona: el token de invitación se envió por
     //  correo a esa dirección y sólo quien la lee ha podido presentarlo. La cuenta quedaba con
@@ -225,20 +239,27 @@ export class PasswordRecoveryService {
     user.invitationToken = null;
     user.invitationTokenExpires = null;
 
-    // Consume the token atomically before anything is written: of two concurrent redemptions of
-    // the same link, exactly one clears it and the other finds nothing to clear.
-    // tenant-scope-guard-allow: one identity row, found above by the secret its invitation carried.
-    const consumed = await this.userRepository
-      .createQueryBuilder()
-      .update(User)
-      .set({ invitationToken: null, invitationTokenExpires: null })
-      .where('id = :id AND "invitationToken" = :tokenHash', { id: user.id, tokenHash })
-      .execute();
-    if (!consumed.affected) {
-      throw new UnauthorizedError('auth.invitation_token_invalid_has_expired');
-    }
-
-    await saveIdentity(this.userRepository.manager, user);
+    // The invitation proves the address it was sent to: from here, as that person, in ONE
+    // transaction — the token consumed, the account activated, the password they chose written
+    // (their credentials are theirs, `UserSecurityRowSecurity1790201800000`). Of two concurrent
+    // redemptions of the same link exactly one consumes it, and a failure after that gives the
+    // link back.
+    await this.db.withinPerson(user.id, () =>
+      this.db.transaction(async () => {
+        // tenant-scope-guard-allow: one identity row, found above by the secret its invitation carried.
+        const consumed = await this.userRepository
+          .createQueryBuilder()
+          .update(User)
+          .set({ invitationToken: null, invitationTokenExpires: null })
+          .where('id = :id AND "invitationToken" = :tokenHash', { id: user.id, tokenHash })
+          .execute();
+        if (!consumed.affected) {
+          throw new UnauthorizedError('auth.invitation_token_invalid_has_expired');
+        }
+        await saveIdentity(this.userRepository.manager, user);
+        await this.credentials.setPassword(user.id, passwordHash);
+      }),
+    );
     return user;
   }
 

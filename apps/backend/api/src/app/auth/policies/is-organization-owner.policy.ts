@@ -47,7 +47,7 @@ export class IsOrganizationOwnerPolicy implements IPolicy {
         // whose home tenant is customer A, invited into customer B, could not be removed or
         // administered by B even though they hold a live role there and work in the data.
         //
-        // `findOneByOrg`, `findMemberWithSecurity` and `findAllByOrg` all resolve authority by
+        // `findOneByOrg`, `findMemberToAdminister` and `findAllByOrg` all resolve authority by
         // membership. This is the same question, so it gets the same answer.
         if (resourceId) {
             // tenant-scope-guard-allow: `users` es global y aquí solo se pregunta si el id nombra a

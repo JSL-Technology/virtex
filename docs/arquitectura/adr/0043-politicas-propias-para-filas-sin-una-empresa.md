@@ -108,6 +108,19 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
    misma sentencia. `mcp_oauth_token_rotate` gasta el token de refresco y escribe el par nuevo
    juntos. Con dos sentencias, una reutilización concurrente revocaba la familia antes de que el
    ganador escribiera su par, y el par quedaba vivo.
+
+   Lo que se decide según el estado de una fila se lee después de bloquearla. En READ COMMITTED,
+   un UPDATE que espera el bloqueo vuelve a evaluar la fila que cambia, pero una subconsulta de su
+   `FROM` conserva la instantánea de antes de esperar. `user_sign_in_failed` (las credenciales,
+   `user_security`) bloquea la fila con `SELECT … FOR UPDATE`, lee si ya estaba bloqueada y después
+   cuenta el intento. Con la subconsulta, de 3 a 6 intentos de cada ráfaga de 10 decían «bloqueé
+   yo», y cada uno enviaba un enlace que dejaba sin valor al anterior (F-11).
+
+   Una tabla que toda persona debe tener tiene su fila por invariante de la base de datos, no por
+   cada camino que la necesite. El disparador diferido `users_open_credential` crea la de
+   `user_security` al confirmar la transacción que crea a la persona, si esta no la escribió. Así
+   ningún camino la crea tarde, y el que la encuentre ausente lo dice como el invariante roto que
+   es.
 7. **Dentro de `actAsTenantWithin`, el código ve la empresa con la que actúa la conexión.** La
    función cambiaba la empresa de la conexión y dejaba la del contexto de la petición. Lo que el
    código preguntaba (`organizationId()`, un `TenantRepository`, `withTenant`) respondía otra

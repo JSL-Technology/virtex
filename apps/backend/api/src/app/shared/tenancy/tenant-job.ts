@@ -246,6 +246,57 @@ export async function actAsCreatedTenant(manager: EntityManager, organizationId:
 }
 
 /**
+ * Runs `work` inside the caller's transaction AS the person it has just created, then gives the
+ * transaction back the person it had: none.
+ *
+ * For a signup: the founder of a new company is created in the onboarding's transaction, and the
+ * password they chose is theirs — their credentials row is written as them
+ * (`UserSecurityRowSecurity1790201800000`), as everything of a person's is. The signup has proven
+ * control of the address already (`SignupIdentityService`); the transaction is the onboarding's
+ * own, so it is the onboarding that says, once, that it now acts for the person it created.
+ *
+ * It refuses a transaction that already acts for a person: that one would be somebody else's
+ * request creating an identity, and what it writes is not the new person's to claim. The setting is
+ * transaction-local, as `actAsTenantWithin`'s, and so is refused outside a transaction. If `work`
+ * fails the transaction is rolled back with the setting.
+ */
+export async function actAsCreatedPersonWithin<T>(manager: EntityManager, userId: string, work: () => Promise<T>): Promise<T> {
+  if (!manager.queryRunner?.isTransactionActive) {
+    throw new Error(
+      'actAsCreatedPersonWithin runs in the caller\'s transaction: outside one, a transaction-local setting lasts a single statement.',
+    );
+  }
+  const [{ acting }]: Array<{ acting: string | null }> = await manager.query(
+    `SELECT NULLIF(current_setting('app.current_user_id', true), '') AS acting`,
+  );
+  if (acting) {
+    throw new Error(`This transaction acts for person ${acting}: it cannot become the person it created.`);
+  }
+  const restore = () => manager.query(`SELECT set_config('app.current_user_id', '', true)`);
+  await manager.query(`SELECT set_config('app.current_user_id', $1, true)`, [userId]);
+  let result: T;
+  try {
+    result = await work();
+  } catch (error) {
+    // As `actAsTenantWithin`: an aborted transaction (25P02) discards the setting with its
+    // rollback; any other failure to restore means it may still act for the person, and is not
+    // swallowed.
+    try {
+      await restore();
+    } catch (restoreError) {
+      if ((restoreError as { code?: string })?.code === '25P02') throw error;
+      throw new AggregateError(
+        [error, restoreError],
+        'actAsCreatedPersonWithin could not give the transaction back its person after a failure; the transaction must not be used further.',
+      );
+    }
+    throw error;
+  }
+  await restore();
+  return result;
+}
+
+/**
  * Runs `work` inside the caller's transaction AS `organizationId`, then gives the transaction back
  * the context it had.
  *

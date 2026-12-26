@@ -60,6 +60,11 @@ describeWithDb('SignupIdentityService', () => {
       return { founder, user, organization, administrator };
     });
   };
+  /** Their credentials, read as them: they are theirs (`UserSecurityRowSecurity1790201800000`). */
+  const passwordOf = async (userId: string) =>
+    (
+      await db.asPerson(userId, (m) => m.query(`SELECT password_hash FROM user_security WHERE user_id = $1`, [userId]))
+    )[0]?.password_hash as string | undefined;
   // Read by the administrator: every company's assignments of the person.
   const rolesOf = async (userId: string) =>
     (
@@ -92,14 +97,17 @@ describeWithDb('SignupIdentityService', () => {
     });
     expect(founder.isNewIdentity).toBe(true);
 
-    const stored = await ds.getRepository(User).findOneOrFail({ where: { id: user.id }, relations: ['security'] });
+    const stored = await ds.getRepository(User).findOneOrFail({ where: { id: user.id } });
     expect(stored).toMatchObject({ email, organizationId: first.organization.id, isEmailVerified: true, status: UserStatus.ACTIVE });
-    expect(stored.security?.passwordHash).toBe('argon-hash-of-the-first-signup');
+    // Written as the person the signup created, in its transaction: one row, with their hash.
+    expect(await passwordOf(user.id)).toBe('argon-hash-of-the-first-signup');
+    expect(await admin.query(`SELECT count(*)::int AS rows FROM user_security WHERE user_id = $1`, [user.id])).toEqual([{ rows: 1 }]);
     expect(await rolesOf(user.id)).toEqual([`${first.organization.id}:${first.administrator.name}`]);
   });
 
   it('somebody who already uses the product: the same identity, the new company’s administrator role, nothing else touched', async () => {
-    const [before] = await ds.getRepository(User).find({ where: { email }, relations: ['security'] });
+    const [before] = await ds.getRepository(User).find({ where: { email } });
+    const passwordBefore = await passwordOf(before.id);
     const rolesBefore = await rolesOf(before.id);
 
     const { founder, user, ...second } = await signUp('QA-arq07-founder-second', {
@@ -113,9 +121,10 @@ describeWithDb('SignupIdentityService', () => {
     expect(founder.isNewIdentity).toBe(false);
     expect(user.id).toBe(before.id);
 
-    const after = await ds.getRepository(User).findOneOrFail({ where: { id: before.id }, relations: ['security'] });
+    const after = await ds.getRepository(User).findOneOrFail({ where: { id: before.id } });
     // Their password, name, phone and home company are theirs; founding a company changes none of it.
-    expect(after.security?.passwordHash).toBe(before.security?.passwordHash);
+    expect(passwordBefore).toBe('argon-hash-of-the-first-signup');
+    expect(await passwordOf(before.id)).toBe(passwordBefore);
     expect([after.firstName, after.phone, after.organizationId]).toEqual([before.firstName, before.phone, before.organizationId]);
     // The roles they had are kept, and the new one is scoped to the new company.
     expect(await rolesOf(before.id)).toEqual(

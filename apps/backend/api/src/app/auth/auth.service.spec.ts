@@ -1,4 +1,5 @@
 import { AccountUnlockService } from './services/account-unlock.service';
+import { CredentialStore } from '../users/persistence/credential-store';
 import { tenantRepositoryToken, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
 
@@ -151,6 +152,7 @@ describe('AuthService', () => {
         { provide: MfaOrchestratorService, useValue: mockMfaOrchestratorService },
         { provide: PasswordService, useValue: { verify: jest.fn(), verifyDummy: jest.fn() } },
         { provide: AccountUnlockService, useValue: { notifyLocked: jest.fn() } },
+        { provide: CredentialStore, useValue: { upgradePasswordHash: jest.fn().mockResolvedValue(true) } },
         // The session describes the company of the asking window; these suites ask with none.
         { provide: ActiveCompanyResolver, useValue: { principalFor: jest.fn(async (user: unknown) => user) } },
         // Step-up now re-authenticates with the strongest factor the account has, so the

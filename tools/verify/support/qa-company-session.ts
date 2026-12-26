@@ -25,7 +25,7 @@ import {
   PendingRegistration,
   PendingRegistrationStatus,
 } from '../../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
-import { asCompany } from './as-company';
+import { asCompany, asPerson } from './as-company';
 import { operatorConnection } from './operator-connection';
 import { purgeProbeAccounts } from '../probe-cleanup';
 import { Test } from '@nestjs/testing';
@@ -312,7 +312,10 @@ export async function qaMemberSession(
      VALUES ('QA', $1, $2, 'ACTIVE', $3, true) RETURNING "id"`,
     [label, email, company.organizationId],
   );
-  await ds.query(`INSERT INTO "user_security" ("user_id", "password_hash") VALUES ($1, $2)`, [user.id, await argon2.hash(password, { type: argon2.argon2id })]);
+  // Their credentials row is the database's to create with them (`users_open_credential`), and
+  // theirs to write: the password, as the person (`UserSecurityRowSecurity1790201800000`).
+  const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+  await asPerson(app, user.id, (db) => db.query(`UPDATE "user_security" SET "password_hash" = $2 WHERE "user_id" = $1`, [user.id, passwordHash]));
   for (const membership of [{ organizationId: company.organizationId, permissions }, ...elsewhere]) {
     await asCompany(app, membership.organizationId, async (db) => {
       const [role] = await db.query<Array<{ id: string }>>(

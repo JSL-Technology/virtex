@@ -214,7 +214,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'organizations', why: 'El registro de inquilinos. Acotarlo por inquilino es circular.' },
 
   { table: 'users', why: 'Se lee para autenticar, antes de que exista contexto de inquilino. `organization_id` es nullable: una persona puede no pertenecer aún a ninguna empresa.' },
-  { table: 'user_security', why: 'Credenciales. Se leen en el login, antes del contexto de inquilino.' },
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
   { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
 
@@ -462,6 +461,23 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'De su persona: el primer par se escribe como la persona cuyo código se canjeó, y la lista y el cierre de sus agentes conectados son peticiones de ella. Antes de autenticar, cuatro funciones de `virtex_mcp_oauth_tokens`: `mcp_oauth_token_resolve` (el token de acceso vivo de ese hash), `mcp_oauth_token_rotate` (gasta el de refresco y escribe el par nuevo en una sola sentencia, bajo bloqueo; uno gastado revoca toda la autorización), `mcp_oauth_token_revoke` (RFC 7009) y `mcp_oauth_tokens_purge_expired` (las autorizaciones cuyo último token caducó hace más de un día).',
     migration: '1790201700000-McpOAuthTokenRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
+  },
+  {
+    table: 'user_security',
+    policies: [
+      'user_security_own',
+      'user_security_own_changes',
+      'user_security_own_opening',
+      'user_security_credentials',
+      'user_security_session_registry',
+    ],
+    scope:
+      'De su persona: la lee y la cambia ella, y nadie la borra (se va con la persona). Toda persona tiene la suya: la crea la base de datos con ella (`users_open_credential`), y la del fundador se escribe como él (`actAsCreatedPersonWithin`). Antes de autenticar, funciones de `virtex_user_credentials`: `user_sign_in_credential` (el hash y el bloqueo, nada más de la fila), `user_sign_in_failed` (cuenta un intento bajo bloqueo de fila), `user_unlock_link_issue` y `user_unlock_link_redeem`, `user_password_reset_issue` (en una petición de empresa, solo a quien tiene en ella su casa) y `user_password_reset_holder`. `refresh_sessions_end_all` sube la versión de token con su propia política.',
+    migration: '1790201800000-UserSecurityRowSecurity',
     previousVersion: {
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,

@@ -10,6 +10,7 @@ import { VerificationType } from '../entities/verification-code.entity';
 import { AuthConfig } from '../auth.config';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
+import { actAsCreatedPersonWithin } from '../../shared/tenancy/tenant-job';
 import { replaceRolesInOrganization } from '../../users/persistence/identity-writes';
 import type { Organization } from '../../organizations/entities/organization.entity';
 import type { Role } from '../../roles/entities/role.entity';
@@ -199,12 +200,6 @@ export class SignupIdentityService {
   }
 
   private async createFounder(manager: EntityManager, founder: FounderIdentity, organization: Organization, administrator: Role): Promise<User> {
-    const userSecurity = manager.create(UserSecurity, {
-      passwordHash: founder.passwordHash,
-      failedLoginAttempts: 0,
-      lockoutUntil: null,
-    });
-
     const user = manager.create(User, {
       firstName: founder.firstName,
       lastName: founder.lastName,
@@ -216,10 +211,14 @@ export class SignupIdentityService {
       organizationId: organization.id,
       roles: [administrator],
       status: UserStatus.ACTIVE,
-      security: userSecurity,
     });
     // identity-writes-allow: a brand-new identity from signup; it has no roles anywhere else.
     await manager.save(user);
+    // Their credentials, with the password they chose, written as them in this same transaction
+    // (`UserSecurityRowSecurity1790201800000`): the onboarding acts for the person it created.
+    user.security = await actAsCreatedPersonWithin(manager, user.id, () =>
+      manager.save(manager.create(UserSecurity, { userId: user.id, passwordHash: founder.passwordHash })),
+    );
     return user;
   }
 

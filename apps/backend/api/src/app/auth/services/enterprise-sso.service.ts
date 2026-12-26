@@ -5,7 +5,6 @@ import * as crypto from 'crypto';
 import { IdentityProvider } from '../entities/identity-provider.entity';
 import { OrganizationDomain } from '../../organizations/entities/organization-domain.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
-import { UserSecurity } from '../../users/entities/user-security.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { SocialUser } from '../interfaces/social-user.interface';
 import { OidcClientConfig, OidcProviderService } from './oidc-provider.service';
@@ -195,18 +194,15 @@ export class EnterpriseSsoService {
 
   /** JIT provisioning: create the user inside the IdP's organization with a default role. */
   private async provisionUser(idp: IdentityProvider, socialUser: SocialUser): Promise<User> {
-    // One transaction in the IdP's company: the user, its security row and its role either all
-    // exist or none do, and the policies see the company the account is being created in — the
-    // default role among them: a company's roles are read in the company (AUDIT-008), and outside
-    // it this found none and refused every provisioning.
+    // One transaction in the IdP's company: the user and its role either both exist or neither
+    // does, and the policies see the company the account is being created in — the default role
+    // among them: a company's roles are read in the company (AUDIT-008), and outside it this found
+    // none and refused every provisioning. The person's credentials row, with no local password,
+    // is the database's to create as the transaction commits (`users_open_credential`): it is
+    // theirs, not the company's to write.
     await this.db.within(idp.organizationId, () =>
       this.db.transaction(async (manager) => {
         const role = await this.resolveDefaultRole(idp);
-        const security = manager.create(UserSecurity, {
-          passwordHash: null, // SSO users have no local password.
-          failedLoginAttempts: 0,
-          lockoutUntil: null,
-        });
 
         const user = manager.create(User, {
           firstName: socialUser.firstName || socialUser.email.split('@')[0],
@@ -224,7 +220,6 @@ export class EnterpriseSsoService {
           // `assertCanAssignRoleById` at the moment it was set.
           roles: [role],
           status: UserStatus.ACTIVE,
-          security,
         });
         // identity-writes-allow: JIT provisioning creates the identity; it has no roles anywhere else.
         await manager.save(user);

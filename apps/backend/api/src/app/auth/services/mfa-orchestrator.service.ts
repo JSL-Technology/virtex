@@ -1,6 +1,5 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
-import { Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
@@ -15,7 +14,6 @@ import { AuditTrailService } from '../../audit/audit.service';
 import { ActionType } from '../../audit/entities/audit-log.entity';
 import { TokenService } from './token.service';
 import { UsersService } from '../../users/users.service';
-import { UserSecurity } from '../../users/entities/user-security.entity';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { FrontendUrlService } from '../../mail/frontend-url.service';
 import { SmsAbuseGuardService } from './sms-abuse.guard.service';
@@ -24,7 +22,7 @@ import { BadRequestError, InternalServerError, ServiceUnavailableError, Unauthor
 import { I18nService } from '../../i18n/i18n.service';
 import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
 import { currentLanguage } from '../../i18n/request-locale';
-import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A stable, non-identifying handle for a verification destination, for logs. */
 function hashTarget(target: string): string {
@@ -49,8 +47,6 @@ export class MfaOrchestratorService {
 
   constructor(
     private readonly codes: VerificationCodeStore,
-    @InjectTenantRepository(UserSecurity)
-    private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly smsProvider: AbstractSmsProvider,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
@@ -63,6 +59,9 @@ export class MfaOrchestratorService {
     private readonly links: FrontendUrlService,
     private readonly smsAbuseGuard: SmsAbuseGuardService,
     private readonly i18n: I18nService,
+    // The second factor is checked as the person the first one proved: their TOTP step, their
+    // backup codes and their budget are theirs (`UserSecurityRowSecurity1790201800000`).
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async sendEmailOtp(userId: string, email: string) {
@@ -309,6 +308,12 @@ export class MfaOrchestratorService {
   }
 
   async complete2faLogin(user: User, code: string, ipAddress?: string, userAgent?: string, rememberMe = false) {
+    // The first factor proved who this is (a verified password, a federated assertion, a pending
+    // session the server issued for them): the second is checked as them.
+    return this.db.withinPerson(user.id, () => this.checkSecondFactor(user, code, ipAddress, userAgent, rememberMe));
+  }
+
+  private async checkSecondFactor(user: User, code: string, ipAddress: string | undefined, userAgent: string | undefined, rememberMe: boolean) {
       // A locked account cannot complete a second factor either.
       //
       // The lockout was only ever consulted on the password step, so once an attacker had the
@@ -344,7 +349,7 @@ export class MfaOrchestratorService {
          // that would never lock. Counting the attempt here covers every route that completes a
          // second factor, because they all arrive through this method.
          // (NIST SP 800-63B §5.2.2; OWASP ASVS 2.2.1; CWE-307.)
-         await this.securityAnalysisService.handleFailedLoginAttempt(user);
+         await this.securityAnalysisService.handleFailedLoginAttempt(user.id);
 
          await this.auditService.record(
             user.id,
@@ -360,12 +365,10 @@ export class MfaOrchestratorService {
          throw new UnauthorizedError('auth.invalid_two_step_recovery_code');
       }
 
-    // Reset attempts on successful 2FA
-    if (user.security && (user.security.failedLoginAttempts > 0 || user.security.lockoutUntil)) {
-       user.security.failedLoginAttempts = 0;
-       user.security.lockoutUntil = null;
-       await this.userSecurityRepository.save(user.security);
-    }
+    // The budget is cleared by `generateAuthResponse` below, with a conditional UPDATE of its two
+    // columns (`SecurityAnalysisService.resetLoginAttempts`). This used to save the whole row from
+    // the copy read before the code was checked, which wrote back a backup code another request
+    // had spent meanwhile, and its TOTP step (F-08).
 
     // H-13 FIX: Minimize PII in audit payloads. Store userId as primary identifier;
     // use hashed email (not plain-text) and truncated UA to reduce exposure in logs

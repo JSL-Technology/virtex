@@ -149,7 +149,6 @@ describeWithDb('verification_codes row-level security', () => {
       new MfaOrchestratorService(
         store,
         {} as never,
-        {} as never,
         jwtService as never,
         { getOrThrow: jest.fn(() => 'secret'), get: jest.fn() } as never,
         {} as never,
@@ -161,6 +160,7 @@ describeWithDb('verification_codes row-level security', () => {
         {} as never,
         {} as never,
         {} as never,
+        db.uow,
       );
 
     it('confirms a sign-up address from its magic link once, and refuses a link of another send', async () => {
@@ -188,7 +188,7 @@ describeWithDb('verification_codes row-level security', () => {
 
     it("checks the sign-in's SMS code as the person, and spends it", async () => {
       await store.issue(VerificationType.LOGIN_2FA, { person: alice }, await argon2.hash('888888'), { expiresAt: inFiveMinutes() });
-      const analysis = new SecurityAnalysisService({} as never, {} as never, {} as never, store, {} as never, {} as never, {} as never, {} as never, db.uow);
+      const analysis = new SecurityAnalysisService({} as never, {} as never, {} as never, store, {} as never, {} as never, {} as never, db.uow, {} as never);
       const user = { id: alice, security: {} } as never;
       expect(await analysis.validateTwoFactorCode(user, '000000')).toBe(false);
       expect(await analysis.validateTwoFactorCode(user, '888888')).toBe(true);

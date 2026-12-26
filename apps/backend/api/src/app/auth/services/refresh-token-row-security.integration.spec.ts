@@ -41,7 +41,7 @@ describeWithDb('refresh_tokens row-level security', () => {
       `INSERT INTO users ("firstName", "lastName", email, organization_id) VALUES ($1, 'QA', $2, $3) RETURNING id`,
       [name, `qa-sessions-${name}-${stamp}@virtex.test`, organization],
     );
-    await db.admin.query(`INSERT INTO user_security (user_id) VALUES ($1)`, [id]);
+    // Their credentials row: the database creates it with them (`users_open_credential`).
     return id as string;
   };
 

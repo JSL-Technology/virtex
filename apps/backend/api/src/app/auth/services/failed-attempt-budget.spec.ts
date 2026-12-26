@@ -15,12 +15,29 @@ import { SecurityAnalysisService } from './security-analysis.service';
  * una sentencia condicional sobre una fila y no un `save()` del grafo entero.
  */
 describe('SecurityAnalysisService.resetLoginAttempts', () => {
+  // What the statement does to the row — clears both columns, and writes nothing when there is
+  // nothing to clear — is checked against PostgreSQL, as the person, in
+  // `user-security-row-security.integration.spec.ts`. Here: that it is one statement, conditional
+  // on the row, run as the person who just authenticated.
   function build() {
-    const query = jest.fn().mockResolvedValue([]);
+    const actingFor: string[] = [];
+    const query = jest.fn().mockResolvedValue([[], 0]);
+    const db = {
+      withinPerson: jest.fn(async (person: string, work: () => Promise<unknown>) => {
+        actingFor.push(person);
+        try {
+          return await work();
+        } finally {
+          actingFor.pop();
+        }
+      }),
+      query: jest.fn((sql: string, params: unknown[]) => query(sql, params, [...actingFor])),
+    };
     const service = new SecurityAnalysisService(
       {} as never, {} as never, {} as never, {} as never,
-      { query } as never,
-      {} as never, {} as never, {} as never, {} as never,
+      {} as never, {} as never, {} as never,
+      db as never,
+      {} as never,
     );
     return { service, query };
   }
@@ -31,17 +48,18 @@ describe('SecurityAnalysisService.resetLoginAttempts', () => {
       security: { id: 'sec-1', failedLoginAttempts: 4, lockoutUntil: new Date() },
     }) as never;
 
-  it('clears the counter and the lockout in one statement', async () => {
+  it('clears the counter and the lockout in one statement, as the person', async () => {
     const { service, query } = build();
 
     await service.resetLoginAttempts(userWithSecurity());
 
     expect(query).toHaveBeenCalledTimes(1);
-    const [sql, params] = query.mock.calls[0];
+    const [sql, params, actingFor] = query.mock.calls[0];
     expect(sql).toContain('UPDATE "user_security"');
     expect(sql).toContain('"failed_login_attempts" = 0');
     expect(sql).toContain('"lockout_until" = NULL');
-    expect(params).toEqual(['sec-1']);
+    expect(params).toEqual(['user-1']);
+    expect(actingFor).toEqual(['user-1']);
   });
 
   /**
@@ -70,10 +88,10 @@ describe('SecurityAnalysisService.resetLoginAttempts', () => {
     expect(user.security.lockoutUntil).toBeNull();
   });
 
-  it('does nothing for a user with no security row rather than throwing', async () => {
+  it('clears by the person, whichever copy of them the caller holds', async () => {
     const { service, query } = build();
 
     await expect(service.resetLoginAttempts({ id: 'u' } as never)).resolves.toBeUndefined();
-    expect(query).not.toHaveBeenCalled();
+    expect(query.mock.calls[0][1]).toEqual(['u']);
   });
 });

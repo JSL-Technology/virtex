@@ -28,6 +28,8 @@ import { TokenService } from '../../apps/backend/api/src/app/auth/services/token
 import { SessionService } from '../../apps/backend/api/src/app/auth/services/session.service';
 import { SessionRevocationService } from '../../apps/backend/api/src/app/auth/services/session-revocation.service';
 import { McpOAuthService } from '../../apps/backend/api/src/app/ai/mcp/mcp-oauth.service';
+import { CredentialStore } from '../../apps/backend/api/src/app/users/persistence/credential-store';
+import { SecurityAnalysisService } from '../../apps/backend/api/src/app/auth/services/security-analysis.service';
 import { createHash } from 'node:crypto';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
@@ -734,6 +736,47 @@ async function main() {
   check('agentes: la empresa sin persona no ve sus tokens', await asTenant(ORG_A, agentTokenRows), 0);
   await mcp.revoke(agentTokens.refresh_token);
   check('agentes: revocar el de refresco termina también el de acceso', await mcp.resolve(agentTokens.access_token), null);
+
+  // 25. Las credenciales (AUDIT-008): son de su persona. El login real lee el hash por su función,
+  // sin nadie autenticado; un intento fallido se cuenta igual; la persona las ve y las limpia; otra
+  // persona y una empresa no ven las de nadie; un enlace para restablecer lo escribe la propia
+  // persona, o la empresa que es su casa, y ninguna otra.
+  const credentialStore = app.get(CredentialStore);
+  const analysis = app.get(SecurityAnalysisService);
+  const credentialRows = () =>
+    uow.query(`SELECT count(*)::int AS n FROM user_security WHERE user_id = $1`, [PERSON_A]).then((r: Array<{ n: number }>) => r[0].n);
+  check('credenciales: la persona ve las suyas', await asRequest(ORG_A, PERSON_A, credentialRows), 1);
+  check('credenciales: otra persona, en su empresa, no las ve', await asRequest(ORG_B, PERSON_B, credentialRows), 0);
+  check('credenciales: la empresa de la persona, sin persona, no las ve', await asTenant(ORG_A, credentialRows), 0);
+  check('credenciales: sin nadie autenticado, no se ven', await credentialRows(), 0);
+  const [{ email: emailOfA }] = (await dataSource.query(`SELECT email FROM users WHERE id = $1`, [PERSON_A])) as Array<{ email: string }>;
+  const candidate = await users.findCredentialsForSignIn(emailOfA);
+  check('credenciales: el login real encuentra a la persona y su credencial, sin nadie autenticado', [candidate?.id, candidate !== null && 'credential' in candidate], [PERSON_A, true]);
+  const attempts = () =>
+    asRequest(ORG_A, PERSON_A, () =>
+      uow.query(`SELECT failed_login_attempts AS n FROM user_security WHERE user_id = $1`, [PERSON_A]).then((r: Array<{ n: number }>) => r[0].n),
+    );
+  await analysis.resetLoginAttempts({ id: PERSON_A } as never);
+  await analysis.handleFailedLoginAttempt(PERSON_A);
+  check('credenciales: un intento fallido se cuenta sin nadie autenticado', await attempts(), 1);
+  await analysis.resetLoginAttempts({ id: PERSON_A } as never);
+  check('credenciales: la persona limpia el contador como ella', await attempts(), 0);
+  const resetLink = createHash('sha256').update(`rls-runtime-reset-${Date.now()}`).digest('hex');
+  check(
+    'credenciales: una empresa que no es su casa no le envía un enlace para restablecer',
+    await asRequest(ORG_B, PERSON_B, () =>
+      credentialStore.issuePasswordReset(PERSON_A, resetLink, 900).then(
+        () => 'enviado',
+        (error: Error & { code?: string }) => (error.code === '42501' && /only to a person whose home it is/.test(error.message) ? 'rechazado' : error.message),
+      ),
+    ),
+    'rechazado',
+  );
+  check('credenciales: la persona pide su enlace', await asRequest(ORG_B, PERSON_A, () => credentialStore.issuePasswordReset(PERSON_A, resetLink, 900)), true);
+  check('credenciales: el enlace se reconoce sin nadie autenticado', await credentialStore.passwordResetHolder(resetLink), PERSON_A);
+  await asRequest(ORG_A, PERSON_A, () =>
+    uow.query(`UPDATE user_security SET password_reset_token = NULL, password_reset_expires = NULL WHERE user_id = $1`, [PERSON_A]),
+  );
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {

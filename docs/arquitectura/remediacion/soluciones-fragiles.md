@@ -267,3 +267,162 @@ detectan una reutilización. La llama cada hora `McpOAuthRetentionService`.
 dos días y queda entera la que tiene un token vivo, aunque su otro token caducara hace dos días.
 
 Estado: I · P · PG.
+
+## F-08 · Completar el segundo factor devolvía a la base de datos un código de respaldo ya gastado
+
+**Evidencia.** `auth/services/mfa-orchestrator.service.ts:363-368`, en `035ef052`:
+
+```ts
+// Reset attempts on successful 2FA
+if (user.security && (user.security.failedLoginAttempts > 0 || user.security.lockoutUntil)) {
+   user.security.failedLoginAttempts = 0;
+   user.security.lockoutUntil = null;
+   await this.userSecurityRepository.save(user.security);
+}
+```
+
+`user.security` es la copia que se leyó antes de comprobar el código. `save` escribe la fila
+entera desde esa copia, y con ella los códigos de respaldo y el último paso TOTP. Lo que otra
+petición hubiera cambiado mientras tanto se perdía. Además era redundante:
+`TokenService.generateAuthResponse` limpia el contador con una sentencia condicional
+(`resetLoginAttempts`).
+
+Medido en PostgreSQL 16 con el servicio real y `035ef052`. Una cuenta con 2 intentos fallidos y los
+códigos `[X, Y]`. Otra petición gasta `Y`. Esta completa el segundo factor con `X`:
+
+```text
+F08 {"spentByTheOtherRequest":"h:YYYY-YYYY","spentByThisOne":"h:XXXX-XXXX","leftInTheDatabase":["h:YYYY-YYYY"]}
+```
+
+El código `Y`, que ya se había usado, volvió a ser válido.
+
+**Corrección.** Se quitó el `save`. El contador lo limpia `resetLoginAttempts` con un UPDATE de sus
+dos columnas, como la persona, y los códigos de respaldo los gasta `burnBackupCode` con su propio
+UPDATE condicional. Ningún camino guarda ya la fila entera de credenciales desde una copia
+(`UserSecurityRowSecurity1790201800000`).
+
+**Pruebas.** `user-security-row-security.integration.spec.ts`, «F-08»: mismo escenario con el
+servicio real. Después queda `[]`.
+
+Estado: I · P · PG.
+
+## F-09 · Un enlace para restablecer la contraseña servía dos veces
+
+**Evidencia.** `auth/services/password-recovery.service.ts`, `resetPassword`, en `035ef052`. La
+persona se buscaba por el enlace (líneas 93-100) y la fila se guardaba entera al final (línea 153).
+En medio están la verificación del segundo factor, la comparación con la contraseña anterior, la
+consulta de contraseñas filtradas y el hash Argon2id, que juntas tardan decenas de milisegundos:
+
+```ts
+const user = await this.userRepository
+  .createQueryBuilder('user')
+  .innerJoinAndSelect('user.security', 'security')
+  .where('security.passwordResetToken = :tokenHash', { tokenHash })
+  .andWhere('security.passwordResetExpires > :now', { now: new Date() })
+  .getOne();
+// …
+user.security.passwordHash = await this.passwordService.hash(password);
+user.security.passwordResetToken = null;
+// …
+const saved = await saveIdentity(this.userRepository.manager, user);
+```
+
+Medido con el servicio real y `035ef052`, con 80 ms en el hash, la verificación y la consulta de
+filtradas (lo que tardan en producción). Dos restablecimientos simultáneos con el mismo enlace:
+
+```text
+F09 {"outcomes":["reset","reset"],"kept":"h:second-new-password"}
+```
+
+Los dos respondieron «contraseña cambiada». La primera persona cree que su contraseña es la suya,
+y la que queda es la de la otra petición.
+
+**Corrección.** `user_password_reset_holder` dice de quién es un enlace vivo, y nada más. El resto
+se hace como esa persona. El hash nuevo y el consumo del enlace van en una sola sentencia,
+condicionada al enlace (`CredentialStore.resetPassword`): de varias peticiones con el mismo enlace,
+escribe exactamente una. Las demás reciben `auth.verification_token_invalid_or_expired`.
+
+**Pruebas.** `user-security-row-security.integration.spec.ts`, «F-09»: tres restablecimientos
+simultáneos, uno escribe y dos se rechazan. El hash que queda es el del que escribió, el enlace se
+borra y la versión de token sube una vez.
+
+Estado: I · P · PG.
+
+## F-10 · La caducidad del enlace de restablecimiento dependía de la zona horaria de quien lo escribía
+
+**Evidencia.** `users/entities/user-security.entity.ts:45`, en `035ef052`:
+
+```ts
+@Column({ name: 'password_reset_expires', type: 'timestamp', nullable: true })
+```
+
+La columna era `timestamp without time zone`. El controlador de `pg` serializa un `Date` en la hora
+local del proceso, y la columna descarta el desplazamiento. Ninguna parte de la aplicación ni del
+`Dockerfile` fija `TZ`. Medido con el servicio real y `035ef052`: el mismo enlace de 15 minutos,
+escrito por procesos en tres zonas y leído contra `now()` en UTC:
+
+| `TZ` del proceso | Valor guardado | Segundos que le quedan |
+|---|---|---|
+| `UTC` | `2026-12-26 14:40:09` | 900 |
+| `America/Santo_Domingo` | `2026-12-26 10:40:20` | **−13 500** (nace caducado) |
+| `Asia/Tokyo` | `2026-12-26 23:40:31` | **33 300** (vive 9 h 15 min) |
+
+En un solo proceso con una zona fija la comparación de la aplicación coincidía consigo misma, y por
+eso no se veía. Se rompe en cuanto escriben y leen dos procesos con zonas distintas, o cambia la zona
+de la imagen, o compara la base de datos.
+
+**Corrección.** La columna pasa a `timestamptz`. La migración la convierte en una transacción con
+`TimeZone = UTC`, que coincide con lo que escribió el despliegue actual. Así PostgreSQL 12+ no
+reescribe la tabla. La caducidad la calcula la base de datos (`now() + make_interval(…)`) y se
+compara con el mismo reloj.
+
+**Pruebas.** `user-security-row-security.integration.spec.ts`, «F-10»: el tipo es
+`timestamp with time zone`. Leído en tres zonas de sesión, la diferencia de segundos restantes es de
+como mucho 1. La spec completa pasa también con el proceso en `America/Santo_Domingo` y en
+`Asia/Tokyo` (11/11 en cada una).
+
+Estado: I · P · PG.
+
+## F-11 · En una ráfaga de intentos fallidos, varios se creían el que bloqueó la cuenta
+
+**Evidencia.** `auth/services/security-analysis.service.ts:203-227`, en `035ef052`:
+
+```ts
+// `was_locked` is read from the row as it was BEFORE this statement (the `FROM` subquery sees
+// the pre-update snapshot), so the caller can tell the attempt that ENGAGED the lock from the
+// ones made while it was already on. Only the first deserves an email to the owner (QA C-09);
+UPDATE "user_security" us
+   SET "failed_login_attempts" = us."failed_login_attempts" + 1, "lockout_until" = CASE … END
+  FROM (SELECT "id", ("lockout_until" IS NOT NULL AND "lockout_until" > now()) AS was_locked
+          FROM "user_security" WHERE "id" = $1) prev
+ WHERE us."id" = $1 AND prev."id" = us."id"
+RETURNING us."failed_login_attempts", us."lockout_until", prev.was_locked
+```
+
+El comentario solo vale sin concurrencia. En READ COMMITTED, un UPDATE que espera el bloqueo de la
+fila vuelve a evaluar esa fila con su versión nueva, pero la subconsulta del `FROM` conserva la
+instantánea de antes de esperar. Todos los intentos que se pusieron en cola detrás del que bloqueó
+leyeron «no estaba bloqueada». El contador sí era exacto (`col = col + 1` usa la versión nueva).
+
+Cada intento que se cree «el que bloqueó» envía un correo de desbloqueo con un enlace nuevo, y
+cada enlace sustituye al anterior. Medido con el servicio real y `035ef052`: 10 ráfagas de 10
+intentos fallidos simultáneos. Las 10 contaron exactamente 10, y esto es cuántos dijeron «bloqueé
+yo» en cada ráfaga:
+
+```text
+F11 {"lockedNowPerBurst":[3,6,6,6,6,6,6,5,6,6]}
+```
+
+Son de 3 a 6 correos por bloqueo, y en todos menos el último el enlace ya no sirve. La espera del
+caché de `notifyLocked` (leer y luego escribir) no lo evitaba, porque compite igual.
+
+**Corrección.** `user_sign_in_failed` (`UserSecurityRowSecurity1790201800000`) primero bloquea la
+fila con `SELECT … FOR UPDATE` y lee su bloqueo, y después hace el UPDATE. Un intento concurrente
+espera el bloqueo y luego ve el que engendró el anterior. La primera versión de esta misma función
+copiaba la subconsulta, y la prueba nueva la detectó antes del commit (6 en una ráfaga).
+
+**Pruebas.** `user-security-row-security.integration.spec.ts`: 5 ráfagas de 10 intentos
+simultáneos. En cada una, exactamente un intento dice que bloqueó y el contador llega a 10. Con el
+cuerpo anterior de la función, la misma prueba falla («Received length: 6»).
+
+Estado: I · P · PG.

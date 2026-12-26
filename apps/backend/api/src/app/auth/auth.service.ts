@@ -18,7 +18,8 @@ import { TokenService } from './services/token.service';
 import { MfaOrchestratorService } from './services/mfa-orchestrator.service';
 import { TwoFactorAuthService } from './services/two-factor-auth.service';
 import { PasswordService } from './services/password.service';
-import { AccountUnlockService } from './services/account-unlock.service';
+import { AccountUnlockService, type LockedPerson } from './services/account-unlock.service';
+import { CredentialStore } from '../users/persistence/credential-store';
 import {
   AuthAccountLockedEvent,
   AuthEvents,
@@ -80,6 +81,8 @@ export class AuthService extends SessionSwitchPort {
     private readonly accountUnlockService: AccountUnlockService,
     private readonly activeCompany: ActiveCompanyResolver,
     // The narrow port, not OrgSettingsService: `auth` must not depend on `organizations`.
+    // The hash upgrade after a verified password, as the person (`UserSecurityRowSecurity1790201800000`).
+    private readonly credentials: CredentialStore,
   ) { super(); }
 
   async login(loginUserDto: LoginUserDto & { twoFactorCode?: string }, ipAddress?: string, userAgent?: string): Promise<LoginResult> {
@@ -115,13 +118,13 @@ export class AuthService extends SessionSwitchPort {
     // password was wrong while it was right, reset it, and was still locked out. See
     // `assertNotLockedOut` for why that disclosure is accepted and what bounds it.
     // ------------------------------------------------------------------------------------
-    const isLockedOut = Boolean(
-      user?.security?.lockoutUntil && new Date() < user.security.lockoutUntil,
-    );
+    const lockoutUntil = user?.credential?.lockoutUntil ?? null;
+    const isLockedOut = Boolean(lockoutUntil && new Date() < lockoutUntil);
 
+    const storedHash = user?.credential?.passwordHash ?? null;
     let isPasswordValid = false;
-    if (user?.security?.passwordHash) {
-        isPasswordValid = await this.passwordService.verify(user.security.passwordHash, password);
+    if (storedHash) {
+        isPasswordValid = await this.passwordService.verify(storedHash, password);
     } else {
         // Equalise timing so an unknown address is not measurably faster than a real one.
         await this.passwordService.verifyDummy(password);
@@ -129,7 +132,7 @@ export class AuthService extends SessionSwitchPort {
 
     if (!user || !isPasswordValid) {
           if (user) {
-              const { lockedNow } = await this.securityAnalysisService.handleFailedLoginAttempt(user);
+              const { lockedNow } = await this.securityAnalysisService.handleFailedLoginAttempt(user.id);
               // This attempt is the one that locked the account: tell the owner, at the address on
               // the account, and give them a way back in that does not involve waiting (QA C-09).
               // Not awaited into the reply's timing: the email is queued either way.
@@ -147,7 +150,7 @@ export class AuthService extends SessionSwitchPort {
 
     // The password is right. That is still not enough while the account is locked, and saying so
     // is what leaked it — so this says nothing the wrong-password branch above does not.
-    await this.assertNotLockedOut(user, isLockedOut, ipAddress, userAgent, correlationId);
+    await this.assertNotLockedOut(user, lockoutUntil, isLockedOut, ipAddress, userAgent, correlationId);
 
     if (user.status !== UserStatus.ACTIVE) {
        this.eventEmitter.emit(
@@ -164,7 +167,7 @@ export class AuthService extends SessionSwitchPort {
 
     // Login is the only moment the plaintext is legitimately available, so it is the only
     // chance to transparently upgrade a hash created under weaker Argon2 parameters.
-    await this.upgradePasswordHashIfNeeded(user, password);
+    if (storedHash) await this.upgradePasswordHashIfNeeded(user.id, storedHash, password);
 
     // The credential is proven: now the person's principal — every role they hold and the companies
     // they may act in, read as them (`UsersService.findUserByIdForAuth`).
@@ -274,7 +277,8 @@ export class AuthService extends SessionSwitchPort {
    * counting it slid the lock forward every time the owner checked whether it had expired.
    */
   private async assertNotLockedOut(
-    user: User,
+    user: LockedPerson,
+    lockoutUntil: Date | null,
     isLockedOut: boolean,
     ipAddress?: string,
     userAgent?: string,
@@ -291,7 +295,7 @@ export class AuthService extends SessionSwitchPort {
       new AuthAccountLockedEvent(
         user.id,
         user.email,
-        user.security?.lockoutUntil ?? null,
+        lockoutUntil,
         true,
         ipAddress,
         userAgent,
@@ -303,7 +307,6 @@ export class AuthService extends SessionSwitchPort {
     // the service, so retrying the form does not flood it.
     await this.accountUnlockService.notifyLocked(user);
 
-    const lockoutUntil = user.security?.lockoutUntil ?? null;
     const minutes = AccountUnlockService.minutesRemaining(lockoutUntil) || 1;
     const retryAfterSeconds = lockoutUntil
       ? Math.max(1, Math.ceil((lockoutUntil.getTime() - Date.now()) / 1000))
@@ -551,14 +554,15 @@ export class AuthService extends SessionSwitchPort {
    * configured. Failures are swallowed: an upgrade is an optimisation, never a reason to fail a
    * login the user has already legitimately passed.
    */
-  private async upgradePasswordHashIfNeeded(user: User, plainPassword: string): Promise<void> {
+  private async upgradePasswordHashIfNeeded(userId: string, currentHash: string, plainPassword: string): Promise<void> {
     try {
-      const hash = user.security?.passwordHash;
-      if (!hash || !this.passwordService.needsRehash(hash)) return;
+      if (!this.passwordService.needsRehash(currentHash)) return;
 
-      user.security.passwordHash = await this.passwordService.hash(plainPassword);
-      await this.usersService.save(user);
-      this.logger.log({ event: 'password_hash_upgraded', userId: user.id }, 'Password hash upgraded to current Argon2 parameters');
+      // As the person, whose password was just verified; only over the hash that verified it.
+      const upgraded = await this.credentials.upgradePasswordHash(userId, currentHash, await this.passwordService.hash(plainPassword));
+      if (upgraded) {
+        this.logger.log({ event: 'password_hash_upgraded', userId }, 'Password hash upgraded to current Argon2 parameters');
+      }
     } catch (error) {
       this.logger.warn(`Password hash upgrade failed: ${(error as Error).message}`);
     }

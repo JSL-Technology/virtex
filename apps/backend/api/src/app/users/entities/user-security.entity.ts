@@ -35,6 +35,8 @@ export class UserSecurity {
   @Column({ name: 'lockout_until', type: 'timestamptz', nullable: true })
   lockoutUntil: Date | null;
 
+  /** SHA-256 of the reset link; found by `user_password_reset_holder` (`UserSecurityRowSecurity1790201800000`). */
+  @Index('IDX_user_security_password_reset_token', { where: '"password_reset_token" IS NOT NULL' })
   @Column({
     name: 'password_reset_token',
     type: 'varchar',
@@ -42,7 +44,8 @@ export class UserSecurity {
   })
   passwordResetToken?: string | null;
 
-  @Column({ name: 'password_reset_expires', type: 'timestamp', nullable: true })
+  /** An instant: it was a wall-clock time without zone, read in whatever zone the reader ran in. */
+  @Column({ name: 'password_reset_expires', type: 'timestamptz', nullable: true })
   passwordResetExpires?: Date | null;
 
   /**

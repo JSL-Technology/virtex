@@ -124,6 +124,7 @@ Todas las migraciones de esta rama admiten la versión anterior encima. Las que 
 | `1790201500000-RefreshTokenRowSecurity` | Inicia sesión, renueva, cierra y barre sus sesiones como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Sin la política nadie podía iniciar sesión ni renovar una sesión. |
 | `1790201600000-McpOAuthCodeRowSecurity` | Escribe el código de un agente en el consentimiento y lo canjea en el endpoint de tokens como antes (`previous_version_sessions`), con el repositorio y sin persona estampada. Sin la política ningún agente podía conectarse. |
 | `1790201700000-McpOAuthTokenRowSecurity` | Escribe, renueva, resuelve y revoca los tokens de sus agentes como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Sin la política ningún agente podía obtener, renovar ni usar un token. Conserva su propia carrera en la rotación. |
+| `1790201800000-UserSecurityRowSecurity` | Inicia sesión, cuenta y limpia intentos, y escribe y busca enlaces de restablecimiento como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Su cascada escribe la fila de una persona nueva dentro de la transacción que la crea, así que el disparador diferido no hace nada. La caducidad del enlace pasa a `timestamptz`: la versión anterior la escribe y compara como `Date`, que la columna guarda como el instante que es. Conserva sus propias carreras (F-08, F-09, F-11). |
 
 ## Pendiente (requiere administración del repositorio)
 
