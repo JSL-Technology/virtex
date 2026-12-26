@@ -1116,3 +1116,51 @@ Con el código anterior, las dos se detienen con `canceling statement due to loc
   definida, como lo está en CI.
 
 Estado: I · P · PG. Pendiente: CI (`db:deploy` con las contraseñas de CI, de 18 y 24 caracteres).
+
+## F-23 · La moneda de una operación entre empresas estaba en dos columnas, y la que se lee podía faltar
+
+Es lo legacy L-3.
+
+**Evidencia.** En `851555e4`:
+
+- `intercompany/entities/intercompany-transaction.entity.ts`:
+  - línea 76: «Legacy column, kept in step with `currencyCode` so old rows still read»;
+  - línea 78: `currency: string`, un varchar sin longitud ni regla;
+  - línea 80: `currency_code`, varchar(3) y **nullable**.
+- `intercompany.service.ts`, línea 228: el servicio escribía las dos (`currency: currencyCode`), y
+  solo él las mantenía iguales.
+- La tabla admitía una fila con solo `currency`, y el código lee `currency_code` (la entidad y, por
+  ella, el `currencyProp` del mapa de relaciones). Tres suites insertaban exactamente eso:
+  - `consolidation.spec.ts:610`;
+  - `intercompany-row-security.integration.spec.ts:32` y `:62`;
+  - `tools/verify/rls-runtime.ts:305` y `:315`.
+- Ninguna de las dos columnas tenía CHECK ni clave foránea. Facturas, presupuestos, facturas de
+  proveedor y activos fijos sí la tienen hacia `currency(code)`.
+
+**Corrección.** `1790203300000-IntercompanyCurrencyCode`:
+
+- Antes de cambiar nada, cuenta lo que no puede resolver: filas con dos monedas distintas en las dos
+  columnas, que la fila no permite saber cuál se contabilizó, y códigos que el maestro no conoce. Si
+  hay alguna, se detiene y dice cuántas y qué códigos. No adivina.
+- Llena `currency_code`, en mayúsculas, desde `currency` donde faltaba.
+- `currency_code` pasa a NOT NULL, con `CHK_intercompany_transactions_currency_code` (tres
+  mayúsculas) y `FK_intercompany_transactions_currency` hacia `currency(code)`, añadidos `NOT VALID`
+  y luego validados.
+- Retira `currency`.
+- Down la devuelve, igual a `currency_code`. PostgreSQL la añade al final de la tabla: el esquema es
+  el mismo salvo esa posición. Comprobado: la definición de la tabla tras down, con la columna en su
+  sitio, da la misma huella que antes de up (`62cb5102`).
+
+La entidad declara el CHECK y la relación. El DTO de creación se llama `currencyCode`, como la columna
+y como el resto de la API; solo lo usaba `tools/verify/group-operations.ts`, que se actualiza.
+
+**Pruebas.** `intercompany/intercompany-currency-code.migration.spec.ts`, en PostgreSQL, con pasos
+confirmados:
+
+- se detiene ante una fila con dos monedas y ante un código desconocido (`XQZ`), sin cambiar nada;
+- up llena el código desde la columna vieja, también desde `usd ` en minúsculas y con espacio, y
+  retira la vieja;
+- después rechaza un código nulo (23502), en minúsculas (23514) y desconocido (23503);
+- down y up otra vez.
+
+Estado: I · P · PG. Pendiente: CI.

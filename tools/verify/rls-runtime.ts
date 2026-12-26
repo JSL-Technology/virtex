@@ -302,7 +302,7 @@ async function main() {
     uow
       .transaction(async (manager) => {
         const [{ id }] = await manager.query(
-          `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency, description)
+          `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency_code, description)
            VALUES ($1, $2, 1, 'DOP', 'verify:rls-runtime') RETURNING id`,
           [ORG_A, ORG_B],
         );
@@ -312,7 +312,7 @@ async function main() {
           const forged = await manager
             .transaction((attempt) =>
               attempt.query(
-                `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency, description)
+                `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency_code, description)
                  VALUES ($1, $2, 1, 'DOP', 'forjada') RETURNING id`,
                 [ORG_A, ORG_B],
               ),

@@ -29,7 +29,7 @@ describeWithDb('intercompany_transactions row-level security', () => {
     receiver = await createTestOrganization(db.admin, 'IC receptora', { inTenantOf: parent });
     outsider = await createTestOrganization(db.admin, 'IC ajena');
     [{ id: movement }] = await db.admin.query(
-      `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency, description)
+      `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency_code, description)
        VALUES ($1, $2, 1000, 'DOP', 'Préstamo entre filiales') RETURNING id`,
       [sender, receiver],
     );
@@ -59,7 +59,7 @@ describeWithDb('intercompany_transactions row-level security', () => {
     const record = (asCompany: string, from: string, to: string) =>
       db.asTenant(asCompany, (manager) =>
         manager.query(
-          `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency, description)
+          `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency_code, description)
            VALUES ($1, $2, 5, 'DOP', 'Prueba') RETURNING id`,
           [from, to],
         ),

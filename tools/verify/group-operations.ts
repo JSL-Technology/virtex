@@ -187,7 +187,7 @@ async function main() {
     { accounts: { defaultIntercompanyPayableAccountId: ofSubsidiary.payable } },
     { ...asSubsidiary, ...freshKey() },
   );
-  const movement = { toOrganizationId: subsidiaryId, date: today, amount: 5_000, currency: 'DOP', description: 'QA préstamo a la filial', fromAccountId: ofParent.bank, toAccountId: ofSubsidiary.bank };
+  const movement = { toOrganizationId: subsidiaryId, date: today, amount: 5_000, currencyCode: 'DOP', description: 'QA préstamo a la filial', fromAccountId: ofParent.bank, toAccountId: ofSubsidiary.bank };
   const outsiderMove = await outsider.call('POST', '/api/v1/intercompany/transactions', movement, freshKey());
   const moved = await parent.call('POST', '/api/v1/intercompany/transactions', movement, freshKey());
   const transactionId = moved.statusCode === 201 ? moved.json<{ id: string }>().id : '';

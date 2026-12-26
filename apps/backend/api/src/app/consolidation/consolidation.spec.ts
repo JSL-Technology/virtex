@@ -607,7 +607,7 @@ describeWithDb('group consolidation', () => {
       { accountId: subAccount['payable'], credit: 60_000 },
     ]);
     await db.admin.query(
-      `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency, description, transaction_date, status,
+      `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency_code, description, transaction_date, status,
                                               from_account_id, to_account_id, source_journal_entry_id, destination_journal_entry_id)
        VALUES ($1, $2, 1000, 'USD', 'QA préstamo', '2026-12-31', 'COMPLETED', $3, $4, $5, $6)`,
       [parentId, subsidiaryId, parentAccount['cash'], subAccount['cash'], (lent as { id: string }).id, (borrowed as { id: string }).id],

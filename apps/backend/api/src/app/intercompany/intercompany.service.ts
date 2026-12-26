@@ -105,7 +105,7 @@ export class IntercompanyService {
     actor: AuthenticatedUser,
   ): Promise<IntercompanyTransaction> {
     const actorUserId = actor.id;
-    const { toOrganizationId, date, amount, currency, description, fromAccountId, toAccountId } =
+    const { toOrganizationId, date, amount, currencyCode: requestedCurrency, description, fromAccountId, toAccountId } =
       dto;
 
     if (fromOrganizationId === toOrganizationId) {
@@ -167,7 +167,7 @@ export class IntercompanyService {
       // The destination amount is fixed here, at the transaction's date, and stored. Deriving it
       // later — which is what the previous code did, with a different formula from the one it used
       // inside the transaction — lets the two halves of one movement use two different rates.
-      const currencyCode = currency.toUpperCase();
+      const currencyCode = requestedCurrency.toUpperCase();
       const destinationCurrency = (toCurrency ?? currencyCode).toUpperCase();
       const rate = await this.exchangeRates.rateFor(
         currencyCode,
@@ -225,7 +225,6 @@ export class IntercompanyService {
           fromOrganizationId,
           toOrganizationId,
           amount: roundAmount(amount),
-          currency: currencyCode,
           currencyCode,
           exchangeRate: rate,
           destinationAmount,
