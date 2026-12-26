@@ -567,6 +567,39 @@ dueño no se veía, porque el dueño salta RLS.
   - la filial se escribe como ella y el enlace como la matriz, en la misma transacción;
   - el enlace escrito como la filial, lo que pasaba antes, da 42501.
 
+## Las herramientas de verificación como `virtex_app`
+
+CI ejecuta una docena de verificadores dos veces: como dueño y como `virtex_app`. Dos defectos
+hacían que, como `virtex_app`, fallaran o probaran otra cosa:
+
+- **Leer como la empresa leía sin empresa.** `qaCompanySession().query` y otros cinco sitios
+  hacían `runAsTenantJob(ds, empresa, () => ds.query(...))`. Desde la Fase 4, `DataSource.query`
+  toma una conexión del pool sin empresa; solo `TenantUnitOfWork` usa la de la unidad
+  (`tenant-unit-of-work.ts:96`). Como dueño se ve todo y la comprobación pasa por la razón
+  equivocada. Como `virtex_app` no se ve nada. Medido: `verify:books-language` como `virtex_app`
+  terminaba en `TypeError: Cannot read properties of undefined (reading 'id')`
+  (`books-language.ts:147`), porque el diario GENERAL de la propia empresa no aparecía.
+- **Escribir los fixtures de un miembro sin empresa.** `qaMemberSession` escribía el rol, la
+  pertenencia y la asignación sin empresa. Desde 5d-3, `user_organizations` lo rechaza: «new row
+  violates row-level security policy».
+
+La corrección:
+
+- `asCompany(app, empresa, (db) => …)` (`tools/verify/support/as-company.ts`) es la única forma en
+  que una herramienta actúa como empresa. Corre en una unidad de trabajo propia
+  (`TenantUnitOfWork.run`) y da al trabajo el manager de la unidad, que es el de su conexión.
+- `verify:data-access` rechaza `runAsTenantJob` bajo `tools/`, sin línea base. Se comprobó que
+  falla si se reintroduce.
+- Los fixtures de un miembro los escribe su empresa.
+- Las lecturas sueltas que quedaban, cada una como quien tiene derecho a verla:
+  - en `verify:exchange-rates`, el evento del feed. No tiene empresa, así que lo lee su autor, el
+    operador (`asPerson`, `audit_logs_own_reads`);
+  - en `verify:stored-pictures`, la pertenencia y la propia fila, como la empresa;
+  - en `verify:group-operations`, el movimiento intercompañía, como su emisor.
+- Destaparon dos defectos de producto, corregidos aparte: crear una filial devolvía 500 («Crear una
+  filial», más arriba), y una empresa argentina nueva quedaba sin ajuste por inflación (ADR-0040,
+  «Consecuencias»).
+
 ## Reversión: la versión anterior sobre estas políticas
 
 Un release malo se deshace arrancando la imagen anterior sobre el esquema que dejó este

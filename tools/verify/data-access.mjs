@@ -20,6 +20,13 @@
  * yet. This fails when a file goes over its count or a new file appears, and when a file comes in
  * UNDER its count: lower the baseline in the same change (`--prune` does it), so it only shrinks.
  *
+ * The tools act as a company only through `asCompany` (`tools/verify/support/as-company.ts`), which
+ * hands the work the unit of work's manager. `runAsTenantJob` is refused under `tools/`, with no
+ * baseline: its work is handed nothing, so a tool reached for the application's `DataSource`
+ * inside it — a pooled connection with no company, which as the owner sees every company and as
+ * `virtex_app` sees none. That is how `verify:books-language`, `verify:fixed-assets` and four
+ * others came to fail as `virtex_app` once the tenancy patch was gone.
+ *
  *   node tools/verify/data-access.mjs           check
  *   node tools/verify/data-access.mjs --prune   lower the baseline to what is left (never raises it)
  */
@@ -93,6 +100,24 @@ if (process.argv.includes('--prune')) {
 }
 
 const problems = [];
+
+// The tools: no baseline, nothing to migrate is left.
+const toolFiles = [];
+(function walk(dir) {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (name === 'node_modules') continue;
+    if (statSync(path).isDirectory()) walk(path);
+    else if (/\.(ts|mts|cts|mjs|js)$/.test(path)) toolFiles.push(path);
+  }
+})('tools');
+for (const file of toolFiles) {
+  if (file.split('\\').join('/') === 'tools/verify/data-access.mjs') continue;
+  const text = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const n = (text.match(/\brunAsTenantJob\(/g) ?? []).length;
+  if (n) problems.push(`${file}: runAsTenantJob ×${n} — act as the company with asCompany (tools/verify/support/as-company.ts), whose work gets the unit of work's manager`);
+}
+
 for (const [file, counts] of Object.entries(found)) {
   for (const [rule, n] of Object.entries(counts)) {
     const allowed = baseline[file]?.[rule] ?? 0;

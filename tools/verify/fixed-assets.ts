@@ -53,11 +53,10 @@
  *    before any charge, the acquisition is posted again and the earlier one reversed at its own
  *    figures — not converted a second time; the register and the ledger still agree.
  */
-import { DataSource } from 'typeorm';
 import { bootApplication, qaCompanySession, qaMemberSession } from './support/qa-company-session';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
 import { endOfLastEndedMonth } from '../../apps/backend/api/src/app/common/dates';
-import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { asCompany } from './support/as-company';
 import { ensureFiscalYearWithPeriods } from '../../apps/backend/api/src/app/accounting/provisioning/fiscal-calendar';
 import { LEDGER_STATUSES_SQL } from '../../apps/backend/api/src/app/contracts/accounting/ledger-statuses.contract';
 import type { DepreciationRunResult } from '../../apps/backend/api/src/app/fixed-assets/depreciation.service';
@@ -114,10 +113,9 @@ async function main() {
   const app = await bootApplication();
   const company = await qaCompanySession(app, 'Activos', 'pro', 'DO');
   check('a Dominican company is provisioned and its owner signs in', company.signedIn, company.organizationId);
-  const ds = app.get(DataSource);
 
   // Today in the company's own calendar, read in its tenant context as the API reads it.
-  const today = await runAsTenantJob(ds, company.organizationId, () => organizationToday(ds.manager, company.organizationId));
+  const today = await asCompany(app, company.organizationId, (db) => organizationToday(db, company.organizationId));
   const ended = endOfLastEndedMonth(today);
   const running = today.slice(0, 7);
   console.log(`  hoy en el calendario de la empresa: ${today}; último mes terminado: ${ended.slice(0, 7)}`);
@@ -141,8 +139,8 @@ async function main() {
   // The assets below entered service two months before the last that ended: in January and
   // February those months are last year's, and the company keeps that year's calendar too — as one
   // that has been trading does. Idempotent: in any other month it finds the year already there.
-  await runAsTenantJob(ds, company.organizationId, () =>
-    ensureFiscalYearWithPeriods(ds.manager, company.organizationId, `${month(-2).slice(0, 4)}-01-01`),
+  await asCompany(app, company.organizationId, (db) =>
+    ensureFiscalYearWithPeriods(db, company.organizationId, `${month(-2).slice(0, 4)}-01-01`),
   );
 
   // Every asset says how its cost entered the ledger (FINB-15): unless the body says otherwise —

@@ -25,7 +25,7 @@ import {
   PendingRegistration,
   PendingRegistrationStatus,
 } from '../../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
-import { runAsTenantJob } from '../../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { asCompany } from './as-company';
 import { purgeProbeAccounts } from '../probe-cleanup';
 import { Test } from '@nestjs/testing';
 
@@ -211,14 +211,13 @@ export async function joinQaCompany(
   { organizationId, email }: Pick<QaCompanySession, 'organizationId' | 'email'>,
   remoteAddress = '127.0.0.1',
 ): Promise<QaCompanySession> {
-  const ds = app.get(DataSource);
   const session = await signIn(app, email, QA_OWNER_PASSWORD, remoteAddress);
   return {
     organizationId,
     email,
     signedIn: session.signedIn,
     call: session.call,
-    query: <T>(sql: string, params: unknown[] = []) => runAsTenantJob(ds, organizationId, () => ds.query(sql, params)) as Promise<T[]>,
+    query: <T>(sql: string, params: unknown[] = []) => asCompany(app, organizationId, (db) => db.query(sql, params)) as Promise<T[]>,
   };
 }
 
@@ -272,10 +271,11 @@ export interface QaMemberSession {
  * — to prove through the product a separation of duties it enforces: who may keep a register and
  * who may dispose of what is in it, say.
  *
- * The role and the membership are written in the database, as the owner's platform roles are
- * above: through the API both take a step-up the owner's session has not made, and neither is what
- * is being verified — what the member may then do is. The address is a probe's, released with the
- * others by `purgeProbeAccounts`.
+ * The role, the membership and the assignment are written in the database, by the company they
+ * belong to (`asCompany`), under the policies the API's writes meet: through the API all three take
+ * a step-up the owner's session has not made, and none is what is being verified — what the member
+ * may then do is. The person and their password are not a company's (`users`, `user_security`).
+ * The address is a probe's, released with the others by `purgeProbeAccounts`.
  */
 export async function qaMemberSession(
   app: NestFastifyApplication,
@@ -290,27 +290,22 @@ export async function qaMemberSession(
   const remoteAddress = `127.${(stamp >> 16) & 0xff}.${(stamp >> 8) & 0xff}.${(stamp & 0xff) ^ 0x55}`;
   const email = `qa-${label.toLowerCase()}-${stamp}@example.test`;
   const password = 'QaMiembro!2026';
-  const [role] = await ds.query<Array<{ id: string }>>(
-    `INSERT INTO "roles" ("name", "description", "permissions", "is_system_role", "organization_id")
-     VALUES ($1, $2, $3, false, $4) RETURNING "id"`,
-    [`QA-${label}`, `QA: ${permissions.join(', ')}`, permissions.join(','), company.organizationId],
-  );
   const [user] = await ds.query<Array<{ id: string }>>(
     `INSERT INTO "users" ("firstName", "lastName", "email", "status", "organization_id", "is_email_verified")
      VALUES ('QA', $1, $2, 'ACTIVE', $3, true) RETURNING "id"`,
     [label, email, company.organizationId],
   );
   await ds.query(`INSERT INTO "user_security" ("user_id", "password_hash") VALUES ($1, $2)`, [user.id, await argon2.hash(password, { type: argon2.argon2id })]);
-  await ds.query(`INSERT INTO "user_organizations" ("user_id", "organization_id") VALUES ($1, $2)`, [user.id, company.organizationId]);
-  await ds.query(`INSERT INTO "user_roles" ("user_id", "role_id") VALUES ($1, $2)`, [user.id, role.id]);
-  for (const other of elsewhere) {
-    const [otherRole] = await ds.query<Array<{ id: string }>>(
-      `INSERT INTO "roles" ("name", "description", "permissions", "is_system_role", "organization_id")
-       VALUES ($1, $2, $3, false, $4) RETURNING "id"`,
-      [`QA-${label}`, `QA: ${other.permissions.join(', ')}`, other.permissions.join(','), other.organizationId],
-    );
-    await ds.query(`INSERT INTO "user_organizations" ("user_id", "organization_id") VALUES ($1, $2)`, [user.id, other.organizationId]);
-    await ds.query(`INSERT INTO "user_roles" ("user_id", "role_id") VALUES ($1, $2)`, [user.id, otherRole.id]);
+  for (const membership of [{ organizationId: company.organizationId, permissions }, ...elsewhere]) {
+    await asCompany(app, membership.organizationId, async (db) => {
+      const [role] = await db.query<Array<{ id: string }>>(
+        `INSERT INTO "roles" ("name", "description", "permissions", "is_system_role", "organization_id")
+         VALUES ($1, $2, $3, false, $4) RETURNING "id"`,
+        [`QA-${label}`, `QA: ${membership.permissions.join(', ')}`, membership.permissions.join(','), membership.organizationId],
+      );
+      await db.query(`INSERT INTO "user_organizations" ("user_id", "organization_id") VALUES ($1, $2)`, [user.id, membership.organizationId]);
+      await db.query(`INSERT INTO "user_roles" ("user_id", "role_id") VALUES ($1, $2)`, [user.id, role.id]);
+    });
   }
   const session = await signIn(app, email, password, remoteAddress);
   return { userId: user.id, signedIn: session.signedIn, call: session.call };

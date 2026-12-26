@@ -46,7 +46,7 @@ import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoi
 import { InvoicingSettingsService } from '../../apps/backend/api/src/app/invoices/settings/invoicing-settings.service';
 import { FiscalContingencyService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-contingency.service';
 import { FiscalContingencyScope } from '../../apps/backend/api/src/app/einvoicing/entities/fiscal-contingency.entity';
-import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { asCompany } from './support/as-company';
 import { makeTestCertificate } from './support/test-certificate';
 import { grantProbeSubscription } from './support/probe-subscription';
 
@@ -442,7 +442,7 @@ async function main(): Promise<void> {
 
   // A company that issues only electronic comprobantes cannot be handed a B by mistake.
   // Through invoicing's own settings, which own the emission mode since ARQ-03.
-  await runAsTenantJob(ds, orgId, () => invoicingSettings.change(orgId, { fiscalEmissionMode: 'ELECTRONIC' }));
+  await asCompany(app, orgId, () => invoicingSettings.change(orgId, { fiscalEmissionMode: 'ELECTRONIC' }));
   let traditionalRefused = false;
   try {
     await invoices.create(
@@ -457,10 +457,10 @@ async function main(): Promise<void> {
   }
   check('en modalidad electrónica, un B02 se rechaza', traditionalRefused);
   // Through invoicing's own settings, which own the emission mode since ARQ-03.
-  await runAsTenantJob(ds, orgId, () => invoicingSettings.change(orgId, { fiscalEmissionMode: 'BOTH' }));
+  await asCompany(app, orgId, () => invoicingSettings.change(orgId, { fiscalEmissionMode: 'BOTH' }));
 
   const certificate = makeTestCertificate('SONDA FACTURACION', 30, org.taxId as string);
-  await runAsTenantJob(ds, orgId, () =>
+  await asCompany(app, orgId, () =>
     certificates.upload(orgId, { pfx: certificate.pfx, password: certificate.password, alias: 'Sonda' }),
   );
   const readyWithRanges = await invoices.invoicingContext(orgId);
@@ -1165,7 +1165,7 @@ async function main(): Promise<void> {
 
     let dominicanRefused = false;
     try {
-      await runAsTenantJob(ds, coOrg.id, () =>
+      await asCompany(app, coOrg.id, () =>
         certificates.upload(coOrg.id, { pfx: certificate.pfx, password: certificate.password, alias: 'RD' }),
       );
     } catch {
@@ -1174,7 +1174,7 @@ async function main(): Promise<void> {
     check('un certificado de una empresa dominicana se rechaza para la colombiana', dominicanRefused);
 
     const coCertificate = makeTestCertificate('SONDA COLOMBIA', 30, nitBase);
-    const stored = await runAsTenantJob(ds, coOrg.id, () =>
+    const stored = await asCompany(app, coOrg.id, () =>
       certificates.upload(coOrg.id, { pfx: coCertificate.pfx, password: coCertificate.password, alias: 'Sonda CO' }),
     );
     check('el certificado colombiano se guarda para el régimen de la DIAN', stored.regime === 'DIAN', stored.regime);
