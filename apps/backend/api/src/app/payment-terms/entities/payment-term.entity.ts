@@ -119,6 +119,8 @@ export type PaymentTermExceptionReason = 'TEXT_NOT_UNDERSTOOD' | 'TEXT_CONTRADIC
 @Check('CHK_payment_term_migration_exceptions_party', `"party_type" IN ('CUSTOMER', 'SUPPLIER')`)
 @Check('CHK_payment_term_migration_exceptions_reason', `"reason" IN ('TEXT_NOT_UNDERSTOOD', 'TEXT_CONTRADICTS_DAYS', 'DAYS_FROM_TEXT')`)
 @Index('IDX_payment_term_migration_exceptions_open', ['organizationId'], { where: '"resolved_at" IS NULL' })
+/** One open report per party: a later sentence that is not understood updates it. */
+@Index('UQ_payment_term_migration_exceptions_open_party', ['partyType', 'partyId'], { unique: true, where: '"resolved_at" IS NULL' })
 export class PaymentTermMigrationException {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_payment_term_migration_exceptions' })
   id!: string;

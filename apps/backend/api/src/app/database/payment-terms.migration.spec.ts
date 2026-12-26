@@ -78,6 +78,8 @@ describeWithDb('PaymentTerms migration', () => {
       // Twelve and a hundred and twenty days: two terms, not one code for both.
       days12: await customer('Doce días', null, 12),
       days120: await customer('Ciento veinte días', null, 120),
+      // A number too long for an integer: once cast whole, it stopped the migration («integer out of range»).
+      longNumber: await customer('Referencia larga', 'Ref. 12345678901', null),
     };
     const role = async (name: string, permissions: string, system = false) =>
       (
@@ -131,7 +133,15 @@ describeWithDb('PaymentTerms migration', () => {
     expect(await termOf('customers', ids['nothing'])).toBeNull();
     expect(await termOf('customers', ids['days12'])).toBe('NET12');
     expect(await termOf('customers', ids['days120'])).toBe('NET120');
+    expect(await termOf('customers', ids['longNumber'])).toBeNull();
     expect(await termOf('suppliers', ids['supplier'])).toBe('NET90');
+
+    // The previous version computes due dates from the days: a customer given a term from its
+    // sentence has the term's days, so both versions give it the same date.
+    const daysOf = async (id: string) => (await q.query(`SELECT payment_term_days AS days FROM customers WHERE id = $1`, [id]))[0].days;
+    expect(await daysOf(ids['textOnly'])).toBe(30);
+    expect(await daysOf(ids['cash'])).toBe(0);
+    expect(await daysOf(ids['vague'])).toBeNull();
   });
 
   it('up: whoever could open the screen still can; the accountant reads it; nobody is given manage', async () => {
@@ -152,10 +162,11 @@ describeWithDb('PaymentTerms migration', () => {
         { id: ids['contradicts'], text: '50% anticipo, resto a 60', days: 30, reason: 'TEXT_CONTRADICTS_DAYS' },
         { id: ids['vague'], text: 'a convenir', days: null, reason: 'TEXT_NOT_UNDERSTOOD' },
         { id: ids['textOnly'], text: '30 días', days: null, reason: 'DAYS_FROM_TEXT' },
+        { id: ids['longNumber'], text: 'Ref. 12345678901', days: null, reason: 'TEXT_CONTRADICTS_DAYS' },
       ]),
     );
     // "Neto 45" beside 45 and "Contado" beside 0 or nothing say what the days say: not reported.
-    expect(exceptions).toHaveLength(3);
+    expect(exceptions).toHaveLength(4);
   });
 
   it("up: a supplier's currency is a reference to the catalogue, upper-cased", async () => {
@@ -183,7 +194,17 @@ describeWithDb('PaymentTerms migration', () => {
     await q.query('SET CONSTRAINTS ALL DEFERRED');
   });
 
-  it('down: back to days and sentences — the last installment, the original text kept', async () => {
+  it('down: the days and the sentences as the triggers kept them — the last installment, every sentence its own', async () => {
+    // A split term reaches the old model as its last installment, the date by which all is due.
+    // Written in any order, checked and carried over at commit — here, at SET CONSTRAINTS.
+    const [split] = await q.query(`SELECT payment_term_id AS id FROM customers WHERE id = $1`, [ids['days12']]);
+    await q.query(`UPDATE payment_term_installments SET percentage = 50 WHERE payment_term_id = $1`, [split.id]);
+    await q.query(
+      `INSERT INTO payment_term_installments (organization_id, payment_term_id, sequence, percentage, due_days) VALUES ($1, $2, 2, 50, 40)`,
+      [org, split.id],
+    );
+    await q.query(`SET CONSTRAINTS ALL IMMEDIATE`);
+    await q.query(`SET CONSTRAINTS ALL DEFERRED`);
     await views.down(q);
     await migration.down(q);
     const rows = await q.query(
@@ -191,7 +212,9 @@ describeWithDb('PaymentTerms migration', () => {
       [org],
     );
     const byId = new Map(rows.map((row: { id: string; text: string | null; days: number | null }) => [row.id, row]));
-    expect(byId.get(ids['days45'])).toMatchObject({ text: 'Neto 45 días', days: 45 });
+    // The customer's own sentence: the old down() replaced it with the term's name.
+    expect(byId.get(ids['days45'])).toMatchObject({ text: 'Neto 45', days: 45 });
+    expect(byId.get(ids['days12'])).toMatchObject({ text: null, days: 40 });
     expect(byId.get(ids['contradicts'])).toMatchObject({ text: '50% anticipo, resto a 60', days: 30 });
     expect(byId.get(ids['vague'])).toMatchObject({ text: 'a convenir', days: null });
     expect(

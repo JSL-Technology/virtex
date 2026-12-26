@@ -110,6 +110,7 @@ Todas las migraciones de esta rama admiten la versión anterior encima. Las que 
 | `1790134000000-ApiKeys`, `1790134200000-Webhooks` | No atiende la API pública ni entrega avisos. Los eventos se siguen guardando y salen al volver, si no han pasado 30 días. |
 | `1790134300000-FiscalNumbersAfterRecovery` | No conoce los números que solo pueden anularse (los apartados tras una restauración o los de una caja perdida), y los volvería a emitir. Por eso se guardan como vencidos: no toma ninguno vencido. |
 | `1790140100000-NumberSeries` | Numera como antes, por `document_sequences` y `journal_entry_sequences`, que ahora son vistas sobre los mismos contadores que usa esta versión: ningún número sale dos veces, la emita quien la emita. Retroceder un contador lo rechaza la base de datos. |
+| `1790140400000-PaymentTerms` | Calcula el vencimiento con los días del cliente, del proveedor y de la empresa, como antes. La base de datos los mantiene iguales a los términos de pago, escriba quien escriba. Una frase que sus días no explican queda en el informe de revisión. Un término en cuotas llega como su última cuota. Una empresa que ella cree recibe los términos estándar. |
 | `1790140600000-DomainOwnedSettings` | Lee y escribe la configuración en `organization_settings`, como antes. La base de datos mantiene cada valor igual al de la tabla de su dominio, escriba quien escriba, con las mismas restricciones. |
 
 ## Pendiente (requiere administración del repositorio)

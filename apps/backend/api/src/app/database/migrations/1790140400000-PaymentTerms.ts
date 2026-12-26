@@ -21,7 +21,9 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *    for its days; the company default becomes the term marked default. Every free-text sentence
  *    the days do not explain is written to `payment_term_migration_exceptions` for a person to
  *    review — nothing is guessed silently and nothing is lost.
- *  - The day columns and the free text are then dropped: nothing reads them any more.
+ *  - The day columns and the free text stay, for the version before this one, which computes every
+ *    due date from them; the database keeps them equal to the terms whichever version writes
+ *    (`previousVersionKeepsTerms`). The next version drops them.
  *  - `suppliers.currency_code` references `currency(code)`, like every document's currency already
  *    did.
  *
@@ -155,6 +157,8 @@ export class PaymentTerms1790140400000 implements MigrationInterface {
       )`);
     await q.query(`CREATE INDEX "IDX_payment_term_migration_exceptions_open" ON "payment_term_migration_exceptions" ("organization_id") WHERE "resolved_at" IS NULL`);
 
+    await createTermRules(q);
+
     // ── Normalisation: one term per number of days each company uses, plus the standard ones ────
     await q.query(`
       CREATE TEMP TABLE "_term_days" ON COMMIT DROP AS
@@ -165,23 +169,17 @@ export class PaymentTerms1790140400000 implements MigrationInterface {
           UNION SELECT c."payment_term_days" FROM "customers" c WHERE c."organization_id" = o."id" AND c."payment_term_days" IS NOT NULL
           UNION SELECT s."payment_term_days" FROM "suppliers" s WHERE s."organization_id" = o."id" AND s."payment_term_days" IS NOT NULL
           UNION SELECT st."default_payment_term_days" FROM "organization_settings" st WHERE st."organization_id" = o."id"
-          -- A sentence with exactly one number and no days beside it ("30 días", "Neto 45") gives the days.
-          UNION SELECT (regexp_match(c."paymentTerms", '(\\d+)'))[1]::int
+          -- A sentence with no days beside it that states them ("30 días", "Neto 45", "Contado").
+          UNION SELECT virtex_payment_term_days_of_text(c."paymentTerms")
                   FROM "customers" c
                  WHERE c."organization_id" = o."id" AND c."payment_term_days" IS NULL
-                   AND c."paymentTerms" ~ '^\\D*\\d+\\D*$' AND (regexp_match(c."paymentTerms", '(\\d+)'))[1]::int <= 3650
         ) d
        WHERE d."days" IS NOT NULL AND d."days" BETWEEN 0 AND 3650`);
 
-    const name = (lang: 'es' | 'en' | 'pt') => nameIn(lang, 't."days"');
     await q.query(`
       INSERT INTO "payment_terms" ("organization_id", "code", "name", "name_translations")
       SELECT t."organization_id", ${code('t."days"')},
-             CASE coalesce(o."books_language", 'es') WHEN 'en' THEN ${name('en')} WHEN 'pt' THEN ${name('pt')} ELSE ${name('es')} END,
-             jsonb_strip_nulls(jsonb_build_object(
-               'es', CASE WHEN coalesce(o."books_language", 'es') <> 'es' THEN ${name('es')} END,
-               'en', CASE WHEN o."books_language" IS DISTINCT FROM 'en' THEN ${name('en')} END,
-               'pt', CASE WHEN o."books_language" IS DISTINCT FROM 'pt' THEN ${name('pt')} END))
+             virtex_payment_term_name(o."books_language", t."days"), virtex_payment_term_translations(o."books_language", t."days")
         FROM "_term_days" t JOIN "organizations" o ON o."id" = t."organization_id"`);
     await q.query(`
       INSERT INTO "payment_term_installments" ("organization_id", "payment_term_id", "sequence", "percentage", "due_days")
@@ -212,37 +210,25 @@ export class PaymentTerms1790140400000 implements MigrationInterface {
            AND p."code" = ${code('x."payment_term_days"')}`);
     }
 
-    // Customers' sentences. Understood when it names no number and the customer had no days, or
-    // when its only number is the days. Everything else is reported, never guessed.
+    // Customers' sentences, by the rules of `createTermRules`: a customer with no days takes the
+    // days its sentence states; every sentence its days do not explain is reported, never guessed.
     await q.query(`
       UPDATE "customers" c SET "payment_term_id" = p."id"
         FROM "payment_terms" p
-       WHERE c."payment_term_days" IS NULL AND c."paymentTerms" ~ '^\\D*\\d+\\D*$'
+       WHERE c."payment_term_days" IS NULL
          AND p."organization_id" = c."organization_id"
-         AND p."code" = ${code('(regexp_match(c."paymentTerms", \'(\\d+)\'))[1]::int')}`);
-    // A cash sentence with no days beside it is the cash term.
-    await q.query(`
-      UPDATE "customers" c SET "payment_term_id" = p."id"
-        FROM "payment_terms" p
-       WHERE c."payment_term_days" IS NULL AND c."paymentTerms" !~ '\\d' AND lower(c."paymentTerms") ~ ${CASH_WORDS}
-         AND p."organization_id" = c."organization_id" AND p."code" = 'NET00'`);
+         AND p."code" = ${code('virtex_payment_term_days_of_text(c."paymentTerms")')}`);
     await q.query(`
       INSERT INTO "payment_term_migration_exceptions"
         ("organization_id", "party_type", "party_id", "party_name", "original_text", "original_days", "assigned_term_id", "reason")
-      SELECT c."organization_id", 'CUSTOMER', c."id", c."companyName", left(c."paymentTerms", 255), c."payment_term_days", c."payment_term_id",
-             CASE
-               WHEN c."payment_term_days" IS NULL AND c."payment_term_id" IS NOT NULL THEN 'DAYS_FROM_TEXT'
-               WHEN c."paymentTerms" ~ '\\d' THEN 'TEXT_CONTRADICTS_DAYS'
-               ELSE 'TEXT_NOT_UNDERSTOOD'
-             END
+      SELECT c."organization_id", 'CUSTOMER', c."id", c."companyName", left(c."paymentTerms", 255), c."payment_term_days", c."payment_term_id", r."reason"
         FROM "customers" c
-       WHERE nullif(btrim(c."paymentTerms"), '') IS NOT NULL
-         AND NOT (
-               -- The sentence's only number is the days it already had: "Neto 30" beside 30.
-               (c."paymentTerms" ~ '^\\D*\\d+\\D*$' AND (regexp_match(c."paymentTerms", '(\\d+)'))[1]::int IS NOT DISTINCT FROM c."payment_term_days")
-               -- A cash sentence beside zero days, or beside none.
-            OR (c."paymentTerms" !~ '\\d' AND coalesce(c."payment_term_days", 0) = 0
-                AND lower(c."paymentTerms") ~ ${CASH_WORDS}))`);
+        CROSS JOIN LATERAL (SELECT virtex_payment_term_text_reason(c."paymentTerms", c."payment_term_days", c."payment_term_id") AS "reason") r
+       WHERE r."reason" IS NOT NULL`);
+    // A party has one open report at most: the previous version's later sentences update it.
+    await q.query(`
+      CREATE UNIQUE INDEX "UQ_payment_term_migration_exceptions_open_party"
+        ON "payment_term_migration_exceptions" ("party_type", "party_id") WHERE "resolved_at" IS NULL`);
 
     // ── Documents that fall due carry their term and the schedule it gave ────────────────────────
     for (const table of ['invoices', 'vendor_bills']) {
@@ -260,11 +246,16 @@ export class PaymentTerms1790140400000 implements MigrationInterface {
           CHECK ("payment_schedule" IS NULL OR (jsonb_typeof("payment_schedule") = 'array' AND jsonb_array_length("payment_schedule") >= 1))`);
     }
 
-    // ── What nothing reads any more ──────────────────────────────────────────────────────────────
+    // ── What the previous version still reads ────────────────────────────────────────────────────
+    // The days, the sentence and the company's default days stay: going back to the previous image is
+    // how a bad release is undone, and that version computes every due date from them. The database
+    // keeps them equal to the terms (`previousVersionKeepsTerms`, below, once the terms are whole).
+    // A supplier's days may now be those of any term's last installment, which the installments
+    // bound to ten years: the old bound of a year would refuse this version's writes.
     await q.query(`ALTER TABLE "suppliers" DROP CONSTRAINT IF EXISTS "CHK_suppliers_payment_term_days"`);
-    await q.query(`ALTER TABLE "customers" DROP COLUMN "payment_term_days", DROP COLUMN "paymentTerms"`);
-    await q.query(`ALTER TABLE "suppliers" DROP COLUMN "payment_term_days"`);
-    await q.query(`ALTER TABLE "organization_settings" DROP COLUMN "default_payment_term_days"`);
+    await q.query(`
+      ALTER TABLE "suppliers" ADD CONSTRAINT "CHK_suppliers_payment_term_days"
+        CHECK ("payment_term_days" IS NULL OR ("payment_term_days" >= 0 AND "payment_term_days" <= 3650))`);
 
     // ── A supplier's currency is a currency ──────────────────────────────────────────────────────
     await q.query(`UPDATE "suppliers" SET "currency_code" = upper("currency_code") WHERE "currency_code" <> upper("currency_code")`);
@@ -315,12 +306,14 @@ export class PaymentTerms1790140400000 implements MigrationInterface {
     await q.query(`
       CREATE CONSTRAINT TRIGGER "tg_payment_term_installments_whole" AFTER INSERT OR UPDATE OR DELETE ON "payment_term_installments"
         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION virtex_payment_term_is_whole()`);
+    await previousVersionKeepsTerms(q);
     // The schema's owner maintains every company's rows here too, as on every table under row-level
     // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
     await q.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(q: QueryRunner): Promise<void> {
+    await dropPreviousVersionTerms(q);
     await q.query(`
       UPDATE "roles"
          SET "permissions" = array_to_string(
@@ -328,30 +321,14 @@ export class PaymentTerms1790140400000 implements MigrationInterface {
        WHERE string_to_array(coalesce("permissions", ''), ',') && ARRAY['payment_terms:view', 'payment_terms:manage']`);
     await q.query(`ALTER TABLE "suppliers" DROP CONSTRAINT IF EXISTS "FK_suppliers_currency"`);
 
-    await q.query(`ALTER TABLE "organization_settings" ADD COLUMN "default_payment_term_days" integer NOT NULL DEFAULT 0`);
-    await q.query(`ALTER TABLE "customers" ADD COLUMN "payment_term_days" integer, ADD COLUMN "paymentTerms" character varying`);
-    await q.query(`ALTER TABLE "suppliers" ADD COLUMN "payment_term_days" integer`);
+    // The day columns and the sentences never left, and the triggers kept them equal to the terms:
+    // they are what the previous version reads, as they stand. Only the old bound of a year comes
+    // back — a longer term is held at a year, as the old model always held it.
+    await q.query(`ALTER TABLE "suppliers" DROP CONSTRAINT IF EXISTS "CHK_suppliers_payment_term_days"`);
+    await q.query(`UPDATE "suppliers" SET "payment_term_days" = 365 WHERE "payment_term_days" > 365`);
     await q.query(`
       ALTER TABLE "suppliers" ADD CONSTRAINT "CHK_suppliers_payment_term_days"
         CHECK ("payment_term_days" IS NULL OR ("payment_term_days" >= 0 AND "payment_term_days" <= 365))`);
-
-    // Back to days: those of the last installment, the date by which everything is due; the term's
-    // name back as the sentence. A split term loses its split — the old model could not hold it.
-    const lastDays = (termColumn: string) => `
-      (SELECT i."due_days" FROM "payment_term_installments" i
-        WHERE i."payment_term_id" = ${termColumn} ORDER BY i."sequence" DESC LIMIT 1)`;
-    await q.query(`
-      UPDATE "customers" c SET "payment_term_days" = ${lastDays('c."payment_term_id"')},
-             "paymentTerms" = (SELECT p."name" FROM "payment_terms" p WHERE p."id" = c."payment_term_id")
-       WHERE c."payment_term_id" IS NOT NULL`);
-    await q.query(`
-      UPDATE "customers" c SET "paymentTerms" = e."original_text"
-        FROM "payment_term_migration_exceptions" e
-       WHERE e."party_type" = 'CUSTOMER' AND e."party_id" = c."id" AND e."original_text" IS NOT NULL`);
-    await q.query(`UPDATE "suppliers" s SET "payment_term_days" = least(${lastDays('s."payment_term_id"')}, 365) WHERE s."payment_term_id" IS NOT NULL`);
-    await q.query(`
-      UPDATE "organization_settings" st SET "default_payment_term_days" = coalesce(${lastDays('p."id"')}, 0)
-        FROM "payment_terms" p WHERE p."organization_id" = st."organization_id" AND p."is_default"`);
 
     // The same-tenant guard on each foreign key to a term depends on its column; it goes first.
     for (const table of ['invoices', 'vendor_bills', 'customers', 'suppliers']) {
@@ -375,5 +352,325 @@ export class PaymentTerms1790140400000 implements MigrationInterface {
     await q.query(`DROP TABLE "payment_term_installments"`);
     await q.query(`DROP TABLE "payment_terms"`);
     await q.query(`DROP FUNCTION IF EXISTS virtex_payment_term_is_whole()`);
+    await dropTermRules(q);
   }
+}
+
+/**
+ * The rules the normalisation reads a party's terms by, as functions: the migration applies them to
+ * the rows it finds, and `previousVersionKeepsTerms` to every row the previous version writes after
+ * it — one set of rules, not two copies that drift.
+ *
+ *  - `virtex_payment_term_days_of_text`: the days a sentence states — its only number, when it has
+ *    exactly one of at most four digits and that is at most 3 650 days; 0 when it names no number
+ *    and says «cash»; nothing otherwise. (The sentence used to be cast whole to `integer`: «Ref.
+ *    12345678901» stopped the migration with «integer out of range».)
+ *  - `virtex_payment_term_text_reason`: why a sentence is reported, or nothing when its days explain
+ *    it («Neto 30» beside 30, «Contado» beside 0 or none).
+ *  - `virtex_payment_term_last_days`: the days of a term's last installment — the date by which
+ *    everything is due, which is all the old model could hold of a split term.
+ *  - `virtex_payment_term_name` / `_translations`: a single-installment term's name in the books'
+ *    language and the other two, the same words as the catalogue's standard terms.
+ */
+async function createTermRules(q: QueryRunner): Promise<void> {
+  await q.query(`
+    CREATE FUNCTION virtex_payment_term_days_of_text(sentence text) RETURNS integer
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+      SELECT CASE
+        WHEN sentence ~ '^\\D*\\d{1,4}\\D*$' AND (regexp_match(sentence, '(\\d+)'))[1]::integer <= 3650
+          THEN (regexp_match(sentence, '(\\d+)'))[1]::integer
+        WHEN sentence !~ '\\d' AND lower(sentence) ~ ${CASH_WORDS} THEN 0
+      END
+    $$`);
+  await q.query(`
+    CREATE FUNCTION virtex_payment_term_text_reason(sentence text, days integer, term uuid) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+      SELECT CASE
+        WHEN nullif(btrim(sentence), '') IS NULL THEN NULL
+        -- The sentence's only number is the days it already had: «Neto 30» beside 30.
+        WHEN sentence ~ '\\d' AND days IS NOT NULL AND virtex_payment_term_days_of_text(sentence) = days THEN NULL
+        -- A cash sentence beside zero days, or beside none.
+        WHEN sentence !~ '\\d' AND coalesce(days, 0) = 0 AND virtex_payment_term_days_of_text(sentence) = 0 THEN NULL
+        WHEN days IS NULL AND term IS NOT NULL THEN 'DAYS_FROM_TEXT'
+        WHEN sentence ~ '\\d' THEN 'TEXT_CONTRADICTS_DAYS'
+        ELSE 'TEXT_NOT_UNDERSTOOD'
+      END
+    $$`);
+  await q.query(`
+    CREATE FUNCTION virtex_payment_term_last_days(term uuid) RETURNS integer
+    LANGUAGE sql STABLE PARALLEL SAFE AS $$
+      SELECT max(i."due_days") FROM "payment_term_installments" i WHERE i."payment_term_id" = term
+    $$`);
+  await q.query(`
+    CREATE FUNCTION virtex_payment_term_name(lang text, days integer) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+      SELECT CASE coalesce(lang, 'es')
+        WHEN 'en' THEN ${nameIn('en', 'days')} WHEN 'pt' THEN ${nameIn('pt', 'days')} ELSE ${nameIn('es', 'days')} END
+    $$`);
+  await q.query(`
+    CREATE FUNCTION virtex_payment_term_translations(lang text, days integer) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+      SELECT jsonb_strip_nulls(jsonb_build_object(
+        'es', CASE WHEN coalesce(lang, 'es') <> 'es' THEN ${nameIn('es', 'days')} END,
+        'en', CASE WHEN lang IS DISTINCT FROM 'en' THEN ${nameIn('en', 'days')} END,
+        'pt', CASE WHEN lang IS DISTINCT FROM 'pt' THEN ${nameIn('pt', 'days')} END))
+    $$`);
+}
+
+async function dropTermRules(q: QueryRunner): Promise<void> {
+  await q.query(`DROP FUNCTION IF EXISTS virtex_payment_term_translations(text, integer)`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_payment_term_name(text, integer)`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_payment_term_last_days(uuid)`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_payment_term_text_reason(text, integer, uuid)`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_payment_term_days_of_text(text)`);
+}
+
+/**
+ * The days and the sentences stay, equal to the terms, for the version before this one.
+ *
+ * Going back to the previous image is how a bad release is undone (docs/operacion/releases-y-
+ * reversion.md), and a rolling deploy runs both images at once. The previous version computes a due
+ * date from `customers.payment_term_days`, `suppliers.payment_term_days` and
+ * `organization_settings.default_payment_term_days`, shows `customers."paymentTerms"`, and writes
+ * all four; this one reads and writes `payment_term_id` and `payment_terms.is_default`. Whichever
+ * writes, both must give the same date:
+ *
+ *  - A party: when this version picks its term, the days become those of the term's last
+ *    installment and the sentence its name. When the previous version writes days, or a sentence
+ *    with none, the party takes the term for those days (`virtex_payment_term_for_days`: the
+ *    company's active single-installment term of those days, the default first, as the public API
+ *    maps days; a new `NETxx` when there is none). A sentence its days do not explain is reported, as
+ *    the migration reported them — one open report per party.
+ *  - A term: when its installments change, so do the days of every party on it; when it is renamed,
+ *    so does the sentence of every party that carried its name; when the company's default changes,
+ *    or its installments, so does `default_payment_term_days`. Deferred to commit, like the check that
+ *    a term totals 100 %: a term and its installments are written in any order in one transaction.
+ *  - The company's default days, written by the previous version, make the term for those days the
+ *    default.
+ *  - A company the previous version creates gets the standard terms when its transaction commits,
+ *    named as this version names them; one this version creates already has them by then (the
+ *    provisioning step, on the same transaction), and is left alone.
+ *
+ * A write made from these triggers (`pg_trigger_depth() > 1`) is already the terms', and is not read
+ * back as the previous version's. What the old model cannot hold — a split — reaches it as its last
+ * installment, the date by which everything is due. The triggers run as the caller, under its row
+ * security: a write for a company the caller cannot reach fails, it is never made for it.
+ */
+async function previousVersionKeepsTerms(q: QueryRunner): Promise<void> {
+  // Both sides start equal: a party the normalisation gave a term from its sentence has its days.
+  for (const table of ['customers', 'suppliers']) {
+    await q.query(`
+      UPDATE "${table}" SET "payment_term_days" = virtex_payment_term_last_days("payment_term_id")
+       WHERE "payment_term_id" IS NOT NULL AND "payment_term_days" IS DISTINCT FROM virtex_payment_term_last_days("payment_term_id")`);
+  }
+
+  await q.query(`
+    CREATE FUNCTION virtex_payment_term_for_days(company uuid, wanted integer) RETURNS uuid
+    LANGUAGE plpgsql VOLATILE AS $$
+    DECLARE
+      term uuid; lang text; attempt integer := 1;
+    BEGIN
+      IF wanted IS NULL THEN RETURN NULL; END IF;
+      IF wanted < 0 OR wanted > 3650 THEN
+        RAISE EXCEPTION 'a payment term of % days is outside 0 to 3650', wanted USING ERRCODE = '23514';
+      END IF;
+      LOOP
+        SELECT p."id" INTO term FROM "payment_terms" p
+         WHERE p."organization_id" = company AND p."is_active"
+           AND (SELECT count(*) FROM "payment_term_installments" i WHERE i."payment_term_id" = p."id") = 1
+           AND EXISTS (SELECT 1 FROM "payment_term_installments" i WHERE i."payment_term_id" = p."id" AND i."due_days" = wanted)
+         ORDER BY p."is_default" DESC, p."code" LIMIT 1;
+        IF FOUND THEN RETURN term; END IF;
+        SELECT o."books_language" INTO lang FROM "organizations" o WHERE o."id" = company;
+        -- A writer beside this one may be making the same term: the unique code makes one of them
+        -- wait for the other, and the one that waited finds the term on its next pass.
+        INSERT INTO "payment_terms" ("organization_id", "code", "name", "name_translations")
+        VALUES (company, ${code('wanted')} || CASE WHEN attempt > 1 THEN '-' || attempt ELSE '' END,
+                virtex_payment_term_name(lang, wanted), virtex_payment_term_translations(lang, wanted))
+        ON CONFLICT ("organization_id", "code") DO NOTHING
+        RETURNING "id" INTO term;
+        IF term IS NOT NULL THEN
+          INSERT INTO "payment_term_installments" ("organization_id", "payment_term_id", "sequence", "percentage", "due_days")
+          VALUES (company, term, 1, 100, wanted);
+          RETURN term;
+        END IF;
+        -- The code is taken by a term that is not this one (edited, split or inactive): the next.
+        attempt := attempt + 1;
+      END LOOP;
+    END $$`);
+
+  const party = (table: 'customers' | 'suppliers') => {
+    const sentence = table === 'customers';
+    const kind = sentence ? 'CUSTOMER' : 'SUPPLIER';
+    return `
+    CREATE FUNCTION virtex_${table}_keep_payment_days() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE
+      written integer; reason text;
+    BEGIN
+      IF pg_trigger_depth() > 1 THEN RETURN NEW; END IF;
+      IF (TG_OP = 'INSERT' AND NEW."payment_term_id" IS NOT NULL)
+         OR (TG_OP = 'UPDATE' AND NEW."payment_term_id" IS DISTINCT FROM OLD."payment_term_id") THEN
+        -- This version chose the term: the days${sentence ? ' and the sentence' : ''} follow it.
+        NEW."payment_term_days" := virtex_payment_term_last_days(NEW."payment_term_id");${
+          sentence
+            ? `
+        IF TG_OP = 'INSERT' OR NEW."paymentTerms" IS NOT DISTINCT FROM OLD."paymentTerms" THEN
+          NEW."paymentTerms" := (SELECT p."name" FROM "payment_terms" p WHERE p."id" = NEW."payment_term_id");
+        END IF;`
+            : ''
+        }
+        RETURN NEW;
+      END IF;
+      IF TG_OP = 'UPDATE' AND NEW."payment_term_days" IS NOT DISTINCT FROM OLD."payment_term_days"${
+        sentence ? ` AND NEW."paymentTerms" IS NOT DISTINCT FROM OLD."paymentTerms"` : ''
+      } THEN
+        RETURN NEW;
+      END IF;
+      -- The previous version wrote the days${sentence ? ' or the sentence' : ''}: the term for them.
+      written := NEW."payment_term_days";${sentence ? `
+      IF written IS NULL THEN written := virtex_payment_term_days_of_text(NEW."paymentTerms"); END IF;` : ''}
+      IF written IS NULL THEN
+        NEW."payment_term_id" := NULL;
+      ELSIF NEW."payment_term_id" IS NULL OR virtex_payment_term_last_days(NEW."payment_term_id") IS DISTINCT FROM written THEN
+        NEW."payment_term_id" := virtex_payment_term_for_days(NEW."organization_id", written);
+      END IF;${sentence ? `
+      reason := virtex_payment_term_text_reason(NEW."paymentTerms", NEW."payment_term_days", NEW."payment_term_id");
+      IF reason IS NOT NULL THEN
+        INSERT INTO "payment_term_migration_exceptions"
+          ("organization_id", "party_type", "party_id", "party_name", "original_text", "original_days", "assigned_term_id", "reason")
+        VALUES (NEW."organization_id", '${kind}', NEW."id", NEW."companyName", left(NEW."paymentTerms", 255),
+                NEW."payment_term_days", NEW."payment_term_id", reason)
+        ON CONFLICT ("party_type", "party_id") WHERE "resolved_at" IS NULL DO UPDATE
+          SET "party_name" = EXCLUDED."party_name", "original_text" = EXCLUDED."original_text",
+              "original_days" = EXCLUDED."original_days", "assigned_term_id" = EXCLUDED."assigned_term_id",
+              "reason" = EXCLUDED."reason";
+      END IF;` : ''}
+      NEW."payment_term_days" := coalesce(virtex_payment_term_last_days(NEW."payment_term_id"), NEW."payment_term_days");
+      RETURN NEW;
+    END $$`;
+  };
+  for (const table of ['customers', 'suppliers'] as const) {
+    await q.query(party(table));
+    await q.query(`
+      CREATE TRIGGER "tg_${table}_keep_payment_days"
+        BEFORE INSERT OR UPDATE OF "payment_term_id", "payment_term_days"${table === 'customers' ? ', "paymentTerms"' : ''} ON "${table}"
+        FOR EACH ROW EXECUTE FUNCTION virtex_${table}_keep_payment_days()`);
+  }
+
+  await q.query(`
+    CREATE FUNCTION virtex_payment_term_reaches_previous_version() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE
+      term uuid; company uuid; days integer; default_days integer;
+    BEGIN
+      -- Each branch names only what its row has: on DELETE there is no NEW, on INSERT no OLD.
+      IF TG_OP = 'DELETE' THEN
+        company := OLD."organization_id";
+        IF TG_TABLE_NAME = 'payment_terms' THEN term := OLD."id"; ELSE term := OLD."payment_term_id"; END IF;
+      ELSE
+        company := NEW."organization_id";
+        IF TG_TABLE_NAME = 'payment_terms' THEN term := NEW."id"; ELSE term := NEW."payment_term_id"; END IF;
+      END IF;
+      IF EXISTS (SELECT 1 FROM "payment_terms" WHERE "id" = term) THEN
+        days := virtex_payment_term_last_days(term);
+        UPDATE "customers" SET "payment_term_days" = days
+         WHERE "organization_id" = company AND "payment_term_id" = term AND "payment_term_days" IS DISTINCT FROM days;
+        UPDATE "suppliers" SET "payment_term_days" = days
+         WHERE "organization_id" = company AND "payment_term_id" = term AND "payment_term_days" IS DISTINCT FROM days;
+        -- Nested, not joined by AND: an expression names every field it holds, and an installment
+        -- row has no name.
+        IF TG_TABLE_NAME = 'payment_terms' AND TG_OP = 'UPDATE' THEN
+          IF OLD."name" IS DISTINCT FROM NEW."name" THEN
+            UPDATE "customers" SET "paymentTerms" = NEW."name"
+             WHERE "organization_id" = company AND "payment_term_id" = term AND "paymentTerms" IS NOT DISTINCT FROM OLD."name";
+          END IF;
+        END IF;
+      END IF;
+      -- Due on receipt when the company has no default, as this version computes it.
+      SELECT virtex_payment_term_last_days(p."id") INTO default_days
+        FROM "payment_terms" p WHERE p."organization_id" = company AND p."is_default";
+      UPDATE "organization_settings" SET "default_payment_term_days" = coalesce(default_days, 0)
+       WHERE "organization_id" = company AND "default_payment_term_days" IS DISTINCT FROM coalesce(default_days, 0);
+      RETURN NULL;
+    END $$`);
+  await q.query(`
+    CREATE CONSTRAINT TRIGGER "tg_payment_term_reaches_previous_version" AFTER INSERT OR UPDATE OR DELETE ON "payment_terms"
+      DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION virtex_payment_term_reaches_previous_version()`);
+  await q.query(`
+    CREATE CONSTRAINT TRIGGER "tg_payment_term_installments_reach_previous_version" AFTER INSERT OR UPDATE OR DELETE ON "payment_term_installments"
+      DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION virtex_payment_term_reaches_previous_version()`);
+
+  await q.query(`
+    CREATE FUNCTION virtex_organization_default_days_to_terms() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE
+      current uuid; term uuid;
+    BEGIN
+      IF pg_trigger_depth() > 1 THEN RETURN NULL; END IF;
+      SELECT p."id" INTO current FROM "payment_terms" p WHERE p."organization_id" = NEW."organization_id" AND p."is_default";
+      IF current IS NOT NULL AND virtex_payment_term_last_days(current) IS NOT DISTINCT FROM NEW."default_payment_term_days" THEN
+        RETURN NULL;
+      END IF;
+      term := virtex_payment_term_for_days(NEW."organization_id", NEW."default_payment_term_days");
+      -- One default per company: the old one gives way first.
+      UPDATE "payment_terms" SET "is_default" = false, "version" = "version" + 1, "updated_at" = now()
+       WHERE "organization_id" = NEW."organization_id" AND "is_default" AND "id" <> term;
+      UPDATE "payment_terms" SET "is_default" = true, "version" = "version" + 1, "updated_at" = now()
+       WHERE "id" = term AND NOT "is_default";
+      RETURN NULL;
+    END $$`);
+  await q.query(`
+    CREATE TRIGGER "tg_organization_default_days_to_terms" AFTER UPDATE OF "default_payment_term_days" ON "organization_settings"
+      FOR EACH ROW WHEN (OLD."default_payment_term_days" IS DISTINCT FROM NEW."default_payment_term_days")
+      EXECUTE FUNCTION virtex_organization_default_days_to_terms()`);
+
+  await q.query(`
+    CREATE FUNCTION virtex_organization_has_terms() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE
+      days integer; term uuid;
+    BEGIN
+      IF EXISTS (SELECT 1 FROM "payment_terms" WHERE "organization_id" = NEW."organization_id") THEN RETURN NULL; END IF;
+      -- Gone with its company before the commit: nothing to give.
+      SELECT "default_payment_term_days" INTO days FROM "organization_settings" WHERE "organization_id" = NEW."organization_id";
+      IF NOT FOUND THEN RETURN NULL; END IF;
+      PERFORM virtex_payment_term_for_days(NEW."organization_id", d) FROM unnest(ARRAY[${STANDARD_DAYS.join(', ')}]) d;
+      term := virtex_payment_term_for_days(NEW."organization_id", days);
+      UPDATE "payment_terms" SET "is_default" = true WHERE "id" = term;
+      RETURN NULL;
+    END $$`);
+  await q.query(`
+    CREATE CONSTRAINT TRIGGER "tg_organization_has_terms" AFTER INSERT ON "organization_settings"
+      DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION virtex_organization_has_terms()`);
+
+  for (const [table, column] of [
+    ['customers', 'payment_term_days'],
+    ['customers', 'paymentTerms'],
+    ['suppliers', 'payment_term_days'],
+    ['organization_settings', 'default_payment_term_days'],
+  ]) {
+    await q.query(`
+      COMMENT ON COLUMN "${table}"."${column}" IS
+        'Kept for the previous version, equal to the payment terms by trigger (PaymentTerms1790140400000). Read payment_term_id / payment_terms.is_default.'`);
+  }
+}
+
+async function dropPreviousVersionTerms(q: QueryRunner): Promise<void> {
+  for (const [table, column] of [
+    ['customers', 'payment_term_days'],
+    ['customers', 'paymentTerms'],
+    ['suppliers', 'payment_term_days'],
+    ['organization_settings', 'default_payment_term_days'],
+  ]) {
+    await q.query(`COMMENT ON COLUMN "${table}"."${column}" IS NULL`);
+  }
+  await q.query(`DROP TRIGGER IF EXISTS "tg_organization_has_terms" ON "organization_settings"`);
+  await q.query(`DROP TRIGGER IF EXISTS "tg_organization_default_days_to_terms" ON "organization_settings"`);
+  await q.query(`DROP TRIGGER IF EXISTS "tg_payment_term_installments_reach_previous_version" ON "payment_term_installments"`);
+  await q.query(`DROP TRIGGER IF EXISTS "tg_payment_term_reaches_previous_version" ON "payment_terms"`);
+  await q.query(`DROP TRIGGER IF EXISTS "tg_suppliers_keep_payment_days" ON "suppliers"`);
+  await q.query(`DROP TRIGGER IF EXISTS "tg_customers_keep_payment_days" ON "customers"`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_organization_has_terms()`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_organization_default_days_to_terms()`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_payment_term_reaches_previous_version()`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_suppliers_keep_payment_days()`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_customers_keep_payment_days()`);
+  await q.query(`DROP FUNCTION IF EXISTS virtex_payment_term_for_days(uuid, integer)`);
 }

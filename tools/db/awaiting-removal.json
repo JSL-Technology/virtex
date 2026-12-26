@@ -23,6 +23,12 @@
       "what": "the 53 columns of organization_settings each domain now keeps in its own table, their checks, the excise account's foreign key, organization_settings_exchange_rate_type_enum, and the triggers that keep both places equal (tg_organization_settings_to_domains, tg_<domain>_to_organization_settings, with their functions)",
       "leftUnusedBy": "1790140600000-DomainOwnedSettings",
       "why": "The previous version reads and writes every setting there: the triggers keep each one equal to its domain's table, whichever version writes."
+    },
+    {
+      "match": "ALTER TABLE \"customers\" DROP COLUMN \"(payment_term_days|paymentTerms)\"|ALTER TABLE \"suppliers\" DROP (COLUMN \"payment_term_days\"|CONSTRAINT \"CHK_suppliers_payment_term_days\")|ALTER TABLE \"organization_settings\" DROP COLUMN \"default_payment_term_days\"",
+      "what": "customers.payment_term_days and \"paymentTerms\", suppliers.payment_term_days and its check, organization_settings.default_payment_term_days, and the triggers that keep them equal to the terms (tg_customers_keep_payment_days, tg_suppliers_keep_payment_days, tg_payment_term_reaches_previous_version, tg_payment_term_installments_reach_previous_version, tg_organization_default_days_to_terms, tg_organization_has_terms) with virtex_payment_term_for_days()",
+      "leftUnusedBy": "1790140400000-PaymentTerms",
+      "why": "The previous version computes every due date from the days and writes them: the triggers keep them equal to the terms, whichever version writes, and give a company it creates its standard terms."
     }
   ]
 }
