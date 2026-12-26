@@ -92,7 +92,6 @@ export class PasswordRecoveryService {
       // ocurre sin sesión: no hay empresa activa por la que filtrar.
       .createQueryBuilder('user')
       .innerJoinAndSelect('user.security', 'security')
-      .leftJoinAndSelect('user.roles', 'roles')
       .where('security.passwordResetToken = :tokenHash', { tokenHash })
       .andWhere('security.passwordResetExpires > :now', { now: new Date() })
       .getOne();
@@ -195,7 +194,9 @@ export class PasswordRecoveryService {
         status: UserStatus.PENDING,
         invitationTokenExpires: MoreThan(new Date()),
       },
-      relations: ['roles', 'security'],
+      // No roles: nothing here reads them, and nobody is signed in to read them as. The session
+      // that follows loads the principal through the sign-in path (`AuthFacade`).
+      relations: ['security'],
     });
 
     if (!user) {

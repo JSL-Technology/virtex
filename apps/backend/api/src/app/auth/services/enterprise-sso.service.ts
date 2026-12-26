@@ -195,12 +195,13 @@ export class EnterpriseSsoService {
 
   /** JIT provisioning: create the user inside the IdP's organization with a default role. */
   private async provisionUser(idp: IdentityProvider, socialUser: SocialUser): Promise<User> {
-    const role = await this.resolveDefaultRole(idp);
-
     // One transaction in the IdP's company: the user, its security row and its role either all
-    // exist or none do, and the policy sees the company the account is being created in.
+    // exist or none do, and the policies see the company the account is being created in — the
+    // default role among them: a company's roles are read in the company (AUDIT-008), and outside
+    // it this found none and refused every provisioning.
     await this.db.within(idp.organizationId, () =>
       this.db.transaction(async (manager) => {
+        const role = await this.resolveDefaultRole(idp);
         const security = manager.create(UserSecurity, {
           passwordHash: null, // SSO users have no local password.
           failedLoginAttempts: 0,

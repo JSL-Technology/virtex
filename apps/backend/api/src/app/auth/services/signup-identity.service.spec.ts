@@ -15,7 +15,8 @@ import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import type { HumanVerifier } from '../captcha/human-verification';
 import type { MfaOrchestratorService } from './mfa-orchestrator.service';
 import type { PasswordService } from './password.service';
-import { SignupIdentityService } from './signup-identity.service';
+import { FounderIdentity, SignupIdentityService } from './signup-identity.service';
+import { stampTenantOnTransaction } from '../../shared/tenancy/tenant-job';
 
 /**
  * What onboarding asks of Identity to found a company (ARQ-07), over the real tables: a new person
@@ -42,17 +43,27 @@ describeWithDb('SignupIdentityService', () => {
     {} as PasswordService,
   );
 
-  /** A company and its administrator role, as onboarding creates them before enrolling the founder. */
-  const company = async (label: string) => {
+  /**
+   * A signup as `TenantOnboardingService.materializeAccount` runs it: one transaction, the founder
+   * prepared before the company exists, then the company stamped on the transaction
+   * (`OrganizationsService.create` does it), its default roles, and the founder enrolled in it.
+   */
+  const signUp = async (label: string, data: FounderIdentity) => {
     const id = await createTestOrganization(admin, label);
     orgs.push(id);
     const organization = await ds.getRepository(Organization).findOneByOrFail({ id });
-    const { administrator } = await createDefaultTenantRoles(ds.manager, id);
-    return { organization, administrator };
+    return ds.transaction(async (tx) => {
+      const founder = await identity.prepareFounder(tx, data);
+      await stampTenantOnTransaction(tx, id);
+      const { administrator } = await createDefaultTenantRoles(tx, id);
+      const user = await founder.enrol(organization, administrator);
+      return { founder, user, organization, administrator };
+    });
   };
+  // Read by the administrator: every company's assignments of the person.
   const rolesOf = async (userId: string) =>
     (
-      await ds.query<Array<{ organization_id: string; name: string }>>(
+      await admin.query<Array<{ organization_id: string; name: string }>>(
         `SELECT r.organization_id, r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1 ORDER BY r.organization_id`,
         [userId],
       )
@@ -71,8 +82,7 @@ describeWithDb('SignupIdentityService', () => {
   afterAll(() => db?.close());
 
   it('a new person: a verified, active account in the company they founded, with the hash they chose', async () => {
-    const first = await company('QA-arq07-founder-first');
-    const founder = await identity.prepareFounder(ds.manager, {
+    const { founder, user, ...first } = await signUp('QA-arq07-founder-first', {
       email,
       firstName: 'QA',
       lastName: 'Fundador',
@@ -81,8 +91,6 @@ describeWithDb('SignupIdentityService', () => {
       passwordHash: 'argon-hash-of-the-first-signup',
     });
     expect(founder.isNewIdentity).toBe(true);
-
-    const user = await founder.enrol(first.organization, first.administrator);
 
     const stored = await ds.getRepository(User).findOneOrFail({ where: { id: user.id }, relations: ['security'] });
     expect(stored).toMatchObject({ email, organizationId: first.organization.id, isEmailVerified: true, status: UserStatus.ACTIVE });
@@ -93,9 +101,8 @@ describeWithDb('SignupIdentityService', () => {
   it('somebody who already uses the product: the same identity, the new company’s administrator role, nothing else touched', async () => {
     const [before] = await ds.getRepository(User).find({ where: { email }, relations: ['security'] });
     const rolesBefore = await rolesOf(before.id);
-    const second = await company('QA-arq07-founder-second');
 
-    const founder = await identity.prepareFounder(ds.manager, {
+    const { founder, user, ...second } = await signUp('QA-arq07-founder-second', {
       email,
       firstName: 'Otro',
       lastName: 'Nombre',
@@ -104,8 +111,6 @@ describeWithDb('SignupIdentityService', () => {
       passwordHash: 'a-hash-that-must-never-replace-theirs',
     });
     expect(founder.isNewIdentity).toBe(false);
-
-    const user = await founder.enrol(second.organization, second.administrator);
     expect(user.id).toBe(before.id);
 
     const after = await ds.getRepository(User).findOneOrFail({ where: { id: before.id }, relations: ['security'] });

@@ -1142,41 +1142,65 @@ export class UsersService extends UserProfilePort {
 
   // --- Auth Abstraction Methods ---
 
-  async findUserForAuth(email: string): Promise<User | null> {
-    const user = await this.userRepository.findOne({
-        where: { email },
-        relations: ['roles', 'security'],
-    });
-    if (!user) return null;
-    user.organization = user.organizationId
-      ? ((await this.orgRepository.findOneBy({ id: user.organizationId })) ?? undefined)
-      : undefined;
-    // Las empresas en las que puede actuar, igual que en `findUserByIdForAuth`. Este camino —el
-    // de iniciar sesión por correo— no las traía, así que la respuesta del login llegaba con
-    // `organizations: []` y el selector de empresa aparecía con una sola opción hasta la primera
-    // recarga. Con la empresa en la URL importa más: es la lista con la que se construyen los
-    // enlaces a las demás.
-    user.organizations = await this.findAccessibleOrganizations(user.id, user.organization);
-    return user;
+  /**
+   * The identity a password sign-in checks the credential against: the person and their security,
+   * in one query, and nothing of theirs that a company or the person owns.
+   *
+   * The address comes from the request and nothing is proven yet, so this claims no person: their
+   * roles and companies are read after the credential, by `findUserByIdForAuth`. Reading them here
+   * also cost an unknown address nothing and a real one a unit of work of its own, a difference in
+   * time that tells whether an address is registered — which `AuthService.login` equalises for the
+   * password check and must not reopen around it.
+   */
+  async findCredentialsForSignIn(email: string): Promise<User | null> {
+    return this.userRepository.findOne({ where: { email }, relations: ['security'] });
   }
 
+  /**
+   * The principal of a person whose address is already proven: a verified social or enterprise
+   * assertion, a redeemed invitation. As `findUserByIdForAuth`, which it is.
+   */
+  async findUserForAuth(email: string): Promise<User | null> {
+    // tenant-scope-guard-allow: `users` is global; one identity, found by its proven address.
+    const found = await this.userRepository
+      .createQueryBuilder('user')
+      .select('user.id', 'id')
+      .where('user.email = :email', { email })
+      .getRawOne<{ id: string }>();
+    return found ? this.findUserByIdForAuth(found.id) : null;
+  }
+
+  /**
+   * A person's principal: their identity, security, every role they hold in every company, and
+   * the companies they may act in.
+   *
+   * In the person's unit of work (AUDIT-008). Their roles and assignments are theirs
+   * (`RoleRowSecurity1790201100000`, `UserRoleRowSecurity1790201200000`), and authentication runs
+   * before any company is in play: in a request of one company the policies would show only that
+   * company's roles, and outside any unit of work, none. The per-company view is taken afterwards,
+   * from the whole set (`UserIdentityService.permissionsFor`). Inside a unit that already acts for
+   * this person it is reused. `id` must come from something proven: a verified token, session,
+   * credential or passkey.
+   */
   async findUserByIdForAuth(id: string): Promise<User | null> {
-    const user = await this.userRepository.createQueryBuilder('user')
-      .where('user.id = :id', { id })
-      .leftJoinAndSelect('user.roles', 'roles')
-      .leftJoinAndSelect('user.security', 'security')
-      .getOne();
+    return this.db.withinPerson(id, async () => {
+      const user = await this.userRepository.createQueryBuilder('user')
+        .where('user.id = :id', { id })
+        .leftJoinAndSelect('user.roles', 'roles')
+        .leftJoinAndSelect('user.security', 'security')
+        .getOne();
 
-    if (!user) return null;
+      if (!user) return null;
 
-    user.organization = user.organizationId
-      ? (await this.orgRepository.findOneBy({ id: user.organizationId })) ?? undefined
-      : undefined;
+      user.organization = user.organizationId
+        ? (await this.orgRepository.findOneBy({ id: user.organizationId })) ?? undefined
+        : undefined;
 
-    // Multi-tenant enrichment: every organization the user can act in.
-    user.organizations = await this.findAccessibleOrganizations(id, user.organization);
+      // Multi-tenant enrichment: every organization the user can act in.
+      user.organizations = await this.findAccessibleOrganizations(id, user.organization);
 
-    return user;
+      return user;
+    });
   }
 
   /**

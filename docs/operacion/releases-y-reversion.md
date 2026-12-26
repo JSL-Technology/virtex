@@ -118,6 +118,7 @@ Todas las migraciones de esta rama admiten la versión anterior encima. Las que 
 | `1790200300000-RowChangeAudit` | Arranca en producción: la tabla del rastro vive en `public`, con su lectura bajo `tenant_isolation`. En un esquema que ella no declara, su `TenantIsolationCheck` abortaba. Sus escrituras quedan en el rastro, sin persona, porque ella no la estampa. |
 | `1790200900000-OrganizationInvitationRowSecurity` | Lista, lee y rechaza las invitaciones de su destinatario como antes (`previous_version_sessions`): no estampa a la persona y la nombra en un WHERE. Su aceptación escribe como la empresa que invita. Sin la política, la lista del destinatario salía vacía. |
 | `1790201000000-LegalAcceptanceRowSecurity` | Registra el consentimiento del alta como antes: escribe como la empresa que acaba de crear, y nunca lo modifica ni lo borra. No lee la tabla. |
+| `1790201100000-RoleRowSecurity`, `1790201200000-UserRoleRowSecurity` | Construye el principal como antes (`previous_version_sessions`): une todos los roles de la persona sin estampar empresa ni persona. Administra los roles de una empresa como esa empresa. Sin la política, sus usuarios iniciaban sesión sin ningún rol. |
 
 ## Pendiente (requiere administración del repositorio)
 

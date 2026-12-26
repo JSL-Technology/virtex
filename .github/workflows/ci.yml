@@ -728,12 +728,16 @@ jobs:
       - name: npm run verify:exchange-rates
         if: ${{ !cancelled() }}
         run: npm run verify:exchange-rates
+      # The source-manager operator's platform role is granted by the platform's operator, as in
+      # production: the application may not grant a platform role (UserRoleRowSecurity).
       - name: npm run verify:exchange-rates (como virtex_app)
         if: ${{ !cancelled() }}
         run: npm run verify:exchange-rates
         env:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+          CONTROL_PLANE_OPERATOR_USERNAME: ${{ env.DB_USERNAME }}
+          CONTROL_PLANE_OPERATOR_PASSWORD: ${{ env.DB_PASSWORD }}
 
       # The books language and the reader's, over the HTTP API of a Dominican QA company read in
       # English: the chart in every language, the official name kept as given, and the chart's and

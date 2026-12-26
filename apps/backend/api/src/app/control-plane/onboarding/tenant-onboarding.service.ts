@@ -15,6 +15,7 @@ import { MailService } from '../../mail/mail.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { UserRegisteredEvent } from './events/user-registered.event';
 import { createDefaultTenantRoles } from '../../roles/tenant-roles.provisioning';
+import { rolesHeldIn } from '../../roles/contracts/roles-held';
 import { AuthConfig } from '../../auth/auth.config';
 import { PendingRegistration, PendingRegistrationStatus } from './entities/pending-registration.entity';
 import { recordSignupConsent } from './signup-consent';
@@ -30,7 +31,7 @@ import { ControlPlaneService } from '../control-plane.service';
 import { SignupIdentityService, UNUSABLE_PASSWORD_HASH } from '../../auth/services/signup-identity.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
-import { actAsCreatedTenant } from '../../shared/tenancy/tenant-job';
+import { actAsCreatedTenant, actAsTenantWithin } from '../../shared/tenancy/tenant-job';
 
 /** Subscription facts captured from Stripe when a pending registration is completed. */
 export interface CompletedSubscriptionInfo {
@@ -287,11 +288,10 @@ export class TenantOnboardingService {
     // points at their previous one, which is correct in the database and wrong in this response.
     user.organization = organization;
     user.organizationId = organization.id;
-    // role-assignment-allow: this is shaping the RESPONSE object, not a grant. The role was
-    // persisted by the provisioning above — where the owner of a brand new organization receives
-    // the administrator role that same provisioning created — and there is no prior actor whose
-    // rights this could exceed.
-    user.roles = [adminRole];
+    // The roles the person holds in THAT tenant, read back: the administrator role the provisioning
+    // above granted, and any platform role, which applies there too. The transaction acts as the
+    // new company, and the person is already its member, so the policies show exactly those.
+    user.roles = await rolesHeldIn(manager, user.id, organization.id);
 
     return { user, organization, isNewIdentity };
   }
@@ -789,11 +789,13 @@ export class TenantOnboardingService {
       // not whether a user with this email exists anywhere, which is what it used to ask and
       // which now has a legitimate "yes" for every customer registering a second company.
       if (pending.organizationId) {
-        const already = await manager.findOne(User, {
-          where: { email: pending.email },
-          relations: ['roles'],
-        });
+        const already = await manager.findOne(User, { where: { email: pending.email } });
         if (already) {
+          // The roles of the company this signup created, read as that company: this transaction
+          // acts as none yet, and the policies would show none.
+          already.roles = await actAsTenantWithin(manager, pending.organizationId, () =>
+            rolesHeldIn(manager, already.id, pending.organizationId as string),
+          );
           if (pending.status !== PendingRegistrationStatus.COMPLETED) {
             pending.status = PendingRegistrationStatus.COMPLETED;
             await manager.save(pending);

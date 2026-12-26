@@ -45,6 +45,7 @@ const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const PERSON_A = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const PERSON_B = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
 const ROLE_OF_B = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
+const ROLE_OF_A = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
 
 let failures = 0;
 
@@ -88,8 +89,12 @@ async function main() {
   // The acceptances `verify:rls-runtime` records: the application may not delete them.
   await owner.query(`DELETE FROM legal_acceptances WHERE user_id IN ($1, $2)`, [PERSON_A, PERSON_B]);
   await owner.query(`
-    INSERT INTO roles (id, name, permissions, organization_id) VALUES ($1, 'Lector RLS', 'invoices:read', $2)
-    ON CONFLICT (id) DO NOTHING`, [ROLE_OF_B, ORG_B]);
+    INSERT INTO roles (id, name, permissions, organization_id) VALUES ($1, 'Lector RLS', 'invoices:read', $2), ($3, 'Contador RLS', 'invoices:read', $4)
+    ON CONFLICT (id) DO NOTHING`, [ROLE_OF_B, ORG_B, ROLE_OF_A, ORG_A]);
+  // `PERSON_A` holds a role in each company, for the principal `verify:rls-runtime` builds.
+  await owner.query(`
+    INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2), ($1, $3)
+    ON CONFLICT (user_id, role_id) DO NOTHING`, [PERSON_A, ROLE_OF_A, ROLE_OF_B]);
 
   for (const [org, tag] of [[ORG_A, 'A'], [ORG_B, 'B']] as const) {
     await owner.query(

@@ -30,6 +30,17 @@ import { ControlPlaneService } from '../control-plane.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { SignupIdentityService } from '../../auth/services/signup-identity.service';
 
+// A new company's roles are written and read back by the database under the policies of `roles`
+// and `user_roles`, which only PostgreSQL decides: that is proven as the application role in
+// `roles/tenant-roles.provisioning.spec.ts` and `roles/contracts/roles-held.integration.spec.ts`.
+// This suite is the orchestration around them (payment, failure, refund), on a mocked manager.
+jest.mock('../../roles/tenant-roles.provisioning', () => ({
+  createDefaultTenantRoles: jest.fn(async () => ({ roles: [], administrator: { id: 'role-admin', name: 'ADMINISTRATOR' } })),
+}));
+jest.mock('../../roles/contracts/roles-held', () => ({
+  rolesHeldIn: jest.fn(async () => [{ id: 'role-admin', name: 'ADMINISTRATOR', organizationId: 'new-org' }]),
+}));
+
 describe('TenantOnboardingService', () => {
   let service: TenantOnboardingService;
   let moduleRef: TestingModule;

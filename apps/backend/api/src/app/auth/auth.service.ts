@@ -86,7 +86,10 @@ export class AuthService extends SessionSwitchPort {
     const { email, password, twoFactorCode, rememberMe } = loginUserDto;
     const correlationId = crypto.randomUUID();
 
-    const user = await this.usersService.findUserForAuth(email);
+    // The identity and its security only: nothing is proven yet. Its roles and companies are read
+    // once the credential is (`principal` below), so the look-up costs a real address what it costs
+    // an unknown one.
+    const user = await this.usersService.findCredentialsForSignIn(email);
 
     // ------------------------------------------------------------------------------------
     // ACCOUNT ENUMERATION, AND THE LOCKOUT ORACLE
@@ -163,16 +166,21 @@ export class AuthService extends SessionSwitchPort {
     // chance to transparently upgrade a hash created under weaker Argon2 parameters.
     await this.upgradePasswordHashIfNeeded(user, password);
 
+    // The credential is proven: now the person's principal — every role they hold and the companies
+    // they may act in, read as them (`UsersService.findUserByIdForAuth`).
+    const principal = await this.usersService.findUserByIdForAuth(user.id);
+    if (!principal) throw new AuthException(AuthError.INVALID_CREDENTIALS);
+
     // 2FA Check
-    if (user.security && user.security.isTwoFactorEnabled) {
+    if (principal.security && principal.security.isTwoFactorEnabled) {
       if (!twoFactorCode) {
          // H-03 FIX: Store pending 2FA state server-side in cache; never return a bearer
          // tempToken to JavaScript. The pendingId is delivered only via an httpOnly cookie,
          // eliminating XSS-based session-hijacking (OWASP MFA Cheat Sheet; OWASP ASVS 2.8/3.4; CWE-922).
-         const pendingId = await this.create2faPendingSession(user, ipAddress, userAgent, Boolean(rememberMe));
+         const pendingId = await this.create2faPendingSession(principal, ipAddress, userAgent, Boolean(rememberMe));
 
-         if (user.isPhoneVerified && user.phone) {
-             await this.mfaOrchestratorService.sendLoginOtp(user);
+         if (principal.isPhoneVerified && principal.phone) {
+             await this.mfaOrchestratorService.sendLoginOtp(principal);
          }
 
          return {
@@ -182,8 +190,8 @@ export class AuthService extends SessionSwitchPort {
          };
       }
 
-      const result = await this.mfaOrchestratorService.complete2faLogin(user, twoFactorCode, ipAddress, userAgent, Boolean(rememberMe));
-      await this.securityAnalysisService.checkImpossibleTravel(user.id, ipAddress);
+      const result = await this.mfaOrchestratorService.complete2faLogin(principal, twoFactorCode, ipAddress, userAgent, Boolean(rememberMe));
+      await this.securityAnalysisService.checkImpossibleTravel(principal.id, ipAddress);
 
     // Explicitly construct the result to satisfy type system without casting
     return {
@@ -194,7 +202,7 @@ export class AuthService extends SessionSwitchPort {
     };
     }
 
-    await this.securityAnalysisService.checkImpossibleTravel(user.id, ipAddress);
+    await this.securityAnalysisService.checkImpossibleTravel(principal.id, ipAddress);
 
     // `resetLoginAttempts` is deliberately NOT called here any more. It was called here and only
     // here, which is exactly why an account with a second factor never had its budget cleared —
@@ -203,7 +211,7 @@ export class AuthService extends SessionSwitchPort {
 
     this.eventEmitter.emit(
         AuthEvents.LOGIN_SUCCESS,
-        new AuthLoginSuccessEvent(user.id, user.email, ipAddress, userAgent, correlationId)
+        new AuthLoginSuccessEvent(principal.id, principal.email, ipAddress, userAgent, correlationId)
     );
 
     // Reaching here means the account has no second factor — the 2FA branch above returned
@@ -216,7 +224,7 @@ export class AuthService extends SessionSwitchPort {
     // step-up path documents, where federated accounts were told to enable two-step verification
     // for an action that itself required two-step verification.
     const authResponse = await this.tokenService.generateAuthResponse(
-      user,
+      principal,
       {},
       ipAddress,
       userAgent,

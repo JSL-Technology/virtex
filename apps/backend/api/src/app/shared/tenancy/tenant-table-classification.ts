@@ -215,8 +215,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
 
   { table: 'users', why: 'Se lee para autenticar, antes de que exista contexto de inquilino. `organization_id` es nullable: una persona puede no pertenecer aún a ninguna empresa.' },
   { table: 'user_security', why: 'Credenciales. Se leen en el login, antes del contexto de inquilino.' },
-  { table: 'user_roles', why: 'Asignación de rol; se resuelve al construir el principal, antes del contexto.' },
-  { table: 'roles', why: '`organization_id` nullable a propósito: un rol de plataforma no pertenece a ninguna empresa.' },
   { table: 'refresh_tokens', why: 'Sesiones. El refresco ocurre sin contexto de inquilino.' },
   { table: 'mcp_oauth_codes', why: 'Códigos OAuth de un solo uso de agentes MCP: se canjean por su hash antes de que haya contexto de inquilino. Toda consulta nombra el hash.' },
   { table: 'mcp_oauth_tokens', why: 'Tokens OAuth de agentes MCP (solo el hash): se resuelven en cada llamada antes del contexto de inquilino, como refresh_tokens. Toda consulta nombra el hash, la persona o la empresa.' },
@@ -396,6 +394,28 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'La persona ve sus aceptaciones desde cualquier empresa. La empresa para la que se dio la lee y la registra: el alta escribe como la empresa que acaba de crear. Nadie la modifica ni la borra (la aplicación solo tiene SELECT e INSERT); se va con su persona y pierde la empresa cuando esta se borra.',
     migration: '1790201000000-LegalAcceptanceRowSecurity',
+  },
+  {
+    table: 'roles',
+    policies: ['roles_company', 'roles_platform_reads', 'roles_held_reads', 'roles_offered_reads', 'roles_directory_reads'],
+    scope:
+      'La empresa administra los suyos; nadie crea un rol de plataforma (`organization_id` nulo a propósito: no pertenece a ninguna empresa), que todos ven. La persona ve los que tiene en cualquier empresa (el principal se construye en su unidad de trabajo) y el que le ofrece una invitación suya. `virtex_role_of_acting_company` y `virtex_role_is_platform` responden sí o no sobre un rol, con `roles_directory_reads` como única política de su dueño.',
+    migration: '1790201100000-RoleRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
+  },
+  {
+    table: 'user_roles',
+    policies: ['user_roles_own_reads', 'user_roles_company', 'user_roles_platform_reads'],
+    scope:
+      'Una asignación es de la empresa cuyo rol es: ella la da y la quita, y no puede dar un rol de otra ni uno de plataforma. La persona ve las suyas en todas sus empresas. La empresa ve qué miembros suyos tienen un rol de plataforma, que vale en ella. Ninguna se edita (la aplicación no tiene UPDATE).',
+    migration: '1790201200000-UserRoleRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
   },
 ];
 

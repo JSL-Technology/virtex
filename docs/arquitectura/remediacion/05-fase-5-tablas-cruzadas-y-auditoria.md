@@ -539,6 +539,120 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 - **Recuperación:** se revierte la imagen, no el esquema. `down` quita las políticas y la RLS, y
   devuelve UPDATE y DELETE a la aplicación: la tabla queda como estaba y no pierde filas.
 
+## 5d-6 · Los roles y sus asignaciones (`roles`, `user_roles`)
+
+`roles` guarda los roles de cada empresa y el catálogo de la plataforma (`organization_id` nulo).
+`user_roles` dice quién tiene cada uno. Ninguna de las dos tenía política, y la aplicación tenía
+todos los privilegios. Cualquier petición de cualquier empresa podía:
+
+- leer los roles de todas las empresas y quién tiene cada uno;
+- crear o editar un rol en otra empresa, o en el catálogo de la plataforma;
+- dar a cualquiera un rol de otra empresa o un rol de plataforma, y quitárselo a otro.
+
+Migraciones `1790201100000-RoleRowSecurity` y `1790201200000-UserRoleRowSecurity`:
+
+| Política | Tabla | Quién | Qué |
+|---|---|---|---|
+| `roles_company` | `roles` | La empresa | Administra sus roles: los lee, crea, edita y borra, y no puede pasarlos a otra empresa. |
+| `roles_platform_reads` | `roles` | Cualquiera | Lee el catálogo de la plataforma. Nadie de la aplicación lo crea ni lo edita. |
+| `roles_held_reads` | `roles` | La persona | Lee todos los roles que tiene, en cualquier empresa: de ahí sale su principal. |
+| `roles_offered_reads` | `roles` | El destinatario de una invitación | Lee el rol que se le ofrece, desde la empresa en la que actúa. |
+| `roles_directory_reads` | `roles` | `virtex_role_directory` | Solo para las dos funciones de abajo. |
+| `user_roles_own_reads` | `user_roles` | La persona | Lee sus asignaciones. |
+| `user_roles_company` | `user_roles` | La empresa | Da y quita sus propios roles, y lee a quién se los dio. No da un rol de otra empresa ni uno de plataforma. |
+| `user_roles_platform_reads` | `user_roles` | La empresa | Lee los roles de plataforma de sus propios miembros, y no los de nadie más. |
+
+La aplicación no tiene UPDATE ni TRUNCATE en `user_roles`. Una asignación se da o se quita, no se
+edita. Un rol de plataforma lo da el operador desde su propia conexión, nunca la aplicación.
+
+`user_roles` necesita saber de quién es el rol de cada fila, y `roles` tiene RLS propia. Si la
+política leyera `roles` directamente, PostgreSQL la evaluaría con las políticas de `roles`. Una de
+ellas, `roles_held_reads`, lee `user_roles`, y la evaluación recursaría. Por eso la pregunta pasa
+por dos funciones acotadas, `virtex_role_of_acting_company(id)` y `virtex_role_is_platform(id)`:
+
+- son `SECURITY DEFINER` con `search_path` fijo, y solo puede ejecutarlas `virtex_app`;
+- su dueño es `virtex_role_directory`, que no inicia sesión ni salta RLS y solo puede leer
+  `roles.id` y `roles.organization_id`;
+- las demás políticas de `roles` son `TO virtex_app`, así que el dueño ve la tabla solo por su
+  propia política y nunca evalúa `roles_held_reads`.
+
+### Defectos encontrados al ponerle RLS
+
+- **El inicio de sesión leía a la persona antes de probar la contraseña.** `findUserForAuth`
+  cargaba sus roles y sus empresas antes de comprobar la contraseña (lo introdujo 5d-3). Era un
+  oráculo de tiempo y una lectura sin persona probada. Ahora `login` lee solo la credencial
+  (`findCredentialsForSignIn`). Con la contraseña probada, el principal se carga en la unidad de
+  trabajo de la persona (`findUserByIdForAuth`, `withinPerson`).
+- **El aprovisionamiento de roles de una filial escribía como la matriz.** `provisionTenantRoles`
+  y `createDefaultTenantRoles` corrían en la unidad de trabajo de quien llama. Al crear una filial,
+  esa unidad es la de la matriz, que no puede escribir roles de otra empresa. Ahora escriben como la
+  empresa que aprovisionan (`actAsTenantWithin`). Lo mostró `tenant-roles.provisioning.spec.ts`
+  sin cambiar la prueba.
+- **SSO buscaba el rol por defecto fuera de la empresa del proveedor.** `provisionUser` resolvía el
+  rol antes de entrar en la unidad de la empresa del IdP, así que no lo encontraba. Ahora lo
+  resuelve dentro.
+- **La respuesta del alta omitía los roles de plataforma.** Devolvía `[adminRole]` construido en
+  memoria. Ahora lee lo que la persona tiene en la empresa creada (`rolesHeldIn`). El reintento
+  idempotente lo lee como esa empresa.
+- **Las herramientas de verificación dependían del parche de tenencia.** Ver la sección siguiente.
+
+### Pruebas que se corrigieron, y por qué no se debilitan
+
+Seis suites escribían roles de empresa como la aplicación sin empresa, algo que producción no hace:
+`identity-writes.spec.ts`, `signup-identity.service.spec.ts`, `session-kinds.spec.ts`,
+`impersonation-rotation.spec.ts`, `login.spec.ts` y `tenant-roles.provisioning.spec.ts`. Ahora
+escriben como la empresa, igual que el código que prueban. Cada aserción sigue igual. En
+`identity-writes` hay dos pruebas nuevas: desde otra empresa, un `save` no alcanza los roles
+ajenos, y nombrar la empresa ajena se rechaza. `login.spec.ts` añade una: los roles y las empresas
+se leen solo con la contraseña probada.
+
+En `tenant-onboarding.service.spec.ts`, prueba unitaria sobre un manager simulado, el
+aprovisionamiento de roles y su lectura se sustituyen por dobles. Lo que deciden lo decide
+PostgreSQL, y se prueba allí: `tenant-roles.provisioning.spec.ts` y `roles-held.integration.spec.ts`.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `role-row-security.integration.spec.ts`, como `virtex_app`: 9 pruebas.
+  - La empresa administra sus roles. Otra no los ve ni los toca, y no se pueden pasar a otra empresa.
+  - Nadie crea un rol para otra empresa ni uno de plataforma.
+  - Todos ven el catálogo de la plataforma, y nadie de la aplicación lo edita.
+  - La persona ve sus roles de todas sus empresas y el rol que le ofrece una invitación. Otra
+    persona solo ve los de la empresa en la que actúa.
+  - La empresa da y quita los suyos, nunca uno ajeno ni uno de plataforma, y nadie edita una
+    asignación.
+  - Visibilidad de las asignaciones: la persona, las suyas (3); la empresa A, las suyas y el rol de
+    plataforma de su miembro (2); la empresa B, la suya (1); el rol de plataforma de alguien de
+    fuera, nadie (0).
+  - Una asignación se va con su rol.
+  - El dueño de las funciones es el que se declara: sin inicio de sesión, sin saltar RLS, con dos
+    columnas y una política.
+- `roles-held.integration.spec.ts`: 3 pruebas. La respuesta del alta y su reintento leen los roles
+  de la persona en la empresa creada y no en otra.
+- `previous-version-sessions.spec.ts`: 10 pruebas. Una nueva: el principal de la versión anterior
+  (`users.service.ts:1184` de de0f62de) y su administración de roles, y esta versión estricta.
+- Discriminación: sobre una copia de la base sin RLS en las dos tablas y con UPDATE, fallan 9 de
+  las 12 pruebas nuevas. Sin las dos `previous_version_sessions`, fallan 3 de las 10 de la versión
+  anterior.
+- `verify:rls-runtime`, 4 comprobaciones nuevas, 58 en total:
+  - el cargador real de la autenticación lee los roles de la persona en sus dos empresas;
+  - `RolesService.findAllByOrg` lista los propios;
+  - no lista los de otra empresa aunque se le pida por su empresa;
+  - una empresa no da un rol de otra.
+- `verify:rls`: 11 tablas con políticas propias, cada una con las suyas y ninguna más.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** las migraciones no cambian datos.
+- **Orden:** `RoleRowSecurity` va antes que `UserRoleRowSecurity`, que usa sus funciones. La
+  versión anterior conserva lo suyo (`previous_version_sessions`, ver «Reversión»).
+- **Recuperación:** se revierte la imagen, no el esquema. Cada `down` quita sus políticas y su RLS,
+  devuelve los privilegios y, en `roles`, borra las funciones y retira los permisos del rol
+  dueño. Las tablas quedan como estaban y no pierden filas.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -569,7 +683,7 @@ dueño no se veía, porque el dueño salta RLS.
 
 ## Las herramientas de verificación como `virtex_app`
 
-CI ejecuta una docena de verificadores dos veces: como dueño y como `virtex_app`. Dos defectos
+CI ejecuta una docena de verificadores dos veces: como dueño y como `virtex_app`. Tres defectos
 hacían que, como `virtex_app`, fallaran o probaran otra cosa:
 
 - **Leer como la empresa leía sin empresa.** `qaCompanySession().query` y otros cinco sitios
@@ -581,7 +695,9 @@ hacían que, como `virtex_app`, fallaran o probaran otra cosa:
   (`books-language.ts:147`), porque el diario GENERAL de la propia empresa no aparecía.
 - **Escribir los fixtures de un miembro sin empresa.** `qaMemberSession` escribía el rol, la
   pertenencia y la asignación sin empresa. Desde 5d-3, `user_organizations` lo rechaza: «new row
-  violates row-level security policy».
+  violates row-level security policy». Desde 5d-6 también lo rechazan `roles` y `user_roles`.
+- **Dar un rol de plataforma como la aplicación.** `qaCompanySession({ platformRoles })` lo daba con
+  la conexión de la aplicación, que `user_roles` rechaza.
 
 La corrección:
 
@@ -591,6 +707,9 @@ La corrección:
 - `verify:data-access` rechaza `runAsTenantJob` bajo `tools/`, sin línea base. Se comprobó que
   falla si se reintroduce.
 - Los fixtures de un miembro los escribe su empresa.
+- El rol de plataforma lo da el operador (`tools/verify/support/operator-connection.ts`, extraído
+  de `verify:control-plane-access`). El paso de CI de `verify:exchange-rates` como `virtex_app`
+  recibe al operador, como ya lo recibía `verify:control-plane-access`.
 - Las lecturas sueltas que quedaban, cada una como quien tiene derecho a verla:
   - en `verify:exchange-rates`, el evento del feed. No tiene empresa, así que lo lee su autor, el
     operador (`asPerson`, `audit_logs_own_reads`);
@@ -629,7 +748,7 @@ hace en producción. Se midió con el código de la versión anterior (de0f62de)
   las políticas de 5c y 5d, una persona vacía es «nadie», así que le cerraban todo. Ahora cada
   conexión de esta versión declara al abrirse que siempre declara a su persona: `app.declares_person=on`,
   como parámetro de arranque, que `RESET` y `DISCARD ALL` conservan (`session-declarations.ts`). La
-  política `previous_version_sessions`, solo para `virtex_app` y solo en esas tablas (cinco con 5d-4), da a
+  política `previous_version_sessions`, solo para `virtex_app` y solo en esas tablas (siete con 5d-6), da a
   una conexión que no lo declara lo que le daba su propio esquema, en el que no tenían RLS.
   - Una conexión de esta versión siempre lo declara, así que la política no le abre nada.
   - Si la declaración se perdiera (un intermediario que descarte los parámetros de arranque), esta
@@ -649,7 +768,7 @@ hace en producción. Se midió con el código de la versión anterior (de0f62de)
 |---|---|---|
 | La versión anterior arranca en producción como `virtex_app` | PG | `tools/verify/previous-version/boot-gate.ts`, que `verify:previous-version` ejecuta dentro del árbol de la versión anterior |
 | Su contrato de autenticación como `virtex_app` | PG | `verify:auth-contract` de la versión anterior, en `verify:previous-version` |
-| Sus sentencias sobre las cinco tablas, y que esta versión sigue estricta | PG | `shared/tenancy/previous-version-sessions.spec.ts` (9). Sin las cuatro políticas de 5c y 5d-1 a 5d-3 fallaban 6 de 8; sin la de 5d-4, la lista de invitaciones del destinatario sale vacía |
+| Sus sentencias sobre las siete tablas, y que esta versión sigue estricta | PG | `shared/tenancy/previous-version-sessions.spec.ts` (10). Sin las cuatro políticas de 5c y 5d-1 a 5d-3 fallaban 6 de 8; sin la de 5d-4, la lista de invitaciones del destinatario sale vacía; sin las de 5d-6, su principal sale sin roles |
 | La declaración llega y sobrevive a `RESET` y `DISCARD ALL` | PG | «tells this version's connections from the previous version's…» |
 | Sin la declaración, esta versión no arranca | I | `tenant-isolation.check.spec.ts`, en producción y en desarrollo |
 | Alta de empresa de la versión anterior | PG | `previous-version-terms.spec.ts`: «still gives them when the previous version's signup has already put a customer on a term» |
@@ -706,6 +825,6 @@ avanza la fase.
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
-| D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
+| D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), ~~`roles`~~, ~~`user_roles`~~ (5d-6) | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
 | E | `users`, `user_security`, `refresh_tokens`, `passkeys`, `verification_codes`, `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

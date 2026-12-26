@@ -79,6 +79,13 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
 
    Es el patrón de `virtex_inbound_lookup` (`inbound_mailbox_by_token`). Un defecto en la función no
    puede escribir en el rastro de una empresa ni leer nada.
+
+   La misma forma sirve a una política que necesita saber de quién es una fila de otra tabla con
+   RLS propia. `user_roles` pregunta de qué empresa es un rol a `virtex_role_of_acting_company` y a
+   `virtex_role_is_platform`. Su dueño, `virtex_role_directory`, solo lee `roles.id` y
+   `roles.organization_id`, por una política suya. Las demás políticas de `roles` son
+   `TO virtex_app`, así que leer `roles` desde la política de `user_roles` no vuelve a evaluar
+   `roles_held_reads`, que lee `user_roles`: no hay recursión.
 7. **Dentro de `actAsTenantWithin`, el código ve la empresa con la que actúa la conexión.** La
    función cambiaba la empresa de la conexión y dejaba la del contexto de la petición. Lo que el
    código preguntaba (`organizationId()`, un `TenantRepository`, `withTenant`) respondía otra

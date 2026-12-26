@@ -25,8 +25,9 @@ describeWithDb('impersonation survives token rotation', () => {
   jest.setTimeout(120_000);
 
   const REFRESH_SECRET = 'rotation-spec-refresh-secret-rotation-spec';
-  // AUDIT-005: everything, fixtures included, as the application role (RLS on) with no company:
-  // organizations, roles and users are written as signup writes them.
+  // AUDIT-005: everything, fixtures included, as the application role (RLS on). Organizations and
+  // identities are global; the company's role and its assignments are written as the company, the
+  // way signup writes them (RoleRowSecurity1790201100000, UserRoleRowSecurity1790201200000).
   let db: AppRoleHarness;
   let ds: DataSource;
   let tokens: TokenService;
@@ -46,21 +47,23 @@ describeWithDb('impersonation survives token rotation', () => {
     keys.onModuleInit();
 
     org = await ds.getRepository(Organization).save({ legalName: `ROT ${unique()}` } as Organization);
-    const role = await ds.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:view'], organizationId: org.id } as Role);
+    const role = await db.asTenant(org.id, (m) =>
+      m.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:view'], organizationId: org.id } as Role),
+    );
     const mk = (name: string) =>
-      ds.getRepository(User).save({
+      db.asTenant(org.id, (m) => m.getRepository(User).save({
         firstName: name, lastName: 'X', email: `${name}-${unique()}@example.test`,
         organizationId: org.id, status: UserStatus.ACTIVE, roles: [role],
         security: Object.assign(new UserSecurity(), { tokenVersion: 0 }),
-      } as unknown as User);
+      } as unknown as User));
     operator = await mk('operator');
     target = await mk('target');
 
+    // Read as the real loader reads it: in the person's unit of work, where their roles are theirs
+    // (`UsersService.findUserByIdForAuth`).
     const usersService = {
-      findUserByIdForAuth: async (id: string) => {
-        const user = await ds.getRepository(User).findOne({ where: { id }, relations: ['roles', 'security'] });
-        return user ?? null;
-      },
+      findUserByIdForAuth: (id: string) =>
+        db.asPerson(id, async (m) => (await m.getRepository(User).findOne({ where: { id }, relations: ['roles', 'security'] })) ?? null),
     };
     const securityAnalysis = {
       resetLoginAttempts: jest.fn(),

@@ -26,6 +26,7 @@ import {
   PendingRegistrationStatus,
 } from '../../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
 import { asCompany } from './as-company';
+import { operatorConnection } from './operator-connection';
 import { purgeProbeAccounts } from '../probe-cleanup';
 import { Test } from '@nestjs/testing';
 
@@ -192,14 +193,30 @@ export async function qaCompanySession(
   });
   const organizationId = (owner as unknown as { organizationId: string }).organizationId;
 
-  // A platform role is handed to a person in the database, by someone with access to it — never
-  // through the API, which refuses to put a platform permission in any tenant role. Done before the
-  // owner signs in, so the session carries it from the start.
-  for (const roleName of options.platformRoles ?? []) {
-    const [role] = await ds.query(`SELECT id FROM roles WHERE organization_id IS NULL AND name = $1`, [roleName]);
-    if (!role) throw new Error(`No hay un rol de plataforma «${roleName}» sembrado.`);
-    const [user] = await ds.query(`SELECT id FROM users WHERE email = $1`, [email]);
-    await ds.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [user.id, role.id]);
+  // A platform role is handed to a person in the database by the platform's operator — never
+  // through the API, which refuses to put a platform permission in any tenant role, and never by the
+  // application, which `user_roles` refuses a platform role (`UserRoleRowSecurity1790201200000`).
+  // Done before the owner signs in, so the session carries it from the start.
+  if (options.platformRoles?.length) {
+    const operator = await operatorConnection(ds);
+    try {
+      for (const roleName of options.platformRoles) {
+        const [role] = await operator.db.query(`SELECT id FROM roles WHERE organization_id IS NULL AND name = $1`, [roleName]);
+        if (!role) throw new Error(`No hay un rol de plataforma «${roleName}» sembrado.`);
+        const [user] = await operator.db.query(`SELECT id FROM users WHERE email = $1`, [email]);
+        await operator.db
+          .query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [user.id, role.id])
+          .catch((error: Error & { code?: string }) => {
+            if (error.code !== '42501') throw error;
+            throw new Error(
+              `Un rol de plataforma lo da el operador, no la aplicación: define CONTROL_PLANE_OPERATOR_USERNAME/PASSWORD (${error.message}).`,
+              { cause: error },
+            );
+          });
+      }
+    } finally {
+      if (operator.own) await operator.db.destroy();
+    }
   }
 
   return joinQaCompany(app, { organizationId, email }, remoteAddress);

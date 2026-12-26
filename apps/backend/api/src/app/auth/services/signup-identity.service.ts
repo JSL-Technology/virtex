@@ -170,10 +170,9 @@ export class SignupIdentityService {
    * person gains is the administrator role scoped to the new tenant.
    */
   async prepareFounder(manager: EntityManager, founder: FounderIdentity): Promise<FounderEnrolment> {
-    const existingUser = await manager.findOne(User, {
-      where: { email: founder.email },
-      relations: ['roles'],
-    });
+    // Without its roles: they are the person's, in companies this signup does not act in, and the
+    // response describes the new company only (`TenantOnboardingService.materializeAccount`).
+    const existingUser = await manager.findOne(User, { where: { email: founder.email } });
     return {
       isNewIdentity: !existingUser,
       enrol: (organization, administrator) =>
@@ -196,7 +195,6 @@ export class SignupIdentityService {
     // every other tenant are neither read nor rewritten (see `users/persistence/identity-writes`).
     // role-assignment-allow: tenant provisioning, as above.
     await replaceRolesInOrganization(manager, existingUser.id, organization.id, [administrator.id]);
-    existingUser.roles = [...(existingUser.roles ?? []), administrator];
     return existingUser;
   }
 

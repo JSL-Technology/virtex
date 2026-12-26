@@ -44,9 +44,12 @@ describe('AuthService — sign in', () => {
     del: jest.fn(async (key: string) => void cache.delete(key)),
   };
 
+  // The sign-in reads the credential first and the principal only once it is proven; the
+  // principal here is the same person the credential look-up found.
+  const findCredentialsForSignIn = jest.fn();
   const usersService = {
-    findUserForAuth: jest.fn(),
-    findUserByIdForAuth: jest.fn(),
+    findCredentialsForSignIn,
+    findUserByIdForAuth: jest.fn(async (): Promise<unknown> => (await findCredentialsForSignIn.mock.results.at(-1)?.value) ?? null),
     save: jest.fn(),
   };
   const passwordService = {
@@ -136,12 +139,12 @@ describe('AuthService — sign in', () => {
      * could POST an email address could map which addresses existed and which were locked.
      */
     it('answers an unknown address exactly as it answers a wrong password', async () => {
-      usersService.findUserForAuth.mockResolvedValue(null);
+      usersService.findCredentialsForSignIn.mockResolvedValue(null);
       const unknown = await service
         .login({ email: 'nobody@example.com', password: 'whatever' } as never)
         .catch((e) => e);
 
-      usersService.findUserForAuth.mockResolvedValue(activeUser());
+      usersService.findCredentialsForSignIn.mockResolvedValue(activeUser());
       passwordService.verify.mockResolvedValue(false);
       const wrongPassword = await service
         .login({ email: 'someone@example.com', password: 'whatever' } as never)
@@ -155,8 +158,24 @@ describe('AuthService — sign in', () => {
       );
     });
 
+    it("reads the person's roles and companies only once the password is proven", async () => {
+      // The look-up of an address is one query whether or not it is registered; the principal — a
+      // unit of work of the person's own — is paid only past the password, where the answer is no
+      // longer a secret.
+      usersService.findCredentialsForSignIn.mockResolvedValue(null);
+      await service.login({ email: 'nobody@example.com', password: 'x' } as never).catch(() => undefined);
+      usersService.findCredentialsForSignIn.mockResolvedValue(activeUser());
+      passwordService.verify.mockResolvedValue(false);
+      await service.login({ email: 'someone@example.com', password: 'wrong' } as never).catch(() => undefined);
+      expect(usersService.findUserByIdForAuth).not.toHaveBeenCalled();
+
+      passwordService.verify.mockResolvedValue(true);
+      await service.login({ email: 'someone@example.com', password: 'right' } as never).catch(() => undefined);
+      expect(usersService.findUserByIdForAuth).toHaveBeenCalledTimes(1);
+    });
+
     it('pays the Argon2 cost even for an address that does not exist', async () => {
-      usersService.findUserForAuth.mockResolvedValue(null);
+      usersService.findCredentialsForSignIn.mockResolvedValue(null);
 
       await service.login({ email: 'nobody@example.com', password: 'x' } as never).catch(() => undefined);
 
@@ -166,7 +185,7 @@ describe('AuthService — sign in', () => {
     });
 
     it('does not record a failed attempt against an account that does not exist', async () => {
-      usersService.findUserForAuth.mockResolvedValue(null);
+      usersService.findCredentialsForSignIn.mockResolvedValue(null);
 
       await service.login({ email: 'nobody@example.com', password: 'x' } as never).catch(() => undefined);
 
@@ -174,7 +193,7 @@ describe('AuthService — sign in', () => {
     });
 
     it('records a failed attempt against a real account', async () => {
-      usersService.findUserForAuth.mockResolvedValue(activeUser());
+      usersService.findCredentialsForSignIn.mockResolvedValue(activeUser());
       passwordService.verify.mockResolvedValue(false);
 
       await service
@@ -200,7 +219,7 @@ describe('AuthService — sign in', () => {
     };
 
     it('tells the owner holding the right password that the account is locked, and for how long', async () => {
-      usersService.findUserForAuth.mockResolvedValue(lockedOutUser());
+      usersService.findCredentialsForSignIn.mockResolvedValue(lockedOutUser());
       passwordService.verify.mockResolvedValue(true);
 
       const error = await service
@@ -216,7 +235,7 @@ describe('AuthService — sign in', () => {
 
     it('emails the unlock link to the address on the account', async () => {
       const user = lockedOutUser();
-      usersService.findUserForAuth.mockResolvedValue(user);
+      usersService.findCredentialsForSignIn.mockResolvedValue(user);
       passwordService.verify.mockResolvedValue(true);
 
       await service.login({ email: 'someone@example.com', password: 'right' } as never).catch(() => undefined);
@@ -225,7 +244,7 @@ describe('AuthService — sign in', () => {
     });
 
     it('does not count a right-password attempt, which would slide the lock forward', async () => {
-      usersService.findUserForAuth.mockResolvedValue(lockedOutUser());
+      usersService.findCredentialsForSignIn.mockResolvedValue(lockedOutUser());
       passwordService.verify.mockResolvedValue(true);
 
       await service.login({ email: 'someone@example.com', password: 'right' } as never).catch(() => undefined);
@@ -234,7 +253,7 @@ describe('AuthService — sign in', () => {
     });
 
     it('keeps the generic reply for a wrong password, and counts it', async () => {
-      usersService.findUserForAuth.mockResolvedValue(lockedOutUser());
+      usersService.findCredentialsForSignIn.mockResolvedValue(lockedOutUser());
       passwordService.verify.mockResolvedValue(false);
 
       const error = await service
@@ -248,7 +267,7 @@ describe('AuthService — sign in', () => {
 
     it('emails the owner when a wrong password is the one that engages the lock', async () => {
       const user = activeUser();
-      usersService.findUserForAuth.mockResolvedValue(user);
+      usersService.findCredentialsForSignIn.mockResolvedValue(user);
       passwordService.verify.mockResolvedValue(false);
       securityAnalysisService.handleFailedLoginAttempt.mockResolvedValueOnce({ lockedNow: true });
 
@@ -262,7 +281,7 @@ describe('AuthService — sign in', () => {
 
     it('refuses a blocked account', async () => {
       const user = { ...activeUser(), status: UserStatus.BLOCKED };
-      usersService.findUserForAuth.mockResolvedValue(user);
+      usersService.findCredentialsForSignIn.mockResolvedValue(user);
       passwordService.verify.mockResolvedValue(true);
 
       const error = await service
@@ -273,7 +292,7 @@ describe('AuthService — sign in', () => {
 
     it('refuses an invited account that has never set a password', async () => {
       const user = { ...activeUser(), status: UserStatus.PENDING };
-      usersService.findUserForAuth.mockResolvedValue(user);
+      usersService.findCredentialsForSignIn.mockResolvedValue(user);
       passwordService.verify.mockResolvedValue(true);
 
       const error = await service
@@ -285,7 +304,7 @@ describe('AuthService — sign in', () => {
 
   it('upgrades a password hash made with weaker parameters, transparently', async () => {
     const user = activeUser();
-    usersService.findUserForAuth.mockResolvedValue(user);
+    usersService.findCredentialsForSignIn.mockResolvedValue(user);
     passwordService.verify.mockResolvedValue(true);
     passwordService.needsRehash.mockReturnValue(true);
     passwordService.hash.mockResolvedValue('$argon2id$stronger');
@@ -300,7 +319,7 @@ describe('AuthService — sign in', () => {
 
   it('never fails a legitimate sign-in because the hash upgrade failed', async () => {
     const user = activeUser();
-    usersService.findUserForAuth.mockResolvedValue(user);
+    usersService.findCredentialsForSignIn.mockResolvedValue(user);
     passwordService.verify.mockResolvedValue(true);
     passwordService.needsRehash.mockReturnValue(true);
     passwordService.hash.mockRejectedValue(new Error('argon2 unavailable'));
@@ -318,7 +337,7 @@ describe('AuthService — sign in', () => {
     };
 
     it('issues a pending id instead of tokens, and never a token in the body', async () => {
-      usersService.findUserForAuth.mockResolvedValue(withTwoFactor());
+      usersService.findCredentialsForSignIn.mockResolvedValue(withTwoFactor());
       passwordService.verify.mockResolvedValue(true);
 
       const result = await service.login({
@@ -338,7 +357,7 @@ describe('AuthService — sign in', () => {
      * authentication could ever be remembered.
      */
     it('carries "remember me" from the password step to the second factor', async () => {
-      usersService.findUserForAuth.mockResolvedValue(withTwoFactor());
+      usersService.findCredentialsForSignIn.mockResolvedValue(withTwoFactor());
       passwordService.verify.mockResolvedValue(true);
 
       const remembered = await service.login({

@@ -265,6 +265,48 @@ describeWithDb('the previous version over the person tables', () => {
     }
   });
 
+  it("builds the previous version's principal from every role the person holds, and this version's only as the person", async () => {
+    const stamp = randomUUID().slice(0, 8);
+    const [{ id: roleOfA }] = await db.admin.query<{ id: string }[]>(
+      `INSERT INTO roles (name, permissions, organization_id) VALUES ($1, 'invoices:read', $2) RETURNING id`,
+      [`Lector A ${stamp}`, companyA],
+    );
+    const [{ id: roleOfB }] = await db.admin.query<{ id: string }[]>(
+      `INSERT INTO roles (name, permissions, organization_id) VALUES ($1, 'invoices:edit', $2) RETURNING id`,
+      [`Editor B ${stamp}`, companyB],
+    );
+    await db.admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2), ($1, $3)`, [person, roleOfA, roleOfB]);
+    try {
+      // users.service.ts:1184-1190 of de0f62de: the principal, before any company is in play.
+      const principal = (runner: { query: QueryRunner['query'] }) =>
+        runner
+          .query(
+            `SELECT roles.id FROM users "user"
+               LEFT JOIN user_roles ur ON ur.user_id = "user".id
+               LEFT JOIN roles ON roles.id = ur.role_id
+              WHERE "user".id = $1 AND roles.organization_id IN ($2, $3)`,
+            [person, companyA, companyB],
+          )
+          .then((rows: Array<{ id: string }>) => rows.map((row) => row.id).sort());
+      expect(await asPreviousVersion(null, principal)).toEqual([roleOfA, roleOfB].sort());
+      // roles.service.ts:212 and identity-writes.ts:57-101: administering a company's roles, as it.
+      const administered = await asPreviousVersion(companyA, async (runner) => {
+        await runner.query(`UPDATE roles SET description = 'revisado' WHERE id = $1`, [roleOfA]);
+        await runner.query(`DELETE FROM user_roles WHERE user_id = $1 AND role_id = $2`, [person, roleOfA]);
+        await runner.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [person, roleOfA]);
+        return runner.query(`SELECT description FROM roles WHERE id = $1`, [roleOfA]);
+      });
+      expect(administered).toEqual([{ description: 'revisado' }]);
+
+      // This version: nothing outside a unit of work; the person sees theirs; a company, its own.
+      expect(await db.app.query(`SELECT count(*)::int AS count FROM user_roles WHERE user_id = $1`, [person])).toEqual([{ count: 0 }]);
+      expect(await db.asPerson(person, principal)).toEqual([roleOfA, roleOfB].sort());
+      expect(await db.asTenant(companyA, principal)).toEqual([roleOfA]);
+    } finally {
+      await db.admin.query(`DELETE FROM roles WHERE id = ANY($1)`, [[roleOfA, roleOfB]]);
+    }
+  });
+
   it('holds the previous version to company isolation everywhere else', async () => {
     const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
       `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
@@ -290,6 +332,14 @@ describeWithDb('the previous version over the person tables', () => {
     );
     const declared = SCOPED_TABLES.filter((entry) => entry.previousVersion).map((entry) => entry.table).sort();
     expect(admitting.map((row) => row.name)).toEqual(declared);
-    expect(declared).toEqual(['audit_logs', 'notification', 'organization_invitations', 'push_subscription', 'user_organizations']);
+    expect(declared).toEqual([
+      'audit_logs',
+      'notification',
+      'organization_invitations',
+      'push_subscription',
+      'roles',
+      'user_organizations',
+      'user_roles',
+    ]);
   });
 });

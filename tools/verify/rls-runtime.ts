@@ -18,6 +18,7 @@ import { PushNotificationsController } from '../../apps/backend/api/src/app/push
 import { UsersService } from '../../apps/backend/api/src/app/users/users.service';
 import { OrganizationInvitationsService } from '../../apps/backend/api/src/app/users/invitations/organization-invitations.service';
 import { recordSignupConsent } from '../../apps/backend/api/src/app/control-plane/onboarding/signup-consent';
+import { RolesService } from '../../apps/backend/api/src/app/roles/roles.service';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -45,6 +46,7 @@ const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const PERSON_A = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const PERSON_B = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
 const ROLE_OF_B = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
+const ROLE_OF_A = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -523,6 +525,30 @@ async function main() {
     ),
   );
   check('aceptaciones legales: nadie de la aplicación las reescribe', rewrite, '42501');
+
+  // 20. Los roles y sus asignaciones (AUDIT-008): el cargador real de la autenticación, fuera de
+  // toda unidad de trabajo como lo llama el guard del JWT, lee los roles de la persona en todas sus
+  // empresas; el servicio real de roles de una empresa no ve los de otra aunque los pida por su
+  // empresa; y una empresa no da un rol de otra.
+  check(
+    'roles: la autenticación lee los de la persona en todas sus empresas',
+    (forAuth?.roles ?? []).map((role) => role.id).filter((id) => id === ROLE_OF_A || id === ROLE_OF_B).sort(),
+    [ROLE_OF_A, ROLE_OF_B].sort(),
+  );
+  const rolesService = app.get(RolesService);
+  const listedBy = (acting: string, asked: string) =>
+    asTenant(acting, async () => (await rolesService.findAllByOrg(asked)).map((role) => role.id));
+  check('roles: la empresa lista los suyos', (await listedBy(ORG_A, ORG_A)).includes(ROLE_OF_A), true);
+  check('roles: la empresa no lista los de otra aunque los pida', await listedBy(ORG_A, ORG_B), []);
+  const givenElsewhere = await asTenant(ORG_A, () =>
+    uow
+      .query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [PERSON_B, ROLE_OF_B])
+      .then(
+        () => 'aceptada',
+        (error: Error & { code?: string }) => (error.code === '42501' ? 'rechazada' : error.message),
+      ),
+  );
+  check('roles: una empresa no da un rol de otra', givenElsewhere, 'rechazada');
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {
