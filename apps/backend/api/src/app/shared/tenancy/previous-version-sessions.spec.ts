@@ -27,7 +27,9 @@ import { SCOPED_TABLES } from './tenant-table-classification';
  *   - audit/audit.service.ts:91 — the sign-in's row, with no company (auth-audit.listener.ts:26);
  *   - organizations/services/membership.service.ts:149 — the person's companies, at sign-in;
  *   - notifications/notifications.service.ts:172 — the inbox: the company's notices and the person's;
- *   - push-notifications/push-notifications.controller.ts:34 — registering a browser.
+ *   - push-notifications/push-notifications.controller.ts:34 — registering a browser;
+ *   - users/invitations/organization-invitations.service.ts:136, :322 and :297 — the addressee's
+ *     invitations: listing them, reading one and declining it.
  * It stamps only `app.current_organization`, at session level, on the connection a request pins
  * (tenant-connection.interceptor.ts:164).
  */
@@ -203,6 +205,66 @@ describeWithDb('the previous version over the person tables', () => {
     expect(plainInsert).toBe('refused');
   });
 
+  it("lists, reads and declines the previous version's invitations, and this version's only to the addressee", async () => {
+    const [{ id: roleOfB }] = await db.admin.query<{ id: string }[]>(
+      `INSERT INTO roles (name, permissions, organization_id) VALUES ($1, 'invoices:read', $2) RETURNING id`,
+      [`Lector ${randomUUID()}`, companyB],
+    );
+    const [{ id: invitation }] = await db.admin.query<{ id: string }[]>(
+      `INSERT INTO organization_invitations (organization_id, user_id, role_id, invited_by_id, expires_at)
+       VALUES ($1, $2, $3, $4, now() + interval '7 days') RETURNING id`,
+      [companyB, stranger, roleOfB, person],
+    );
+    try {
+      // :136, from the company the addressee acts in (A), which is not the one inviting (B).
+      const received = await asPreviousVersion(companyA, (runner) =>
+        runner.query(
+          `SELECT inv.id AS id, inv.organization_id AS "organizationId", org.legal_name AS "organizationName", role.name AS "roleName",
+                  NULLIF(TRIM(CONCAT(inviter."firstName", ' ', inviter."lastName")), '') AS "invitedByName"
+             FROM organization_invitations inv
+            INNER JOIN organizations org ON org.id = inv.organization_id
+            INNER JOIN roles role ON role.id = inv.role_id
+             LEFT JOIN users inviter ON inviter.id = inv.invited_by_id
+            WHERE inv.user_id = $1 AND inv.status = 'PENDING' AND inv.expires_at > now()
+            ORDER BY inv.created_at DESC`,
+          [stranger],
+        ),
+      );
+      expect(received).toMatchObject([{ id: invitation, organizationId: companyB, invitedByName: 'Persona QA' }]);
+      // This version reads it only in a unit of work that carries the addressee.
+      const countIt = (m: { query: QueryRunner['query'] }) =>
+        m.query(`SELECT count(*)::int AS count FROM organization_invitations WHERE id = $1`, [invitation]);
+      expect(await db.asTenant(companyA, countIt)).toEqual([{ count: 0 }]);
+      expect(await db.asRequest(companyA, person, countIt)).toEqual([{ count: 0 }]);
+      expect(await db.asRequest(companyA, stranger, countIt)).toEqual([{ count: 1 }]);
+      // And the addressee never rewrites it: their answer goes through organization_invitation_decline.
+      const rewritten = await db.asRequest(companyA, stranger, (m) =>
+        m.query(`UPDATE organization_invitations SET role_id = NULL WHERE id = $1`, [invitation]),
+      );
+      expect(rewritten).toEqual([[], 0]);
+
+      // :322 reads the invitation, :297 declines it, both by the addressee in a WHERE.
+      const answered = await asPreviousVersion(companyA, async (runner) => {
+        const found = await runner.query(
+          `SELECT id FROM organization_invitations WHERE id = $1 AND user_id = $2 AND status = 'PENDING'`,
+          [invitation, stranger],
+        );
+        const result = await runner.query(
+          `UPDATE organization_invitations SET status = 'DECLINED', responded_at = now() WHERE id = $1 AND status = 'PENDING'`,
+          [invitation],
+        );
+        return { found: found.length, declined: result[1] };
+      });
+      expect(answered).toEqual({ found: 1, declined: 1 });
+      expect(await db.admin.query(`SELECT status FROM organization_invitations WHERE id = $1`, [invitation])).toEqual([
+        { status: 'DECLINED' },
+      ]);
+    } finally {
+      await db.admin.query(`DELETE FROM organization_invitations WHERE id = $1`, [invitation]);
+      await db.admin.query(`DELETE FROM roles WHERE id = $1`, [roleOfB]);
+    }
+  });
+
   it('holds the previous version to company isolation everywhere else', async () => {
     const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
       `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
@@ -219,7 +281,7 @@ describeWithDb('the previous version over the person tables', () => {
     }
   });
 
-  it('admits undeclared connections on the four person tables and nowhere else', async () => {
+  it('admits undeclared connections on the person tables that declare it, and nowhere else', async () => {
     const admitting = await db.admin.query<{ name: string }[]>(
       `SELECT DISTINCT CASE WHEN schemaname = 'public' THEN tablename ELSE schemaname || '.' || tablename END AS name
          FROM pg_policies
@@ -228,6 +290,6 @@ describeWithDb('the previous version over the person tables', () => {
     );
     const declared = SCOPED_TABLES.filter((entry) => entry.previousVersion).map((entry) => entry.table).sort();
     expect(admitting.map((row) => row.name)).toEqual(declared);
-    expect(declared).toEqual(['audit_logs', 'notification', 'push_subscription', 'user_organizations']);
+    expect(declared).toEqual(['audit_logs', 'notification', 'organization_invitations', 'push_subscription', 'user_organizations']);
   });
 });

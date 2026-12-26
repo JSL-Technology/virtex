@@ -44,6 +44,7 @@ const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 /** Two people, for the tables whose rows are a person's (AUDIT-008); `verify:rls-runtime` uses them. */
 const PERSON_A = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const PERSON_B = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
+const ROLE_OF_B = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
 
 let failures = 0;
 
@@ -82,6 +83,11 @@ async function main() {
     INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($3, $4)
     ON CONFLICT (user_id, organization_id) DO NOTHING`, [PERSON_A, ORG_A, PERSON_B, ORG_B]);
   await owner.query(`DELETE FROM push_subscription WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  // A role of B for the invitations `verify:rls-runtime` sends, and none of theirs left from before.
+  await owner.query(`DELETE FROM organization_invitations WHERE user_id IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  await owner.query(`
+    INSERT INTO roles (id, name, permissions, organization_id) VALUES ($1, 'Lector RLS', 'invoices:read', $2)
+    ON CONFLICT (id) DO NOTHING`, [ROLE_OF_B, ORG_B]);
 
   for (const [org, tag] of [[ORG_A, 'A'], [ORG_B, 'B']] as const) {
     await owner.query(

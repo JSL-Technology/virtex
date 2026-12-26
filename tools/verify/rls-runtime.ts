@@ -16,6 +16,7 @@ import { openTenantConnection, returnTenantConnection } from '../../apps/backend
 import { NotificationsService } from '../../apps/backend/api/src/app/notifications/notifications.service';
 import { PushNotificationsController } from '../../apps/backend/api/src/app/push-notifications/push-notifications.controller';
 import { UsersService } from '../../apps/backend/api/src/app/users/users.service';
+import { OrganizationInvitationsService } from '../../apps/backend/api/src/app/users/invitations/organization-invitations.service';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -42,6 +43,7 @@ const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 /** Sembradas por `verify:rls`, que corre antes como administrador. */
 const PERSON_A = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const PERSON_B = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
+const ROLE_OF_B = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -459,6 +461,36 @@ async function main() {
     await asTenant(ORG_A, () => uow.query(`SELECT public.membership_leave($1) AS outcome`, [PERSON_B]).then((rows: Array<{ outcome: string }>) => rows[0].outcome)),
     'not_member',
   );
+
+  // 18. Las invitaciones (AUDIT-008): B invita a `PERSON_A`, que la ve con el servicio real desde
+  // A, la empresa en la que actúa; A no la ve, otra persona tampoco, y el rechazo del destinatario
+  // llega a B sin que nadie más pueda reescribirla.
+  const invitationsService = app.get(OrganizationInvitationsService);
+  const [{ id: invitationId }] = (await asTenant(ORG_B, () =>
+    uow.query(
+      `INSERT INTO organization_invitations (organization_id, user_id, role_id, expires_at)
+       VALUES ($1, $2, $3, now() + interval '1 day') RETURNING id`,
+      [ORG_B, PERSON_A, ROLE_OF_B],
+    ),
+  )) as Array<{ id: string }>;
+  const countInvitation = async () =>
+    ((await uow.query(`SELECT count(*)::int AS n FROM organization_invitations WHERE id = $1`, [invitationId])) as Array<{ n: number }>)[0].n;
+  check(
+    'invitaciones: el destinatario la ve desde la empresa en la que actúa',
+    (await asRequest(ORG_A, PERSON_A, () => invitationsService.listReceived(PERSON_A))).some((i) => i.id === invitationId),
+    true,
+  );
+  check('invitaciones: la empresa en la que actúa no la ve', await asTenant(ORG_A, countInvitation), 0);
+  check('invitaciones: otra persona no la ve', await asRequest(ORG_A, PERSON_B, countInvitation), 0);
+  const rewritten = await asRequest(ORG_A, PERSON_A, () =>
+    uow.query(`UPDATE organization_invitations SET role_id = NULL WHERE id = $1`, [invitationId]).then((r: [unknown[], number]) => r[1]),
+  );
+  check('invitaciones: el destinatario no la reescribe', rewritten, 0);
+  await asRequest(ORG_A, PERSON_A, () => invitationsService.decline(invitationId, PERSON_A));
+  const [{ status: answered }] = (await asTenant(ORG_B, () =>
+    uow.query(`SELECT status FROM organization_invitations WHERE id = $1`, [invitationId]),
+  )) as Array<{ status: string }>;
+  check('invitaciones: su rechazo llega a la empresa que invitó', answered, 'DECLINED');
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {

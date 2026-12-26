@@ -58,14 +58,18 @@ describeWithDb('OrganizationInvitationsService', () => {
       db.uow,
       roles,
     );
-    /** The addressee's own requests come from the company they are in: A, for every person here. */
-    const asAddressee = <T>(work: () => Promise<T>) => db.asTenant(orgA.id, work);
+    /**
+     * The addressee's own requests come from the company they are in — A, for every person here —
+     * and act for them: their invitations are theirs to read (AUDIT-008), as in production, where
+     * the request stamps the person.
+     */
+    const asAddressee = <T>(userId: string, work: () => Promise<T>) => db.asRequest(orgA.id, userId, work);
     service = {
       invite: (person, organizationId, role, by) => db.asTenant(organizationId, () => invitations.invite(person, organizationId, role, by)),
       revoke: (id, organizationId) => db.asTenant(organizationId, () => invitations.revoke(id, organizationId)),
-      listReceived: (userId) => asAddressee(() => invitations.listReceived(userId)),
-      accept: (id, userId) => asAddressee(() => invitations.accept(id, userId)),
-      decline: (id, userId) => asAddressee(() => invitations.decline(id, userId)),
+      listReceived: (userId) => asAddressee(userId, () => invitations.listReceived(userId)),
+      accept: (id, userId) => asAddressee(userId, () => invitations.accept(id, userId)),
+      decline: (id, userId) => asAddressee(userId, () => invitations.decline(id, userId)),
     };
 
     orgA = await db.admin.getRepository(Organization).save({ legalName: `INV A ${unique()}` } as Organization);

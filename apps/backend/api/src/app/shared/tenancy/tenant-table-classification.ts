@@ -220,7 +220,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'refresh_tokens', why: 'Sesiones. El refresco ocurre sin contexto de inquilino.' },
   { table: 'mcp_oauth_codes', why: 'Códigos OAuth de un solo uso de agentes MCP: se canjean por su hash antes de que haya contexto de inquilino. Toda consulta nombra el hash.' },
   { table: 'mcp_oauth_tokens', why: 'Tokens OAuth de agentes MCP (solo el hash): se resuelven en cada llamada antes del contexto de inquilino, como refresh_tokens. Toda consulta nombra el hash, la persona o la empresa.' },
-  { table: 'organization_invitations', why: 'La lee su DESTINATARIO desde la empresa en la que esté actuando, que no es la que invita; una política de inquilino se la ocultaría justo a quien debe responderla. Toda consulta filtra por empresa o por destinatario.' },
   { table: 'passkeys', why: 'Credencial WebAuthn de una persona, no de una empresa.' },
   { table: 'verification_codes', why: 'Códigos de un solo uso emitidos durante la autenticación.' },
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
@@ -279,7 +278,7 @@ export const TENANT_ISOLATION_POLICY = 'tenant_isolation';
 /** The policy every table under row-level security carries for the schema's owner (R-14). */
 export const SCHEMA_OWNER_POLICY = 'schema_owner';
 
-/** Whom `previous_version_sessions` admits, on each of the four person tables. */
+/** Whom `previous_version_sessions` admits, on each of the person tables that keep it. */
 const PREVIOUS_VERSION_SESSIONS =
   'Las conexiones de la versión anterior, que no declaran a su persona (session-declarations.ts): lo que su propio esquema les dejaba en esta tabla, que no tenía RLS. Ninguna conexión de esta versión, que siempre la declara y no arranca sin ella.';
 
@@ -370,6 +369,23 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'Su persona la ve en todas sus empresas (la autenticación las lista en la unidad de trabajo de la persona), y la empresa en la que está ve a sus miembros. Solo esa empresa concede, suspende o retira la pertenencia: aceptar una invitación escribe como la empresa que invita, y crear o vincular una empresa escribe como ella. Al retirar a alguien, `membership_leave` le dice a la empresa si la identidad sigue en otra, y nada más sobre dónde.',
     migration: '1790200600000-MembershipRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
+  },
+  {
+    table: 'organization_invitations',
+    policies: [
+      'invitations_company_reads',
+      'invitations_company_sends',
+      'invitations_company_updates',
+      'invitations_addressee_reads',
+      'invitations_addressee_declines',
+    ],
+    scope:
+      'La empresa que invita la lee y la escribe: la envía, la renueva, la retira, y la acepta en su nombre, porque aceptarla concede la pertenencia y el rol en ella. Su destinatario la lee desde la empresa en la que esté actuando y la rechaza solo por `organization_invitation_decline`, que cambia la respuesta y nada más. Nadie la borra.',
+    migration: '1790200900000-OrganizationInvitationRowSecurity',
     previousVersion: {
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,

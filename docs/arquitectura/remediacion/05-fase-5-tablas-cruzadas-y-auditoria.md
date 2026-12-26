@@ -421,6 +421,61 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 - **5e:** `membership_leave` actualiza `users.organization_id`. Cuando `users` reciba políticas, la
   migración que las añada tiene que dar a `virtex_memberships` su lectura y esa actualización.
 
+## 5d-4 · Las invitaciones (`organization_invitations`)
+
+Una invitación es una empresa pidiendo a una cuenta que ya existe que se una a ella. La tabla no
+tenía política, así que cualquier petición de cualquier empresa podía:
+
+- listar las invitaciones de todas las empresas: a quién reclutan y con qué rol;
+- aceptar, rechazar o retirar cualquiera;
+- invitar en nombre de otra empresa.
+
+Lo único que lo impedía era el `WHERE organization_id = …` o `WHERE user_id = …` del servicio.
+
+Migración `1790200900000-OrganizationInvitationRowSecurity`:
+
+| Política | Quién | Qué |
+|---|---|---|
+| `invitations_company_reads` / `_sends` / `_updates` | La empresa que invita | La lee, la envía, la renueva y la retira. La aceptación también se escribe como ella, porque concede la pertenencia y el rol en ella. |
+| `invitations_addressee_reads` | El destinatario | La ve desde la empresa en la que esté actuando, que no es la que invita. |
+| `invitations_addressee_declines` | `virtex_invitation_answers` | La usa solo `organization_invitation_decline`, que cambia la respuesta y la fecha de una invitación pendiente y viva de la persona reclamada, y nada más. |
+| `previous_version_sessions` | La versión anterior | Ver [Reversión](#reversión-la-versión-anterior-sobre-estas-políticas). |
+
+El destinatario no tiene política de UPDATE: quien pudiera actualizar su invitación podría
+reescribir también su empresa o su rol. «No existe», «no es tuya», «ya respondida» y «caducada» dan
+el mismo `false`, así que la función no revela nada de las invitaciones de otros. Nadie borra una
+invitación; las de una empresa se van con ella.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `organization-invitation-row-security.integration.spec.ts`, como `virtex_app`: 5 pruebas. Cubren
+  quién la lee, quién la escribe, el rechazo (solo pendiente y viva, sin tocar nada más), el
+  rechazo sin persona y los privilegios del dueño de la función.
+- `organization-invitations.service.spec.ts`: el servicio real, con el destinatario en una
+  petición que lleva su persona, como en producción.
+- `verify:rls-runtime`, 5 comprobaciones nuevas: el destinatario la ve desde su empresa con el
+  servicio real, la empresa en la que actúa no la ve, otra persona tampoco, el destinatario no la
+  reescribe, y su rechazo llega a la empresa que invitó.
+- `verify:rls`: 8 tablas con políticas propias, cada una con las suyas y ninguna más.
+- `previous-version-sessions.spec.ts`: las sentencias de la versión anterior (listar, leer y
+  rechazar, `organization-invitations.service.ts:136`, `:322` y `:297` de de0f62de) funcionan. Sin
+  su política, la lista del destinatario sale vacía.
+- Recuperación: `migration:revert` deja la tabla sin RLS y sin políticas; `migration:run` vuelve a
+  instalar las 7.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos.
+- **Orden:** no depende del orden. La versión anterior sobre este esquema lista, lee y rechaza las
+  invitaciones de su destinatario como en su propio esquema (`previous_version_sessions`). Su
+  aceptación escribe como la empresa que invita y no se ve afectada.
+- **Recuperación:** se revierte la imagen, no el esquema. `down` deja la tabla como estaba y no
+  pierde filas. El rol se queda, como los demás dueños de funciones.
+
 ## Reversión: la versión anterior sobre estas políticas
 
 Un release malo se deshace arrancando la imagen anterior sobre el esquema que dejó este
@@ -446,11 +501,11 @@ hace en producción. Se midió con el código de la versión anterior (de0f62de)
   declara. `audit.row_changes` pasa a `public.audit_row_changes` (ver 5c-2). Su lectura se llama
   `tenant_isolation`, solo `FOR SELECT`, que es como la versión anterior reconoce una tabla de
   empresa. Los privilegios que `public` da por defecto se revocan en la misma migración.
-- **Las cuatro tablas de persona.** La versión anterior nunca estampa `app.current_user_id`. Para
+- **Las tablas de persona.** La versión anterior nunca estampa `app.current_user_id`. Para
   las políticas de 5c y 5d, una persona vacía es «nadie», así que le cerraban todo. Ahora cada
   conexión de esta versión declara al abrirse que siempre declara a su persona: `app.declares_person=on`,
   como parámetro de arranque, que `RESET` y `DISCARD ALL` conservan (`session-declarations.ts`). La
-  política `previous_version_sessions`, solo para `virtex_app` y solo en esas cuatro tablas, da a
+  política `previous_version_sessions`, solo para `virtex_app` y solo en esas tablas (cinco con 5d-4), da a
   una conexión que no lo declara lo que le daba su propio esquema, en el que no tenían RLS.
   - Una conexión de esta versión siempre lo declara, así que la política no le abre nada.
   - Si la declaración se perdiera (un intermediario que descarte los parámetros de arranque), esta
@@ -470,7 +525,7 @@ hace en producción. Se midió con el código de la versión anterior (de0f62de)
 |---|---|---|
 | La versión anterior arranca en producción como `virtex_app` | PG | `tools/verify/previous-version/boot-gate.ts`, que `verify:previous-version` ejecuta dentro del árbol de la versión anterior |
 | Su contrato de autenticación como `virtex_app` | PG | `verify:auth-contract` de la versión anterior, en `verify:previous-version` |
-| Sus sentencias sobre las cuatro tablas, y que esta versión sigue estricta | PG | `shared/tenancy/previous-version-sessions.spec.ts` (8). Sin las cuatro políticas fallan 6 de 8 |
+| Sus sentencias sobre las cinco tablas, y que esta versión sigue estricta | PG | `shared/tenancy/previous-version-sessions.spec.ts` (9). Sin las cuatro políticas de 5c y 5d-1 a 5d-3 fallaban 6 de 8; sin la de 5d-4, la lista de invitaciones del destinatario sale vacía |
 | La declaración llega y sobrevive a `RESET` y `DISCARD ALL` | PG | «tells this version's connections from the previous version's…» |
 | Sin la declaración, esta versión no arranca | I | `tenant-isolation.check.spec.ts`, en producción y en desarrollo |
 | Alta de empresa de la versión anterior | PG | `previous-version-terms.spec.ts`: «still gives them when the previous version's signup has already put a customer on a term» |
@@ -513,6 +568,6 @@ avanza la fase.
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
-| D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), `organization_invitations`, `legal_acceptances`, `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
+| D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), `legal_acceptances`, `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
 | E | `users`, `user_security`, `refresh_tokens`, `passkeys`, `verification_codes`, `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

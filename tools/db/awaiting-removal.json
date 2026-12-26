@@ -49,6 +49,11 @@
       "what": "the table audit_row_changes in public, with its read policy named tenant_isolation",
       "leftUnusedBy": "1790200300000-RowChangeAudit",
       "why": "Not unused: kept where the previous version looks. Its TenantIsolationCheck refuses to start with a table in a schema it does not declare, and this version declares audit. The next version may move it with ALTER TABLE ... SET SCHEMA audit (metadata only) and rename its policy."
+    },
+    {
+      "what": "the policy previous_version_sessions on organization_invitations",
+      "leftUnusedBy": "1790200900000-OrganizationInvitationRowSecurity",
+      "why": "The previous version lists, reads and declines an addressee's invitations with the person in a WHERE, from the company they act in, and never stamps the person: without the policy their list was empty and declining found nothing. Dropped with the other person tables' policies, before virtex_session_declares_person()."
     }
   ]
 }

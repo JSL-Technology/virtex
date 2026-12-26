@@ -292,13 +292,24 @@ export class OrganizationInvitationsService {
     }
   }
 
-  /** Decline. Nothing is granted and the inviting tenant sees the request disappear. */
+  /**
+   * Decline. Nothing is granted and the inviting tenant sees the request disappear.
+   *
+   * Through `organization_invitation_decline`, for the person the connection acts for: the
+   * addressee may read their invitation but not update it, since an update could also rewrite its
+   * company or its role (AUDIT-008, `OrganizationInvitationRowSecurity1790200900000`). The function
+   * changes only the status and the date, of this person's pending invitation.
+   */
   async decline(invitationId: string, userId: string): Promise<void> {
     const invitation = await this.findAnswerable(invitationId, userId);
-    await this.invitations.update(
-      { id: invitation.id, status: OrganizationInvitationStatus.PENDING },
-      { status: OrganizationInvitationStatus.DECLINED, respondedAt: new Date() },
+    const [{ declined }]: Array<{ declined: boolean }> = await this.db.query(
+      `SELECT public.organization_invitation_decline($1) AS declined`,
+      [invitation.id],
     );
+    if (!declined) {
+      // Answered or withdrawn between reading it and declining it.
+      throw new NotFoundError('users.invitation_not_found_or_expired');
+    }
   }
 
   /** Withdraw an invitation this tenant sent. */
