@@ -84,6 +84,11 @@
       "what": "the policy previous_version_sessions on mcp_oauth_codes",
       "leftUnusedBy": "1790201600000-McpOAuthCodeRowSecurity",
       "why": "The previous version writes an agent's code at consent with only the company stamped, and redeems it at the token endpoint with the plain repository and nobody stamped (mcp-oauth.service.ts:142, :175 and :180 of de0f62de). Without the policy no agent could be connected. Dropped with the other person tables' policies, before virtex_session_declares_person()."
+    },
+    {
+      "what": "the policy previous_version_sessions on mcp_oauth_tokens",
+      "leftUnusedBy": "1790201700000-McpOAuthTokenRowSecurity",
+      "why": "The previous version writes, renews, resolves and revokes an agent's tokens with the plain repository and nobody stamped (mcp-oauth.service.ts:187, :195, :209, :218 and :228 of de0f62de). Without the policy no agent could obtain, renew or use a token. Dropped with the other person tables' policies, before virtex_session_declares_person()."
     }
   ]
 }

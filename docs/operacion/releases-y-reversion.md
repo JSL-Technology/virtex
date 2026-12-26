@@ -123,6 +123,7 @@ Todas las migraciones de esta rama admiten la versión anterior encima. Las que 
 | `1790201400000-VerificationCodeRowSecurity` | Emite y comprueba sus códigos de un solo uso como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Sin la política no podía enviar ni comprobar ninguno: ni alta, ni confirmación de correo o teléfono, ni segundo factor por SMS. Conserva su propia carrera en la cuenta de intentos. |
 | `1790201500000-RefreshTokenRowSecurity` | Inicia sesión, renueva, cierra y barre sus sesiones como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Sin la política nadie podía iniciar sesión ni renovar una sesión. |
 | `1790201600000-McpOAuthCodeRowSecurity` | Escribe el código de un agente en el consentimiento y lo canjea en el endpoint de tokens como antes (`previous_version_sessions`), con el repositorio y sin persona estampada. Sin la política ningún agente podía conectarse. |
+| `1790201700000-McpOAuthTokenRowSecurity` | Escribe, renueva, resuelve y revoca los tokens de sus agentes como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Sin la política ningún agente podía obtener, renovar ni usar un token. Conserva su propia carrera en la rotación. |
 
 ## Pendiente (requiere administración del repositorio)
 

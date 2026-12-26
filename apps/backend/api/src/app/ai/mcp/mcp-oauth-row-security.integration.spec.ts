@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { McpOAuthService } from './mcp-oauth.service';
-import { McpOAuthCodeRetentionService } from './mcp-oauth-code-retention.service';
+import { McpOAuthRetentionService } from './mcp-oauth-retention.service';
 import { McpOAuthClient } from './entities/mcp-oauth-client.entity';
 import { McpOAuthCode } from './entities/mcp-oauth-code.entity';
 import { McpOAuthToken } from './entities/mcp-oauth-token.entity';
@@ -16,8 +16,11 @@ import {
  * The OAuth server for agents over MCP, on PostgreSQL, as the application's role (AUDIT-008, 5e).
  * `McpOAuthCodeRowSecurity1790201600000`.
  *
- * Before, `mcp_oauth_codes` had no policy: any request of any company could read everyone's
- * consents or mark a used code unused, and nothing removed a lapsed code.
+ * `McpOAuthTokenRowSecurity1790201700000`.
+ *
+ * Before, neither table had a policy: any request of any company could read everyone's consents and
+ * connected agents, mark a used code unused, or revive a revoked token; nothing removed a lapsed
+ * code or token; and a rotation that raced a reuse could leave the winner's new pair alive.
  */
 describeWithDb('MCP OAuth row-level security', () => {
   jest.setTimeout(120_000);
@@ -46,6 +49,15 @@ describeWithDb('MCP OAuth row-level security', () => {
   const consent = (person: string, scope?: string) => db.asRequest(company, person, () => oauth.issueCode(authorize(scope), person, company));
   const refusedWith = (code: string, saying: RegExp) => (error: { code?: string; message?: string }) =>
     error.code === code && saying.test(error.message ?? '') ? 'refused' : String(error);
+
+  const refreshWith = (refreshToken: string, overrides: Record<string, unknown> = {}) =>
+    oauth.token({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: clientId, ...overrides });
+  const hash = (secret: string) => createHash('sha256').update(secret).digest('hex');
+  /** What a family still has alive, read as the administrator. */
+  const liveIn = async (family: string) =>
+    (await db.admin.query(`SELECT count(*)::int AS n FROM mcp_oauth_tokens WHERE family_id = $1 AND revoked_at IS NULL`, [family]))[0].n as number;
+  const familyOf = async (secret: string) =>
+    (await db.admin.query(`SELECT family_id FROM mcp_oauth_tokens WHERE token_hash = $1`, [hash(secret)]))[0].family_id as string;
 
   const person = async (name: string) => {
     const [{ id }] = await db.admin.query(
@@ -167,14 +179,154 @@ describeWithDb('MCP OAuth row-level security', () => {
     const lapsedLongAgo = await consent(alice);
     const lapsedRecently = await consent(alice);
     const live = await consent(alice);
-    const hash = (code: string) => createHash('sha256').update(code).digest('hex');
     await db.admin.query(`UPDATE mcp_oauth_codes SET expires_at = now() - interval '2 hours' WHERE code_hash = $1`, [hash(lapsedLongAgo)]);
     await db.admin.query(`UPDATE mcp_oauth_codes SET expires_at = now() - interval '30 minutes' WHERE code_hash = $1`, [hash(lapsedRecently)]);
-    await new McpOAuthCodeRetentionService(oauth).purgeExpired();
+    await new McpOAuthRetentionService(oauth).purgeExpired();
     const left = await db.admin.query(`SELECT code_hash FROM mcp_oauth_codes WHERE code_hash = ANY($1)`, [
       [lapsedLongAgo, lapsedRecently, live].map(hash),
     ]);
     expect(left.map((r: { code_hash: string }) => r.code_hash).sort()).toEqual([hash(lapsedRecently), hash(live)].sort());
+  });
+
+  it("keeps a person's tokens to themselves", async () => {
+    const tokens = await exchange(await consent(alice));
+    const family = await familyOf(tokens.access_token);
+    const reach = async (m: { query: (sql: string, p?: unknown[]) => Promise<unknown> }) => ({
+      seen: ((await m.query(`SELECT count(*)::int AS n FROM mcp_oauth_tokens WHERE family_id = $1`, [family])) as Array<{ n: number }>)[0].n,
+      revoked: ((await m.query(`UPDATE mcp_oauth_tokens SET revoked_at = now() WHERE family_id = $1`, [family])) as [unknown, number])[1],
+      forged: await m
+        .query(
+          `INSERT INTO mcp_oauth_tokens (token_hash, kind, family_id, client_id, user_id, organization_id, scope, expires_at)
+           VALUES (repeat('f', 64), 'ACCESS', gen_random_uuid(), $1, $2, $3, 'erp:read', now() + interval '1 hour')`,
+          [clientId, alice, company],
+        )
+        .then(() => 'written', refusedWith('42501', /row-level security/)),
+    });
+    for (const nobodyOfHers of [
+      (work: typeof reach) => db.asRequest(company, bob, work),
+      (work: typeof reach) => db.asTenant(company, work),
+      (work: typeof reach) => work(db.app),
+    ]) {
+      expect(await nobodyOfHers(reach)).toEqual({ seen: 0, revoked: 0, forged: 'refused' });
+    }
+    expect(await liveIn(family)).toBe(2);
+    // Her connected agents, listed and ended as her; Bob ending hers ends nothing.
+    expect((await db.asRequest(company, alice, () => oauth.grants(alice, company))).map((g) => g.id)).toContain(family);
+    await db.asRequest(company, bob, () => oauth.revokeGrant(bob, company, family));
+    expect(await liveIn(family)).toBe(2);
+    await db.asRequest(company, alice, () => oauth.revokeGrant(alice, company, family));
+    expect(await liveIn(family)).toBe(0);
+  });
+
+  it('resolves a live access token before anyone is authenticated, and records its use', async () => {
+    const tokens = await exchange(await consent(alice, 'erp:read erp:draft'));
+    expect(await oauth.resolve(tokens.access_token)).toMatchObject({ userId: alice, organizationId: company, clientId, scopes: ['erp:read', 'erp:draft'] });
+    const [{ last_used_at: used }] = await db.admin.query(`SELECT last_used_at FROM mcp_oauth_tokens WHERE token_hash = $1`, [hash(tokens.access_token)]);
+    expect(used).not.toBeNull();
+    // A refresh token is not an access token; nor is a lapsed or a revoked one.
+    expect(await oauth.resolve(tokens.refresh_token)).toBeNull();
+    await db.admin.query(`UPDATE mcp_oauth_tokens SET expires_at = now() - interval '1 second' WHERE token_hash = $1`, [hash(tokens.access_token)]);
+    expect(await oauth.resolve(tokens.access_token)).toBeNull();
+    expect(await oauth.resolve('unknown')).toBeNull();
+  });
+
+  it('rotates atomically: under a race of ten, one rotation, and a reuse ends the whole authorisation — the pair it wrote included', async () => {
+    const first = await exchange(await consent(bob));
+    const family = await familyOf(first.refresh_token);
+    const outcomes = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        refreshWith(first.refresh_token).then(
+          (tokens) => ({ kind: 'rotated' as const, tokens }),
+          (error: { message?: string }) => ({ kind: error.message ?? 'error', tokens: null }),
+        ),
+      ),
+    );
+    const winners = outcomes.filter((o) => o.kind === 'rotated');
+    expect(winners).toHaveLength(1);
+    expect(outcomes.filter((o) => o.kind === 'The refresh token was already used; the authorisation has been revoked.')).toHaveLength(9);
+    // The nine reuses came after the rotation's pair was written: none of it survives.
+    expect(await liveIn(family)).toBe(0);
+    expect(await oauth.resolve(winners[0].tokens!.access_token)).toBeNull();
+  });
+
+  it('refuses a wider scope without spending the token, and narrows on request', async () => {
+    const first = await exchange(await consent(bob, 'erp:read'));
+    await expect(refreshWith(first.refresh_token, { scope: 'erp:read erp:draft' })).rejects.toMatchObject({
+      error: 'invalid_scope',
+      message: 'A refresh cannot widen the scope.',
+    });
+    const narrowed = await exchange(await consent(bob, 'erp:read erp:draft'));
+    const rotated = await refreshWith(narrowed.refresh_token, { scope: 'erp:read' });
+    expect(rotated.scope).toBe('erp:read');
+    expect(await oauth.resolve(rotated.access_token)).toMatchObject({ scopes: ['erp:read'] });
+    // The refused one was not spent.
+    await expect(refreshWith(first.refresh_token)).resolves.toMatchObject({ scope: 'erp:read' });
+  });
+
+  it("refuses a lapsed refresh token, another agent's, and an unknown one", async () => {
+    const tokens = await exchange(await consent(bob));
+    await expect(refreshWith(tokens.refresh_token, { client_id: 'mcp_someone_else' })).rejects.toMatchObject({ message: 'Unknown refresh token.' });
+    await expect(refreshWith('unknown')).rejects.toMatchObject({ message: 'Unknown refresh token.' });
+    await expect(refreshWith('')).rejects.toMatchObject({ message: 'Unknown refresh token.' });
+    await db.admin.query(`UPDATE mcp_oauth_tokens SET expires_at = now() - interval '1 second' WHERE token_hash = $1`, [hash(tokens.refresh_token)]);
+    await expect(refreshWith(tokens.refresh_token)).rejects.toMatchObject({ message: 'The refresh token expired.' });
+  });
+
+  it('revokes the whole authorisation from either token (RFC 7009), and ignores an unknown one', async () => {
+    const tokens = await exchange(await consent(alice));
+    const family = await familyOf(tokens.refresh_token);
+    await oauth.revoke('unknown');
+    await oauth.revoke('');
+    expect(await liveIn(family)).toBe(2);
+    await oauth.revoke(tokens.access_token);
+    expect(await liveIn(family)).toBe(0);
+  });
+
+  it('refuses a rotation with lifetimes out of bounds', async () => {
+    await expect(
+      db.app
+        .query(`SELECT * FROM mcp_oauth_token_rotate($1, $2, NULL, $3, $4, 10, 2592000)`, [hash('a'), clientId, hash('b'), hash('c')])
+        .then(() => 'rotated', refusedWith('22023', /lifetimes out of bounds/)),
+    ).resolves.toBe('refused');
+  });
+
+  it('purges an authorisation a day after its last token lapsed, and keeps one with a live token whole', async () => {
+    const over = await exchange(await consent(alice));
+    const live = await exchange(await consent(alice));
+    const overFamily = await familyOf(over.access_token);
+    const liveFamily = await familyOf(live.access_token);
+    await db.admin.query(`UPDATE mcp_oauth_tokens SET expires_at = now() - interval '2 days' WHERE family_id = $1`, [overFamily]);
+    // A live family whose spent refresh token lapsed long ago keeps it: it is what detects a reuse.
+    await db.admin.query(`UPDATE mcp_oauth_tokens SET expires_at = now() - interval '2 days', revoked_at = now() WHERE token_hash = $1`, [
+      hash(live.access_token),
+    ]);
+    await new McpOAuthRetentionService(oauth).purgeExpired();
+    const left = await db.admin.query(`SELECT family_id, count(*)::int AS n FROM mcp_oauth_tokens WHERE family_id = ANY($1) GROUP BY family_id`, [
+      [overFamily, liveFamily],
+    ]);
+    expect(left).toEqual([{ family_id: liveFamily, n: 2 }]);
+  });
+
+  it("lets the tokens' function owner nothing but what the functions need", async () => {
+    const [owner] = await db.admin.query(`SELECT rolcanlogin, rolbypassrls, rolsuper FROM pg_roles WHERE rolname = 'virtex_mcp_oauth_tokens'`);
+    expect(owner).toEqual({ rolcanlogin: false, rolbypassrls: false, rolsuper: false });
+    expect(
+      await db.admin.query(
+        `SELECT privilege_type, string_agg(column_name, ',' ORDER BY column_name) AS columns
+           FROM information_schema.column_privileges WHERE grantee = 'virtex_mcp_oauth_tokens' AND table_name = 'mcp_oauth_tokens'
+          GROUP BY privilege_type ORDER BY privilege_type`,
+      ),
+    ).toEqual([
+      { privilege_type: 'INSERT', columns: 'client_id,expires_at,family_id,kind,organization_id,scope,token_hash,user_id' },
+      {
+        privilege_type: 'SELECT',
+        columns: 'client_id,expires_at,family_id,id,kind,last_used_at,organization_id,revoked_at,scope,token_hash,user_id',
+      },
+      { privilege_type: 'UPDATE', columns: 'last_used_at,revoked_at' },
+    ]);
+    expect(
+      await db.admin.query(`SELECT table_name, privilege_type FROM information_schema.table_privileges WHERE grantee = 'virtex_mcp_oauth_tokens'`),
+    ).toEqual([{ table_name: 'mcp_oauth_tokens', privilege_type: 'DELETE' }]);
   });
 
   it("lets the codes' function owner nothing but what the redemption needs", async () => {

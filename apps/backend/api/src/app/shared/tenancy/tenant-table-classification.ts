@@ -215,7 +215,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
 
   { table: 'users', why: 'Se lee para autenticar, antes de que exista contexto de inquilino. `organization_id` es nullable: una persona puede no pertenecer aún a ninguna empresa.' },
   { table: 'user_security', why: 'Credenciales. Se leen en el login, antes del contexto de inquilino.' },
-  { table: 'mcp_oauth_tokens', why: 'Tokens OAuth de agentes MCP (solo el hash): se resuelven en cada llamada antes del contexto de inquilino, como refresh_tokens. Toda consulta nombra el hash, la persona o la empresa.' },
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
   { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
 
@@ -452,6 +451,17 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'De su persona en su empresa: el consentimiento se da en una petición de la empresa por la que actúa la persona, y solo para ella. El canje, sin nadie autenticado, va por `mcp_oauth_code_redeem`, que bloquea el código por su hash y lo gasta una vez, solo para su cliente, su dirección y el S256 del verificador correcto. `mcp_oauth_codes_purge_expired` borra cada hora lo caducado hace más de una hora. Su dueño, `virtex_mcp_oauth_codes`, solo lee las columnas que compara el canje.',
     migration: '1790201600000-McpOAuthCodeRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
+  },
+  {
+    table: 'mcp_oauth_tokens',
+    policies: ['mcp_oauth_tokens_own', 'mcp_oauth_tokens_registry'],
+    scope:
+      'De su persona: el primer par se escribe como la persona cuyo código se canjeó, y la lista y el cierre de sus agentes conectados son peticiones de ella. Antes de autenticar, cuatro funciones de `virtex_mcp_oauth_tokens`: `mcp_oauth_token_resolve` (el token de acceso vivo de ese hash), `mcp_oauth_token_rotate` (gasta el de refresco y escribe el par nuevo en una sola sentencia, bajo bloqueo; uno gastado revoca toda la autorización), `mcp_oauth_token_revoke` (RFC 7009) y `mcp_oauth_tokens_purge_expired` (las autorizaciones cuyo último token caducó hace más de un día).',
+    migration: '1790201700000-McpOAuthTokenRowSecurity',
     previousVersion: {
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,

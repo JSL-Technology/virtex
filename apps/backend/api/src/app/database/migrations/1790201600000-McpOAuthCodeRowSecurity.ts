@@ -27,7 +27,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *     it is what makes "once" hold under a race: the second presenter waits and finds it used.
  *     A wrong client, address or verifier does not spend the code.
  *   - `mcp_oauth_codes_purge_expired()`: removes the codes that lapsed more than an hour ago, used
- *     or not, of anyone. `McpOAuthCodeRetentionService` calls it every hour.
+ *     or not, of anyone. `McpOAuthRetentionService` calls it every hour.
  *
  * Their owner, `virtex_mcp_oauth_codes`, logs in as nobody, does not bypass row-level security, may
  * read only the columns the redemption compares, update only `used_at`, and delete. Each function's

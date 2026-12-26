@@ -959,7 +959,7 @@ Migración `1790201600000-McpOAuthCodeRowSecurity`.
   alcance. El bloqueo hace que «una vez» se cumpla con concurrencia: el segundo espera y lo
   encuentra usado. Un cliente, una dirección o un verificador equivocados no lo gastan.
 - `mcp_oauth_codes_purge_expired()`: borra los códigos caducados hace más de una hora, usados o no.
-  La llama cada hora `McpOAuthCodeRetentionService`.
+  La llama cada hora `McpOAuthRetentionService`.
 - Su dueño, `virtex_mcp_oauth_codes`, no inicia sesión ni salta RLS. Lee solo las columnas que
   compara el canje, actualiza solo `used_at` y borra. El verificador nunca llega a la base de datos:
   solo su S256, que es el reto público.
@@ -1013,6 +1013,82 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
   caducados acumulados.
 - **Versión anterior:** conserva lo suyo (`previous_version_sessions`). Sin la política ningún
   agente podía conectarse.
+- **Recuperación:** se revierte la imagen, no el esquema. El `down` quita las políticas y las
+  funciones, y retira los permisos del rol dueño.
+
+## 5e-5 · Los tokens OAuth de los agentes (`mcp_oauth_tokens`)
+
+Una fila es un token con el que un agente externo actúa como una persona en una empresa. Se guarda
+solo su SHA-256, su tipo (acceso de una hora, refresco de 30 días), la autorización a la que
+pertenece (su familia), el agente y el alcance. La tabla no tenía política. Cualquier petición de
+cualquier empresa podía listar los agentes conectados de todos, revivir un token revocado o revocar
+el de otro. Además, la rotación dejaba vivo el par del ganador cuando competía con una reutilización
+(F-06), y nada borraba los tokens caducados (F-07).
+
+Migración `1790201700000-McpOAuthTokenRowSecurity`. La política `mcp_oauth_tokens_own` da a la persona
+de la conexión sus tokens. El primer par se escribe como la persona cuyo código se canjeó. Listar y
+cerrar sus agentes conectados es una petición de ella. Antes de autenticar, cuatro funciones de
+`virtex_mcp_oauth_tokens`:
+
+| Función | Qué hace |
+|---|---|
+| `mcp_oauth_token_resolve(hash)` | En cada llamada MCP: el token de acceso vivo de ese hash (de quién, en qué empresa, para qué agente y alcance). Anota su uso como mucho cada cinco minutos. |
+| `mcp_oauth_token_rotate(…)` | Bloquea el token de refresco presentado. Desconocido o de otro agente: nada. Gastado: revoca toda la familia. Caducado: nada. Un alcance más amplio que el concedido: se rechaza sin gastarlo. Si no, lo gasta y escribe el par nuevo, en la misma sentencia. |
+| `mcp_oauth_token_revoke(hash)` | RFC 7009: revoca la familia del token de ese hash. |
+| `mcp_oauth_tokens_purge_expired()` | Borra las autorizaciones cuyo último token caducó hace más de un día. Mientras viva alguno, sus tokens gastados se quedan: son los que detectan una reutilización. |
+
+- El dueño no inicia sesión ni salta RLS. Lee las columnas que comparan las funciones, actualiza
+  solo `revoked_at` y `last_used_at`, inserta el par de una rotación y borra. Un par solo se escribe
+  para la persona, la empresa, el agente y la familia del token de refresco presentado.
+- Las caducidades usan el reloj de la base de datos, el mismo contra el que se comparan. Los hashes
+  se comparan como `character(64)`, su tipo.
+- `McpOAuthRetentionService` (antes `McpOAuthCodeRetentionService`) purga cada hora códigos y tokens.
+
+### Cambios en la aplicación
+
+- `McpOAuthService`: `resolve`, `refresh` y `revoke` llaman a sus funciones. El primer par
+  (`issueTokens`) se escribe como la persona, con la caducidad calculada en la base de datos.
+  `grants` y `revokeGrant` corren como la persona. Las respuestas OAuth no cambian.
+- Una rotación con un alcance más amplio ya no gasta el token. Antes se reclamaba primero y se
+  rechazaba después, así que el agente perdía la autorización por una petición inválida
+  (RFC 6749 §6: el alcance pedido no puede incluir uno no concedido; no pide revocar).
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `mcp-oauth-row-security.integration.spec.ts`, como `virtex_app`: 18 pruebas, 9 nuevas.
+  - Ni otra persona, ni la empresa sin persona, ni nadie ve, revoca o escribe los tokens de una
+    persona. Sus agentes conectados los lista y los cierra ella; otro no.
+  - Un token de acceso vivo se resuelve sin nadie autenticado y anota su uso. Uno de refresco,
+    caducado o desconocido, no.
+  - Con 10 rotaciones simultáneas del mismo token: una rotación, 9 reutilizaciones, y la familia
+    entera revocada, incluido el par que escribió la rotación (F-06).
+  - Un alcance más amplio se rechaza sin gastar el token. Uno más estrecho se concede.
+  - Un token de refresco caducado, de otro agente o desconocido se rechaza.
+  - Revocar cualquiera de los dos tokens termina la autorización. Uno desconocido no es error.
+  - Las duraciones fuera de rango se rechazan.
+  - La purga borra la autorización caducada hace dos días y deja entera la que tiene un token vivo.
+  - El rol dueño tiene exactamente los permisos de arriba.
+- `previous-version-sessions.spec.ts`: 15 pruebas, 1 nueva (`mcp-oauth.service.ts:187`, `:195`,
+  `:209` y `:228` de de0f62de).
+- Discriminación:
+  - sin RLS, falla la prueba de acceso;
+  - sin `previous_version_sessions`, fallan 2 de las 15.
+- `verify:rls-runtime`, 4 comprobaciones nuevas, 83 en total. Con el servicio real, el token de
+  acceso se resuelve sin nadie. Otra persona y la empresa sin persona no ven los tokens. Revocar el
+  de refresco termina también el de acceso.
+- `verify:rls`: 16 tablas con políticas propias. 10 siguen siendo de identidad o tenencia.
+- Ida y vuelta de la migración con la misma huella.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos. La primera purga borra las autorizaciones caducadas
+  acumuladas.
+- **Versión anterior:** conserva lo suyo (`previous_version_sessions`). Sin la política ningún agente
+  podía obtener, renovar ni usar un token. Conserva su propia carrera en la rotación.
 - **Recuperación:** se revierte la imagen, no el esquema. El `down` quita las políticas y las
   funciones, y retira los permisos del rol dueño.
 
@@ -1182,12 +1258,12 @@ de código de producción. Se corrigieron sin tocar la línea base:
 
 ## Tablas que siguen sin política propia
 
-Las 11 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 10 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
 | D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), ~~`roles`~~, ~~`user_roles`~~ (5d-6) | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
-| E | `users`, `user_security`, ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
+| E | `users`, `user_security`, ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), ~~`mcp_oauth_tokens`~~ (5e-5), `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

@@ -203,10 +203,67 @@ y la dirección del agente, usada o no. Datos personales sin finalidad (RGPD art
 16, Ley 172-13).
 
 **Corrección.** `mcp_oauth_codes_purge_expired()` (`McpOAuthCodeRowSecurity1790201600000`) borra los
-códigos caducados hace más de una hora. La llama cada hora `McpOAuthCodeRetentionService`
+códigos caducados hace más de una hora. La llama cada hora `McpOAuthRetentionService`
 (`@ExclusiveJob`, una réplica). La hora conserva la respuesta «caducado» para quien llega tarde.
 
 **Pruebas.** `mcp-oauth-row-security.integration.spec.ts`: el servicio de retención real borra el
 código caducado hace dos horas y deja el caducado hace 30 minutos y el vivo.
+
+Estado: I · P · PG.
+
+## F-06 · Una reutilización concurrente de un token de refresco de agente dejaba vivo el par nuevo
+
+**Evidencia.** `ai/mcp/mcp-oauth.service.ts`, `refresh`, en `b228d573`:
+
+```ts
+const claimed = await this.tokens.update({ id: row.id, revokedAt: IsNull() }, { revokedAt: new Date() });
+if (!claimed.affected) {
+  await this.revokeFamily(row.familyId);
+  throw new OAuthError('invalid_grant', 'The refresh token was already used; the authorisation has been revoked.');
+}
+// …
+return this.issueTokens(row.clientId, row.userId, row.organizationId, scope, row.familyId);
+```
+
+Reclamar el token y escribir el par nuevo eran dos sentencias. Una reutilización que revocaba la
+familia entre las dos no veía el par que el ganador escribía después. La autorización que una
+reutilización debe terminar seguía viva (RFC 9700 §4.14.2). Medido en PostgreSQL 16 con el servicio
+real y `b228d573`: 20 carreras de 10 renovaciones simultáneas del mismo token. En las 20 hubo una
+rotación y 9 reutilizaciones. En **10 de las 20** la familia conservó 2 tokens vivos después de
+detectar la reutilización.
+
+Del mismo patrón: un alcance más amplio se comprobaba después de reclamar, así que una petición
+inválida gastaba el token.
+
+**Corrección.** `mcp_oauth_token_rotate` (`McpOAuthTokenRowSecurity1790201700000`) bloquea el token,
+comprueba el alcance antes de gastarlo, y lo gasta y escribe el par en la misma sentencia. Una
+reutilización concurrente espera el bloqueo y, con READ COMMITTED, su UPDATE de la familia ve el
+par ya confirmado.
+
+**Pruebas.** Las mismas 20 carreras con la corrección: **0 de 20** con tokens vivos.
+`mcp-oauth-row-security.integration.spec.ts` lo comprueba en cada ejecución: una rotación, 9
+reutilizaciones, ningún token vivo en la familia, y el token de acceso del ganador ya no se
+resuelve.
+
+Estado: I · P · PG.
+
+## F-07 · Los tokens de los agentes no se borraban nunca
+
+**Evidencia.** En el commit `68fe4523`, ninguna línea de la aplicación borra de `mcp_oauth_tokens`:
+
+```text
+$ git grep -n "tokens\.delete\|DELETE FROM mcp_oauth_tokens" 68fe4523 -- 'apps/backend/api/src/app/**/*.ts'
+apps/backend/api/src/app/einvoicing/regimes/do/dgii-counterparty-client.ts:137:        this.tokens.delete(tokenKey(organizationId, authBase));
+```
+
+La única coincidencia es un mapa en memoria de otro módulo. Cada autorización dada a un agente
+quedaba para siempre, con la persona, la empresa y el agente.
+
+**Corrección.** `mcp_oauth_tokens_purge_expired()` borra las autorizaciones cuyo último token caducó
+hace más de un día. Mientras viva alguno se quedan todos, también los gastados, porque son los que
+detectan una reutilización. La llama cada hora `McpOAuthRetentionService`.
+
+**Pruebas.** `mcp-oauth-row-security.integration.spec.ts`: se borra la autorización caducada hace
+dos días y queda entera la que tiene un token vivo, aunque su otro token caducara hace dos días.
 
 Estado: I · P · PG.

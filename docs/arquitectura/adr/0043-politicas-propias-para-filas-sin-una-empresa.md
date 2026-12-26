@@ -103,6 +103,11 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
    hay nadie, porque `NOT NULL` es NULL. `refresh_sessions_end_all` (las sesiones,
    `refresh_tokens`) usa `coalesce(person = acting_person, false) OR …`, y su prueba de PostgreSQL
    llama sin nadie y exige el rechazo con el mensaje de la función, no solo el código 42501.
+
+   Si lo que se escribe depende de lo que se leyó bajo bloqueo, lo escribe la misma función, en la
+   misma sentencia. `mcp_oauth_token_rotate` gasta el token de refresco y escribe el par nuevo
+   juntos. Con dos sentencias, una reutilización concurrente revocaba la familia antes de que el
+   ganador escribiera su par, y el par quedaba vivo.
 7. **Dentro de `actAsTenantWithin`, el código ve la empresa con la que actúa la conexión.** La
    función cambiaba la empresa de la conexión y dejaba la del contexto de la petición. Lo que el
    código preguntaba (`organizationId()`, un `TenantRepository`, `withTenant`) respondía otra

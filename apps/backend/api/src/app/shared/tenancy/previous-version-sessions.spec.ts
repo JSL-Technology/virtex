@@ -453,6 +453,39 @@ describeWithDb('the previous version over the person tables', () => {
     }
   });
 
+  it("issues, renews and resolves the previous version's agent tokens, and this version's only as the person or through its functions", async () => {
+    const family = randomUUID();
+    const access = randomUUID().replace(/-/g, '').padEnd(64, 'a');
+    const refresh = randomUUID().replace(/-/g, '').padEnd(64, 'b');
+    const clientId = `mcp_previous_${randomUUID().slice(0, 8)}`;
+    try {
+      const reached = await asPreviousVersion(null, async (runner) => {
+        // mcp-oauth.service.ts:209 of de0f62de: the pair, written by the token endpoint with nobody stamped.
+        await runner.query(
+          `INSERT INTO mcp_oauth_tokens (token_hash, kind, family_id, client_id, user_id, organization_id, scope, expires_at)
+           VALUES ($1, 'ACCESS', $3, $4, $5, $6, 'erp:read', now() + interval '1 hour'), ($2, 'REFRESH', $3, $4, $5, $6, 'erp:read', now() + interval '30 days')`,
+          [access, refresh, family, clientId, person, companyA],
+        );
+        // :187 and :195: the refresh finds its token by hash and claims it; :228, every call resolves the access token.
+        const found = await runner.query(`SELECT id FROM mcp_oauth_tokens WHERE token_hash = $1 AND kind = 'REFRESH'`, [refresh]);
+        const [, claimed] = await runner.query(`UPDATE mcp_oauth_tokens SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL`, [refresh]);
+        const resolved = await runner.query(`SELECT user_id FROM mcp_oauth_tokens WHERE token_hash = $1 AND kind = 'ACCESS'`, [access]);
+        return { found: found.length, claimed, resolved: resolved.length };
+      });
+      expect(reached).toEqual({ found: 1, claimed: 1, resolved: 1 });
+
+      // This version: the person sees their tokens; the company alone, and nobody, do not.
+      const visible = (runner: { query: (sql: string, parameters: unknown[]) => Promise<unknown> }) =>
+        runner.query(`SELECT count(*)::int AS count FROM mcp_oauth_tokens WHERE family_id = $1`, [family]);
+      expect(await db.asPerson(person, visible)).toEqual([{ count: 2 }]);
+      expect(await db.asTenant(companyA, visible)).toEqual([{ count: 0 }]);
+      expect(await visible(db.app)).toEqual([{ count: 0 }]);
+      expect(await db.app.query(`SELECT token_user FROM mcp_oauth_token_resolve($1)`, [access])).toEqual([{ token_user: person }]);
+    } finally {
+      await db.admin.query(`DELETE FROM mcp_oauth_tokens WHERE family_id = $1`, [family]);
+    }
+  });
+
   it('holds the previous version to company isolation everywhere else', async () => {
     const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
       `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
@@ -481,6 +514,7 @@ describeWithDb('the previous version over the person tables', () => {
     expect(declared).toEqual([
       'audit_logs',
       'mcp_oauth_codes',
+      'mcp_oauth_tokens',
       'notification',
       'organization_invitations',
       'passkeys',

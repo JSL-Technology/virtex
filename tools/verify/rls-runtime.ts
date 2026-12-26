@@ -711,6 +711,29 @@ async function main() {
         (error: { error?: string }) => error.error ?? String(error),
       );
   check('agentes: el código se canjea una vez, sin nadie autenticado', [await redeem(), await redeem()], ['Bearer', 'invalid_grant']);
+  // Sus tokens: se resuelven sin nadie autenticado, solo la persona los ve, y revocar uno termina la
+  // autorización entera.
+  const secondCode = await asRequest(ORG_A, PERSON_A, () =>
+    mcp.issueCode(
+      {
+        response_type: 'code',
+        client_id: agent,
+        redirect_uri: agentRedirect,
+        code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+        code_challenge_method: 'S256',
+      },
+      PERSON_A,
+      ORG_A,
+    ),
+  );
+  const agentTokens = await mcp.token({ grant_type: 'authorization_code', code: secondCode, client_id: agent, redirect_uri: agentRedirect, code_verifier: verifier });
+  check('agentes: el token de acceso se resuelve sin nadie autenticado', (await mcp.resolve(agentTokens.access_token))?.userId, PERSON_A);
+  const agentTokenRows = () =>
+    uow.query(`SELECT count(*)::int AS n FROM mcp_oauth_tokens WHERE client_id = $1`, [agent]).then((r: Array<{ n: number }>) => r[0].n);
+  check('agentes: otra persona, en su empresa, no ve sus tokens', await asRequest(ORG_B, PERSON_B, agentTokenRows), 0);
+  check('agentes: la empresa sin persona no ve sus tokens', await asTenant(ORG_A, agentTokenRows), 0);
+  await mcp.revoke(agentTokens.refresh_token);
+  check('agentes: revocar el de refresco termina también el de acceso', await mcp.resolve(agentTokens.access_token), null);
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {

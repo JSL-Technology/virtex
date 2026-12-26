@@ -102,7 +102,9 @@ export class McpOAuthService {
     @InjectTenantRepository(McpOAuthCode) private readonly codes: Repository<McpOAuthCode>,
     @InjectTenantRepository(McpOAuthToken) private readonly tokens: Repository<McpOAuthToken>,
     private readonly config: ConfigService,
-    // The codes are redeemed, and purged, through their functions (`McpOAuthCodeRowSecurity1790201600000`).
+    // The codes and the tokens are reached before anyone is authenticated through their functions
+    // (`McpOAuthCodeRowSecurity1790201600000`, `McpOAuthTokenRowSecurity1790201700000`), and a
+    // person's tokens as that person.
     private readonly db: TenantUnitOfWork,
   ) {}
 
@@ -216,57 +218,94 @@ export class McpOAuthService {
 
   private async refresh(body: Record<string, unknown>) {
     const presented = String(body['refresh_token'] ?? '');
-    const row = presented ? await this.tokens.findOne({ where: { tokenHash: sha256(presented), kind: 'REFRESH' } }) : null;
-    if (!row || row.clientId !== body['client_id']) throw new OAuthError('invalid_grant', 'Unknown refresh token.');
-    if (row.revokedAt) {
-      // A spent refresh token presented again: someone else has a copy. Everything from it goes.
-      await this.revokeFamily(row.familyId);
-      throw new OAuthError('invalid_grant', 'The refresh token was already used; the authorisation has been revoked.');
-    }
-    if (row.expiresAt.getTime() < Date.now()) throw new OAuthError('invalid_grant', 'The refresh token expired.');
-    const claimed = await this.tokens.update({ id: row.id, revokedAt: IsNull() }, { revokedAt: new Date() });
-    if (!claimed.affected) {
-      await this.revokeFamily(row.familyId);
-      throw new OAuthError('invalid_grant', 'The refresh token was already used; the authorisation has been revoked.');
-    }
+    if (!presented) throw new OAuthError('invalid_grant', 'Unknown refresh token.');
     const asked = typeof body['scope'] === 'string' ? parseScopes(body['scope']) : null;
-    const granted = row.scope.split(' ');
-    if (asked && asked.some((scope) => !granted.includes(scope))) throw new OAuthError('invalid_scope', 'A refresh cannot widen the scope.');
-    return this.issueTokens(row.clientId, row.userId, row.organizationId, (asked ?? granted).join(' '), row.familyId);
+    const access = base64url(randomBytes(32));
+    const refresh = base64url(randomBytes(32));
+    // Nobody is signed in: the agent presents its refresh token. `mcp_oauth_token_rotate` locks it,
+    // spends it and writes the new pair in one statement, so a concurrent reuse either finds the
+    // pair and revokes it with the rest of the family, or waits for it (`McpOAuthTokenRowSecurity1790201700000`).
+    const [rotated] = (await this.db.query(`SELECT * FROM mcp_oauth_token_rotate($1, $2, $3, $4, $5, $6, $7)`, [
+      sha256(presented),
+      typeof body['client_id'] === 'string' ? body['client_id'] : null,
+      asked ? asked.join(' ') : null,
+      sha256(access),
+      sha256(refresh),
+      ACCESS_TTL_SECONDS,
+      REFRESH_TTL_MS / 1000,
+    ])) as Array<{ token_outcome: 'unknown' | 'reused' | 'expired' | 'wider-scope' | 'rotated'; token_scope: string | null }>;
+    switch (rotated.token_outcome) {
+      case 'rotated':
+        return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL_SECONDS, refresh_token: refresh, scope: rotated.token_scope ?? '' };
+      case 'reused':
+        throw new OAuthError('invalid_grant', 'The refresh token was already used; the authorisation has been revoked.');
+      case 'expired':
+        throw new OAuthError('invalid_grant', 'The refresh token expired.');
+      case 'wider-scope':
+        throw new OAuthError('invalid_scope', 'A refresh cannot widen the scope.');
+      default:
+        throw new OAuthError('invalid_grant', 'Unknown refresh token.');
+    }
   }
 
+  /**
+   * The first pair of an authorisation, written as the person whose code was just redeemed: their
+   * tokens are theirs (`mcp_oauth_tokens_own`). Expiries are the database's clock, the one they are
+   * compared on.
+   */
   private async issueTokens(clientId: string, userId: string, organizationId: string, scope: string, familyId: string) {
     const access = base64url(randomBytes(32));
     const refresh = base64url(randomBytes(32));
-    await this.tokens.save([
-      this.tokens.create({ tokenHash: sha256(access), kind: 'ACCESS', familyId, clientId, userId, organizationId, scope, expiresAt: new Date(Date.now() + ACCESS_TTL_SECONDS * 1000), revokedAt: null }),
-      this.tokens.create({ tokenHash: sha256(refresh), kind: 'REFRESH', familyId, clientId, userId, organizationId, scope, expiresAt: new Date(Date.now() + REFRESH_TTL_MS), revokedAt: null }),
-    ]);
+    await this.db.withinPerson(userId, () =>
+      this.db.query(
+        `INSERT INTO mcp_oauth_tokens (token_hash, kind, family_id, client_id, user_id, organization_id, scope, expires_at)
+         VALUES ($1, 'ACCESS', $3, $4, $5, $6, $7, now() + make_interval(secs => $8)),
+                ($2, 'REFRESH', $3, $4, $5, $6, $7, now() + make_interval(secs => $9))`,
+        [sha256(access), sha256(refresh), familyId, clientId, userId, organizationId, scope, ACCESS_TTL_SECONDS, REFRESH_TTL_MS / 1000],
+      ),
+    );
     return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL_SECONDS, refresh_token: refresh, scope };
   }
 
   /** RFC 7009: revoking either token ends the whole authorisation. Unknown tokens are not an error. */
   async revoke(token: string): Promise<void> {
-    const row = token ? await this.tokens.findOne({ where: { tokenHash: sha256(token) } }) : null;
-    if (row) await this.revokeFamily(row.familyId);
+    if (!token) return;
+    await this.db.query(`SELECT mcp_oauth_token_revoke($1)`, [sha256(token)]);
   }
 
-  private async revokeFamily(familyId: string): Promise<void> {
-    await this.tokens.update({ familyId, revokedAt: IsNull() }, { revokedAt: new Date() });
-  }
-
+  /** On every MCP call, before anyone is authenticated: the live access token whose hash this is. */
   async resolve(accessToken: string): Promise<ResolvedToken | null> {
     if (!accessToken) return null;
-    const row = await this.tokens.findOne({ where: { tokenHash: sha256(accessToken), kind: 'ACCESS', revokedAt: IsNull(), expiresAt: MoreThan(new Date()) } });
-    if (!row) return null;
-    if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 5 * 60_000) await this.tokens.update({ id: row.id }, { lastUsedAt: new Date() });
-    return { userId: row.userId, organizationId: row.organizationId, clientId: row.clientId, scopes: row.scope.split(' ') as McpScope[], familyId: row.familyId };
+    const [live] = (await this.db.query(`SELECT * FROM mcp_oauth_token_resolve($1)`, [sha256(accessToken)])) as Array<{
+      token_user: string;
+      token_organization: string;
+      token_client: string;
+      token_scope: string;
+      token_family: string;
+    }>;
+    if (!live) return null;
+    return {
+      userId: live.token_user,
+      organizationId: live.token_organization,
+      clientId: live.token_client,
+      scopes: live.token_scope.split(' ') as McpScope[],
+      familyId: live.token_family,
+    };
+  }
+
+  /** The authorisations whose every token lapsed more than a day ago, removed; how many tokens. */
+  async purgeExpiredTokens(): Promise<number> {
+    const [{ removed }] = (await this.db.query(`SELECT mcp_oauth_tokens_purge_expired() AS removed`)) as Array<{ removed: number }>;
+    return Number(removed);
   }
 
   // ── A person's connected agents ─────────────────────────────────────────────
 
   async grants(userId: string, organizationId: string) {
-    const rows = await this.tokens.find({ where: { userId, organizationId, revokedAt: IsNull(), expiresAt: MoreThan(new Date()) }, order: { createdAt: 'DESC' } });
+    // The person's own tokens, read as them.
+    const rows = await this.db.withinPerson(userId, () =>
+      this.tokens.find({ where: { userId, organizationId, revokedAt: IsNull(), expiresAt: MoreThan(new Date()) }, order: { createdAt: 'DESC' } }),
+    );
     const clients = new Map((await this.clients.find({ where: { clientId: In([...new Set(rows.map((row) => row.clientId))]) } })).map((client) => [client.clientId, client]));
     const families = new Map<string, { id: string; client: string; scope: string; since: Date; lastUsedAt: Date | null }>();
     for (const row of rows) {
@@ -284,6 +323,8 @@ export class McpOAuthService {
   }
 
   async revokeGrant(userId: string, organizationId: string, familyId: string): Promise<void> {
-    await this.tokens.update({ familyId, userId, organizationId, revokedAt: IsNull() }, { revokedAt: new Date() });
+    await this.db.withinPerson(userId, () =>
+      this.tokens.update({ familyId, userId, organizationId, revokedAt: IsNull() }, { revokedAt: new Date() }),
+    );
   }
 }
