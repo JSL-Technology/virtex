@@ -99,13 +99,14 @@ describeWithDb('users row-level security', () => {
     expect(await rename(companyA)).toBe(0);
     expect(await rename(companyC)).toBe(0);
     expect(await rename(companyB)).toBe(1);
-    // Nobody deletes a person by their row: not a company she is in, not her home, not herself.
+    // Nobody deletes a person by their row: not a company she is in, not her home, not herself. The
+    // application is not granted DELETE (RetirePreviousVersionSessions1790202200000).
     for (const remove of [
       () => db.asTenant(companyA, (m) => m.query(`DELETE FROM users WHERE id = $1`, [dora.id])),
       () => db.asTenant(companyB, (m) => m.query(`DELETE FROM users WHERE id = $1`, [dora.id])),
       () => db.asPerson(dora.id, (m) => m.query(`DELETE FROM users WHERE id = $1`, [dora.id])),
     ]) {
-      expect(affected(await remove())).toBe(0);
+      await expect(remove().then(() => 'deleted', refusedWith('42501', /permission denied for table users/))).resolves.toBe('refused');
     }
     expect(await exists(dora.id)).toBe(true);
     // A company creates people homed in itself, and in no other company.

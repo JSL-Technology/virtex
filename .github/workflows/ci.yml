@@ -926,7 +926,9 @@ jobs:
   # starting the previous image over the schema the new one left, so the previous version's own probes
   # run here over the schema of this commit. Until 23 December 2026 the operations manual promised it
   # and nothing checked it: a migration had dropped a column without which the previous version could
-  # not issue an invoice. On its own machine: it installs a second set of dependencies.
+  # not issue an invoice. The previous version is the last published one (a `v*` tag): before the
+  # first there is no image to go back to, and the script says so. On its own machine: it installs a
+  # second set of dependencies.
   previous-version:
     runs-on: ubuntu-26.04
     services: *services

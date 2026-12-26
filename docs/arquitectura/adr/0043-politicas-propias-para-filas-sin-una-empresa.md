@@ -55,12 +55,13 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
    declaradas. Una tabla declarada sin inquilino no puede llevar ninguna política. Una tabla con
    políticas propias no puede llevar ninguna política que no declare, `tenant_isolation` incluida:
    las políticas permisivas se combinan con OR, y una de más abriría lo que las propias acotan.
-   Hay dos excepciones, y las dos se declaran:
+   Hay una excepción, y se declara:
    - **`companyReadNamedTenantIsolation`.** La lectura de la empresa se instala con el nombre
      `tenant_isolation` y solo `FOR SELECT`. Es el nombre con el que una versión reconoce una tabla
      de empresa al arrancar (el rastro de filas, ADR-0044). `verify:rls` comprueba que solo lee.
-   - **`previousVersion`.** Políticas que se conservan para la versión anterior hasta que la
-     siguiente las retira, con a quién admiten (punto 8).
+
+   Hasta la contracción hubo una segunda, `previousVersion`, para las políticas de la versión
+   anterior (punto 8).
 4. **Una migración por tabla, con su verificación.** Cada migración:
    - deja la tabla en `SCOPED_TABLES` en el mismo commit;
    - lleva pruebas de sus políticas como `virtex_app` y, donde aporta, una comprobación en
@@ -141,21 +142,39 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
    empresa que la de la conexión. Ahora el trabajo corre en una unidad de trabajo de esa empresa,
    sobre el mismo manager, con la persona y el origen de quien llama.
 
-8. **La versión anterior conserva lo suyo, y solo ella.** Las tablas de persona no tenían RLS en
-   la versión anterior, y esa versión nunca estampa `app.current_user_id`: para estas políticas,
-   sus peticiones no eran nadie. Un release malo se deshace arrancando la imagen anterior sobre
-   este esquema, así que se distinguen sus conexiones de las de esta versión:
-   - cada conexión de esta versión declara al abrirse que siempre declara a su persona, con el
-     parámetro de arranque `app.declares_person=on` (`common/database/session-declarations.ts`),
-     que `RESET` y `DISCARD ALL` conservan;
-   - `previous_version_sessions`, solo para `virtex_app`, da a una conexión que no lo declara lo
-     que le daba su propio esquema, y solo en las tablas que lo declaran en `previousVersion`;
-   - `TenantIsolationCheck` no arranca, en ningún entorno, si la conexión no lleva la declaración.
-     Si un intermediario descartara los parámetros de arranque, la política abriría esas tablas a
-     esta versión; por eso, sin la declaración, esta versión no arranca.
+8. **La versión anterior conservó lo suyo, y se retiró sin haberse publicado** (contracción,
+   `RetirePreviousVersionSessions1790202200000`). Las tablas de persona no tenían RLS en la versión
+   anterior, y esa versión nunca estampa `app.current_user_id`. Para que una vuelta atrás funcionara,
+   se distinguían sus conexiones de las de esta versión:
+   - cada conexión de esta versión declaraba al abrirse `app.declares_person=on`, como parámetro de
+     arranque;
+   - `previous_version_sessions`, para `virtex_app`, daba a una conexión que no lo declaraba lo que
+     le daba su propio esquema: todas las filas;
+   - `TenantIsolationCheck` no arrancaba sin la declaración.
 
-   La versión siguiente retira las políticas y `virtex_session_declares_person()`
-   (`tools/db/awaiting-removal.json`).
+   El diseño suponía que la declaración no se podía cambiar después, y no era así. Un parámetro de
+   arranque es un ajuste como cualquier otro, y un `SET LOCAL app.declares_person = off` en una
+   conexión de esta versión leía todas las filas de las dieciséis tablas, hashes de contraseña y
+   tokens de renovación incluidos (F-17). La versión anterior, `de0f62de`, nunca se publicó: no hay
+   etiqueta `v*`, y solo `release.yml` publica imágenes, y solo desde una. La contracción retira las
+   dieciséis políticas, la función, la declaración, su comprobación al arrancar y los permisos de
+   `virtex_app` que ninguna política suya usa. `verify:previous-version` se mide desde entonces
+   contra la última versión publicada.
+
+   **Regla para lo que venga.** Una política no distingue conexiones por un ajuste que la propia
+   conexión puede cambiar. Si una versión futura necesita convivir con la anterior en una tabla con
+   RLS, la distingue por el rol: la versión anterior conecta con el suyo, y la política se escribe
+   `TO` ese rol. `verify:rls` exige además que todo permiso de `virtex_app` en una tabla con RLS lo
+   use alguna política suya.
+
+**Límite que no se elimina aquí.** Las políticas leen los claims de la unidad de trabajo
+(`app.current_organization`, `app.current_user_id`) de ajustes de sesión. La aplicación los fija y
+los reinicia, y ningún camino suyo los toma de la petición. Pero quien consiguiera ejecutar SQL
+arbitrario como `virtex_app` podría fijarlos con `SET`, y leer así como cualquier empresa o
+persona cuyo id conozca. La RLS protege de un filtro olvidado en la aplicación, no de una inyección
+de SQL. Contra esa protegen las consultas parametrizadas y el análisis de CodeQL (`codeql.yml`). La opción que
+lo cerraría es firmar los claims con una clave que la base de datos verifica y la conexión no
+conoce. Tiene coste en cada política, y queda anotada como candidata en el informe final.
 
 ## Políticas instaladas
 

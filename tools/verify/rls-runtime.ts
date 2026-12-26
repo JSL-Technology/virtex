@@ -610,12 +610,15 @@ async function main() {
   const signUp = `rls-runtime-${Date.now()}@example.com`;
   const expiresAt = new Date(Date.now() + 5 * 60_000);
   await codeStore.issue(VerificationType.EMAIL_VERIFY, { target: signUp }, await argon2.hash('246810'), { expiresAt });
+  // Sin permiso alguno sobre la tabla (RetirePreviousVersionSessions1790202200000): la lectura se rechaza.
   check(
-    'códigos: ninguna lectura directa ve alguno',
-    await asRequest(ORG_A, PERSON_A, async () =>
-      ((await uow.query(`SELECT count(*)::int AS n FROM verification_codes WHERE target = $1`, [signUp])) as Array<{ n: number }>)[0].n,
+    'códigos: ninguna lectura directa los alcanza',
+    await asRequest(ORG_A, PERSON_A, () =>
+      uow
+        .query(`SELECT count(*)::int AS n FROM verification_codes WHERE target = $1`, [signUp])
+        .then((rows: Array<{ n: number }>) => rows[0].n, (error: { code?: string }) => (error.code === '42501' ? 'rechazado' : String(error))),
     ),
-    0,
+    'rechazado',
   );
   const guesses = await Promise.all(
     Array.from({ length: 12 }, () =>
@@ -846,9 +849,9 @@ async function main() {
     await legal.joinWaitlist({ email: 'rls-runtime-waitlist@example.test', countryCode: 'zz', language: 'es' }, '192.0.2.1').then(() => 'apuntado', waitlistRefusal),
     'apuntado',
   );
-  const waitlistRows = () => uow.query(`SELECT count(*)::int AS n FROM market_waitlist`).then((r: Array<{ n: number }>) => r[0].n);
-  check('lista de espera: sin nadie autenticado no se lee', await waitlistRows(), 0);
-  check('lista de espera: una empresa no la lee', await asTenant(ORG_A, waitlistRows), 0);
+  const waitlistRows = () => uow.query(`SELECT count(*)::int AS n FROM market_waitlist`).then((r: Array<{ n: number }>) => r[0].n, waitlistRefusal);
+  check('lista de espera: sin nadie autenticado no se lee', await waitlistRows(), 'rechazado');
+  check('lista de espera: una empresa no la lee', await asTenant(ORG_A, waitlistRows), 'rechazado');
   check(
     'lista de espera: nadie la escribe directamente',
     await uow.query(`INSERT INTO market_waitlist (email, country_code) VALUES ('rls-runtime-intruso@example.test', 'ZZ')`).then(() => 'escrita', waitlistRefusal),
@@ -882,9 +885,9 @@ async function main() {
     await signups.attachCheckout(opened.id, 'cs_rls_runtime').then(() => 'anotado', signupRefusal),
     'anotado',
   );
-  const signupRows = () => uow.query(`SELECT count(*)::int AS n FROM pending_registrations`).then((r: Array<{ n: number }>) => r[0].n);
-  check('altas: sin nadie autenticado no se lee ninguna', await signupRows(), 0);
-  check('altas: una empresa no lee ninguna', await asTenant(ORG_A, signupRows), 0);
+  const signupRows = () => uow.query(`SELECT count(*)::int AS n FROM pending_registrations`).then((r: Array<{ n: number }>) => r[0].n, signupRefusal);
+  check('altas: sin nadie autenticado no se lee ninguna', await signupRows(), 'rechazado');
+  check('altas: una empresa no lee ninguna', await asTenant(ORG_A, signupRows), 'rechazado');
   check(
     'altas: nadie la escribe directamente',
     await uow
@@ -898,7 +901,7 @@ async function main() {
   check(
     'altas: nadie la borra directamente',
     await uow.query(`DELETE FROM pending_registrations WHERE id = $1`, [opened.id]).then((r: [unknown, number]) => r[1], signupRefusal),
-    0,
+    'rechazado',
   );
   check(
     'altas: se completa dentro de la transacción que la reclama, una sola vez',

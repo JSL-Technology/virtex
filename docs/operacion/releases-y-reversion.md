@@ -10,7 +10,7 @@
 | Etiquetas protegidas | Escrito, **sin aplicar** | `.github/rulesets/version-tags.json`, `.github/rulesets/version-tag-creation.json`; `GET …/rulesets` devuelve `[]` |
 | Versión en `package.json` | `0.0.0` | Ninguna publicada |
 | Versión a la vista en lo que corre | Existe | Pie de Configuración, ajustes de la caja y métrica `virtex_build_info` |
-| Vuelta atrás probada contra la versión anterior | Existe | job `previous-version` de `ci.yml` |
+| Vuelta atrás probada contra la versión anterior | Existe; se mide contra la última versión publicada, y hasta la primera no hay a cuál volver | job `previous-version` de `ci.yml`; `tools/verify/previous-version.sh` |
 | `down()` de migraciones | Todas lo tienen; algunas se niegan a revertir cuando revertir destruiría o falsearía datos | `apps/backend/api/src/app/database/migrations/` |
 
 ## Versionado (SemVer)
@@ -69,7 +69,7 @@ Fuera de una imagen publicada no se muestra nada, y la métrica dice `unknown`.
 
 **Se revierte la imagen, no el esquema.** Las migraciones se escriben para que la versión anterior funcione sobre el esquema nuevo. `migration:revert` en producción queda solo para el caso en que una migración dejó el esquema inutilizable, y siempre después de un respaldo.
 
-La regla se comprueba, no se supone. `npm run verify:previous-version` (`tools/verify/previous-version.sh`, job `previous-version` de `ci.yml`, exigido por «CI required») migra una base con este código y ejecuta encima la versión anterior, con sus propias dependencias y sus propias pruebas: arranque, facturación, cobros, compras, asientos, libro mayor, ventas de caja concurrentes y aprobaciones. La versión anterior es la última etiqueta `v*` o, mientras no haya ninguna, el commit de `main` del que parte la rama.
+La regla se comprueba, no se supone. `npm run verify:previous-version` (`tools/verify/previous-version.sh`, job `previous-version` de `ci.yml`, exigido por «CI required») migra una base con este código y ejecuta encima la versión anterior, con sus propias dependencias y sus propias pruebas: arranque, facturación, cobros, compras, asientos, libro mayor, ventas de caja concurrentes y aprobaciones. La versión anterior es la última etiqueta `v*` antes del commit, porque solo `release.yml` publica imágenes y solo desde una. Mientras no haya ninguna no hay imagen a la que volver, y el job lo dice sin comprobar nada. Hasta el 26 de diciembre de 2026 caía al commit de `main` del que partía la rama, que nunca se desplegó (véase la tabla de compatibilidad).
 
 Un cambio que quita algo se hace en dos versiones:
 
@@ -95,7 +95,16 @@ Motivo: varias tablas guardan evidencia fiscal que la normativa obliga a conserv
 
 ### Compatibilidad de la versión anterior con el esquema de esta rama
 
-Todas las migraciones de esta rama admiten la versión anterior encima. Las que no aparecen solo añaden columnas opcionales, tablas o índices que ella no conoce.
+Ninguna versión se ha publicado todavía: no hay etiqueta `v*`, y `release.yml` solo publica imágenes desde una. La «versión anterior» de esta tabla es `de0f62de`, el commit de `main` del que partió la rama, que nunca se desplegó. Desde el 26 de diciembre de 2026 la rama retira lo que conservaba para ella, migración a migración (fase 5 de la remediación, «Contracción»):
+
+- `1790202200000-RetirePreviousVersionSessions` retira:
+  - las políticas `previous_version_sessions` de las dieciséis tablas de AUDIT-008;
+  - `virtex_session_declares_person()`;
+  - los permisos de `virtex_app` que ninguna política suya usa.
+
+  Un `SET` de `app.declares_person` en una conexión de esta versión abría con ellas las dieciséis tablas (F-17).
+
+Las filas que siguen describen lo que aún se conserva para `de0f62de`, y se retiran con las migraciones siguientes de la misma contracción. Las que no aparecen solo añaden columnas opcionales, tablas o índices que ella no conoce.
 
 | Migración | Qué pasa con la versión anterior encima |
 |---|---|
@@ -114,20 +123,7 @@ Todas las migraciones de esta rama admiten la versión anterior encima. Las que 
 | `1790140400000-PaymentTerms` | Calcula el vencimiento con los días del cliente, del proveedor y de la empresa, como antes. La base de datos los mantiene iguales a los términos de pago, escriba quien escriba. Una frase que sus días no explican queda en el informe de revisión. Un término en cuotas llega como su última cuota. Una empresa que ella cree recibe los términos estándar. |
 | `1790140600000-DomainOwnedSettings` | Lee y escribe la configuración en `organization_settings`, como antes. La base de datos mantiene cada valor igual al de la tabla de su dominio, escriba quien escriba, con las mismas restricciones. |
 | `1790140800000-AnalyticalLedgerFacts` | Sus informes analíticos consultan `analytical_report_data`, que ahora es una vista sobre los hechos y respeta la seguridad por fila de quien consulta. No puede reconstruirla ni refrescarla. Ya no podía antes («must be owner»): ahora falla con «is not a materialized view». |
-| `1790200200000-AuditLogsRowSecurity`, `1790200400000-NotificationRowSecurity`, `1790200500000-PushSubscriptionRowSecurity`, `1790200600000-MembershipRowSecurity` | Sus conexiones no declaran a su persona, y en las cuatro tablas de persona (`previous_version_sessions`) reciben lo que su propio esquema les daba: registra sus inicios de sesión, lista y cambia las empresas de una persona, sirve su bandeja y registra navegadores. En el resto de tablas sigue el aislamiento por empresa. Las conexiones de esta versión siempre la declaran, y sin la declaración no arranca. Medido con su código, como `virtex_app`: sin la política fallaban las seis cosas. |
 | `1790200300000-RowChangeAudit` | Arranca en producción: la tabla del rastro vive en `public`, con su lectura bajo `tenant_isolation`. En un esquema que ella no declara, su `TenantIsolationCheck` abortaba. Sus escrituras quedan en el rastro, sin persona, porque ella no la estampa. |
-| `1790200900000-OrganizationInvitationRowSecurity` | Lista, lee y rechaza las invitaciones de su destinatario como antes (`previous_version_sessions`): no estampa a la persona y la nombra en un WHERE. Su aceptación escribe como la empresa que invita. Sin la política, la lista del destinatario salía vacía. |
-| `1790201000000-LegalAcceptanceRowSecurity` | Registra el consentimiento del alta como antes: escribe como la empresa que acaba de crear, y nunca lo modifica ni lo borra. No lee la tabla. |
-| `1790201100000-RoleRowSecurity`, `1790201200000-UserRoleRowSecurity` | Construye el principal como antes (`previous_version_sessions`): une todos los roles de la persona sin estampar empresa ni persona. Administra los roles de una empresa como esa empresa. Sin la política, sus usuarios iniciaban sesión sin ningún rol. |
-| `1790201300000-PasskeyRowSecurity` | Inicia sesión con passkey como antes (`previous_version_sessions`): busca la credencial sin nadie estampado y anota el inicio de sesión. Lista, renombra y retira las de la persona como la empresa de la petición, con la persona en un WHERE. Sin la política, ninguna passkey iniciaba sesión y la pantalla de seguridad no listaba ninguna. |
-| `1790201400000-VerificationCodeRowSecurity` | Emite y comprueba sus códigos de un solo uso como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Sin la política no podía enviar ni comprobar ninguno: ni alta, ni confirmación de correo o teléfono, ni segundo factor por SMS. Conserva su propia carrera en la cuenta de intentos. |
-| `1790201500000-RefreshTokenRowSecurity` | Inicia sesión, renueva, cierra y barre sus sesiones como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Sin la política nadie podía iniciar sesión ni renovar una sesión. |
-| `1790201600000-McpOAuthCodeRowSecurity` | Escribe el código de un agente en el consentimiento y lo canjea en el endpoint de tokens como antes (`previous_version_sessions`), con el repositorio y sin persona estampada. Sin la política ningún agente podía conectarse. |
-| `1790201700000-McpOAuthTokenRowSecurity` | Escribe, renueva, resuelve y revoca los tokens de sus agentes como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Sin la política ningún agente podía obtener, renovar ni usar un token. Conserva su propia carrera en la rotación. |
-| `1790201800000-UserSecurityRowSecurity` | Inicia sesión, cuenta y limpia intentos, y escribe y busca enlaces de restablecimiento como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Su cascada escribe la fila de una persona nueva dentro de la transacción que la crea, así que el disparador diferido no hace nada. La caducidad del enlace pasa a `timestamptz`: la versión anterior la escribe y compara como `Date`, que la columna guarda como el instante que es. Conserva sus propias carreras (F-08, F-09, F-11). |
-| `1790201900000-UserRowSecurity` | Lee, crea, cambia y borra personas como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado, y la regla del cambio de casa no le aplica. Da de alta por SSO sin pertenencia: `users_join_home` la escribe por ella. Al quitar a un miembro cambia ella la casa y borra la fila, como antes; el disparador encuentra la pertenencia ya escrita. El libro `organization_people` lo escribe la base de datos, sea cual sea la versión. Sin la política nadie podía iniciar sesión: busca a la persona por su correo sin nadie estampado. |
-| `1790202000000-MarketWaitlistRowSecurity` | Apunta visitantes a la lista de espera con su propio upsert, como `virtex_app` y sin nadie estampado (`previous_version_sessions`), y conserva el `INSERT`, el `UPDATE` y el `SELECT` que ese upsert y su `RETURNING` necesitan. Solo pierde el `DELETE`, que no usa. Sin la política fallaría el formulario público de un mercado sin producto. |
-| `1790202100000-PendingRegistrationRowSecurity` | Abre, paga y barre altas con su repositorio, como `virtex_app` y sin nadie estampado (`previous_version_sessions`), y conserva sus cuatro permisos sobre la tabla. Conserva también su carrera entre el webhook y la confirmación (F-16), que esta versión corrige: lee el alta sin bloquearla, así que, mientras convivan, dos finalizaciones de la misma alta pueden competir si una es suya. Sin la política no podría abrir, pagar ni barrer ninguna alta. |
 
 ## Pendiente (requiere administración del repositorio)
 

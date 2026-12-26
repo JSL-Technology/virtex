@@ -459,7 +459,7 @@ PostgreSQL 16 local, no CI.
   servicio real, la empresa en la que actúa no la ve, otra persona tampoco, el destinatario no la
   reescribe, y su rechazo llega a la empresa que invitó.
 - `verify:rls`: 8 tablas con políticas propias, cada una con las suyas y ninguna más.
-- `previous-version-sessions.spec.ts`: las sentencias de la versión anterior (listar, leer y
+- previous-version-sessions.spec.ts: las sentencias de la versión anterior (listar, leer y
   rechazar, `organization-invitations.service.ts:136`, `:322` y `:297` de de0f62de) funcionan. Sin
   su política, la lista del destinatario sale vacía.
 - Recuperación: `migration:revert` deja la tabla sin RLS y sin políticas; `migration:run` vuelve a
@@ -630,7 +630,7 @@ PostgreSQL 16 local, no CI.
     columnas y una política.
 - `roles-held.integration.spec.ts`: 3 pruebas. La respuesta del alta y su reintento leen los roles
   de la persona en la empresa creada y no en otra.
-- `previous-version-sessions.spec.ts`: 10 pruebas. Una nueva: el principal de la versión anterior
+- previous-version-sessions.spec.ts: 10 pruebas. Una nueva: el principal de la versión anterior
   (`users.service.ts:1184` de de0f62de) y su administración de roles, y esta versión estricta.
 - Discriminación: sobre una copia de la base sin RLS en las dos tablas y con UPDATE, fallan 9 de
   las 12 pruebas nuevas. Sin las dos `previous_version_sessions`, fallan 3 de las 10 de la versión
@@ -719,7 +719,7 @@ PostgreSQL 16 local, no CI.
     ajena responde «no encontrada».
 - `webauthn.service.spec.ts`: 5 pruebas, 2 nuevas. Un id que nombra dos credenciales se rechaza
   sin comprobar la firma, y la gestión corre como la persona.
-- `previous-version-sessions.spec.ts`: 11 pruebas, 1 nueva. El inicio de sesión de la versión
+- previous-version-sessions.spec.ts: 11 pruebas, 1 nueva. El inicio de sesión de la versión
   anterior (`webauthn.service.ts:177` y `:234` de de0f62de) y su pantalla de seguridad (`:247`,
   `:263`, `:273`), y esta versión estricta.
 - Discriminación:
@@ -798,7 +798,7 @@ PostgreSQL 16 local, no CI.
   - El rol dueño no lee más columnas de las necesarias y no escapa a nada.
   - Los servicios reales: el enlace mágico se acepta una vez y rechaza el de otro envío; el código
     de correo de una persona se verifica como ella; el código SMS del inicio de sesión se gasta.
-- `previous-version-sessions.spec.ts`: 12 pruebas, 1 nueva. La versión anterior emite y comprueba
+- previous-version-sessions.spec.ts: 12 pruebas, 1 nueva. La versión anterior emite y comprueba
   sus códigos como antes (`mfa-orchestrator.service.ts:240-255` y `:322-349` de de0f62de), y esta
   versión no alcanza ninguno directamente.
 - Discriminación:
@@ -912,7 +912,7 @@ PostgreSQL 16 local, no CI.
     nada (F-04).
 - `session-registry.service.spec.ts`: 12 pruebas sobre cuándo se confía en la caché. Lo que la base
   de datos responde se prueba arriba, en PostgreSQL, no con un repositorio simulado.
-- `previous-version-sessions.spec.ts`: 13 pruebas, 1 nueva. La versión anterior inicia sesión,
+- previous-version-sessions.spec.ts: 13 pruebas, 1 nueva. La versión anterior inicia sesión,
   renueva, consulta la familia y barre como antes (`token.service.ts:219-260`,
   `session.service.ts:105`, `:182`, `:881-911` y `session-registry.service.ts:183` de de0f62de).
   Esta versión solo ve las de la persona, como ella.
@@ -993,7 +993,7 @@ PostgreSQL 16 local, no CI.
     gastado. Esta prueba estaba antes en memoria.
   - La purga borra lo caducado hace más de una hora, y nada más.
   - El rol dueño no tiene más permisos de los que necesita el canje.
-- `previous-version-sessions.spec.ts`: 14 pruebas, 1 nueva. La versión anterior escribe el código
+- previous-version-sessions.spec.ts: 14 pruebas, 1 nueva. La versión anterior escribe el código
   en una petición de la empresa y lo canjea sin nadie (`mcp-oauth.service.ts:142`, `:175` y `:180`
   de de0f62de).
 - Discriminación:
@@ -1070,7 +1070,7 @@ PostgreSQL 16 local, no CI.
   - Las duraciones fuera de rango se rechazan.
   - La purga borra la autorización caducada hace dos días y deja entera la que tiene un token vivo.
   - El rol dueño tiene exactamente los permisos de arriba.
-- `previous-version-sessions.spec.ts`: 15 pruebas, 1 nueva (`mcp-oauth.service.ts:187`, `:195`,
+- previous-version-sessions.spec.ts: 15 pruebas, 1 nueva (`mcp-oauth.service.ts:187`, `:195`,
   `:209` y `:228` de de0f62de).
 - Discriminación:
   - sin RLS, falla la prueba de acceso;
@@ -1191,7 +1191,7 @@ PostgreSQL 16 local, no CI.
     `America/Santo_Domingo` y `Asia/Tokyo` (F-10).
   - La mejora del hash solo sobre el que se verificó.
   - Los permisos exactos del rol dueño.
-- `previous-version-sessions.spec.ts`: 16 pruebas, 1 nueva (`users.service.ts:1166-1170`,
+- previous-version-sessions.spec.ts: 16 pruebas, 1 nueva (`users.service.ts:1166-1170`,
   `security-analysis.service.ts:229-240` y `:289-296`, `password-recovery.service.ts:78` y `:90-98`
   de de0f62de).
 - Discriminación:
@@ -1388,7 +1388,7 @@ PostgreSQL 16 local, no CI.
   - Invitados e invitadores, y nadie más.
 - `identity-writes.spec.ts`: 9 pruebas, 2 nuevas (F-15).
 - `principal-token-version.integration.spec.ts`: 2 pruebas nuevas (F-14), con los servicios reales.
-- `previous-version-sessions.spec.ts`: 16 pruebas. La baja emula también el cambio de casa de la
+- previous-version-sessions.spec.ts: 16 pruebas. La baja emula también el cambio de casa de la
   versión anterior (`users.service.ts:468-474` de de0f62de), y `users` entra en la lista de tablas
   que lo declaran.
 - Discriminación:
@@ -1650,6 +1650,62 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
   - retira los permisos de `virtex_pending_registrations` en las dos tablas y en los dos esquemas.
     El rol se queda, como los demás roles de función: es de todo el clúster.
 
+## 5f · Contracción: lo que se conservaba para la versión anterior
+
+Migración `1790202200000-RetirePreviousVersionSessions`. Es la primera de la contracción.
+
+### Por qué ahora
+
+Cada tabla de 5c a 5e conservó `previous_version_sessions` para poder arrancar `de0f62de` sobre este
+esquema tras un release malo. Ese commit nunca se publicó:
+
+- no hay etiqueta `v*`;
+- `release.yml` solo publica imágenes desde una;
+- el responsable del producto confirma que el software no está en producción.
+
+No hay imagen a la que volver. Lo conservado solo dejaba superficie, y una de ellas era una puerta:
+**F-17**. Un `SET LOCAL app.declares_person = off` en una conexión de esta versión leía y escribía
+todas las filas de las dieciséis tablas. Medido: 433 filas de `user_security` con 65 hashes de
+contraseña, 414 tokens de renovación, 440 personas y 10 838 eventos de auditoría.
+
+### Qué se retira
+
+- **Las políticas.** Las dieciséis `previous_version_sessions` y `virtex_session_declares_person()`.
+- **La declaración.** `app.declares_person` de todas las conexiones (session-declarations.ts,
+  borrado), y su comprobación al arrancar en `TenantIsolationCheck`.
+- **La excepción del disparador.** `user_home_moves_by_leaving` aplica a toda conexión: la casa solo
+  se mueve al salir de ella (`membership_leave`).
+- **Los permisos sin política**, en diez tablas. Son los que ninguna política de esta versión usa,
+  medidos sobre el esquema migrado. La lista está en la migración.
+- **La clasificación.** El campo `previousVersion` de `SCOPED_TABLES`, y las dieciséis entradas de
+  `tools/db/awaiting-removal.json`.
+- **Las pruebas de la versión anterior.** previous-version-sessions.spec.ts y el caso de la
+  versión anterior en `legal-acceptance-row-security`.
+- **`verify:previous-version`** se mide contra la última versión publicada (una etiqueta `v*`), y
+  sin ninguna lo dice y no comprueba nada.
+
+Siguen en `awaiting-removal.json` los ocho objetos de esquema de la reversión de imagen (#36): el
+método de costo, las aprobaciones, la numeración, la configuración, los términos de pago, los
+permisos de compras, la vista analítica y el rastro de filas en `public`. Se retiran en las
+migraciones siguientes de la contracción.
+
+### Regla general nueva
+
+`verify:rls` exige que todo permiso de `virtex_app` en una tabla con RLS lo use alguna política
+suya. `virtex_app` recibe los cuatro permisos en toda tabla nueva por omisión
+(`ALTER DEFAULT PRIVILEGES`), así que cada migración que protege una tabla retira los que sus
+políticas no usan. Antes de esta migración la regla encontraba diez tablas.
+
+### Evidencia
+
+- `session-settings-open-nothing.integration.spec.ts`, 3 pruebas como `virtex_app`. Contra el
+  esquema anterior fallan las tres, y con la migración pasan.
+- `verify:rls` con la regla nueva, y el resto de verificadores de dueño y como `virtex_app`.
+- La ida y vuelta de la migración: el mismo esquema. Solo cambia el orden de dos entradas de ACL con
+  los mismos permisos.
+
+Estado: I · P · PG. Pendiente: CI.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -1744,7 +1800,7 @@ hace en producción. Se midió con el código de la versión anterior (de0f62de)
 - **Las tablas de persona.** La versión anterior nunca estampa `app.current_user_id`. Para
   las políticas de 5c y 5d, una persona vacía es «nadie», así que le cerraban todo. Ahora cada
   conexión de esta versión declara al abrirse que siempre declara a su persona: `app.declares_person=on`,
-  como parámetro de arranque, que `RESET` y `DISCARD ALL` conservan (`session-declarations.ts`). La
+  como parámetro de arranque, que `RESET` y `DISCARD ALL` conservan (session-declarations.ts). La
   política `previous_version_sessions`, solo para `virtex_app` y solo en esas tablas (siete con 5d-6), da a
   una conexión que no lo declara lo que le daba su propio esquema, en el que no tenían RLS.
   - Una conexión de esta versión siempre lo declara, así que la política no le abre nada.
@@ -1765,7 +1821,7 @@ hace en producción. Se midió con el código de la versión anterior (de0f62de)
 |---|---|---|
 | La versión anterior arranca en producción como `virtex_app` | PG | `tools/verify/previous-version/boot-gate.ts`, que `verify:previous-version` ejecuta dentro del árbol de la versión anterior |
 | Su contrato de autenticación como `virtex_app` | PG | `verify:auth-contract` de la versión anterior, en `verify:previous-version` |
-| Sus sentencias sobre las siete tablas, y que esta versión sigue estricta | PG | `shared/tenancy/previous-version-sessions.spec.ts` (10). Sin las cuatro políticas de 5c y 5d-1 a 5d-3 fallaban 6 de 8; sin la de 5d-4, la lista de invitaciones del destinatario sale vacía; sin las de 5d-6, su principal sale sin roles |
+| Sus sentencias sobre las siete tablas, y que esta versión sigue estricta | PG | shared/tenancy/previous-version-sessions.spec.ts (10). Sin las cuatro políticas de 5c y 5d-1 a 5d-3 fallaban 6 de 8; sin la de 5d-4, la lista de invitaciones del destinatario sale vacía; sin las de 5d-6, su principal sale sin roles |
 | La declaración llega y sobrevive a `RESET` y `DISCARD ALL` | PG | «tells this version's connections from the previous version's…» |
 | Sin la declaración, esta versión no arranca | I | `tenant-isolation.check.spec.ts`, en producción y en desarrollo |
 | Alta de empresa de la versión anterior | PG | `previous-version-terms.spec.ts`: «still gives them when the previous version's signup has already put a customer on a term» |
@@ -1773,6 +1829,11 @@ hace en producción. Se midió con el código de la versión anterior (de0f62de)
 
 La versión siguiente retira `previous_version_sessions` y `virtex_session_declares_person()`
 (tools/db/awaiting-removal.json), y con ellas las entradas `previousVersion` de la clasificación.
+
+> **Retirado en 5f** (`RetirePreviousVersionSessions1790202200000`). La versión anterior nunca se
+> publicó, y la declaración tenía un defecto: un `SET` en una conexión de esta versión la convertía
+> en la versión anterior (F-17). Las pruebas citadas arriba describen el estado de entonces. La
+> declaración, su comprobación al arrancar y previous-version-sessions.spec.ts ya no existen.
 
 ## Fronteras entre módulos: las regresiones de las fases 2 a 5, corregidas
 

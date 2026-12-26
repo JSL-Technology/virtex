@@ -208,6 +208,29 @@ async function main() {
   check('el dueño del esquema puede mantener toda tabla con política (SELECT virtex_let_owner_maintain() al final de la migración)',
     closedToOwner.rows.map((r: { name: string }) => r.name), []);
 
+  // 6-ter. Lo que `virtex_app` puede hacer en una tabla con RLS lo dicen sus políticas: un permiso
+  // que ninguna usa no alcanza ninguna fila, o la alcanza por una política que no es de esta versión.
+  // Así quedaron, por ejemplo, los cuatro de `verification_codes` cuando la tabla pasó a sus
+  // funciones: solo los usaba `previous_version_sessions`, y un `SET` bastaba para usarlos (F-17).
+  // `virtex_app` recibe los cuatro en toda tabla nueva por omisión, así que la migración que la
+  // protege retira los que sus políticas no usan.
+  const unusedPrivileges = await owner.query(`
+    SELECT c.oid::regclass::text AS name, string_agg(p.privilege, ',' ORDER BY p.privilege) AS privileges
+      FROM pg_class c
+      CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS p(privilege)
+     WHERE c.relkind IN ('r', 'p') AND c.relrowsecurity
+       AND c.relnamespace::regnamespace::text = ANY($1::text[])
+       AND (has_table_privilege('virtex_app', c.oid, p.privilege)
+            OR (p.privilege <> 'DELETE' AND has_any_column_privilege('virtex_app', c.oid, p.privilege)))
+       AND NOT EXISTS (
+         SELECT 1 FROM pg_policy pol
+          WHERE pol.polrelid = c.oid
+            AND pol.polcmd IN ('*', CASE p.privilege WHEN 'SELECT' THEN 'r' WHEN 'INSERT' THEN 'a' WHEN 'UPDATE' THEN 'w' ELSE 'd' END)
+            AND (pol.polroles @> ARRAY[0::oid] OR pol.polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'virtex_app')]))
+     GROUP BY 1 ORDER BY 1`, [APPLICATION_SCHEMAS]);
+  check('todo permiso de virtex_app en una tabla con RLS lo usa alguna política suya',
+    unusedPrivileges.rows.map((r: { name: string; privileges: string }) => `${r.name} ${r.privileges}`), []);
+
   // 6-bis. La comprobación de arriba solo puede ver las columnas que se llaman
   // `organization_id`. Catorce tablas se llamaban `"organizationId"` —sus entidades no declaraban
   // `name` y la estrategia por defecto de TypeORM la escribe así—, de modo que ni recibían

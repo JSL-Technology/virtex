@@ -1,4 +1,3 @@
-import { DECLARES_PERSON_SQL } from '../../common/database/session-declarations';
 import { TenantIsolationCheck } from './tenant-isolation.check';
 
 /**
@@ -13,30 +12,9 @@ describe('TenantIsolationCheck', () => {
     process.env['NODE_ENV'] = originalEnv;
   });
 
-  /**
-   * `bootstrapping` is the one deployment door, read from the validated configuration. The
-   * connection's declaration (`session-declarations.ts`) is answered apart, so that `query` stays the
-   * sequence of the isolation checks each test describes.
-   */
-  const check = (query: jest.Mock, bootstrapping = false, declares = true) =>
-    new TenantIsolationCheck(
-      {
-        options: { type: 'postgres' },
-        query: (sql: string, ...rest: unknown[]) => (sql === DECLARES_PERSON_SQL ? Promise.resolve([{ declares }]) : query(sql, ...rest)),
-      } as never,
-      { get: () => bootstrapping } as never,
-    );
-
-  it.each(['production', 'development'])(
-    'refuses to start in %s when the connection does not declare its person',
-    async (environment) => {
-      // The person policies would hold it to the previous version's guarantees: not a warning, anywhere.
-      process.env['NODE_ENV'] = environment;
-      const query = jest.fn().mockResolvedValueOnce([{ user: 'virtex_app', bypasses: false, policies: 120, exempt: 0 }]).mockResolvedValueOnce([]);
-      await expect(check(query, false, false).onApplicationBootstrap()).rejects.toThrow(/does not carry app\.declares_person=on/);
-      expect(query).not.toHaveBeenCalled();
-    },
-  );
+  /** `bootstrapping` is the one deployment door, read from the validated configuration. */
+  const check = (query: jest.Mock, bootstrapping = false) =>
+    new TenantIsolationCheck({ options: { type: 'postgres' }, query } as never, { get: () => bootstrapping } as never);
 
   const enforcing = { user: 'virtex_app', bypasses: false, policies: 120, exempt: 0 };
 

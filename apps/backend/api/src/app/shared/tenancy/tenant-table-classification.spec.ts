@@ -114,11 +114,11 @@ describe('la clasificación de tablas por inquilino', () => {
       ]);
     });
 
-    it('admite la política del dueño del esquema y las que declara para la versión anterior', () => {
-      const keptForRollback = [{ ...scoped[0], previousVersion: { policies: ['previous_sessions'], admits: 'La versión anterior.' } }];
-      const policies = ['party_read', 'party_write', 'schema_owner', 'previous_sessions'];
-      expect(coverageGaps([row({ policies })], keptForRollback).scopedUnenforced).toEqual([]);
-      expect(coverageGaps([row({ policies })], scoped).scopedUnenforced).toEqual(['two_party (con previous_sessions, que no declara)']);
+    it('admite la política del dueño del esquema, y ninguna otra que no declare', () => {
+      expect(coverageGaps([row({ policies: ['party_read', 'party_write', 'schema_owner'] })], scoped).scopedUnenforced).toEqual([]);
+      expect(
+        coverageGaps([row({ policies: ['party_read', 'party_write', 'schema_owner', 'previous_version_sessions'] })], scoped).scopedUnenforced,
+      ).toEqual(['two_party (con previous_version_sessions, que no declara)']);
     });
 
     it('exige tenant_isolation a la que declara su lectura de empresa con ese nombre', () => {

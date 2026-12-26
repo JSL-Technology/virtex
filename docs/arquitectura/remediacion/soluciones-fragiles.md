@@ -690,3 +690,87 @@ Había dos huecos más en la misma compensación:
 ```
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-17 · Un `SET` convertía una conexión de esta versión en la versión anterior
+
+**Evidencia.** common/database/session-declarations.ts, líneas 13-21 y 28-29, en `c3e46169` (el archivo se borra con la corrección):
+
+```ts
+ * So each connection says which it is, once, as a startup parameter: before any statement can run
+ * on it, and kept by `RESET` and `DISCARD ALL`, which return a setting to its value at connection.
+ …
+export const DECLARES_PERSON_SETTING = 'app.declares_person';
+…
+  const options = [`-c ${DECLARES_PERSON_SETTING}=on`];
+```
+
+y la política que lo leía, en dieciséis tablas (`1790200200000-AuditLogsRowSecurity.ts:139-154` y
+las migraciones de 5d y 5e):
+
+```sql
+CREATE FUNCTION public.virtex_session_declares_person() RETURNS boolean …
+  SELECT COALESCE(pg_catalog.current_setting('app.declares_person', true), '') OPERATOR(pg_catalog.=) 'on'
+CREATE POLICY previous_version_sessions ON "audit_logs" TO virtex_app
+  USING (NOT public.virtex_session_declares_person())
+  WITH CHECK (NOT public.virtex_session_declares_person());
+```
+
+El diseño distinguía las conexiones de la versión anterior por un ajuste que se fijaba al conectar.
+Suponía que nadie lo cambiaba después, y eso no lo garantiza nada. `RESET` y `DISCARD ALL` lo
+devuelven a su valor de arranque, pero cualquier `SET` lo cambia, porque es un ajuste más de la
+sesión. Medido en PostgreSQL real como `virtex_app`, con la conexión exacta de esta versión
+(`sessionStartupOptions()`), sin nadie estampado, en una transacción:
+
+```text
+{"declared":{"user_security":0,"refresh_tokens":0,"passkeys":0,"verification_codes":0,"users":0,"user_roles":0,"audit_logs":0},
+ "afterOneSet":{"user_security":433,"refresh_tokens":414,"passkeys":1,"verification_codes":0,"users":440,"user_roles":276,"audit_logs":10838},
+ "passwordHashesReadable":65}
+```
+
+**Alcance.** Hace falta ejecutar SQL arbitrario como `virtex_app`. Quien pueda hacerlo también puede
+fijar con `SET` el claim de una empresa o de una persona: es el límite conocido de la RLS por ajustes
+de sesión, documentado en ADR-0043. Esta política lo ampliaba. Bastaba una sentencia, sin conocer
+ningún id, para leer y escribir todas las filas de dieciséis tablas: identidades, hashes de
+contraseña, tokens de renovación, passkeys, roles y el rastro de auditoría. La versión a la que
+servía (`de0f62de`) nunca se publicó.
+
+**Corrección** (`RetirePreviousVersionSessions1790202200000`, contracción). El software no está en
+producción y no hay imagen anterior a la que volver, así que se retira el mecanismo entero, no solo
+la puerta:
+
+- las dieciséis políticas `previous_version_sessions` y `virtex_session_declares_person()`;
+- la declaración de todas las conexiones (session-declarations.ts) y su comprobación al arrancar
+  en `TenantIsolationCheck`;
+- la excepción del disparador `user_home_moves_by_leaving` para las conexiones sin declaración:
+  ahora la casa solo se mueve al salir de ella, conecte quien conecte;
+- los permisos de `virtex_app` que ninguna política suya usa, en diez tablas:
+  - los cuatro en `pending_registrations` y en `verification_codes`, y tres en `market_waitlist`;
+  - `DELETE` en `users`, `user_security`, `notification`, `organization_invitations`,
+    `intercompany_transactions` y `organization_subsidiaries`;
+  - `INSERT` y `UPDATE` en `push_subscription`.
+
+  Una escritura que ninguna política admite ahora falla, en vez de no cambiar nada.
+- `verify:previous-version` se mide contra la última versión publicada (una etiqueta `v*`). Antes
+  caía al commit del que partía la rama, que nunca se desplegó.
+
+**Regla general**, para que no vuelva. `verify:rls` exige que todo permiso de `virtex_app` en una
+tabla con RLS lo use alguna política suya. `virtex_app` recibe los cuatro permisos en toda tabla
+nueva por omisión, así que la migración que protege una tabla retira los que sus políticas no usan.
+ADR-0043 añade la regla de que ninguna política distingue conexiones por un ajuste que la conexión
+pueda cambiar.
+
+**Pruebas.**
+
+- `session-settings-open-nothing.integration.spec.ts`, como `virtex_app`, con 3 pruebas:
+  - sin nadie estampado, las dieciséis tablas no muestran ninguna fila de nadie, digan lo que digan
+    los ajustes (`app.declares_person` a `off` o vacío). Solo se ve el catálogo de roles de la
+    plataforma, que es de todos (5d-6);
+  - no queda política, función ni permiso de la versión anterior;
+  - la casa no se mueve con un UPDATE de la fila, tampoco desde la conexión del administrador.
+
+  Contra el esquema anterior fallan las tres: 414 tokens y 434 filas de `user_security` visibles.
+- `verify:rls`: la regla de permisos y políticas, sobre todo el esquema.
+- La ida y vuelta de la migración: el mismo esquema. Solo cambia el orden de dos entradas de ACL con
+  los mismos permisos.
+
+Estado: I · P · PG. Pendiente: CI.

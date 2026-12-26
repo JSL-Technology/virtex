@@ -9,8 +9,11 @@
 # version still uses, and nothing but the previous version can say so. This runs it: its own code,
 # with its own dependencies and its own probes, over a database migrated by this tree.
 #
-# The previous version is the last published one (a `vX.Y.Z` tag) or, while there is none, the commit
-# this branch starts from. Name another with the argument.
+# The previous version is the last published one: a `vX.Y.Z` tag before this commit. Only release.yml
+# publishes images, and only from such a tag, so a commit without one before it has no image to go
+# back to, and this says so and checks nothing. Until 26 December 2026 it fell back to the commit the
+# branch started from; that commit was never published, and the expand/contract it imposed kept
+# policies for a version nobody could run (F-17). Name another version with the argument.
 #
 # When it fails: keep the column, table or type the message names, stop using it, and list it in
 # tools/db/awaiting-removal.json; the next version drops it.
@@ -31,14 +34,13 @@ app_role="${APP_DB_USERNAME:-virtex_app}"
 : "${APP_DB_PASSWORD:?previous-version: set APP_DB_PASSWORD, the password the migrations gave the application role: the previous version is run as production runs it}"
 
 previous() {
-  local tag start
-  tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' HEAD^ 2>/dev/null || true)"
-  if [ -n "$tag" ]; then echo "$tag"; return; fi
-  start="$(git merge-base HEAD origin/main)"
-  # On main itself the branch starts nowhere: the previous version is what the last merge changed.
-  if [ "$start" = "$(git rev-parse HEAD)" ]; then git rev-parse HEAD^1; else echo "$start"; fi
+  git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' HEAD^ 2>/dev/null || true
 }
 ref="${1:-$(previous)}"
+if [ -z "$ref" ]; then
+  echo "previous-version: no version was published before this commit (no vX.Y.Z tag; release.yml publishes images only from one): there is no image to go back to."
+  exit 0
+fi
 
 work="$(mktemp -d)"
 database="${DB_NAME:-virtex}_previous"

@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
-import { DataSource } from 'typeorm';
 import {
-  APPLICATION_ROLE,
   AppRoleHarness,
   createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
-  openTestDataSource,
 } from '../../common/database/testing/integration-db';
 import { stampTenantOnTransaction } from '../../shared/tenancy/tenant-job';
 import { recordSignupConsent } from './signup-consent';
@@ -23,7 +20,6 @@ import { recordSignupConsent } from './signup-consent';
 describeWithDb('legal_acceptances row-level security', () => {
   jest.setTimeout(90_000);
   let db: AppRoleHarness;
-  let previous: DataSource;
   let company: string;
   let outsider: string;
   const people: string[] = [];
@@ -56,7 +52,6 @@ describeWithDb('legal_acceptances row-level security', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    previous = await openTestDataSource({ asRole: APPLICATION_ROLE, asPreviousVersion: true });
     company = await createTestOrganization(db.admin, 'Consentimiento');
     outsider = await createTestOrganization(db.admin, 'Consentimiento ajena');
   });
@@ -66,7 +61,6 @@ describeWithDb('legal_acceptances row-level security', () => {
       if (people.length) await db.admin.query(`DELETE FROM users WHERE id = ANY($1)`, [people]);
       await deleteTestOrganizations(db.admin, company, outsider);
     }
-    if (previous?.isInitialized) await previous.destroy();
     await db?.close();
   });
 
@@ -129,22 +123,5 @@ describeWithDb('legal_acceptances row-level security', () => {
     await expect(db.app.query(`DELETE FROM organizations WHERE id = $1`, [short])).rejects.toMatchObject({ code: '42501' });
     await deleteTestOrganizations(db.admin, short);
     expect((await acceptancesOf(eva)).map((row: { organizationId: string | null }) => row.organizationId)).toEqual([null, null]);
-  });
-
-  it("records the previous version's signup the same way: its own statements, as it sends them", async () => {
-    // de0f62de: organizations.service.ts:462 stamps the new company on the transaction, and
-    // registration.service.ts:702-713 saves the two rows (TypeORM's INSERT … RETURNING).
-    const gabi = await person();
-    await previous.transaction(async (manager) => {
-      await manager.query(`SELECT set_config('app.current_organization', $1, true)`, [company]);
-      for (const document of ['terms', 'privacy']) {
-        await manager.query(
-          `INSERT INTO legal_acceptances (user_id, organization_id, document, version, accepted_at, ip_address, user_agent, source)
-           VALUES ($1, $2, $3, '2026-01-01', now(), '203.0.113.7', 'previous', 'signup') RETURNING id, source, created_at`,
-          [gabi, company, document],
-        );
-      }
-    });
-    expect(await acceptancesOf(gabi)).toHaveLength(2);
   });
 });

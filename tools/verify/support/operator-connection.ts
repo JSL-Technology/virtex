@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { sessionStartupOptions } from '../../../apps/backend/api/src/app/common/database/session-declarations';
 
 /**
  * A connection as the platform's operator, for what only the operator does: change a tenant's
@@ -20,7 +19,6 @@ export async function operatorConnection(app: DataSource): Promise<{ db: DataSou
     database: options.database,
     username,
     password: process.env['CONTROL_PLANE_OPERATOR_PASSWORD'] || undefined,
-    extra: { options: sessionStartupOptions() },
   });
   return { db: await db.initialize(), own: true };
 }

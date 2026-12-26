@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { isDevLikeEnvironment } from '../../config/environment';
-import { DECLARES_PERSON_SETTING, DECLARES_PERSON_SQL } from '../../common/database/session-declarations';
 import { BASE_TABLES_SQL, BaseTableRow, coverageGaps } from './tenant-table-classification';
 
 /**
@@ -116,34 +115,8 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
     );
   }
 
-  /**
-   * Que esta conexión dice lo que es: una de esta versión, que declara a su persona.
-   *
-   * Las políticas de persona tratan a una conexión que no lo dice como a la versión anterior, y le
-   * dan las garantías de esa versión en las tablas de persona (`session-declarations.ts`). Una de
-   * esta versión que no lo dijera —un intermediario que descartase los parámetros de arranque—
-   * quedaría con ellas sin que nada fallara. Por eso aquí no hay tolerancia de desarrollo: la
-   * declaración no depende del entorno sino de la configuración de la conexión, que es la misma en
-   * todos, y si no llega, no se sirve.
-   */
-  private async assertDeclaresPerson(): Promise<void> {
-    const [row] = (await this.dataSource.query(DECLARES_PERSON_SQL)) as Array<{ declares: boolean }>;
-    if (row?.declares) return;
-    this.logger.error(
-      { event: 'session_declaration_missing', setting: DECLARES_PERSON_SETTING },
-      `FATAL: la conexión no declara ${DECLARES_PERSON_SETTING}: las políticas de persona la tratarían como a la versión anterior.`,
-    );
-    throw new Error(
-      `FATAL: this connection does not carry ${DECLARES_PERSON_SETTING}=on, so the person policies would ` +
-        `hold it to the previous version's guarantees. It is sent as a startup parameter ` +
-        `(sessionStartupOptions): something between the application and PostgreSQL dropped it.`,
-    );
-  }
-
   async onApplicationBootstrap(): Promise<void> {
     if (this.dataSource.options.type !== 'postgres') return;
-
-    await this.assertDeclaresPerson();
 
     let row: {
       user: string;

@@ -1,5 +1,4 @@
 import { DataSource, MigrationInterface } from 'typeorm';
-import { sessionStartupOptions } from '../session-declarations';
 
 /**
  * A database of its own for a suite that takes a migration down and up again.
@@ -39,7 +38,6 @@ export async function openMigrationProbe(label: string, underTest: MigrationInte
     logging: false,
     entities: [`${__dirname}/../../../**/*.entity.{js,ts}`],
     migrations: [`${__dirname}/../../../database/migrations/*.{js,ts}`],
-    extra: { options: sessionStartupOptions() },
   });
   try {
     await dataSource.initialize();
@@ -96,7 +94,6 @@ async function withAdmin<T>(work: (admin: DataSource) => Promise<T>): Promise<T>
     password: process.env['DB_PASSWORD'] || undefined,
     database: 'postgres',
     logging: false,
-    extra: { options: sessionStartupOptions() },
   });
   await admin.initialize();
   try {

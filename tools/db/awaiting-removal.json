@@ -41,89 +41,9 @@
       "why": "The previous version's analytical reports query it by name, its dimensions as columns."
     },
     {
-      "what": "the policy previous_version_sessions on audit_logs, notification, push_subscription and user_organizations, and virtex_session_declares_person()",
-      "leftUnusedBy": "1790200200000-AuditLogsRowSecurity",
-      "why": "The previous version never declares the person of its unit of work (app.declares_person, session-declarations.ts): these give its connections what its own schema did on the four person tables, which had no row-level security. This version's connections always declare it, and TenantIsolationCheck refuses to start without the declaration. The next version drops the four policies, then the function, and removes the previous-version entries from SCOPED_TABLES."
-    },
-    {
       "what": "the table audit_row_changes in public, with its read policy named tenant_isolation",
       "leftUnusedBy": "1790200300000-RowChangeAudit",
       "why": "Not unused: kept where the previous version looks. Its TenantIsolationCheck refuses to start with a table in a schema it does not declare, and this version declares audit. The next version may move it with ALTER TABLE ... SET SCHEMA audit (metadata only) and rename its policy."
-    },
-    {
-      "what": "the policy previous_version_sessions on organization_invitations",
-      "leftUnusedBy": "1790200900000-OrganizationInvitationRowSecurity",
-      "why": "The previous version lists, reads and declines an addressee's invitations with the person in a WHERE, from the company they act in, and never stamps the person: without the policy their list was empty and declining found nothing. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "the policy previous_version_sessions on roles",
-      "leftUnusedBy": "1790201100000-RoleRowSecurity",
-      "why": "The previous version builds the principal (users.service.ts:1184) joining every role the person holds, with no company and no person stamped; without the policy its users signed in with no role. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "the policy previous_version_sessions on user_roles",
-      "leftUnusedBy": "1790201200000-UserRoleRowSecurity",
-      "why": "The same principal reads the assignments through user_roles, and the previous version gives and takes them with the plain repository of a company's role administration. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "the policy previous_version_sessions on passkeys",
-      "leftUnusedBy": "1790201300000-PasskeyRowSecurity",
-      "why": "The previous version signs in with a passkey by finding the credential with the plain repository, with nobody stamped (webauthn.service.ts:177 of de0f62de), and lists, renames and revokes them with the person in a WHERE. Without the policy no passkey signed in and the account screen listed none. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "the policy previous_version_sessions on verification_codes",
-      "leftUnusedBy": "1790201400000-VerificationCodeRowSecurity",
-      "why": "The previous version issues and checks one-time codes with the plain repository and nobody stamped (mfa-orchestrator.service.ts:240-255 and :322-349 of de0f62de). Without the policy no code could be sent or checked: no sign-up, no email or phone confirmation, no SMS second factor. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "the policy previous_version_sessions on refresh_tokens",
-      "leftUnusedBy": "1790201500000-RefreshTokenRowSecurity",
-      "why": "The previous version signs in, renews, ends and sweeps sessions with the plain repository and nobody stamped (token.service.ts:219-260, session.service.ts:105, :182 and :881-911, session-registry.service.ts:183 of de0f62de). Without the policy nobody could sign in and no session could be renewed. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "the policy previous_version_sessions on mcp_oauth_codes",
-      "leftUnusedBy": "1790201600000-McpOAuthCodeRowSecurity",
-      "why": "The previous version writes an agent's code at consent with only the company stamped, and redeems it at the token endpoint with the plain repository and nobody stamped (mcp-oauth.service.ts:142, :175 and :180 of de0f62de). Without the policy no agent could be connected. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "the policy previous_version_sessions on mcp_oauth_tokens",
-      "leftUnusedBy": "1790201700000-McpOAuthTokenRowSecurity",
-      "why": "The previous version writes, renews, resolves and revokes an agent's tokens with the plain repository and nobody stamped (mcp-oauth.service.ts:187, :195, :209, :218 and :228 of de0f62de). Without the policy no agent could obtain, renew or use a token. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "the policy previous_version_sessions on user_security",
-      "leftUnusedBy": "1790201800000-UserSecurityRowSecurity",
-      "why": "The previous version reads a person's credentials at sign-in, counts and clears failed attempts, and writes and finds reset links with the plain repository and nobody stamped (users.service.ts:1166-1170, security-analysis.service.ts:229-240 and :289-296, password-recovery.service.ts:78 and :90-98 of de0f62de), and writes the row with its person by cascade. Without the policy nobody could sign in. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "the policy previous_version_sessions on users",
-      "leftUnusedBy": "1790201900000-UserRowSecurity",
-      "why": "The previous version finds people by their address and writes them with the plain repository and nobody stamped: the sign-in (users.service.ts:1168 of de0f62de), a reset request (password-recovery.service.ts:53), an invitation (users.service.ts:926) and an address change (:742, :1070), and, removing a member, deletes the person or moves their home itself (users.service.ts:467 and :474). Without the policy nobody could sign in. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "DELETE on users granted to virtex_app",
-      "leftUnusedBy": "1790201900000-UserRowSecurity",
-      "why": "The previous version deletes a person who leaves their last company with the plain repository (users.service.ts:467 of de0f62de); this one leaves that to membership_leave, which deletes as virtex_memberships, and no policy of users lets this version's sessions delete. Revoked with the previous_version_sessions policy on users."
-    },
-    {
-      "what": "the policy previous_version_sessions on market_waitlist",
-      "leftUnusedBy": "1790202000000-MarketWaitlistRowSecurity",
-      "why": "The previous version joins a visitor to the waitlist with its own upsert, as virtex_app and with nobody stamped (legal.service.ts:59-72 of de0f62de); this one does it through market_waitlist_join. Without the policy the public form of a market not served yet would fail. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "SELECT, INSERT and UPDATE on market_waitlist granted to virtex_app",
-      "leftUnusedBy": "1790202000000-MarketWaitlistRowSecurity",
-      "why": "What the previous version's upsert needs: INSERT, UPDATE for ON CONFLICT DO UPDATE, and SELECT for its RETURNING (legal.service.ts:59-72 of de0f62de). This version reaches the table only through market_waitlist_join, whose owner writes it. Revoked with the previous_version_sessions policy on market_waitlist."
-    },
-    {
-      "what": "the policy previous_version_sessions on pending_registrations",
-      "leftUnusedBy": "1790202100000-PendingRegistrationRowSecurity",
-      "why": "The previous version reads and writes signups with its repository and nobody stamped (tenant-onboarding.service.ts of de0f62de: the save of createPendingRegistration and createPendingAdditionalCompany, the update of attachSessionToPending and recordMaterializationFailure, the findOne and save of materializePaidRegistration) and sweeps them by status and age (pending-registration-cleanup.service.ts). Without the policy no signup could be opened, paid or swept. Dropped with the other person tables' policies, before virtex_session_declares_person()."
-    },
-    {
-      "what": "SELECT, INSERT, UPDATE and DELETE on pending_registrations granted to virtex_app",
-      "leftUnusedBy": "1790202100000-PendingRegistrationRowSecurity",
-      "why": "What the previous version's repository needs on the table. This version reaches it only through the pending_registration_* functions, whose owner writes it. Revoked with the previous_version_sessions policy on pending_registrations."
     }
   ]
 }

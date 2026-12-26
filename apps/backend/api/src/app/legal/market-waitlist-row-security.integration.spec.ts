@@ -54,9 +54,9 @@ describeWithDb('market_waitlist row-level security', () => {
         .query(`INSERT INTO market_waitlist (email, country_code) VALUES ($1, 'PT')`, [address('intruso')])
         .then(() => 'written', refused),
     });
-    // The table is FORCED and this version's connections have no policy: a read or a rewrite sees
-    // no row, an insert is refused, and DELETE is no longer granted at all.
-    const nothing = { read: 0, rewritten: 0, removed: 'refused', written: 'refused' };
+    // The application holds no privilege on the table at all (RetirePreviousVersionSessions
+    // 1790202200000): every statement is refused by its grants, before any policy is asked.
+    const nothing = { read: 'refused', rewritten: 'refused', removed: 'refused', written: 'refused' };
     for (const outcome of [
       await reach(db.app),
       await db.asTenant(company, reach),

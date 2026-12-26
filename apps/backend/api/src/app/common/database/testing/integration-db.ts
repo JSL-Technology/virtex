@@ -1,6 +1,5 @@
 import { DataSource, DataSourceOptions, EntityManager } from 'typeorm';
 import type { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
-import { sessionStartupOptions } from '../session-declarations';
 
 /**
  * What every database-backed suite needs, in one place.
@@ -35,23 +34,13 @@ export interface TestDataSourceOptions {
   acquireTimeoutMs?: number;
   /** Entity subscribers, registered on the connection the way the application registers them. */
   subscribers?: DataSourceOptions['subscribers'];
-  /**
-   * Open the connections as the previous version does: without declaring their person
-   * (`session-declarations.ts`). For the suites that prove what a rollback leaves working; nothing
-   * of this version connects that way.
-   */
-  asPreviousVersion?: boolean;
 }
 
 /** A connection to the migrated test database, with every entity of the application loaded. */
 export async function openTestDataSource(options: TestDataSourceOptions = {}): Promise<DataSource> {
-  // As every connection of this version: it declares its person (session-declarations.ts), and acts
-  // as the role asked for from its first statement.
-  const extra: Record<string, unknown> = {
-    options: options.asPreviousVersion
-      ? previousVersionStartupOptions(options.asRole)
-      : sessionStartupOptions(options.asRole),
-  };
+  // It acts as the role asked for from its first statement.
+  const extra: Record<string, unknown> = {};
+  if (options.asRole !== undefined) extra['options'] = roleStartupOption(options.asRole);
   if (options.poolSize) extra['max'] = options.poolSize;
   if (options.acquireTimeoutMs) extra['connectionTimeoutMillis'] = options.acquireTimeoutMs;
   const dataSource = new DataSource({
@@ -80,9 +69,8 @@ export async function openTestDataSource(options: TestDataSourceOptions = {}): P
   return dataSource;
 }
 
-/** The previous version's startup options: the role, and no declaration of the person. */
-function previousVersionStartupOptions(role: string | undefined): string {
-  if (role === undefined) return '';
+/** The libpq `options` that make a connection act as `role` from its first statement: a plain role name. */
+function roleStartupOption(role: string): string {
   if (!/^[a-z_][a-z0-9_]*$/.test(role)) throw new Error(`Not a role name: ${role}`);
   return `-c role=${role}`;
 }

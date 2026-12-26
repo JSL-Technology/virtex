@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import { pemOf } from '../shared/utils/pem-source';
 import { DataSource, DataSourceOptions } from 'typeorm';
-import { sessionStartupOptions } from '../common/database/session-declarations';
 import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 
 /**
@@ -78,7 +77,4 @@ export const AppDataSource = new DataSource({
   // succeeded recorded, instead of silently rolling back a run that reported partial progress.
   migrationsTransactionMode: 'each',
   ssl: sslConfig(),
-  // As every connection of this version (session-declarations.ts): the verifiers and recovery tools
-  // that open this data source as the application role are this version too.
-  extra: { options: sessionStartupOptions() },
 } as DataSourceOptions);
