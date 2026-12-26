@@ -1,3 +1,5 @@
+import { PERMISSIONS } from '../permissions';
+
 /**
  * What the server grants to programs of other companies and what the settings screen offers, in one
  * place: the API validates with these lists and the screen draws them (audit 2026-12-18, R-16).
@@ -10,7 +12,14 @@
  * there is no second vocabulary to keep in step. A permission enters this list with the public
  * route that needs it; the API's `public-api-surface.spec.ts` compares the two.
  */
-export const PUBLIC_API_SCOPES = ['customers:view', 'customers:create', 'customers:edit', 'products:view', 'invoices:view', 'invoices:create'] as const;
+export const PUBLIC_API_SCOPES = [
+  PERMISSIONS.CUSTOMERS_VIEW,
+  PERMISSIONS.CUSTOMERS_CREATE,
+  PERMISSIONS.CUSTOMERS_EDIT,
+  PERMISSIONS.PRODUCTS_VIEW,
+  PERMISSIONS.INVOICES_VIEW,
+  PERMISSIONS.INVOICES_CREATE,
+] as const;
 export type PublicApiScope = (typeof PUBLIC_API_SCOPES)[number];
 
 /** How long a key may live. There is no «never»: a forgotten key has to stop by itself. */
