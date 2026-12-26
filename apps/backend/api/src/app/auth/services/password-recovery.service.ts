@@ -16,7 +16,7 @@ import { PasswordService } from './password.service';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../i18n/localized.exception';
-import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The stored form of a reset or invitation token.
@@ -43,6 +43,9 @@ export class PasswordRecoveryService {
     // The narrow port rather than SessionService itself, so this file does not widen the
     // dependency graph for one method (see SessionInvalidatorPort).
     private readonly sessionInvalidator: SessionInvalidatorPort,
+    // The reset link proves who the person is; their sessions are ended as them
+    // (`RefreshTokenRowSecurity1790201500000`).
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   public async sendPasswordResetLink(forgotPasswordDto: ForgotPasswordDto): Promise<{ message: string }> {
@@ -160,7 +163,7 @@ export class PasswordRecoveryService {
     //
     // NIST SP 800-63B §7.1 — which `changePassword` already cites — does not distinguish between
     // the two ways of changing a password.
-    await this.sessionInvalidator.terminateAllSessions(user.id);
+    await this.db.withinPerson(user.id, () => this.sessionInvalidator.terminateAllSessions(user.id));
 
     return saved;
   }

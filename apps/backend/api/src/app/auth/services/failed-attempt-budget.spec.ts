@@ -20,7 +20,7 @@ describe('SecurityAnalysisService.resetLoginAttempts', () => {
     const service = new SecurityAnalysisService(
       {} as never, {} as never, {} as never, {} as never,
       { query } as never,
-      {} as never, {} as never, {} as never,
+      {} as never, {} as never, {} as never, {} as never,
     );
     return { service, query };
   }

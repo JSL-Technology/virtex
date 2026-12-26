@@ -120,3 +120,68 @@ llaman a él.
 - `verify:rls-runtime`, con el servicio real del alta: de 12 intentos simultáneos, se evalúan 5.
 
 Estado: I · P · PG.
+
+## F-03 · El corte del barrido de sesiones dependía de la zona horaria del servidor
+
+**Evidencia.** `auth/services/session.service.ts`, `runTokenCleanup`, antes de 5e-3:
+
+```ts
+const expirationDate = new Date();
+expirationDate.setDate(expirationDate.getDate() - retentionPeriod);
+const utcExpiration = new Date(Date.UTC(
+    expirationDate.getFullYear(),
+    expirationDate.getMonth(),
+    expirationDate.getDate()
+));
+```
+
+`getFullYear`, `getMonth` y `getDate` son de la fecha local. `Date.UTC` los toma como UTC. El
+corte cambia con la zona horaria del servidor y con el horario de verano. Además lo calcula el reloj
+de la aplicación, y se compara con `"expiresAt"` y `revoked_at` en la base de datos. Medido con
+Node, para el mismo instante (`2026-11-20T04:30:00Z`):
+
+| `TZ` | Corte | Horas hacia atrás |
+|---|---|---|
+| `UTC` | `2026-10-21T00:00:00Z` | 724,5 |
+| `America/New_York` | `2026-10-20T00:00:00Z` | 748,5 |
+
+Un día de diferencia según dónde corra, y ninguno es «hace 30 días» (720 h). Para
+`2026-12-26T05:00:00Z`, `Pacific/Pago_Pago` da `2026-11-25` y `UTC` da `2026-11-26`.
+
+**Corrección.** El corte lo calcula la base de datos, con el mismo reloj contra el que se compara:
+`refresh_tokens_purge(now() - make_interval(days => 30), 1000)`. La función rechaza un corte futuro.
+
+**Pruebas.** `refresh-token-row-security.integration.spec.ts`: el barrido real
+(`SessionService.handleTokenCleanup`) borra lo terminado hace 40 días y deja lo revocado hace una
+hora y lo vivo. La purga rechaza un corte futuro.
+
+Estado: I · P · PG.
+
+## F-04 · Una rotación cuya familia no aparecía se convertía en una sesión normal
+
+**Evidencia.** `auth/services/token.service.ts`, `familyFacts`, antes de 5e-3:
+
+```ts
+const first = await this.refreshTokenRepository.findOne({ where: { sessionId }, order: { createdAt: 'ASC' } });
+return {
+  impersonatorId: first?.impersonatorId ?? null,
+  impersonationOrganizationId: first?.impersonationOrganizationId ?? null,
+  openedAt: first?.createdAt ?? new Date(),
+  rememberMe: Boolean(first?.rememberMe),
+};
+```
+
+Una rotación hereda lo que la sesión es (una suplantación, con su empresa fija y su ventana de 30
+minutos desde que empezó). Si la familia no aparecía, los valores por defecto la convertían en una
+sesión normal de un mes, abierta ahora. Pasaba con una familia purgada, o leída en una unidad de
+trabajo que no la ve. Con RLS en `refresh_tokens`, esto último es lo que pasaría si una rotación
+corriera fuera de la persona: la suplantación dejaría de serlo, sin error.
+
+**Corrección.** Una rotación sin familia se rechaza (`AuthError.SESSION_EXPIRED`). `generateAuthResponse`
+corre en la unidad de trabajo de la persona que autentica (`withinPerson`), y ahí lee la familia.
+
+**Pruebas.** `refresh-token-row-security.integration.spec.ts`: una rotación de una familia que no
+existe se rechaza y no escribe ninguna fila. `impersonation-rotation.spec.ts` (como `virtex_app`):
+cada rotación de una suplantación conserva el suplantador, la empresa y la ventana.
+
+Estado: I · P · PG.

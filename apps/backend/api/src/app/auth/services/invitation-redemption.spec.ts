@@ -39,6 +39,7 @@ describeWithDb('invitation redemption', () => {
       passwordService as never,
       {} as never,
       {} as never,
+      db.uow,
     );
   });
 

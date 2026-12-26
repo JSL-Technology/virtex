@@ -70,7 +70,9 @@ describeWithDb('remembered and ordinary sessions', () => {
       resetLoginAttempts: jest.fn(),
       parseUserAgent: () => ({ browser: 'Chrome', os: 'Linux', deviceType: 'desktop' }),
     };
-    const refreshRepo = ds.getRepository(RefreshToken);
+    // The service's repository, as production injects it: it answers on the unit of work in play,
+    // which for a session is its person's.
+    const refreshRepo = db.uow.getRepository(RefreshToken);
     const jwtService = new JwtService({});
     const config = { getOrThrow: () => REFRESH_SECRET, get: () => undefined };
 
@@ -86,6 +88,7 @@ describeWithDb('remembered and ordinary sessions', () => {
       {} as never,
       { encrypt: (v: string) => `enc:${v}` } as never,
       securityAnalysis as never,
+      db.uow,
     );
     sessions = new SessionService(
       usersService as never,
@@ -103,6 +106,7 @@ describeWithDb('remembered and ordinary sessions', () => {
       keys,
       // Revocation is its own service (ARQ-01); these tests only see that it is announced.
       { announce: jest.fn(), terminateAllSessions: jest.fn() } as never,
+      db.uow,
     );
   });
 
@@ -119,13 +123,13 @@ describeWithDb('remembered and ordinary sessions', () => {
   /** Move a whole family back in time: when it was opened, and when it was last used. */
   async function age(sessionId: string, opts: { openedAgoMs?: number; idleForMs?: number }) {
     if (opts.openedAgoMs !== undefined) {
-      await ds.query(
+      await db.admin.query(
         `UPDATE refresh_tokens SET created_at = now() - ($2 || ' milliseconds')::interval WHERE session_id = $1`,
         [sessionId, String(opts.openedAgoMs)],
       );
     }
     if (opts.idleForMs !== undefined) {
-      await ds.query(
+      await db.admin.query(
         `UPDATE refresh_tokens SET last_active_at = now() - ($2 || ' milliseconds')::interval WHERE session_id = $1`,
         [sessionId, String(opts.idleForMs)],
       );
@@ -144,7 +148,7 @@ describeWithDb('remembered and ordinary sessions', () => {
     expect(first.rememberMe).toBe(true);
     expect(second.rememberMe).toBe(true);
 
-    const rows = await ds.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
+    const rows = await db.admin.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
     expect(rows.length).toBe(3);
     expect(rows.every((row) => row.rememberMe)).toBe(true);
   });
@@ -161,7 +165,7 @@ describeWithDb('remembered and ordinary sessions', () => {
     await age(start.sessionId, { idleForMs: AuthConfig.SESSION_IDLE_TIMEOUT_STANDARD + minutes(1) });
 
     await expect(sessions.refreshAccessToken(start.refreshToken)).rejects.toThrow();
-    const rows = await ds.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
+    const rows = await db.admin.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
     expect(rows.every((row) => row.isRevoked)).toBe(true);
   });
 
@@ -194,7 +198,7 @@ describeWithDb('remembered and ordinary sessions', () => {
       // No access token is involved at all: this is the inactivity sign-out after it expired.
       await sessions.endSessionByRefreshToken(rotated.refreshToken);
 
-      const rows = await ds.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
+      const rows = await db.admin.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
       expect(rows.every((row) => row.isRevoked)).toBe(true);
       await expect(sessions.refreshAccessToken(rotated.refreshToken)).rejects.toThrow();
     });
@@ -211,7 +215,7 @@ describeWithDb('remembered and ordinary sessions', () => {
       );
       await sessions.endSessionByRefreshToken(forged);
 
-      const rows = await ds.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
+      const rows = await db.admin.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
       expect(rows.some((row) => !row.isRevoked)).toBe(true);
     });
   });

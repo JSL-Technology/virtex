@@ -386,6 +386,39 @@ describeWithDb('the previous version over the person tables', () => {
     }
   });
 
+  it("signs in, renews, ends and sweeps the previous version's sessions, and this version's only as the person or through its functions", async () => {
+    const family = randomUUID();
+    try {
+      const reached = await asPreviousVersion(null, async (runner) => {
+        // token.service.ts:219-260 of de0f62de: the sign-in writes its row, nobody stamped.
+        const [{ id }] = await runner.query(
+          `INSERT INTO refresh_tokens (session_id, user_id, "expiresAt") VALUES ($1, $2, now() + interval '1 day') RETURNING id`,
+          [family, person],
+        );
+        // session.service.ts:105 and :182 of de0f62de: the renewal finds the row by its jti and claims it.
+        const found = await runner.query(`SELECT id, user_id FROM refresh_tokens WHERE id = $1`, [id]);
+        const [, claimed] = await runner.query(`UPDATE refresh_tokens SET is_revoked = true, revoked_at = now() WHERE id = $1 AND NOT is_revoked`, [id]);
+        // session-registry.service.ts:183 of de0f62de: the family, when the cache is down.
+        const familyRows = await runner.query(`SELECT id, is_revoked FROM refresh_tokens WHERE session_id = $1`, [family]);
+        // session.service.ts:881-889 of de0f62de: the nightly sweep deletes by id.
+        const [, swept] = await runner.query(`DELETE FROM refresh_tokens WHERE id = $1`, [id]);
+        return { found: found.length, claimed, family: familyRows.length, swept };
+      });
+      expect(reached).toEqual({ found: 1, claimed: 1, family: 1, swept: 1 });
+
+      // This version: the person's own, as the person; a company or nobody sees no one's.
+      await db.admin.query(`INSERT INTO refresh_tokens (session_id, user_id, "expiresAt") VALUES ($1, $2, now() + interval '1 day')`, [family, person]);
+      const visible = (runner: { query: (sql: string, parameters: unknown[]) => Promise<unknown> }) =>
+        runner.query(`SELECT count(*)::int AS count FROM refresh_tokens WHERE session_id = $1`, [family]);
+      expect(await db.asPerson(person, visible)).toEqual([{ count: 1 }]);
+      expect(await db.asTenant(companyA, visible)).toEqual([{ count: 0 }]);
+      expect(await visible(db.app)).toEqual([{ count: 0 }]);
+      expect(await db.app.query(`SELECT refresh_session_is_revoked($1) AS revoked`, [family])).toEqual([{ revoked: false }]);
+    } finally {
+      await db.admin.query(`DELETE FROM refresh_tokens WHERE session_id = $1`, [family]);
+    }
+  });
+
   it('holds the previous version to company isolation everywhere else', async () => {
     const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
       `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
@@ -417,6 +450,7 @@ describeWithDb('the previous version over the person tables', () => {
       'organization_invitations',
       'passkeys',
       'push_subscription',
+      'refresh_tokens',
       'roles',
       'user_organizations',
       'user_roles',

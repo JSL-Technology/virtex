@@ -69,7 +69,9 @@ describeWithDb('impersonation survives token rotation', () => {
       resetLoginAttempts: jest.fn(),
       parseUserAgent: () => ({ browser: 'Chrome', os: 'Linux', deviceType: 'desktop' }),
     };
-    const refreshRepo = ds.getRepository(RefreshToken);
+    // The service's repository, as production injects it: it answers on the unit of work in play,
+    // which for a session is its person's.
+    const refreshRepo = db.uow.getRepository(RefreshToken);
     const jwtService = new JwtService({});
     const config = { getOrThrow: () => REFRESH_SECRET, get: () => undefined };
 
@@ -85,6 +87,7 @@ describeWithDb('impersonation survives token rotation', () => {
       {} as never,
       { encrypt: (v: string) => `enc:${v}` } as never,
       securityAnalysis as never,
+      db.uow,
     );
     sessions = new SessionService(
       usersService as never,
@@ -102,6 +105,7 @@ describeWithDb('impersonation survives token rotation', () => {
       keys,
       // Revocation is its own service (ARQ-01); these tests only see that it is announced.
       { announce: jest.fn(), terminateAllSessions: jest.fn() } as never,
+      db.uow,
     );
   });
 
@@ -142,7 +146,7 @@ describeWithDb('impersonation survives token rotation', () => {
     const first = await sessions.refreshAccessToken(start.refreshToken);
     await sessions.refreshAccessToken(first.refreshToken);
 
-    const rows = await ds.getRepository(RefreshToken).find({
+    const rows = await db.admin.getRepository(RefreshToken).find({
       where: { sessionId: start.sessionId },
       order: { createdAt: 'ASC' },
     });
@@ -169,7 +173,7 @@ describeWithDb('impersonation survives token rotation', () => {
     await ds.getRepository(User).update({ id: operator.id }, { status: UserStatus.BLOCKED });
     try {
       await expect(sessions.refreshAccessToken(start.refreshToken)).rejects.toThrow();
-      const live = await ds.getRepository(RefreshToken).count({
+      const live = await db.admin.getRepository(RefreshToken).count({
         where: { sessionId: start.sessionId, isRevoked: false },
       });
       expect(live).toBe(0);

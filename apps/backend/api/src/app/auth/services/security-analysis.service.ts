@@ -13,7 +13,7 @@ import { RefreshToken } from '../entities/refresh-token.entity';
 import { UsersService } from '../../users/users.service';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { returnedRows } from '../../shared/database/returned-rows';
-import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class SecurityAnalysisService {
@@ -30,6 +30,9 @@ export class SecurityAnalysisService {
     private readonly refreshTokenRepository: Repository<RefreshToken>,
     private readonly eventEmitter: EventEmitter2,
     private readonly twoFactorAuthService: TwoFactorAuthService,
+    // Where a person was last seen is in their own session rows, read as them
+    // (`RefreshTokenRowSecurity1790201500000`).
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -136,11 +139,13 @@ export class SecurityAnalysisService {
   private async lastKnownLocation(
     userId: string,
   ): Promise<{ ll: [number, number]; country: string | null; at: Date } | null> {
-    const row = await this.refreshTokenRepository.findOne({
-      where: { userId, latitude: Not(IsNull()), longitude: Not(IsNull()) },
-      order: { lastActiveAt: 'DESC' },
-      select: ['latitude', 'longitude', 'country', 'lastActiveAt', 'createdAt'],
-    });
+    const row = await this.db.withinPerson(userId, () =>
+      this.refreshTokenRepository.findOne({
+        where: { userId, latitude: Not(IsNull()), longitude: Not(IsNull()) },
+        order: { lastActiveAt: 'DESC' },
+        select: ['latitude', 'longitude', 'country', 'lastActiveAt', 'createdAt'],
+      }),
+    );
 
     if (!row || row.latitude === null || row.longitude === null) return null;
     return {

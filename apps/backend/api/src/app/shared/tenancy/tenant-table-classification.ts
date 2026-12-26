@@ -215,7 +215,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
 
   { table: 'users', why: 'Se lee para autenticar, antes de que exista contexto de inquilino. `organization_id` es nullable: una persona puede no pertenecer aún a ninguna empresa.' },
   { table: 'user_security', why: 'Credenciales. Se leen en el login, antes del contexto de inquilino.' },
-  { table: 'refresh_tokens', why: 'Sesiones. El refresco ocurre sin contexto de inquilino.' },
   { table: 'mcp_oauth_codes', why: 'Códigos OAuth de un solo uso de agentes MCP: se canjean por su hash antes de que haya contexto de inquilino. Toda consulta nombra el hash.' },
   { table: 'mcp_oauth_tokens', why: 'Tokens OAuth de agentes MCP (solo el hash): se resuelven en cada llamada antes del contexto de inquilino, como refresh_tokens. Toda consulta nombra el hash, la persona o la empresa.' },
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
@@ -432,6 +431,17 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'De su persona, o de una dirección o un teléfono que nadie tiene aún (el alta). La aplicación no tiene política propia: llega solo por `verification_code_issue`, `verification_code_attempt` y `verification_code_discard`, que alcanzan los códigos de un tipo de un solo dueño (la persona de la conexión, o la dirección sin persona). El intento lo cuenta la base de datos en un solo UPDATE. Su dueño, `virtex_verification_codes`, ve solo los códigos sin persona y los de la persona de la conexión, y borra los caducados hace más de una hora (`verification_codes_purge_expired`).',
     migration: '1790201400000-VerificationCodeRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
+  },
+  {
+    table: 'refresh_tokens',
+    policies: ['refresh_tokens_own', 'refresh_tokens_registry'],
+    scope:
+      'De su persona: el inicio de sesión, la renovación, la lista y el cierre de una o de las demás corren como la persona que prueba el token. Lo que se pregunta de las sesiones de otro va por cuatro funciones de `virtex_session_registry`: `refresh_session_is_revoked` (si una sesión terminó; sí o no, antes de autenticar), `refresh_sessions_end_all` (cerrar todas las de una persona, para ella o para una empresa de la que es miembro), `refresh_tokens_purge` (barrer lo terminado antes de un corte que no es futuro) y `refresh_session_origin` (de dónde vino una sesión, solo para la empresa dueña de la cuenta).',
+    migration: '1790201500000-RefreshTokenRowSecurity',
     previousVersion: {
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,

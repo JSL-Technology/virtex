@@ -27,6 +27,7 @@ describe('PasswordRecoveryService.sendPasswordResetLink', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
     // The simulated delay protects timing parity in production; it only slows the suite here.
     (service as unknown as { simulateDelay: () => Promise<void> }).simulateDelay = async () => undefined;

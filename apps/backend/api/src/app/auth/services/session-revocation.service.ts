@@ -1,13 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Repository } from 'typeorm';
-import { RefreshToken } from '../entities/refresh-token.entity';
-import { UserSecurity } from '../../users/entities/user-security.entity';
 import { UserCacheService } from '../modules/user-cache.service';
 import { SessionRegistryService } from './session-registry.service';
 import { AuthEvents, AuthSessionsRevokedEvent } from '../events/auth.events';
 import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
-import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Ending sessions: every one a person has, or the families named (ARQ-01).
@@ -21,10 +18,7 @@ import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work
 @Injectable()
 export class SessionRevocationService extends SessionInvalidatorPort {
   constructor(
-    @InjectTenantRepository(RefreshToken)
-    private readonly refreshTokens: Repository<RefreshToken>,
-    @InjectTenantRepository(UserSecurity)
-    private readonly userSecurity: Repository<UserSecurity>,
+    private readonly db: TenantUnitOfWork,
     private readonly sessionRegistry: SessionRegistryService,
     private readonly userCache: UserCacheService,
     private readonly eventEmitter: EventEmitter2,
@@ -35,16 +29,16 @@ export class SessionRevocationService extends SessionInvalidatorPort {
   /**
    * Global logout: bump tokenVersion (invalidates every access token at once), revoke every
    * refresh row, and denylist each family so nothing survives on a stale cache read.
+   *
+   * The first two are one statement, `refresh_sessions_end_all`, which allows it to the person and
+   * to a company they are a member of, in the unit of work the caller is in
+   * (`RefreshTokenRowSecurity1790201500000`). A caller with neither is refused: a flow that proves
+   * the person some other way (a recovery link) runs this as them.
    */
   async terminateAllSessions(userId: string): Promise<void> {
-    const rows = await this.refreshTokens.find({
-      where: { userId, isRevoked: false },
-      select: ['id', 'sessionId'],
-    });
-    const families = [...new Set(rows.map((row) => row.sessionId ?? row.id))];
+    const rows: Array<{ session_id: string }> = await this.db.query(`SELECT refresh_sessions_end_all($1) AS session_id`, [userId]);
+    const families = rows.map((row) => row.session_id);
 
-    await this.userSecurity.increment({ userId }, 'tokenVersion', 1);
-    await this.refreshTokens.update({ userId, isRevoked: false }, { isRevoked: true, revokedAt: new Date() });
     await this.sessionRegistry.revokeMany(families);
     await this.userCache.clearUserSession(userId);
     this.announce(userId, families);

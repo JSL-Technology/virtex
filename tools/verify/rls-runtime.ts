@@ -24,6 +24,9 @@ import { MfaOrchestratorService } from '../../apps/backend/api/src/app/auth/serv
 import { VerificationCodeStore } from '../../apps/backend/api/src/app/auth/services/verification-code-store';
 import { VerificationType } from '../../apps/backend/api/src/app/auth/entities/verification-code.entity';
 import * as argon2 from 'argon2';
+import { TokenService } from '../../apps/backend/api/src/app/auth/services/token.service';
+import { SessionService } from '../../apps/backend/api/src/app/auth/services/session.service';
+import { SessionRevocationService } from '../../apps/backend/api/src/app/auth/services/session-revocation.service';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -629,6 +632,50 @@ async function main() {
     ],
     ['auth.verified_successfully', 'auth.no_verification_code_found_or_expired'],
   );
+
+  // 23. Las sesiones (AUDIT-008): son de su persona. El inicio de sesión real, llamado fuera de toda
+  // unidad de trabajo como lo llama el controlador, escribe la sesión como la persona; la lista la lee
+  // como ella; una empresa no ve las de nadie; la de la que no es miembro no las cierra; si una sesión
+  // terminó se pregunta antes de autenticar, sí o no.
+  const tokens = app.get(TokenService);
+  const sessions = app.get(SessionService);
+  const revocation = app.get(SessionRevocationService);
+  const signedIn = await tokens.generateAuthResponse((await users.findUserByIdForAuth(PERSON_A))!, {}, '203.0.113.9', 'rls-runtime');
+  check(
+    'sesiones: la lista de la persona incluye la que abrió',
+    (await sessions.getUserSessions(PERSON_A)).some((session) => session.id === signedIn.sessionId),
+    true,
+  );
+  check(
+    'sesiones: otra persona, en su empresa, no las ve',
+    await asRequest(ORG_B, PERSON_B, async () =>
+      ((await uow.query(`SELECT count(*)::int AS n FROM refresh_tokens WHERE user_id = $1`, [PERSON_A])) as Array<{ n: number }>)[0].n,
+    ),
+    0,
+  );
+  check(
+    'sesiones: la empresa de la persona, sin persona, no las ve',
+    await asTenant(ORG_A, async () =>
+      ((await uow.query(`SELECT count(*)::int AS n FROM refresh_tokens WHERE user_id = $1`, [PERSON_A])) as Array<{ n: number }>)[0].n,
+    ),
+    0,
+  );
+  const isOver = async () =>
+    ((await uow.query(`SELECT refresh_session_is_revoked($1) AS revoked`, [signedIn.sessionId])) as Array<{ revoked: boolean }>)[0].revoked;
+  check('sesiones: antes de autenticar, la sesión abierta sigue viva', await isOver(), false);
+  check(
+    'sesiones: una empresa de la que no es miembro no las cierra',
+    await asTenant(ORG_B, () =>
+      revocation.terminateAllSessions(PERSON_A).then(
+        () => 'cerradas',
+        (error: Error & { code?: string }) => (error.code === '42501' && /ended by that person/.test(error.message) ? 'rechazado' : error.message),
+      ),
+    ),
+    'rechazado',
+  );
+  check('sesiones: tras el rechazo, sigue viva', await isOver(), false);
+  await asTenant(ORG_A, () => revocation.terminateAllSessions(PERSON_A));
+  check('sesiones: su empresa las cierra, y la sesión ha terminado', await isOver(), true);
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {

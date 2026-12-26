@@ -826,6 +826,120 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
   funciones y los índices, y retira los permisos del rol dueño. La tabla queda como estaba y no
   pierde filas.
 
+## 5e-3 · Las sesiones (`refresh_tokens`)
+
+Una fila es un eslabón de la sesión de una persona: cuándo y desde dónde se abrió (la IP enmascarada
+y cifrada, el dispositivo, el lugar), si se recordó, si es una suplantación y de quién, y el hash del
+token que la renueva. La tabla no tenía política. Cualquier petición de cualquier empresa podía
+listar las sesiones de todos y de dónde venían, cerrarlas o marcar viva una revocada. Lo que las
+separaba era un `WHERE user_id = …` en `SessionService`.
+
+Migración `1790201500000-RefreshTokenRowSecurity`. La política `refresh_tokens_own` da a la persona
+de la conexión sus propias sesiones, para todo. Iniciar sesión, renovar, listar y cerrar una o las
+demás es de la persona, y corre como ella. Lo que se pregunta de las sesiones de otro va por cuatro
+funciones:
+
+| Función | Qué responde | A quién |
+|---|---|---|
+| `refresh_session_is_revoked(session)` | Si la sesión terminó: todas sus filas revocadas o caducadas, o ninguna. Sí o no. | A cualquiera, antes de autenticar. El guard la pregunta por la sesión que nombra su token de acceso. |
+| `refresh_sessions_end_all(person)` | Cierra todas las sesiones de la persona y sube su versión de token, en una sentencia, y devuelve las sesiones cerradas. | A la persona, y a una empresa de la que es miembro (quitarla, bloquearla, cerrarle la sesión). Lee las pertenencias bajo su propia política, como la empresa de la conexión. |
+| `refresh_tokens_purge(cutoff, batch)` | Borra hasta `batch` filas caducadas, o revocadas, antes de `cutoff`. | Al barrido nocturno, sin nadie. Rechaza un corte futuro: una sesión viva nunca se barre. |
+| `refresh_session_origin(session)` | La dirección cifrada de la que vino la sesión. | Solo a la empresa dueña de la cuenta (`users.organization_id`), la de la conexión. Es la lectura forense detrás de `users:sessions_forensics` y su verificación reforzada. |
+
+Su dueño, `virtex_session_registry`, no inicia sesión ni salta RLS. Lee solo las columnas que
+necesitan, actualiza solo `is_revoked` y `revoked_at` (y `user_security.token_version`), y borra. El
+WHERE de cada función es lo que la acota. `refresh_session_origin` lee `users`, y
+`refresh_sessions_end_all` sube `user_security.token_version`, como ese rol. Si esas tablas tienen
+política propia, el rol necesita una allí: la migración que las añada debe incluirla.
+
+### Cambios en la aplicación
+
+- `TokenService.generateAuthResponse` escribe la sesión como la persona que autentica
+  (`withinPerson`). Una rotación lee su familia allí. Si la familia no aparece, la rotación se
+  rechaza; antes se convertía en una sesión normal (F-04).
+- `SessionService`: la renovación, el cierre por el token, la lista, cerrar una, cerrar las demás y
+  cerrar la actual corren como la persona que prueba el token o la sesión. La lectura forense
+  comprueba que la empresa pedida es la de la unidad de trabajo, y luego llama a
+  `refresh_session_origin`. El barrido llama a `refresh_tokens_purge` por lotes, con el corte
+  calculado en la base de datos (F-03).
+- `SessionRegistryService` pregunta `refresh_session_is_revoked` cuando la caché no basta.
+- `SessionRevocationService.terminateAllSessions` es `refresh_sessions_end_all`. Antes eran un
+  `find`, un `increment` y un `update`, sin transacción entre ellos.
+- `PasswordRecoveryService` cierra las sesiones como la persona que probó el enlace.
+  `SecurityAnalysisService` lee la última ubicación de la persona como ella.
+- `UsersService.remove` cierra las sesiones del miembro antes de quitarle la pertenencia, mientras
+  la empresa aún lo es suya. Si la baja falla después, la persona sigue siendo miembro y vuelve a
+  iniciar sesión: la dirección segura.
+
+### Un defecto que la prueba encontró antes del commit
+
+La primera versión de `refresh_sessions_end_all` comprobaba
+`IF NOT (person = acting_person OR …) THEN RAISE`. Sin nadie en la conexión, `person = acting_person`
+es NULL, y `NOT (NULL OR false)` también. Un `IF` con NULL no se ejecuta, así que una conexión sin
+persona ni empresa cerraba las sesiones de cualquiera. La prueba de PostgreSQL lo detectó: esperaba
+un rechazo y recibió las sesiones cerradas. Ahora la condición es `coalesce(person = acting_person,
+false) OR …`, que nunca es NULL. Las funciones de 5d y 5e-1/5e-2 comprueban `IS NULL` explícitamente.
+Revisadas, no tienen este patrón.
+
+También se encontró que la prueba confundía dos rechazos con el mismo código. Un permiso de columna
+que falta también es 42501. Las pruebas exigen ahora el mensaje de la función, no solo el código.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `refresh-token-row-security.integration.spec.ts`, como `virtex_app`: 10 pruebas.
+  - La persona, sola o en una petición de su empresa, ve y cambia solo sus sesiones. Una empresa
+    sin persona y una conexión sin nadie no ven ninguna. Nadie escribe una sesión de otro.
+  - `refresh_session_is_revoked` responde por la familia. Una familia cuya primera fila está
+    revocada y la última viva está viva. Una con todo revocado o caducado ha terminado, igual que
+    una desconocida o una sin id.
+  - Con la caché caída, `SessionRegistryService` usa esa respuesta sin unidad de trabajo.
+  - `refresh_sessions_end_all` rechaza a otra persona, a una empresa de la que no es miembro y a
+    nadie. Funciona para la persona y para cualquier empresa de la que es miembro (no solo la
+    principal). Devuelve cada familia viva una vez y sube la versión de token.
+  - El servicio entero (`SessionRevocationService`) sin unidad de trabajo se rechaza, y como la
+    persona cierra todo.
+  - La purga rechaza un corte futuro y lotes fuera de 1..10000. Borra lo caducado y lo revocado
+    antes del corte, y deja lo revocado hace una hora y lo vivo.
+  - El origen se responde a la empresa dueña de la cuenta, no a otra de la que la persona también
+    es miembro. Sin empresa, se rechaza.
+  - El rol dueño no inicia sesión ni salta RLS. Sus permisos son exactamente los de la tabla de
+    arriba.
+  - El barrido real (`handleTokenCleanup`) borra lo terminado hace 31 días y deja lo revocado hace
+    dos horas y lo vivo (F-03).
+  - Una rotación de una familia que no existe, o que no es de esa persona, se rechaza y no escribe
+    nada (F-04).
+- `session-registry.service.spec.ts`: 12 pruebas sobre cuándo se confía en la caché. Lo que la base
+  de datos responde se prueba arriba, en PostgreSQL, no con un repositorio simulado.
+- `previous-version-sessions.spec.ts`: 13 pruebas, 1 nueva. La versión anterior inicia sesión,
+  renueva, consulta la familia y barre como antes (`token.service.ts:219-260`,
+  `session.service.ts:105`, `:182`, `:881-911` y `session-registry.service.ts:183` de de0f62de).
+  Esta versión solo ve las de la persona, como ella.
+- Discriminación:
+  - sin RLS en la tabla, fallan 2 de las 10: la de acceso, y la rotación de la familia de otra
+    persona, que sin RLS la encuentra; las otras ocho prueban lo que acotan las funciones;
+  - sin `previous_version_sessions`, fallan 2 de las 13 de la versión anterior;
+  - con la comprobación de tres valores de la primera versión, fallaban 2 de las 8.
+- `verify:rls-runtime`, 7 comprobaciones nuevas, 75 en total. El inicio de sesión real, fuera de toda
+  unidad de trabajo, escribe la sesión como la persona. La lista la incluye. Otra persona en su
+  empresa y la empresa de la persona sin persona no la ven. La sesión sigue viva antes de
+  autenticar. Una empresa de la que no es miembro no la cierra; la suya sí, y la sesión termina.
+- `verify:rls`: 14 tablas con políticas propias. 12 siguen siendo de identidad o tenencia.
+- Ida y vuelta de la migración en `virtex_test`, `virtex_compat` y `virtex_probe`. El `down` deja la
+  tabla sin RLS, sin políticas, sin las cuatro funciones y sin permisos del rol. El `up` de nuevo deja
+  la misma huella en las tres (políticas, funciones, permisos de columna y estado de RLS).
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos.
+- **Versión anterior:** conserva lo suyo (`previous_version_sessions`). Sin la política nadie podía
+  iniciar sesión ni renovar una sesión.
+- **Recuperación:** se revierte la imagen, no el esquema. El `down` quita las políticas y las
+  funciones, y retira los permisos del rol dueño. La tabla queda como estaba y no pierde filas.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -992,12 +1106,12 @@ de código de producción. Se corrigieron sin tocar la línea base:
 
 ## Tablas que siguen sin política propia
 
-Las 13 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 12 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
 | D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), ~~`roles`~~, ~~`user_roles`~~ (5d-6) | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
-| E | `users`, `user_security`, `refresh_tokens`, ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
+| E | `users`, `user_security`, ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

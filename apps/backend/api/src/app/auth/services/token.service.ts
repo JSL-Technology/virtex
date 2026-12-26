@@ -1,5 +1,5 @@
 
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
@@ -21,7 +21,8 @@ import { GeoService } from '../../geo/geo.service';
 import { UserIdentityService } from './user-identity.service';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { SecurityAnalysisService } from './security-analysis.service';
-import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { AuthError } from '../enums/auth-error.enum';
 
 @Injectable()
 export class TokenService {
@@ -38,6 +39,9 @@ export class TokenService {
     private readonly userIdentityService: UserIdentityService,
     private readonly cryptoUtil: CryptoUtil,
     private readonly securityAnalysisService: SecurityAnalysisService,
+    // A session row is its person's (`RefreshTokenRowSecurity1790201500000`): it is written, and its
+    // family read, as the person the session authenticates.
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   // The key derivation that used to live here is gone, and so is the placeholder check beside it.
@@ -102,13 +106,27 @@ export class TokenService {
    *                           when rotating, so the session keeps a stable identity across
    *                           rotations (see RefreshToken.sessionId).
    */
-  async generateAuthResponse(
+  generateAuthResponse(
     user: User,
     extraPayload: Partial<JwtPayload> = {},
     ipAddress?: string,
     userAgent?: string,
     rememberMe = false,
     options: { sessionId?: string; refreshExpirationOverride?: string } = {},
+  ) {
+    // Whoever calls this has proven who `user` is (a password, a second factor, a passkey, an
+    // identity provider, an invitation, a refresh token, an authorised impersonation). The session
+    // they are given is `user`'s, and is written as them.
+    return this.db.withinPerson(user.id, () => this.issue(user, extraPayload, ipAddress, userAgent, rememberMe, options));
+  }
+
+  private async issue(
+    user: User,
+    extraPayload: Partial<JwtPayload>,
+    ipAddress: string | undefined,
+    userAgent: string | undefined,
+    rememberMe: boolean,
+    options: { sessionId?: string; refreshExpirationOverride?: string },
   ) {
     // The session's own facts, read from the server — never from whatever the caller passed.
     //
@@ -279,11 +297,15 @@ export class TokenService {
       order: { createdAt: 'ASC' },
       select: ['id', 'createdAt', 'impersonatorId', 'impersonationOrganizationId', 'rememberMe'],
     });
+    // A rotation continues a family that exists. One that is not found (purged, or not this
+    // person's) is not a new session to be given ordinary facts: that default turned an
+    // impersonation, or a session read from the wrong unit of work, into an ordinary one.
+    if (!first) throw new UnauthorizedException(AuthError.SESSION_EXPIRED);
     return {
-      impersonatorId: first?.impersonatorId ?? null,
-      impersonationOrganizationId: first?.impersonationOrganizationId ?? null,
-      openedAt: first?.createdAt ?? new Date(),
-      rememberMe: Boolean(first?.rememberMe),
+      impersonatorId: first.impersonatorId ?? null,
+      impersonationOrganizationId: first.impersonationOrganizationId ?? null,
+      openedAt: first.createdAt,
+      rememberMe: Boolean(first.rememberMe),
     };
   }
 

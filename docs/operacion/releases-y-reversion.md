@@ -121,6 +121,7 @@ Todas las migraciones de esta rama admiten la versión anterior encima. Las que 
 | `1790201100000-RoleRowSecurity`, `1790201200000-UserRoleRowSecurity` | Construye el principal como antes (`previous_version_sessions`): une todos los roles de la persona sin estampar empresa ni persona. Administra los roles de una empresa como esa empresa. Sin la política, sus usuarios iniciaban sesión sin ningún rol. |
 | `1790201300000-PasskeyRowSecurity` | Inicia sesión con passkey como antes (`previous_version_sessions`): busca la credencial sin nadie estampado y anota el inicio de sesión. Lista, renombra y retira las de la persona como la empresa de la petición, con la persona en un WHERE. Sin la política, ninguna passkey iniciaba sesión y la pantalla de seguridad no listaba ninguna. |
 | `1790201400000-VerificationCodeRowSecurity` | Emite y comprueba sus códigos de un solo uso como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Sin la política no podía enviar ni comprobar ninguno: ni alta, ni confirmación de correo o teléfono, ni segundo factor por SMS. Conserva su propia carrera en la cuenta de intentos. |
+| `1790201500000-RefreshTokenRowSecurity` | Inicia sesión, renueva, cierra y barre sus sesiones como antes (`previous_version_sessions`), con el repositorio y sin nadie estampado. Sin la política nadie podía iniciar sesión ni renovar una sesión. |
 
 ## Pendiente (requiere administración del repositorio)
 

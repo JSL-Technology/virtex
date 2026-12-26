@@ -449,6 +449,12 @@ export class UsersService extends UserProfilePort {
       await this.assertOrganizationRetainsAdministrator(organizationId, id);
     }
 
+    // Their sessions carry a tenant and a permission set that are about to stop applying, and are
+    // ended while they are still this company's member: a company ends the sessions of its members
+    // and nobody else's (`RefreshTokenRowSecurity1790201500000`). If the removal below then fails,
+    // the person is still a member and simply signs in again: the safe direction.
+    await this.sessionService.terminateAllSessions(id);
+
     await this.db.transaction(async (manager) => {
       // Drop only the roles scoped to this tenant. A platform role (null organization) and roles
       // held in other tenants are none of this tenant's business, and the scoped writer never
@@ -466,9 +472,6 @@ export class UsersService extends UserProfilePort {
     });
 
     await this.userCacheService.clearUserSession(id);
-    // Their sessions carry a tenant and a permission set that no longer apply. Ending them is
-    // what makes the revocation take effect now rather than at cache expiry.
-    await this.sessionService.terminateAllSessions(id);
   }
 
   /**
