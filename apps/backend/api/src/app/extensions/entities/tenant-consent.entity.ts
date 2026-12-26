@@ -59,14 +59,14 @@ export class TenantConsent {
    * Pinning makes a new version a PROPOSAL: it sits in the catalogue until the tenant consents to
    * it. `pendingVersionId` below is where that proposal waits.
    *
-   * NULL only for rows written before this column existed; `resolveVersion` treats a consent with
-   * no pin as consenting to the newest version at the time it is first read, and pins it then, so
-   * the estate converges without a data migration that would have to guess.
+   * Always set (ExtensionConsentsArePinned1790203500000). A version a tenant consented to cannot be
+   * deleted from under it: deleting it used to set the pin to NULL, and a consent without a pin ran
+   * the newest version.
    */
-  @Column({ name: 'consented_version_id', type: 'uuid', nullable: true })
-  consentedVersionId: string | null;
+  @Column({ name: 'consented_version_id', type: 'uuid' })
+  consentedVersionId: string;
 
-  @ManyToOne(() => PluginVersion, { nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => PluginVersion, { onDelete: 'NO ACTION' })
   @JoinColumn({
     name: 'consented_version_id',
     foreignKeyConstraintName: 'FK_plugin_consent_consented_version',

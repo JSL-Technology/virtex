@@ -1217,3 +1217,59 @@ Las suites de facturación electrónica, que ejercen `priorDelivery` y `sealInta
 real (reemisión, conciliación, envío), pasan.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-25 · Un consentimiento sin versión ejecutaba la más nueva, en el servidor y en el navegador
+
+Es lo legacy L-6.
+
+**Evidencia.** `1789006500000-ExtensionCatalogueOwnership.ts`, líneas 37-39: la columna
+`consented_version_id` se dejó NULL en los consentimientos existentes, «resolved lazily on first
+read». En `b9739aa2`:
+
+- `extensions/entities/tenant-consent.entity.ts`, línea 66: la columna es `nullable: true`. En la
+  línea 69, su clave foránea es `onDelete: 'SET NULL'`: borrar una versión dejaba sin versión a
+  todo consentimiento que la nombraba.
+- `extensions.service.ts`:
+  - línea 347: `const resolved = consented ?? newest`. Un consentimiento cuya versión no estaba
+    entre las de la extensión ejecutaba la más nueva;
+  - líneas 351-361: un consentimiento sin versión se fijaba escribiendo **durante la lectura**, en
+    el camino de cada ejecución;
+  - líneas 521-528: la interfaz de la extensión montaba la versión **más nueva** para un
+    consentimiento sin versión. Es código que corre en el navegador del inquilino, con las
+    capacidades que concedió a otra versión;
+  - línea 263: `setConsent` guardaba `consentedVersionId = null` para una extensión sin versiones.
+
+Las tres cosas reabrían la actualización automática que la versión fijada existe para impedir.
+
+**Corrección.** `1790203500000-ExtensionConsentsArePinned`:
+
+- Antes de cambiar nada, cuenta los consentimientos de una extensión sin versión, que no hay a qué
+  fijar. Si hay alguno, se detiene y dice cuántos.
+- Fija cada consentimiento sin versión a la más nueva de su extensión: la que ya ejecutaba, y la que
+  `resolveVersion` habría fijado en su siguiente lectura. Nada de lo que corre cambia.
+- `consented_version_id` pasa a NOT NULL, con `FK_plugin_consent_consented_version`
+  `ON DELETE NO ACTION`, añadida `NOT VALID` y luego validada:
+  - una versión que un inquilino ejecuta no se puede borrar;
+  - NO ACTION y no RESTRICT, para que borrar una extensión siga llevándose sus versiones y sus
+    consentimientos en una sola sentencia.
+- En el código:
+  - `resolveVersion` ejecuta la versión consentida o, sin fila de consentimiento, la más nueva;
+    una versión fijada que no es de esta extensión se rechaza;
+  - no escribe nada al ejecutar;
+  - la interfaz monta solo la versión consentida;
+  - `setConsent` rechaza una extensión sin versión.
+
+**Pruebas.**
+
+- `extensions/extension-consents-are-pinned.migration.spec.ts`, en PostgreSQL:
+  - se detiene ante una extensión sin versión;
+  - fija el consentimiento sin versión a la más nueva y deja los fijados como estaban;
+  - después rechaza un consentimiento sin versión (23502) y borrar la versión que un inquilino
+    ejecuta (23503); una versión que nadie ejecuta sí se borra;
+  - borrar una extensión sigue llevándose versiones y consentimientos;
+  - down y up otra vez.
+- `extension-consent.spec.ts`: se ejecuta la versión consentida y no una más nueva, sin escribir
+  nada; una versión fijada que no es de la extensión se rechaza. Sustituyen a la prueba que exigía
+  fijar «en la primera lectura».
+
+Estado: I · P · PG. Pendiente: CI.
