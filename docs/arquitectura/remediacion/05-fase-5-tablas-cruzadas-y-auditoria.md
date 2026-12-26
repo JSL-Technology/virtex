@@ -940,6 +940,82 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 - **Recuperación:** se revierte la imagen, no el esquema. El `down` quita las políticas y las
   funciones, y retira los permisos del rol dueño. La tabla queda como estaba y no pierde filas.
 
+## 5e-4 · Los códigos OAuth de los agentes (`mcp_oauth_codes`)
+
+Un código es el consentimiento de una persona, en una empresa, para un agente externo: qué agente,
+adónde se devuelve a la persona, qué puede hacer y el reto PKCE contra el que se canjea. La tabla no
+tenía política. Cualquier petición de cualquier empresa podía leer los consentimientos de todos, o
+marcar como no usado un código usado. Y nada borraba un código caducado (F-05).
+
+Migración `1790201600000-McpOAuthCodeRowSecurity`.
+
+- `mcp_oauth_codes_issued` (todas las órdenes): los códigos de la persona de la conexión en la
+  empresa de la conexión. El consentimiento es una petición de la empresa por la que actúa la
+  persona, y solo puede escribirse para ella y para esa empresa.
+- `mcp_oauth_code_redeem(hash, client, redirect, challenge)`: el agente presenta su código en el
+  endpoint de tokens, sin nadie autenticado. La función bloquea el código por su hash y lo gasta solo
+  para su cliente y su dirección, y solo si `challenge` (el S256 del verificador, calculado en la
+  aplicación) es el acordado. Responde qué pasó y, para un código canjeado, de quién es y con qué
+  alcance. El bloqueo hace que «una vez» se cumpla con concurrencia: el segundo espera y lo
+  encuentra usado. Un cliente, una dirección o un verificador equivocados no lo gastan.
+- `mcp_oauth_codes_purge_expired()`: borra los códigos caducados hace más de una hora, usados o no.
+  La llama cada hora `McpOAuthCodeRetentionService`.
+- Su dueño, `virtex_mcp_oauth_codes`, no inicia sesión ni salta RLS. Lee solo las columnas que
+  compara el canje, actualiza solo `used_at` y borra. El verificador nunca llega a la base de datos:
+  solo su S256, que es el reto público.
+- `code_hash` es `character(64)`. La función lo compara como `bpchar`. Comparado con `text`,
+  PostgreSQL convierte la columna y lee la clave entera (`Filter: ((code_hash)::text = …)` sobre un
+  `Bitmap Index Scan`). Como `bpchar` es una búsqueda (`Index Cond`), comprobada con `auto_explain`
+  dentro de la función.
+
+### Cambios en la aplicación
+
+- `McpOAuthService.exchangeCode` llama a la función, y las respuestas OAuth no cambian
+  (`invalid_grant` con el mismo texto en cada caso). `s256Challenge` calcula el reto que el
+  verificador responde, y `pkceMatches` lo usa.
+- `mcp-oauth.service.spec.ts` conserva solo lo puro: las direcciones de retorno admitidas, PKCE y
+  los alcances. Los flujos simulaban las tablas en memoria; ahora están en PostgreSQL, en la prueba
+  de integración.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `mcp-oauth-row-security.integration.spec.ts`, como `virtex_app`: 9 pruebas.
+  - El consentimiento lo ve y lo cambia solo la persona en su empresa. No lo ven otra persona de la
+    empresa, la empresa sin persona, la persona en otra empresa ni nadie.
+  - No se escribe un consentimiento para otra persona ni para otra empresa.
+  - Un código se canjea una vez, sin nadie autenticado, por tokens de la persona.
+  - Con 10 presentadores simultáneos, una sola emisión de tokens y 9 `invalid_grant`.
+  - Un verificador, un cliente o una dirección equivocados se rechazan y no gastan el código.
+  - Un código caducado o desconocido se rechaza.
+  - La rotación de tokens de refresco y la revocación de toda la autorización al presentar uno
+    gastado. Esta prueba estaba antes en memoria.
+  - La purga borra lo caducado hace más de una hora, y nada más.
+  - El rol dueño no tiene más permisos de los que necesita el canje.
+- `previous-version-sessions.spec.ts`: 14 pruebas, 1 nueva. La versión anterior escribe el código
+  en una petición de la empresa y lo canjea sin nadie (`mcp-oauth.service.ts:142`, `:175` y `:180`
+  de de0f62de).
+- Discriminación:
+  - sin RLS, fallan 2 de las 9 (el acceso y la escritura para otro);
+  - sin `previous_version_sessions`, fallan 2 de las 14.
+- `verify:rls-runtime`, 4 comprobaciones nuevas, 79 en total, con el servicio real. La persona ve
+  su consentimiento en su empresa; otra persona y la empresa sin persona no lo ven. El código se
+  canjea una vez sin nadie autenticado.
+- `verify:rls`: 15 tablas con políticas propias. 11 siguen siendo de identidad o tenencia.
+- Ida y vuelta de la migración en las tres bases.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos. La primera purga, a la hora siguiente, borra los códigos
+  caducados acumulados.
+- **Versión anterior:** conserva lo suyo (`previous_version_sessions`). Sin la política ningún
+  agente podía conectarse.
+- **Recuperación:** se revierte la imagen, no el esquema. El `down` quita las políticas y las
+  funciones, y retira los permisos del rol dueño.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -1106,12 +1182,12 @@ de código de producción. Se corrigieron sin tocar la línea base:
 
 ## Tablas que siguen sin política propia
 
-Las 12 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 11 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
 | D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), ~~`roles`~~, ~~`user_roles`~~ (5d-6) | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
-| E | `users`, `user_security`, ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
+| E | `users`, `user_security`, ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

@@ -215,7 +215,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
 
   { table: 'users', why: 'Se lee para autenticar, antes de que exista contexto de inquilino. `organization_id` es nullable: una persona puede no pertenecer aún a ninguna empresa.' },
   { table: 'user_security', why: 'Credenciales. Se leen en el login, antes del contexto de inquilino.' },
-  { table: 'mcp_oauth_codes', why: 'Códigos OAuth de un solo uso de agentes MCP: se canjean por su hash antes de que haya contexto de inquilino. Toda consulta nombra el hash.' },
   { table: 'mcp_oauth_tokens', why: 'Tokens OAuth de agentes MCP (solo el hash): se resuelven en cada llamada antes del contexto de inquilino, como refresh_tokens. Toda consulta nombra el hash, la persona o la empresa.' },
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
   { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
@@ -442,6 +441,17 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'De su persona: el inicio de sesión, la renovación, la lista y el cierre de una o de las demás corren como la persona que prueba el token. Lo que se pregunta de las sesiones de otro va por cuatro funciones de `virtex_session_registry`: `refresh_session_is_revoked` (si una sesión terminó; sí o no, antes de autenticar), `refresh_sessions_end_all` (cerrar todas las de una persona, para ella o para una empresa de la que es miembro), `refresh_tokens_purge` (barrer lo terminado antes de un corte que no es futuro) y `refresh_session_origin` (de dónde vino una sesión, solo para la empresa dueña de la cuenta).',
     migration: '1790201500000-RefreshTokenRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
+  },
+  {
+    table: 'mcp_oauth_codes',
+    policies: ['mcp_oauth_codes_issued', 'mcp_oauth_codes_redeem'],
+    scope:
+      'De su persona en su empresa: el consentimiento se da en una petición de la empresa por la que actúa la persona, y solo para ella. El canje, sin nadie autenticado, va por `mcp_oauth_code_redeem`, que bloquea el código por su hash y lo gasta una vez, solo para su cliente, su dirección y el S256 del verificador correcto. `mcp_oauth_codes_purge_expired` borra cada hora lo caducado hace más de una hora. Su dueño, `virtex_mcp_oauth_codes`, solo lee las columnas que compara el canje.',
+    migration: '1790201600000-McpOAuthCodeRowSecurity',
     previousVersion: {
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,

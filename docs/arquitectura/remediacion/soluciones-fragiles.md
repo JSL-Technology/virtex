@@ -185,3 +185,28 @@ existe se rechaza y no escribe ninguna fila. `impersonation-rotation.spec.ts` (c
 cada rotación de una suplantación conserva el suplantador, la empresa y la ventana.
 
 Estado: I · P · PG.
+
+## F-05 · Los códigos OAuth de los agentes no caducaban nunca de la tabla
+
+**Evidencia.** Un código sirve un minuto (`CODE_TTL_MS = 60_000`, `ai/mcp/mcp-oauth.service.ts`).
+En el commit `68fe4523`, ninguna línea del código de la aplicación borra de `mcp_oauth_codes`:
+
+```text
+$ git grep -n "codes\.delete\|DELETE FROM mcp_oauth_codes\|mcp_oauth_codes" 68fe4523 -- 'apps/backend/api/src/app/**/*.ts'
+#   (sin migraciones, pruebas ni la clasificación)
+apps/backend/api/src/app/ai/mcp/entities/mcp-oauth-code.entity.ts:4:@Entity({ name: 'mcp_oauth_codes' })
+…
+```
+
+Solo aparece la entidad. Cada consentimiento dejaba para siempre una fila con la persona, la empresa
+y la dirección del agente, usada o no. Datos personales sin finalidad (RGPD art. 5.1.e, LGPD art.
+16, Ley 172-13).
+
+**Corrección.** `mcp_oauth_codes_purge_expired()` (`McpOAuthCodeRowSecurity1790201600000`) borra los
+códigos caducados hace más de una hora. La llama cada hora `McpOAuthCodeRetentionService`
+(`@ExclusiveJob`, una réplica). La hora conserva la respuesta «caducado» para quien llega tarde.
+
+**Pruebas.** `mcp-oauth-row-security.integration.spec.ts`: el servicio de retención real borra el
+código caducado hace dos horas y deja el caducado hace 30 minutos y el vivo.
+
+Estado: I · P · PG.

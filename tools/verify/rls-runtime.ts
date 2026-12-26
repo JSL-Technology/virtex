@@ -27,6 +27,8 @@ import * as argon2 from 'argon2';
 import { TokenService } from '../../apps/backend/api/src/app/auth/services/token.service';
 import { SessionService } from '../../apps/backend/api/src/app/auth/services/session.service';
 import { SessionRevocationService } from '../../apps/backend/api/src/app/auth/services/session-revocation.service';
+import { McpOAuthService } from '../../apps/backend/api/src/app/ai/mcp/mcp-oauth.service';
+import { createHash } from 'node:crypto';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -676,6 +678,39 @@ async function main() {
   check('sesiones: tras el rechazo, sigue viva', await isOver(), false);
   await asTenant(ORG_A, () => revocation.terminateAllSessions(PERSON_A));
   check('sesiones: su empresa las cierra, y la sesión ha terminado', await isOver(), true);
+
+  // 24. El consentimiento de un agente MCP (AUDIT-008): la persona lo da en su empresa y solo ella lo
+  // ve; el agente lo canjea sin nadie autenticado, una sola vez, por la función acotada.
+  const mcp = app.get(McpOAuthService);
+  const agentRedirect = 'https://agent.rls-runtime.test/cb';
+  const verifier = 'r'.repeat(64);
+  const { client_id: agent } = await mcp.register({ client_name: 'rls-runtime', redirect_uris: [agentRedirect] });
+  const agentCode = await asRequest(ORG_A, PERSON_A, () =>
+    mcp.issueCode(
+      {
+        response_type: 'code',
+        client_id: agent,
+        redirect_uri: agentRedirect,
+        code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+        code_challenge_method: 'S256',
+      },
+      PERSON_A,
+      ORG_A,
+    ),
+  );
+  const consents = () =>
+    uow.query(`SELECT count(*)::int AS n FROM mcp_oauth_codes WHERE client_id = $1`, [agent]).then((r: Array<{ n: number }>) => r[0].n);
+  check('agentes: la persona ve su consentimiento en su empresa', await asRequest(ORG_A, PERSON_A, consents), 1);
+  check('agentes: otra persona, en su empresa, no lo ve', await asRequest(ORG_B, PERSON_B, consents), 0);
+  check('agentes: la empresa sin persona no lo ve', await asTenant(ORG_A, consents), 0);
+  const redeem = () =>
+    mcp
+      .token({ grant_type: 'authorization_code', code: agentCode, client_id: agent, redirect_uri: agentRedirect, code_verifier: verifier })
+      .then(
+        (tokens) => tokens.token_type,
+        (error: { error?: string }) => error.error ?? String(error),
+      );
+  check('agentes: el código se canjea una vez, sin nadie autenticado', [await redeem(), await redeem()], ['Bearer', 'invalid_grant']);
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {

@@ -419,6 +419,40 @@ describeWithDb('the previous version over the person tables', () => {
     }
   });
 
+  it("issues and redeems the previous version's agent codes, and this version's only as the person or through its function", async () => {
+    const hash = randomUUID().replace(/-/g, '').padEnd(64, '0');
+    const clientId = `mcp_previous_${randomUUID().slice(0, 8)}`;
+    try {
+      // mcp-oauth.service.ts:142 of de0f62de: the consent writes the code in a request of the company, nobody's person.
+      await asPreviousVersion(companyA, (runner) =>
+        runner.query(
+          `INSERT INTO mcp_oauth_codes (code_hash, client_id, user_id, organization_id, redirect_uri, code_challenge, scope, expires_at)
+           VALUES ($1, $2, $3, $4, 'https://agent.example.test/cb', 'challenge', 'erp:read', now() + interval '1 minute')`,
+          [hash, clientId, person, companyA],
+        ),
+      );
+      // mcp-oauth.service.ts:175 and :180 of de0f62de: the token endpoint finds it by its hash and claims it, nobody stamped.
+      const redeemed = await asPreviousVersion(null, async (runner) => {
+        const found = await runner.query(`SELECT client_id FROM mcp_oauth_codes WHERE code_hash = $1`, [hash]);
+        const [, claimed] = await runner.query(`UPDATE mcp_oauth_codes SET used_at = now() WHERE code_hash = $1 AND used_at IS NULL`, [hash]);
+        return { found: found.length, claimed };
+      });
+      expect(redeemed).toEqual({ found: 1, claimed: 1 });
+
+      // This version: the person in their company sees their consent; the company alone, and nobody, do not.
+      const visible = (runner: { query: (sql: string, parameters: unknown[]) => Promise<unknown> }) =>
+        runner.query(`SELECT count(*)::int AS count FROM mcp_oauth_codes WHERE code_hash = $1`, [hash]);
+      expect(await db.asRequest(companyA, person, visible)).toEqual([{ count: 1 }]);
+      expect(await db.asTenant(companyA, visible)).toEqual([{ count: 0 }]);
+      expect(await visible(db.app)).toEqual([{ count: 0 }]);
+      expect(await db.app.query(`SELECT code_outcome FROM mcp_oauth_code_redeem($1, $2, 'x', 'y')`, [hash, clientId])).toEqual([
+        { code_outcome: 'invalid' },
+      ]);
+    } finally {
+      await db.admin.query(`DELETE FROM mcp_oauth_codes WHERE code_hash = $1`, [hash]);
+    }
+  });
+
   it('holds the previous version to company isolation everywhere else', async () => {
     const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
       `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
@@ -446,6 +480,7 @@ describeWithDb('the previous version over the person tables', () => {
     expect(admitting.map((row) => row.name)).toEqual(declared);
     expect(declared).toEqual([
       'audit_logs',
+      'mcp_oauth_codes',
       'notification',
       'organization_invitations',
       'passkeys',

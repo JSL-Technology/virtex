@@ -57,6 +57,7 @@ import { McpOAuthClient } from './mcp/entities/mcp-oauth-client.entity';
 import { McpOAuthCode } from './mcp/entities/mcp-oauth-code.entity';
 import { McpOAuthToken } from './mcp/entities/mcp-oauth-token.entity';
 import { McpOAuthService } from './mcp/mcp-oauth.service';
+import { McpOAuthCodeRetentionService } from './mcp/mcp-oauth-code-retention.service';
 import { McpService } from './mcp/mcp.service';
 import { McpController } from './mcp/mcp.controller';
 import { McpOAuthController } from './mcp/mcp-oauth.controller';
@@ -95,6 +96,7 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
     AiSettingsService,
     CloseAssistantService,
     McpOAuthService,
+    McpOAuthCodeRetentionService,
     McpService,
     AiRetentionService,
     AiGatewayService,

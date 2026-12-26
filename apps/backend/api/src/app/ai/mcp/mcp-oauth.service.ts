@@ -5,7 +5,7 @@ import { In, IsNull, MoreThan, Repository } from 'typeorm';
 import { McpOAuthClient } from './entities/mcp-oauth-client.entity';
 import { McpOAuthCode } from './entities/mcp-oauth-code.entity';
 import { McpOAuthToken } from './entities/mcp-oauth-token.entity';
-import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export const MCP_SCOPES = ['erp:read', 'erp:draft'] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
@@ -47,9 +47,20 @@ export const sha256 = (value: string) => createHash('sha256').update(value).dige
 const base64url = (buffer: Buffer) => buffer.toString('base64url');
 
 /** S256: BASE64URL(SHA256(verifier)) must equal the challenge (RFC 7636). */
+/**
+ * The S256 challenge a verifier answers (RFC 7636 §4.2), or null for one that is not a verifier
+ * (§4.1: 43 to 128 unreserved characters). It is what the redemption compares with the challenge
+ * agreed at consent: the verifier itself never leaves the process.
+ */
+export function s256Challenge(verifier: string): string | null {
+  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return null;
+  return base64url(createHash('sha256').update(verifier).digest());
+}
+
 export function pkceMatches(verifier: string, challenge: string): boolean {
-  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return false;
-  const computed = Buffer.from(base64url(createHash('sha256').update(verifier).digest()));
+  const answer = s256Challenge(verifier);
+  if (answer === null) return false;
+  const computed = Buffer.from(answer);
   const given = Buffer.from(challenge);
   return computed.length === given.length && timingSafeEqual(computed, given);
 }
@@ -91,6 +102,8 @@ export class McpOAuthService {
     @InjectTenantRepository(McpOAuthCode) private readonly codes: Repository<McpOAuthCode>,
     @InjectTenantRepository(McpOAuthToken) private readonly tokens: Repository<McpOAuthToken>,
     private readonly config: ConfigService,
+    // The codes are redeemed, and purged, through their functions (`McpOAuthCodeRowSecurity1790201600000`).
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   frontendUrl(): string {
@@ -172,14 +185,33 @@ export class McpOAuthService {
 
   private async exchangeCode(body: Record<string, unknown>) {
     const code = String(body['code'] ?? '');
-    const row = code ? await this.codes.findOne({ where: { codeHash: sha256(code) } }) : null;
-    if (!row || row.usedAt || row.expiresAt.getTime() < Date.now()) throw new OAuthError('invalid_grant', 'The code is invalid, used or expired.');
-    if (row.clientId !== body['client_id'] || row.redirectUri !== body['redirect_uri']) throw new OAuthError('invalid_grant', 'The code was issued to another client or address.');
-    if (!pkceMatches(String(body['code_verifier'] ?? ''), row.codeChallenge)) throw new OAuthError('invalid_grant', 'code_verifier does not match.');
-    // One use only, even under a race: the update that marks it used is the claim.
-    const claimed = await this.codes.update({ codeHash: row.codeHash, usedAt: IsNull() }, { usedAt: new Date() });
-    if (!claimed.affected) throw new OAuthError('invalid_grant', 'The code was already used.');
-    return this.issueTokens(row.clientId, row.userId, row.organizationId, row.scope, randomUUID());
+    if (!code) throw new OAuthError('invalid_grant', 'The code is invalid, used or expired.');
+    const text = (value: unknown) => (typeof value === 'string' ? value : null);
+    // Nobody is signed in: the agent presents the code. `mcp_oauth_code_redeem` locks it by its
+    // hash and spends it only for its client, its address and the S256 of the right verifier, so
+    // "once" holds under a race and a wrong attempt does not spend it.
+    const [redeemed] = (await this.db.query(`SELECT * FROM mcp_oauth_code_redeem($1, $2, $3, $4)`, [
+      sha256(code),
+      text(body['client_id']),
+      text(body['redirect_uri']),
+      s256Challenge(String(body['code_verifier'] ?? '')),
+    ])) as Array<{ code_outcome: 'invalid' | 'wrong-client' | 'wrong-verifier' | 'redeemed'; code_user: string; code_organization: string; code_scope: string }>;
+    switch (redeemed.code_outcome) {
+      case 'redeemed':
+        return this.issueTokens(String(body['client_id']), redeemed.code_user, redeemed.code_organization, redeemed.code_scope, randomUUID());
+      case 'wrong-client':
+        throw new OAuthError('invalid_grant', 'The code was issued to another client or address.');
+      case 'wrong-verifier':
+        throw new OAuthError('invalid_grant', 'code_verifier does not match.');
+      default:
+        throw new OAuthError('invalid_grant', 'The code is invalid, used or expired.');
+    }
+  }
+
+  /** The codes that lapsed more than an hour ago, removed; how many. */
+  async purgeExpiredCodes(): Promise<number> {
+    const [{ removed }] = (await this.db.query(`SELECT mcp_oauth_codes_purge_expired() AS removed`)) as Array<{ removed: number }>;
+    return Number(removed);
   }
 
   private async refresh(body: Record<string, unknown>) {

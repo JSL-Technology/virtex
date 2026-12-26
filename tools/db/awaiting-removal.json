@@ -79,6 +79,11 @@
       "what": "the policy previous_version_sessions on refresh_tokens",
       "leftUnusedBy": "1790201500000-RefreshTokenRowSecurity",
       "why": "The previous version signs in, renews, ends and sweeps sessions with the plain repository and nobody stamped (token.service.ts:219-260, session.service.ts:105, :182 and :881-911, session-registry.service.ts:183 of de0f62de). Without the policy nobody could sign in and no session could be renewed. Dropped with the other person tables' policies, before virtex_session_declares_person()."
+    },
+    {
+      "what": "the policy previous_version_sessions on mcp_oauth_codes",
+      "leftUnusedBy": "1790201600000-McpOAuthCodeRowSecurity",
+      "why": "The previous version writes an agent's code at consent with only the company stamped, and redeems it at the token endpoint with the plain repository and nobody stamped (mcp-oauth.service.ts:142, :175 and :180 of de0f62de). Without the policy no agent could be connected. Dropped with the other person tables' policies, before virtex_session_declares_person()."
     }
   ]
 }
