@@ -64,7 +64,9 @@ Un término de pago no tenía dónde vivir.
      pasa a ser el término predeterminado.
    - Toda frase que sus días no explican se escribe en `payment_term_migration_exceptions`, y la
      pantalla la muestra para revisarla.
-   - Después se eliminan las columnas de días y el texto.
+   - Las columnas de días y el texto se conservaron, iguales a los términos por disparador, para la
+     versión anterior. Las retira `1790202700000-PaymentTermsOnlyOnTheTerms`, con sus disparadores y
+     las funciones con las reglas que aplicaban.
    - `suppliers.currency_code` pasa a tener clave foránea a `currency(code)`.
    - Los roles que podían abrir la pantalla (`treasury:view`) y el contador del sistema reciben
      `payment_terms:view`. Nadie recibe `payment_terms:manage`, porque la pantalla anterior no

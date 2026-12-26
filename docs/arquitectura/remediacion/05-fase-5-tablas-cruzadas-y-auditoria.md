@@ -1832,6 +1832,43 @@ empresa se va con los suyos, era parte de la prueba de la copia. Pasa a su domin
 
 Estado: I · P · PG. Pendiente: CI.
 
+### Los términos de pago
+
+**`1790202700000-PaymentTermsOnlyOnTheTerms`** deja el término de pago como única fuente de un
+vencimiento (ARQ-11, ADR-0035). Se retiran:
+
+- `customers.payment_term_days`, `customers."paymentTerms"`, `suppliers.payment_term_days` y su
+  restricción, y `organization_settings.default_payment_term_days`;
+- los seis disparadores que los mantenían iguales a los términos, en las dos direcciones;
+- las funciones con las reglas que aplicaban: leer los días de una frase, explicar una frase, los días
+  de la última cuota, el nombre de un término y buscar o crear el término de unos días.
+
+Se quedan `virtex_payment_term_is_whole`, la regla de los términos (sus cuotas suman el 100 %), y el
+informe de las frases que la normalización no pudo leer. Ese informe ya solo lo alimentaba la
+normalización, así que se revisa con lo legacy (L-14).
+
+El down vuelve a poner las columnas y escribe en ellas lo que los disparadores guardaban:
+
+- los días de cada parte, los de la última cuota de su término;
+- la frase de un cliente, el nombre de su término;
+- los días de la empresa, los de su término predeterminado.
+
+Después instala otra vez las reglas y los disparadores con las mismas funciones, ahora en
+`migrations/support/previous-version-terms-1790140400000.ts`.
+
+**Evidencia.**
+
+- `payment-terms-only-on-the-terms.migration.spec.ts`, 3 pruebas en una base propia, cada paso en una
+  transacción confirmada:
+  - el up deja a cada parte en su término y no deja nada de la capa;
+  - el down devuelve los días, la frase y los días de la empresa desde los términos, y la capa vuelve a
+    llevar a una parte al término de los días que escribe;
+  - un segundo up deja lo mismo.
+- previous-version-terms.spec.ts se retira con la capa.
+- La ida y vuelta en `virtex_probe` deja el mismo esquema, ordenado, que antes del up.
+
+Estado: I · P · PG. Pendiente: CI.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -1950,7 +1987,7 @@ hace en producción. Se midió con el código de la versión anterior (de0f62de)
 | Sus sentencias sobre las siete tablas, y que esta versión sigue estricta | PG | shared/tenancy/previous-version-sessions.spec.ts (10). Sin las cuatro políticas de 5c y 5d-1 a 5d-3 fallaban 6 de 8; sin la de 5d-4, la lista de invitaciones del destinatario sale vacía; sin las de 5d-6, su principal sale sin roles |
 | La declaración llega y sobrevive a `RESET` y `DISCARD ALL` | PG | «tells this version's connections from the previous version's…» |
 | Sin la declaración, esta versión no arranca | I | `tenant-isolation.check.spec.ts`, en producción y en desarrollo |
-| Alta de empresa de la versión anterior | PG | `previous-version-terms.spec.ts`: «still gives them when the previous version's signup has already put a customer on a term» |
+| Alta de empresa de la versión anterior | PG | previous-version-terms.spec.ts, retirada en 5f con la capa: «still gives them when the previous version's signup has already put a customer on a term» |
 | La medición HTTP de la tabla de arriba | PG | Contrato de autenticación de la versión anterior ampliado con la segunda empresa, la bandeja y el push, contra su esquema y contra este |
 
 La versión siguiente retira `previous_version_sessions` y `virtex_session_declares_person()`
