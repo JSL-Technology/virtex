@@ -27,8 +27,6 @@ export const CONFIG_PERMISSIONS = {
   /** Start a checkout, reconcile one, or open the Stripe portal. */
   BILLING_MANAGE: 'billing:manage',
 
-  SYSTEM_MANAGE_VIEWS: 'system:manage_views',
-
   /** The finance dashboard: ten KPI endpoints over the ledger, plus the consolidated cash flow. */
   DASHBOARD_VIEW: 'dashboard:view',
 

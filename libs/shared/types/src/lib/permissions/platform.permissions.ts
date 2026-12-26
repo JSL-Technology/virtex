@@ -45,20 +45,18 @@ export const PLATFORM_PERMISSIONS = {
   EXTENSIONS_RUN_ARBITRARY_CODE: 'platform:extensions:run_arbitrary_code',
 
   /**
-   * Rebuild or refresh `analytical_report_data`, the materialised view every tenant reports from.
+   * Recompute one company's analytical facts from its ledger.
    *
-   * The same shape as the extensions catalogue, found in the same audit and for the same reason.
-   * There is ONE such view for the whole installation, and `synchronizeView` drops it and recreates
-   * it with the dimension columns of whichever tenant asked. Behind `system:manage_views` and
-   * `analytics:manage_views` — ordinary tenant permissions that every customer's `'*'` satisfies —
-   * one customer could delete the view out from under everybody and leave the rest of them with
-   * analytical queries referencing columns that no longer existed.
-   *
-   * Rebuilding is separated from refreshing because they are not equally dangerous: a refresh
-   * recomputes rows, a rebuild changes the shape. Both are platform-wide; only one is destructive.
+   * Until AUDIT-003 there was one materialised view for the whole installation,
+   * `analytical_report_data`, and `synchronizeView` dropped it and recreated it with the dimension
+   * columns of whichever tenant asked: behind tenant permissions every customer's `'*'` satisfies,
+   * one customer could break everybody's reports. Hence a platform permission. The cube is now a
+   * table under row-level security that the database keeps current; a rebuild touches only the
+   * calling company's rows. It stays a platform operation: the hourly drift check repairs on its
+   * own, and a rebuild by hand is support work. Replaces `platform:analytics:rebuild_view` and
+   * `platform:analytics:refresh_view` (AnalyticsRebuildFactsPermission1790203200000).
    */
-  ANALYTICS_REBUILD_VIEW: 'platform:analytics:rebuild_view',
-  ANALYTICS_REFRESH_VIEW: 'platform:analytics:refresh_view',
+  ANALYTICS_REBUILD_FACTS: 'platform:analytics:rebuild_facts',
 
   /**
    * Reference data every tenant reads: the currency catalogue and the units of measure. A tenant

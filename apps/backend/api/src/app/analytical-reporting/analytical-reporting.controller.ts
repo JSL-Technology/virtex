@@ -18,16 +18,16 @@ import { InModule } from '../shared/product-scope/product-scope';
  *
  * `query` lee los datos de UN inquilino: un permiso de inquilino es el guard correcto.
  *
- * `refresh-view` y `synchronize-view` actuaban sobre `analytical_report_data`, una sola vista
- * materializada para toda la instalación, y por eso piden un permiso de PLATAFORMA (que el `'*'`
- * de un rol de inquilino no satisface) y, la reconstrucción, un step-up de un solo uso.
+ * `rebuild-facts` recalcula los hechos de la empresa que llama desde su libro
+ * (`AnalyticalReportingService.rebuildFacts`). La base los mantiene al día en la misma transacción
+ * que cambia el libro, y la comprobación horaria repara por sí sola la deriva que encuentre: un
+ * recálculo a mano es trabajo de soporte. Por eso pide un permiso de PLATAFORMA (que el `'*'` de un
+ * rol de inquilino no satisface), su permiso de inquilino y un step-up de un solo uso.
  *
- * Desde AUDIT-003 el cubo es `analytical_ledger_facts`, una tabla con RLS que la base mantiene al
- * día en la misma transacción que cambia el libro. Las dos rutas recalculan ahora solo los datos
- * de la empresa que llama, sin DDL (`AnalyticalReportingService.rebuildFacts`). Los controles se
- * conservan tal cual: recalcular sigue siendo una operación de mantenimiento, no de usuario, y
- * aflojar un control de acceso no forma parte de este cambio. Se mantienen las dos rutas por
- * compatibilidad con quien ya las llama.
+ * Hasta `AnalyticsRebuildFactsPermission1790203200000` había dos rutas que hacían lo mismo,
+ * `refresh-view` y `synchronize-view`, «por compatibilidad con quien ya las llama». No las llamaba
+ * nadie, y el step-up de la segunda no protegía nada: la misma operación se alcanzaba por la
+ * primera sin él. Esta ruta pide los controles de las dos.
  *
  * Cada ruta de plataforma sigue declarando también su permiso de inquilino: el `PermissionsGuard`
  * global deniega toda ruta que no declare ninguno, así que sin él quedarían inalcanzables en lugar
@@ -51,28 +51,15 @@ export class AnalyticalReportingController {
   }
 
   /**
-   * Recalcula los datos analíticos de la empresa que llama. Se ESPERA la promesa: un fallo llega
-   * al llamante como un 400 con su causa.
+   * Recalcula los hechos analíticos de la empresa que llama. Un fallo llega al manejador central de
+   * errores con su causa intacta, como cualquier otro: no es un error del llamante.
    */
-  @Post('refresh-view')
-  @HasPermission(PERMISSIONS.ANALYTICS_MANAGE_VIEWS)
-  @RequiresPlatformPermission(PLATFORM_PERMISSIONS.ANALYTICS_REFRESH_VIEW)
+  @Post('rebuild-facts')
   @HttpCode(HttpStatus.OK)
-  async refreshView() {
-    return this.reportingService.rebuildFacts();
-  }
-
-  /**
-   * Antes destruía y recreaba la vista con las columnas de dimensión de toda la instalación. Las
-   * dimensiones son ahora claves de un `jsonb`, así que no hay forma que sincronizar: recalcula
-   * los datos de la empresa que llama, como `refresh-view`.
-   */
-  @Post('synchronize-view')
-  @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.SYSTEM_MANAGE_VIEWS)
-  @RequiresPlatformPermission(PLATFORM_PERMISSIONS.ANALYTICS_REBUILD_VIEW)
-  @RequireStepUp(StepUpScope.REBUILD_ANALYTICAL_VIEW)
-  async synchronizeView() {
+  @HasPermission(PERMISSIONS.ANALYTICS_REBUILD_FACTS)
+  @RequiresPlatformPermission(PLATFORM_PERMISSIONS.ANALYTICS_REBUILD_FACTS)
+  @RequireStepUp(StepUpScope.REBUILD_ANALYTICAL_FACTS)
+  async rebuildFacts() {
     return this.reportingService.rebuildFacts();
   }
 }

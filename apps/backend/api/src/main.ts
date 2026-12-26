@@ -49,7 +49,8 @@ export function timingSafeEquals(a: string, b: string): boolean {
  * service re-threw after rolling back, and a dimension whose name failed validation was enough
  * for any tenant administrator to take the API down — repeatedly, at will.
  *
- * The call site is fixed (that route awaits now, and the name is validated at the DTO). This is
+ * The call site is fixed (the route, now `rebuild-facts`, awaits, and the name is validated at the
+ * DTO). This is
  * the backstop for the class rather than the instance: 96 places in this codebase open their own
  * transactions, and one of them forgetting an `await` should cost a log line and a request, not
  * the process serving every other customer.

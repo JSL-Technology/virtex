@@ -1013,3 +1013,55 @@ Nada de esto se desplegó.
   sellar con el cifrador. Ida y vuelta en `virtex_probe`: el mismo esquema.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-21 · Dos rutas hacían lo mismo y el step-up de una no protegía nada
+
+Es lo legacy L-15.
+
+**Evidencia.** En `analytical-reporting/analytical-reporting.controller.ts`, en `7d060548`:
+
+- `@Post('refresh-view')` (línea 57) y `@Post('synchronize-view')` (línea 70) llamaban las dos a
+  `this.reportingService.rebuildFacts()`.
+- Su comentario lo decía: «Se mantienen las dos rutas por compatibilidad con quien ya las llama»
+  (línea 29). Ningún cliente las llamaba: ni el navegador, ni el punto de venta, ni las librerías.
+- Solo la segunda pedía `@RequireStepUp(StepUpScope.REBUILD_ANALYTICAL_VIEW)` (línea 74). La misma
+  operación se alcanzaba por la primera sin step-up, así que el step-up no protegía nada.
+
+Sus cuatro permisos nombraban una vista que ya no existe:
+
+- de inquilino: `analytics:manage_views` y `system:manage_views`;
+- de plataforma: `platform:analytics:rebuild_view` y `platform:analytics:refresh_view`.
+
+`rebuildFacts` (`analytical-reporting.service.ts`, líneas 77-78) capturaba cualquier error y lanzaba
+`BadRequestError('analytical_reporting.analytical_view_could_not_synchronized_p1', { p1:
+error.message })`. Un rechazo de la base se presentaba como error del llamante, un 400, y su texto
+salía en la respuesta.
+
+**Corrección.**
+
+- Una ruta, `POST analytical-reporting/rebuild-facts`, con los controles de las dos:
+  - permiso de inquilino `analytics:rebuild_facts`;
+  - permiso de plataforma `platform:analytics:rebuild_facts`;
+  - step-up de un solo uso `rebuild_analytical_facts`.
+
+  No se pierde ningún control: los de cada ruta quedan en esta.
+- `1790203200000-AnalyticsRebuildFactsPermission` escribe la palabra nueva en cada rol que guardaba
+  una vieja, en su lugar y una vez. El rol de plataforma «Platform Operations» incluido. El down
+  devuelve cada palabra nueva como las dos viejas, que juntas alcanzan lo mismo.
+- `rebuildFacts` no captura nada. El fallo llega al manejador central con su causa, y el job horario
+  ya maneja los suyos por empresa (`forEachTenant`).
+- Se retiran el mensaje que llevaba el error y las etiquetas de los permisos viejos. Los comentarios
+  que describían la vista (el DTO de dimensiones, `main.ts`) dicen lo que es ahora.
+
+**Pruebas.**
+
+- `analytics-rebuild-facts-permission.migration.spec.ts`, en PostgreSQL, con pasos confirmados: un
+  rol con las dos palabras de inquilino, uno con solo `system:manage_views`, uno con un hueco, uno
+  ajeno, y el rol de plataforma tal como lo dejó su semilla. Se prueban up, down y up otra vez.
+- `analytical-ledger-facts.spec.ts` › «a rebuild that fails reaches the caller as the failure it
+  is»: sin empresa, la función se niega con 42501, y ese error es el que llega, no uno con clave de
+  mensaje. Con el código anterior llegaba `BadRequestError`.
+- `route-authorisation.spec.ts` y las pruebas de step-up del servidor y del navegador, con el
+  alcance renombrado.
+
+Estado: I · P · PG. Pendiente: CI.

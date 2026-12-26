@@ -23,7 +23,7 @@ Decisión en [ADR-0042](../adr/0042-modelo-analitico-incremental.md).
 | `virtex_app` solo tiene `SELECT`. Escribir o llamar a las funciones internas da `42501` | I · PG | `analytical-ledger-facts.spec.ts` › «only the database writes it» |
 | Triggers por sentencia (asientos, líneas, valoraciones, cuentas y segmentos) que mantienen el cubo en la misma transacción. Un rollback no deja nada | I · PG | `analytical-ledger-facts.spec.ts` › «the database keeps it current». Con el trigger de estado desactivado fallan 10 de 17 |
 | `analytics_rebuild_organization()` y `analytics_fact_drift()` se acotan a `app.current_organization` y se niegan sin él | I · PG | «rebuild and drift»: reconstruir A no toca B |
-| La aplicación no emite DDL. `refresh-view` y `synchronize-view` recalculan solo a quien llama y conservan sus controles | I · PG | `analytical-reporting.service.ts`; `route-authorisation.spec.ts` en verde |
+| La aplicación no emite DDL. `refresh-view` y `synchronize-view` recalculaban solo a quien llama y conservaban sus controles; las reemplaza `rebuild-facts`, con los controles de las dos (F-21) | I · PG | `analytical-reporting.service.ts`; `route-authorisation.spec.ts` en verde |
 | Cron horario: comprueba, repara y emite métricas sin etiqueta de organización | I · PG | «the hourly check finds a drift, repairs it, and counts it without naming the company» |
 | Corregidos el group by de varias dimensiones y el total paginado | I · PG | «groups by several dimensions at once, and counts the groups»; «pages over groups» |
 | Migración con backfill y `down` que restaura la vista | I · PG | Ida, vuelta e ida en `virtex_test`: 2627 hechos, igual que las filas de la vista |

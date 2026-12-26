@@ -315,6 +315,14 @@ describeWithDb('analytical_ledger_facts', () => {
       await expect(db.uow.query(`SELECT * FROM analytics_fact_drift()`)).rejects.toMatchObject({ code: '42501' });
     });
 
+    it('a rebuild that fails reaches the caller as the failure it is, not as a 400 carrying its message', async () => {
+      // It used to catch every error and throw BadRequestError with the raw message as a parameter:
+      // a refusal of the database read as the caller's mistake, and its text went out in the body.
+      const failure = service.rebuildFacts();
+      await expect(failure).rejects.toMatchObject({ code: '42501' });
+      await expect(failure).rejects.not.toMatchObject({ messageKey: expect.anything() });
+    });
+
     it('a current cube has no drift', async () => {
       expect(await db.asTenant(orgA, () => service.drift())).toEqual({ missing: 0, unexpected: 0 });
     });

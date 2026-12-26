@@ -102,7 +102,7 @@ export async function dropTermRules(q: QueryRunner): Promise<void> {
  * Going back to the previous image is how a bad release is undone (docs/operacion/releases-y-
  * reversion.md), and a rolling deploy runs both images at once. The previous version computes a due
  * date from `customers.payment_term_days`, `suppliers.payment_term_days` and
- * `organization_settings.default_payment_term_days`, shows `customers."paymentTerms"`, and writes
+ * `organization_settings.default_payment_term_days`, shows the `"paymentTerms"` column of `customers`, and writes
  * all four; this one reads and writes `payment_term_id` and `payment_terms.is_default`. Whichever
  * writes, both must give the same date:
  *

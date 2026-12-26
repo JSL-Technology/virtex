@@ -66,18 +66,13 @@ export class AnalyticalReportingService {
    * old `DROP`/`CREATE` of a shared view did.
    */
   async rebuildFacts(): Promise<LocalizedMessage> {
-    try {
-      const [{ written }] = await this.db.query(
-        `SELECT "public".analytics_rebuild_organization()::text AS written`,
-      );
-      this.logger.log(`Analytical facts rebuilt: ${written} row(s).`);
-      return { messageKey: 'analytical_reporting.facts_rebuilt_p1', messageParams: { p1: written } };
-    } catch (error) {
-      this.logger.error('Rebuilding the analytical facts failed.', (error as Error).stack);
-      throw new BadRequestError('analytical_reporting.analytical_view_could_not_synchronized_p1', {
-        p1: (error as Error).message,
-      });
-    }
+    // No catch: a failure here is the database's or the facts function's, not the caller's. It goes
+    // to the central handler with its cause, and the hourly check reports the drift it leaves.
+    const [{ written }] = await this.db.query(
+      `SELECT "public".analytics_rebuild_organization()::text AS written`,
+    );
+    this.logger.log(`Analytical facts rebuilt: ${written} row(s).`);
+    return { messageKey: 'analytical_reporting.facts_rebuilt_p1', messageParams: { p1: written } };
   }
 
   /** How far the current company's facts are from its ledger. Zero and zero is current. */

@@ -8,12 +8,17 @@ export const REPORTS_PERMISSIONS = {
   DATASHEETS_MANAGE: 'datasheets:manage',
 
   /**
-   * The analytical store: arbitrary queries and materialised-view maintenance. A query here can
-   * read across modules, which is precisely why it cannot inherit the caller's module permissions
-   * by accident.
+   * The analytical store. A query here can read across modules, which is precisely why it cannot
+   * inherit the caller's module permissions by accident.
    */
   ANALYTICS_QUERY: 'analytics:query',
-  ANALYTICS_MANAGE_VIEWS: 'analytics:manage_views',
+  /**
+   * Recompute the company's analytical facts from its ledger: the tenant half of a maintenance
+   * operation whose platform half is `platform:analytics:rebuild_facts`. Replaces
+   * `analytics:manage_views` and `system:manage_views`, which named a view that no longer exists
+   * (AnalyticsRebuildFactsPermission1790203200000).
+   */
+  ANALYTICS_REBUILD_FACTS: 'analytics:rebuild_facts',
 
   /** Aggregated sales intelligence. */
   BI_VIEW: 'bi:view',

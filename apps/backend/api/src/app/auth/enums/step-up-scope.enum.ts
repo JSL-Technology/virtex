@@ -85,15 +85,14 @@ export enum StepUpScope {
    */
   VIEW_PAYROLL_DATA = 'view_payroll_data',
   /**
-   * Rebuilding the shared analytical view.
+   * Recomputing a company's analytical facts by hand (`POST analytical-reporting/rebuild-facts`).
    *
-   * `synchronizeView` DROPs `analytical_report_data` and recreates it for the whole installation.
-   * It is destructive, it is platform-wide, and until this audit it was reachable with nothing but
-   * a live session and a permission every tenant administrator holds. Single-use: one
-   * re-authentication must not cover an unbounded number of rebuilds of a view every customer
-   * reports from.
+   * It was `rebuild_analytical_view`, when the route dropped and recreated one view every customer
+   * reported from. The rebuild now touches one company's rows, but it is still a maintenance
+   * operation run by a person, on another company's data: single-use, so one re-authentication does
+   * not cover an unbounded number of rebuilds.
    */
-  REBUILD_ANALYTICAL_VIEW = 'rebuild_analytical_view',
+  REBUILD_ANALYTICAL_FACTS = 'rebuild_analytical_facts',
   // ---------------------------------------------------------------------------------------
   // The second pass. The same data and the same money were behind step-up on one route and a
   // bare session on its neighbour: payslips asked for it, the salary history and the bank
@@ -165,7 +164,7 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.PUBLISH_EXTENSION,
   StepUpScope.APPROVE_PAYROLL,
   StepUpScope.MANAGE_INTEGRATIONS,
-  StepUpScope.REBUILD_ANALYTICAL_VIEW,
+  StepUpScope.REBUILD_ANALYTICAL_FACTS,
   StepUpScope.MOVE_FUNDS,
   StepUpScope.MANAGE_BANK_ACCOUNTS,
   StepUpScope.MANAGE_FISCAL_CREDENTIALS,

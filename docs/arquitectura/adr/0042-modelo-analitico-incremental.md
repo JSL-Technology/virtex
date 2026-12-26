@@ -84,9 +84,11 @@ El cubo analítico era una vista materializada, `analytical_report_data`. Tenía
 
 **Endpoints:**
 
-- `refresh-view` y `synchronize-view` se conservan por compatibilidad.
-- Ahora recalculan solo la empresa que llama.
-- Mantienen sus controles de acceso (permiso de plataforma y, en la reconstrucción, step-up).
+- Una sola ruta, `POST analytical-reporting/rebuild-facts`, recalcula solo la empresa que llama.
+- Pide los controles de las dos que reemplaza, `refresh-view` y `synchronize-view`: el permiso de
+  inquilino `analytics:rebuild_facts`, el de plataforma `platform:analytics:rebuild_facts` y un
+  step-up de un solo uso (`1790203200000-AnalyticsRebuildFactsPermission`, F-21).
+- Un fallo llega al manejador central con su causa; ya no sale como un 400 con el mensaje de la base.
 
 **Correcciones incluidas:**
 

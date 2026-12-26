@@ -169,11 +169,6 @@
     "en": "User {{id}} was not found in your organization",
     "pt": "Usuário {{id}} não encontrado na sua organização"
   },
-  "users.user_not_found": {
-    "es": "Usuario no encontrado",
-    "en": "User not found",
-    "pt": "Usuário não encontrado"
-  },
   "users.user_session_has_closed": {
     "es": "Se ha cerrado la sesión del usuario.",
     "en": "The user's session has been closed.",

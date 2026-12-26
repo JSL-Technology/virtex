@@ -164,11 +164,6 @@
     "en": "Change status",
     "pt": "Alterar a situação"
   },
-  "permissions.actions.manage_views": {
-    "es": "Administrar vistas",
-    "en": "Manage views",
-    "pt": "Administrar visões"
-  },
   "permissions.actions.match": {
     "es": "Conciliar",
     "en": "Match",
@@ -213,6 +208,11 @@
     "es": "Consultar",
     "en": "Query",
     "pt": "Consultar"
+  },
+  "permissions.actions.rebuild_facts": {
+    "es": "Recalcular los datos analíticos",
+    "en": "Rebuild the analytical data",
+    "pt": "Recalcular os dados analíticos"
   },
   "permissions.actions.record_movements": {
     "es": "Registrar movimientos",
