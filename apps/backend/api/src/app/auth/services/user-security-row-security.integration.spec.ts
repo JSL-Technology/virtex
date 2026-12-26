@@ -90,17 +90,21 @@ describeWithDb('user_security row-level security', () => {
     const reach = async (m: { query: (sql: string, p?: unknown[]) => Promise<unknown> }) => ({
       seen: ((await m.query(`SELECT count(*)::int AS n FROM user_security WHERE user_id = $1`, [alice])) as Array<{ n: number }>)[0].n,
       changed: ((await m.query(`UPDATE user_security SET failed_login_attempts = 0 WHERE user_id = $1`, [alice])) as [unknown, number])[1],
-      removed: ((await m.query(`DELETE FROM user_security WHERE user_id = $1`, [alice])) as [unknown, number])[1],
+      // Last: refused by its grants, it ends the transaction it runs in.
+      removed: await m
+        .query(`DELETE FROM user_security WHERE user_id = $1`, [alice])
+        .then(() => 'removed', refusedWith('42501', /permission denied for table user_security/)),
     });
     for (const notHers of [
       (work: typeof reach) => db.asRequest(elsewhere, bob, work),
       (work: typeof reach) => db.asTenant(home, work),
       (work: typeof reach) => work(db.app),
     ]) {
-      expect(await notHers(reach)).toEqual({ seen: 0, changed: 0, removed: 0 });
+      expect(await notHers(reach)).toEqual({ seen: 0, changed: 0, removed: 'refused' });
     }
-    // Hers: she reads and changes her row, and does not remove it either.
-    expect(await db.asPerson(alice, reach)).toEqual({ seen: 1, changed: 1, removed: 0 });
+    // Hers: she reads and changes her row, and does not remove it either: the application is not
+    // granted DELETE (RetirePreviousVersionSessions1790202200000).
+    expect(await db.asPerson(alice, reach)).toEqual({ seen: 1, changed: 1, removed: 'refused' });
     expect(await row(alice)).toBeDefined();
     // Nobody opens a row for someone else.
     const nobodyYet = randomUUID();

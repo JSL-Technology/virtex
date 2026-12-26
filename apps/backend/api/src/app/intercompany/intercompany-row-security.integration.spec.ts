@@ -95,11 +95,11 @@ describeWithDb('intercompany_transactions row-level security', () => {
   });
 
   it('is never deleted by the application', async () => {
-    const removed = await db.asTenant(sender, async (manager) => {
-      const result = await manager.query(`DELETE FROM intercompany_transactions WHERE id = $1`, [movement]);
-      return result[1] as number;
+    // Not granted DELETE (RetirePreviousVersionSessions1790202200000): refused before any policy is asked.
+    await expect(db.asTenant(sender, (manager) => manager.query(`DELETE FROM intercompany_transactions WHERE id = $1`, [movement]))).rejects.toMatchObject({
+      code: '42501',
+      message: expect.stringMatching(/permission denied for table intercompany_transactions/),
     });
-    expect(removed).toBe(0);
     await expect(visible(sender)).resolves.toEqual([{ n: 1 }]);
   });
 });

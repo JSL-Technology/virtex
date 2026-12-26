@@ -101,9 +101,9 @@ describeWithDb('pending_registrations row-level security', () => {
         )
         .then(() => 'written', refused),
     });
-    // The table is FORCED and this version's connections have no policy: a read, a rewrite or a
-    // removal sees no row, and an insert is refused.
-    const nothing = { read: 0, rewritten: 0, removed: 0, written: 'refused' };
+    // The application holds no privilege on the table at all (RetirePreviousVersionSessions1790202200000): every statement is refused by
+    // its grants, before any policy is asked.
+    const nothing = { read: 'refused', rewritten: 'refused', removed: 'refused', written: 'refused' };
     for (const outcome of [
       await reach(db.app),
       await db.asTenant(company, (m) => reach(m)),

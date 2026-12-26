@@ -115,7 +115,11 @@ describeWithDb('organization_invitations row-level security', () => {
         m.query(`UPDATE organization_invitations SET status = 'ACCEPTED', organization_id = $2 WHERE id = $1`, [forAna, outsider]),
       ),
     ).resolves.toEqual([[], 0]);
-    await expect(db.asRequest(addresseeHome, ana, (m) => m.query(`DELETE FROM organization_invitations WHERE id = $1`, [forAna]))).resolves.toEqual([[], 0]);
+    // Nobody deletes one: the application is not granted DELETE (RetirePreviousVersionSessions1790202200000).
+    await expect(db.asRequest(addresseeHome, ana, (m) => m.query(`DELETE FROM organization_invitations WHERE id = $1`, [forAna]))).rejects.toMatchObject({
+      code: '42501',
+      message: expect.stringMatching(/permission denied for table organization_invitations/),
+    });
     await expect(statusOf(forAna)).resolves.toEqual({ status: 'PENDING', organization_id: inviting, role_id: role });
 
     // The inviting company can.

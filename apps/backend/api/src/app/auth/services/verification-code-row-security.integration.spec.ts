@@ -65,19 +65,23 @@ describeWithDb('verification_codes row-level security', () => {
       target: address('alicia'),
       expiresAt: inFiveMinutes(),
     });
-    const reach = async (m: { query: (sql: string, p?: unknown[]) => Promise<unknown> }) => ({
-      read: ((await m.query(`SELECT count(*)::int AS n FROM verification_codes WHERE user_id = $1`, [alice])) as Array<{ n: number }>)[0].n,
-      reset: ((await m.query(`UPDATE verification_codes SET attempts = 0 WHERE user_id = $1`, [alice])) as [unknown, number])[1],
-      removed: ((await m.query(`DELETE FROM verification_codes WHERE user_id = $1`, [alice])) as [unknown, number])[1],
-      written: await m
-        .query(`INSERT INTO verification_codes (target, code, type, "expiresAt") VALUES ($1, 'x', 'EMAIL_VERIFY', now())`, [address('intruso')])
-        .then(() => 'written', refused),
+    type Queryable = { query: (sql: string, p?: unknown[]) => Promise<unknown> };
+    // Each statement in a context of its own: a refused one ends the transaction it runs in.
+    const reach = async (within: (work: (m: Queryable) => Promise<unknown>) => Promise<unknown>) => ({
+      read: await within((m) => m.query(`SELECT count(*)::int AS n FROM verification_codes WHERE user_id = $1`, [alice])).then(() => 'read', refused),
+      reset: await within((m) => m.query(`UPDATE verification_codes SET attempts = 0 WHERE user_id = $1`, [alice])).then(() => 'reset', refused),
+      removed: await within((m) => m.query(`DELETE FROM verification_codes WHERE user_id = $1`, [alice])).then(() => 'removed', refused),
+      written: await within((m) =>
+        m.query(`INSERT INTO verification_codes (target, code, type, "expiresAt") VALUES ($1, 'x', 'EMAIL_VERIFY', now())`, [address('intruso')]),
+      ).then(() => 'written', refused),
     });
-    const nothing = { read: 0, reset: 0, removed: 0, written: 'refused' };
-    expect(await db.asPerson(alice, reach)).toEqual(nothing);
-    expect(await db.asRequest(company, alice, reach)).toEqual(nothing);
-    expect(await db.asTenant(company, reach)).toEqual(nothing);
-    expect(await reach(db.app)).toEqual(nothing);
+    // The application holds no privilege on the table at all (RetirePreviousVersionSessions1790202200000): every statement is refused by
+    // its grants, before any policy is asked.
+    const nothing = { read: 'refused', reset: 'refused', removed: 'refused', written: 'refused' };
+    expect(await reach((work) => db.asPerson(alice, work))).toEqual(nothing);
+    expect(await reach((work) => db.asRequest(company, alice, work))).toEqual(nothing);
+    expect(await reach((work) => db.asTenant(company, work))).toEqual(nothing);
+    expect(await reach((work) => work(db.app))).toEqual(nothing);
     expect(await stored('user_id = $1', [alice])).toHaveLength(1);
   });
 

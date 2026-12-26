@@ -142,10 +142,11 @@ describeWithDb('notification row-level security', () => {
     await expect(
       db.asRequest(companyA, alice, (manager) => manager.query(`UPDATE notification SET organization_id = $2 WHERE id = $1`, [notice.id, companyB])),
     ).rejects.toMatchObject({ code: '42501' });
-    // No one deletes a notice: the company's go with it.
+    // No one deletes a notice: the company's go with it. The application is not granted DELETE
+    // (RetirePreviousVersionSessions1790202200000).
     await expect(
       db.asRequest(companyA, alice, (manager) => manager.query(`DELETE FROM notification WHERE id = $1`, [notice.id])),
-    ).resolves.toEqual([[], 0]);
+    ).rejects.toMatchObject({ code: '42501', message: expect.stringMatching(/permission denied for table notification/) });
     await expect(stored(notice.id)).resolves.toMatchObject({ userId: alice, organization_id: companyA });
   });
 
