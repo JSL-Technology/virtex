@@ -1,8 +1,8 @@
-import { Organization } from '../../organizations/entities/organization.entity';
 import { NumberSeriesService } from './number-series.service';
 import { numberSeriesFor } from './number-series.testing';
 import {
   AppRoleHarness,
+  createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
@@ -30,16 +30,9 @@ describeWithDb('the previous version numbering beside this one', () => {
   const organizations: string[] = [];
 
   const newOrganization = async (): Promise<string> => {
-    const repo = db.admin.getRepository(Organization);
-    const org = await repo.save(
-      repo.create({
-        legalName: `Previous numbering ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-        booksLanguage: 'es',
-      } as Partial<Organization>),
-    );
-    organizations.push(org.id);
-    return org.id;
+    const org = await createTestOrganization(db.admin, 'Previous numbering');
+    organizations.push(org);
+    return org;
   };
 
   /** This version takes a number, in a unit of work of its own (a request of its own). */

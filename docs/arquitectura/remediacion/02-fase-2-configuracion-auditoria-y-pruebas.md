@@ -56,7 +56,7 @@ Suites de administrador por diseño:
 | Suite | Motivo |
 |---|---|
 | `database/neutral-chart-of-accounts.migration` | ejecuta una migración, que solo ejecuta el dueño del esquema |
-| `database/split-procurement-manage.migration` | ejecuta `up` y `down` de una migración |
+| `roles/split-procurement-manage.migration` | ejecuta `up` y `down` de una migración |
 | `database/payment-terms.migration` | migra una base propia hacia delante y hacia atrás |
 | `database/same-tenant-references` | fija las guardas de mismo inquilino en cada FK, la defensa de los caminos que RLS no cubre |
 | `database/tenant-deletion` | el borrado de una empresa lo ejecuta el dueño del esquema |

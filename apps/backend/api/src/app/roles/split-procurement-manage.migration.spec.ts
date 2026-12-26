@@ -2,8 +2,8 @@ import { DataSource, QueryRunner } from 'typeorm';
 import { PERMISSION_ALIASES } from '@virtex/shared/types';
 import { createTestOrganization, describeWithDb } from '../common/database/testing/integration-db';
 import { MigrationProbe, openMigrationProbe } from '../common/database/testing/migration-probe';
-import { Role } from '../roles/entities/role.entity';
-import { SplitProcurementManage1790140300000 } from './migrations/1790140300000-SplitProcurementManage';
+import { Role } from './entities/role.entity';
+import { SplitProcurementManage1790140300000 } from '../database/migrations/1790140300000-SplitProcurementManage';
 
 /**
  * ARQ-10: `procurement:manage` becomes six per-resource permissions, stored compact — the word while

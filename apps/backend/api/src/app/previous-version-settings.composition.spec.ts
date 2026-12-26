@@ -1,13 +1,13 @@
-import { Organization } from '../../organizations/entities/organization.entity';
-import { LedgerSettings } from '../../accounting/settings/ledger-settings.entity';
-import { AccountDefaults } from '../../chart-of-accounts/entities/account-defaults.entity';
-import { CollectionsSettings } from '../../collections/settings/collections-settings.entity';
+import { Organization } from './organizations/entities/organization.entity';
+import { LedgerSettings } from './accounting/settings/ledger-settings.entity';
+import { AccountDefaults } from './chart-of-accounts/entities/account-defaults.entity';
+import { CollectionsSettings } from './collections/settings/collections-settings.entity';
 import {
   AppRoleHarness,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
-} from '../../common/database/testing/integration-db';
+} from './common/database/testing/integration-db';
 
 /**
  * The previous version's settings columns and the domains' tables are one configuration

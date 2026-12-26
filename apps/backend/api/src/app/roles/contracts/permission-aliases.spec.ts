@@ -1,6 +1,6 @@
 import { expandRetiredPermissions, hasPermission } from '@virtex/shared/util-auth';
 import { ALL_PERMISSIONS, PERMISSION_ALIASES, PERMISSIONS } from '@virtex/shared/types';
-import { readStoredPermissions } from '../../roles/contracts/stored-permissions';
+import { readStoredPermissions } from './stored-permissions';
 
 /**
  * ARQ-10: `procurement:manage` was one word for six resources, so a warehouse clerk who had to

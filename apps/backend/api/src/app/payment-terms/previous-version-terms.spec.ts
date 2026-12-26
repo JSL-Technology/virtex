@@ -1,9 +1,8 @@
 import { QueryRunner } from 'typeorm';
-import { Organization } from '../organizations/entities/organization.entity';
-import { Customer } from '../customers/entities/customer.entity';
 import { PaymentTerm, PaymentTermInstallmentRow } from './entities/payment-term.entity';
 import {
   AppRoleHarness,
+  createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
@@ -28,21 +27,15 @@ describeWithDb('payment terms beside the previous version', () => {
 
   /** A company as the previous version creates one: its settings row, and no payment term. */
   const newOrganization = async (defaultDays = 0): Promise<string> => {
-    const repo = db.admin.getRepository(Organization);
-    const org = await repo.save(
-      repo.create({
-        legalName: `Previous terms ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      } as Partial<Organization>),
-    );
-    organizations.push(org.id);
-    await db.asTenant(org.id, (m) =>
+    const org = await createTestOrganization(db.admin, 'Previous terms');
+    organizations.push(org);
+    await db.asTenant(org, (m) =>
       m.query(`INSERT INTO "organization_settings" ("organization_id", "base_currency", "default_payment_term_days") VALUES ($1, 'DOP', $2)`, [
-        org.id,
+        org,
         defaultDays,
       ]),
     );
-    return org.id;
+    return org;
   };
 
   const previousCustomer = (org: string, name: string, days: number | null, sentence: string | null = null) =>
@@ -111,8 +104,7 @@ describeWithDb('payment terms beside the previous version', () => {
   it("still gives them when the previous version's signup has already put a customer on a term", async () => {
     // Its signup writes «Consumidor final» at 0 days in the company's own transaction: the cash term
     // exists before the commit, and the company must still get the others and its default.
-    const repo = db.admin.getRepository(Organization);
-    const org = (await repo.save(repo.create({ legalName: `Signup ${Date.now()}`, timezone: 'America/Santo_Domingo' } as Partial<Organization>))).id;
+    const org = await createTestOrganization(db.admin, 'Signup');
     organizations.push(org);
     await db.asTenant(org, (manager) =>
       manager.transaction(async (m) => {
@@ -132,8 +124,7 @@ describeWithDb('payment terms beside the previous version', () => {
   });
 
   it('leaves alone a company whose transaction gave it its own terms', async () => {
-    const repo = db.admin.getRepository(Organization);
-    const org = (await repo.save(repo.create({ legalName: `Own terms ${Date.now()}`, timezone: 'America/Santo_Domingo' } as Partial<Organization>))).id;
+    const org = await createTestOrganization(db.admin, 'Own terms');
     organizations.push(org);
     // One transaction, as the provisioning writes a company's settings and its terms.
     await db.asTenant(org, (manager) => manager.transaction(async (m) => {
@@ -179,10 +170,7 @@ describeWithDb('payment terms beside the previous version', () => {
     const customer = await previousCustomer(org, 'Cliente', 30, 'Neto 30');
     const sixty = await db.asTenant(org, (m) => m.findOneByOrFail(PaymentTerm, { organizationId: org, code: 'NET60' }));
 
-    await db.asTenant(org, async (m) => {
-      const row = await m.findOneByOrFail(Customer, { id: customer });
-      await m.save(Object.assign(row, { paymentTermId: sixty.id }));
-    });
+    await db.asTenant(org, (m) => m.query(`UPDATE "customers" SET "payment_term_id" = $2 WHERE "id" = $1`, [customer, sixty.id]));
     expect(await party(org, customer)).toEqual({ code: 'NET60', days: 60, sentence: 'Neto 60 días' });
 
     // Split and renamed in one transaction: the date by which everything is due, the new name where

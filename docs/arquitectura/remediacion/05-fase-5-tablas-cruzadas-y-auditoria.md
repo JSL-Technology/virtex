@@ -684,6 +684,20 @@ Evidencia (PostgreSQL 16 local, no CI):
   `verify:app-role-suites`, `verify:data-access`, `verify:tenant-scope`, `verify:ledger`,
   `verify:journal-api`, `verify:fixed-assets`, `verify:purchasing` y `verify:group-operations`.
 
+### Segunda ronda: las pruebas de compatibilidad de la reversión
+
+Después de la integración de `main`, `verify:boundaries` volvió a fallar: 14 importaciones de más en
+specs, en siete pares. Todas venían de pruebas añadidas para la reversión de imagen (36a a 36d), no
+de código de producción. Se corrigieron sin tocar la línea base:
+
+| Spec | Qué importaba | Corrección |
+|---|---|---|
+| `previous-version-settings` | Las entidades de configuración de identidad, contabilidad, plan de cuentas y cobros | Prueba la sincronización con todos los dominios a la vez: es una prueba de la aplicación compuesta y pasa a la raíz (`previous-version-settings.composition.spec.ts`). |
+| `previous-version-numbering`, `previous-version-terms` | `Organization` y `Customer` | La empresa sale de la fábrica del arnés (`createTestOrganization`). El término que elige esta versión se escribe con SQL, que produce la misma sentencia. |
+| `split-procurement-manage.migration`, `permission-aliases` | `Role` y `stored-permissions`, desde plataforma | Prueban datos y contratos de roles, así que pasan al módulo de roles. |
+
+`verify:boundaries` vuelve a pasar sin regresiones, y las 36 pruebas de esas cinco specs pasan.
+
 ## Tablas que siguen sin política propia
 
 Las 19 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
