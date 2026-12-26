@@ -53,7 +53,7 @@ export class SigningReadinessService {
     if (!certificate) {
       throw new BadRequestError('einvoicing.certificate.none_active', { authority: policy.authority });
     }
-    assertStoredCertificateUsable(certificate, { country: policy.country, taxId: identity.taxId }, policy, {
+    assertStoredCertificateUsable(certificate, { country: policy.country, taxId: identity.taxId, timeZone: identity.timeZone }, policy, {
       allowTestCertificates: this.vault.testCertificatesAllowed(),
     });
   }

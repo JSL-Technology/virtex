@@ -1,0 +1,23 @@
+Receptor electrónico de Virtex Dev (RNC 130456781) — e-CF E310000000101 del emisor 101010632 (Otra Empresa SRL), 19-dic-2026
+
+1) URL que muestra la aplicación (prefijo duplicado)
+POST /api/v1/api/v1/einvoicing/do/receptor/130456781/fe/recepcion/api/ecf  ->  HTTP 404
+
+2) URL correcta, e-CF firmado íntegro
+POST /api/v1/einvoicing/do/receptor/130456781/fe/recepcion/api/ecf  ->  HTTP 200
+ARECF firmado: <Estado>0</Estado>  (e-CF recibido)
+
+3) Mismo e-CF con MontoTotal alterado (17700.00 -> 1770.00) sin volver a firmar
+HTTP 200  ARECF firmado: <Estado>1</Estado> <CodigoMotivoNoRecibido>2</CodigoMotivoNoRecibido>  (error de firma digital)
+
+4) Mismo e-CF enviado otra vez
+HTTP 200  ARECF firmado: <Estado>1</Estado> <CodigoMotivoNoRecibido>3</CodigoMotivoNoRecibido>  (envío duplicado)
+
+5) RNC receptor que no existe en el sistema (131999999)
+HTTP 404  {"code":"einvoicing.do.receptor_not_found"}
+
+6) Archivo que no es XML
+HTTP 415  {"code":"storage.content_not_allowed","params":{"allowed":"XML"}}
+
+7) e-CF con DOCTYPE y entidad externa (XXE: file:///etc/hostname)
+HTTP 415  {"code":"storage.content_not_allowed"}  — rechazado antes de interpretar el XML

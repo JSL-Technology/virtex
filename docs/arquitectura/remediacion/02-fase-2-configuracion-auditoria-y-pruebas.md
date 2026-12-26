@@ -10,11 +10,11 @@ cableado en `ci.yml`, pero no hay ejecución de CI de esta rama que lo acredite.
 
 ## ARQ-03 — cada dominio es dueño de su configuración
 
-Decisión en [ADR-0038](../adr/0038-configuracion-por-dominio.md).
+Decisión en [ADR-0040](../adr/0040-configuracion-por-dominio.md).
 
 | Cambio | Estado | Evidencia |
 |---|---|---|
-| Ocho tablas propias (`account_defaults`, `ledger_settings`, `fixed_asset_settings`, `procurement_settings`, `budget_settings`, `collections_settings`, `invoicing_settings`, `security_policies`). Cada una con PK por empresa, FK, RLS con `FORCE` y permisos de `virtex_app` | I · PG | migración `1790000000000-DomainOwnedSettings` con `down`; suites de cada dominio como `virtex_app` |
+| Ocho tablas propias (`account_defaults`, `ledger_settings`, `fixed_asset_settings`, `procurement_settings`, `budget_settings`, `collections_settings`, `invoicing_settings`, `security_policies`). Cada una con PK por empresa, FK, RLS con `FORCE` y permisos de `virtex_app` | I · PG | migración `1790140600000-DomainOwnedSettings` con `down`; suites de cada dominio como `virtex_app` |
 | Las cuentas por defecto con FK a `accounts` y guarda de mismo inquilino; los límites de la API como `CHECK` | I · PG | `database/same-tenant-references.spec.ts`; `organization-settings-sections.composition.spec.ts` (`CHK_collections_settings_reminder_days`) |
 | `EntitySettingsStore` y `DomainSettingsProvider`: un registro que la pantalla de configuración resuelve; los valores por defecto salen del esquema | I · PG | suites de configuración y `verify:*` adaptados (`90c099b5`) |
 | Las pruebas escriben la configuración donde vive (`setCompanySettings` por metadatos) | I · PG | tsc de specs de 97 errores a 0; suite completa de la API en verde en `9afc87b4` |
@@ -70,7 +70,7 @@ Ninguno se veía mientras las suites corrían como administrador, que se salta R
 
 | Fallo | Corrección | Estado | Evidencia |
 |---|---|---|---|
-| **Anulación de secuencias (ANECF).** El registro de lo que se dijo a la DGII se guardaba «fuera de la transacción». Dentro de la unidad de trabajo, el repositorio corre en la misma conexión. Si la DGII aceptaba y luego fallaba el cierre del rango, el registro ACCEPTED se revertía y el reintento declaraba el tramo por segunda vez | El registro se confirma en una conexión propia de la empresa (`runAsTenantJob`), mientras el rango sigue bloqueado en la transacción de la petición | I · PG | `bd5e3653`; `dgii-document-events.void-range.integration.spec.ts` 9/9 como `virtex_app` (fallaba antes de la corrección) |
+| **Anulación de secuencias (ANECF).** El registro de lo que se dijo a la DGII se guardaba «fuera de la transacción». Dentro de la unidad de trabajo, el repositorio corre en la misma conexión. Si la DGII aceptaba y luego fallaba el cierre del rango, el registro ACCEPTED se revertía y el reintento declaraba el tramo por segunda vez | El registro se confirma en una conexión propia de la empresa (`runAsTenantJob`), mientras el rango sigue bloqueado en la transacción de la petición | I · PG | `bd5e3653`; la prueba `dgii-document-events.void-range` 9/9 como `virtex_app` (fallaba antes de la corrección). Al integrar main la sustituyó su R-18, que cierra el rango primero y transmite sin transacción abierta; lo prueba `einvoicing/regimes/do/dgii-range-void.integration.spec.ts`, que ahora corre como `virtex_app` |
 | **Consolidación.** La eliminación de financiación intercompañía sumaba los dos lados en el contexto de la matriz. El lado de la filial (sus líneas y su cuenta intercompañía) se leía como cero bajo RLS, y la cuenta por pagar intragrupo no se eliminaba | Cada lado se lee en el contexto de su miembro (`groupScope.read`) | I · PG | `db31b802`; `consolidation.spec.ts` 23/23 (esperaba 0, recibía 1000) |
 | **Comprobación previa de límites del plan** (`PlanLimitCheckGuard`). Los guards de NestJS corren antes que el interceptor que abre la unidad de trabajo. Bajo RLS el guard cuenta cero y siempre deja pasar | **Pendiente (Fase 4).** La garantía real se mantiene: `enforceLimit` cuenta dentro de la transacción del handler | I (prueba) · PG | `lifetime-quota.integration.spec.ts`: fuera de la unidad de trabajo responde `true` con la cuota llena; dentro, `false` |
 

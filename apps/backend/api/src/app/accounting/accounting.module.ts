@@ -37,7 +37,6 @@ import { ChartOfAccountsModule } from '../chart-of-accounts/chart-of-accounts.mo
 import { FiscalCalendarService } from './fiscal-calendar.service';
 import { LedgerLookupService } from './services/ledger-lookup.service';
 import { CurrencyRevaluationService } from './services/currency-revaluation.service';
-import { OrganizationProvisioningHandler } from './handlers/organization-provisioning.handler';
 import { BookkeepingProvisioning } from './provisioning/bookkeeping.provisioning';
 import { AccountingInboxProvider } from './inbox/accounting-inbox.provider';
 import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
@@ -89,7 +88,6 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
     FiscalCalendarService,
     LedgerLookupService,
     CurrencyRevaluationService,
-    OrganizationProvisioningHandler,
     // The books: accounting's share of a new company's fiscal package (contracts/tenant-provisioning).
     BookkeepingProvisioning,
   ],

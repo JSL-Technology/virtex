@@ -45,9 +45,17 @@ export interface FiscalFieldSpec {
   /** True when the authority admits several answers at once (Colombia's DIAN responsibilities). */
   multiple?: boolean;
   options?: FiscalFieldOption[];
+  /** The codes mean nothing to whoever answers: only the labels are shown. */
+  hideCodes?: boolean;
   pattern?: string;
   example?: string;
   appliesTo?: TaxpayerKind[];
+  /**
+   * The authority asks it of every document, not only of the company: the company's answer is the
+   * default each document starts with, and a document may state its own (the Dominican
+   * «Tipo de ingreso», declared in each e-CF and each 607 line).
+   */
+  documentLevel?: boolean;
 }
 
 export interface CountryConfig {

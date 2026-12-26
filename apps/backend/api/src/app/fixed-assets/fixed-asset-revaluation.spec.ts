@@ -73,6 +73,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       db.uow.getRepository(JournalEntryAttachment),
       db.uow,
       {} as never,
+      {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,

@@ -26,6 +26,7 @@ import { NotFoundError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
 import { currentLanguage } from '../../i18n/request-locale';
 import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { localizedFiscalField } from '../contracts/localized-fiscal-field.contract';
 
 
 @Injectable()
@@ -311,12 +312,9 @@ export class LocalizationService implements OnModuleInit {
       marketStatus: profile.marketStatus,
       payrollAvailable: payrollImplemented(market.code),
       taxpayerKindRequired: taxpayerKindAffectsValidation(market.code),
-      fiscalFields: market.identity.fiscalFields.map((field) => ({
-        ...field,
-        label: t(field.label, field.labelKey),
-        help: field.help ? t(field.help, field.helpKey) : field.help,
-        options: field.options?.map((option) => ({ ...option, label: t(option.label, option.labelKey) })),
-      })),
+      fiscalFields: market.identity.fiscalFields.map((field) =>
+        localizedFiscalField(field, (key) => this.i18n.translate(key, currentLanguage())),
+      ),
       dateFormat: profile.formats.date,
       thousandSeparator: profile.formats.thousandSeparator,
       decimalSeparator: profile.formats.decimalSeparator,

@@ -8,10 +8,21 @@ import {
   FiscalSettingsService,
   MarketCoverage,
 } from '../../../core/api/fiscal-settings.service';
-import { EmissionModeCardComponent, FiscalRangesCardComponent, SigningCertificateCardComponent } from './shared';
+import {
+  AuthorityConductCardComponent,
+  ContingencyCardComponent,
+  EmissionModeCardComponent,
+  FiscalArchiveCardComponent,
+  FiscalRangesCardComponent,
+  OfflineTillsCardComponent,
+  ReceptorServicesCardComponent,
+  SigningCertificateCardComponent,
+  UnusedNumbersCardComponent,
+} from './shared';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import { VxBadgeComponent } from '../../../shared/components/badge';
+import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
 
 /**
  * The company's fiscal documents: how it issues them, the ranges its authority granted, and the
@@ -25,7 +36,7 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
 @Component({
   selector: 'app-fiscal-settings-page',
   standalone: true,
-  imports: [CommonModule, TranslateModule, VxBadgeComponent, EmissionModeCardComponent, FiscalRangesCardComponent, SigningCertificateCardComponent],
+  imports: [CountryNamePipe, CommonModule, TranslateModule, VxBadgeComponent, EmissionModeCardComponent, FiscalRangesCardComponent, UnusedNumbersCardComponent, SigningCertificateCardComponent, ReceptorServicesCardComponent, AuthorityConductCardComponent, ContingencyCardComponent, OfflineTillsCardComponent, FiscalArchiveCardComponent],
   templateUrl: './fiscal.page.html',
   styleUrls: ['./fiscal.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

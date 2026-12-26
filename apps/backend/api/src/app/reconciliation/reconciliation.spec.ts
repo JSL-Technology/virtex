@@ -40,6 +40,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { stateTestBooksCurrency } from '../organizations/contracts/organization-settings.testing';
 
 /**
  * Bank reconciliation.
@@ -74,6 +75,7 @@ describeWithDb('bank reconciliation', () => {
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
       db.uow,
+      {} as never,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
@@ -110,6 +112,7 @@ describeWithDb('bank reconciliation', () => {
       }),
     );
     organizationId = org.id;
+    await stateTestBooksCurrency(db.uow, organizationId, 'DOP');
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({
@@ -309,6 +312,7 @@ describeWithDb('bank reconciliation', () => {
             timezone: 'America/Santo_Domingo',
           }),
         );
+        await stateTestBooksCurrency(db.uow, other.id, 'DOP');
         await expect(
           reconciliation.importStatement(
             await inspectedFile('statementImport', 'ajeno.csv', CSV_ONE_DEPOSIT),
@@ -497,6 +501,7 @@ describeWithDb('bank reconciliation', () => {
             timezone: 'America/Santo_Domingo',
           }),
         );
+        await stateTestBooksCurrency(db.uow, other.id, 'DOP');
         const foreign = await db.admin.getRepository(Account).save(
           db.uow.getRepository(Account).create({
             organizationId: other.id,
@@ -596,6 +601,7 @@ describeWithDb('bank reconciliation', () => {
             timezone: 'America/Santo_Domingo',
           }),
         );
+        await stateTestBooksCurrency(db.uow, other.id, 'DOP');
         const otherLedger = await db.admin.getRepository(Ledger).save(
           db.uow.getRepository(Ledger).create({
             organizationId: other.id,

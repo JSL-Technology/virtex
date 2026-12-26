@@ -1,4 +1,5 @@
 
+import { supplierDocumentRefused } from './supplier-document-refusal';
 import { Injectable, Logger } from '@nestjs/common';
 import { Repository, EntityManager } from 'typeorm';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
@@ -420,11 +421,7 @@ export class VendorDebitNotesService {
     const country = (organization?.country ?? '').toUpperCase() || null;
     const checked = checkReceivedDocument(country, raw);
     if (checked.status === 'invalid') {
-      throw new BadRequestError('accounts_payable.supplier_document_refused', {
-        document: raw.trim(),
-        authority: fiscalAuthorityOf(country),
-        reason: checked.error ?? 'format',
-      });
+      throw supplierDocumentRefused(country, raw, checked);
     }
     return checked.normalized ?? raw.trim();
   }

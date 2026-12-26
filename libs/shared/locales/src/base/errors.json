@@ -23,22 +23,22 @@
   "errors.auth_phone_mismatch": {
     "es": "El número de teléfono no coincide con el registrado.",
     "en": "That phone number does not match the one on record.",
-    "pt": "Esse número de telefone não corresponde ao registado."
+    "pt": "Esse número de telefone não corresponde ao registrado."
   },
   "errors.auth_refresh_token_invalid": {
     "es": "Tu sesión ya no es válida. Inicia sesión de nuevo.",
     "en": "Your session is no longer valid. Sign in again.",
-    "pt": "A tua sessão já não é válida. Inicia sessão novamente."
+    "pt": "A sua sessão já não é válida. Inicia sessão novamente."
   },
   "errors.auth_refresh_token_revoked": {
     "es": "Tu sesión fue cerrada desde otro dispositivo. Inicia sesión de nuevo.",
     "en": "Your session was closed from another device. Sign in again.",
-    "pt": "A tua sessão foi encerrada noutro dispositivo. Inicia sessão novamente."
+    "pt": "A sua sessão foi encerrada noutro dispositivo. Inicia sessão novamente."
   },
   "errors.auth_session_expired": {
     "es": "Tu sesión expiró. Inicia sesión de nuevo.",
     "en": "Your session has expired. Sign in again.",
-    "pt": "A tua sessão expirou. Inicia sessão novamente."
+    "pt": "A sua sessão expirou. Inicia sessão novamente."
   },
   "errors.auth_token_invalid": {
     "es": "El enlace o el código no es válido.",
@@ -59,12 +59,12 @@
   "errors.auth_user_blocked": {
     "es": "Tu cuenta está bloqueada. Contacta al administrador de tu organización.",
     "en": "Your account is blocked. Contact your organization's administrator.",
-    "pt": "A tua conta está bloqueada. Contacta o administrador da tua organização."
+    "pt": "A sua conta está bloqueada. Contacta o administrador da tua organização."
   },
   "errors.auth_user_inactive": {
     "es": "Tu cuenta está inactiva. Contacta al administrador de tu organización.",
     "en": "Your account is inactive. Contact your organization's administrator.",
-    "pt": "A tua conta está inativa. Contacta o administrador da tua organização."
+    "pt": "A sua conta está inativa. Contacta o administrador da tua organização."
   },
   "errors.auth_user_not_found": {
     "es": "Correo o contraseña incorrectos.",
@@ -139,7 +139,7 @@
   },
   "errors.default_values_could_not_initialised": {
     "es": "No se pudieron inicializar los valores por defecto.",
-    "en": "The default values could not be initialised.",
+    "en": "The default values could not be initialized.",
     "pt": "Não foi possível inicializar os valores padrão."
   },
   "errors.delete_draft": {
@@ -185,7 +185,7 @@
   "errors.http_401": {
     "es": "Tu sesión no es válida o expiró. Inicia sesión de nuevo.",
     "en": "Your session is not valid or has expired. Sign in again.",
-    "pt": "A tua sessão não é válida ou expirou. Inicia sessão novamente."
+    "pt": "A sua sessão não é válida ou expirou. Inicia sessão novamente."
   },
   "errors.http_403": {
     "es": "No tienes permiso para realizar esta acción.",
@@ -205,7 +205,7 @@
   "errors.http_409": {
     "es": "La operación entra en conflicto con el estado actual del registro.",
     "en": "That operation conflicts with the record's current state.",
-    "pt": "A operação entra em conflito com o estado atual do registo."
+    "pt": "A operação entra em conflito com o estado atual do registro."
   },
   "errors.http_413": {
     "es": "El archivo o la solicitud supera el tamaño permitido.",
@@ -285,7 +285,7 @@
   "errors.network": {
     "es": "No hay conexión con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.",
     "en": "There is no connection to the server. Check your internet connection and try again.",
-    "pt": "Não há ligação ao servidor. Verifica a tua ligação à internet e tenta novamente."
+    "pt": "Não há ligação ao servidor. Verifica a sua ligação à internet e tenta novamente."
   },
   "errors.not_found": {
     "es": "No encontramos lo que buscabas.",
@@ -326,6 +326,11 @@
     "es": "Ya existe un registro con esos datos.",
     "en": "A record with that data already exists.",
     "pt": "Já existe um registro com esses dados."
+  },
+  "errors.server_busy": {
+    "es": "El sistema está atendiendo demasiadas peticiones en este momento. No se hizo ningún cambio: inténtalo de nuevo en unos segundos.",
+    "en": "The system is handling too many requests right now. Nothing was changed: try again in a few seconds.",
+    "pt": "O sistema está atendendo muitas solicitações neste momento. Nada foi alterado: tente novamente em alguns segundos."
   },
   "errors.register_range": {
     "es": "No se pudo registrar el rango.",

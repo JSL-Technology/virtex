@@ -1,0 +1,3647 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/public/customers": {
+      "get": {
+        "description": "Newest first.",
+        "operationId": "listCustomers",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many items to return.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page. Opaque: do not build or read one.",
+            "schema": {
+              "maxLength": 300,
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Part of the name, the tax identifier or the e-mail address.",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCustomerPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List customers",
+        "tags": [
+          "Customers"
+        ],
+        "x-required-scopes": [
+          "customers:view"
+        ]
+      },
+      "post": {
+        "operationId": "createCustomer",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A value of your own that identifies this operation (a UUID, for example). Repeat the request with the same value and the same body after a failure or a timeout: it is carried out once, and the answer is the first one.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePublicCustomer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCustomer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record is not in a state that allows it, or the `Idempotency-Key` was used for another request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is well formed, but a rule of the business or of the tax authority refuses it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Create a customer",
+        "tags": [
+          "Customers"
+        ],
+        "x-required-scopes": [
+          "customers:create"
+        ]
+      }
+    },
+    "/api/v1/public/customers/{id}": {
+      "get": {
+        "operationId": "getCustomer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCustomer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such record in the company of the key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Get a customer",
+        "tags": [
+          "Customers"
+        ],
+        "x-required-scopes": [
+          "customers:view"
+        ]
+      },
+      "patch": {
+        "description": "Only the fields sent change.",
+        "operationId": "updateCustomer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePublicCustomer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCustomer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such record in the company of the key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record is not in a state that allows it, or the `Idempotency-Key` was used for another request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is well formed, but a rule of the business or of the tax authority refuses it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Update a customer",
+        "tags": [
+          "Customers"
+        ],
+        "x-required-scopes": [
+          "customers:edit"
+        ]
+      }
+    },
+    "/api/v1/public/invoices": {
+      "get": {
+        "description": "Newest first, without their lines.",
+        "operationId": "listInvoices",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many items to return.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page. Opaque: do not build or read one.",
+            "schema": {
+              "maxLength": 300,
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "PENDING",
+                "PARTIALLY_PAID",
+                "PAID",
+                "VOID",
+                "ISSUED"
+              ]
+            }
+          },
+          {
+            "name": "externalReference",
+            "required": false,
+            "in": "query",
+            "description": "Exactly the reference your system gave it. Ask this before billing again after a lost answer.",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "issuedFrom",
+            "required": false,
+            "in": "query",
+            "description": "Issued on this day or later.",
+            "schema": {
+              "format": "date",
+              "example": "2027-01-15",
+              "type": "string"
+            }
+          },
+          {
+            "name": "issuedTo",
+            "required": false,
+            "in": "query",
+            "description": "Issued on this day or earlier.",
+            "schema": {
+              "format": "date",
+              "example": "2027-01-15",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicInvoicePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List invoices and notes",
+        "tags": [
+          "Invoices"
+        ],
+        "x-required-scopes": [
+          "invoices:view"
+        ]
+      },
+      "post": {
+        "description": "As a draft, or issued in the same step with `issue`.",
+        "operationId": "createInvoice",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A value of your own that identifies this operation (a UUID, for example). Repeat the request with the same value and the same body after a failure or a timeout: it is carried out once, and the answer is the first one.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePublicInvoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicInvoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such record in the company of the key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record is not in a state that allows it, or the `Idempotency-Key` was used for another request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is well formed, but a rule of the business or of the tax authority refuses it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Create an invoice",
+        "tags": [
+          "Invoices"
+        ],
+        "x-required-scopes": [
+          "invoices:create"
+        ]
+      }
+    },
+    "/api/v1/public/invoices/{id}": {
+      "get": {
+        "operationId": "getInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicInvoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such record in the company of the key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Get an invoice or note",
+        "tags": [
+          "Invoices"
+        ],
+        "x-required-scopes": [
+          "invoices:view"
+        ]
+      }
+    },
+    "/api/v1/public/invoices/{id}/issue": {
+      "post": {
+        "description": "Takes the fiscal number, posts the sale and sends the electronic document to the tax authority.",
+        "operationId": "issueInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A value of your own that identifies this operation (a UUID, for example). Repeat the request with the same value and the same body after a failure or a timeout: it is carried out once, and the answer is the first one.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssuePublicInvoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicInvoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such record in the company of the key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record is not in a state that allows it, or the `Idempotency-Key` was used for another request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is well formed, but a rule of the business or of the tax authority refuses it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Issue a draft",
+        "tags": [
+          "Invoices"
+        ],
+        "x-required-scopes": [
+          "invoices:create"
+        ]
+      }
+    },
+    "/api/v1/public/me": {
+      "get": {
+        "description": "The company the key belongs to and what it may do.",
+        "operationId": "whoAmI",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiIdentity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Whose key this is",
+        "tags": [
+          "Account"
+        ],
+        "x-required-scopes": []
+      }
+    },
+    "/api/v1/public/products": {
+      "get": {
+        "description": "Newest first.",
+        "operationId": "listProducts",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many items to return.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page. Opaque: do not build or read one.",
+            "schema": {
+              "maxLength": 300,
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Part of the name, the SKU or the barcode.",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProductPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List products and services",
+        "tags": [
+          "Products"
+        ],
+        "x-required-scopes": [
+          "products:view"
+        ]
+      }
+    },
+    "/api/v1/public/products/{id}": {
+      "get": {
+        "operationId": "getProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProduct"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or a field was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key, or one that does not work.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks the permission, or the company’s plan does not include it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such record in the company of the key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for the seconds in `Retry-After`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the company is being moved. Nothing was done: repeat the request, after `Retry-After` when it is there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Get a product or service",
+        "tags": [
+          "Products"
+        ],
+        "x-required-scopes": [
+          "products:view"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Virtex public API",
+    "description": "Create and read customers, products and invoices of a Virtex company from another program.\n\n**Authentication.** Send an API key as `Authorization: Bearer vtxk_…`. A key belongs to one company, carries the permissions it was given and never more than the person who issued it has. Each operation states the one it needs in `x-required-scopes`.\n\n**Repeating safely.** Every `POST` takes an `Idempotency-Key`: repeat it with the same value and body, and it is carried out once.\n\n**Lists** are read with `limit` and `cursor`: ask again with the `nextCursor` you got until it is null.\n\n**Errors** are `application/problem+json` (RFC 9457). Decide on `code`; `detail` is for people.\n\n**Limits.** `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` come with every answer; a 429 says in `Retry-After` how many seconds to wait.\n\n**Webhooks.** An endpoint added in Settings › Integrations is sent a `POST` for each event it asked for, listed in `webhooks`. Verify it before reading it: `webhook-signature` is the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body, byte for byte}` with the endpoint’s secret (what follows `whsec_`, decoded from base64). It is [Standard Webhooks](https://www.standardwebhooks.com), whose libraries do it as they are. An event is sent at least once and in no fixed order.\n\n**Compatibility.** Within this version fields, operations, events and values of an enumeration may be added, and never removed or changed: ignore what you do not know.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "scheme": "bearer",
+        "bearerFormat": "vtxk_…",
+        "type": "http",
+        "description": "An API key issued in Settings › Integrations."
+      }
+    },
+    "schemas": {
+      "CreatePublicCustomer": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "country": {
+            "type": "string",
+            "example": "DO",
+            "description": "ISO 3166-1 alpha-2."
+          },
+          "taxId": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Tax identifier. Checked, check digit included, by the rule of its country, and unique in the company."
+          },
+          "taxIdType": {
+            "type": "string",
+            "maxLength": 32,
+            "example": "NIT",
+            "description": "Which identifier `taxId` is. Required where the country has several and the value does not tell."
+          },
+          "taxIdCountry": {
+            "type": "string",
+            "example": "DO",
+            "description": "The country that issued `taxId`; the company’s when left out."
+          },
+          "contactPerson": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "example": "809-555-0100"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "stateOrProvince": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "paymentTermDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          }
+        },
+        "required": [
+          "name",
+          "country"
+        ],
+        "additionalProperties": false
+      },
+      "CreatePublicInvoice": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-15"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-15"
+          },
+          "lines": {
+            "minItems": 1,
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatePublicInvoiceLine"
+            }
+          },
+          "issue": {
+            "type": "boolean",
+            "default": false,
+            "description": "Issue it now. False leaves a draft, which can be edited or discarded in Virtex; an issued invoice takes a fiscal number, is posted and is sent to the tax authority, and is only undone with a credit note."
+          },
+          "externalReference": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "What your system calls it: an order number. The list can be searched by it. Not required to be unique."
+          },
+          "currency": {
+            "type": "string",
+            "example": "DOP",
+            "description": "ISO 4217. The company’s currency when left out."
+          },
+          "documentDiscountRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.999999,
+            "description": "Discount on the whole document, as a fraction."
+          },
+          "fiscalDocumentType": {
+            "type": "string",
+            "example": "E31",
+            "maxLength": 8,
+            "description": "The kind of tax document, by the authority’s code. Chosen from the customer’s identifier when left out."
+          },
+          "paymentMethodCode": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "One of the company’s payment methods, by its code."
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The branch it is issued from. The default one of whoever issued the key when left out."
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "customerId",
+          "issueDate",
+          "dueDate",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "CreatePublicInvoiceLine": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An item of the catalogue. Without it, `description` and `unitPrice` are required."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.000001,
+            "description": "Up to six decimals."
+          },
+          "unitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Before tax. The catalogue’s price when left out."
+          },
+          "discountRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.999999,
+            "example": 0.1,
+            "description": "Discount as a fraction: 0.1 is 10 %."
+          },
+          "taxTreatment": {
+            "type": "string",
+            "enum": [
+              "TAXED",
+              "ZERO_RATED",
+              "EXEMPT"
+            ],
+            "description": "Only to state something other than the catalogue’s."
+          },
+          "taxRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Only in markets without a national rate; elsewhere it is checked against the legal ones."
+          },
+          "unitOfMeasure": {
+            "type": "string",
+            "maxLength": 16,
+            "example": "UND"
+          },
+          "isService": {
+            "type": "boolean",
+            "description": "Whether the line is a service. The catalogue’s answer when left out."
+          }
+        },
+        "required": [
+          "quantity"
+        ],
+        "additionalProperties": false
+      },
+      "CustomerCreatedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer.created"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicCustomer"
+          }
+        }
+      },
+      "CustomerDeletedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer.deleted"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/DeletedPublicCustomer"
+          }
+        }
+      },
+      "CustomerPaymentMethod": {
+        "type": "string",
+        "enum": [
+          "CASH",
+          "BANK_TRANSFER",
+          "CHEQUE",
+          "CARD",
+          "OTHER"
+        ]
+      },
+      "CustomerPaymentReceivedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer_payment.received"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicCustomerPayment"
+          }
+        }
+      },
+      "CustomerPaymentStatus": {
+        "type": "string",
+        "enum": [
+          "POSTED",
+          "VOID"
+        ]
+      },
+      "CustomerPaymentVoidedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer_payment.voided"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicCustomerPayment"
+          }
+        }
+      },
+      "CustomerStatus": {
+        "type": "string",
+        "enum": [
+          "LEAD",
+          "ACTIVE",
+          "INACTIVE",
+          "ON_HOLD"
+        ]
+      },
+      "CustomerUpdatedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer.updated"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicCustomer"
+          }
+        }
+      },
+      "DeletedPublicCustomer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "FieldProblem": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "lines.0.quantity",
+            "description": "The field of the request, as a path."
+          },
+          "detail": {
+            "type": "string",
+            "description": "What is wrong with it, in the language asked for."
+          }
+        },
+        "required": [
+          "field",
+          "detail"
+        ]
+      },
+      "InvoiceFiscalStatusChangedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "invoice.fiscal_status_changed"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicInvoiceFiscalStatusChange"
+          }
+        }
+      },
+      "InvoiceIssuedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "invoice.issued"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicInvoiceSummary"
+          }
+        }
+      },
+      "InvoiceVoidedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "invoice.voided"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicInvoiceSummary"
+          }
+        }
+      },
+      "IssuePublicInvoice": {
+        "type": "object",
+        "properties": {
+          "fiscalDocumentType": {
+            "type": "string",
+            "example": "E31",
+            "maxLength": 8,
+            "description": "The kind of tax document, by the authority’s code. Chosen from the customer’s identifier when left out."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "urn:virtex:problem:validation-failed",
+            "description": "The kind of problem. Stable: decide on this or on `code`, never on the text."
+          },
+          "title": {
+            "type": "string",
+            "example": "Bad Request",
+            "description": "The HTTP status in words."
+          },
+          "status": {
+            "type": "integer",
+            "example": 400
+          },
+          "detail": {
+            "type": "string",
+            "description": "What happened, for a person, in the language of `Accept-Language` (es, en or pt)."
+          },
+          "code": {
+            "type": "string",
+            "example": "validation_failed",
+            "description": "The kind of problem as a code. Stable."
+          },
+          "instance": {
+            "type": "string",
+            "description": "The path that was called."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Quote it when asking for help: it finds this request in the logs. Also in the `x-request-id` header."
+          },
+          "errors": {
+            "description": "The fields that were refused, when the body or the query was.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldProblem"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code",
+          "instance",
+          "requestId"
+        ]
+      },
+      "PublicApiCompany": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "country": {
+            "example": "DO",
+            "description": "ISO 3166-1 alpha-2.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "example": "DOP",
+            "description": "The currency of its books, ISO 4217.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "country",
+          "currency"
+        ]
+      },
+      "PublicApiIdentity": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/PublicApiCompany"
+          },
+          "apiKey": {
+            "$ref": "#/components/schemas/PublicApiKeyInUse"
+          }
+        },
+        "required": [
+          "company",
+          "apiKey"
+        ]
+      },
+      "PublicApiKeyInUse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "example": [
+              "invoices:view"
+            ],
+            "description": "What it can do now: what it was given, less what the person who issued it no longer has.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it stops working. Replace it before."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "expiresAt"
+        ]
+      },
+      "PublicCustomer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "description": "Legal or commercial name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerStatus"
+              }
+            ]
+          },
+          "taxId": {
+            "description": "Tax identifier, without separators.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "taxIdType": {
+            "example": "NIT",
+            "description": "Which identifier `taxId` is, by the code of its country.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "taxIdCountry": {
+            "example": "DO",
+            "description": "The country that issued `taxId`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contactPerson": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stateOrProvince": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "example": "DO",
+            "description": "ISO 3166-1 alpha-2.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paymentTermDays": {
+            "description": "Days after issue its invoices fall due, when the customer has a single-installment payment term; null when the company’s own term applies or the customer’s term has several installments.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "isFinalConsumer": {
+            "type": "boolean",
+            "description": "The company’s «final consumer», the buyer of a sale that names nobody. There is one."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "taxId",
+          "taxIdType",
+          "taxIdCountry",
+          "contactPerson",
+          "email",
+          "phone",
+          "address",
+          "city",
+          "stateOrProvince",
+          "postalCode",
+          "country",
+          "paymentTermDays",
+          "isFinalConsumer",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PublicCustomerPage": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "description": "Send it as `cursor` for the next page; null on the last one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicCustomer"
+            }
+          }
+        },
+        "required": [
+          "nextCursor",
+          "data"
+        ]
+      },
+      "PublicCustomerPayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentStatus"
+              }
+            ]
+          },
+          "receiptNumber": {
+            "description": "The receipt’s number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-15"
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMethod"
+              }
+            ]
+          },
+          "reference": {
+            "description": "The transfer’s or cheque’s own number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "DOP",
+            "description": "ISO 4217. Every amount of the payment is in it."
+          },
+          "amount": {
+            "type": "number",
+            "description": "What was received."
+          },
+          "unappliedAmount": {
+            "type": "number",
+            "description": "Of it, what settles no invoice yet and stays on the customer’s account."
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicPaymentApplication"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "receiptNumber",
+          "customerId",
+          "paymentDate",
+          "method",
+          "reference",
+          "currency",
+          "amount",
+          "unappliedAmount",
+          "applications",
+          "createdAt"
+        ]
+      },
+      "PublicFiscalStanding": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "CONTINGENCY",
+              "ACCEPTED",
+              "ACCEPTED_WITH_OBSERVATIONS",
+              "REJECTED",
+              "NEEDS_ATTENTION",
+              "WITHDRAWN"
+            ],
+            "description": "PENDING: not sent yet. SENT: received by the tax authority, which has not answered. CONTINGENCY: issued while the authority could not be reached, to be sent. ACCEPTED, ACCEPTED_WITH_OBSERVATIONS, REJECTED: its answer. NEEDS_ATTENTION: someone has to look at it in Virtex. WITHDRAWN: annulled before it was sent."
+          },
+          "trackingId": {
+            "description": "The authority’s receipt.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "securityCode": {
+            "description": "The security code printed on the document.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verificationUrl": {
+            "description": "What the document’s QR opens: its verification at the authority.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorityMessages": {
+            "description": "What the authority said of it, in its own words.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "trackingId",
+          "securityCode",
+          "verificationUrl",
+          "authorityMessages"
+        ]
+      },
+      "PublicInvoice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING",
+              "PARTIALLY_PAID",
+              "PAID",
+              "VOID",
+              "ISSUED"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "description": "The company’s own number."
+          },
+          "fiscalNumber": {
+            "example": "E310000000001",
+            "description": "The tax authority’s number; null on a draft and where the market has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fiscalDocumentType": {
+            "example": "E31",
+            "description": "The kind of tax document, by the authority’s code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fiscal": {
+            "description": "Where the electronic document stands; null when the invoice has none.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicFiscalStanding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalReference": {
+            "description": "The reference your system gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "originalInvoiceId": {
+            "format": "uuid",
+            "description": "On a note: the invoice it modifies.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customer": {
+            "$ref": "#/components/schemas/PublicInvoiceCustomer"
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-15"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-15"
+          },
+          "currency": {
+            "type": "string",
+            "example": "DOP",
+            "description": "ISO 4217. Every amount of the invoice is in it."
+          },
+          "subtotal": {
+            "type": "number",
+            "description": "Before discounts and taxes."
+          },
+          "discountTotal": {
+            "type": "number"
+          },
+          "tax": {
+            "type": "number",
+            "description": "Sales tax (VAT, or what the market calls it)."
+          },
+          "excise": {
+            "type": "number",
+            "description": "Excise taxes."
+          },
+          "serviceCharge": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "balance": {
+            "type": "number",
+            "description": "What the customer still owes of it."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicInvoiceLine"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status",
+          "number",
+          "fiscalNumber",
+          "fiscalDocumentType",
+          "fiscal",
+          "externalReference",
+          "originalInvoiceId",
+          "customer",
+          "issueDate",
+          "dueDate",
+          "currency",
+          "subtotal",
+          "discountTotal",
+          "tax",
+          "excise",
+          "serviceCharge",
+          "total",
+          "balance",
+          "createdAt",
+          "updatedAt",
+          "lines",
+          "notes"
+        ]
+      },
+      "PublicInvoiceCustomer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name on the document, as it was when it was issued."
+          },
+          "taxId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "taxId"
+        ]
+      },
+      "PublicInvoiceFiscalStatusChange": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "description": "The company’s own number."
+          },
+          "fiscalNumber": {
+            "description": "The number it was sent with. A rejected document may be sent again with another.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "externalReference": {
+            "description": "The reference your system gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "CONTINGENCY",
+              "ACCEPTED",
+              "ACCEPTED_WITH_OBSERVATIONS",
+              "REJECTED",
+              "NEEDS_ATTENTION",
+              "WITHDRAWN"
+            ]
+          },
+          "previousStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "CONTINGENCY",
+              "ACCEPTED",
+              "ACCEPTED_WITH_OBSERVATIONS",
+              "REJECTED",
+              "NEEDS_ATTENTION",
+              "WITHDRAWN"
+            ]
+          },
+          "trackingId": {
+            "description": "The authority’s receipt.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorityMessages": {
+            "description": "What the authority said of it, in its own words.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "invoiceId",
+          "number",
+          "fiscalNumber",
+          "externalReference",
+          "status",
+          "previousStatus",
+          "trackingId",
+          "authorityMessages"
+        ]
+      },
+      "PublicInvoiceLine": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unitOfMeasure": {
+            "example": "UND",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unitPrice": {
+            "type": "number",
+            "description": "Before tax."
+          },
+          "discountRate": {
+            "type": "number",
+            "example": 0.1,
+            "description": "Discount of the line, as a fraction."
+          },
+          "taxableBase": {
+            "type": "number",
+            "description": "What the tax is computed on, after every discount."
+          },
+          "taxTreatment": {
+            "type": "string",
+            "enum": [
+              "TAXED",
+              "ZERO_RATED",
+              "EXEMPT"
+            ]
+          },
+          "taxRate": {
+            "type": "number",
+            "example": 0.18
+          },
+          "taxAmount": {
+            "type": "number"
+          },
+          "isService": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "productId",
+          "description",
+          "quantity",
+          "unitOfMeasure",
+          "unitPrice",
+          "discountRate",
+          "taxableBase",
+          "taxTreatment",
+          "taxRate",
+          "taxAmount",
+          "isService"
+        ]
+      },
+      "PublicInvoicePage": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "description": "Send it as `cursor` for the next page; null on the last one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicInvoiceSummary"
+            }
+          }
+        },
+        "required": [
+          "nextCursor",
+          "data"
+        ]
+      },
+      "PublicInvoiceSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING",
+              "PARTIALLY_PAID",
+              "PAID",
+              "VOID",
+              "ISSUED"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "description": "The company’s own number."
+          },
+          "fiscalNumber": {
+            "example": "E310000000001",
+            "description": "The tax authority’s number; null on a draft and where the market has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fiscalDocumentType": {
+            "example": "E31",
+            "description": "The kind of tax document, by the authority’s code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fiscal": {
+            "description": "Where the electronic document stands; null when the invoice has none.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicFiscalStanding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalReference": {
+            "description": "The reference your system gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "originalInvoiceId": {
+            "format": "uuid",
+            "description": "On a note: the invoice it modifies.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customer": {
+            "$ref": "#/components/schemas/PublicInvoiceCustomer"
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-15"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-15"
+          },
+          "currency": {
+            "type": "string",
+            "example": "DOP",
+            "description": "ISO 4217. Every amount of the invoice is in it."
+          },
+          "subtotal": {
+            "type": "number",
+            "description": "Before discounts and taxes."
+          },
+          "discountTotal": {
+            "type": "number"
+          },
+          "tax": {
+            "type": "number",
+            "description": "Sales tax (VAT, or what the market calls it)."
+          },
+          "excise": {
+            "type": "number",
+            "description": "Excise taxes."
+          },
+          "serviceCharge": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "balance": {
+            "type": "number",
+            "description": "What the customer still owes of it."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status",
+          "number",
+          "fiscalNumber",
+          "fiscalDocumentType",
+          "fiscal",
+          "externalReference",
+          "originalInvoiceId",
+          "customer",
+          "issueDate",
+          "dueDate",
+          "currency",
+          "subtotal",
+          "discountTotal",
+          "tax",
+          "excise",
+          "serviceCharge",
+          "total",
+          "balance",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PublicPaymentApplication": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "description": "How much the invoice’s balance went down."
+          },
+          "taxWithheld": {
+            "type": "number",
+            "description": "Of it, the sales tax the customer withheld."
+          },
+          "incomeTaxWithheld": {
+            "type": "number",
+            "description": "Of it, the income tax the customer withheld."
+          },
+          "discount": {
+            "type": "number",
+            "description": "Of it, the discount for paying early."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "amount",
+          "taxWithheld",
+          "incomeTaxWithheld",
+          "discount"
+        ]
+      },
+      "PublicProduct": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "GOOD",
+              "SERVICE"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "unitOfMeasure": {
+            "type": "string",
+            "example": "UND"
+          },
+          "price": {
+            "type": "number",
+            "description": "Price before tax, in the company’s currency."
+          },
+          "taxTreatment": {
+            "type": "string",
+            "enum": [
+              "TAXED",
+              "ZERO_RATED",
+              "EXEMPT"
+            ]
+          },
+          "taxRate": {
+            "type": "number",
+            "example": 0.18,
+            "description": "Sales tax rate, as a fraction."
+          },
+          "stock": {
+            "description": "Units in all the company’s warehouses; null for a service, which has none.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sku",
+          "barcode",
+          "description",
+          "kind",
+          "status",
+          "unitOfMeasure",
+          "price",
+          "taxTreatment",
+          "taxRate",
+          "stock",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PublicProductPage": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "description": "Send it as `cursor` for the next page; null on the last one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicProduct"
+            }
+          }
+        },
+        "required": [
+          "nextCursor",
+          "data"
+        ]
+      },
+      "UpdatePublicCustomer": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "country": {
+            "type": "string",
+            "example": "DO",
+            "description": "ISO 3166-1 alpha-2."
+          },
+          "taxId": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Tax identifier. Checked, check digit included, by the rule of its country, and unique in the company."
+          },
+          "taxIdType": {
+            "type": "string",
+            "maxLength": 32,
+            "example": "NIT",
+            "description": "Which identifier `taxId` is. Required where the country has several and the value does not tell."
+          },
+          "taxIdCountry": {
+            "type": "string",
+            "example": "DO",
+            "description": "The country that issued `taxId`; the company’s when left out."
+          },
+          "contactPerson": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "example": "809-555-0100"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "stateOrProvince": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "paymentTermDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "WebhookTestData": {
+        "type": "object",
+        "properties": {
+          "endpointId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The endpoint being tried."
+          }
+        },
+        "required": [
+          "endpointId"
+        ]
+      },
+      "WebhookTestEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "webhook.test"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/WebhookTestData"
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "customer_payment.received": {
+      "post": {
+        "operationId": "onCustomerPaymentReceived",
+        "summary": "A payment was recorded and posted.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPaymentReceivedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "customer_payment.voided": {
+      "post": {
+        "operationId": "onCustomerPaymentVoided",
+        "summary": "A payment was reversed: its invoices owe again what it had settled.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPaymentVoidedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "customer.created": {
+      "post": {
+        "operationId": "onCustomerCreated",
+        "summary": "A customer was created.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerCreatedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "customer.deleted": {
+      "post": {
+        "operationId": "onCustomerDeleted",
+        "summary": "A customer without documents was deleted. One that has them is never deleted: it becomes `INACTIVE`.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerDeletedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "customer.updated": {
+      "post": {
+        "operationId": "onCustomerUpdated",
+        "summary": "Something of what is shown here changed. It carries the customer as it is now.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerUpdatedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "invoice.fiscal_status_changed": {
+      "post": {
+        "operationId": "onInvoiceFiscalStatusChanged",
+        "summary": "The electronic document moved with the tax authority: it was received, accepted, rejected, or needs attention.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceFiscalStatusChangedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "invoice.issued": {
+      "post": {
+        "operationId": "onInvoiceIssued",
+        "summary": "An invoice, credit note or debit note was issued. Its lines are read with `getInvoice`.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceIssuedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "invoice.voided": {
+      "post": {
+        "operationId": "onInvoiceVoided",
+        "summary": "It no longer has effect: cancelled, or credited in full. When it is a credit note, the invoice it modified (`originalInvoiceId`) is owed again.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceVoidedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "webhook.test": {
+      "post": {
+        "operationId": "onWebhookTest",
+        "summary": "Someone pressed «Send a test» in Virtex. Answer it like any other and do nothing with it.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookTestEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    }
+  }
+}

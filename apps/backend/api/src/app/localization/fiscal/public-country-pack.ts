@@ -1,5 +1,5 @@
 import type { CountryPackFiscalField, FiscalReturnGenerator, TenantCountryPackResponse } from '@virtex/shared/types';
-import { type FiscalFieldSpec, marketFor } from '../../markets';
+import { type FiscalFieldSpec, marketFor, partyTaxRegimesFor } from '../../markets';
 
 /**
  * A field an authority asks about, as the browser reads it: what to label it, whether it is
@@ -21,6 +21,7 @@ function publicFiscalField(field: FiscalFieldSpec): CountryPackFiscalField {
       label: option.label,
       labelKey: option.labelKey ?? null,
     })),
+    hideCodes: field.hideCodes ?? false,
     pattern: field.pattern ?? null,
     example: field.example ?? null,
   };
@@ -42,10 +43,23 @@ export function publicCountryPack(countryCode: string | null | undefined): Tenan
       supplierFiscalNumber: market.purchases.supplierFiscalNumber,
       supplierDocumentNumberKey: market.purchases.receivedDocument.labelKey,
       supplierDocumentExample: market.purchases.receivedDocument.example ?? null,
+      supplierElectronicDocument: !!market.purchases.receivedDocument.read,
       purchaseClassification: market.purchases.purchaseClassification,
     },
-    purchases: { fiscalAttributes: market.purchases.fiscalAttributes.map(publicFiscalField) },
-    withholding: { applies: market.taxes.withholding.applies },
+    purchases: {
+      fiscalAttributes: market.purchases.fiscalAttributes.map(publicFiscalField),
+      selfIssuedDocuments: (market.purchases.selfIssuedDocuments ?? []).map(({ code, labelKey, counterparty, carriesConsumptionTax }) => ({
+        code,
+        labelKey,
+        counterparty,
+        carriesConsumptionTax,
+      })),
+    },
+    products: { fiscalAttributes: (market.taxes.excise?.productFields ?? []).map(publicFiscalField) },
+    withholding: {
+      applies: market.taxes.withholding.applies,
+      partyTaxRegimes: partyTaxRegimesFor(market.code).map(({ code, label, labelKey }) => ({ code, label, labelKey })),
+    },
     taxes: { model: market.taxes.model, nameKey: market.taxes.nameKey, principalName: market.taxes.principalTaxName },
     paymentMethods: { catalogue: market.payments.catalogue, authority: market.payments.authority },
     payroll: { statutoryParameters: market.payroll.statutoryParameters },

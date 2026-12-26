@@ -6,7 +6,7 @@ import {
   dropTestOrganization,
   openTestDataSource,
 } from '../common/database/testing/integration-db';
-import { SplitProcurementManage1789970000000 } from './migrations/1789970000000-SplitProcurementManage';
+import { SplitProcurementManage1790140300000 } from './migrations/1790140300000-SplitProcurementManage';
 
 /**
  * ARQ-10: every stored role holding `procurement:manage` is rewritten into the six per-resource
@@ -37,7 +37,7 @@ describeWithDb('SplitProcurementManage migration', () => {
   const run = async (dir: 'up' | 'down') => {
     const runner = ds.createQueryRunner();
     try {
-      await new SplitProcurementManage1789970000000()[dir](runner);
+      await new SplitProcurementManage1790140300000()[dir](runner);
     } finally {
       await runner.release();
     }

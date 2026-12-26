@@ -7,7 +7,7 @@ import {
   REMINDER_STEPS_MAX,
 } from '../../contracts/collections/reminder-schedule.contract';
 
-/** The payment reminders the company sends on its own (TES-13; ARQ-03, ADR-0038). */
+/** The payment reminders the company sends on its own (TES-13; ARQ-03, ADR-0040). */
 @Check(
   'CHK_collections_settings_reminder_days',
   `cardinality("collections_reminder_days") BETWEEN 1 AND ${REMINDER_STEPS_MAX} AND ${REMINDER_DAY_MIN} <= ALL ("collections_reminder_days") AND ${REMINDER_DAY_MAX} >= ALL ("collections_reminder_days")`,

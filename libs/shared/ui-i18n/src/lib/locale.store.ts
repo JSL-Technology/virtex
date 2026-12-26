@@ -128,7 +128,7 @@ export class LocaleStore {
   }
 
   /** The tenant's functional currency, used for amounts that carry no code of their own. */
-  readonly currency = computed<string>(() => this._tenantContext()?.currency ?? 'USD');
+  readonly currency = computed<string | null>(() => this._tenantContext()?.currency ?? null);
 
   /** The statutory language of the ledger. Independent of who is reading it. */
   readonly booksLanguage = computed<LanguageCode>(

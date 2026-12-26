@@ -10,6 +10,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 
 /**
  * The document repository.
@@ -61,6 +62,7 @@ describeWithDb('document repository', () => {
     documents = new DocumentsService(
       db.uow.getRepository(DocumentNode),
       storage,
+      new StorageReclaimer(storage, db.uow),
       db.uow,
     );
   });

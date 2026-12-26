@@ -11,6 +11,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { stateTestBooksCurrency } from '../organizations/contracts/organization-settings.testing';
 
 /**
  * Collections against a real database: the worklist ranks what the person may see, a promise
@@ -65,6 +66,7 @@ describeWithDb('collections', () => {
       `INSERT INTO "organizations" ("legal_name", "slug", "timezone") VALUES ($1, $2, 'America/Santo_Domingo') RETURNING "id"`,
       [`COB ${tag}`, `cob-${tag}`],
     );
+    await stateTestBooksCurrency(db.uow, row.id, 'USD');
     return row.id;
   };
 
@@ -79,10 +81,19 @@ describeWithDb('collections', () => {
       )
     ).id;
 
-  const invoice = (orgId: string, custId: string, balance: number, dueInDays: number, status = InvoiceStatus.PENDING) =>
+  const invoice = (
+    orgId: string,
+    custId: string,
+    balance: number,
+    dueInDays: number,
+    status = InvoiceStatus.PENDING,
+    branchId?: string,
+  ) =>
     db.admin.getRepository(Invoice).save(
       db.uow.getRepository(Invoice).create({
         organizationId: orgId,
+        // The branch is part of the issued document: it is set when the invoice is issued, never moved after.
+        ...(branchId ? { branchId } : {}),
         customerId: custId,
         customerName: 'Distribuidora Nacional',
         invoiceNumber: `F-${Math.random().toString(36).slice(2, 8)}`,
@@ -228,10 +239,8 @@ describeWithDb('collections', () => {
             ])
           )[0].id;
         const [north, south] = [await branch(`N-${Date.now()}`), await branch(`S-${Date.now()}`)];
-        const inNorth = await invoice(organizationId, customerId, 600, -10);
-        const inSouth = await invoice(organizationId, customerId, 600, -10);
-        await db.admin.query(`UPDATE invoices SET branch_id = $2 WHERE id = $1`, [inNorth.id, north]);
-        await db.admin.query(`UPDATE invoices SET branch_id = $2 WHERE id = $1`, [inSouth.id, south]);
+        const inNorth = await invoice(organizationId, customerId, 600, -10, InvoiceStatus.PENDING, north);
+        const inSouth = await invoice(organizationId, customerId, 600, -10, InvoiceStatus.PENDING, south);
         await service.log(organizationId, null as never, { invoiceId: inNorth.id, kind: 'NOTE', message: 'norte' });
         await service.log(organizationId, null as never, { invoiceId: inSouth.id, kind: 'NOTE', message: 'sur' });
 

@@ -5,6 +5,7 @@ import { DepreciationService } from './depreciation.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
 import { toIsoMonth, type IsoDate } from '../common/dates';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { toCents } from '../common/money';
 
 /** The assets a line names, before it says how many more there are. */
 const NAMED = 5;
@@ -104,5 +105,5 @@ function named(numbers: string[]): string {
 }
 
 function cents(value: number): number {
-  return Math.round(value * 100);
+  return toCents(value);
 }

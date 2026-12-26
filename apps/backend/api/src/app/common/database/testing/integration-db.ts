@@ -106,8 +106,38 @@ export async function createTestOrganization(
  */
 export async function dropTestOrganization(dataSource: DataSource | undefined, id: string | undefined): Promise<void> {
   if (!dataSource?.isInitialized) return;
-  if (id) await dataSource.query(`DELETE FROM organizations WHERE id = $1`, [id]);
+  if (id) await deleteTestOrganizations(dataSource, id);
   await dataSource.destroy();
+}
+
+/**
+ * Removes companies a suite created, fiscal records included.
+ *
+ * The database refuses to delete a company whose records are still to be kept
+ * (`TenantFiscalRetentionByDefault1790133500000`) unless the exception and its reason are declared,
+ * and a suite that issued a document has some. Outside a transaction of the suite's own, use this
+ * rather than a bare `DELETE FROM organizations`.
+ */
+export async function deleteTestOrganizations(dataSource: DataSource | undefined, ...ids: Array<string | undefined>): Promise<void> {
+  const created = ids.filter((id): id is string => Boolean(id));
+  if (!dataSource?.isInitialized || created.length === 0) return;
+  await purgeFiscalRecords(
+    dataSource,
+    created.map((id) => [`DELETE FROM organizations WHERE id = $1`, [id]]),
+  );
+}
+
+/**
+ * Runs a test's cleanup of fiscal records inside the declared exception of the retention guard
+ * (`FiscalRecordRetention1790080000000`): issued documents cannot otherwise be deleted for ten years,
+ * nor can the company they belong to (`TenantFiscalRetentionByDefault1790133500000`).
+ */
+export async function purgeFiscalRecords(dataSource: DataSource, statements: Array<[string, unknown[]]>): Promise<void> {
+  await dataSource.transaction(async (manager) => {
+    await manager.query(`SET LOCAL virtex.fiscal_retention_override = 'on'`);
+    await manager.query(`SET LOCAL virtex.fiscal_retention_reason = 'Automated test cleanup'`);
+    for (const [sql, params] of statements) await manager.query(sql, params);
+  });
 }
 
 /**
@@ -128,7 +158,7 @@ export interface AppRoleHarness {
   admin: DataSource;
   app: DataSource;
   /**
-   * The application's data access on `app` (ADR-0039): what a service under test is given where
+   * The application's data access on `app` (ADR-0041): what a service under test is given where
    * production injects `TenantUnitOfWork`. Inside `asTenant` it answers on that unit of work's
    * connection; outside, on `app`'s pool with no tenant.
    */

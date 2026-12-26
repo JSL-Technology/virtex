@@ -7,6 +7,9 @@ import { S3StorageStrategy } from './strategies/s3-storage.strategy';
 import { StorageLinks } from './storage-links';
 import { StorageObjectsController } from './storage-objects.controller';
 import { StoredPictureLinksInterceptor } from './stored-picture-links.interceptor';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
+import { StoragePendingDeletion } from './entities/storage-pending-deletion.entity';
+import { StorageReclaimer } from './storage-reclaimer.service';
 
 /**
  * One driver, chosen from the validated configuration.
@@ -20,7 +23,7 @@ import { StoredPictureLinksInterceptor } from './stored-picture-links.intercepto
  */
 @Global()
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, TenantDataModule.forFeature([StoragePendingDeletion])],
   controllers: [StorageObjectsController],
   providers: [
     {
@@ -32,7 +35,8 @@ import { StoredPictureLinksInterceptor } from './stored-picture-links.intercepto
     StorageLinks,
     // Every stored picture a response shows, linked when it is read (ARQ-07: storage's, not auth's).
     { provide: APP_INTERCEPTOR, useClass: StoredPictureLinksInterceptor },
+    StorageReclaimer,
   ],
-  exports: [StorageService, StorageLinks],
+  exports: [StorageService, StorageLinks, StorageReclaimer],
 })
 export class StorageModule {}

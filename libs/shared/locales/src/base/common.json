@@ -399,10 +399,20 @@
     "en": "This operation needs a signed-in session.",
     "pt": "Esta operação precisa de uma sessão iniciada."
   },
+  "common.invalid_cursor": {
+    "es": "Ese cursor no es válido. Usa el «nextCursor» de la página anterior tal como lo recibiste.",
+    "en": "That cursor is not valid. Use the “nextCursor” of the previous page exactly as you received it.",
+    "pt": "Esse cursor não é válido. Use o «nextCursor» da página anterior exatamente como o recebeu."
+  },
   "common.load_failed": {
     "es": "No se pudieron cargar los datos. Inténtalo de nuevo.",
     "en": "The data could not be loaded. Try again.",
     "pt": "Não foi possível carregar os dados. Tente novamente."
+  },
+  "common.load_more": {
+    "es": "Cargar más",
+    "en": "Load more",
+    "pt": "Carregar mais"
   },
   "common.loading": {
     "es": "Cargando",
@@ -433,6 +443,11 @@
     "es": "Ningún archivo seleccionado",
     "en": "No file chosen",
     "pt": "Nenhum arquivo selecionado"
+  },
+  "common.not_found": {
+    "es": "No encontrado.",
+    "en": "Not found.",
+    "pt": "Não encontrado."
   },
   "common.not_recorded": {
     "es": "Sin registrar",
@@ -497,12 +512,12 @@
   "common.save_changes": {
     "es": "Guardar cambios",
     "en": "Save changes",
-    "pt": "Guardar alterações"
+    "pt": "Salvar alterações"
   },
   "common.saving": {
     "es": "Guardando…",
     "en": "Saving…",
-    "pt": "A guardar…"
+    "pt": "Salvando…"
   },
   "common.skip_to_content": {
     "es": "Saltar al contenido principal",

@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { EntityManager, In } from 'typeorm';
-import { roundAmount } from '../common/money';
+import { roundAmount, toCents } from '../common/money';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
-import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
+import { GoodsReceiptPort, type ReceivedCostAdjustment } from '../inventory/contracts/goods-receipt.contract';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
@@ -86,14 +86,10 @@ export class LandedCostsService {
       if (!settings.inventory) throw new BadRequestError('procurement.landed_cost.inventory_account_not_configured');
 
       const lines: LandedCostAllocationLine[] = [];
-      for (const [i, candidate] of candidates.entries()) {
-        const share = shares[i];
-        if (share === 0) continue;
-        const { absorbed, units } = await this.inventory.absorbReceivedCostDifference(manager, organizationId, {
-          productId: candidate.productId,
-          quantity: candidate.quantity,
-          amount: share,
-        });
+      const bearing = candidates.map((candidate, i) => ({ ...candidate, share: shares[i] })).filter(({ share }) => share !== 0);
+      const answers = await this.absorb(manager, organizationId, bearing.map(({ productId, quantity, share }) => ({ productId, quantity, amount: share })));
+      for (const [i, { share, ...candidate }] of bearing.entries()) {
+        const { absorbed, units } = answers[i];
         lines.push({ ...pick(candidate), share, absorbed, units, toCostOfSales: roundAmount(share - absorbed) });
       }
       const toInventory = roundAmount(lines.reduce((sum, line) => sum + line.absorbed, 0));
@@ -151,16 +147,9 @@ export class LandedCostsService {
       if (!doc) throw new NotFoundError('procurement.landed_cost.not_found');
       if (doc.status === LandedCostAllocationStatus.VOID) throw new ConflictError('procurement.landed_cost.already_void');
 
-      let notReturned = 0;
-      for (const line of doc.lines) {
-        if (line.absorbed === 0) continue;
-        const back = await this.inventory.absorbReceivedCostDifference(manager, organizationId, {
-          productId: line.productId,
-          quantity: line.units,
-          amount: -line.absorbed,
-        });
-        notReturned = roundAmount(notReturned + (line.absorbed + back.absorbed));
-      }
+      const borne = doc.lines.filter((line) => line.absorbed !== 0);
+      const answers = await this.absorb(manager, organizationId, borne.map(({ productId, units, absorbed }) => ({ productId, quantity: units, amount: -absorbed })));
+      const notReturned = borne.reduce((sum, line, i) => roundAmount(sum + (line.absorbed + answers[i].absorbed)), 0);
       const date = await organizationToday(manager, organizationId);
       if (doc.journalEntryId) {
         await this.ledger.reverse(manager, organizationId, doc.journalEntryId, { date, reason }, {
@@ -193,6 +182,11 @@ export class LandedCostsService {
       // The gateway reverses without returning the reversal's id; the original entry records it.
       return manager.save(doc);
     });
+  }
+
+  /** What the stock takes into its value of what each line bears, or gives back of it. */
+  private absorb(manager: EntityManager, organizationId: string, borne: readonly ReceivedCostAdjustment[]) {
+    return this.inventory.absorbReceivedCostDifferences(manager, organizationId, borne);
   }
 
   private async weightsFor(
@@ -230,7 +224,7 @@ function pick(line: { receiptId: string; productId: string; description: string;
 export function allocate(amount: number, weights: readonly number[]): number[] {
   const total = weights.reduce((sum, w) => sum + Math.max(0, w), 0);
   if (total <= 0) throw new BadRequestError('procurement.landed_cost.nothing_to_allocate_over');
-  const cents = Math.round(amount * 100);
+  const cents = toCents(amount);
   const raw = weights.map((w) => (Math.max(0, w) / total) * cents);
   const floors = raw.map(Math.floor);
   let left = cents - floors.reduce((a, b) => a + b, 0);

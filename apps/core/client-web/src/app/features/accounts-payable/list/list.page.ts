@@ -8,12 +8,14 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Ban, FileCheck, FileMinus, HandCoins, LucideAngularModule, MoreHorizontal, Pencil, PlusCircle, RotateCw, Send } from 'lucide-angular';
-import { AccountsPayableService, VendorBill } from '../../../core/services/accounts-payable';
+import { composeKey } from '@virtex/shared/types';
+import { AccountsPayableService, SelfIssuedStanding, VendorBill } from '../../../core/services/accounts-payable';
 import { NotificationService } from '../../../core/services/notification';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
+import { submissionTone } from '../../../shared/fiscal/submission-status';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
@@ -48,7 +50,7 @@ export class VendorBillsListPage implements OnInit {
             { id: 'submit', label: 'accounts_payable.detail.submit_approval', icon: Send, permission: PERMISSIONS.ACCOUNTS_PAYABLE_APPROVE, visible: () => bill.status === 'DRAFT', run: () => ask('submit') },
             { id: 'pay', label: 'accounts_payable.detail.pay', icon: HandCoins, permission: PERMISSIONS.ACCOUNTS_PAYABLE_PAY, visible: () => ['OPEN', 'PARTIALLY_PAID'].includes(bill.status) && Number(bill.balance) > 0, run: () => this.menuNavigation.open(`/accounts-payable/payments/new?billId=${bill.id}`, 'preview') },
             { id: 'debit-note', label: 'accounts_payable.detail.debit_note', icon: FileMinus, permission: PERMISSIONS.ACCOUNTS_PAYABLE_CREATE, visible: () => ['OPEN', 'PARTIALLY_PAID'].includes(bill.status) && Number(bill.balance) > 0, run: () => this.menuNavigation.open(`/accounts-payable/debit-notes/new?billId=${bill.id}`, 'preview') },
-            { id: 'record-supplier-document', label: 'accounts_payable.detail.record_document', icon: FileCheck, permission: PERMISSIONS.ACCOUNTS_PAYABLE_EDIT, visible: () => !bill.supplierFiscalNumber && !['DRAFT', 'VOID', 'REJECTED'].includes(bill.status), run: () => ask('record-supplier-document') },
+            { id: 'record-supplier-document', label: 'accounts_payable.detail.record_document', icon: FileCheck, permission: PERMISSIONS.ACCOUNTS_PAYABLE_EDIT, visible: () => !bill.selfIssuedDocumentType && !bill.supplierFiscalNumber && !['DRAFT', 'VOID', 'REJECTED'].includes(bill.status), run: () => ask('record-supplier-document') },
           ],
         },
         {
@@ -136,6 +138,12 @@ export class VendorBillsListPage implements OnInit {
       default:
         return 'draft';
     }
+  }
+
+  protected readonly submissionTone = submissionTone;
+
+  protected submissionKey(status: SelfIssuedStanding['status']): string {
+    return composeKey('invoices.detail.regime.status', status);
   }
 
   /** Anulada o rechazada: la factura existe y ya no cuenta. */

@@ -5,12 +5,24 @@
     <div class="p-avatar-wrap">
       <div class="p-avatar-halo" aria-hidden="true"></div>
       <div class="p-avatar">
-        <img [src]="avatarPreview() || 'assets/images/default-avatar.svg'" [alt]="'settings.my_profile.avatar' | translate">
+        <img [src]="(avatarPreview() | vxStorageUrl) || 'assets/images/default-avatar.svg'" [alt]="'settings.my_profile.avatar' | translate">
       </div>
       <label class="p-avatar-upload" [title]="'settings.profile.change_avatar' | translate" for="field">
         <lucide-icon [img]="ImageIcon" size="16"></lucide-icon>
         <input id="field" type="file" class="visually-hidden" (change)="onFileSelected($event)" accept="image/*">
       </label>
+      @if (avatarPreview()) {
+        <button
+          type="button"
+          class="p-avatar-remove"
+          [disabled]="removingAvatar()"
+          [title]="'settings.profile.remove_avatar' | translate"
+          [attr.aria-label]="'settings.profile.remove_avatar' | translate"
+          (click)="removeAvatar()"
+        >
+          <lucide-icon [img]="TrashIcon" size="16"></lucide-icon>
+        </button>
+      }
     </div>
 
     <div class="p-banner-info">

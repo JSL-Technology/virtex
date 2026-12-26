@@ -17,7 +17,7 @@
   "sales.history.empty_help": {
     "es": "Aquí aparece cada venta cobrada en el punto de venta, en cuanto se registra.",
     "en": "Every sale charged at the point of sale appears here as soon as it is recorded.",
-    "pt": "Cada venda cobrada no ponto de venda aparece aqui assim que é registada."
+    "pt": "Cada venda cobrada no ponto de venda aparece aqui assim que é registrada."
   },
   "sales.history.empty_title": {
     "es": "Todavía no hay ventas de caja",
@@ -95,12 +95,12 @@
   "sales.pos_launcher.feature_shift": {
     "es": "Turnos con fondo de caja, reportes X y Z y arqueo con diferencia",
     "en": "Shifts with opening float, X and Z reports and cash-up with variance",
-    "pt": "Turnos com fundo de caixa, relatórios X e Z e fecho com diferença"
+    "pt": "Turnos com fundo de caixa, relatórios X e Z e fechamento com diferença"
   },
   "sales.pos_launcher.lead": {
     "es": "El punto de venta es una aplicación aparte, pensada para la caja: pantalla completa, escáner y atajos de teclado. Entras con tu misma cuenta.",
     "en": "The point of sale is a separate application built for the till: full screen, scanner and keyboard shortcuts. You sign in with the same account.",
-    "pt": "O ponto de venda é uma aplicação à parte, pensada para o caixa: ecrã inteiro, leitor e atalhos de teclado. Entra com a mesma conta."
+    "pt": "O ponto de venda é uma aplicação à parte, pensada para o caixa: tela inteira, leitor e atalhos de teclado. Entra com a mesma conta."
   },
   "sales.pos_launcher.open": {
     "es": "Abrir el punto de venta",

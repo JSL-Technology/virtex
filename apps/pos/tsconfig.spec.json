@@ -8,5 +8,5 @@
     "moduleResolution": "bundler"
   },
   "files": ["src/test-setup.ts"],
-  "include": ["jest.config.cts", "src/**/*.spec.ts", "src/**/*.d.ts"]
+  "include": ["jest.config.cts", "src/**/*.spec.ts", "src/testing/**/*.ts", "src/**/*.d.ts"]
 }

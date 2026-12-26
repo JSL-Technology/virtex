@@ -15,7 +15,7 @@ Ningún commit de esta fase está verificado todavía en CI.
 
 ## AUDIT-003 — el cubo analítico
 
-Decisión en [ADR-0040](../adr/0040-modelo-analitico-incremental.md).
+Decisión en [ADR-0042](../adr/0042-modelo-analitico-incremental.md).
 
 | Cambio | Estado | Evidencia |
 |---|---|---|
@@ -81,7 +81,7 @@ Estado: **I · P**. Evidencia: `shared/tenancy/act-as-tenant-within.spec.ts`. Ya
 Las ocho entidades de configuración por dominio (Fase 2) no declaraban la FK a `organizations`
 que crea su migración, y `check:schema-drift` proponía borrarla. Ahora la declaran (`dd6080cb`).
 
-Nota: el borrado de la entidad `analytical-report-data.entity.ts` quedó dentro de `dd6080cb` y no
+Nota: el borrado de la entidad de datos de informe analítico (`git show dd6080cb^:apps/backend/api/src/app/analytical-reporting/entities/analytical-report-data.entity.ts`) quedó dentro de `dd6080cb` y no
 del commit de AUDIT-003. El efecto es el mismo y ya estaba publicado, así que no se reescribió el
 historial.
 

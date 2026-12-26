@@ -55,7 +55,13 @@ import { resolveTabIcon } from './tab-icon';
           @if (t.isCloseable) {
             <!-- Pointer target only. The focusable tab is Dockview's element, and a button inside a
                  tab is a control nested in a control (axe «nested-interactive», QA A-04): from the
-                 keyboard the tab closes with Supr/Delete or the close-tab shortcut. -->
+                 keyboard the tab closes with Supr/Delete or the close-tab shortcut.
+
+                 mousedown.preventDefault() keeps the click from MOVING FOCUS onto this button:
+                 a click would otherwise focus it, and since it carries aria-hidden the browser
+                 refuses to hide a focused element and logs «Blocked aria-hidden … descendant
+                 retained focus». Preventing the default on mousedown suppresses the focus without
+                 touching the click, so the close still fires and focus stays on the tab. -->
             <button
               class="tab-close"
               type="button"
@@ -63,6 +69,7 @@ import { resolveTabIcon } from './tab-icon';
               aria-hidden="true"
               [title]="'tabs.close_tab' | translate"
               (pointerdown)="$event.stopPropagation()"
+              (mousedown)="$event.preventDefault()"
               (click)="close($event)"
             >
               <lucide-icon [img]="XIcon" size="14"></lucide-icon>

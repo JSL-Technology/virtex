@@ -107,7 +107,7 @@ export class InventoryPostingService {
         date: await organizationToday(manager, product.organizationId),
         ...described(words.entry),
         journalCode: journal,
-        currencyCode: settings.baseCurrency ?? 'USD',
+        currencyCode: settings.baseCurrency,
         exchangeRate: 1,
         // An opening balance, not a transaction of the period — the closing process and every
         // comparative report depend on being able to tell the two apart.
@@ -180,7 +180,7 @@ export class InventoryPostingService {
         date: await organizationToday(manager, product.organizationId),
         ...described(withNote(words.entry, reason)),
         journalCode: journal,
-        currencyCode: settings.baseCurrency ?? 'USD',
+        currencyCode: settings.baseCurrency,
         exchangeRate: 1,
         lines: [
           {
@@ -248,7 +248,7 @@ export class InventoryPostingService {
         date: receipt.date,
         ...described(words.entry),
         journalCode: journal,
-        currencyCode: settings.baseCurrency ?? undefined,
+        currencyCode: settings.baseCurrency,
         exchangeRate: 1,
         lines: [
           ...lines.map((line) => ({
@@ -328,7 +328,7 @@ export class InventoryPostingService {
         date: adjustment.date,
         ...described(withNote(words.entry, adjustment.reason)),
         journalCode: journal,
-        currencyCode: settings.baseCurrency ?? 'USD',
+        currencyCode: settings.baseCurrency,
         exchangeRate: 1,
         lines: [
           ...lines.map((line) => ({
@@ -396,7 +396,7 @@ export class InventoryPostingService {
         date: receipt.date,
         ...described(words.entry),
         journalCode: journal,
-        currencyCode: settings.baseCurrency ?? undefined,
+        currencyCode: settings.baseCurrency,
         exchangeRate: 1,
         lines: [
           { accountId: grniId, debit: total, credit: 0, ...described(words.counterpart) },

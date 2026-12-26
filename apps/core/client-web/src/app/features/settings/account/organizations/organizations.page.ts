@@ -9,6 +9,8 @@ import { Organization } from '../../../../shared/interfaces/user.interface';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { AddCompanyComponent } from './add-company.component';
+import { StorageUrlPipe } from '../../../../shared/pipes/storage-url.pipe';
+import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 
 /**
  * Settings › My companies: the companies this person belongs to, and the two ways to add one.
@@ -27,7 +29,7 @@ import { AddCompanyComponent } from './add-company.component';
 @Component({
   selector: 'app-organizations-settings',
   standalone: true,
-  imports: [SettingsActionsDirective, TranslateModule, LucideAngularModule, HasPermissionDirective, VxBadgeComponent, AddCompanyComponent],
+  imports: [CountryNamePipe, SettingsActionsDirective, TranslateModule, LucideAngularModule, HasPermissionDirective, VxBadgeComponent, AddCompanyComponent, StorageUrlPipe],
   templateUrl: './organizations.page.html',
   styleUrls: ['./organizations.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

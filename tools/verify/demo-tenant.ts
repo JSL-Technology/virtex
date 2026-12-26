@@ -79,7 +79,7 @@ async function main() {
       phoneVerified: false,
       passwordHash: await argon2.hash(PASSWORD, { type: argon2.argon2id }),
       organizationName: 'Nortex Comercial',
-      taxId: '131190317',
+      taxId: '131190316',
       taxpayerKind: 'company',
       fiscalProfile: {},
       fiscalRegionId: region.id,
@@ -93,7 +93,7 @@ async function main() {
       planSlug: plan.slug,
       status: PendingRegistrationStatus.PENDING,
       expiresAt: new Date(Date.now() + 3_600_000),
-    } as never),
+    }),
   );
 
   // Unique per demo: a provider subscription bills one subscription of ours, so a second demo

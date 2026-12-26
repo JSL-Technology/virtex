@@ -11,8 +11,10 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
     supplierFiscalNumber: true,
     supplierDocumentNumberKey: 'localization.country_pack.supplier_document.ncf',
     supplierDocumentExample: 'B0100000001',
+    supplierElectronicDocument: true,
     purchaseClassification: true,
   },
+  products: { fiscalAttributes: [] },
   purchases: {
     fiscalAttributes: [
       {
@@ -27,15 +29,21 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
         type: 'select',
         multiple: false,
         options: [
-          { code: '06', label: 'Merchandise purchases', labelKey: 'accounts_payable.purchase_category.merchandise_purchases' },
-          { code: '09', label: 'Extraordinary expenses', labelKey: 'accounts_payable.purchase_category.extraordinary_expenses' },
+          { code: '06', label: 'Other admitted deductions', labelKey: 'accounts_payable.purchase_category.other_admitted_deductions' },
+          { code: '09', label: 'Purchases and expenses forming part of the cost of sales', labelKey: 'accounts_payable.purchase_category.cost_of_sales' },
         ],
+        hideCodes: false,
         pattern: null,
         example: null,
       },
     ],
+    selfIssuedDocuments: [
+      { code: 'E41', labelKey: 'fiscal.do.E41', counterparty: 'UNREGISTERED', carriesConsumptionTax: true },
+      { code: 'E43', labelKey: 'fiscal.do.E43', counterparty: 'NONE', carriesConsumptionTax: false },
+      { code: 'E47', labelKey: 'fiscal.do.E47', counterparty: 'FOREIGN', carriesConsumptionTax: false },
+    ],
   },
-  withholding: { applies: true },
+  withholding: { applies: true, partyTaxRegimes: [{ code: 'RST', label: 'Simplified regime', labelKey: 'localization.do.party_tax_regime.rst' }] },
   einvoicing: {
     regime: 'DGII e-CF',
     required: true,
@@ -84,12 +92,15 @@ export function provideMutableTestCountryPack(): {
 function providePackState(state: WritableSignal<TenantCountryPackResponse | null>): Provider {
   const stub: Pick<
     CountryPackService,
-    'pack' | 'withholding' | 'fiscalNumbering' | 'purchaseFiscalFields' | 'einvoicingRegime'
+    'pack' | 'withholding' | 'partyTaxRegimes' | 'fiscalNumbering' | 'purchaseFiscalFields' | 'selfIssuedPurchaseDocuments' | 'productFiscalFields' | 'einvoicingRegime'
   > = {
     pack: state.asReadonly(),
     withholding: computed(() => state()?.withholding.applies ?? false),
+    partyTaxRegimes: computed(() => state()?.withholding.partyTaxRegimes ?? []),
     fiscalNumbering: computed(() => state()?.documents.fiscalNumbering ?? false),
     purchaseFiscalFields: computed(() => state()?.purchases.fiscalAttributes ?? []),
+    selfIssuedPurchaseDocuments: computed(() => state()?.purchases.selfIssuedDocuments ?? []),
+    productFiscalFields: computed(() => state()?.products?.fiscalAttributes ?? []),
     einvoicingRegime: computed(() => state()?.einvoicing ?? null),
   };
   return { provide: CountryPackService, useValue: stub };

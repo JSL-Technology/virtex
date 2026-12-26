@@ -1,7 +1,7 @@
 import { Check, Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { DomainSettingsEntity } from '../../shared/settings/domain-settings.entity';
 
-/** The purchasing tolerances (ARQ-03, ADR-0038), in basis points (100 = 1 %). */
+/** The purchasing tolerances (ARQ-03, ADR-0040), in basis points (100 = 1 %). */
 @Check('CHK_procurement_settings_po_receipt_over_tolerance', '"po_receipt_over_tolerance_bps" BETWEEN 0 AND 5000')
 @Check('CHK_procurement_settings_ap_match_price_tolerance', '"ap_match_price_tolerance_bps" BETWEEN 0 AND 5000')
 @Entity({ name: 'procurement_settings' })

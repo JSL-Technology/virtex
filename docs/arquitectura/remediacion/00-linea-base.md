@@ -11,11 +11,11 @@ Registro del estado del sistema **antes** de la remediación de la auditoría de
 | Commit auditado | `2f77a288bb388123467110d1fd82dc9bba7c014b` (igual en `origin`) |
 | Cambios sin commit | ninguno |
 | TypeORM | 0.3.31, fijado `~0.3.31` |
-| PostgreSQL de pruebas | 16.15 (`virtex_test`, 242 migraciones, última `DomainOwnedSettings1790000000000`) |
+| PostgreSQL de pruebas | 16.15 (`virtex_test`, 242 migraciones, última `DomainOwnedSettings1790140600000`) |
 
 ## Comportamiento reproducido
 
-Los tres experimentos se ejecutan con el parche real (`shared/tenancy/tenant-repository.patch.ts`)
+Los tres experimentos se ejecutan con el parche real (`git show 46540038^:apps/backend/api/src/app/shared/tenancy/tenant-repository.patch.ts`, retirado en la Fase 4)
 sobre una base desechable (`audit_probe`). Fase 1 los convierte en pruebas permanentes.
 
 | Experimento | Resultado de la línea base | Hallazgo |

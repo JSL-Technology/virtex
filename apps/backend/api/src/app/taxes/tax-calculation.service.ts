@@ -44,11 +44,14 @@ export class TaxCalculationService implements TaxCalculation {
   async computeSale(
     manager: EntityManager,
     organizationId: string,
-    sale: { date: string; currencyCode: string; lines: readonly SaleLineInput[] },
+    sale: { date: string; currencyCode: string; lines: readonly SaleLineInput[]; alreadyCharged?: boolean },
   ): Promise<ComputedDocument> {
-    const rates = await this.ratesOn(manager, organizationId, sale.date);
+    // A sale already made is recorded at the rates it was charged: no table of rates constrains it.
+    const constraint: Pick<DocumentTaxInput, 'countryCode' | 'tenantTaxRates' | 'statutoryTaxRates' | 'taxDate'> = sale.alreadyCharged
+      ? { countryCode: null, tenantTaxRates: [], statutoryTaxRates: null, taxDate: sale.date }
+      : withExemption(await this.ratesOn(manager, organizationId, sale.date));
     return computeDocument({
-      ...withExemption(rates),
+      ...constraint,
       currencyCode: sale.currencyCode,
       lines: sale.lines.map((line) => ({
         quantity: line.quantity,

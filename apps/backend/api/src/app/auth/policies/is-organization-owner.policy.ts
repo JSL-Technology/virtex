@@ -2,7 +2,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { IPolicy } from '../../security/guards/permissions.guard';
-import { AuthenticatedRequest } from '@virtex/shared/util-auth';
+import { AuthenticatedRequest, hasPermission } from '@virtex/shared/util-auth';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { RoleEnum } from '../../roles/enums/role.enum';
@@ -88,8 +88,9 @@ export class IsOrganizationOwnerPolicy implements IPolicy {
         if (roles.some((r) => r?.name === RoleEnum.ADMINISTRATOR)) {
             return true;
         }
-        const permissions: string[] = user?.permissions || [];
-        return permissions.includes('*') || permissions.includes(PERMISSIONS.SETTINGS_EDIT_COMPANY);
+        // Through the shared matcher: `'settings:*'` grants `settings:edit_company` here as it does
+        // at the guard, instead of only the exact string or the global wildcard.
+        return hasPermission(user?.permissions ?? [], [PERMISSIONS.SETTINGS_EDIT_COMPANY]);
     }
 }
 

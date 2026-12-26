@@ -20,6 +20,7 @@ interface RowChange {
   organization_id: string | null;
   actor_user_id: string | null;
   impersonator_user_id: string | null;
+  api_key_id: string | null;
   origin: string;
   database_role: string;
   session_role: string;
@@ -33,7 +34,7 @@ interface RowChange {
 
 /**
  * The database records every change to an audited table, whatever wrote it (AUDIT-010,
- * `RowChangeAudit1790200300000`, ADR-0042).
+ * `RowChangeAudit1790200300000`, ADR-0044).
  *
  * The subscriber that wrote the trail saw only `save`, `insert` and `remove`: an update by criteria,
  * a delete by criteria or SQL written by hand changed a document and left nothing. What is under test
@@ -54,7 +55,7 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
   /** What the trail holds for one record, read past the policies. */
   const changes = async (table: string, entityId: string, operation?: string): Promise<RowChange[]> =>
     db.admin.query(
-      `SELECT organization_id, actor_user_id, impersonator_user_id, origin, database_role, session_role, table_name,
+      `SELECT organization_id, actor_user_id, impersonator_user_id, api_key_id, origin, database_role, session_role, table_name,
               entity_id, row_key, operation, old_values, new_values
          FROM audit.row_changes
         WHERE table_name = $1 AND entity_id = $2 AND ($3::text IS NULL OR operation = $3)
@@ -66,11 +67,11 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
   async function asRequest<T>(
     organizationId: string,
     work: (manager: EntityManager) => Promise<T>,
-    options: { origin?: string; impersonatorId?: string } = {},
+    options: { origin?: string; impersonatorId?: string; apiKeyId?: string } = {},
   ): Promise<T> {
     const { runner, store } = await openTenantConnection(db.app, organizationId, {
       kind: 'request',
-      actor: { userId: person, ipAddress: null },
+      actor: { userId: person, ipAddress: null, apiKeyId: options.apiKeyId ?? null },
       impersonatorId: options.impersonatorId ?? null,
       origin: options.origin ?? 'request PATCH /customers/:id',
     });
@@ -147,8 +148,8 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
     const invoice = randomUUID();
     await db.admin.query(
       `INSERT INTO invoices (id, organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate",
-                             subtotal, tax, total, balance, total_in_base_currency, version, customer_id)
-       VALUES ($1, $2, $3, 'Cliente', '2026-01-10', '2026-02-10', 100, 0, 100, 100, 100, 1, $4)`,
+                             subtotal, tax, total, balance, total_in_base_currency, version, customer_id, currency_code)
+       VALUES ($1, $2, $3, 'Cliente', '2026-01-10', '2026-02-10', 100, 0, 100, 100, 100, 1, $4, 'DOP')`,
       [invoice, companyA, `F-${invoice.slice(0, 8)}`, customer],
     );
 
@@ -237,6 +238,32 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
     expect(triggers[1].new_values).toMatchObject({ industry: 'Servicios' });
     expect(triggers[2].old_values).toMatchObject({ id, industry: 'Servicios' });
     expect(triggers.every((row) => row.actor_user_id === person && row.organization_id === companyA)).toBe(true);
+  });
+
+  it('names the API key a program sent the change with, as audit_logs names it (R-16)', async () => {
+    const apiKey = randomUUID();
+    const id = await asRequest(
+      companyA,
+      async (manager) => {
+        const created = manager.create(CUSTOMERS, { organizationId: companyA, companyName: 'Por integración' }) as Record<string, unknown>;
+        return ((await manager.save(created)) as Record<string, unknown>)['id'] as string;
+      },
+      { origin: 'request POST /v1/customers', apiKeyId: apiKey },
+    );
+
+    const [logged]: Array<{ api_key_id: string | null }> = await db.admin.query(
+      `SELECT api_key_id FROM audit_logs WHERE entity = 'customers' AND entity_id = $1 AND "actionType" = 'CREATE'`,
+      [id],
+    );
+    expect(logged?.api_key_id).toBe(apiKey);
+    const [inserted] = await changes('customers', id, 'INSERT');
+    expect(inserted).toMatchObject({ actor_user_id: person, api_key_id: apiKey, origin: 'request POST /v1/customers' });
+
+    // A request without a key records none, and the key of the one before does not linger.
+    const [other] = await seedCustomers(companyA, 1);
+    await asRequest(companyA, (manager) => manager.query(`UPDATE customers SET industry = 'Sin clave' WHERE id = $1`, [other]));
+    const [update] = await changes('customers', other, 'UPDATE');
+    expect(update.api_key_id).toBeNull();
   });
 
   it('records nothing for an UPDATE that changed nothing', async () => {

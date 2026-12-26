@@ -1,4 +1,4 @@
-import { allocate, roundToCurrency } from '../money/money';
+import { allocate, fromCents, roundToCurrency, toCents } from '../money/money';
 
 /**
  * Payment terms: when a document has to be paid, in how many parts (ARQ-11).
@@ -76,7 +76,6 @@ export function paymentTermProblem(term: PaymentTermDefinition): PaymentTermProb
   const parts = term.installments;
   if (parts.length === 0) return 'payment_terms.installments_required';
   if (parts.length > MAX_PAYMENT_TERM_INSTALLMENTS) return 'payment_terms.too_many_installments';
-  let hundredths = 0;
   for (let i = 0; i < parts.length; i++) {
     const { percentage, dueDays } = parts[i];
     if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100 || !inHundredths(percentage)) {
@@ -86,9 +85,8 @@ export function paymentTermProblem(term: PaymentTermDefinition): PaymentTermProb
       return 'payment_terms.installment_days_invalid';
     }
     if (i > 0 && dueDays <= parts[i - 1].dueDays) return 'payment_terms.installments_out_of_order';
-    hundredths += Math.round(percentage * 100);
   }
-  if (hundredths !== 10_000) return 'payment_terms.percentages_must_total_100';
+  if (installmentsPercentageTotal(parts) !== 100) return 'payment_terms.percentages_must_total_100';
   const discount = term.earlyPaymentDiscount;
   if (discount) {
     const { percentage, withinDays } = discount;
@@ -101,15 +99,38 @@ export function paymentTermProblem(term: PaymentTermDefinition): PaymentTermProb
   return null;
 }
 
+/**
+ * The installments' percentages added up as `paymentTermProblem` adds them: in hundredths of a
+ * percent, each read on its decimal value, so 33.33 + 33.33 + 33.34 is 100 and not 100.00000000000001.
+ * A form shows it beside the rule, computed the same way. One that is not a percentage yet (not a
+ * number, or outside 0–100) adds nothing: the rule refuses it on its own.
+ */
+export function installmentsPercentageTotal(installments: ReadonlyArray<Pick<PaymentTermInstallment, 'percentage'>>): number {
+  let hundredths = 0;
+  for (const { percentage } of installments) {
+    if (Number.isFinite(percentage) && percentage > 0 && percentage <= 100) hundredths += toCents(percentage, 2);
+  }
+  return fromCents(hundredths, 2);
+}
+
+/** What is left to reach 100 % after `installments`, exactly in hundredths; never below zero. */
+export function installmentsPercentageLeft(installments: ReadonlyArray<Pick<PaymentTermInstallment, 'percentage'>>): number {
+  return fromCents(Math.max(0, 10_000 - toCents(installmentsPercentageTotal(installments), 2)), 2);
+}
+
 /** The early-payment discount a document issued on `issueDate` under `term` offers, if any. */
 export function earlyPaymentDiscountOffer(term: PaymentTermDefinition, issueDate: string): EarlyPaymentDiscountOffer | null {
   const discount = term.earlyPaymentDiscount;
   return discount ? { percentage: discount.percentage, until: addDaysToIsoDate(issueDate, discount.withinDays) } : null;
 }
 
-/** Whether a percentage has at most two decimals (33.34 × 100 is 3333.9999… in binary floating point). */
+/**
+ * Whether a percentage has at most two decimals, decided on its decimal reading and not on a binary
+ * product (33.34 × 100 is 3333.9999… in floating point): `toCents` reads the number exactly, so the
+ * percentage is in hundredths when the hundredths it rounds to give back the same number.
+ */
 function inHundredths(percentage: number): boolean {
-  return Math.abs(percentage * 100 - Math.round(percentage * 100)) < 1e-6;
+  return fromCents(toCents(percentage, 2), 2) === percentage;
 }
 
 /** `YYYY-MM-DD` plus whole days, in calendar terms (no time zone can move it). */

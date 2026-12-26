@@ -1,0 +1,70 @@
+VALS ["vendorId=Cloud Services Inc.","supplierFiscalNumber=","supplierInvoiceNumber=INV-2026-1201","date=19/12/2026","dueDate=19/12/2026","currencyCode=USD","paymentMethodCode=03","fiscal-purchaseCategory=02","fiscal-isrRetentionType=","fiscal-withholdingServiceCategory=","fiscal-foreignServiceDetail=24","fiscal-foreignWithholdingConcept=DIGITAL","fiscal-foreignPayeeKind=2","fiscal-foreignRelatedParty=0","taxAmount=0","taxWithheld=0","incomeTaxWithheld=30","taxToCost=0","taxProportional=0","exciseAmount=0","otherTaxes=0","serviceCharge=0"]
+TOT Subtotal | 200.00 | Impuestos | 0.00 | Total del documento | 200.00 | Retenciones | −30.00 | Neto a pagar | 170.00
+NCF field present 1
+URL http://localhost:4200/e/virtex-dev/accounts-payable/25aa09f9-4266-4a02-9a1f-63ec9151a63d
+RESPS [
+ "201 POST http://localhost:3000/api/v1/accounts-payable {\"organizationId\":\"3398d0d5-2252-4b9f-8a19-2adf2013b3e0\",\"branchId\":null,\"vendorId\":\"20507be6-4314-408e-a29e-24b9959dcdd7\",\"supplierFiscalNumber\":null,\"supplierInvoiceNumber\":\"INV-2026-1201\",\"supplierInvoiceKey\":\"INV20261201\",\"date\":\"2026-12-19\",\"dueDate\":\"2026-12-19\",\"servicesAmount\":200,\"goodsAmount\":0,\"taxAmount\":0,\"taxWithheld\":0,\"incomeTaxWithheld\":30,\"withholdingRegimeCodes\":[\"DO-ISR-15-EXT-DIGITAL\"],\"withholdingOverrideReason\":null,\"taxOverrideReason\":null,\"taxToCost\":0,\"taxProportional\":0,\"exciseAmount\":0,\"otherTaxes\":0,\"serviceCharge\":0,\"fiscalAttributes\":{\"foreignPayeeKind\":\"2\",\"purchaseCategory\":\"02\",\"foreignRelatedParty\":\"0\",\"foreignServiceDetail\":\"24\",\"foreignWithholdingConcept\":\"DIGITAL\"},\"paymentMethodCode\":\"03\",\"total\":200,\"balance\":200,\"status\":\"DRAFT\",\"currencyCode\":\"USD\",\"exchangeRate\":63.5,\"totalInBaseCurrency\":12700,\"lines\":[{\"product\":\"Almacenamiento de datos en la nube (diciembre)\",\"expenseAccountId\":\"2949acf8-0e0f-49b9-b426-0623e0ecb27b\",\"quantity\":1,\"unitPrice\":200,\"total\":200,\"nature\":\"SERVICES\",\"productId\":null,\"purchaseOrderLineId\":null,\"taxRate\":null,\"id\":\"97a5c928-8558-4a50-a2d4-fb7b4e885882\",\"receivedCostAbsorbed\":0,\"receivedCostUnits\":0,\"grniQuantity\":0}],\"purchaseOrderId\":null,\"supplierFiscalKey\":null,\"issuerTaxKey\":null,\"receiptWarehouseId\":null,\"modifiedSupplierFiscalNumber\":null,\"paidAt\":null,\"approvalRequestId\":null,\"matchExceptions\":null,\"matchHeldBy\":null,\"matchReleasedBy\":null,\"matchReleasedAt\":null,\"matchReleaseReason\":null,\"journalEnt"
+]
+TOASTS ["Virtex Dev\nPeriodo 2026-12 abierto\nConectado","Éxito\n\nFactura creada con éxito."]
+Información general
+Fecha de emisión
+19/12/2026
+Fecha de vencimiento
+19/12/2026
+Moneda
+USD
+Total
+200.00
+Saldo pendiente
+200.00
+Líneas de la factura
+Concepto	Cantidad	Precio unitario	Total
+Almacenamiento de datos en la nube (diciembre)	1	200.00	200.00
+Datos que pide la autoridad
+Tipo de bienes y servicios comprados
+02 — Bienes y servicios para el trabajo
+Tipo de retención en ISR
+Sin indicar
+Servicio sujeto a retención de ITBIS (NG 02-05)
+Sin indicar
+Detalle del servicio adquirido (609)
+24 — Seguridad, mensajería, transporte y otros servicios (personas morales)
+Concepto de la retención de ISR al exterior
+DIGITAL — Licencias de software, publicidad en línea, uso o almacenamiento de datos (15 %)
+Tipo de beneficiario del exterior (609)
+2 — Persona jurídica
+Parte relacionada (609)
+0 — No
+Desglose fiscal
+Impuesto facturado
+0.00
+Impuesto retenido
+0.00
+Retención de renta
+30.00
+Impuesto llevado al costo
+0.00
+Impuesto proporcional
+0.00
+Impuesto selectivo
+0.00
+Propina legal
+0.00
+Retenciones
+30.00
+Pagos aplicados
+
+Todavía no se ha pagado nada contra esta factura.
+
+Notas de débito
+
+Esta factura no tiene notas de débito.
+console=34 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)

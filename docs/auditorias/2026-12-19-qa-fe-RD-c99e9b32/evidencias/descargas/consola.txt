@@ -1,0 +1,12 @@
+Consola del navegador (Chromium vía Playwright) al abrir Contabilidad › Declaraciones fiscales — 19-dic-2026 07:27 UTC
+console=35  pageerror=0  failed=0  http>=400=1
+
+[warning] [i18n] Missing translation: "common.skip_to_content" (es)
+[warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+[warning] [i18n] Missing translation: "charts.types.default_single" (es)
+[warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+[warning] [i18n] Missing translation: "charts.types.line_single" (es)
+[warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+[warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+[warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)
+403 GET /api/v1/compliance/returns/IR-3?year=2026&month=12 {"code":"compliance.return_needs_permission","params":{"code":"IR-3","permission":"payroll:view"}}

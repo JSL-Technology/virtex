@@ -1,0 +1,24 @@
+# xmllint using libxml version 20914 — 2026-12-12T02:17Z — commit 48d9edbd
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/31-con-descuento-global.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/31-con-isc-especifico.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/31-con-propina-legal.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/31-con-retenciones-de-itbis-e-isr.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/31-contado.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/31-credito.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/31-en-dolares.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/31-reemplazo-de-un-b01-emitido-en-contingencia.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/31-tasas-mixtas-descuento-por-linea-cantidades-fraccionarias.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/32-con-comprador.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/32-consumidor-anonimo.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/32-reemplazo-de-un-b02-emitido-en-contingencia.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/33-nota-de-debito.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/34-nota-de-credito.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/41-compras-con-retencion.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/43-gastos-menores.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/44-regimenes-especiales.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/45-gubernamental.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/46-exportacion.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/47-pagos-al-exterior.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/rfce-con-comprador.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/rfce-consumidor-anonimo.xml validates
+docs/auditorias/2026-12-12-reauditoria-integral-RD/evidencias/xml/rfce-tasas-mixtas-e-isc.xml validates

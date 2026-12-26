@@ -1,3 +1,4 @@
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { createHash } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { Repository } from 'typeorm';
@@ -30,6 +31,8 @@ export interface FiscalReportFilingView {
    * A rectifying return is what this calls for.
    */
   changedSinceSubmission: boolean;
+  /** Why the month's filing is not owed, from its last generation; null when it is. */
+  dispensation: FiscalReportFiling['dispensation'];
 }
 
 export interface FilingPeriod {
@@ -62,6 +65,7 @@ export class FiscalReportFilingsService {
     body: string,
     records: number,
     actorUserId: string | null,
+    dispensation: FiscalReportFiling['dispensation'] = null,
   ): Promise<FiscalReportFilingView> {
     await this.filings.upsert(
       {
@@ -73,6 +77,7 @@ export class FiscalReportFilingsService {
         lastHash: sha256(body),
         lastGeneratedAt: new Date(),
         lastGeneratedByUserId: actorUserId,
+        dispensation,
       },
       { conflictPaths: ['organizationId', 'kind', 'year', 'month'], skipUpdateIfNoValuesChanged: false },
     );
@@ -101,7 +106,7 @@ export class FiscalReportFilingsService {
               ), 'YYYY-MM-DD') AS since`,
       [organizationId],
     );
-    return row?.since ?? new Date().toISOString().slice(0, 10);
+    return row?.since ?? (await organizationToday(this.filings.manager, organizationId));
   }
 
   async list(organizationId: string, year: number): Promise<FiscalReportFilingView[]> {
@@ -182,5 +187,6 @@ function toView(filing: FiscalReportFiling): FiscalReportFilingView {
     submissionReference: filing.submissionReference,
     changedSinceSubmission:
       filing.status === FiscalReportFilingStatus.SUBMITTED && filing.submittedHash !== filing.lastHash,
+    dispensation: filing.dispensation ?? null,
   };
 }

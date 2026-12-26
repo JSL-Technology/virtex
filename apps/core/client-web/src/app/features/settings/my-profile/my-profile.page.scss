@@ -120,6 +120,38 @@
   }
 }
 
+// Mirror of the upload control, on the opposite corner: remove the current photo.
+.p-avatar-remove {
+  position: absolute;
+  z-index: 2;
+  bottom: -2px;
+  left: -2px;
+  width: 1.875rem;
+  height: 1.875rem;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: var(--transition);
+  box-shadow: var(--shadow-sm);
+
+  &:hover:not(:disabled) {
+    border-color: var(--danger);
+    color: var(--danger);
+    transform: scale(1.05);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
 .p-banner-info {
   flex: 1;
   min-width: 0;

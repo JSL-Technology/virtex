@@ -1,0 +1,53 @@
+@use 'fiscal-ui';
+
+.contingency-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  p {
+    margin: 0;
+  }
+
+  textarea {
+    width: 100%;
+    resize: vertical;
+  }
+
+  &__note {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--warning-border);
+    border-radius: var(--radius-md);
+    background: var(--warning-surface);
+    font-size: var(--text-sm);
+  }
+
+  &__choices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+
+    legend {
+      margin-bottom: var(--space-2);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--content-secondary);
+    }
+
+    label {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      cursor: pointer;
+    }
+
+    input {
+      margin-top: 3px;
+      accent-color: var(--accent-solid);
+    }
+  }
+}

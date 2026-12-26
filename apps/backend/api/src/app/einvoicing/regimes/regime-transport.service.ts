@@ -60,18 +60,13 @@ export class RegimeTransportService {
     if (!target) {
       return {
         status: 'NOT_CONFIGURED',
-        messages: [
-          `La transmisión de ${regimeCode.toUpperCase()} no está configurada para la empresa (Ajustes › Facturación electrónica); ` +
-            'el documento queda construido y firmado, sin transmitir.',
-        ],
+        messages: [],
+        notice: { messageKey: 'einvoicing.transport.transmission_not_configured', params: { regime: regimeCode.toUpperCase() } },
       };
     }
     if (!externalEffectAllowed(ExternalEffect.FiscalAuthority)) {
       // Not transmitted, and said so: never an invented verdict (config/external-effects.ts).
-      return {
-        status: 'NOT_CONFIGURED',
-        messages: ['La comunicación con la autoridad fiscal está desactivada en este entorno (EXTERNAL_EFFECTS); el documento queda construido y firmado, sin transmitir.'],
-      };
+      return { status: 'NOT_CONFIGURED', messages: [], notice: { messageKey: 'einvoicing.transport.authority_not_contacted' } };
     }
 
     const endpoint = options.purpose === 'status' ? target.statusEndpoint : target.endpoint;
@@ -112,7 +107,12 @@ export class RegimeTransportService {
       }
 
       this.logger.warn(`${regimeCode}: la autoridad no respondió — ${axiosError.message}`);
-      return { status: 'PENDING', messages: [axiosError.message], raw: body };
+      return {
+        status: 'PENDING',
+        messages: [],
+        notice: { messageKey: 'einvoicing.transport.no_answer', params: { detail: axiosError.message } },
+        raw: body,
+      };
     }
   }
 

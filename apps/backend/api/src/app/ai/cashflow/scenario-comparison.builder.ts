@@ -7,8 +7,12 @@ import { ReportBrief, ReportBuilder, ReportsService } from '../reports/reports.s
 import { AI_PERMISSIONS } from '@virtex/shared/types';
 import { MemberAccess } from '../../roles/contracts/member-access.contract';
 import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { roundAmount } from '../../common/money';
 
-const money = (value: unknown) => Math.round(Number(value ?? 0) * 100) / 100;
+const money = (value: unknown) => {
+  const amount = Number(value ?? 0);
+  return Number.isFinite(amount) ? roundAmount(amount) : 0;
+};
 const percent = (value: unknown) => Math.round(Number(value ?? 0) * 100);
 
 /** The figures of one projection the comparison talks about. */

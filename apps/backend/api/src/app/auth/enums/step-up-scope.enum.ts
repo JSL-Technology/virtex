@@ -25,6 +25,12 @@ export enum StepUpScope {
   /** Binding a new passkey adds a credential that can sign in on its own. */
   REGISTER_PASSKEY = 'register_passkey',
   /**
+   * Removing a passkey takes away a credential that can sign in on its own. An attacker on a live
+   * session could otherwise strip the owner's other factors to finish a takeover, so revocation
+   * demands a fresh proof exactly as disabling 2FA does.
+   */
+  REMOVE_PASSKEY = 'remove_passkey',
+  /**
    * Revealing the real IP address a session was opened from. Disclosure of personal data during an
    * incident investigation: irreversible once read, so it is single-use and audited.
    */
@@ -117,6 +123,19 @@ export enum StepUpScope {
    * company's name, so it is single-use (FAC-EINV-04).
    */
   MANAGE_FISCAL_CREDENTIALS = 'manage_fiscal_credentials',
+  /**
+   * Settling by hand the fate of a fiscal document the authority could not be asked about
+   * (audit 2026-12-13, H-02): authorizing it to be sent again, or recording the handle found at the
+   * authority's portal. Either files — or claims filed — a document with legal effect, and a wrong
+   * one leaves a sale with two comprobantes; single-use.
+   */
+  RECONCILE_FISCAL_DOCUMENT = 'reconcile_fiscal_document',
+  /**
+   * Issuing or rotating an API key, or a webhook's secret. The value shown opens the company to a
+   * program for months, long after the session that asked for it ended. Single-use: one proof, one
+   * credential.
+   */
+  MANAGE_INTEGRATIONS = 'manage_integrations',
 }
 
 /**
@@ -138,16 +157,19 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.IMPERSONATE,
   StepUpScope.REVOKE_SESSION,
   StepUpScope.REGISTER_PASSKEY,
+  StepUpScope.REMOVE_PASSKEY,
   StepUpScope.ENABLE_2FA,
   StepUpScope.MANAGE_ROLES,
   StepUpScope.REVEAL_SESSION_ORIGIN,
   StepUpScope.MANAGE_SSO,
   StepUpScope.PUBLISH_EXTENSION,
   StepUpScope.APPROVE_PAYROLL,
+  StepUpScope.MANAGE_INTEGRATIONS,
   StepUpScope.REBUILD_ANALYTICAL_VIEW,
   StepUpScope.MOVE_FUNDS,
   StepUpScope.MANAGE_BANK_ACCOUNTS,
   StepUpScope.MANAGE_FISCAL_CREDENTIALS,
+  StepUpScope.RECONCILE_FISCAL_DOCUMENT,
 ]);
 
 /**

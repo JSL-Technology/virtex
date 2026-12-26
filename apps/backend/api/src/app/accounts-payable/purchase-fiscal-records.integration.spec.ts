@@ -9,6 +9,7 @@ import {
   dropTestOrganization,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { selfIssuedBills } from './testing/self-issued-bills';
 
 /**
  * The rows behind the purchases returns (DGII 606 and 609), read from the migrated schema (audit
@@ -41,8 +42,8 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     const bill = (vendor: string, document: string | null, status: string, date: string) =>
       one(
         `INSERT INTO vendor_bills (organization_id, vendor_id, supplier_fiscal_number, date, "dueDate", total, total_in_base_currency,
-                                   version, status, services_amount, goods_amount, tax_amount, fiscal_attributes, payment_method_code)
-         VALUES ($1, $2, $3, $4, $4, 1180, 1180, 1, $5, 0, 1000, 180, '{"purchaseCategory": "02"}'::jsonb, 'TRANSFER') RETURNING id`,
+                                   version, status, services_amount, goods_amount, tax_amount, fiscal_attributes, payment_method_code, currency_code)
+         VALUES ($1, $2, $3, $4, $4, 1180, 1180, 1, $5, 0, 1000, 180, '{"purchaseCategory": "02"}'::jsonb, 'TRANSFER', 'DOP') RETURNING id`,
         [org, vendor, document, date, status],
       );
     const localBill = await bill(local, 'B0100000501', 'OPEN', '2026-10-10');
@@ -52,6 +53,15 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     await bill(local, null, 'OPEN', '2026-10-13');
     await bill(foreign, null, 'OPEN', '2026-10-12');
     await bill(unknownCountry, 'B0100000505', 'OPEN', '2026-10-14');
+    // Received in August and September, paid in October. The one with a withholding is sent again
+    // in October's 606 to report it («remisión por segunda vez»); the other was declared already.
+    const paidInOctober = async (document: string, date: string, withheld: number) =>
+      db.admin.query(
+        `UPDATE vendor_bills SET status = 'PAID', paid_at = '2026-10-05', tax_withheld = $2 WHERE id = $1`,
+        [await bill(local, document, 'OPEN', date), withheld],
+      );
+    await paidInOctober('B0100000506', '2026-08-20', 54);
+    await paidInOctober('B0100000507', '2026-09-15', 0);
     const note = (number: string, document: string | null, status: string, date: string) =>
       db.admin.query(
         `INSERT INTO vendor_debit_note (organization_id, vendor_bill_id, reason, amount, date, status, number,
@@ -63,7 +73,7 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     await note('ND-2026-000002', 'B0400000078', 'VOID', '2026-10-29');
 
     const registry = new PurchaseFiscalRecordsRegistry();
-    provider = new PurchaseFiscalRecordsProvider(db.uow.getRepository(VendorBill), db.uow.getRepository(VendorDebitNote), registry);
+    provider = new PurchaseFiscalRecordsProvider(db.uow.getRepository(VendorBill), db.uow.getRepository(VendorDebitNote), registry, selfIssuedBills(db.uow));
   });
 
   afterAll(() => dropTestOrganization(db.admin, organizationId));
@@ -73,13 +83,17 @@ describeWithDb('purchases fiscal records against the real schema', () => {
   it('606: the issued bills with a document number of the month, then the posted supplier credit note paired with its bill', () =>
     db.asTenant(organizationId, async () => {
       const documents = await provider.fiscalDocuments({ organizationId, ...period });
-      // Not the draft, not the voided bill, not September's, not the unnumbered one, not the voided note.
+      // Not the draft, not the voided bill, not September's, not the unnumbered one, not the voided
+      // note, not the earlier bill paid this month without a withholding. The earlier one paid this
+      // month with a withholding comes first, on its own date.
       expect(documents.map((d) => [d.kind, d.fiscalNumber])).toEqual([
+        ['bill', 'B0100000506'],
         ['bill', 'B0100000501'],
         ['bill', 'B0100000505'],
         ['credit_note', 'B0400000077'],
       ]);
-      expect(documents[0]).toMatchObject({
+      expect(documents[0]).toMatchObject({ date: '2026-08-20', paidOn: '2026-10-05', taxWithheld: 54 });
+      expect(documents[1]).toMatchObject({
         supplierTaxId: '101010632',
         goodsAmount: 1000,
         taxAmount: 180,
@@ -88,7 +102,7 @@ describeWithDb('purchases fiscal records against the real schema', () => {
         // Read from the method that settled it, not from a code stored on the purchase.
         paymentFiscalCode: '04',
       });
-      expect(documents[2]).toMatchObject({
+      expect(documents[3]).toMatchObject({
         modifiedFiscalNumber: 'B0100000501',
         supplierTaxId: '101010632',
         taxAmount: 18,

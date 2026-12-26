@@ -64,6 +64,11 @@
     "en": "There is no active single-installment payment term of {{days}} days. Create it, or name the term by its code.",
     "pt": "Não há nenhuma condição de pagamento ativa de um só vencimento a {{days}} dias. Crie-a, ou indique a condição pelo código."
   },
+  "payment_terms.days_without_term": {
+    "es": "No hay ninguna condición de pago activa de un solo vencimiento a {{days}} días. Créala en las condiciones de pago de la empresa.",
+    "en": "There is no active single-installment payment term of {{days}} days. Create it in the company's payment terms.",
+    "pt": "Não há nenhuma condição de pagamento ativa de um só vencimento a {{days}} dias. Crie-a nas condições de pagamento da empresa."
+  },
   "payment_terms.in_use": {
     "es": "Esta condición de pago la usan clientes, proveedores o documentos. Desactívala en lugar de eliminarla.",
     "en": "Customers, suppliers or documents use this payment term. Deactivate it instead of deleting it.",
@@ -117,7 +122,7 @@
   "payment_terms.page.code_help": {
     "es": "Lo que nombran los archivos de importación (NET30). No cambia después de creado.",
     "en": "What import files name it by (NET30). It does not change once created.",
-    "pt": "O que os ficheiros de importação usam (NET30). Não muda depois de criado."
+    "pt": "O que os arquivos de importação usam (NET30). Não muda depois de criado."
   },
   "payment_terms.page.code_placeholder": {
     "es": "NET30",
@@ -172,7 +177,7 @@
   "payment_terms.page.discount_help": {
     "es": "Se ofrece y se imprime en el documento; el descuento se aplica al registrar el cobro o el pago.",
     "en": "It is offered and printed on the document; the discount is applied when the receipt or payment is recorded.",
-    "pt": "É oferecido e impresso no documento; o desconto aplica-se ao registar o recebimento ou o pagamento."
+    "pt": "É oferecido e impresso no documento; o desconto se aplica ao registrar o recebimento ou o pagamento."
   },
   "payment_terms.page.discount_percentage": {
     "es": "Descuento (%)",

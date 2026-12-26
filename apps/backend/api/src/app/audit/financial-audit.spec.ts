@@ -160,6 +160,9 @@ describeWithDb('the financial audit trail', () => {
     db.asTenant(organizationId, async () => {
       const actor = { userId: '9c000000-0000-4000-8000-0000000000a1', ipAddress: '10.1.2.3' };
       const store = { organizationId, manager: db.manager(), actor };
+      // The settings row signup writes, before anyone changes the policy: the books' currency has no
+      // default (migration 1790130300000), so a company that has its settings has stated it.
+      await setCompanySettings(db.uow.manager, organizationId, { baseCurrency: 'DOP' });
       const glAccount = await db.uow.getRepository(ACCOUNTS).save(
         db.uow.getRepository(ACCOUNTS).create({
           organizationId, code: '1103', name: { es: 'Cuentas por cobrar' }, type: 'ASSET',

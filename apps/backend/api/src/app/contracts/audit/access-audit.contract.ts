@@ -1,5 +1,18 @@
 import type { EntityManager } from 'typeorm';
 
+/** One access to something sensitive: who, what, by which way in, and what narrowed it down. */
+export interface RecordedAccess {
+  /** Null for work no person started: a scheduled report. */
+  userId: string | null;
+  organizationId: string | null;
+  entity: string;
+  /** `EXPORT` when a copy left the product. */
+  action: 'READ' | 'EXPORT';
+  via: string;
+  identifiers?: Record<string, unknown>;
+  ipAddress?: string;
+}
+
 /**
  * Recording that someone READ something sensitive — a financial statement, payroll — from outside
  * a controller. Controllers use `@AuditAccess`; a service-level reader (the copilot's tools) uses
@@ -7,6 +20,9 @@ import type { EntityManager } from 'typeorm';
  * audit module; a failure to record is logged there and never fails the read.
  */
 export abstract class AccessAuditPort {
+  /** The row, awaited: what `@AuditAccess` needs before the answer goes out. Never rejects. */
+  abstract recordAccess(access: RecordedAccess): Promise<void>;
+
   abstract recordRead(
     access: { userId: string; organizationId: string; entity: string; via: string; identifiers?: Record<string, unknown> },
   ): void;

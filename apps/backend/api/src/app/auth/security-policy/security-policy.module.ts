@@ -6,7 +6,7 @@ import { SecurityPolicyService } from './security-policy.service';
 import { TenantDataModule } from '../../shared/tenancy/tenant-data.module';
 
 /**
- * The company's sign-in policy (ARQ-03, ADR-0038). Global because `MfaEnrolmentGuard` is an
+ * The company's sign-in policy (ARQ-03, ADR-0040). Global because `MfaEnrolmentGuard` is an
  * application guard and asks every request through {@link MfaPolicyPort}.
  */
 @Global()

@@ -1,8 +1,8 @@
 import { DataSource, QueryRunner } from 'typeorm';
 import { createTestOrganization, describeWithDb } from '../common/database/testing/integration-db';
 import { MigrationProbe, openMigrationProbe } from '../common/database/testing/migration-probe';
-import { PaymentTerms1789980000000 } from './migrations/1789980000000-PaymentTerms';
-import { InstallmentReadContract1789990000000 } from './migrations/1789990000000-InstallmentReadContract';
+import { PaymentTerms1790140400000 } from './migrations/1790140400000-PaymentTerms';
+import { InstallmentReadContract1790140500000 } from './migrations/1790140500000-InstallmentReadContract';
 
 /**
  * ARQ-11: the free-text sentence and the day counts on customers, suppliers and the company become
@@ -24,9 +24,9 @@ describeWithDb('PaymentTerms migration', () => {
   let org: string;
   let q: QueryRunner;
 
-  const migration = new PaymentTerms1789980000000();
+  const migration = new PaymentTerms1790140400000();
   // The installment views read the columns this migration adds; they go first and come back last.
-  const views = new InstallmentReadContract1789990000000();
+  const views = new InstallmentReadContract1790140500000();
 
   const customer = async (name: string, text: string | null, days: number | null) =>
     (
@@ -44,7 +44,7 @@ describeWithDb('PaymentTerms migration', () => {
     )[0].code as string | null;
 
   beforeAll(async () => {
-    probe = await openMigrationProbe('payment_terms', 1789980000000);
+    probe = await openMigrationProbe('payment_terms', migration);
     ds = probe.dataSource;
     org = await createTestOrganization(ds, 'QA-arq11-migration');
     // One transaction, so a refusal can be checked and rolled back to a savepoint.
@@ -62,7 +62,8 @@ describeWithDb('PaymentTerms migration', () => {
 
   it('up: one term per number of days the company used, its default, each party on its days', async () => {
     await q.query(
-      `INSERT INTO organization_settings (organization_id, default_payment_term_days) VALUES ($1, 15)
+      // The books' currency has no default (1790130300000): signup states it, and so does the fixture.
+      `INSERT INTO organization_settings (organization_id, base_currency, default_payment_term_days) VALUES ($1, 'DOP', 15)
        ON CONFLICT (organization_id) DO UPDATE SET default_payment_term_days = 15`,
       [org],
     );

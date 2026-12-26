@@ -16,13 +16,13 @@ import {
   ReverseJournalEntryDto,
 } from './dto/journal-entry-actions.dto';
 import { StorageService } from '../storage/storage.service';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 import { JournalEntryAttachment } from './entities/journal-entry-attachment.entity';
 import { ModuleSlug } from './accounting-posting.port';
 import { resolvePostingPeriod } from '../accounting/period-status';
 import { toIsoDate } from '../common/dates';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { AccountPeriodLock } from '../accounting/entities/account-period-lock.entity';
-import { Journal } from './entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { WorkflowsService } from '../workflows/workflows.service';
 import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
@@ -30,9 +30,11 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Readable } from 'stream';
 import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
 import { normaliseDimensionTags } from '../dimensions/dimension-tags';
-import { organizationBooksCurrency } from '../organizations/contracts/base-currency.contract';
+import { findOrganizationBaseCurrency, organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
+import { updateInPlace } from '../shared/database/update-in-place';
+import { defaultLedgerOf, journalsOf, mappingRulesOf } from './books-of-company';
 import { JournalEntryLineValuation } from './entities/journal-entry-line-valuation.entity';
 import { LedgerMappingRule } from '../accounting/entities/ledger-mapping-rule.entity';
 import { SaasService } from '../saas/saas.service';
@@ -73,6 +75,7 @@ export class JournalEntriesService {
     private readonly attachmentRepository: Repository<JournalEntryAttachment>,
     private readonly db: TenantUnitOfWork,
     private readonly storageService: StorageService,
+    private readonly reclaimer: StorageReclaimer,
     private readonly workflowsService: WorkflowsService,
     private readonly eventEmitter: EventEmitter2,
     private readonly saasService: SaasService,
@@ -183,7 +186,7 @@ export class JournalEntriesService {
     if (replayed) return replayed;
 
     const prepared = await this.prepare(manager, createDto, organizationId, context);
-    return this.markPosted(manager, prepared.entry, organizationId, context);
+    return this.markPosted(manager, prepared.entry, organizationId, context, { periodHeld: true });
   }
 
   /**
@@ -262,10 +265,7 @@ export class JournalEntriesService {
       );
     }
 
-    const defaultLedger = await manager.findOneBy(Ledger, {
-      organizationId,
-      isDefault: true,
-    });
+    const defaultLedger = await defaultLedgerOf(manager, organizationId);
     if (!defaultLedger) {
       throw new BadRequestError(
         'journal_entries.no_default_ledger_has_configured_organization',
@@ -283,7 +283,7 @@ export class JournalEntriesService {
         throw new BadRequestError('journal_entries.specified_ledger_does_not_exist_organization');
       }
       const baseForLedger =
-        (await organizationBooksCurrency(manager, organizationId)) ?? defaultLedger.currency;
+        (await findOrganizationBaseCurrency(manager, organizationId)) ?? defaultLedger.currency;
       if (requested.currency && baseForLedger && requested.currency !== baseForLedger) {
         throw new BadRequestError('journal_entries.secondary_ledger_currency_differs', {
           ledger: requested.name,
@@ -294,7 +294,7 @@ export class JournalEntriesService {
       postingLedger = requested;
     }
 
-    const journal = await manager.findOneBy(Journal, { id: journalId, organizationId });
+    const journal = (await journalsOf(manager, organizationId)).find(({ id }) => id === journalId);
     if (!journal) {
       throw new BadRequestError('journal_entries.specified_journal_does_not_exist_organization');
     }
@@ -457,7 +457,7 @@ export class JournalEntriesService {
     // or loss at will — and in every jurisdiction that publishes an obligatory rate (DGII, DOF,
     // TRM, BNA) that is also a filing defect. A caller-supplied rate is now only accepted inside a
     // tolerance band around the resolved one, and what it was resolved from is recorded.
-    const baseCurrency = (await organizationBooksCurrency(manager, organizationId)) || defaultLedger.currency || 'USD';
+    const baseCurrency = await organizationBaseCurrency(manager, organizationId);
     const isForeignCurrency = Boolean(currencyCode && currencyCode !== baseCurrency);
     let rate = 1;
     let resolvedRate: ResolvedRate | null = null;
@@ -693,6 +693,15 @@ export class JournalEntriesService {
     entry: JournalEntry,
     organizationId: string,
     context: PostingContext,
+    /**
+     * `periodHeld`: `prepare` resolved the period on this same transaction a moment ago, and its row is
+     * still locked, so nobody can have closed it since. Never for an entry prepared in another.
+     * The rest is the entry this one undoes or replaces.
+     */
+    {
+      periodHeld = false,
+      ...from
+    }: { periodHeld?: boolean } & Partial<Pick<JournalEntry, 'reversesEntryId' | 'modifiedFromEntryId' | 'modificationReason'>> = {},
   ): Promise<JournalEntry> {
     // The period is checked again HERE, not only in `prepare`.
     //
@@ -700,32 +709,39 @@ export class JournalEntriesService {
     // approves it, and those are different moments — days apart in a tenant with a real approval
     // chain. If the period closed in between, `prepare`'s check is stale and the entry would land
     // in a month the taxpayer has already declared. This is the only place every posting passes
-    // through, so it is where the check has to be for it to be unskippable.
-    await resolvePostingPeriod(
-      manager,
-      organizationId,
-      entry.date,
-      context.module ?? ModuleSlug.GL,
-      {
-        allowClosedPeriod:
-          entry.entryType === JournalEntryType.AUDIT_ADJUSTMENT ||
-          context.allowClosedPeriod === true,
-        createIfMissing: entry.entryType !== JournalEntryType.AUDIT_ADJUSTMENT,
-      },
-    );
+    // through, so it is where the check has to be: only who has just made it may say so.
+    if (!periodHeld) {
+      await resolvePostingPeriod(
+        manager,
+        organizationId,
+        entry.date,
+        context.module ?? ModuleSlug.GL,
+        {
+          allowClosedPeriod:
+            entry.entryType === JournalEntryType.AUDIT_ADJUSTMENT ||
+            context.allowClosedPeriod === true,
+          createIfMissing: entry.entryType !== JournalEntryType.AUDIT_ADJUSTMENT,
+        },
+      );
+    }
 
-    const journal = await manager.findOneByOrFail(Journal, { id: entry.journalId });
+    const journal = (await journalsOf(manager, organizationId)).find(({ id }) => id === entry.journalId);
+    if (!journal) throw new BadRequestError('journal_entries.specified_journal_does_not_exist_organization');
 
-    entry.entryNumber = await this.numbering.allocate(
+    const entryNumber = await this.numbering.allocate(
       manager,
       organizationId,
       journal,
       entry.date instanceof Date ? entry.date : new Date(`${entry.date}T00:00:00Z`),
     );
-    entry.status = JournalEntryStatus.POSTED;
-    entry.postedByUserId = context.actorUserId ?? null;
-    entry.postedAt = new Date();
-    const posted = await manager.save(entry);
+    // Its header, and nothing of its lines: they are as they were written.
+    const posted = await updateInPlace(manager, JournalEntry, entry, {
+      entryNumber,
+      status: JournalEntryStatus.POSTED,
+      postedByUserId: context.actorUserId ?? null,
+      postedAt: new Date(),
+      ...from,
+    });
 
     await this.recordAudit(
       manager,
@@ -901,7 +917,7 @@ export class JournalEntriesService {
     manager: EntityManager,
     organizationId: string,
   ): Promise<Map<string, LedgerMappingRule[]>> {
-    const rules = await manager.find(LedgerMappingRule, { where: { organizationId } });
+    const rules = await mappingRulesOf(manager, organizationId);
     const bySource = new Map<string, LedgerMappingRule[]>();
     for (const rule of rules) {
       const key = `${rule.sourceLedgerId}-${rule.sourceAccountId}`;
@@ -1312,13 +1328,7 @@ export class JournalEntriesService {
       // A reversal carries the original's tags as they were.
       { ...context, systemReason: context.systemReason ?? 'reversal', tagsFromLedger: true },
     );
-    prepared.entry.reversesEntryId = original.id;
-    const reversal = await this.markPosted(
-      manager,
-      prepared.entry,
-      organizationId,
-      context,
-    );
+    const reversal = await this.markPosted(manager, prepared.entry, organizationId, context, { reversesEntryId: original.id });
 
     // Targeted UPDATE rather than `save` on a stale in-memory copy. Saving the entity that was
     // loaded before the reversal ran writes back every column it holds, which is how `isReversed`
@@ -1455,14 +1465,10 @@ export class JournalEntriesService {
       );
 
       const prepared = await this.prepare(manager, updateDto, organizationId, context);
-      prepared.entry.modifiedFromEntryId = original.id;
-      prepared.entry.modificationReason = updateDto.modificationReason;
-      const replacement = await this.markPosted(
-        manager,
-        prepared.entry,
-        organizationId,
-        context,
-      );
+      const replacement = await this.markPosted(manager, prepared.entry, organizationId, context, {
+        modifiedFromEntryId: original.id,
+        modificationReason: updateDto.modificationReason,
+      });
 
       await manager.update(
         JournalEntry,
@@ -1642,9 +1648,7 @@ export class JournalEntriesService {
     // The row first, then the bytes. The other order left a row pointing at a file that was already
     // gone whenever the delete of the row failed; this one, at worst, leaves an orphaned object.
     await this.attachmentRepository.remove(attachment);
-    await this.storageService.delete(attachment.storageKey).catch((error: Error) => {
-      this.logger.warn(`No se pudo borrar el objeto ${attachment.storageKey}: ${error.message}`);
-    });
+    await this.reclaimer.release([attachment.storageKey], 'journal_entries.attachment_removed');
   }
 }
 

@@ -80,6 +80,8 @@ guarda de producción de ningún tipo.
 | Una migración por transacción, con `down`, y con identidad única. | `verify:migration-identities` |
 | Una migración es historia: no se edita. Lo que cambió se corrige en otra. | revisión |
 | Una fecha de calendario cruza una frontera como `IsoDate`, no como `Date`. | `verify:date-columns` |
+| «Hoy» es un día del calendario de la empresa o de su país, nunca el de UTC: `organizationToday()` o `countryToday()` en el servidor, `tenantToday()` en el navegador. `new Date().toISOString().slice(0, 10)` solo vale donde un día UTC es el punto (la clave diaria de un proceso que corre para todas las empresas, un límite global de la plataforma), y se marca con `server-calendar-allow` y el motivo. | `verify:server-calendar` |
+| Un `OR` en una condición de consulta va entre paréntesis: `(a OR b)`. TypeORM une las condiciones con `AND` tal como se escriben, y un `OR` suelto anula los filtros anteriores: la fecha, el estado y la empresa. | `verify:where-precedence` |
 | Una columna `numeric` se declara con su transformador: nunca llega como `string` a una suma. | `verify:numeric-transformers` |
 | Toda tabla con dueño lleva política de aislamiento por empresa, y el aislamiento se comprueba **a través de la aplicación**, no solo en la base. | `verify:rls`, `verify:rls-runtime`, `verify:tenant-scope` |
 | Historia contabilizada no se reescribe: lo que ya está en el mayor se corrige con un asiento, no con un `UPDATE`. | triggers de inmutabilidad + `account-merge.integration.spec.ts` |
@@ -99,10 +101,13 @@ empresas de clientes distintos, y su webhook las actualizaba a todas (PLAT-04): 
 | Regla | Puerta |
 |---|---|
 | Cada handler declara su permiso (`@HasPermission`), o dice explícitamente que es público. | `verify:role-assignment`, `verify:step-up-coverage` |
+| Si alguien tiene un permiso lo decide `hasPermission` (`@virtex/shared/util-auth`), nunca un `.includes()`: así `'*'` y `'módulo:*'` valen lo mismo en el guard, en el servicio y en el navegador. Las comparaciones exactas deliberadas (qué contiene un rol, el nivel de plataforma) se marcan con `permission-matcher-allow` y el motivo. | `verify:permission-matcher` |
 | Todo cuerpo de petición pasa por un DTO con lista blanca. | `verify:body-dto` |
 | Un parámetro de ruta que es un id se valida como tal. | `verify:body-dto` |
 | Una acción sensible exige step-up, y la sesión revocada deja de servir de inmediato. | `verify:step-up-coverage`, `verify:session-revocation`, `verify:auth-contract` |
 | Un proceso programado no corre dos veces a la vez. | `verify:cron-exclusive` |
+| Una petición no espera sin límite una conexión que nadie va a soltar. Trabaja sobre la que ya tiene; una segunda solo mientras su propia transacción está abierta, y para eso queda siempre libre una cuarta parte del grupo (`shared/tenancy/connection-turns.ts`). Lo que no encuentra sitio a tiempo es un 503. | `tenant-job-pool.integration.spec.ts`, `verify:public-api` |
+| Un controlador de la API pública se llama `*.public.controller.ts`, lleva `@PublicApi` y vive bajo `/public`. Su contrato (`docs/api/public-api-v1.openapi.json`) sale del código con `npm run docs:public-api`, y dentro de una versión solo cambia de forma compatible. | `public-api-document.spec.ts`, `verify:public-api-compat` |
 | Cada controlador declara el módulo de plataforma al que pertenece (`@InModule`), y el servidor solo deja pasar a la empresa con un producto en servicio que corre sobre él (`ProductAccessGuard`). Una empresa que el plano de control no deja servir —suspendida, cerrada, en mudanza o en otra celda— recibe su motivo (`CompanyPlacementGuard`); solo las rutas de la persona lo eximen, con `@AllowUnavailableCompany(motivo)`. | `verify:product-scope`, `verify:control-plane-access` |
 
 ## 8. Interfaz
@@ -132,7 +137,10 @@ verdad contra PostgreSQL y recorren un caso completo:
 | `verify:rls-runtime` | El aislamiento rige a través de la aplicación. |
 | `verify:tenancy` | La pertenencia cruzada entre empresas funciona de extremo a extremo. |
 | `verify:auth-contract` | La superficie de autenticación se comporta como se especifica. |
+| `verify:public-api` | Un programa externo, con una clave de API y nada más, crea clientes y emite facturas, y cada respuesta cumple el contrato publicado. |
 | `verify:upgrade-path` | Una base existente llega al esquema de hoy. |
+| `verify:cited-paths` | Todo archivo que cita un documento vivo existe. Las auditorías y planes fechados son registro y no se tocan. |
+| `docs:product-status` | El estado del producto dominicano sale del código, y cada capacidad «Hecho» cita su código y su prueba. |
 
 ## 10. Pruebas
 

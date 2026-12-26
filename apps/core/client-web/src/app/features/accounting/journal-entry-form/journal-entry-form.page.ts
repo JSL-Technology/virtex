@@ -22,6 +22,7 @@ import { ChartOfAccountsApiService } from '../data/chart-of-accounts.service';
 import { Dimension, DimensionValue, DimensionsService, valueLabel, valueTree } from '../data/dimensions.service';
 import { Observable } from 'rxjs';
 import { VxBooksViewToggleComponent } from '../../../shared/components/books-view';
+import { roundTyped } from '@virtex/shared/money';
 
 // Validador personalizado para el asiento contable
 export const journalEntryValidator = (control: AbstractControl): ValidationErrors | null => {
@@ -50,8 +51,8 @@ export const journalEntryValidator = (control: AbstractControl): ValidationError
   }
 
   // Redondear para evitar problemas de precisión con decimales
-  totalDebit = Math.round(totalDebit * 100) / 100;
-  totalCredit = Math.round(totalCredit * 100) / 100;
+  totalDebit = roundTyped(totalDebit);
+  totalCredit = roundTyped(totalCredit);
 
   if (totalDebit === 0 && totalCredit === 0) {
     // Solo marcamos como error si el formulario ha sido tocado por el usuario

@@ -29,7 +29,7 @@ const DIMENSIONS = 'dimensions';
  * The transactional guarantees of a tenant unit of work, proven on PostgreSQL as the application role
  * (row-level security on, FORCE RLS, no bypass) — never with mocks (AUDIT-001, AUDIT-002, AUDIT-007).
  *
- * The application reaches the database only through `TenantUnitOfWork` (ADR-0039), so that is what
+ * The application reaches the database only through `TenantUnitOfWork` (ADR-0041), so that is what
  * these drive; the raw data source appears only where the property is the pool's or another data
  * source's.
  *

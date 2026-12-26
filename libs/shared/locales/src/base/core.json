@@ -27,7 +27,7 @@
   "core.session_idle.message": {
     "es": "Por seguridad, cerraremos tu sesión por inactividad en un minuto. Si sigues trabajando, pulsa «Seguir conectado».",
     "en": "For your security, we will sign you out for inactivity in one minute. If you are still working, choose “Stay signed in”.",
-    "pt": "Por segurança, terminaremos a sua sessão por inatividade dentro de um minuto. Se ainda está a trabalhar, escolha «Continuar ligado»."
+    "pt": "Por segurança, terminaremos a sua sessão por inatividade dentro de um minuto. Se você ainda está trabalhando, escolha «Continuar ligado»."
   },
   "core.session_idle.sign_out": {
     "es": "Cerrar sesión",

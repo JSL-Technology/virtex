@@ -35,3 +35,8 @@ export async function paymentTermFixture(
 function serviceFor(db: TenantUnitOfWork): PaymentTermsService {
   return new PaymentTermsService(db.getRepository(PaymentTerm), db.getRepository(PaymentTermMigrationException), db);
 }
+
+/** The master's own service over the database the suite runs against, for the module's own suites. */
+export function paymentTermsServiceFor(db: TenantUnitOfWork): PaymentTermsService {
+  return serviceFor(db);
+}

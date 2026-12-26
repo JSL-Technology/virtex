@@ -11,6 +11,8 @@ import { ActiveOrganizationService } from '../../../../core/tenancy/active-organ
 import { ExtensionsService } from '../../../extensions/extensions.service';
 import { InboundMailboxesPanelComponent } from '../../../inbound-mail/inbound-mailboxes-panel.component';
 import { McpAgentsPanelComponent } from '../../../ai/mcp/mcp-agents-panel.component';
+import { ApiKeysCardComponent } from './api-keys-card.component';
+import { WebhooksCardComponent } from './webhooks-card.component';
 
 /** The copy of each card. Literal keys, so the catalogue check sees every one of them. */
 export const INTEGRATION_COPY = {
@@ -82,16 +84,18 @@ export interface IntegrationCard {
 
 /**
  * The integrations the product actually has, with their live state (QA M-09: «Integraciones y
- * API» said «En desarrollo» and listed API keys and webhooks that do not exist).
+ * API» said «En desarrollo» and listed what did not exist yet).
  *
  * Each card reads its own source and links to where the integration is managed: signed
  * extensions and their per-tenant grants, single sign-on, the tax authority's electronic
  * invoicing, and bulk import/export. A card the user may not read says so instead of guessing.
+ * Below them, what the company manages here itself: the keys and webhooks of its own programs, its
+ * mail addresses and the agents connected.
  */
 @Component({
   selector: 'app-integration-settings-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, InboundMailboxesPanelComponent, McpAgentsPanelComponent],
+  imports: [RouterLink, TranslateModule, ApiKeysCardComponent, WebhooksCardComponent, InboundMailboxesPanelComponent, McpAgentsPanelComponent],
   templateUrl: './integrations.page.html',
   styleUrls: ['./integrations.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -68,8 +68,13 @@ export interface FiscalAssignmentContext {
    * (`InvoicesService.issuableTypes`). Absent: the market's default.
    */
   emissionKind?: EmissionKind | null;
+  /**
+   * The pre-printed type first, and the electronic one only where the company holds no pre-printed
+   * range in force: a declared contingency covers it, so it cannot issue electronically. Ignored
+   * when a type is requested.
+   */
+  preferTraditional?: boolean;
 }
-
 
 /**
  * Assigns a document its fiscal identity for one market — implemented once, by `MarketFiscalAdapter`,
@@ -122,8 +127,45 @@ export interface FiscalAdapter {
    * the till; null when the company holds no range in force for it. Absent: till sales carry their
    * commercial number only.
    */
-  assignTillReceiptNumber?(context: { organizationId: string; today: string; manager: EntityManager }): Promise<FiscalNumberAssignment | null>;
+  assignTillReceiptNumber?(context: {
+    organizationId: string;
+    today: string;
+    manager: EntityManager;
+    /**
+     * The pre-printed receipt first: a declared contingency covers the till, so the company cannot
+     * issue the electronic one (DO: Decreto 587-24, art. 40.2).
+     */
+    preferTraditional?: boolean;
+    /**
+     * The buyer's tax identifier, when they gave one: the market's taxpayer receipt is drawn instead
+     * of the consumer's (`MarketNumbering.taxpayerTillReceiptType`). Refused when the market has
+     * none, when the identifier is not one its rule recognises, and when no range is in force for
+     * it: a buyer who asked for their tax credit is never silently handed a consumer receipt.
+     */
+    buyerTaxId?: string | null;
+  }): Promise<FiscalNumberAssignment | null>;
+
+  /**
+   * The market's receipt type for who buys and how it is issued (DO: E32, E31, B02, B01); null where
+   * it has none.
+   */
+  tillReceiptType(role: TillReceiptRole, kind: EmissionKind): string | null;
+
+  /**
+   * Numbers of one of those types for a till to keep for when it cannot reach the server, drawn now:
+   * up to `count`, fewer when the company has fewer.
+   */
+  reserveTillReceiptNumbers(context: {
+    organizationId: string;
+    documentType: string;
+    count: number;
+    today: string;
+    manager: EntityManager;
+  }): Promise<FiscalNumberAssignment[]>;
 }
+
+/** Who a till's receipt is for: any consumer, or a buyer who claims the tax credit. */
+export type TillReceiptRole = 'CONSUMER' | 'TAXPAYER';
 
 export interface LiveTypesContext {
   organizationId: string;

@@ -9,7 +9,9 @@ import {
   AppRoleHarness,
   describeWithDb,
   openAppRoleHarness,
+  deleteTestOrganizations,
 } from '../common/database/testing/integration-db';
+import { stateTestBooksCurrency } from '../organizations/contracts/organization-settings.testing';
 
 /**
  * Gross margin by product and by customer.
@@ -105,39 +107,43 @@ describeWithDb('profitability', () => {
     currencyCode?: string;
   }): Promise<Invoice> {
     invoiceCounter += 1;
-    const invoice = await db.admin.getRepository(Invoice).save(
-      db.uow.getRepository(Invoice).create({
-        organizationId,
-        invoiceNumber: `F-${Date.now()}-${invoiceCounter}`,
-        customerId: options.customer ?? customerId,
-        customerName: options.customer === otherCustomerId ? 'Cliente B' : 'Cliente A',
-        issueDate: options.issueDate,
-        dueDate: options.issueDate,
-        subtotal: options.lineSubtotal,
-        tax: 0,
-        total: options.lineSubtotal,
-        balance: 0,
-        status: options.status ?? InvoiceStatus.PENDING,
-        type: options.type ?? InvoiceType.INVOICE,
-        currencyCode: options.currencyCode ?? 'DOP',
-        exchangeRate: options.exchangeRate ?? 1,
-        totalInBaseCurrency: options.lineSubtotal * (options.exchangeRate ?? 1),
-      }),
-    );
+    // The document and its line in one transaction, as the application issues them: the database
+    // refuses a line added to an issued document afterwards (IssuedInvoiceSnapshotImmutable).
+    return db.admin.transaction(async (manager) => {
+      const invoice = await manager.getRepository(Invoice).save(
+        manager.getRepository(Invoice).create({
+          organizationId,
+          invoiceNumber: `F-${Date.now()}-${invoiceCounter}`,
+          customerId: options.customer ?? customerId,
+          customerName: options.customer === otherCustomerId ? 'Cliente B' : 'Cliente A',
+          issueDate: options.issueDate,
+          dueDate: options.issueDate,
+          subtotal: options.lineSubtotal,
+          tax: 0,
+          total: options.lineSubtotal,
+          balance: 0,
+          status: options.status ?? InvoiceStatus.PENDING,
+          type: options.type ?? InvoiceType.INVOICE,
+          currencyCode: options.currencyCode ?? 'DOP',
+          exchangeRate: options.exchangeRate ?? 1,
+          totalInBaseCurrency: options.lineSubtotal * (options.exchangeRate ?? 1),
+        }),
+      );
 
-    const line = new InvoiceLineItem();
-    line.invoice = invoice;
-    line.productId = options.product === null ? null : (options.product ?? productId);
-    line.description = 'Servidor de aplicaciones';
-    line.quantity = options.quantity;
-    line.price = options.lineSubtotal / options.quantity;
-    line.lineSubtotal = options.lineSubtotal;
-    // `unitCost` is declared non-nullable on the entity but the column is nullable: a line sold
-    // before its product had a cost genuinely has none, and that is what the report reports.
-    line.unitCost = options.unitCost as number;
-    await db.admin.getRepository(InvoiceLineItem).save(line);
+      const line = new InvoiceLineItem();
+      line.invoice = invoice;
+      line.productId = options.product === null ? null : (options.product ?? productId);
+      line.description = 'Servidor de aplicaciones';
+      line.quantity = options.quantity;
+      line.price = options.lineSubtotal / options.quantity;
+      line.lineSubtotal = options.lineSubtotal;
+      // `unitCost` is declared non-nullable on the entity but the column is nullable: a line sold
+      // before its product had a cost genuinely has none, and that is what the report reports.
+      line.unitCost = options.unitCost as number;
+      await manager.getRepository(InvoiceLineItem).save(line);
 
-    return invoice;
+      return invoice;
+    });
   }
 
   const RANGE = { startDate: '2026-01-01', endDate: '2026-12-31' };
@@ -350,21 +356,28 @@ describeWithDb('profitability', () => {
       ).rejects.toThrow();
     }));
 
-  it('does not read another tenant documents', () =>
-    db.asTenant(organizationId, async () => {
-      await issue({ issueDate: '2026-03-10', quantity: 10, lineSubtotal: 10_000, unitCost: 600 });
+  it('does not read another tenant documents', async () => {
+    await issue({ issueDate: '2026-03-10', quantity: 10, lineSubtotal: 10_000, unitCost: 600 });
 
-      const other = await db.uow.getRepository(Organization).save(
-        db.uow.getRepository(Organization).create({
-          legalName: `Otra ${Date.now()}`,
-          timezone: 'America/Santo_Domingo',
-        }),
-      );
-      try {
-        const report = await profitability.byProduct(other.id, RANGE);
-        expect(report.rows).toHaveLength(0);
-      } finally {
-        await db.uow.getRepository(Organization).delete({ id: other.id });
-      }
-    }));
+    // The other company is a fixture: the application neither creates nor deletes one here.
+    const other = await db.admin.getRepository(Organization).save(
+      db.admin.getRepository(Organization).create({
+        legalName: `Otra ${Date.now()}`,
+        timezone: 'America/Santo_Domingo',
+      }),
+    );
+    await stateTestBooksCurrency(db.uow, other.id, 'DOP');
+    try {
+      // In the other company's own unit of work: none of this company's documents.
+      const report = await db.asTenant(other.id, () => profitability.byProduct(other.id, RANGE));
+      expect(report.rows).toHaveLength(0);
+      // Asked from this company's unit of work, the other company is not there to report on at all.
+      await expect(db.asTenant(organizationId, () => profitability.byProduct(other.id, RANGE))).rejects.toMatchObject({
+        messageKey: 'shared.organization_settings_not_found',
+      });
+    } finally {
+      // The application may not delete a company at all (fiscal retention, TenantFiscalRetentionByDefault).
+      await deleteTestOrganizations(db.admin, other.id);
+    }
+  });
 });

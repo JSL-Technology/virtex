@@ -93,6 +93,16 @@ export class CreateSupplierDto {
   @IsOptional()
   taxpayerType?: TaxpayerType;
 
+  /**
+   * The tax regime of its own the supplier is under, by a code of the market's; absent or null under the
+   * ordinary one. Checked against the market's list by the service.
+   */
+  @BlankToUndefined()
+  @IsString()
+  @IsOptional()
+  @MaxLength(24, { message: 'validation.constraints.max_length|{"max":24}' })
+  taxRegime?: string | null;
+
   // ── Commercial terms (audit 2026-11-07, CMP-17) ─────────────────────────────
 
   /**

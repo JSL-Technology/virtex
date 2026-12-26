@@ -1,0 +1,230 @@
+@if (offered().length) {
+  <section class="card" aria-labelledby="authority-title">
+    <div class="card__head">
+      <h2 id="authority-title" class="card__title">
+        {{ 'settings.fiscal.authority.title' | translate }}
+        <vx-badge [tone]="environment() === 'PRODUCTION' ? 'ok' : 'warning'" size="sm">
+          {{ labelOf(environment()) | translate }}
+        </vx-badge>
+      </h2>
+      <p class="card__subtitle">{{ 'settings.fiscal.authority.description' | translate }}</p>
+    </div>
+    <div class="card__body">
+      @if (suspension(); as stopped) {
+        <div class="authority-alert" role="alert">
+          <strong>{{ 'settings.fiscal.authority.suspended_title' | translate }}</strong>
+          <p>
+            {{ 'settings.fiscal.authority.suspended_since' | translate: { since: (stopped.since | vxDate: 'dateTime'), environment: (labelOf(stopped.environment) | translate) } }}
+          </p>
+          @if (saidOf(stopped.authorityMessages, stopped.reason ? [stopped.reason] : []); as said) {
+            @if (said.length) {
+              <!-- Lo que dijo la autoridad, en el idioma de quien lee, con sus palabras al lado. -->
+              <blockquote class="authority-alert__reason">
+                @for (message of said; track $index) {
+                  <vx-authority-message [message]="message" [authority]="fiscalAuthority()" />
+                }
+              </blockquote>
+            }
+          }
+          <p class="field-hint">{{ 'settings.fiscal.authority.suspended_hint' | translate }}</p>
+          @if (!readonly()) {
+            <button type="button" class="primary-button" [disabled]="busy()" (click)="resume()">
+              {{ 'settings.fiscal.authority.resume' | translate }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (status(); as now) {
+        <div class="authority-status" aria-live="polite">
+          <div class="authority-status__head">
+            <h3 class="authority-review__title">
+              {{ 'settings.fiscal.authority.exchange' | translate: { authority: now.authority } }}
+              <vx-badge [tone]="isDown(now) ? 'danger' : 'ok'" size="sm">
+                {{ (isDown(now) ? 'settings.fiscal.authority.exchange_down' : 'settings.fiscal.authority.exchange_up') | translate }}
+              </vx-badge>
+            </h3>
+            <button type="button" class="link-button" [disabled]="refreshing()" (click)="loadStatus()">{{ 'common.refresh' | translate }}</button>
+          </div>
+
+          @if (now.exchange.unreachableSince; as since) {
+            <p class="authority-status__outage" role="alert">
+              {{ 'settings.fiscal.authority.outage' | translate: { authority: now.authority, since: (since | vxDate: 'dateTime') } }}
+            </p>
+          } @else if (now.exchange.announcedAvailable === false) {
+            <p class="authority-status__outage" role="alert">{{ 'settings.fiscal.authority.announced_down' | translate: { authority: now.authority } }}</p>
+          }
+
+          @if (now.documents.owedFromOutage && now.documents.deadline; as deadline) {
+            <p class="authority-status__outage" [class.authority-status__outage--overdue]="now.documents.overdue" role="alert">
+              {{ (now.documents.overdue ? 'settings.fiscal.authority.owed_overdue' : 'settings.fiscal.authority.owed_until') | translate: { count: (now.documents.owedFromOutage | vxNumber: '1.0-0'), authority: now.authority, date: (deadline | vxDate: 'dateTime'), hours: now.documents.termHours } }}
+            </p>
+          } @else if (now.documents.owedFromOutage && now.documents.termHours) {
+            <p class="field-hint">
+              {{ 'settings.fiscal.authority.owed_term' | translate: { authority: now.authority, hours: now.documents.termHours } }}
+            </p>
+          }
+
+          <dl class="authority-status__counts">
+            <div>
+              <dt>{{ 'settings.fiscal.authority.waiting' | translate }}</dt>
+              <dd>{{ now.documents.waiting | vxNumber: '1.0-0' }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'settings.fiscal.authority.awaiting_verdict' | translate: { authority: now.authority } }}</dt>
+              <dd>{{ now.documents.awaitingVerdict | vxNumber: '1.0-0' }}</dd>
+            </div>
+            @if (now.declarations.waiting) {
+              <div>
+                <dt>{{ 'settings.fiscal.authority.declarations_waiting' | translate }}</dt>
+                <dd>{{ now.declarations.waiting | vxNumber: '1.0-0' }}</dd>
+              </div>
+            }
+          </dl>
+
+          @if (now.documents.oldest.length) {
+            <details>
+              <summary>{{ (now.documents.waiting > now.documents.oldest.length ? 'settings.fiscal.authority.waiting_oldest' : 'settings.fiscal.authority.waiting_list') | translate: { count: now.documents.oldest.length } }}</summary>
+              <ul class="authority-review__list">
+                @for (row of now.documents.oldest; track row.submissionId) {
+                  <li class="authority-review__row">
+                    <span class="authority-review__kind">{{ kindOf(row) | translate }}</span>
+                    <span class="authority-review__number">{{ row.fiscalNumber ?? '—' }}</span>
+                    <span class="authority-review__reason">
+                      {{ 'settings.fiscal.authority.issued_at' | translate: { date: (row.issuedAt | vxDate: 'dateTime') } }}
+                      @if (row.nextAttemptAt && !now.exchange.unreachableSince) {
+                        · {{ 'settings.fiscal.authority.next_attempt' | translate: { date: (row.nextAttemptAt | vxDate: 'dateTime') } }}
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+            </details>
+          }
+        </div>
+      }
+
+      @if (canChoose()) {
+        <fieldset class="authority-environments" [disabled]="readonly() || busy()">
+          <legend>{{ 'settings.pages.einvoicing.environment' | translate }}</legend>
+          @for (option of offered(); track option) {
+            <label class="radio-field">
+              <input
+                type="radio"
+                name="authority-environment"
+                [value]="option"
+                [checked]="option === environment()"
+                (change)="choose(option)"
+              />
+              <span>{{ labelOf(option) | translate }}</span>
+            </label>
+          }
+          <small class="field-hint">{{ 'settings.pages.einvoicing.document_sent_test_environment_has_no' | translate }}</small>
+        </fieldset>
+      }
+
+      @if (currentLimitations().length) {
+        <div class="authority-note" role="note">
+          @for (key of currentLimitations(); track key) {
+            <p>{{ key | translate }}</p>
+          }
+        </div>
+      }
+
+      @if (review().length) {
+        <div class="authority-review">
+          <h3 class="authority-review__title">
+            {{ 'settings.fiscal.authority.review_title' | translate: { count: review().length } }}
+          </h3>
+          <p class="field-hint">{{ 'settings.fiscal.authority.review_hint' | translate }}</p>
+          <ul class="authority-review__list">
+            @for (row of review(); track row.id) {
+              <li class="authority-review__row">
+                <span class="authority-review__kind">{{ kindOf(row) | translate }}</span>
+                <span class="authority-review__number">{{ row.fiscalNumber ?? '—' }}</span>
+                @if (row.status === 'UNKNOWN') {
+                  <vx-badge tone="warning" size="sm">{{ 'settings.fiscal.authority.status_unknown' | translate }}</vx-badge>
+                }
+                <span class="authority-review__reason">{{ reasonOf(row) }}</span>
+                <span class="authority-review__actions">
+                  <button type="button" class="link-button" [attr.aria-expanded]="historyOf() === row.id" (click)="toggleHistory(row)">
+                    {{ (historyOf() === row.id ? 'settings.fiscal.authority.history_hide' : 'settings.fiscal.authority.history') | translate }}
+                  </button>
+                  @if (!readonly()) {
+                    <button type="button" class="link-button" [disabled]="busy()" (click)="retry(row)">
+                      {{
+                        (row.status === 'UNKNOWN' ? 'invoices.detail.reconcile.ask_again' : 'settings.fiscal.authority.retry')
+                          | translate: { authority: fiscalAuthority() }
+                      }}
+                    </button>
+                    @if (row.status === 'UNKNOWN') {
+                      <button type="button" class="link-button" [disabled]="busy()" (click)="recordAuthorityHandle(row)">
+                        {{ 'invoices.detail.reconcile.record_handle' | translate }}
+                      </button>
+                      <button type="button" class="link-button" [disabled]="busy()" (click)="authorizeRetransmission(row)">
+                        {{ 'invoices.detail.reconcile.authorize' | translate }}
+                      </button>
+                    }
+                  }
+                </span>
+                @if (historyOf() === row.id) {
+                  <div class="authority-history" role="region" [attr.aria-label]="'settings.fiscal.authority.history' | translate">
+                    @if (history(); as h) {
+                      @if (!h.attempts.length && !h.transitions.length) {
+                        <p class="field-hint">{{ 'settings.fiscal.authority.history_empty' | translate }}</p>
+                      }
+                      @if (h.attempts.length) {
+                        <h4 class="authority-history__title">{{ 'settings.fiscal.authority.history_attempts' | translate }}</h4>
+                        <ol class="authority-history__list">
+                          @for (a of h.attempts; track a.id) {
+                            <li class="authority-history__attempt">
+                              #{{ a.attempt }} · {{ attemptKindLabel(a.kind) | translate }} · {{ a.startedAt | vxDate: 'dateTime' }} · {{ deliveryLabel(a.delivery) | translate: { authority: fiscalAuthority() } }}
+                              @if (a.outcome) {
+                                · {{ statusLabel(a.outcome) | translate }}
+                              }
+                              @if (a.httpStatus) {
+                                · HTTP {{ a.httpStatus }}
+                              }
+                              @if (a.trackingId) {
+                                · {{ a.trackingId }}
+                              }
+                              <!-- Quién dijo qué en cada intercambio (QA-25): la autoridad, con sus palabras; Virtex, con su aviso. -->
+                              @for (said of saidOf(a.authorityMessages, a.messages); track $index) {
+                                <div class="field-hint authority-said">
+                                  <span>{{ 'settings.fiscal.authority.attempt_said' | translate: { authority: fiscalAuthority() } }}</span>
+                                  <vx-authority-message [message]="said" [authority]="fiscalAuthority()" />
+                                </div>
+                              }
+                              @if (a.notice?.messageKey) {
+                                <div class="field-hint">{{ 'settings.fiscal.authority.attempt_notice' | translate: { text: noticeText(a.notice!) } }}</div>
+                              }
+                            </li>
+                          }
+                        </ol>
+                      }
+                      @if (h.transitions.length) {
+                        <h4 class="authority-history__title">{{ 'settings.fiscal.authority.history_transitions' | translate }}</h4>
+                        <ol class="authority-history__list">
+                          @for (t of h.transitions; track t.id) {
+                            <li class="authority-history__transition">
+                              {{ t.createdAt | vxDate: 'dateTime' }} · {{ t.fromStatus ? (statusLabel(t.fromStatus) | translate) : '—' }} → {{ statusLabel(t.toStatus) | translate }}
+                              @if (t.reason) {
+                                · {{ t.reason | translate }}
+                              }
+                            </li>
+                          }
+                        </ol>
+                      }
+                    } @else {
+                      <p class="field-hint">{{ 'settings.fiscal.authority.history_loading' | translate }}</p>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  </section>
+}

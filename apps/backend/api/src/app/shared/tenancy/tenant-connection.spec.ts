@@ -18,22 +18,25 @@ import {
 describe('tenant connection claims', () => {
   const PERSON = '6f1c2a4e-8b3d-4c1a-9e2f-0a1b2c3d4e5f';
 
-  it('stamps the company, the person, the impersonator and the origin for the session, never for one transaction', () => {
+  it('stamps the company, the person, the impersonator, the origin and the API key for the session, never for one transaction', () => {
     expect(UNIT_OF_WORK_SETTINGS).toEqual([
       'app.current_organization',
       'app.current_user_id',
       'app.current_impersonator_id',
       'app.current_origin',
+      'app.current_api_key_id',
     ]);
     expect(STAMP_TENANT_SQL).toBe(
       "SELECT set_config('app.current_organization', $1, false), set_config('app.current_user_id', $2, false), " +
-        "set_config('app.current_impersonator_id', $3, false), set_config('app.current_origin', $4, false)",
+        "set_config('app.current_impersonator_id', $3, false), set_config('app.current_origin', $4, false), " +
+        "set_config('app.current_api_key_id', $5, false)",
     );
   });
 
   it('resets every claim it stamped, and reads every one of them back', () => {
     expect(RESET_UNIT_OF_WORK_SQL).toBe(
-      'RESET app.current_organization; RESET app.current_user_id; RESET app.current_impersonator_id; RESET app.current_origin',
+      'RESET app.current_organization; RESET app.current_user_id; RESET app.current_impersonator_id; RESET app.current_origin; ' +
+        'RESET app.current_api_key_id',
     );
     for (const name of UNIT_OF_WORK_SETTINGS) {
       expect(READ_BACK_UNIT_OF_WORK_SQL).toContain(`NULLIF(current_setting('${name}', true), '') AS "${name}"`);
@@ -41,21 +44,30 @@ describe('tenant connection claims', () => {
   });
 
   it('stamps an absent claim as empty, so a connection carries exactly the claims of its unit of work', () => {
-    expect(stampParameters({ organizationId: 'org-1' })).toEqual(['org-1', '', '', '']);
+    expect(stampParameters({ organizationId: 'org-1' })).toEqual(['org-1', '', '', '', '']);
     expect(stampParameters({ organizationId: null, userId: PERSON, origin: 'request person' })).toEqual([
       '',
       PERSON,
       '',
       'request person',
+      '',
     ]);
   });
 
   it('does not stamp a person id that is not a uuid: a policy casting it would fail every query', () => {
-    expect(stampParameters({ organizationId: 'org-1', userId: 'api-key:42', impersonatorId: "x' OR 1=1" })).toEqual([
+    expect(
+      stampParameters({ organizationId: 'org-1', userId: 'api-key:42', impersonatorId: "x' OR 1=1", apiKeyId: 'key-42' }),
+    ).toEqual(['org-1', '', '', '', '']);
+  });
+
+  it('stamps the API key a program sent the request with, after the origin', () => {
+    const key = '0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8';
+    expect(stampParameters({ organizationId: 'org-1', userId: PERSON, origin: 'request POST /v1/customers', apiKeyId: key })).toEqual([
       'org-1',
+      PERSON,
       '',
-      '',
-      '',
+      'request POST /v1/customers',
+      key,
     ]);
   });
 

@@ -1,4 +1,5 @@
 import type { EarlyPaymentDiscountOffer, PaymentScheduleLine } from '@virtex/shared/types';
+import type { FiscalFieldSpec } from './country.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -6,6 +7,7 @@ import { tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import { TransitionPreview } from '../../shared/components/transition-preview/transition-preview.model';
+import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
 export type TaxTreatment = 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
 
@@ -37,6 +39,9 @@ export type InvoiceStatus =
  * market's adapter owns, and the label travels as a translation key so the client carries no
  * country's vocabulary of its own.
  */
+/** What the customer gives for what the document delivers: a sale, or nothing at all. */
+export type InvoiceConsideration = 'ONEROUS' | 'GRATUITOUS';
+
 export interface FiscalDocumentTypeOption {
   /** The authority's own code, written verbatim into the document. */
   code: string;
@@ -75,6 +80,10 @@ export interface InvoiceLineItem {
 export interface Invoice {
   id: string;
   invoiceNumber: string;
+  /** What the system that created it calls it — its order number — where one did (audit R-16). */
+  externalReference?: string | null;
+  /** What the document declares to its authority beyond its figures (the Dominican «Tipo de ingreso»). */
+  fiscalAttributes?: Record<string, string>;
   fiscalNumber?: string | null;
   fiscalDocumentType?: string | null;
   fiscalNumberExpiresAt?: string | null;
@@ -117,11 +126,28 @@ export interface Invoice {
   paymentMethod: PaymentMethod;
   /** Which of the company's payment methods (`ZELLE`), where it named one. */
   paymentMethodCode?: string | null;
+  /** `GRATUITOUS`: a delivery free of charge — its value and tax stated, nothing owed. */
+  consideration?: InvoiceConsideration;
   lineItems: InvoiceLineItem[];
   notes?: string;
   originalInvoiceId?: string | null;
   /** Where it was issued; null for a company without branches. */
   branchId?: string | null;
+  /** The document discount as stated, a fraction; `discountTotal` is what it came to. */
+  documentDiscountRate?: number;
+  /** The statutory service charge as stated, a fraction; `serviceCharge` is what it came to. */
+  serviceChargeRate?: number;
+  /** Why the withholding differs from the buyer's regime; null when it follows the regime. */
+  withholdingOverrideReason?: string | null;
+  /** The withholding rates stated against the regime, with the reason above; null otherwise. */
+  withholdingOverrideTaxRate?: number | null;
+  withholdingOverrideIncomeTaxRate?: number | null;
+  /**
+   * Why the authority holds no valid document for it — it rejected it, or never received it — or
+   * null where it may hold one. The register's rows carry it (QA-20); a single document reads its
+   * `rejection` instead.
+   */
+  fiscalCause?: UnreceivedCause | null;
 }
 
 /** The server derives every amount; the request carries intent, never totals. */
@@ -177,6 +203,8 @@ export interface InvoicePreview {
 
 export interface CreateInvoiceDto {
   customerId: string;
+  /** What the document states of `InvoicingContext.documentFiscalFields`; a field left out declares the company's answer. */
+  fiscalAttributes?: Record<string, string | string[]>;
   issueDate: string;
   /** A due date typed by hand; omitted, the payment term decides it (ARQ-11). */
   dueDate?: string;
@@ -188,9 +216,13 @@ export interface CreateInvoiceDto {
   serviceChargeRate?: number;
   taxWithholdingRate?: number;
   incomeTaxWithholdingRate?: number;
+  /** Required by the server when the stated withholding rates differ from the buyer's regime. */
+  withholdingOverrideReason?: string;
   paymentMethod?: PaymentMethod;
   /** One of the company's payment methods by code (`ACH`), where the market lets it keep its own. */
   paymentMethodCode?: string;
+  /** A delivery free of charge, where the market offers one (`InvoicingContext.gratuitousTransfer`). */
+  consideration?: InvoiceConsideration;
   fiscalDocumentType?: string;
   /** The issuing branch. Omitted: the person's default branch, else the headquarters. */
   branchId?: string;
@@ -198,6 +230,12 @@ export interface CreateInvoiceDto {
   issue?: boolean;
   lineItems: CreateInvoiceLine[];
 }
+
+/**
+ * A draft's new contents (`PUT /invoices/:id`). Issuing is its own request — `issue()` — so the
+ * flag is not part of it, and the server refuses a body that carries it.
+ */
+export type UpdateInvoiceDraftDto = Omit<CreateInvoiceDto, 'issue'>;
 
 /**
  * Why a note modifies the document it names, in the product's own terms. No authority code travels
@@ -239,10 +277,80 @@ export interface CancellationOptions {
   blockedBy: string | null;
 }
 
+/**
+ * One attempt that did not stand, as the server keeps it: rejected by the authority (audit
+ * 2026-12-12, N-02), or refused before it was ever sent (QA-05).
+ */
+export interface FiscalRejectionRecord {
+  id: string;
+  cause?: UnreceivedCause;
+  refusal?: FiscalRefusal | null;
+  fiscalNumber: string | null;
+  documentType: string | null;
+  trackingId: string | null;
+  messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
+  sequenceConsumed: boolean | null;
+  rejectedAt: string;
+  resolution: 'REISSUED' | 'ANNULLED' | null;
+  resolvedAt: string | null;
+  resolvedFiscalNumber: string | null;
+  resolutionReason: string | null;
+}
+
+/**
+ * Why the authority holds no valid document under the number: it rejected it, or never received
+ * it — its rules refused it before it was sent, or it was held back for a person (QA-05).
+ */
+export type UnreceivedCause = 'REJECTED' | 'NEVER_DELIVERED';
+
+/** One reason the authority's rules refuse a document, as the server names it: a key and its data. */
+export interface FiscalRefusalIssue {
+  /** The element as the authority's format names it (`ITBIS1`, `RNCComprador`): not prose. */
+  field: string;
+  messageKey: string;
+  params?: Record<string, unknown>;
+}
+
+/** Why the regime refused to build the document, the last time it did. */
+export interface FiscalRefusal {
+  issues: FiscalRefusalIssue[];
+  at: string;
+}
+
+/** Where a document the authority rejected or never received stands, and what may be done with it. */
+export interface InvoiceRejectionState {
+  /** Null where the authority may hold a valid document: there is nothing to reissue or annul. */
+  cause: UnreceivedCause | null;
+  numberReusable: boolean;
+  annulBlockedBy: string | null;
+  reissueBlockedBy: string | null;
+  messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
+  refusal: FiscalRefusal | null;
+  history: FiscalRejectionRecord[];
+}
+
+/** What a reissue may correct: the buyer it names, and the type it is issued as. */
+export interface ReissueRejectedRequest {
+  reason: string;
+  customerTaxId?: string | null;
+  customerName?: string;
+  customerAddress?: string | null;
+  documentType?: string;
+}
+
 export interface InvoiceQuery {
   page?: number;
   limit?: number;
   status?: InvoiceStatus;
+  /**
+   * `none`: only the live documents the authority holds nothing valid for. `valid`: every other
+   * one — what a filter on a stored status asks for, so its rows read what was asked for (QA-20).
+   */
+  fiscalValidity?: 'none' | 'valid';
   customerId?: string;
   from?: string;
   to?: string;
@@ -279,13 +387,19 @@ export interface InvoicingContext {
   ready: boolean;
   missing: string[];
   countryCode: string | null;
-  baseCurrency: string;
+  /** Null until the company's settings exist (the context then lists them as missing). */
+  baseCurrency: string | null;
   /** Rates the market levies, as fractions, standard rate first. */
   taxRates: number[];
   /** Fixed taxes in force, with their amount per unit in the books' currency (FAC-TX-01). */
   fixedTaxes?: Array<{ id: string; name: string; amount: number }>;
   /** Whether the market's regime issues sales debit notes through the product (FAC-INV-05). */
   debitNotes?: boolean;
+  /**
+   * Where the market offers a delivery free of charge: the company's types that may carry one, and
+   * whether its chart has the account it is charged to. Null: not offered.
+   */
+  gratuitousTransfer?: { documentTypes: string[]; accountConfigured: boolean } | null;
   /** True where the tax base is sub-national and the tenant must configure it (US, Brazil). */
   taxRequiresConfiguration: boolean;
   /**
@@ -299,6 +413,11 @@ export interface InvoicingContext {
   /** With no jurisdiction registered: issued untaxed (US) or refused until the tax is configured. */
   untaxedWithoutRegistration?: boolean;
   fiscalDocumentTypes: FiscalDocumentTypeOption[];
+  /**
+   * What the market's authority asks of each document (the Dominican «Tipo de ingreso»), each with
+   * the company's own answer — what a document declares when it states none.
+   */
+  documentFiscalFields?: Array<FiscalFieldSpec & { companyAnswer: string | null }>;
   /** Which documents the company issues: traditional, electronic, or both. */
   emissionMode?: FiscalEmissionMode;
   /** The kind an invoice with no type chosen is issued as, in a market with both; otherwise null. */
@@ -373,7 +492,7 @@ export class InvoicesService {
     return this.http.post<InvoicePreview>(`${this.apiUrl}/preview`, invoice);
   }
 
-  updateDraft(id: string, invoice: CreateInvoiceDto): Observable<Invoice> {
+  updateDraft(id: string, invoice: UpdateInvoiceDraftDto): Observable<Invoice> {
     return this.http.put<Invoice>(`${this.apiUrl}/${id}`, invoice);
   }
 
@@ -437,6 +556,30 @@ export class InvoicesService {
 
   cancellationOptions(invoiceId: string): Observable<CancellationOptions> {
     return this.http.get<CancellationOptions>(`${this.apiUrl}/${invoiceId}/cancellation`);
+  }
+
+  rejection(invoiceId: string): Observable<InvoiceRejectionState> {
+    return this.http.get<InvoiceRejectionState>(`${this.apiUrl}/${invoiceId}/rejection`);
+  }
+
+  /** Send a rejected document again, corrected: the same sale, a new electronic document. */
+  reissueRejected(invoiceId: string, request: ReissueRejectedRequest): Observable<Invoice> {
+    const operation = `invoice:reissue-rejected:${invoiceId}:${JSON.stringify(request)}`;
+    return this.http
+      .post<Invoice>(`${this.apiUrl}/${invoiceId}/rejection/reissue`, request, {
+        headers: { 'Idempotency-Key': this.idempotency.keyFor(operation) },
+      })
+      .pipe(tap(() => this.idempotency.settle(operation)));
+  }
+
+  /** Annul a rejected document: entries reversed, goods returned, its number given back if unspent. */
+  annulRejected(invoiceId: string, request: { reason: string }): Observable<Invoice> {
+    const operation = `invoice:annul-rejected:${invoiceId}:${JSON.stringify(request)}`;
+    return this.http
+      .post<Invoice>(`${this.apiUrl}/${invoiceId}/rejection/annul`, request, {
+        headers: { 'Idempotency-Key': this.idempotency.keyFor(operation) },
+      })
+      .pipe(tap(() => this.idempotency.settle(operation)));
   }
 
   cancelInvoice(invoiceId: string, request: { reason: string; reasonCode?: string }): Observable<Invoice> {

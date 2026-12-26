@@ -2,8 +2,6 @@ import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
 import { provisionTenantRoles } from '../roles/tenant-roles.provisioning';
 import { Injectable } from '@nestjs/common';
 import { Repository, EntityManager } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ORGANIZATION_CREATED, type OrganizationCreatedEvent } from './events/organization-created.event';
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
@@ -16,7 +14,16 @@ import {
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { MembershipService } from './services/membership.service';
-import { TaxpayerKind, canonicalizeTaxId, fiscalIdentifierLabel, knownMarket, validateTaxId } from '../markets';
+import {
+  TaxpayerKind,
+  canonicalizeTaxId,
+  fiscalAuthorityOf,
+  fiscalIdentifierLabel,
+  knownMarket,
+  normalizeFiscalFields,
+  validateFiscalFields,
+  validateTaxId,
+} from '../markets';
 import {
   nextFreeSlug,
   slugifyOrganizationName,
@@ -41,7 +48,6 @@ export class OrganizationsService {
     private readonly provisioning: TenantProvisioningRegistry,
     private readonly fiscalRegions: FiscalRegionDirectory,
     private readonly membershipService: MembershipService,
-    private readonly eventEmitter: EventEmitter2,
     private readonly controlPlane: ControlPlaneService,
     private readonly subscriptions: SubscriptionsService,
   ) {}
@@ -93,7 +99,8 @@ export class OrganizationsService {
     const identityTouched =
       updateOrganizationDto.taxId !== undefined || updateOrganizationDto.country !== undefined;
 
-    Object.assign(organization, updateOrganizationDto);
+    const { fiscalProfile, ...changes } = updateOrganizationDto;
+    Object.assign(organization, changes);
 
     if (identityTouched) {
       const country = (organization.country ?? '').trim().toUpperCase();
@@ -130,7 +137,32 @@ export class OrganizationsService {
       organization.taxIdVerifiedAt = new Date();
     }
 
+    if (fiscalProfile !== undefined) {
+      organization.fiscalProfile = this.checkedFiscalProfile(organization, fiscalProfile);
+    }
+
     return this.organizationRepository.save(organization);
+  }
+
+  /**
+   * The company's answers to what its authority requires, as they will be stored: checked against
+   * the market's schema exactly as at registration — the same validator, the same kind of taxpayer
+   * — and kept to the keys the market asks for.
+   */
+  private checkedFiscalProfile(organization: Organization, values: Record<string, unknown>): Record<string, string> {
+    const country = (organization.country ?? '').trim().toUpperCase();
+    const kind =
+      organization.taxpayerKind === TaxpayerKind.COMPANY || organization.taxpayerKind === TaxpayerKind.INDIVIDUAL
+        ? organization.taxpayerKind
+        : undefined;
+    const errors = validateFiscalFields(country, kind, values);
+    if (errors.length > 0) {
+      throw new BadRequestError('organizations.fiscal_profile_refused', {
+        authority: fiscalAuthorityOf(country),
+        fields: errors.map((error) => error.label).join(', '),
+      });
+    }
+    return normalizeFiscalFields(country, kind, values);
   }
 
   async getSubsidiaries(organizationId: string): Promise<OrganizationSubsidiary[]> {
@@ -439,21 +471,10 @@ export class OrganizationsService {
       return savedOrg;
     };
 
-    const savedOrg = manager
-      ? await save(manager)
-      : await this.organizationRepository.manager.transaction(save);
-
-    // Post-commit: modules that need to set up per-org state (bookkeeping, locale defaults)
-    // listen to this event instead of being called directly from here. The provisioning is
-    // non-transactional by design — if it fails the org still exists and can be re-provisioned
-    // from the settings screen.
-    const event: OrganizationCreatedEvent = {
-      organizationId: savedOrg.id,
-      country: savedOrg.country ?? '',
-    };
-    this.eventEmitter.emit(ORGANIZATION_CREATED, event);
-
-    return savedOrg;
+    // What a company needs to operate is not set up here, after the fact: the fiscal package
+    // (`provisionFiscalPackage`) runs every owner's step on the caller's transaction, so a company
+    // either has its books, taxes and terms or is not created.
+    return manager ? save(manager) : this.organizationRepository.manager.transaction(save);
   }
 
   /**

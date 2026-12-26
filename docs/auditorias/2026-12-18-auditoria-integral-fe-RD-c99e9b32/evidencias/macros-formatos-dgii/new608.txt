@@ -1,0 +1,656 @@
+olevba 0.60.2 on Python 3.13.18 - http://decalage.info/python/oletools
+===============================================================================
+FILE: /home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-608-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-608-(NG-07-2018-y-05-2019).xls
+Type: OLE
+-------------------------------------------------------------------------------
+VBA MACRO Formato608.cls 
+in file: /home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-608-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-608-(NG-07-2018-y-05-2019).xls - OLE stream: '_VBA_PROJECT_CUR/VBA/Formato608'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Dim iTotalErrores As Integer
+Dim glError As Boolean
+Dim glPrimera As Boolean
+Private Sub cmdCancelar_Click()
+Dim iIndex As Integer
+Dim iColumn As Integer
+
+glError = False
+
+'Mensaje de confirmacion
+If MsgBox("Esta seguro que Desea Cancelar ?  La informacion Registrada sera Borrada !", vbYesNo + vbQuestion, "Cancelar Entrada de Datos") = vbNo Then Cancel = True
+
+Formato608.Unprotect "Macp$29"
+   With Formato608
+     .Cells(5, 3) = ""
+     .Cells(6, 3) = ""
+     .Cells(7, 3) = 0
+     .Cells(7, 5) = 0
+   End With
+    
+    strRango = "A" & (Formato608.Cells(7, 3) + 11) & ":G5011"
+    Range("A12:G5011").Select
+    
+    With Selection.Interior
+        .ColorIndex = 48
+        .Pattern = xlSolid
+    End With
+    
+    Range("B12:G5011").ClearContents
+    Range("A12:G5011").Locked = True
+    iTotalErrores = 0
+    glPrimera = False
+    Range("C5:C5").Select
+Formato608.Protect "Macp$29"
+End Sub
+Private Sub cmdDataEntry_Click()
+
+Dim iIndex As Integer
+Dim idigit As Integer
+Dim iLen As Integer
+Dim strRNCCedsinD As String
+Dim strRango As String
+
+glError = False
+
+With Formato608
+'VALIDANDO RNC CONTRIBUYENTE
+     'Validando existencia
+     If Not Len(Trim(.Cells(5, 3))) > 1 Then
+       MsgBox "Numero de RNC o Cedula No puede estar en Blanco.", vbExclamation
+       glError = True
+       .Range("C5:C5").Select
+       Exit Sub
+     End If
+     'Validando tipo de dato
+     If IsNumeric(.Cells(5, 3)) = False Then
+       MsgBox "Numero de RNC o Cedula Solo puede tener Numeros.", vbExclamation
+       glError = True
+       .Range("C5:C5").Select
+       Exit Sub
+     End If
+     'Validando longitud
+     If Not (Len(.Cells(5, 3)) = 9 Or Len(.Cells(5, 3)) = 11) Then
+        MsgBox "Longitud de RNC o Cedula incorrecta debe ser 9 o 11.", vbExclamation
+        glError = True
+        .Range("C5:C5").Select
+        Exit Sub
+     End If
+     'Validando digito verificador
+     If Len(.Cells(5, 3)) = 9 Then  'Para RNC
+        strRNCCedsinD = Mid(.Cells(5, 3), 1, 8)
+        idigit = CInt(Mid(.Cells(5, 3), 9, 1))
+     Else                           'Para Cedula
+        strRNCCedsinD = Mid(.Cells(5, 3), 1, 10)
+        idigit = CInt(Mid(.Cells(5, 3), 11, 1))
+     End If
+     'Rutina de verificacion
+     If idigit <> GenDV_Para_Republica_Dominicana(strRNCCedsinD) Then
+        MsgBox ("Digito Verificador Incorrecto, RNC o Cedula No es Valido."), vbExclamation
+        glError = True
+        .Range("C5:C5").Select
+        Exit Sub
+     End If
+     
+'VALIDANDO PERIODO REPORTE
+     'Validando existencia
+     If IsNull(.Cells(6, 3)) = True Then
+       MsgBox "Periodo No puede estar en Blanco.", vbExclamation
+       glError = True
+       .Range("C6:C6").Select
+       Exit Sub
+     End If
+     'Validando longuitud
+     If .Cells(6, 3) = "" Or Len(.Cells(6, 3)) = 0 Then
+       MsgBox "Periodo No puede estar en Blanco.", vbExclamation
+       glError = True
+       .Range("C6:C6").Select
+       Exit Sub
+     End If
+     'Validando valor
+    
+     
+     If CInt(Left(Trim(.Cells(6, 3)), 4)) >= 2015 Then
+       If Len(.Cells(6, 3)) <> 6 Then
+        MsgBox "Periodo debe ser de 6 caracteres.", vbExclamation
+        glError = True
+        .Range("C6:C6").Select
+        Exit Sub
+       End If
+     Else
+      If CDbl(Trim(.Cells(6, 3))) < 2007 Then
+       MsgBox "Periodo No puede ser menor que el 2007.", vbExclamation
+       glError = True
+       .Range("C6:C6").Select
+       Exit Sub
+     End If
+       If Len(.Cells(6, 3)) <> 4 Then
+        MsgBox "Periodo debe ser de 4 caracteres.", vbExclamation
+        glError = True
+        .Range("C6:C6").Select
+        Exit Sub
+       End If
+       
+     End If
+     
+     
+'VALIDANDO CANTIDAD DE REGISTROS
+     'Validando longuitud
+     If Not CDbl(.Cells(6, 3)) >= 1 Then
+       MsgBox "Numero de Transacciones No puede estar en Blanco.", vbExclamation
+       glerrror = True
+       .Range("C7:C7").Select
+       Exit Sub
+     End If
+     'Validando tipo de dato
+     If IsNumeric(.Cells(7, 3)) = False Then
+       MsgBox "Cantidad de Transacciones Debe ser un Valor Numerico.", vbExclamation
+       glError = True
+       .Range("C7:C7").Select
+       Exit Sub
+     End If
+     'Validando valor
+     If CInt(.Cells(7, 3)) > 5000 Or CInt(.Cells(7, 3)) < 1 Then
+       MsgBox "Cantidad de Transacciones Debe ser Menor o igual a 5000", vbExclamation
+       glError = True
+       .Range("C7:C7").Select
+       Exit Sub
+     End If
+     
+'CONTROL DE CELDAS
+ .Unprotect "Macp$29"
+   'Desbloqueando celdas de trabajo basado en la cantidad de registros
+   For iContador = 12 To (.Cells(7, 3) + 11)
+         strRango = "B" & iContador & ":F" & iContador
+         Range(strRango).Locked = False
+   Next iContador
+      
+   'Bloqueando celdas que no se usaran
+   strRango = "A" & (Formato608.Cells(7, 3) + 11) & ":G5011"
+   Range("A12:G5011").Select
+   With Selection.Interior
+       .ColorIndex = Default
+       .Pattern = xlSolid
+   End With
+   Range(strRango).Locked = False
+    
+   If (.Cells(7, 3) + 11) <> 5000 Then
+     strRango = "A" & (.Cells(7, 3) + 12) & ":G5011"
+     Range(strRango).Select
+      With Selection.Interior
+        .ColorIndex = 48
+        .Pattern = xlSolid
+      End With
+     
+     strRango = "A" & (.Cells(7, 3) + 12) & ":G5011"
+     Range(strRango).Locked = True
+     strRango = "B" & (.Cells(7, 3) + 12) & ":G5011"
+     Range(strRango).ClearContents
+     Range("B12:B12").Select
+    End If
+    
+.Protect "Macp$29"
+
+glError = False
+glPrimera = True
+End With
+
+End Sub
+Function GenDV_Para_Republica_Dominicana(rif As String) As Integer
+    Dim Numero_Base As String
+    Dim A As Byte
+    Dim Suma As Integer
+    Dim Division As Double
+    Dim Resta As Integer
+    Dim Re
+
+    Suma = 0
+    Division = 0
+    Resta = 0
+    If Len(rif) = 8 Then
+    'If Rs!RRC_TIPO_PERSONA = PersonaJuridica Then
+      'Si entra aqui es porque el tipo de persona
+      'es Juridica, por lo tanto se calcula el digito
+      'para un RNC
+      Numero_Base = "79865432"
+      For A = 1 To 8
+        Suma = Suma + (Mid(rif, A, 1) * Mid(Numero_Base, A, 1))
+      Next A
+      Division = Suma / 11
+      Resta = Suma - (Int(Division) * 11)
+      If Resta = 0 Then
+          GenDV_Para_Republica_Dominicana = 2
+      ElseIf Resta = 1 Then
+          GenDV_Para_Republica_Dominicana = 1
+      Else
+          GenDV_Para_Republica_Dominicana = 11 - Resta
+      End If
+    ElseIf Len(rif) = 10 Then
+    'ElseIf Rs!RRC_TIPO_PERSONA = PersonaFisica Then
+      'Si entra aqui es porque el tipo de persona
+      'es Juridica, por lo tanto se calcula el digito
+      'para un RNC
+      rif = Format(rif, "0000000000")
+      Numero_Base = "1212121212"
+      For A = 1 To 10
+        Resta = Mid(rif, A, 1) * Mid(Numero_Base, A, 1)
+        Suma = Suma + Mid(Resta, 1, 1) + IIf(Resta > 9, Mid(Resta, 2, 1), 0)
+      Next A
+      Division = CInt((Suma / 10)) * 10
+      If Division < Suma Then Division = Division + 10
+      GenDV_Para_Republica_Dominicana = Division - Suma
+    Else
+      GenDV_Para_Republica_Dominicana = 0
+    End If
+End Function
+
+
+Private Sub cmdGenerarArchivo_Click()
+    'lineas de datos
+    Dim strHeader As String
+    Dim strDetalle As String
+    
+    'Datos reporte
+    Dim strNCF As String * 19
+    Dim strFechaNCF As String * 8
+    Dim strTipoAnul As String * 2
+    Dim strRnc As String
+    Dim strPeriodo As String * 6
+    Dim strCantReg As String * 6
+    
+    'Variables de control
+    Dim iUltimaFila As Integer
+    Dim iContador As Integer
+    Dim strfileName As String
+    
+    glError = True
+    
+    'Rutina de validacion
+    cmdValidar_Click
+    
+    'Verifica estado de error
+    If glError = True Then
+       Exit Sub
+    End If
+    
+    'Mensaje de error
+    If iTotalErrores > 0 Then
+       MsgBox "No puede Generar Archivo, existen Errroes en los Datos, Verifique.", vbExclamation
+       Exit Sub
+    End If
+    
+    With Formato608
+       'Construyendo linea cabecera
+       'strRnc = Trim(.Cells(5, 3))
+       'strPeriodo = Trim(.Cells(6, 3))
+       'strCantReg = Format(.Cells(7, 3), "000000")
+       'strfileName = ThisWorkbook.Path & "\DGII_F_608_" & strRnc & "_" & .Cells(6, 3) & ".txt"
+       'If Len(Trim(strRnc)) = 9 Then strRnc = Format(strRnc, "  000000000")   'Formato para RNC
+       'If CInt(Left(Trim(.Cells(6, 3)), 4)) >= 2015 Then
+       'strHeader = "608" & strRnc & strPeriodo & strCantReg
+       'Else
+       'strHeader = "608" & strRnc & Trim(strPeriodo) & strCantReg
+       'End If
+       'Close #1
+       'Open strfileName For Output As #1
+       'Print #1, strHeader  'Imprimiendo cabecera
+       'iPrimeraFila = 12
+       'iUltimaFila = (.Cells(7, 3) + 11)
+       '
+       'For iContador = 12 To iUltimaFila
+       '
+       '    strNCF = .Cells(iContador, 2)
+       '    strFechaNCF = .Cells(iContador, 4)
+       '    strTipoAnul = Mid$(.Cells(iContador, 5), 1, 2)
+       '
+       '    strDetalle = strNCF & _
+       '                 strFechaNCF & _
+       '                 strTipoAnul
+         'Print #1, strDetalle
+      'Next iContador
+ 
+      'Close #1
+      
+      'Construyendo linea cabecera
+        strRnc = Trim(.Cells(5, 3))
+        strPeriodo = Trim(.Cells(6, 3))
+        strCantReg = Trim(.Cells(7, 3))
+        strHeader = "608|" & strRnc & "|" & strPeriodo & "|" & Trim(strCantReg)
+        Close #1
+        strfileName = ThisWorkbook.Path & "\DGII_F_608_" & strRnc & "_" & .Cells(6, 3) & ".txt"
+        Open strfileName For Output As #1
+            Print #1, strHeader  'Imprimiendo cabecera
+            iPrimeraFila = 12
+            iUltimaFila = (.Cells(7, 3) + 11)
+            For iContador = 12 To iUltimaFila
+                strNCF = .Cells(iContador, 2)
+                strFechaNCF = .Cells(iContador, 4)
+                strTipoAnul = Mid$(.Cells(iContador, 5), 1, 2)
+                strDetalle = Trim(strNCF) & "|" & _
+                             Trim(strFechaNCF) & "|" & _
+                             Trim(strTipoAnul)
+                     If iContador = iUltimaFila Then
+         Print #1, strDetalle;
+         Else
+         Print #1, strDetalle
+         End If
+                
+            Next iContador
+        Close #1
+End With
+
+    MsgBox "Archivo Generado Exitosamente en la Ruta donde esta copiada esta Hoja." & Chr(13) & "Nombre de Archivo = " & strfileName, vbInformation, "Archivo Generado"
+    glError = False
+    Exit Sub
+
+End Sub
+
+Private Sub cmdValidar_Click()
+Dim iIndex As Integer
+Dim iContador As Integer
+Dim idigit As Integer
+Dim iLen As Integer
+
+Dim strMsgNCF As String
+Dim strMsgFechaCF As String
+Dim strMsgTipo As String
+Dim strTipoNCF As String * 2
+
+Dim cTotalMonto As Currency
+
+Dim strLetras(1 To 4) As String * 1
+Dim strTIPOC(1 To 11) As String * 2
+Dim iMes(1 To 12) As Integer
+
+''' series de los NCF
+strLetras(1) = "A"
+strLetras(2) = "B"
+strLetras(3) = "P"
+strLetras(4) = "Q"
+
+'''Tipo  Comprobante
+strTIPOC(1) = "01"
+strTIPOC(2) = "02"
+strTIPOC(3) = "03"
+strTIPOC(4) = "04"
+strTIPOC(5) = "11"
+strTIPOC(6) = "13"
+strTIPOC(7) = "14"
+strTIPOC(8) = "15"
+strTIPOC(9) = "12"
+strTIPOC(10) = "16"
+strTIPOC(11) = "17"
+
+'''Meses del año
+iMes(1) = 31
+iMes(2) = 29
+iMes(3) = 31
+iMes(4) = 30
+iMes(5) = 31
+iMes(6) = 30
+iMes(7) = 31
+iMes(8) = 31
+iMes(9) = 30
+iMes(10) = 31
+iMes(11) = 30
+iMes(12) = 31
+
+'Rutina de verificacion de datos de inicio
+cmdDataEntry_Click
+
+If glError = True Then
+   Exit Sub
+End If
+
+glError = False
+iTotalErrores = 0
+
+With Formato608
+ .Unprotect "Macp$29"
+
+For iContador = 12 To (.Cells(7, 3) + 11)
+  .Cells(iContador, 7) = ""
+'VALIDANDO NCF (Primera letra, 19 Posiciones, 18 siguientes numeros)
+   strMsgNCF = ""
+   .Cells(iContador, 2) = UCase(.Cells(iContador, 2))   'Convirtiendo a mayuscula
+    'Validando longuitud
+    If Not (Len(Trim(.Cells(iContador, 2))) = 19 Or Len(Trim(.Cells(iContador, 2))) = 11) Then
+       strMsgNCF = "1. Longitud NCF Incorrecta, "
+       'iTotalErrores = iTotalErrores + 1
+    End If
+    'Validando serie de NCF
+    If strMsgNCF = "" Then
+        For iIndex = 1 To 4
+          If Mid(.Cells(iContador, 2), 1, 1) = strLetras(iIndex) Then
+             strMsgNCF = ""
+             Exit For
+           Else
+             strMsgNCF = "1. Serie del NCF Incorrecta, "
+             'iTotalErrores = iTotalErrores + 1
+          End If
+        Next iIndex
+    End If
+    If strMsgNCF = "" Then
+    'If Mid(.Cells(iContador, 2), 1, 1) = "B" And .Cells(6, 3) < 201801 Then
+    ' strMsgNCF = "1. Serie del NCF no valida para el periodo del envio, "
+    'End If
+    End If
+    
+    'Validando tipo de ncf
+    If strMsgNCF = "" Then
+        For iIndex = 1 To 11
+           If Len(Trim(.Cells(iContador, 2))) = 19 Then
+          If Mid(.Cells(iContador, 2), 10, 2) = strTIPOC(iIndex) Then
+             strMsgNCF = ""
+             Exit For
+           Else
+             strMsgNCF = "1. Tipo del NCF Incorrecto, "
+             'iTotalErrores = iTotalErrores + 1
+          End If
+          Else
+          If Mid(.Cells(iContador, 2), 2, 2) = strTIPOC(iIndex) Then
+             strMsgNCF = ""
+             Exit For
+           Else
+             strMsgNCF = "1. Tipo del NCF Incorrecto, "
+             'iTotalErrores = iTotalErrores + 1
+          End If
+          
+          End If
+        Next iIndex
+    End If
+    .Cells(iContador, 7) = .Cells(iContador, 7) + strMsgNCF
+
+'VALIDANDO FECHA COMPROBANTE
+   strMsgFechaCF = ""
+     'Validando existencia
+     If Len(Trim(.Cells(iContador, 4))) = 0 Then
+       strMsgFechaCF = "2. Fecha Comprobante en Blanco, "
+       'iTotalErrores = iTotalErrores + 1
+     End If
+     'Validando tipo de dato
+     If strMsgFechaCF = "" Then
+         If IsNumeric(.Cells(iContador, 4)) = False Then
+            strMsgFechaCF = "2. Fecha Comprobante Incorrecta, "
+            'iTotalErrores = iTotalErrores + 1
+         End If
+     End If
+     If Len(Trim(.Cells(iContador, 4))) <> 8 Then
+       strMsgFechaCF = "2. Fecha Comprobante debe ser AAAAMMDD, "
+       'iTotalErrores = iTotalErrores + 1
+     End If
+     'Validando mes fecha ncf
+     If strMsgFechaCF = "" Then
+        If CLng(Mid(.Cells(iContador, 4), 5, 2)) > 12 Or CLng(Mid(.Cells(iContador, 4), 5, 2)) < 1 Then
+           strMsgFechaCF = "2. Mes Fecha Comprobante Incorrecto, "
+           'iTotalErrores = iTotalErrores + 1
+        End If
+     End If
+     'Validando dia fecha ncf
+     If strMsgFechaCF = "" Then
+        If CLng(Mid(.Cells(iContador, 4), 7, 2)) > 31 Or CLng(Mid(.Cells(iContador, 4), 7, 2)) < 1 Then
+           strMsgFechaCF = "2. Dia Fecha Comprobante Incorrecta, "
+           'iTotalErrores = iTotalErrores + 1
+        End If
+     End If
+     'Validando año fecha ncf
+     If strMsgFechaCF = "" Then
+        If CLng(Mid(.Cells(iContador, 4), 1, 4)) < 2007 Then
+           strMsgFechaCF = "2. Año Fecha Comprobante Incorrecto. Menor a 2007, "
+           'iTotalErrores = iTotalErrores + 1
+         Else
+         
+       If CDbl(Left(Trim(.Cells(6, 3)), 4)) >= 2015 Then
+         
+        If CLng(Mid(.Cells(iContador, 4), 1, 6)) < CLng(.Cells(6, 3)) Then
+           strMsgFechaCF = "2. Fecha Comprobante Incorrecto. Fuera del periodo, "
+           'iTotalErrores = iTotalErrores + 1
+        End If
+           
+           Else
+           If CLng(Mid(.Cells(iContador, 4), 1, 4)) < CLng(.Cells(6, 3)) Then
+           strMsgFechaCF = "2. Fecha Comprobante Incorrecto. Fuera del periodo, "
+           'iTotalErrores = iTotalErrores + 1
+        End If
+           
+           
+           End If
+           
+        End If
+     End If
+     'Validando mes 2 (Consistencia)
+     If strMsgFechaCF = "" Then
+        If CLng(Mid(.Cells(iContador, 4), 7, 2)) > iMes(CLng(Mid(.Cells(iContador, 4), 5, 2))) Then
+           strMsgFechaCF = "2. Fecha Comprobante Incorrecta (Dia Incorrecto), "
+           'iTotalErrores = iTotalErrores + 1
+        End If
+     End If
+     .Cells(iContador, 7) = .Cells(iContador, 7) + strMsgFechaCF
+
+'VALIDANDO TIPO DE ANULACION
+  strMsgTipo = ""
+   If Trim(.Cells(iContador, 5)) = "" Or Len(Trim(.Cells(iContador, 5))) = 0 Then
+      strMsgTipo = "3. Tipo de Anulacion en blanco, "
+      'iTotalErrores = iTotalErrores + 1
+   End If
+   .Cells(iContador, 7) = .Cells(iContador, 7) + strMsgTipo
+
+   If .Cells(iContador, 7) <> "" Then
+      iTotalErrores = iTotalErrores + 1
+   End If
+Next iContador
+
+.Cells(7, 5) = iTotalErrores
+If iTotalErrores = 0 Then
+   validacion_global
+End If
+
+.Protect "Macp$29"
+End With
+End Sub
+Private Sub validacion_global()
+
+Dim iIndex As Integer
+Dim iContador As Integer
+Dim iLen As Integer
+Dim strGlobal As String
+Dim strRepeticiones As String
+
+iTotalErrores = 0
+
+With Formato608
+ .Unprotect "Macp$29"
+   
+   For iContador = 12 To (.Cells(7, 3) + 11)
+       strGlobal = ""
+       strRepeticiones = ""
+       .Cells(iContador, 7) = ""
+       For iIndex = 12 To (.Cells(7, 3) + 11)
+             If iIndex <> iContador Then
+                If .Cells(iContador, 2) = .Cells(iIndex, 2) Then  '''Buscando repeticiones de NCF
+                   strRepeticiones = strRepeticiones & (iIndex - 11) & ","
+                End If
+             End If
+       Next iIndex
+       
+        If strRepeticiones <> "" Then
+          strGlobal = "*** Numero de NCF Repetido, en Fila " & strRepeticiones
+          iTotalErrores = iTotalErrores + 1
+          .Cells(iContador, 7) = strGlobal
+        End If
+   Next iContador
+  
+  .Cells(7, 5) = .Cells(7, 5) + iTotalErrores
+  
+  If iTotalErrores > 0 Then
+     glError = True
+  Else
+     glError = False
+  End If
+  
+ .Protect "Macp$29"
+End With
+End Sub
+
+Private Sub Worksheet_SelectionChange(ByVal Target As Range)
+
+End Sub
+
+
+-------------------------------------------------------------------------------
+VBA MACRO ThisWorkbook.cls 
+in file: /home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-608-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-608-(NG-07-2018-y-05-2019).xls - OLE stream: '_VBA_PROJECT_CUR/VBA/ThisWorkbook'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+
+Private Sub Workbook_Open()
+ With Formato608
+  .Unprotect "Macp$29"
+  Range("c5:c7").Locked = False
+  Range("c5:c5").Select
+  Call SplashDgii 'Pantalla de inicio
+  .Protect "Macp$29"
+ End With
+End Sub
+Public Sub SplashDgii()
+With Formato608
+ .PctInicio.Visible = True
+  DoEvents
+ .ImgLogo.Visible = True
+ .Label1.Visible = True
+ .Label2.Visible = True
+ .Label3.Visible = True
+  DoEvents
+ Application.Wait Now + TimeValue("00:00:02") 'Intervalo de tiempo de muestra
+  DoEvents
+ .PctInicio.Visible = False
+ .ImgLogo.Visible = False
+ .Label1.Visible = False
+ .Label2.Visible = False
+ .Label3.Visible = False
+  DoEvents
+End With
+End Sub
+
+-------------------------------------------------------------------------------
+VBA MACRO Module1.bas 
+in file: /home/user/virtex/docs/fiscal/do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-608-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-608-(NG-07-2018-y-05-2019).xls - OLE stream: '_VBA_PROJECT_CUR/VBA/Module1'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+Sub Macro1()
+Attribute Macro1.VB_Description = "Macro recorded 30-01-2007 by hnoboa"
+Attribute Macro1.VB_ProcData.VB_Invoke_Func = " \n14"
+'
+' Macro1 Macro
+' Macro recorded 30-01-2007 by hnoboa
+'
+
+'
+    Range("A12:N17").Select
+    With Selection.Interior
+        .ColorIndex = 48
+        .Pattern = xlSolid
+    End With
+End Sub
+-------------------------------------------------------------------------------
+VBA MACRO xlm_macro.txt 
+in file: xlm_macro - OLE stream: 'xlm_macro'
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+' 0085     19 BOUNDSHEET : Sheet Information - worksheet or dialog sheet, visible -  Formato 60
+

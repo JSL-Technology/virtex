@@ -1,12 +1,15 @@
 import { PaymentTermsModule } from '../payment-terms/payment-terms.module';
 import { InvoicingSettingsModule } from './settings/invoicing-settings.module';
+import { ExciseCatalogueWatchService } from './excise-catalogue-watch.service';
 import { InvoicesCopilotTools } from './invoices.copilot-tools';
 import { InvoicesDataTransferProvider, SalesLinesDataTransferProvider } from './invoices-data-transfer.provider';
 import { PriceListsModule } from '../price-lists/price-lists.module';
 import { Module } from '@nestjs/common';
 import { InvoicesService } from './invoices.service';
 import { InvoicesController } from './invoices.controller';
+import { InvoicesPublicController } from './public-api/invoices.public.controller';
 import { InvoicePostingService } from './services/invoice-posting.service';
+import { InvoiceRejectionService } from './services/invoice-rejection.service';
 import { TenantWithholdingRegime } from '../localization/fiscal/entities/tenant-withholding-regime.entity';
 // Sales tax in the markets with no national rate: the rate follows the delivery address, not the
 // product, and it used to come off the request unchecked.
@@ -20,6 +23,7 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { AuthModule } from '../auth/auth.module';
 import { CustomersModule } from '../customers/customers.module';
 import { InventoryModule } from '../inventory/inventory.module';
+import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { TaxesModule } from '../taxes/taxes.module';
 import { ComplianceModule } from '../compliance/compliance.module';
 import { AccountingModule } from '../accounting/accounting.module';
@@ -64,15 +68,18 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
     FiscalNumberingModule,
     SharedModule,
   ],
-  controllers: [InvoicesController],
+  controllers: [InvoicesController, InvoicesPublicController],
   providers: [
     // Makes this module searchable without the search knowing it (contracts/search).
-    InvoicesSearchSource,InvoicesCopilotTools, 
+    InvoicesSearchSource,InvoicesCopilotTools,
+    ExciseCatalogueWatchService,
     SalesInboxProvider,
     InvoicesDataTransferProvider,
     SalesLinesDataTransferProvider,
     InvoicesService,
+    GoodsOfSaleService,
     InvoicePostingService,
+    InvoiceRejectionService,
     // Withholding is resolved from the parties and the sale, never taken from the request.
     InvoiceRendererService,
     // The numbers already on invoices, for the ranges registered after them.

@@ -5,7 +5,7 @@ import 'reflect-metadata';
  *
  * Two things follow from it: `FinancialAuditSubscriber` writes `audit_logs` for the entity's own
  * events, and the table carries the triggers that record every row changed, whatever wrote it, in
- * `audit.row_changes` (AUDIT-010, ADR-0042). The triggers are installed by a migration: declaring an
+ * `audit.row_changes` (AUDIT-010, ADR-0044). The triggers are installed by a migration: declaring an
  * entity `@Audited()`, or taking it away, needs one, and `row-change-audit.integration.spec.ts` fails
  * until it exists.
  *

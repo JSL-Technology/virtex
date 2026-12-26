@@ -7,7 +7,7 @@ import type { DomainSettingsEntity } from './domain-settings.entity';
 import { EntitySettingsStore, EntitySettingsStoreOptions } from './entity-settings.store';
 
 /**
- * What a domain's settings service extends (ARQ-03, ADR-0038): it registers the domain's store with
+ * What a domain's settings service extends (ARQ-03, ADR-0040): it registers the domain's store with
  * the registry the «Configuración» screen resolves fields through, and gives the domain's own code
  * a typed read of its row.
  *

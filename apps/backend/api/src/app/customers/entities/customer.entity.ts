@@ -55,6 +55,7 @@ export enum CustomerStatus {
 @Audited()
 @Entity({ name: 'customers' })
 @Index('IDX_customers_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
+@Index('IDX_customers_org_created', ['organizationId', 'createdAt', 'id'])
 @Index('UQ_customers_org_email', ['organizationId', 'email'], { unique: true })
 @Index('UQ_customers_org_tax_id', ['organizationId', 'taxId'], {
   unique: true,
@@ -161,6 +162,14 @@ export class Customer {
     nullable: true,
   })
   taxpayerType?: TaxpayerType | null;
+
+  /**
+   * The tax regime of its own this customer is under, by a code of the market's
+   * (`MarketWithholding.partyTaxRegimes`); null under the ordinary one. The authority grants it, so it
+   * is recorded and never inferred, and it changes what it withholds (the Dominican RST).
+   */
+  @Column({ name: 'tax_regime', type: 'varchar', length: 24, nullable: true })
+  taxRegime?: string | null;
 
   @Column({ nullable: true, type: 'text' })
   address?: string;

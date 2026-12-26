@@ -1,5 +1,5 @@
 /**
- * The sections of «Configuración», as a person looks for them (QA M-09; ARQ-03, ADR-0038).
+ * The sections of «Configuración», as a person looks for them (QA M-09; ARQ-03, ADR-0040).
  *
  * A section is a grouping of the screen and nothing else: it names fields, and each field belongs
  * to the domain that owns it — the receivable account to the chart of accounts, the purchasing
@@ -24,6 +24,7 @@ export const SETTINGS_SECTIONS = {
       'defaultSalesRevenueId',
       'defaultServiceRevenueId',
       'defaultSalesDiscountsId',
+      'defaultGiveawayExpenseAccountId',
       'defaultCashId',
       'defaultBankId',
       'defaultBankFeesAccountId',
@@ -52,8 +53,9 @@ export const SETTINGS_SECTIONS = {
     ],
     fields: ['taxpayerType'],
   },
-  // How the company issues its comprobantes: traditional NCF, electronic e-CF, or both.
-  fiscal: { accounts: [], fields: ['fiscalEmissionMode'] },
+  // How the company issues its comprobantes: traditional NCF, electronic e-CF, or both (invoicing);
+  // and whether it takes the dispensations its authority grants from a filing (compliance, R-19).
+  fiscal: { accounts: [], fields: ['fiscalEmissionMode', 'returnDispensations'] },
   closing: {
     accounts: ['defaultRetainedEarningsAccountId'],
     // Restatement for inflation (FIN-AC-04): when the close runs it, and with which index.

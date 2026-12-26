@@ -90,6 +90,7 @@ describeWithDb('inventory posting', () => {
       db.uow.getRepository(JournalEntryAttachment),
       db.uow,
       {} as never,
+      {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
@@ -553,6 +554,7 @@ describeWithDb('inventory posting', () => {
             db.uow.getRepository(JournalEntryAttachment),
             db.uow,
             {} as never,
+            {} as never,
             { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
             new EventEmitter2(),
             { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
@@ -661,6 +663,24 @@ describeWithDb('inventory posting', () => {
         expect(Number(after.cost)).toBe(40);
         // Opening 400 + receipt 600 − return 600: what is held, at what it cost.
         expect(await signedBalance('inventory')).toBe(400);
+      }));
+
+    /**
+     * R-22: `products` offered FIFO, LIFO and STANDARD, which nothing computed. A product carrying
+     * one kept its opening cost through every receipt, in silence. There is one method now, and no
+     * column left to say otherwise.
+     */
+    it('averages the receipts of every product, and offers no other method', () =>
+      db.asTenant(organizationId, async () => {
+        const product = await inventory.create(newProduct({ stock: 10, cost: 40 }) as never, organizationId, ACTOR);
+
+        await receive(product.id, 30, 60, '99999999-9999-4999-8999-999999999999');
+
+        // (10 × 40 + 30 × 60) / 40
+        expect(Number((await db.uow.getRepository(Product).findOneByOrFail({ id: product.id })).cost)).toBe(55);
+        expect(db.uow.getMetadata(Product).columns.map(({ propertyName }) => propertyName).filter((name) => /costing/i.test(name))).toEqual([]);
+        // The column the previous version reads is still there (tools/db/awaiting-removal.json), and admits no other.
+        await expect(db.uow.query(`UPDATE products SET "costingMethod" = 'FIFO' WHERE id = $1`, [product.id])).rejects.toThrow('CHK_products_costing_method');
       }));
 
     it('refuses to un-receive goods that have already left the warehouse', () =>

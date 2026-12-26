@@ -95,28 +95,28 @@
     "literal": "E34 · Nota de Crédito Electrónica"
   },
   "fiscal.do.e41": {
-    "es": "E41 · Compras Electrónico",
-    "en": "E41 · Compras Electrónico (self-issued purchase)",
-    "pt": "E41 · Compras Electrónico (compra autoemitida)"
+    "es": "E41 · Comprobante Electrónico de Compras",
+    "en": "E41 · Comprobante Electrónico de Compras (self-issued purchase)",
+    "pt": "E41 · Comprobante Electrónico de Compras (compra autoemitida)"
   },
   "fiscal.do.e43": {
-    "es": "E43 · Gastos Menores Electrónico",
-    "en": "E43 · Gastos Menores Electrónico (minor expenses)",
-    "pt": "E43 · Gastos Menores Electrónico (despesas menores)"
+    "es": "E43 · Comprobante Electrónico para Gastos Menores",
+    "en": "E43 · Comprobante Electrónico para Gastos Menores (minor expenses)",
+    "pt": "E43 · Comprobante Electrónico para Gastos Menores (despesas menores)"
   },
   "fiscal.do.e44": {
-    "literal": "E44 · Régimen Especial Electrónico"
+    "literal": "E44 · Comprobante Electrónico para Regímenes Especiales"
   },
   "fiscal.do.e45": {
-    "literal": "E45 · Gubernamental Electrónico"
+    "literal": "E45 · Comprobante Electrónico Gubernamental"
   },
   "fiscal.do.e46": {
-    "literal": "E46 · Exportaciones Electrónico"
+    "literal": "E46 · Comprobante Electrónico para Exportaciones"
   },
   "fiscal.do.e47": {
-    "es": "E47 · Pagos al Exterior Electrónico",
-    "en": "E47 · Pagos al Exterior Electrónico (payments abroad)",
-    "pt": "E47 · Pagos al Exterior Electrónico (pagamentos ao exterior)"
+    "es": "E47 · Comprobante Electrónico para Pagos al Exterior",
+    "en": "E47 · Comprobante Electrónico para Pagos al Exterior (payments abroad)",
+    "pt": "E47 · Comprobante Electrónico para Pagos al Exterior (pagamentos ao exterior)"
   },
   "fiscal.do.income_type.depreciable_asset_sale": {
     "es": "Ingresos por venta de activo depreciable",
@@ -147,6 +147,26 @@
     "es": "Otros ingresos",
     "en": "Other income",
     "pt": "Outras receitas"
+  },
+  "fiscal.do.tax_regime.ordinary": {
+    "es": "Régimen ordinario",
+    "en": "Ordinary regime",
+    "pt": "Regime ordinário"
+  },
+  "fiscal.do.tax_regime.rst_agriculture": {
+    "es": "RST del sector agropecuario",
+    "en": "RST, agricultural sector",
+    "pt": "RST do setor agropecuário"
+  },
+  "fiscal.do.tax_regime.rst_income": {
+    "es": "RST por ingresos",
+    "en": "RST based on income",
+    "pt": "RST por receitas"
+  },
+  "fiscal.do.tax_regime.rst_purchases": {
+    "es": "RST por compras",
+    "en": "RST based on purchases",
+    "pt": "RST por compras"
   },
   "fiscal.ec.01": {
     "literal": "01 · Factura"
@@ -187,10 +207,20 @@
     "en": "Select every one listed on your RUT. They travel as a list in the electronic invoice's XML.",
     "pt": "Selecione todas as que constam no seu RUT. Elas seguem como lista no XML da nota eletrônica."
   },
+  "fiscal.help.do_economic_activity": {
+    "es": "La actividad registrada en el RNC. La DGII la recibe en cada e-CF.",
+    "en": "The activity registered in the RNC. The DGII receives it on every e-CF.",
+    "pt": "A atividade registrada no RNC. A DGII a recebe em cada e-CF."
+  },
   "fiscal.help.do_income_type": {
     "es": "La DGII lo requiere en el e-CF y en el reporte 607.",
     "en": "The DGII requires it on the e-CF and in the 607 report.",
     "pt": "A DGII o exige no e-CF e no relatório 607."
+  },
+  "fiscal.help.do_tax_regime": {
+    "es": "Solo si la DGII te autorizó en el Régimen Simplificado de Tributación (Decreto 265-19). Cambia qué se retiene, el ITBIS de tus compras y qué declaraciones presentas.",
+    "en": "Only if the DGII authorized you under the Régimen Simplificado de Tributación (Decreto 265-19). It changes what is withheld, the ITBIS on your purchases and which returns you file.",
+    "pt": "Somente se a DGII autorizou você no Régimen Simplificado de Tributación (Decreto 265-19). Muda o que se retém, o ITBIS das suas compras e quais declarações você apresenta."
   },
   "fiscal.help.ec_accounting": {
     "es": "El SRI lo exige como campo del comprobante electrónico.",
@@ -211,6 +241,16 @@
     "es": "Departamento",
     "en": "Department",
     "pt": "Departamento"
+  },
+  "fiscal.labels.do_tax_regime": {
+    "es": "Régimen de tributación",
+    "en": "Taxation regime",
+    "pt": "Regime de tributação"
+  },
+  "fiscal.labels.economic_activity": {
+    "es": "Actividad económica",
+    "en": "Economic activity",
+    "pt": "Atividade econômica"
   },
   "fiscal.labels.economic_activity_code": {
     "es": "Código de actividad económica",
@@ -294,5 +334,30 @@
   },
   "fiscal.pe.08": {
     "literal": "08 · Nota de Débito"
+  },
+  "fiscal.fields.select": {
+    "es": "Selecciona",
+    "en": "Select",
+    "pt": "Selecione"
+  },
+  "fiscal.fields.select_several": {
+    "es": "Puedes elegir varios manteniendo Ctrl (⌘ en Mac).",
+    "en": "You can choose several by holding Ctrl (⌘ on a Mac).",
+    "pt": "Você pode escolher vários mantendo Ctrl (⌘ no Mac)."
+  },
+  "fiscal.fields.required": {
+    "es": "Este dato es obligatorio.",
+    "en": "This detail is required.",
+    "pt": "Este dado é obrigatório."
+  },
+  "fiscal.fields.invalid": {
+    "es": "Este valor no tiene el formato que pide la autoridad.",
+    "en": "This value does not have the format the authority requires.",
+    "pt": "Este valor não tem o formato que a autoridade exige."
+  },
+  "fiscal.fields.as_company": {
+    "es": "Como lo declara la empresa",
+    "en": "As the company declares it",
+    "pt": "Como a empresa declara"
   }
 }

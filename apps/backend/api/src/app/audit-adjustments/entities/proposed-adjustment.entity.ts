@@ -53,8 +53,9 @@ export class ProposedAdjustment {
   @JoinColumn({ name: 'fiscal_year_id' })
   fiscalYear: FiscalYear;
 
+  /** A calendar day (`YYYY-MM-DD`): a `date` column carries no time, and PostgreSQL returns it as text. */
   @Column({ type: 'date' })
-  date: Date;
+  date: string;
 
   @Column({ type: 'text' })
   description: string;

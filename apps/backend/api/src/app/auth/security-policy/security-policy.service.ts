@@ -10,7 +10,7 @@ import { SecurityPolicy } from './security-policy.entity';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
- * The company's sign-in policy, owned by the module that enforces it (ARQ-03, ADR-0038).
+ * The company's sign-in policy, owned by the module that enforces it (ARQ-03, ADR-0040).
  *
  * Deliberately NOT registered with the settings registry: the «Configuración» sections are edited
  * by whoever holds `settings:edit_company`, and requiring a second factor of everyone is the

@@ -1,0 +1,44 @@
+URL http://localhost:4200/e/virtex-dev/accounts-payable/new
+RESPS [
+ "400 POST http://localhost:3000/api/v1/accounts-payable {\"statusCode\":400,\"code\":\"invoices.withholding_stated_stated_not_what_applicable\",\"messageKey\":\"invoices.withholding_stated_stated_not_what_applicable\",\"params\":{\"stated\":\"0 / 0\",\"resolved\":\"0.3 / 0\",\"regimes\":\"DO-ITBIS-30-PROF\"},\"timestamp\":\"2026-12-19T06:53:20.879Z\",\"path\":\"/api/v1/accounts-payable\"}"
+]
+TOASTS ["Virtex Dev\nPeriodo 2026-12 abierto\nConectado","Error\n\nLa retención indicada (0 / 0) no corresponde al régimen aplicable (0.3 / 0, regímenes: DO-ITBIS-30-PROF). Si la excepción es correcta, indica el motivo en «withholdingOverrideReason»."]
+URL http://localhost:4200/e/virtex-dev/accounts-payable/207b2264-e573-44cc-bda2-d77af4575bb2
+RESPS [
+ "201 POST http://localhost:3000/api/v1/accounts-payable {\"organizationId\":\"3398d0d5-2252-4b9f-8a19-2adf2013b3e0\",\"branchId\":null,\"vendorId\":\"728a4dd1-dbb5-47d7-8d2d-09340fe1f12d\",\"supplierFiscalNumber\":\"E310000000777\",\"supplierInvoiceNumber\":\"SD-0777\",\"supplierInvoiceKey\":\"SD777\",\"date\":\"2026-12-19\",\"dueDate\":\"2026-12-19\",\"servicesAmount\":20000,\"goodsAmount\":0,\"taxAmount\":3600,\"taxWithheld\":0,\"incomeTaxWithheld\":0,\"withholdingRegimeCodes\":[],\"withholdingOverrideReason\":null,\"taxOverrideReason\":null,\"taxToCost\":0,\"taxProportional\":0,\"exciseAmount\":0,\"otherTaxes\":0,\"serviceCharge\":0,\"fiscalAttributes\":{\"purchaseCategory\":\"02\",\"withholdingServiceCategory\":\"PROFESSIONAL\"},\"paymentMethodCode\":\"02\",\"total\":23600,\"balance\":23600,\"status\":\"DRAFT\",\"currencyCode\":\"DOP\",\"exchangeRate\":1,\"totalInBaseCurrency\":23600,\"lines\":[{\"product\":\"Consultoría en sistemas (diciembre)\",\"expenseAccountId\":\"a1cf0999-d1ba-4782-9f36-b4434fb50b61\",\"quantity\":1,\"unitPrice\":20000,\"total\":20000,\"nature\":\"SERVICES\",\"productId\":null,\"purchaseOrderLineId\":null,\"taxRate\":null,\"id\":\"eea28b64-3d25-40b7-9ffc-573320f6f63a\",\"receivedCostAbsorbed\":0,\"receivedCostUnits\":0,\"grniQuantity\":0}],\"purchaseOrderId\":null,\"supplierFiscalKey\":null,\"issuerTaxKey\":null,\"receiptWarehouseId\":null,\"modifiedSupplierFiscalNumber\":null,\"paidAt\":null,\"approvalRequestId\":null,\"matchExceptions\":null,\"matchHeldBy\":null,\"matchReleasedBy\":null,\"matchReleasedAt\":null,\"matchReleaseReason\":null,\"journalEntryId\":null,\"reversalJournalEntryId\":null,\"voidReason\":null,\"voidedAt\":null,\"voidedByUserId\":null,"
+]
+TOASTS ["Virtex Dev\nPeriodo 2026-12 abierto\nConectado","Éxito\n\nFactura creada con éxito."]
+Desglose fiscal
+Impuesto facturado
+3,600.00
+Impuesto retenido
+0.00
+Retención de renta
+0.00
+Impuesto llevado al costo
+0.00
+Impuesto proporcional
+0.00
+Impuesto selectivo
+0.00
+Propina legal
+0.00
+Retenciones
+0.00
+Pagos aplicados
+
+Todavía no se ha pagado nada contra esta factura.
+
+Notas de débito
+
+Esta factura no tiene notas de débito.
+console=36 pageerror=0 failed=0 http>=400=1
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   400 POST /api/v1/accounts-payable {"statusCode":400,"code":"invoices.withholding_stated_stated_not_what_applicable","messageKey":"invoices.withholding_stated_stated_not_what_applicable","params":{"stated":"0 / 0","resolved":"0.3 / 0","regimes":"DO-ITBIS-30-PROF"},"timestamp":"2026-12-19T06:53:20.879Z","path":"/api/v1/accounts-payabl

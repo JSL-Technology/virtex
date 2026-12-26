@@ -38,7 +38,7 @@ export function taxYearsOf(posted: readonly ScheduledCharge[], projected: readon
     const month = Number(charge.periodEnd.slice(5, 7));
     const startYear = month >= startMonth ? year : year - 1;
     const entry = years.get(startYear) ?? { cents: 0, last: charge, posted: false, projected: false };
-    entry.cents += Math.round(charge.amount * 100);
+    entry.cents += toCents(charge.amount);
     entry.last = charge;
     entry[kind] = true;
     years.set(startYear, entry);
@@ -56,6 +56,7 @@ export function taxYearsOf(posted: readonly ScheduledCharge[], projected: readon
     }));
 }
 import { FIXED_ASSET_TONE } from './fixed-assets.page';
+import { roundTyped, sumAmounts, toCents } from '@virtex/shared/money';
 
 /**
  * One fixed asset, read: what it cost and is worth — at fair value, with its surplus, for a class
@@ -130,15 +131,15 @@ export class FixedAssetPage implements OnInit {
   /** Cost less depreciation and impairment: what it is carried at (IAS 36). */
   readonly carrying = computed(() => {
     const asset = this.asset();
-    return asset ? Math.round((asset.cost - asset.accumulatedDepreciation - (asset.accumulatedImpairment ?? 0)) * 100) / 100 : 0;
+    return asset ? roundTyped(asset.cost - asset.accumulatedDepreciation - (asset.accumulatedImpairment ?? 0)) : 0;
   });
-  readonly impaired = computed(() => Math.round((this.asset()?.accumulatedImpairment ?? 0) * 100) > 0);
+  readonly impaired = computed(() => toCents(this.asset()?.accumulatedImpairment ?? 0) > 0);
   /** Its class is carried at fair value (IAS 16.31): it is revalued, alone or with the class. */
   readonly revaluationModel = computed(() => this.asset()?.category?.measurementModel === 'REVALUATION');
   /** What remains to charge, and the month the asset will be fully written down. */
   readonly remaining = computed(() => {
     const projected = this.schedule()?.projected ?? [];
-    const total = projected.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
+    const total = sumAmounts(projected.map((row) => row.amount));
     return { total, months: projected.length, endsOn: projected.at(-1)?.periodEnd ?? null };
   });
 
@@ -172,7 +173,7 @@ export class FixedAssetPage implements OnInit {
 
   /** The units a part took with it, when it left by units. */
   unitsLeaving(event: FixedAssetEvent): number {
-    return Math.round((event.quantityBefore - event.quantityAfter) * 10_000) / 10_000;
+    return roundTyped(event.quantityBefore - event.quantityAfter, 4);
   }
 
   /** Who may void an event: a part's leaving is a disposal, taken back by whoever may dispose of assets (FINB-16). */

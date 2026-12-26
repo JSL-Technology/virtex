@@ -96,7 +96,7 @@ export class SigningCertificateService {
     // file (QA V01).
     const assessment = assessCertificate(
       parsed.facts,
-      { country: policy.country, taxId: identity.taxId },
+      { country: policy.country, taxId: identity.taxId, timeZone: identity.timeZone },
       policy,
       { allowTestCertificates: this.vault.testCertificatesAllowed() },
     );
@@ -121,6 +121,12 @@ export class SigningCertificateService {
       }
     }
 
+    // Sealed before the transaction: under a KMS key sealing asks KMS for a data key, and a network
+    // call has no business holding the row locks of the swap.
+    const [encryptedPfx, encryptedPassword] = await Promise.all([
+      this.vault.encrypt(input.pfx),
+      this.vault.encrypt(input.password),
+    ]);
     return this.repo.manager.transaction(async (manager) => {
       // Only this regime's certificate is replaced. Deactivating every active certificate of the
       // tenant meant that loading a Mexican CSD switched off the DGII certificate, and the next
@@ -133,8 +139,9 @@ export class SigningCertificateService {
         organizationId,
         regime: policy.regime,
         alias: input.alias || parsed.subjectCommonName || `${policy.authority} ${parsed.serialNumber ?? ''}`.trim(),
-        encryptedPfx: this.vault.encrypt(input.pfx),
-        encryptedPassword: this.vault.encrypt(input.password),
+        encryptedPfx,
+        encryptedPassword,
+        encryptionKeyId: CertificateVaultService.keyIdOf(encryptedPfx),
         subjectCommonName: parsed.subjectCommonName,
         serialNumber: parsed.serialNumber,
         notBefore: parsed.notBefore,

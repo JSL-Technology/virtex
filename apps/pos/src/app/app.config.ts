@@ -5,7 +5,8 @@ import {
   provideAppInitializer,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withNavigationErrorHandler } from '@angular/router';
+import { openNewVersion } from '@virtex/shared/ui-version';
 import {
   provideHttpClient,
   withFetch,
@@ -21,6 +22,7 @@ import {
 import { DEFAULT_LANGUAGE } from '@virtex/shared/types';
 import {
   LocaleStore,
+  RegionalLocaleEffect,
   VirtexMissingTranslationHandler,
   VirtexTranslateStore,
 } from '@virtex/shared/ui-i18n';
@@ -40,7 +42,7 @@ import { PosTranslateLoader } from './core/i18n/translate-loader';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
-    provideRouter(APP_ROUTES),
+    provideRouter(APP_ROUTES, withNavigationErrorHandler(openNewVersion)),
     // Expiry first: a request it replays after renewing the session goes back through
     // `apiInterceptor`, which reads the CSRF cookie again — the renewal may have rotated it.
     provideHttpClient(
@@ -75,6 +77,8 @@ export const appConfig: ApplicationConfig = {
         const language = locale.language();
         if (translate.getCurrentLang() !== language) translate.use(language);
       });
+      // And the country's own words («RNC», «NCF»), once the session says which country it is.
+      inject(RegionalLocaleEffect);
     }),
   ],
 };

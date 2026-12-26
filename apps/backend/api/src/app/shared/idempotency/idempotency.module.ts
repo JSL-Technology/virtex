@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { IdempotencyRecord } from './idempotency-record.entity';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 import { TenantDataModule } from '../tenancy/tenant-data.module';
+import { IdempotencyRetentionService } from './idempotency-retention.service';
 
 /**
  * Global so `@Idempotent()` works wherever a transition lives.
@@ -14,7 +15,7 @@ import { TenantDataModule } from '../tenancy/tenant-data.module';
 @Global()
 @Module({
   imports: [TenantDataModule.forFeature([IdempotencyRecord])],
-  providers: [IdempotencyInterceptor],
+  providers: [IdempotencyInterceptor, IdempotencyRetentionService],
   exports: [IdempotencyInterceptor, TenantDataModule],
 })
 export class IdempotencyModule {}

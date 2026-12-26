@@ -1,12 +1,13 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
 import { REQUEST_LOG_CONTEXT, RequestLogContext } from '../observability/request-id';
 import { Reflector } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryRunner } from 'typeorm';
 import { Observable, defer, from, switchMap } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { AuthenticatedRequest } from '@virtex/shared/util-auth';
-import { runInTenantContext } from './tenant-context';
+import { BUSY_RETRY_AFTER_SECONDS, ConnectionTurns, turnsFor } from './connection-turns';
+import { TenantStore, runInTenantContext } from './tenant-context';
 import { DEFAULT_TRANSACTION_GRACE_MS, openTenantConnection, returnTenantConnection } from './tenant-connection';
 import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
 
@@ -24,7 +25,8 @@ import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
  * including time spent on work that is not database work. For an ERP, where nearly every request is
  * database-bound anyway, that is a fair trade for an isolation guarantee the application cannot
  * forget to apply. The pool size becomes the concurrency limit, which is a knob rather than a
- * surprise.
+ * surprise: requests take turns for three quarters of it (`ConnectionTurns`), and the rest is there
+ * for the second connection some of them need, without which the pool would lock up.
  *
  * ## Why RESET matters as much as SET
  *
@@ -53,15 +55,31 @@ export function requestOrigin(request: unknown): string {
   return ['request', r.method ?? '', pattern ?? ''].filter(Boolean).join(' ');
 }
 
+const keyOf = (user: unknown): string | null => (user as { apiKey?: { id: string } } | undefined)?.apiKey?.id ?? null;
+
+/** The connection a request holds, and what gives up its turn to hold one. */
+interface Pinned {
+  runner: QueryRunner;
+  store: TenantStore;
+  turnOver: () => void;
+}
+
 /** How long a transaction left open by late work may run before it is rolled back. */
 const TRANSACTION_GRACE_MS = DEFAULT_TRANSACTION_GRACE_MS;
 
 @Injectable()
 export class TenantConnectionInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(TenantConnectionInterceptor.name);
+
+  private readonly turns: ConnectionTurns;
+
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly reflector: Reflector,
-  ) {}
+  ) {
+    const pool = (dataSource.options as { extra?: { max?: number; connectionTimeoutMillis?: number } } | undefined)?.extra;
+    this.turns = new ConnectionTurns(turnsFor(pool?.max ?? 10), pool?.connectionTimeoutMillis || 30_000);
+  }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (context.getType() !== 'http') return next.handle();
@@ -72,7 +90,7 @@ export class TenantConnectionInterceptor implements NestInterceptor {
     // For the access log line (OBS-02), which is written from the raw request after this returns.
     const raw = (request as unknown as { raw?: Record<symbol, RequestLogContext> }).raw;
     if (raw && request.user) {
-      raw[REQUEST_LOG_CONTEXT] = { organizationId: organizationId ?? null, userId: request.user.id ?? null };
+      raw[REQUEST_LOG_CONTEXT] = { organizationId: organizationId ?? null, userId: request.user.id ?? null, apiKeyId: keyOf(request.user) };
     }
 
     if (!organizationId) return next.handle();
@@ -84,23 +102,27 @@ export class TenantConnectionInterceptor implements NestInterceptor {
       return next.handle();
     }
 
-    return defer(() =>
-      from(
-        openTenantConnection(this.dataSource, organizationId, {
-          kind: 'request',
-          // Read by the financial audit subscriber: the trail of every document written during
-          // this request names its author and address (audit 2026-10-31, AUD-01 — 71 of 71
-          // invoice audit rows had no author). The person is also stamped on the connection
-          // (`app.current_user_id`), for the person-scoped policies and the audit triggers.
-          actor: {
-            userId: request.user?.id ?? null,
-            ipAddress: (request as { ip?: string }).ip ?? null,
-          },
-          impersonatorId: request.user?.isImpersonating ? (request.user.originalUserId ?? null) : null,
-          origin: requestOrigin(request),
+    return defer(() => {
+      let pinned: Pinned | undefined;
+      let over = false;
+      // `finalize` runs on success, error and unsubscribe alike. The cleanup — a leaked transaction
+      // rolled back after a grace period, RESET verified, the connection destroyed if anything about
+      // its state is unknown — is the one every unit of work ends with. The turn passes on after it,
+      // so the next request finds the connection back in the pool.
+      const giveBack = (held: Pinned) => {
+        held.store.ended = true;
+        void returnTenantConnection(held.runner, { organizationId, graceMs: TRANSACTION_GRACE_MS }).finally(held.turnOver);
+      };
+
+      return from(
+        this.pin(organizationId, request, context).then((held) => {
+          // Whoever asked left while it was being prepared: nobody else would give it back.
+          if (over) giveBack(held);
+          else pinned = held;
+          return held;
         }),
       ).pipe(
-        switchMap(({ runner, store }) => {
+        switchMap(({ store }) => {
           // El contexto se abre alrededor de la SUSCRIPCIÓN, no de la construcción.
           //
           // `runInTenantContext(store, () => next.handle())` parecía bastar y no bastaba.
@@ -119,16 +141,46 @@ export class TenantConnectionInterceptor implements NestInterceptor {
           // cierre anual y una transferencia de tesorería.
           return new Observable<unknown>((subscriber) =>
             runInTenantContext(store, () => next.handle().subscribe(subscriber)),
-          ).pipe(
-            // `finalize` runs on success, error and unsubscribe alike. The cleanup — a leaked
-            // transaction rolled back after a grace period, RESET verified, the connection destroyed
-            // if anything about its state is unknown — is the one every unit of work ends with.
-            finalize(() => {
-              void returnTenantConnection(runner, { organizationId, graceMs: TRANSACTION_GRACE_MS });
-            }),
           );
         }),
-      ),
-    );
+        finalize(() => {
+          over = true;
+          if (pinned) giveBack(pinned);
+        }),
+      );
+    });
+  }
+
+  /**
+   * A connection of this request's own, in its turn, stamped with the company, the person and where
+   * the request comes from (`openTenantConnection`). A turn that does not come in time is a 503 with
+   * `Retry-After`; a connection whose stamp failed was already discarded, and its turn is given back.
+   */
+  private async pin(organizationId: string, request: AuthenticatedRequest, context: ExecutionContext): Promise<Pinned> {
+    const turnOver = await this.turns.take().catch((error: unknown) => {
+      this.logger.warn({ event: 'database_busy', organizationId }, 'No connection came free in time; the request is refused.');
+      context.switchToHttp().getResponse<{ header?: (name: string, value: string) => void }>()?.header?.('Retry-After', String(BUSY_RETRY_AFTER_SECONDS));
+      throw error;
+    });
+    try {
+      const { runner, store } = await openTenantConnection(this.dataSource, organizationId, {
+        kind: 'request',
+        // Read by the audit trail: every document written during this request names its author,
+        // address and, for a program, the API key it came with (audit 2026-10-31, AUD-01 — 71 of 71
+        // invoice audit rows had no author). The person is also stamped on the connection
+        // (`app.current_user_id`), for the person-scoped policies and the audit triggers.
+        actor: {
+          userId: request.user?.id ?? null,
+          ipAddress: (request as { ip?: string }).ip ?? null,
+          apiKeyId: keyOf(request.user),
+        },
+        impersonatorId: request.user?.isImpersonating ? (request.user.originalUserId ?? null) : null,
+        origin: requestOrigin(request),
+      });
+      return { runner, store, turnOver };
+    } catch (error) {
+      turnOver();
+      throw error;
+    }
   }
 }

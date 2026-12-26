@@ -3,6 +3,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { Public } from '../security/decorators/public.decorator';
+import { processIsEnding } from '../shared/process/ending';
 import { InModule } from '../shared/product-scope/product-scope';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
@@ -56,11 +57,16 @@ export class HealthController {
   /**
    * Readiness: the API can serve, because its database and its Redis answer. 503 when either does
    * not, so a load balancer stops routing here until they do. Public, with nothing of any tenant
-   * in it — only which dependency is down.
+   * in it — only which dependency is down. Also 503 once the process was asked to end, so nothing
+   * new is sent to a replica that is finishing (`shared/process/ending.ts`).
    */
   @Get('ready')
   @Public()
   async ready(@Res({ passthrough: true }) reply: { status: (code: number) => unknown }) {
+    if (processIsEnding()) {
+      reply.status(HttpStatus.SERVICE_UNAVAILABLE);
+      return { status: 'ending' };
+    }
     const [database, redis] = await Promise.all([
       probe(() => this.db.query('SELECT 1')),
       // Any command proves the connection; asking for the queue's counts is one BullMQ exposes.

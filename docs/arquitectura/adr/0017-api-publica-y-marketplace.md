@@ -30,11 +30,13 @@ su versión.
 
 ## Estado en el código
 
-REST `/api/v1` con OpenAPI solo en desarrollo; idempotencia en escrituras; servidor OAuth solo para
-MCP; marketplace con admisión, firma, sandbox y consentimiento; sin clientes OAuth para terceros,
-claves de API ni webhooks.
+API pública `/api/v1/public` (clientes, productos y facturas) con contrato OpenAPI 3.1, claves de API
+con permisos y webhooks firmados; idempotencia en escrituras; servidor OAuth solo para MCP;
+marketplace con admisión, firma, sandbox y consentimiento. Sin clientes OAuth para terceros, SDK,
+sandbox de integradores ni portal.
 
 ## Cómo se verifica
 
-Desde la fase 1: diferencia de OpenAPI que rompe la compatibilidad bloquea la integración; prueba de
-un integrador que no puede más que su scope; verificación de la firma de cada webhook.
+`verify:public-api-compat`: una diferencia del contrato que rompe la compatibilidad bloquea la
+integración. `verify:public-api`: un integrador que no puede más que sus permisos, y que verifica la
+firma de cada webhook.

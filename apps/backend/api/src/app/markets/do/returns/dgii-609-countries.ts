@@ -1,0 +1,250 @@
+// alpha-2 → DGII numeric code (ISO 3166-1 numeric), from the «Listas» sheet of the DGII's
+// «Herramienta de Envío Formato 609» v2018.5.0, mapped to alpha-2 with ISO 3166-1. Generated.
+// SD is listed by the DGII with Sudan's pre-2011 code 736 (ISO now 729); the DGII's code is kept.
+// AN (Antillas Neerlandesas, 530) has no current alpha-2 and is left out.
+export const DGII_609_COUNTRY_CODES: Readonly<Record<string, string>> = {
+  AD: '020', // ANDORRA
+  AE: '784', // EMIRATOS ÁRABES UNIDOS
+  AF: '004', // AFGANISTÁN
+  AG: '028', // ANTIGUA Y BARBUDA
+  AI: '660', // ANGUILA
+  AL: '008', // ALBANIA
+  AM: '051', // ARMENIA
+  AO: '024', // ANGOLA
+  AQ: '010', // ANTÁRTIDA
+  AR: '032', // ARGENTINA
+  AS: '016', // SAMOA AMERICANA
+  AT: '040', // AUSTRIA
+  AU: '036', // AUSTRALIA
+  AW: '533', // ARUBA
+  AX: '248', // ÅLAND
+  AZ: '031', // AZERBAIYÁN
+  BA: '070', // BOSNIA Y HERZEGOVINA
+  BB: '052', // BARBADOS
+  BD: '050', // BANGLADÉS
+  BE: '056', // BÉLGICA
+  BF: '854', // BURKINA FASO
+  BG: '100', // BULGARIA
+  BH: '048', // BARÉIN
+  BI: '108', // BURUNDI
+  BJ: '204', // BENÍN
+  BL: '652', // SAN BARTOLOMÉ
+  BM: '060', // BERMUDAS
+  BN: '096', // BRUNÉI
+  BO: '068', // BOLIVIA
+  BR: '076', // BRASIL
+  BS: '044', // BAHAMAS
+  BT: '064', // BUTÁN
+  BV: '074', // ISLA BOUVET
+  BW: '072', // BOTSUANA
+  BY: '112', // BIELORRUSIA
+  BZ: '084', // BELICE
+  CA: '124', // CANADÁ
+  CC: '166', // ISLAS COCOS
+  CD: '180', // REP. DEM. DEL CONGO
+  CF: '140', // REPÚBLICA CENTROAFRICANA
+  CG: '178', // REPÚBLICA DEL CONGO
+  CH: '756', // SUIZA
+  CI: '384', // COSTA DE MARFIL
+  CK: '184', // ISLAS COOK
+  CL: '152', // CHILE
+  CM: '120', // CAMERÚN
+  CN: '156', // CHINA
+  CO: '170', // COLOMBIA
+  CR: '188', // COSTA RICA
+  CU: '192', // CUBA
+  CV: '132', // CABO VERDE
+  CX: '162', // ISLA DE NAVIDAD
+  CY: '196', // CHIPRE
+  CZ: '203', // REPÚBLICA CHECA
+  DE: '276', // ALEMANIA
+  DJ: '262', // YIBUTI
+  DK: '208', // DINAMARCA
+  DM: '212', // DOMINICA
+  DZ: '012', // ARGELIA
+  EC: '218', // ECUADOR
+  EE: '233', // ESTONIA
+  EG: '818', // EGIPTO
+  EH: '732', // SAHARA OCCIDENTAL
+  ER: '232', // ERITREA
+  ES: '724', // ESPAÑA
+  ET: '231', // ETIOPÍA
+  FI: '246', // FINLANDIA
+  FJ: '242', // FIYI
+  FK: '238', // ISLAS MALVINAS
+  FM: '583', // MICRONESIA
+  FO: '234', // ISLAS FEROE
+  FR: '250', // FRANCIA
+  GA: '266', // GABÓN
+  GB: '826', // REINO UNIDO
+  GD: '308', // GRANADA
+  GE: '268', // GEORGIA
+  GF: '254', // GUAYANA FRANCESA
+  GG: '831', // GUERNSEY
+  GH: '288', // GHANA
+  GI: '292', // GIBRALTAR
+  GL: '304', // GROENLANDIA
+  GM: '270', // GAMBIA
+  GN: '324', // GUINEA
+  GP: '312', // GUADALUPE
+  GQ: '226', // GUINEA ECUATORIAL
+  GR: '300', // GRECIA
+  GS: '239', // ISLAS GEORGIAS DEL SUR Y SANDWICH DEL SUR
+  GT: '320', // GUATEMALA
+  GU: '316', // GUAM
+  GW: '624', // GUINEA-BISSAU
+  GY: '328', // GUYANA
+  HK: '344', // HONG KONG
+  HM: '334', // ISLAS HEARD Y MCDONALD
+  HN: '340', // HONDURAS
+  HR: '191', // CROACIA
+  HT: '332', // HAITÍ
+  HU: '348', // HUNGRÍA
+  ID: '360', // INDONESIA
+  IE: '372', // IRLANDA
+  IL: '376', // ISRAEL
+  IM: '833', // ISLA DE MAN
+  IN: '356', // INDIA
+  IO: '086', // TERRITORIO BRITÁNICO DEL OCÉANO ÍNDICO
+  IQ: '368', // IRAK
+  IR: '364', // IRÁN
+  IS: '352', // ISLANDIA
+  IT: '380', // ITALIA
+  JE: '832', // JERSEY
+  JM: '388', // JAMAICA
+  JO: '400', // JORDANIA
+  JP: '392', // JAPÓN
+  KE: '404', // KENIA
+  KG: '417', // KIRGUISTÁN
+  KH: '116', // CAMBOYA
+  KI: '296', // KIRIBATI
+  KM: '174', // COMORAS
+  KN: '659', // SAN CRISTÓBAL Y NIEVES
+  KP: '408', // COREA DEL NORTE
+  KR: '410', // COREA DEL SUR
+  KW: '414', // KUWAIT
+  KY: '136', // ISLAS CAIMÁN
+  KZ: '398', // KAZAJISTÁN
+  LA: '418', // LAOS
+  LB: '422', // LÍBANO
+  LC: '662', // SANTA LUCÍA
+  LI: '438', // LIECHTENSTEIN
+  LK: '144', // SRI LANKA
+  LR: '430', // LIBERIA
+  LS: '426', // LESOTO
+  LT: '440', // LITUANIA
+  LU: '442', // LUXEMBURGO
+  LV: '428', // LETONIA
+  LY: '434', // LIBIA
+  MA: '504', // MARRUECOS
+  MC: '492', // MÓNACO
+  MD: '498', // MOLDAVIA
+  ME: '499', // MONTENEGRO
+  MG: '450', // MADAGASCAR
+  MH: '584', // ISLAS MARSHALL
+  MK: '807', // REPÚBLICA DE MACEDONIA
+  ML: '466', // MALÍ
+  MM: '104', // MYANMAR
+  MN: '496', // MONGOLIA
+  MO: '446', // MACAO
+  MP: '580', // ISLAS MARIANAS DEL NORTE
+  MQ: '474', // MARTINICA
+  MR: '478', // MAURITANIA
+  MS: '500', // MONTSERRAT
+  MT: '470', // MALTA
+  MU: '480', // MAURICIO
+  MV: '462', // MALDIVAS
+  MW: '454', // MALAUI
+  MX: '484', // MÉXICO
+  MY: '458', // MALASIA
+  MZ: '508', // MOZAMBIQUE
+  NA: '516', // NAMIBIA
+  NC: '540', // NUEVA CALEDONIA
+  NE: '562', // NÍGER
+  NF: '574', // NORFOLK
+  NG: '566', // NIGERIA
+  NI: '558', // NICARAGUA
+  NL: '528', // PAÍSES BAJOS
+  NO: '578', // NORUEGA
+  NP: '524', // NEPAL
+  NR: '520', // NAURU
+  NU: '570', // NIUE
+  NZ: '554', // NUEVA ZELANDA
+  OM: '512', // OMÁN
+  PA: '591', // PANAMÁ
+  PE: '604', // PERÚ
+  PF: '258', // POLINESIA FRANCESA
+  PG: '598', // PAPÚA NUEVA GUINEA
+  PH: '608', // FILIPINAS
+  PK: '586', // PAKISTÁN
+  PL: '616', // POLONIA
+  PM: '666', // SAN PEDRO Y MIQUELÓN
+  PN: '612', // ISLAS PITCAIRN
+  PR: '630', // PUERTO RICO
+  PS: '275', // PALESTINA
+  PT: '620', // PORTUGAL
+  PW: '585', // PALAOS
+  PY: '600', // PARAGUAY
+  QA: '634', // QATAR
+  RE: '638', // REUNIÓN
+  RO: '642', // RUMANÍA
+  RS: '688', // SERBIA
+  RU: '643', // RUSIA
+  RW: '646', // RUANDA
+  SA: '682', // ARABIA SAUDITA
+  SB: '090', // ISLAS SALOMÓN
+  SC: '690', // SEYCHELLES
+  SE: '752', // SUECIA
+  SG: '702', // SINGAPUR
+  SH: '654', // SANTA ELENA
+  SI: '705', // ESLOVENIA
+  SJ: '744', // SVALBARD Y JAN MAYEN
+  SK: '703', // ESLOVAQUIA
+  SL: '694', // SIERRA LEONA
+  SM: '674', // SAN MARINO
+  SN: '686', // SENEGAL
+  SO: '706', // SOMALIA
+  SR: '740', // SURINAM
+  ST: '678', // SANTO TOMÉ Y PRÍNCIPE
+  SV: '222', // EL SALVADOR
+  SX: '534', // SAINT MARTIN
+  SY: '760', // SIRIA
+  SZ: '748', // SUAZILANDIA
+  TC: '796', // ISLAS TURCAS Y CAICOS
+  TD: '148', // CHAD
+  TF: '260', // TERRITORIOS AUSTRALES FRANCESES
+  TG: '768', // TOGO
+  TH: '764', // TAILANDIA
+  TJ: '762', // TAYIKISTÁN
+  TK: '772', // TOKELAU
+  TL: '626', // TIMOR ORIENTAL
+  TM: '795', // TURKMENISTÁN
+  TN: '788', // TÚNEZ
+  TO: '776', // TONGA
+  TR: '792', // TURQUÍA
+  TT: '780', // TRINIDAD Y TOBAGO
+  TV: '798', // TUVALU
+  TW: '158', // TAIWÁN
+  TZ: '834', // TANZANIA
+  UA: '804', // UCRANIA
+  UG: '800', // UGANDA
+  UM: '581', // ISLAS ULTRAMARINAS DE ESTADOS UNIDOS
+  US: '840', // ESTADOS UNIDOS
+  UY: '858', // URUGUAY
+  UZ: '860', // UZBEKISTÁN
+  VA: '336', // CIUDAD DEL VATICANO
+  VC: '670', // SAN VICENTE Y LAS GRANADINAS
+  VE: '862', // VENEZUELA
+  VG: '092', // ISLAS VÍRGENES BRITÁNICAS
+  VI: '850', // ISLAS VÍRGENES ESTADOUNIDENSES
+  VN: '704', // VIETNAM
+  VU: '548', // VANUATU
+  WF: '876', // WALLIS Y FUTUNA
+  WS: '882', // SAMOA
+  YE: '887', // YEMEN
+  YT: '175', // MAYOTTE
+  ZA: '710', // SUDÁFRICA
+  ZM: '894', // ZAMBIA
+  ZW: '716', // ZIMBABUE
+  SD: '736', // SUDÁN (código DGII)
+};

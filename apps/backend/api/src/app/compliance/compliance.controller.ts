@@ -6,7 +6,6 @@ import {
   Body,
   Param,
   Query,
-  UseInterceptors,
   ParseIntPipe,
   Res,
   StreamableFile,
@@ -22,9 +21,7 @@ import { AuthenticatedUser } from '../security/principal';
 import type { HttpResponse as Response } from '../common/http/http.types';
 import { generatedFileResponse } from '../common/http/file-response';
 import { BadRequestError } from '../i18n/localized.exception';
-import { AuditAccessInterceptor } from '../audit/audit-access.interceptor';
-import { AuditAccess } from '../audit/audit-access.decorator';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { AuditAccess } from '../contracts/audit/audit-access';
 import { InModule } from '../shared/product-scope/product-scope';
 
 /**
@@ -33,7 +30,6 @@ import { InModule } from '../shared/product-scope/product-scope';
  */
 @InModule('ventas')
 @Controller('compliance')
-@UseInterceptors(AuditAccessInterceptor)
 export class ComplianceController {
   constructor(
     private readonly returns: ReturnsService,
@@ -65,7 +61,7 @@ export class ComplianceController {
   // A fiscal return is a file that leaves the product carrying every sale or purchase of a month,
   // with counterparties and tax ids. Who took a copy, and of which period, is a question a tenant
   // under audit will be asked and could not previously answer.
-  @AuditAccess({ entity: 'fiscal_return', action: ActionType.EXPORT, identifiers: ['code', 'year', 'month'] })
+  @AuditAccess({ entity: 'fiscal_return', action: 'EXPORT', identifiers: ['code', 'year', 'month'] })
   async downloadReturn(
     @Param('code') code: string,
     @Query() query: GenerateReturnQueryDto,
@@ -85,6 +81,7 @@ export class ComplianceController {
         generated.body,
         generated.records,
         user.id,
+        generated.dispensation,
       );
     }
     // Returned, not sent: the access audit (`@AuditAccess`) is written before the file goes out.
@@ -124,7 +121,7 @@ export class ComplianceController {
   ) {
     const period = await this.filingPeriod(kind, year, month, user);
     const generated = await this.returns.generate(user.organizationId, kind, { year, month }, {}, user.permissions ?? []);
-    return this.filings.recordGeneration(period, generated.body, generated.records, user.id);
+    return this.filings.recordGeneration(period, generated.body, generated.records, user.id, generated.dispensation);
   }
 
   /**

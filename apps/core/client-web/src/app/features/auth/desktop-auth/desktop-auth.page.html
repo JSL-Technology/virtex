@@ -1,0 +1,45 @@
+<app-auth-layout width="compact">
+  <div class="desktop-auth">
+    @switch (state()) {
+      @case ('loading') {
+        <p class="desktop-auth__muted">{{ 'common.loading' | translate }}</p>
+      }
+      @case ('consent') {
+        <h1 class="desktop-auth__title">{{ 'auth.desktop.consent_title' | translate }}</h1>
+        <p class="desktop-auth__lead">
+          {{ 'auth.desktop.consent_as' | translate: { email: email()?.email } }}
+        </p>
+        <p class="desktop-auth__hint">{{ 'auth.desktop.consent_verify' | translate }}</p>
+        <div class="desktop-auth__code" aria-live="polite">{{ userCode() }}</div>
+        <div class="desktop-auth__actions">
+          <button type="button" class="desktop-auth__btn desktop-auth__btn--primary" (click)="approve()">
+            {{ 'auth.desktop.approve' | translate }}
+          </button>
+          <button type="button" class="desktop-auth__btn" (click)="deny()">
+            {{ 'common.cancel' | translate }}
+          </button>
+        </div>
+        <p class="desktop-auth__warn">{{ 'auth.desktop.consent_warning' | translate }}</p>
+      }
+      @case ('approving') {
+        <p class="desktop-auth__muted">{{ 'auth.desktop.approving' | translate }}</p>
+      }
+      @case ('done') {
+        <h1 class="desktop-auth__title">{{ 'auth.desktop.done_title' | translate }}</h1>
+        <p class="desktop-auth__lead">{{ 'auth.desktop.done_body' | translate }}</p>
+      }
+      @case ('denied') {
+        <h1 class="desktop-auth__title">{{ 'auth.desktop.denied_title' | translate }}</h1>
+        <p class="desktop-auth__lead">{{ 'auth.desktop.denied_body' | translate }}</p>
+      }
+      @case ('expired') {
+        <h1 class="desktop-auth__title">{{ 'auth.desktop.expired_title' | translate }}</h1>
+        <p class="desktop-auth__lead">{{ 'auth.desktop.expired_body' | translate }}</p>
+      }
+      @default {
+        <h1 class="desktop-auth__title">{{ 'auth.desktop.error_title' | translate }}</h1>
+        <p class="desktop-auth__lead">{{ 'auth.desktop.error_body' | translate }}</p>
+      }
+    }
+  </div>
+</app-auth-layout>

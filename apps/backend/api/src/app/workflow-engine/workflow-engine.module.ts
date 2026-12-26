@@ -30,6 +30,10 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
  * so the engine never imports the module that emitted them. `NotificationsModule` is the one
  * collaborator — a sibling in `configuracion` — so a task can tell the people it waits on; the
  * approvals centre reaches workflow approvals through the shared `ApprovalSourceRegistry`.
+ *
+ * It is the only thing in the product that moves a process forward. A module with a process of its
+ * own (`workflows`, with the approval policies) describes it as a graph and drives it through
+ * `contracts/managed-process`; it does not keep a second engine.
  */
 @Module({
   imports: [
@@ -54,6 +58,6 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
     { provide: WorkflowSubprocessStarter, useExisting: WorkflowSubprocessService },
   ],
   controllers: [WorkflowEngineController],
-  exports: [WorkflowEngineService, WorkflowActionRegistry, WorkflowTriggerService],
+  exports: [WorkflowEngineService, WorkflowDefinitionsService, WorkflowActionRegistry, WorkflowTriggerService],
 })
 export class WorkflowEngineModule {}

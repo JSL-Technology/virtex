@@ -9,11 +9,12 @@ import { Organization } from '../../../../shared/interfaces/user.interface';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { Router } from '@angular/router';
 import { OrganizationInvitationsService, ReceivedInvitation } from '../../../../core/services/organization-invitations.service';
+import { StorageUrlPipe } from '../../../../shared/pipes/storage-url.pipe';
 
 @Component({
   selector: 'app-company-switcher',
   standalone: true,
-  imports: [RoleNamePipe, CommonModule, TranslateModule, LucideAngularModule, ClickOutsideDirective],
+  imports: [RoleNamePipe, CommonModule, TranslateModule, LucideAngularModule, ClickOutsideDirective, StorageUrlPipe],
   templateUrl: './company-switcher.component.html',
   styleUrls: ['./company-switcher.component.scss']
 })

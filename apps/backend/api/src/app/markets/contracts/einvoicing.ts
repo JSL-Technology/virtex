@@ -43,6 +43,93 @@ export interface MarketEInvoicing {
    * Null where nothing is signed with a certificate.
    */
   signing: { regime: string; representativeAllowed: boolean } | null;
+  /**
+   * The authority environments a company of this market may transmit to, from the safest.
+   *
+   * Every regime has certification and production. Some also run a PRE-certification environment
+   * apart from them, where a taxpayer tests its integration freely before applying and whenever
+   * its certificate or its software changes (`TEST`: the DGII's TesteCF). Omitted, the market has
+   * the two (`CERTIFICATION`, `PRODUCTION`).
+   */
+  environments?: readonly MarketFiscalEnvironment[];
+  /**
+   * What an environment does not exercise, by translation key, where the authority does not
+   * publish there a service the product uses — so a company testing there learns it from the
+   * screen, not from a delivery that silently never happens. The DGII publishes no receptor
+   * directory in CerteCF, so no e-CF reaches its buyer there (audit 2026-12-13, A-04).
+   */
+  environmentLimitations?: Partial<Record<MarketFiscalEnvironment, readonly string[]>>;
+  /**
+   * The QR version the authority prescribes for the printed representation of a document, where it
+   * prescribes one (the DGII: «se utilizará la versión 8 de código QR», *Descripción Técnica
+   * Servicios*). Omitted: the smallest version that holds the verification URL. A URL that does not
+   * fit the prescribed version is drawn at the smallest that holds it, never truncated (`fiscal-qr`).
+   */
+  printedQrVersion?: number;
   /** What the product does with the regime. */
   coverage: CoverageLine;
+  /**
+   * The messages the authority is known to send, so a reader in another language reads them in
+   * theirs. Absent where the product has no regime for the market, or the authority answers in the
+   * only language its companies read.
+   */
+  authorityMessages?: MarketAuthorityMessages;
+}
+
+/**
+ * A message an authority is known to send in its answers, recognised by its words, and the
+ * catalogue key that says it in the reader's language.
+ *
+ * Authorities answer in their own language: the DGII in Spanish, to a company that may work in
+ * English or Portuguese. What the authority said is kept as it said it — it is the evidence of the
+ * verdict — and a message the catalogue recognises is also shown in the reader's words. One it does
+ * not recognise is shown as the authority wrote it, and said to be so: a guessed translation of a
+ * fiscal verdict is worse than the original.
+ */
+export interface AuthorityMessagePattern {
+  /** Stable, for tests and for whoever adds a translation: `signature_invalid`. */
+  id: string;
+  /**
+   * The authority's wording, matched against its message as `comparableAuthorityText` leaves it
+   * (accents removed, spaces collapsed) with letter case ignored. Written with `publishedWording`
+   * from the published sentence wherever the authority publishes one. Named groups become the
+   * key's parameters (an RNC, an e-NCF).
+   */
+  pattern: RegExp;
+  messageKey: string;
+  /**
+   * Where the wording comes from: the authority's document and page, or — where it publishes none —
+   * where it was observed. A pattern with no source is not admitted (`market-catalogue.spec.ts`).
+   */
+  source: string;
+}
+
+/** What a market's authority says in its answers, and in which language (see {@link AuthorityMessagePattern}). */
+export interface MarketAuthorityMessages {
+  /** BCP 47 tag of the language the authority answers in: `es`. */
+  language: string;
+  catalogue: readonly AuthorityMessagePattern[];
+}
+
+/** An authority environment, as `fiscal_regime_settings.environment` stores it. */
+export type MarketFiscalEnvironment = 'TEST' | 'CERTIFICATION' | 'PRODUCTION';
+
+/** The environments a market offers: its own list, or certification and production. */
+export function marketEnvironments(
+  einvoicing: Pick<MarketEInvoicing, 'environments' | 'channel'> | null | undefined,
+): readonly MarketFiscalEnvironment[] {
+  // A market whose regime the product does not operate sends nothing anywhere: no environment.
+  if (!einvoicing?.channel) return [];
+  return einvoicing.environments?.length ? einvoicing.environments : ['CERTIFICATION', 'PRODUCTION'];
+}
+
+/** What each offered environment does not exercise, by translation key; an empty list for none. */
+export function marketEnvironmentLimitations(
+  einvoicing: Pick<MarketEInvoicing, 'environments' | 'channel' | 'environmentLimitations'> | null | undefined,
+): Partial<Record<MarketFiscalEnvironment, readonly string[]>> {
+  const limitations: Partial<Record<MarketFiscalEnvironment, readonly string[]>> = {};
+  for (const environment of marketEnvironments(einvoicing)) {
+    limitations[environment] = einvoicing?.environmentLimitations?.[environment] ?? [];
+  }
+  return limitations;
 }

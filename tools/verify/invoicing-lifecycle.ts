@@ -30,6 +30,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { InvoicesService } from '../../apps/backend/api/src/app/invoices/invoices.service';
 import { InvoiceRendererService } from '../../apps/backend/api/src/app/invoices/services/invoice-renderer.service';
+import { InvoiceRejectionService } from '../../apps/backend/api/src/app/invoices/services/invoice-rejection.service';
 import { ReturnsService } from '../../apps/backend/api/src/app/compliance/returns/returns.service';
 import { CustomersService } from '../../apps/backend/api/src/app/customers/customers.service';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
@@ -43,6 +44,8 @@ import { adjustmentCodeFor } from '../../apps/backend/api/src/app/markets';
 import { TaxTreatment } from '../../apps/backend/api/src/app/invoices/entities/invoice-line-item.entity';
 import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
 import { InvoicingSettingsService } from '../../apps/backend/api/src/app/invoices/settings/invoicing-settings.service';
+import { FiscalContingencyService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-contingency.service';
+import { FiscalContingencyScope } from '../../apps/backend/api/src/app/einvoicing/entities/fiscal-contingency.entity';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { makeTestCertificate } from './support/test-certificate';
 import { grantProbeSubscription } from './support/probe-subscription';
@@ -88,6 +91,7 @@ async function main(): Promise<void> {
   const organizations = app.get(OrganizationsService, { strict: false });
   const ledger = app.get(StockLedgerService, { strict: false });
   const certificates = app.get(SigningCertificateService, { strict: false });
+  const contingencies = app.get(FiscalContingencyService, { strict: false });
   const inventory = app.get(InventoryService, { strict: false });
   const invoicingSettings = app.get(InvoicingSettingsService, { strict: false });
 
@@ -117,16 +121,27 @@ async function main(): Promise<void> {
   // and readiness says so (`invoices.gaps.fiscal_sequence`) instead of answering `ready` and
   // letting the first POST fail. So a fresh tenant must be missing that and nothing else.
   const readiness = await invoices.invoicingContext(orgId);
-  // Only the range: until the company holds one, nothing says whether it will issue traditional
-  // NCF (no certificate needed) or e-CF, so asking for a certificate as well would be premature.
+  // Only the range and what the company declares of its income: until it holds a range, nothing
+  // says whether it will issue traditional NCF (no certificate needed) or e-CF, so asking for a
+  // certificate as well would be premature. The TipoIngresos every comprobante declares is the
+  // company's own answer (F-06): the product never invents it, so a fresh tenant is asked for it.
   check(
-    'un inquilino recién creado solo espera un rango de comprobantes para facturar',
+    'un inquilino recién creado solo espera un rango de comprobantes y su tipo de ingreso para facturar',
     !readiness.ready &&
-      readiness.missing.length === 1 &&
-      readiness.missing[0] === 'invoices.gaps.fiscal_sequence',
+      readiness.missing.length === 2 &&
+      readiness.missing.includes('invoices.gaps.fiscal_sequence') &&
+      readiness.missing.includes('invoices.gaps.document_fiscal_attributes'),
     readiness.missing.join('; '),
   );
   check('un inquilino nuevo emite ambas series', readiness.emissionMode === 'BOTH');
+  // Answered where a person answers it: the company profile.
+  await organizations.update(orgId, { fiscalProfile: { tipoIngreso: '01' } } as never);
+  const answered = await invoices.invoicingContext(orgId);
+  check(
+    'declarado el tipo de ingreso, solo falta el rango',
+    answered.missing.length === 1 && answered.missing[0] === 'invoices.gaps.fiscal_sequence',
+    answered.missing.join('; '),
+  );
 
   // ── Fiscal numbering, with its authorization window ─────────────────────────
   await fiscalRanges.registerRange(orgId, { documentType: 'E31', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
@@ -208,6 +223,44 @@ async function main(): Promise<void> {
   check('un borrador no consume numeración fiscal', draft.status === InvoiceStatus.DRAFT && !draft.fiscalNumber);
   check('un borrador no se contabiliza', !draft.journalEntryId);
 
+  // ── Editing a draft keeps the terms that were stated ────────────────────────
+  //
+  // A draft is rebuilt from what was stated each time it is edited. The invoice kept the discount
+  // and the service charge only as amounts, so an edit screen could not send them back and the
+  // first save dropped them.
+  const editable = await invoices.create(
+    {
+      customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP', issue: false,
+      documentDiscountRate: 0.1, serviceChargeRate: 0.1,
+      lineItems: [{ productId: good.id, quantity: 1 }],
+    } as never,
+    orgId,
+  );
+  check(
+    'un borrador guarda el descuento y el cargo por servicio como se escribieron',
+    editable.documentDiscountRate === 0.1 && editable.serviceChargeRate === 0.1,
+    JSON.stringify({ discount: editable.documentDiscountRate, service: editable.serviceChargeRate }),
+  );
+  const edited = await invoices.updateDraft(
+    editable.id,
+    {
+      customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP',
+      documentDiscountRate: editable.documentDiscountRate, serviceChargeRate: editable.serviceChargeRate,
+      lineItems: [{ productId: good.id, quantity: 3 }],
+    } as never,
+    orgId,
+  );
+  const reread = await invoices.findOne(editable.id, orgId);
+  check(
+    'editar un borrador reemplaza sus líneas y conserva sus términos',
+    reread.lineItems.length === 1 && Number(reread.lineItems[0].quantity) === 3
+      && reread.documentDiscountRate === 0.1 && reread.serviceChargeRate === 0.1
+      && reread.discountTotal === edited.discountTotal && reread.discountTotal > 0
+      && reread.status === InvoiceStatus.DRAFT && !reread.fiscalNumber,
+    JSON.stringify({ lines: reread.lineItems.map((l) => l.quantity), discount: reread.discountTotal, rate: reread.documentDiscountRate }),
+  );
+  await invoices.discardDraft(editable.id, orgId);
+
   // ── Previewing, which must change nothing ───────────────────────────────────
   //
   // The preview runs the REAL transition and rolls it back, so the only way to trust it is to check
@@ -229,11 +282,23 @@ async function main(): Promise<void> {
 
   // ── Traditional NCF (serie B): numbered and printed, no certificate, nothing transmitted ────
   //
-  // A company that issues serie B was told it could not invoice until it loaded a signing
-  // certificate it does not need. With a live B range it is ready, and an invoice with no type
-  // chosen is drawn from it.
+  // This company already holds e-NCF ranges: it is an electronic issuer, and the Decreto 587-24
+  // (arts. 40.2–42) lets it hand out pre-printed serie B only under a contingency it declared to
+  // the DGII. Without one the B range is there but not issuable; once declared, a company without
+  // a certificate is ready, and an invoice with no type chosen is drawn from the serie B.
   await fiscalRanges.registerRange(orgId, { documentType: 'B01', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
   await fiscalRanges.registerRange(orgId, { documentType: 'B02', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
+  const undeclared = await invoices.invoicingContext(orgId);
+  const b01Undeclared = undeclared.fiscalDocumentTypes.find((t) => t.code === 'B01');
+  check(
+    'un emisor electrónico no emite serie B sin contingencia declarada',
+    !undeclared.ready && b01Undeclared?.issuable === false && b01Undeclared.blockedBy === 'invoices.type_blocked.no_contingency',
+    `${b01Undeclared?.blockedBy ?? 'sin B01'} · listo ${undeclared.ready}`,
+  );
+  const contingency = await contingencies.declare(orgId, null, {
+    scope: FiscalContingencyScope.TOTAL,
+    reason: 'Sonda: falla de conectividad con la DGII',
+  });
   const traditionalReady = await invoices.invoicingContext(orgId);
   check(
     'con un rango B y sin certificado, el inquilino puede facturar',
@@ -318,6 +383,63 @@ async function main(): Promise<void> {
   check('un impuesto fijo no vigente no se cobra ni se omite: se rechaza', staleRefused === 'invoices.fixed_tax_not_in_force', staleRefused || 'emitida');
   await inventory.update(bottle.id, { exciseTaxId: null } as never, orgId);
 
+  // ── R-07: the ISC específico at the amount the DGII publishes for the date ───────────────────
+  // A beer that names codes 006/023 and no fixed tax of its own: inside the official catalogue it is
+  // priced at the DGII's amount; outside it, a product with no fixed tax is refused, never charged 0.
+  const beer = await productRepo.save(
+    productRepo.create({
+      name: `Cerveza ${stamp}`, price: 2500, cost: 900, stock: 0, organizationId: orgId,
+      kind: ProductKind.GOOD, taxTreatment: TaxTreatment.TAXED, taxRate: 0.18, unitOfMeasure: 'CAJA',
+    } as Partial<Product>),
+  );
+  await inventory.update(
+    beer.id,
+    { fiscalCodes: { iscSpecificCode: '006', iscAdValoremCode: '023', alcoholDegrees: '5', referenceQuantity: '24', subquantity: '0.355', referenceUnitPrice: '150' } } as never,
+    orgId,
+  );
+  const savedBeer = await productRepo.findOneByOrFail({ id: beer.id, organizationId: orgId });
+  check(
+    'un producto con ISC específico no necesita impuesto fijo propio: el monto lo publica la DGII',
+    savedBeer.fiscalCodes?.iscSpecificCode === '006' && !savedBeer.exciseTaxId,
+    JSON.stringify({ codes: savedBeer.fiscalCodes, tax: savedBeer.exciseTaxId }),
+  );
+  const inQuarter = await invoices.create(
+    { customerId: customer.id, issueDate: '2026-10-15', dueDate: '2026-10-15', currencyCode: 'DOP', issue: false, lineItems: [{ productId: beer.id, quantity: 10 }] } as never,
+    orgId,
+  );
+  const beerExcises = inQuarter.lineItems[0].exciseDetails?.excises ?? [];
+  const specificOfBeer = beerExcises.find((excise) => excise.code === '006');
+  check(
+    'el ISC específico de oct-dic 2026 es el de la DGII: RD$768.65 por litro de alcohol absoluto',
+    specificOfBeer?.printedRate === 768.65 && Number(specificOfBeer?.amount) === Math.round(0.05 * 768.65 * 0.355 * 24 * 10 * 100) / 100,
+    JSON.stringify(specificOfBeer ?? null),
+  );
+  let outsideRefused = '';
+  try {
+    await invoices.create(
+      { customerId: customer.id, issueDate: '2026-06-15', dueDate: '2026-06-15', currencyCode: 'DOP', issue: false, lineItems: [{ productId: beer.id, quantity: 1 }] } as never,
+      orgId,
+    );
+  } catch (error) {
+    outsideRefused = (error as { messageKey?: string }).messageKey ?? 'rechazado';
+  }
+  check('fuera del catálogo oficial, sin impuesto fijo del producto, se rechaza', outsideRefused === 'invoices.excise.do.specific_rate_missing', outsideRefused || 'emitida');
+  // A stale fixed tax named by the product does not block a date the catalogue covers.
+  await inventory.update(beer.id, { exciseTaxId: fixedTax.id } as never, orgId);
+  const stillPriced = await invoices.create(
+    { customerId: customer.id, issueDate: '2026-11-02', dueDate: '2026-11-02', currencyCode: 'DOP', issue: false, lineItems: [{ productId: beer.id, quantity: 1 }] } as never,
+    orgId,
+  );
+  check(
+    'un impuesto fijo vencido no estorba en fechas que cubre el catálogo',
+    stillPriced.lineItems[0].exciseDetails?.excises.find((excise) => excise.code === '006')?.printedRate === 768.65,
+  );
+  await inventory.update(beer.id, { exciseTaxId: null } as never, orgId);
+
+  // The contingency ends: the serie B it covered is owed its replacing e-CF (art. 42). From here
+  // on the company issues electronically again.
+  await contingencies.end(orgId, contingency.id, null, { note: 'Sonda: conectividad restablecida' });
+
   // A company that issues only electronic comprobantes cannot be handed a B by mistake.
   // Through invoicing's own settings, which own the emission mode since ARQ-03.
   await runAsTenantJob(ds, orgId, () => invoicingSettings.change(orgId, { fiscalEmissionMode: 'ELECTRONIC' }));
@@ -367,7 +489,7 @@ async function main(): Promise<void> {
       );
       prints.set(table, print);
     }
-    // The trail of row changes (ADR-0042) is part of the tenant's footprint: the preview's rolled-back
+    // The trail of row changes (ADR-0044) is part of the tenant's footprint: the preview's rolled-back
     // writes must not leave a row of it either.
     const [{ trail }] = await ds.query(
       `SELECT count(*)::text AS trail FROM audit.row_changes WHERE organization_id = $1`,
@@ -528,12 +650,25 @@ async function main(): Promise<void> {
   await fiscalRanges.registerRange(orgId, { documentType: 'B03', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
   await fiscalRanges.registerRange(orgId, { documentType: 'E33', startsAt: 1, endsAt: 100, validUntil: rangeExpiry });
   const interest = { description: 'Intereses por mora', quantity: 1, unitPrice: 500, taxTreatment: TaxTreatment.TAXED, isService: true };
+  // An electronic issuer outside a contingency modifies even a paper NCF with an e-CF (Formato
+  // e-CF, nota 79): it may not hand out serie B, so the debit note of a B01 is an E33.
+  const electronicDebitOfPaper = await invoices.createDebitNote(
+    traditional.id,
+    { reason: 'LATE_PAYMENT_INTEREST', description: 'Intereses por pago tardío', lines: [{ ...interest, unitPrice: 50 }] } as never,
+    orgId,
+  );
+  check('fuera de contingencia, la nota de débito de un B01 sale como E33', Boolean(electronicDebitOfPaper.fiscalNumber?.startsWith('E33')), electronicDebitOfPaper.fiscalNumber ?? 'sin número');
+  // Under a declared contingency the company issues on paper again, and its notes follow the serie B.
+  const paperAgain = await contingencies.declare(orgId, null, {
+    scope: FiscalContingencyScope.TOTAL,
+    reason: 'Sonda: indisponibilidad de los servicios de la DGII',
+  });
   const traditionalDebit = await invoices.createDebitNote(
     traditional.id,
     { reason: 'LATE_PAYMENT_INTEREST', description: 'Intereses por pago tardío', lines: [interest] } as never,
     orgId,
   );
-  check('la nota de débito de un B01 sale como B03, con su motivo canónico', Boolean(traditionalDebit.fiscalNumber?.startsWith('B03')) && traditionalDebit.type === 'DEBIT_NOTE' && traditionalDebit.adjustmentReason === 'LATE_PAYMENT_INTEREST', `${traditionalDebit.fiscalNumber} · ${traditionalDebit.adjustmentReason}`);
+  check('bajo contingencia, la nota de débito de un B01 sale como B03, con su motivo canónico', Boolean(traditionalDebit.fiscalNumber?.startsWith('B03')) && traditionalDebit.type === 'DEBIT_NOTE' && traditionalDebit.adjustmentReason === 'LATE_PAYMENT_INTEREST', `${traditionalDebit.fiscalNumber} · ${traditionalDebit.adjustmentReason}`);
   check('y cobra lo que suma: 500 + 18 % = 590, pendiente de cobro', Number(traditionalDebit.total) === 590 && Number(traditionalDebit.balance) === 590 && traditionalDebit.status === 'Pending', `${traditionalDebit.total} / ${traditionalDebit.balance} / ${traditionalDebit.status}`);
   const [debitPosted] = await ds.query(
     `SELECT COALESCE(SUM(debit), 0)::float AS debit FROM journal_entry_lines WHERE journal_entry_id = $1`, [traditionalDebit.journalEntryId],
@@ -545,13 +680,14 @@ async function main(): Promise<void> {
     orgId,
   );
   check('el tratamiento fiscal de cada cargo es el que se indica, no uno supuesto', Number(exemptCharge.tax) === 0 && Number(exemptCharge.total) === 100, `ITBIS ${exemptCharge.tax}`);
-  const electronicDebit = await invoices.createDebitNote(
+  // Not even an e-CF is modified with another: that is what the company declared it cannot issue
+  // (Decreto 587-24, art. 40.2). The E33 that replaces the B03 goes out once the contingency ends.
+  const paperDebitOfElectronic = await invoices.createDebitNote(
     issued.id,
-    { reason: 'ADDITIONAL_CHARGES', description: 'Flete facturado después', lines: [{ ...interest, description: 'Flete', unitPrice: 200 }] } as never,
+    { reason: 'ADDITIONAL_CHARGES', description: 'Seguro del envío', lines: [{ ...interest, description: 'Seguro', unitPrice: 60 }] } as never,
     orgId,
   );
-  const [electronicDebitSubmission] = await ds.query(`SELECT status FROM fiscal_submissions WHERE invoice_id = $1`, [electronicDebit.id]);
-  check('la de un E31 sale como E33 y queda por transmitir', Boolean(electronicDebit.fiscalNumber?.startsWith('E33')) && Boolean(electronicDebitSubmission), `${electronicDebit.fiscalNumber} · ${electronicDebitSubmission?.status ?? 'sin envío'}`);
+  check('la de un E31, bajo contingencia, también sale como B03', Boolean(paperDebitOfElectronic.fiscalNumber?.startsWith('B03')), paperDebitOfElectronic.fiscalNumber ?? 'sin número');
 
   const refusalOf = async (run: () => Promise<unknown>) => run().then(() => 'aceptado', (error) => (error as { messageKey?: string }).messageKey ?? String(error));
   const electronicOptions = await invoices.cancellationOptions(issued.id, orgId);
@@ -583,6 +719,155 @@ async function main(): Promise<void> {
     await returns.generate(orgId, '608', { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) })
   ).body;
   check('el 608 la declara con el código elegido', report608.split('\n').some((row) => row.startsWith(`${cancelled.fiscalNumber}|`) && row.endsWith('|04')), report608.split('\n').find((row) => row.startsWith(cancelled.fiscalNumber ?? '-')) ?? 'no está');
+  await contingencies.end(orgId, paperAgain.id, null, { note: 'Sonda: servicios restablecidos' });
+  const electronicDebit = await invoices.createDebitNote(
+    issued.id,
+    { reason: 'ADDITIONAL_CHARGES', description: 'Flete facturado después', lines: [{ ...interest, description: 'Flete', unitPrice: 200 }] } as never,
+    orgId,
+  );
+  const [electronicDebitSubmission] = await ds.query(`SELECT status FROM fiscal_submissions WHERE invoice_id = $1`, [electronicDebit.id]);
+  check('terminada la contingencia, la de un E31 sale como E33 y queda por transmitir', Boolean(electronicDebit.fiscalNumber?.startsWith('E33')) && Boolean(electronicDebitSubmission), `${electronicDebit.fiscalNumber} · ${electronicDebitSubmission?.status ?? 'sin envío'}`);
+
+  // ── An e-CF the DGII rejects: reissued or rejectedAnnulled, never left in the returns (N-02) ──────────
+  //
+  // A rejected e-CF «no se considerará válido» (*Informe Técnico e-CF*, §4). It used to stay
+  // issued, posted and in the 607 under a number the DGII holds void, with nothing to be done.
+  // The probe has no DGII: the verdict is written where the outbox would have recorded it. A
+  // document the outbox already sealed keeps its seal: the database refuses to rewrite one (H-02).
+  const rejectionsService = app.get(InvoiceRejectionService, { strict: false });
+  const settled = async (invoiceId: string) => {
+    for (let i = 0; i < 50; i++) {
+      const [row] = await ds.query(`SELECT status FROM fiscal_submissions WHERE invoice_id = $1`, [invoiceId]);
+      if (row && row.status !== 'PENDING') return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  };
+  const rejectAt = async (invoiceId: string, consumed: boolean | null, trackId: string) => {
+    await settled(invoiceId);
+    await ds.query(
+      `UPDATE fiscal_submissions SET status = 'REJECTED', sequence_consumed = $2, tracking_id = $3,
+              payload = COALESCE(payload, '<ECF>rechazado</ECF>'), messages = '["Rechazado: RNC del comprador no válido"]'::jsonb,
+              responded_at = now(), next_attempt_at = NULL
+        WHERE invoice_id = $1`,
+      [invoiceId, consumed, trackId],
+    );
+  };
+  const rejectionPeriod = { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) };
+  const in607 = async (fiscalNumber: string | null | undefined) =>
+    Boolean(fiscalNumber) && (await returns.generate(orgId, '607', rejectionPeriod)).body.split('\n').some((row: string) => row.includes(`|${fiscalNumber}|`));
+
+  const toReject = await invoices.create(
+    { customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP', lineItems: [{ productId: bottle.id, quantity: 1 }] } as never,
+    orgId,
+  );
+  check('la factura a rechazar sale como e-CF', Boolean(toReject.fiscalNumber?.startsWith('E31')), toReject.fiscalNumber ?? 'sin e-NCF');
+  await rejectAt(toReject.id, false, `rechazo-${stamp}-1`);
+  check('un e-CF rechazado no se declara en el 607', !(await in607(toReject.fiscalNumber)));
+  const rejectedState = await rejectionsService.state(toReject.id, orgId);
+  check(
+    'el rechazo dice que el número puede reutilizarse cuando la DGII no lo consumió',
+    rejectedState.cause === 'REJECTED' && rejectedState.numberReusable && rejectedState.reissueBlockedBy === null && rejectedState.annulBlockedBy === null,
+    JSON.stringify({ ...rejectedState, history: rejectedState.history.length }),
+  );
+  check(
+    // Refused, and pointed at its own way out: the annulment for rejection, not a credit note it cannot take (QA-05).
+    'un e-CF rechazado sigue sin poder anularse por la vía comercial',
+    (await refusalOf(() => invoices.cancel(toReject.id, { reason: 'Error' } as never, orgId))) === 'invoices.cancellation_rejected_use_annulment',
+  );
+  // What was sealed and rejected, as the archive must keep it.
+  const [{ payload: rejectedPayload }] = await ds.query(`SELECT payload FROM fiscal_submissions WHERE invoice_id = $1`, [toReject.id]);
+  const reissued = await rejectionsService.reissue(toReject.id, { reason: 'Nombre del comprador corregido', customerName: 'Comprador Corregido SRL' }, orgId, null);
+  const [afterReissue] = await ds.query(
+    `SELECT s.status, s.fiscal_number, s.attempts, s.payload, s.tracking_id,
+            (SELECT count(*)::int FROM fiscal_submission_rejections r WHERE r.submission_id = s.id AND r.resolution = 'REISSUED' AND r.payload = $2) AS archived
+       FROM fiscal_submissions s WHERE s.invoice_id = $1`,
+    [toReject.id, rejectedPayload],
+  );
+  check(
+    'reemitido con el mismo e-NCF que la DGII no consumió, y el envío vuelve a empezar',
+    reissued.fiscalNumber === toReject.fiscalNumber && afterReissue.fiscal_number === toReject.fiscalNumber && afterReissue.tracking_id !== `rechazo-${stamp}-1`,
+    `${reissued.fiscalNumber} · ${afterReissue.status} · ${afterReissue.attempts}`,
+  );
+  check('el intento rechazado queda archivado tal como se envió', afterReissue.archived === 1, `${afterReissue.archived} archivados`);
+  check('la corrección del comprador queda en el documento', reissued.customerName === 'Comprador Corregido SRL', reissued.customerName);
+  check('reemitido, vuelve al 607 con su número', await in607(reissued.fiscalNumber));
+  check(
+    'un documento que no está rechazado no se reemite',
+    (await refusalOf(() => rejectionsService.reissue(toReject.id, { reason: 'Otra vez' }, orgId, null))) === 'einvoicing.rejection.not_rejected',
+  );
+
+  await rejectAt(toReject.id, true, `rechazo-${stamp}-2`);
+  const renumbered = await rejectionsService.reissue(toReject.id, { reason: 'Rechazo con secuencia consumida' }, orgId, null);
+  check(
+    'con la secuencia consumida, la reemisión lleva un e-NCF nuevo del mismo tipo',
+    Boolean(renumbered.fiscalNumber?.startsWith('E31')) && renumbered.fiscalNumber !== toReject.fiscalNumber,
+    `${toReject.fiscalNumber} → ${renumbered.fiscalNumber}`,
+  );
+  check('el e-NCF consumido ya no está en el 607', !(await in607(toReject.fiscalNumber)) && (await in607(renumbered.fiscalNumber)));
+
+  const stockBeforeRejected = Number((await ds.query(`SELECT stock FROM products WHERE id = $1`, [bottle.id]))[0].stock);
+  const toAnnul = await invoices.create(
+    { customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP', lineItems: [{ productId: bottle.id, quantity: 3 }] } as never,
+    orgId,
+  );
+  await rejectAt(toAnnul.id, false, `rechazo-${stamp}-3`);
+  const rejectedAnnulled = await rejectionsService.annul(toAnnul.id, { reason: 'Montos equivocados' }, orgId, null);
+  const stockAfterAnnul = Number((await ds.query(`SELECT stock FROM products WHERE id = $1`, [bottle.id]))[0].stock);
+  check(
+    'anulado por rechazo: queda anulado con su modo propio y saldo cero',
+    rejectedAnnulled.status === 'Void' && rejectedAnnulled.cancellationMode === 'REJECTED' && Number(rejectedAnnulled.balance) === 0,
+    `${rejectedAnnulled.status} · ${rejectedAnnulled.cancellationMode} · ${rejectedAnnulled.balance}`,
+  );
+  check('y la mercancía vuelve al almacén', stockAfterAnnul === stockBeforeRejected, `antes ${stockBeforeRejected}, después ${stockAfterAnnul}`);
+  const [annulReversal] = await ds.query(
+    `SELECT COALESCE(SUM(debit - credit), 0)::float AS receivable FROM journal_entry_lines
+      WHERE journal_entry_id = ANY($1::uuid[])
+        AND account_id = (SELECT default_accounts_receivable_id FROM account_defaults WHERE organization_id = $2)`,
+    [[toAnnul.journalEntryId, rejectedAnnulled.cancellationJournalEntryId], orgId],
+  );
+  check('sus asientos se revierten', Math.abs(Number(annulReversal.receivable)) < 0.005, `CxC neta ${annulReversal.receivable}`);
+  check('no se declara en el 607 ni en el 608', !(await in607(rejectedAnnulled.fiscalNumber)) &&
+    !(await returns.generate(orgId, '608', rejectionPeriod)).body.split('\n').some((row: string) => row.startsWith(`${rejectedAnnulled.fiscalNumber}|`)));
+  const [pooled] = await ds.query(
+    `SELECT count(*)::int AS n FROM fiscal_reusable_numbers WHERE organization_id = $1 AND fiscal_number = $2 AND reused_at IS NULL`,
+    [orgId, rejectedAnnulled.fiscalNumber],
+  );
+  check('su e-NCF no consumido vuelve al rango', pooled.n === 1, `${pooled.n} en la reserva`);
+  const nextSale = await invoices.create(
+    { customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP', lineItems: [{ productId: bottle.id, quantity: 1 }] } as never,
+    orgId,
+  );
+  check('el siguiente e-CF lleva ese número, sin hueco en la secuencia', nextSale.fiscalNumber === rejectedAnnulled.fiscalNumber, `${rejectedAnnulled.fiscalNumber} → ${nextSale.fiscalNumber}`);
+  check('y es el que se declara en el 607', await in607(nextSale.fiscalNumber));
+  // A credit note the DGII rejects and the issuer annuls gives the invoice back what it took.
+  const credited = await invoices.create(
+    { customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP', lineItems: [{ productId: bottle.id, quantity: 2 }] } as never,
+    orgId,
+  );
+  const stockBeforeNote = Number((await ds.query(`SELECT stock FROM products WHERE id = $1`, [bottle.id]))[0].stock);
+  const rejectedNote = await invoices.createCreditNote({ invoiceId: credited.id, reason: 'Devolución total' } as never, orgId);
+  const creditedAfterNote = await invoices.findOne(credited.id, orgId);
+  await rejectAt(rejectedNote.id, false, `rechazo-${stamp}-4`);
+  await rejectionsService.annul(rejectedNote.id, { reason: 'Nota emitida por error' }, orgId, null);
+  const restored = await invoices.findOne(credited.id, orgId);
+  const stockAfterNoteAnnul = Number((await ds.query(`SELECT stock FROM products WHERE id = $1`, [bottle.id]))[0].stock);
+  check(
+    'la nota de crédito anuló la factura; anulada la nota por rechazo, la factura vuelve a estar pendiente con su saldo',
+    creditedAfterNote.status === 'Void' && restored.status === 'Pending' && Number(restored.balance) === Number(credited.netReceivable) &&
+      Number(restored.creditedTotal) === 0 && restored.cancellationMode == null,
+    `${creditedAfterNote.status} → ${restored.status} · saldo ${restored.balance} · acreditado ${restored.creditedTotal}`,
+  );
+  check(
+    'y las cantidades vuelven a poder acreditarse',
+    (restored.lineItems ?? []).every((line) => Number(line.creditedQuantity) === 0),
+  );
+  check('la mercancía que la nota devolvió vuelve a salir', stockAfterNoteAnnul === stockBeforeNote, `antes ${stockBeforeNote}, después ${stockAfterNoteAnnul}`);
+
+  check(
+    'un documento anulado por rechazo no se reemite',
+    (await refusalOf(() => rejectionsService.reissue(toAnnul.id, { reason: 'x'.repeat(5) }, orgId, null))) === 'einvoicing.rejection.not_rejected' ||
+      (await refusalOf(() => rejectionsService.reissue(toAnnul.id, { reason: 'x'.repeat(5) }, orgId, null))) === 'invoices.rejection.document_voided',
+  );
 
   // ── A withholding rate the buyer's regime does not justify is refused ───────
   //
@@ -733,11 +1018,116 @@ async function main(): Promise<void> {
   check('el tipo de comprobante es seleccionable', consumo.fiscalNumber?.startsWith('E32') === true,
     consumo.fiscalNumber ?? 'sin e-NCF');
 
+  // ── A delivery free of charge (F-07) ───────────────────────────────────────
+  //
+  // Ley 11-92: a gratuitous transfer is taxed (art. 336.2), carries a comprobante (art. 50.k) and is
+  // stated at no less than its cost (art. 340.a); the e-CF marks it TipoPago 3, «no válida para
+  // crédito fiscal». Nobody owes anything for it: it posts no receivable and no revenue, the company
+  // bears the ITBIS, and the goods go to the giveaway expense rather than the cost of sales.
+  const giftContext = await invoices.invoicingContext(orgId);
+  check(
+    'el mercado ofrece la entrega gratuita, en factura de consumo, con su cuenta de obsequios',
+    Boolean(giftContext.gratuitousTransfer?.documentTypes.includes('E32')) &&
+      !giftContext.gratuitousTransfer?.documentTypes.includes('E31') &&
+      giftContext.gratuitousTransfer?.accountConfigured === true,
+    JSON.stringify(giftContext.gratuitousTransfer),
+  );
+  const giftRequest = {
+    customerId: customer.id, issueDate: today, dueDate: today, currencyCode: 'DOP',
+    consideration: 'GRATUITOUS',
+    lineItems: [{ productId: bottle.id, quantity: 1 }],
+  };
+  check(
+    'una entrega gratuita no va en crédito fiscal (E31)',
+    (await refusalOf(() => invoices.create({ ...giftRequest, fiscalDocumentType: 'E31' } as never, orgId))) === 'invoices.gratuitous.document_type_not_allowed',
+  );
+  check(
+    'ni lleva forma de pago',
+    (await refusalOf(() => invoices.create({ ...giftRequest, paymentMethod: 'CASH' } as never, orgId))) === 'invoices.gratuitous.carries_payment_method',
+  );
+  check(
+    'ni retención',
+    (await refusalOf(() => invoices.create({ ...giftRequest, taxWithholdingRate: 30 } as never, orgId))) === 'invoices.gratuitous.carries_withholding',
+  );
+  const belowCost = await refusalOf(() =>
+    invoices.create({ ...giftRequest, lineItems: [{ productId: bottle.id, quantity: 1, unitPrice: 100 }] } as never, orgId),
+  );
+  check('ni se declara por debajo de su costo (art. 340.a)', belowCost === 'invoices.gratuitous.value_below_cost', belowCost);
+
+  const stockOf = async (productId: string) => Number((await ds.query(`SELECT stock FROM products WHERE id = $1`, [productId]))[0].stock);
+  const giftStockBefore = await stockOf(bottle.id);
+  const gift = await invoices.create(giftRequest as never, orgId);
+  check('sin elegir tipo, la entrega gratuita sale como E32', Boolean(gift.fiscalNumber?.startsWith('E32')), gift.fiscalNumber ?? 'sin e-NCF');
+  check(
+    'no deja nada por cobrar: queda saldada al emitirse',
+    gift.consideration === 'GRATUITOUS' && gift.status === InvoiceStatus.PAID && Number(gift.netReceivable) === 0 && Number(gift.balance) === 0,
+    `${gift.consideration} · ${gift.status} · por cobrar ${gift.netReceivable} · saldo ${gift.balance}`,
+  );
+  check('lleva el ITBIS de su valor: 1.000 × 18 %', Number(gift.tax) === 180, String(gift.tax));
+  check('y la mercancía sale del almacén', (await stockOf(bottle.id)) === giftStockBefore - 1, `antes ${giftStockBefore}, después ${await stockOf(bottle.id)}`);
+  const [giftLedger] = await ds.query(
+    `SELECT
+       COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.account_id = s.default_accounts_receivable_id), 0)::float AS receivable,
+       COALESCE(SUM(l.credit - l.debit) FILTER (WHERE l.account_id = s.default_sales_revenue_id), 0)::float AS revenue,
+       COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.account_id = s.default_cost_of_goods_sold_id), 0)::float AS cogs,
+       COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.account_id = s.default_giveaway_expense_account_id), 0)::float AS giveaway,
+       COALESCE(SUM(l.credit - l.debit) FILTER (WHERE l.account_id = s.default_sales_tax_id), 0)::float AS tax
+     FROM journal_entry_lines l
+     JOIN account_defaults s ON s.organization_id = $2
+     WHERE l.journal_entry_id = ANY($1::uuid[])`,
+    [[gift.journalEntryId, gift.costJournalEntryId], orgId],
+  );
+  check(
+    'su asiento no toca la cuenta por cobrar, los ingresos ni el costo de ventas',
+    giftLedger.receivable === 0 && giftLedger.revenue === 0 && giftLedger.cogs === 0,
+    JSON.stringify(giftLedger),
+  );
+  check(
+    'la empresa soporta el ITBIS y la mercancía como gasto de obsequios',
+    Math.abs(giftLedger.tax - 180) < 0.005 && Math.abs(giftLedger.giveaway - (180 + Number(gift.costOfSale))) < 0.005 && Number(gift.costOfSale) > 0,
+    `ITBIS ${giftLedger.tax} · obsequios ${giftLedger.giveaway} · costo ${gift.costOfSale}`,
+  );
+  check(
+    'no admite nota de débito: no hay precio que aumentar',
+    (await refusalOf(() =>
+      invoices.createDebitNote(gift.id, { reason: 'LATE_PAYMENT_INTEREST', description: 'Intereses', lines: [interest] } as never, orgId),
+    )) === 'invoices.gratuitous.no_debit_note',
+  );
+  let owesRefused = '';
+  try {
+    await ds.query(`UPDATE invoices SET balance = 1 WHERE id = $1`, [gift.id]);
+  } catch (error) {
+    owesRefused = (error as { constraint?: string }).constraint ?? String(error);
+  }
+  check('la base de datos rechaza que una entrega gratuita deba algo', owesRefused === 'CHK_invoices_gratuitous_owes_nothing', owesRefused || 'aceptado');
+  const giftNote = await invoices.createCreditNote(
+    { invoiceId: gift.id, items: [{ lineId: gift.lineItems[0].id, quantity: 1 }], reason: 'Devolución de la muestra', adjustmentReason: 'GOODS_RETURN' } as never,
+    orgId,
+  );
+  const [giftNoteLedger] = await ds.query(
+    `SELECT
+       COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.account_id = s.default_accounts_receivable_id), 0)::float AS receivable,
+       COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.account_id = s.default_giveaway_expense_account_id), 0)::float AS giveaway
+     FROM journal_entry_lines l
+     JOIN account_defaults s ON s.organization_id = $2
+     WHERE l.journal_entry_id = ANY($1::uuid[])`,
+    [[gift.journalEntryId, gift.costJournalEntryId, giftNote.journalEntryId, giftNote.costJournalEntryId], orgId],
+  );
+  check(
+    'su nota de crédito también es gratuita y revierte el gasto sin tocar la cuenta por cobrar',
+    giftNote.consideration === 'GRATUITOUS' && Number(giftNote.netReceivable) === 0 &&
+      Math.abs(giftNoteLedger.giveaway) < 0.005 && giftNoteLedger.receivable === 0,
+    `${giftNote.consideration} · por cobrar ${giftNote.netReceivable} · obsequios neto ${giftNoteLedger.giveaway}`,
+  );
+
   // ── Fiscal numbers are unique ───────────────────────────────────────────────
   const [dupes] = await ds.query(
     `SELECT COUNT(*)::int AS n FROM (
        SELECT "fiscal_number" FROM "invoices"
        WHERE "organization_id" = $1 AND "fiscal_number" IS NOT NULL
+         -- A document annulled for its rejection never existed fiscally: its unspent number is the
+         -- next document's (N-02), and the unique index is the same.
+         AND "cancellation_mode" IS DISTINCT FROM 'REJECTED'
        GROUP BY 1 HAVING COUNT(*) > 1
      ) d`,
     [orgId],
@@ -831,6 +1221,12 @@ async function main(): Promise<void> {
       (await invoices.create({ customerId: usCustomer.id, issueDate: usToday, dueDate: usToday, currencyCode: 'USD', lineItems: [{ description: 'Consulting', quantity: 1, unitPrice: 150, isService: true }] } as never, usOrg.id)).id,
       { reason: 'LATE_PAYMENT_INTEREST', description: 'Late fee', lines: [{ description: 'Late fee', quantity: 1, unitPrice: 25, taxTreatment: TaxTreatment.EXEMPT, isService: true }] } as never,
       usOrg.id,
+    );
+    const usContext = await invoices.invoicingContext(usOrg.id);
+    check('en EE. UU. no se ofrece la entrega gratuita', usContext.gratuitousTransfer === null);
+    check(
+      'y si se pide, se rechaza en lugar de suponer sus reglas',
+      (await refusalOf(() => invoices.create({ customerId: usCustomer.id, issueDate: usToday, dueDate: usToday, currencyCode: 'USD', consideration: 'GRATUITOUS', lineItems: [{ description: 'Sample', quantity: 1, unitPrice: 10, isService: true }] } as never, usOrg.id))) === 'invoices.gratuitous.not_offered',
     );
     check('y una nota de débito es un documento comercial con su serie', usDebit.invoiceNumber.startsWith('DN-') && !usDebit.fiscalNumber && Number(usDebit.total) === 25, `${usDebit.invoiceNumber} · ${usDebit.total}`);
   } else {

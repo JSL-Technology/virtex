@@ -9,6 +9,7 @@ import { Repository } from 'typeorm';
 import { Observable, from, of, switchMap, throwError } from 'rxjs';
 import { catchError, concatMap } from 'rxjs/operators';
 import { createHash } from 'crypto';
+import { IDEMPOTENT_KEY } from './idempotency.constants';
 import { IdempotencyRecord } from './idempotency-record.entity';
 import { BadRequestError, ConflictError } from '../../i18n/localized.exception';
 import { AuthenticatedRequest } from '@virtex/shared/util-auth';
@@ -36,6 +37,12 @@ import { InjectTenantRepository } from '../tenancy/tenant-unit-of-work';
  * A replayed response is the ORIGINAL response, including its status code. The client cannot tell a
  * retry from the first call, which is the point: it does not have to.
  */
+/**
+ * How long an «in progress» claim must be idle before a resumable handler may take it over: longer
+ * than any request (the HTTP server's own timeout is shorter), so a live attempt is never stolen.
+ */
+export const STALE_CLAIM_MS = 120_000;
+
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
   private readonly logger = new Logger(IdempotencyInterceptor.name);
@@ -74,7 +81,11 @@ export class IdempotencyInterceptor implements NestInterceptor {
       .update(JSON.stringify(request.body ?? {}))
       .digest('hex');
 
-    return from(this.claim(organizationId, key.trim(), endpoint, requestHash)).pipe(
+    const handler = context.getHandler?.();
+    const meta = (handler ? Reflect.getMetadata(IDEMPOTENT_KEY, handler) : undefined) as boolean | { resumable?: boolean } | undefined;
+    const resumable = typeof meta === 'object' && meta !== null && meta.resumable === true;
+
+    return from(this.claim(organizationId, key.trim(), endpoint, requestHash, resumable)).pipe(
       switchMap((claim) => {
         if (claim.replay) {
           const response = context.switchToHttp().getResponse<{ status: (code: number) => void }>();
@@ -131,6 +142,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     key: string,
     endpoint: string,
     requestHash: string,
+    resumable = false,
   ): Promise<{ replay: boolean; record: IdempotencyRecord }> {
     const inserted = await this.records
       .createQueryBuilder()
@@ -157,6 +169,29 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
 
     if (existing.status === 'in_progress') {
+      // A claim older than any request can last was left by an attempt that died after (or before)
+      // its effect (P-01). Where the handler finds its own earlier effect by the key, the claim is
+      // taken over — compare-and-set on its start, so only one retry wins — and the handler answers
+      // with what the first attempt produced. Anywhere else, refusing stays the only safe answer.
+      if (resumable && Date.now() - new Date(existing.createdAt).getTime() > STALE_CLAIM_MS) {
+        const taken = await this.records
+          .createQueryBuilder()
+          .update(IdempotencyRecord)
+          .set({ createdAt: () => 'now()' } as never)
+          .where(`id = :id AND organization_id = :organizationId AND status = :status AND created_at < now() - (:stale * interval '1 millisecond')`, {
+            id: existing.id,
+            organizationId: existing.organizationId,
+            status: 'in_progress',
+            stale: STALE_CLAIM_MS,
+          })
+          .returning('*')
+          .execute();
+        const record = (taken.raw as IdempotencyRecord[] | undefined)?.[0];
+        if (record) {
+          this.logger.warn({ event: 'idempotency_claim_taken_over', endpoint, recordId: existing.id }, 'stale in-progress idempotency claim taken over');
+          return { replay: false, record };
+        }
+      }
       throw new ConflictError('common.idempotency_key_in_progress');
     }
 

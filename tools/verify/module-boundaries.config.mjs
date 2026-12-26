@@ -71,7 +71,7 @@ export const MODULE_OF_FOLDER = {
   treasury: 'finanzas',
   reconciliation: 'finanzas',
   budgets: 'finanzas',
-  // When a document falls due (ARQ-11, ADR-0033). Sales and purchasing ask through
+  // When a document falls due (ARQ-11, ADR-0035). Sales and purchasing ask through
   // `contracts/payment-terms`, never by importing the service.
   'payment-terms': 'finanzas',
 
@@ -133,6 +133,9 @@ export const MODULE_OF_FOLDER = {
   // Receives mail at each company's addresses and hands it to the module registered for its purpose
   // (contracts/inbound-mail); it imports no domain.
   'inbound-mail': 'configuracion',
+  // API keys and webhooks (ADR-0017). Asks no domain for anything: each publishes its own events and
+  // its own public API routes through `contracts/`.
+  integrations: 'configuracion',
 
   // ── Plataforma (infraestructura; no depende de ningún módulo de negocio) ───────────────────────
   common: 'plataforma',
@@ -323,6 +326,8 @@ export const RULES = {
  */
 export const VENDOR_SDKS = [
   { sdk: /^@anthropic-ai\/sdk(\/|$)/, adapters: [/^ai\/gateway\//] },
+  // Before the general `@aws-sdk/` entry: the first match decides. The vault's data keys (A-06).
+  { sdk: /^@aws-sdk\/client-kms$/, adapters: [/^einvoicing\/adapters\/aws-kms-signing-data-keys\.adapter\.ts$/] },
   { sdk: /^@aws-sdk\//, adapters: [/^storage\/strategies\//] },
   { sdk: /^stripe$/, adapters: [/^payment\/stripe\//, /^payment\/adapters\//] },
   { sdk: /^twilio$/, adapters: [/^auth\/services\/sms\.provider\.ts$/] },

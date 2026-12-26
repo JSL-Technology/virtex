@@ -1,0 +1,124 @@
+<vx-dialog size="xl" titleKey="settings.integrations.webhooks.log_title" (dismissed)="dismissed.emit()">
+  <div class="integration-dialog">
+    <p class="integration-address">
+      <strong>{{ webhook().name }}</strong>
+      <code>{{ webhook().url }}</code>
+    </p>
+    <div class="integration-bar">
+      <div class="field">
+        <label for="webhook-log-status">{{ 'settings.integrations.status' | translate }}</label>
+        <select id="webhook-log-status" (change)="filter($any($event.target).value)">
+          <option value="" [selected]="!status()">{{ 'settings.integrations.webhooks.all' | translate }}</option>
+          @for (one of statuses; track one) {
+            <option [value]="one" [selected]="one === status()">{{ k('settings.integrations.webhooks.delivery', one) | translate }}</option>
+          }
+        </select>
+      </div>
+      <div class="integration-actions">
+        <button type="button" class="link-button" (click)="load()">{{ 'common.refresh' | translate }}</button>
+        @if (anyFailed()) {
+          <button type="button" class="link-button" [disabled]="busy()" (click)="resendFailed()">{{ 'settings.integrations.webhooks.resend_all_failed' | translate }}</button>
+        }
+      </div>
+    </div>
+
+    @if (state() === 'failed') {
+      <p role="alert">
+        {{ 'common.load_failed' | translate }}
+        <button type="button" class="link-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+      </p>
+    } @else if (state() === 'ready' && !deliveries().length) {
+      <p class="empty">{{ (status() ? 'settings.integrations.webhooks.log_none_so' : 'settings.integrations.webhooks.log_none') | translate }}</p>
+    } @else if (deliveries().length) {
+      <div class="table-scroll">
+        <table class="data-table">
+          <caption class="sr-only">{{ 'settings.integrations.webhooks.log_title' | translate }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'settings.integrations.webhooks.event' | translate }}</th>
+              <th scope="col">{{ 'settings.integrations.status' | translate }}</th>
+              <th scope="col">{{ 'settings.integrations.webhooks.answer' | translate }}</th>
+              <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (delivery of deliveries(); track delivery.id) {
+              <tr>
+                <td>
+                  {{ eventLabel(delivery.type) | translate }}
+                  <code class="integration-detail">{{ delivery.type }}</code>
+                  <span class="integration-detail">{{ delivery.createdAt | vxDate: 'dateTime' }}</span>
+                </td>
+                <td>
+                  <vx-badge [tone]="tones[delivery.status]" size="sm">{{ k('settings.integrations.webhooks.delivery', delivery.status) | translate }}</vx-badge>
+                  @if (delivery.status === 'PENDING' && delivery.lastAttempt && webhook().status === 'ACTIVE') {
+                    <span class="integration-detail">{{ 'settings.integrations.webhooks.next_attempt' | translate: { date: (delivery.nextAttemptAt | vxDate: 'dateTime') } }}</span>
+                  }
+                </td>
+                <td>
+                  @if (delivery.lastAttempt; as attempt) {
+                    @if (attempt.httpStatus !== null) {
+                      HTTP {{ attempt.httpStatus }}
+                    } @else {
+                      {{ failureLabel(attempt) | translate }}
+                    }
+                    <span class="integration-detail">{{ attempt.at | vxDate: 'dateTime' }}</span>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="actions">
+                  <button type="button" class="link-button" [attr.aria-expanded]="detail()?.id === delivery.id" (click)="open(delivery)">
+                    {{ (detail()?.id === delivery.id ? 'settings.integrations.webhooks.hide_detail' : 'settings.integrations.webhooks.show_detail') | translate }}
+                  </button>
+                  <button type="button" class="link-button" [disabled]="busy()" (click)="resend(delivery)">{{ 'settings.integrations.webhooks.resend' | translate }}</button>
+                </td>
+              </tr>
+              @if (detail(); as shown) {
+                @if (shown.id === delivery.id) {
+                  <tr>
+                    <td colspan="4">
+                      <div class="integration-dialog">
+                        @if (shown.attempts.length) {
+                          <ol class="integration-attempts">
+                            @for (attempt of shown.attempts; track $index) {
+                              <li>
+                                {{ attempt.at | vxDate: 'dateTime' }} ·
+                                @if (attempt.httpStatus !== null) {
+                                  HTTP {{ attempt.httpStatus }}
+                                } @else {
+                                  {{ failureLabel(attempt) | translate }}
+                                }
+                                · {{ attempt.durationMs | vxNumber: '1.0-0' }} ms
+                                @if (attempt.response) {
+                                  <code class="integration-detail">{{ attempt.response }}</code>
+                                }
+                              </li>
+                            }
+                          </ol>
+                        }
+                        @if (shown.message) {
+                          <pre class="integration-message" tabindex="0" [attr.aria-label]="'settings.integrations.webhooks.message' | translate">{{ messageOf(shown) }}</pre>
+                        } @else {
+                          <p class="hint-message">{{ 'settings.integrations.webhooks.message_hidden' | translate }}</p>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (nextCursor()) {
+        <button type="button" class="secondary-button" (click)="load(true)">{{ 'settings.integrations.webhooks.older' | translate }}</button>
+      }
+    }
+    <p class="hint-message">{{ 'settings.integrations.webhooks.log_note' | translate }}</p>
+  </div>
+
+  <ng-container dialogActions>
+    <button type="button" class="secondary-button" (click)="dismissed.emit()">{{ 'common.close' | translate }}</button>
+  </ng-container>
+</vx-dialog>

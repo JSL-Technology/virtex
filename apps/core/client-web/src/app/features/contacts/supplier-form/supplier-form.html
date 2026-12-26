@@ -67,7 +67,7 @@
         <!--
           Qué se le retiene a este proveedor depende de quién es, no de lo que escriba quien captura
           la factura: comprarle un servicio a una persona física obliga a retenerle el 100 % del
-          ITBIS y el 10 % del honorario; a una sociedad, nada. La clasificación la asigna la
+          ITBIS y el 15 % del honorario; a una sociedad, nada. La clasificación la asigna la
           administración tributaria, así que se pregunta y no se deduce, y en blanco no se retiene
           nada automáticamente.
         -->
@@ -88,6 +88,19 @@
             {{ 'masters.supplier_form.decides_what_withheld_when_you_pay' | translate }}
           </small>
         </div>
+        }
+        <!-- El régimen es otro hecho: una sociedad puede estar en el ordinario o en el simplificado. -->
+        @if (taxRegimes().length > 0) {
+          <div class="form-field">
+            <label for="taxRegime">{{ 'contacts.party_tax_regime.label' | translate }}</label>
+            <select id="taxRegime" formControlName="taxRegime">
+              <option value="">{{ 'contacts.party_tax_regime.ordinary' | translate }}</option>
+              @for (regime of taxRegimes(); track regime.code) {
+                <option [value]="regime.code">{{ regime.labelKey | translate }}</option>
+              }
+            </select>
+            <small class="field-hint">{{ 'contacts.party_tax_regime.supplier_hint' | translate }}</small>
+          </div>
         }
       </div>
     </section>

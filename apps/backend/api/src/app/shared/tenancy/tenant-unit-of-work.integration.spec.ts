@@ -19,7 +19,7 @@ import { READ_BACK_UNIT_OF_WORK_SQL, openTenantConnection, returnTenantConnectio
 const LEDGERS = 'ledgers';
 
 /**
- * `TenantUnitOfWork` routes data access to the tenant's connection by itself (ADR-0039).
+ * `TenantUnitOfWork` routes data access to the tenant's connection by itself (ADR-0041).
  *
  * Run against PostgreSQL as `virtex_app` on TypeORM as published: no prototype is patched. Each
  * property is one the retired tenancy patch used to provide.
@@ -160,16 +160,17 @@ describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
 
   const PERSON = '0b6f5a3e-2c1d-4e8f-9a7b-6c5d4e3f2a10';
   const IMPERSONATOR = '1c7a6b4f-3d2e-4f9a-8b8c-7d6e5f4a3b21';
+  const API_KEY = '2d8b7c5a-4e3f-4a0b-9c9d-8e7f6a5b4c32';
   const claims = async (run: { query: (sql: string) => Promise<Array<Record<string, string | null>>> }) =>
     (await run.query(READ_BACK_UNIT_OF_WORK_SQL))[0];
 
-  it('a request stamps the company, the person, the impersonator and the origin, and none survives the return', async () => {
+  it('a request stamps the company, the person, the impersonator, the origin and the API key, and none survives the return', async () => {
     // One connection in the pool, so the next borrow is provably the connection just returned.
     const single = await openTestDataSource({ asRole: APPLICATION_ROLE, poolSize: 1 });
     try {
       const { runner } = await openTenantConnection(single, orgA, {
         kind: 'request',
-        actor: { userId: PERSON, ipAddress: '203.0.113.9' },
+        actor: { userId: PERSON, ipAddress: '203.0.113.9', apiKeyId: API_KEY },
         impersonatorId: IMPERSONATOR,
         origin: 'request POST /invoices/:id/issue',
       });
@@ -179,6 +180,7 @@ describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
         'app.current_user_id': PERSON,
         'app.current_impersonator_id': IMPERSONATOR,
         'app.current_origin': 'request POST /invoices/:id/issue',
+        'app.current_api_key_id': API_KEY,
       });
       await returnTenantConnection(runner, { organizationId: orgA });
 
@@ -191,6 +193,7 @@ describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
           'app.current_user_id': null,
           'app.current_impersonator_id': null,
           'app.current_origin': null,
+          'app.current_api_key_id': null,
         });
       } finally {
         await next.release();
@@ -213,6 +216,7 @@ describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
         'app.current_user_id': PERSON,
         'app.current_impersonator_id': null,
         'app.current_origin': 'request person',
+        'app.current_api_key_id': null,
       },
       inTenant: false,
       personId: PERSON,

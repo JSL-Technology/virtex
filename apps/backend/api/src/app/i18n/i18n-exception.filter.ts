@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { STATUS_CODES as STATUS_TITLES } from 'node:http';
 import { EntityNotFoundError, QueryFailedError } from 'typeorm';
 import { I18nService } from './i18n.service';
 import { isLocalizedError } from './localized.exception';
@@ -14,6 +15,7 @@ import { composeKey } from '@virtex/shared/types';
 import { currentLanguage } from './request-locale';
 import { fieldLabel, fieldLabelKey } from './validation-messages';
 import { databaseFailures, isPoolAcquireTimeout } from '../shared/observability/data-access-metrics';
+import { FieldProblem, PROBLEM_MEDIA_TYPE, ProblemDetails, isPublicApiPath } from '../common/public-api/problem-details';
 
 /**
  * The single place an error becomes a sentence.
@@ -104,6 +106,12 @@ export class I18nExceptionFilter implements ExceptionFilter {
 
     const retryAfter = (extra as { retryAfterSeconds?: number }).retryAfterSeconds;
     if (retryAfter) httpAdapter.setHeader(ctx.getResponse(), 'Retry-After', String(retryAfter));
+    const path = httpAdapter.getRequestUrl(request) ?? '';
+    if (isPublicApiPath(path)) {
+      httpAdapter.setHeader(ctx.getResponse(), 'content-type', PROBLEM_MEDIA_TYPE);
+      httpAdapter.reply(ctx.getResponse(), this.problemOf({ status, code, messageKey, params, extra }, path, String(request?.id ?? '')), status);
+      return;
+    }
 
     httpAdapter.reply(
       ctx.getResponse(),
@@ -118,6 +126,30 @@ export class I18nExceptionFilter implements ExceptionFilter {
       },
       status,
     );
+  }
+
+  /**
+   * The same failure as the public API states it (RFC 9457, ADR-0017).
+   *
+   * Worded here, unlike for our own screens: a program has no catalogue to resolve a key with, and
+   * what reaches a person through it is this sentence.
+   */
+  private problemOf({ status, code, messageKey, params, extra }: Described, path: string, requestId: string): ProblemDetails {
+    const language = currentLanguage();
+    const fields = (extra['fieldErrors'] ?? []) as Array<{ property: string; key: string; params?: Record<string, unknown> }>;
+    const errors: FieldProblem[] = fields.map(({ property, key, params: of }) => ({ field: property, detail: this.i18n.translate(key, language, of ?? {}) }));
+    // Inside, a code is a catalogue key or a constant in capitals. Published, it is written one way.
+    const published = code.toLowerCase();
+    return {
+      type: `urn:virtex:problem:${published.replace(/_/g, '-')}`,
+      title: STATUS_TITLES[status] ?? 'Error',
+      status,
+      detail: this.i18n.translate(messageKey, language, params),
+      code: published,
+      instance: path.split('?')[0],
+      requestId,
+      ...(errors.length ? { errors } : {}),
+    };
   }
 
   /**
@@ -165,7 +197,9 @@ export class I18nExceptionFilter implements ExceptionFilter {
         code: exception.code,
         messageKey: exception.messageKey,
         params: exception.params,
-        extra: {},
+        // A request that waited its whole turn for a connection (`ConnectionTurns`) is told when to
+        // try again, as one the pool itself refused is (AUDIT-002).
+        extra: exception.code === SERVER_BUSY ? { retryAfterSeconds: BUSY_RETRY_AFTER_SECONDS } : {},
       };
     }
 
@@ -413,6 +447,10 @@ export function describePostgresFailure(
   return POSTGRES_CODES[driverCode ?? ''] ?? null;
 }
 
+/** The code of «the server is busy, try again»: a pool that ran out, or a turn that ran out. */
+const SERVER_BUSY = 'SERVER_BUSY';
+const BUSY_RETRY_AFTER_SECONDS = 5;
+
 /** A database failure that is about availability, not about the request. */
 export interface DatabaseAvailabilityFailure {
   family: 'pool_saturated' | 'unavailable' | 'statement_timeout' | 'lock_unavailable';
@@ -435,13 +473,16 @@ const UNAVAILABLE_ERRNO = new Set(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'E
  * holding connections), an unreachable server is an outage, a statement timeout is one slow query.
  */
 export function describeDatabaseAvailability(exception: unknown): DatabaseAvailabilityFailure | null {
+  // The pool's own refusal (`connectionTimeoutMillis`), which has no class or code to tell it by.
+  // The same answer as a request that waited its whole turn (`ConnectionTurns`): the server is
+  // busy, which is load and not a fault, and a client may try again.
   if (isPoolAcquireTimeout(exception)) {
     return {
       family: 'pool_saturated',
       status: HttpStatus.SERVICE_UNAVAILABLE,
-      code: 'DATABASE_SATURATED',
-      messageKey: 'errors.database_saturated',
-      retryAfterSeconds: 5,
+      code: SERVER_BUSY,
+      messageKey: 'errors.server_busy',
+      retryAfterSeconds: BUSY_RETRY_AFTER_SECONDS,
     };
   }
   const driver =

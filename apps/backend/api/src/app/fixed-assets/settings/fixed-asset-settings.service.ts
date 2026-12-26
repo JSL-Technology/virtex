@@ -6,7 +6,7 @@ import { DomainSettingsProvider } from '../../shared/settings/domain-settings.pr
 import { FixedAssetSettings } from './fixed-asset-settings.entity';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
-/** What a new fixed asset follows unless it says otherwise (ARQ-03, ADR-0038). */
+/** What a new fixed asset follows unless it says otherwise (ARQ-03, ADR-0040). */
 @Injectable()
 export class FixedAssetSettingsService extends DomainSettingsProvider<FixedAssetSettings> {
   constructor(db: TenantUnitOfWork, registry: DomainSettingsRegistry) {

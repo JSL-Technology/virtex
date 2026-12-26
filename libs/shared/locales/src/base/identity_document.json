@@ -6,6 +6,11 @@
     "en": "Passport",
     "pt": "Passaporte"
   },
+  "identity_document.foreign_tax_id": {
+    "es": "Identificador fiscal extranjero",
+    "en": "Foreign tax ID",
+    "pt": "Identificação fiscal estrangeira"
+  },
 
   "identity_document.do.cedula": {
     "es": "Cédula de identidad y electoral",
@@ -15,7 +20,7 @@
   "identity_document.do.rnc": {
     "es": "Registro Nacional del Contribuyente",
     "en": "National taxpayer registry number",
-    "pt": "Registo nacional de contribuinte"
+    "pt": "Registro nacional de contribuinte"
   },
 
   "identity_document.us.ssn": {
@@ -32,12 +37,12 @@
   "identity_document.mx.curp": {
     "es": "Clave Única de Registro de Población",
     "en": "Unique population registry code",
-    "pt": "Código único de registo da população"
+    "pt": "Código único de registro da população"
   },
   "identity_document.mx.rfc": {
     "es": "Registro Federal de Contribuyentes",
     "en": "Federal taxpayer registry number",
-    "pt": "Registo federal de contribuintes"
+    "pt": "Registro federal de contribuintes"
   },
 
   "identity_document.co.cc": {
@@ -70,7 +75,7 @@
   "identity_document.pe.ruc": {
     "es": "Registro Único de Contribuyentes",
     "en": "Taxpayer registry number",
-    "pt": "Registo único de contribuintes"
+    "pt": "Registro único de contribuintes"
   },
 
   "identity_document.ar.dni": {
@@ -103,7 +108,7 @@
   "identity_document.ec.ruc": {
     "es": "Registro Único de Contribuyentes",
     "en": "Taxpayer registry number",
-    "pt": "Registo único de contribuintes"
+    "pt": "Registro único de contribuintes"
   },
   "identity_document.uy.cedula": {
     "es": "Cédula de identidad",
@@ -113,7 +118,7 @@
   "identity_document.uy.rut": {
     "es": "Registro Único Tributario",
     "en": "Tax registry number",
-    "pt": "Registo único tributário"
+    "pt": "Registro único tributário"
   },
   "identity_document.py.cedula": {
     "es": "Cédula de identidad civil",
@@ -123,7 +128,7 @@
   "identity_document.py.ruc": {
     "es": "Registro Único de Contribuyentes",
     "en": "Taxpayer registry number",
-    "pt": "Registo único de contribuintes"
+    "pt": "Registro único de contribuintes"
   },
   "identity_document.bo.ci": {
     "es": "Cédula de identidad",
@@ -143,7 +148,7 @@
   "identity_document.ve.rif": {
     "es": "Registro de Información Fiscal",
     "en": "Fiscal information registry number",
-    "pt": "Registo de informação fiscal"
+    "pt": "Registro de informação fiscal"
   },
   "identity_document.pa.cedula": {
     "es": "Cédula de identidad",
@@ -153,7 +158,7 @@
   "identity_document.pa.ruc": {
     "es": "Registro Único de Contribuyentes",
     "en": "Taxpayer registry number",
-    "pt": "Registo único de contribuintes"
+    "pt": "Registro único de contribuintes"
   },
   "identity_document.cr.cedula_fisica": {
     "es": "Cédula de persona física",
@@ -193,7 +198,7 @@
   "identity_document.hn.rtn": {
     "es": "Registro Tributario Nacional",
     "en": "National tax registry number",
-    "pt": "Registo tributário nacional"
+    "pt": "Registro tributário nacional"
   },
   "identity_document.ni.ci": {
     "es": "Cédula de identidad",
@@ -203,6 +208,6 @@
   "identity_document.ni.ruc": {
     "es": "Registro Único de Contribuyentes",
     "en": "Taxpayer registry number",
-    "pt": "Registo único de contribuintes"
+    "pt": "Registro único de contribuintes"
   }
 }

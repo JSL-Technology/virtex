@@ -50,6 +50,11 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
             labelKey: 'settings.sections.fields.sales_discounts'
           },
           {
+            field: 'defaultGiveawayExpenseAccountId',
+            labelKey: 'settings.sections.fields.giveaway_expense_account',
+            helpKey: 'settings.sections.fields.giveaway_expense_account_help'
+          },
+          {
             field: 'defaultCustomerAdvancesAccountId',
             labelKey: 'settings.sections.fields.customer_advances_account',
             helpKey: 'settings.sections.fields.customer_advances_account_help'

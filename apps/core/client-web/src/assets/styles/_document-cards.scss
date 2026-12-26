@@ -1,0 +1,42 @@
+@use 'design-system' as ds;
+
+// =============================================================================
+//  LAS TARJETAS DE UNA FICHA DE DOCUMENTO
+// =============================================================================
+//  La ficha de una factura de proveedor escribía `.card-header`, `.card-body` y
+//  `<table>` y daba por hecho que alguien los vestía: ninguna hoja lo hacía, y el
+//  texto salía pegado al borde de cada tarjeta, con sus títulos a tamaño de página.
+//  Aquí se declara una vez y lo pide por su nombre cada pieza de la ficha —la
+//  página y los paneles que lleva dentro—, que así no pueden salir distintas.
+// =============================================================================
+
+@mixin document-cards {
+  .card {
+    @include ds.surface-card;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5);
+  }
+
+  .card-header h2 {
+    margin: 0;
+    font-size: var(--text-md);
+    font-weight: var(--font-semibold);
+  }
+
+  .detail-label {
+    display: block;
+    margin-bottom: var(--space-1);
+    font-size: var(--text-sm);
+    color: var(--content-secondary);
+  }
+
+  .table-container { overflow-x: auto; }
+
+  .card table {
+    @include ds.data-table;
+
+    .text-right { text-align: right; }
+  }
+}

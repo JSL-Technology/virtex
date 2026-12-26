@@ -1,0 +1,11 @@
+await p.goto('http://localhost:4200/e/virtex-dev/overview#settings/fiscal', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2500);
+await shot(p, '12-comprobantes-fiscales');
+const d = p.getByRole('dialog');
+const txt = await d.innerText();
+const i = txt.indexOf('Configuración ›');
+console.log(txt.slice(i, i+5000));
+const btns = await d.getByRole('button').allInnerTexts();
+console.log('BUTTONS', JSON.stringify([...new Set(btns.map(b=>b.trim()).filter(Boolean))]));
+const tabs = await d.getByRole('tab').allInnerTexts();
+console.log('TABS', JSON.stringify(tabs));

@@ -84,4 +84,10 @@ export interface AuthenticatedUser {
    * llegar a las rutas de alta del factor y a cerrar sesión.
    */
   mfaEnrolmentRequired?: boolean;
+
+  /**
+   * The API key the request came with, when it came with one instead of a session. The rest of the
+   * principal is the person who issued the key, with their permissions cut down to the key's.
+   */
+  apiKey?: { id: string; name: string };
 }

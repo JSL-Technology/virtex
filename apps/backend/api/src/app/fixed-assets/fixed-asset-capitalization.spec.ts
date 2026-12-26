@@ -71,6 +71,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
       db.uow.getRepository(JournalEntryAttachment),
       db.uow,
       {} as never,
+      {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
@@ -164,7 +165,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
 
   const linesOf = async (entryId: string) =>
     db.admin.query<Array<{ account_id: string; debit: string; credit: string }>>(
-      `SELECT "account_id", "debit"::text, "credit"::text FROM "journal_entry_lines" WHERE "journal_entry_id" = $1 ORDER BY "debit" DESC, "credit" DESC`,
+      `SELECT l."account_id", l."debit"::text, l."credit"::text FROM "journal_entry_lines" l JOIN "accounts" a ON a."id" = l."account_id" WHERE l."journal_entry_id" = $1 ORDER BY l."debit" DESC, l."credit" DESC, a."code"`,
       [entryId],
     );
 
@@ -278,8 +279,8 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
         ['payable', 0, 300_000],
       ]);
       const [bill] = await db.admin.query<Array<{ id: string }>>(
-        `INSERT INTO "vendor_bills" ("organization_id", "vendor_id", "date", "dueDate", "total", "total_in_base_currency", "version", "status", "journal_entry_id", "supplier_invoice_number")
-         VALUES ($1, $2, '2026-04-10', '2026-05-10', 300000, 300000, 1, 'OPEN', $3, 'QA-B-001') RETURNING "id"`,
+        `INSERT INTO "vendor_bills" ("organization_id", "vendor_id", "date", "dueDate", "total", "total_in_base_currency", "version", "status", "journal_entry_id", "supplier_invoice_number", currency_code)
+         VALUES ($1, $2, '2026-04-10', '2026-05-10', 300000, 300000, 1, 'OPEN', $3, 'QA-B-001', 'DOP') RETURNING "id"`,
         [organizationId, supplier.id, billEntry.id],
       );
       const listed = (await capitalization.sources(organizationId, resolvePaging(1, 100))).rows.find((row) => row.journalEntryId === billEntry.id);
@@ -291,8 +292,8 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
       expect(after).toMatchObject({ registered: 100_000, available: 200_000 });
 
       const [draft] = await db.admin.query<Array<{ id: string }>>(
-        `INSERT INTO "vendor_bills" ("organization_id", "vendor_id", "date", "dueDate", "total", "total_in_base_currency", "version", "status")
-         VALUES ($1, $2, '2026-04-11', '2026-05-11', 1000, 1000, 1, 'DRAFT') RETURNING "id"`,
+        `INSERT INTO "vendor_bills" ("organization_id", "vendor_id", "date", "dueDate", "total", "total_in_base_currency", "version", "status", currency_code)
+         VALUES ($1, $2, '2026-04-11', '2026-05-11', 1000, 1000, 1, 'DRAFT', 'DOP') RETURNING "id"`,
         [organizationId, supplier.id],
       );
       await expect(register({ name: 'QA-Borrador', cost: 1_000, vendorBillId: draft.id })).rejects.toMatchObject({
@@ -472,8 +473,8 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
       ]);
       await entries.reverse(voidedEntry.id, organizationId, { reversalDate: '2026-08-20', reason: 'QA anulación' } as never, { actorUserId: ACTOR });
       const [voided] = await db.admin.query<Array<{ id: string }>>(
-        `INSERT INTO "vendor_bills" ("organization_id", "vendor_id", "date", "dueDate", "total", "total_in_base_currency", "version", "status", "journal_entry_id", "supplier_invoice_number")
-         VALUES ($1, $2, '2026-08-10', '2026-09-10', 5000, 5000, 1, 'VOID', $3, 'QA-B-VOID') RETURNING "id"`,
+        `INSERT INTO "vendor_bills" ("organization_id", "vendor_id", "date", "dueDate", "total", "total_in_base_currency", "version", "status", "journal_entry_id", "supplier_invoice_number", currency_code)
+         VALUES ($1, $2, '2026-08-10', '2026-09-10', 5000, 5000, 1, 'VOID', $3, 'QA-B-VOID', 'DOP') RETURNING "id"`,
         [organizationId, supplier.id, voidedEntry.id],
       );
       const trolley = await db.uow.getRepository(FixedAsset).save(

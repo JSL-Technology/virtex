@@ -7,6 +7,7 @@ import {
   ModuleInbox,
   ModuleInboxPort,
 } from '../../shared/inbox/module-inbox.port';
+import { toIsoDate } from '../../common/dates';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { JournalEntry, JournalEntryStatus } from '../../journal-entries/entities/journal-entry.entity';
 import { AccountingPeriod, PeriodStatus } from '../entities/accounting-period.entity';
@@ -70,7 +71,8 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
       ...drafts.map((entry) => ({
         id: entry.id,
         titleKey: 'inbox.accounting.draft_entry',
-        titleParams: { number: entry.entryNumber ?? entry.id.slice(0, 8) },
+        // A draft has no number yet: what it is about and its date tell it apart, not its row's id.
+        titleParams: { number: entry.entryNumber || [entry.description, toIsoDate(entry.date)].filter(Boolean).join(' · ') },
         route: `/accounting/journal-entries/${entry.id}/edit`,
         blockedSince: new Date(entry.date).toISOString(),
       })),

@@ -3,7 +3,7 @@ import type { EntityMetadata } from 'typeorm';
 import { DomainSettingsEntity } from '../../../shared/settings/domain-settings.entity';
 
 /**
- * The company's configuration for a test, written where each field lives (ARQ-03, ADR-0038).
+ * The company's configuration for a test, written where each field lives (ARQ-03, ADR-0040).
  *
  * Since ARQ-03 a company's settings are spread over the general `organization_settings` and one
  * table per owning domain. A suite that sets up «a company with these accounts and this tolerance»
@@ -78,6 +78,11 @@ export async function setCompanySettings(
     const repository = manager.getRepository<Record<string, unknown>>(owner.target);
     const existing = await repository.findOne({ where: { organizationId } });
     if (existing && !Object.keys(values).length) continue;
+    // The books' currency has no default (migration 1790130300000): a test that creates the row
+    // says which currency the company keeps its books in, as provisioning does.
+    if (!existing && owner === general && !values['baseCurrency']) {
+      throw new Error(`setCompanySettings: state baseCurrency when creating the settings of ${organizationId}`);
+    }
     await repository.save(Object.assign(existing ?? repository.create({ organizationId }), values));
   }
 }

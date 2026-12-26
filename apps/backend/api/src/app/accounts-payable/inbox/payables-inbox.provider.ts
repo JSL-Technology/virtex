@@ -9,6 +9,7 @@ import {
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { VendorBill, VendorBillStatus } from '../entities/vendor-bill.entity';
 import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { vendorBillName } from '../vendor-bill-name';
 
 /**
  * Lo que tiene bloqueado Compras.
@@ -53,7 +54,7 @@ export class PayablesInboxProvider extends ModuleInboxPort implements OnModuleIn
           bill.status === VendorBillStatus.PENDING_APPROVAL
             ? 'inbox.payables.awaiting_approval'
             : 'inbox.payables.draft_bill',
-        titleParams: { number: bill.supplierFiscalNumber ?? bill.id.slice(0, 8) },
+        titleParams: { number: vendorBillName(bill) },
         route: `/accounts-payable/${bill.id}`,
         blockedSince: new Date(bill.date).toISOString(),
       })),

@@ -7,6 +7,7 @@ import { AiModelRun, AiModelRunTrigger } from '../entities/ai-model-run.entity';
 import { AiCashflowForecast } from '../entities/ai-cashflow-forecast.entity';
 import { AiCashflowItem, AiCashflowItemKind } from '../entities/ai-cashflow-item.entity';
 import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { roundAmount } from '../../common/money';
 
 /** A what-if, as the screen and the copilot express it. Everything optional; all of it bounded. */
 export interface CashflowScenarioInput {
@@ -180,7 +181,7 @@ export function withoutPayroll<T extends { metrics: Record<string, unknown>; day
 }
 
 function round2(value: number): number {
-  return Math.round(value * 100) / 100;
+  return roundAmount(value);
 }
 
 export function boundScenario(input: CashflowScenarioInput): Required<CashflowScenarioInput> {

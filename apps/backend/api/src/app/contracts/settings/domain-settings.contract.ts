@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
 /**
- * Each domain owns its own settings (ARQ-03, ADR-0038).
+ * Each domain owns its own settings (ARQ-03, ADR-0040).
  *
  * The company's configuration used to be one row of `organization_settings`, a table of Identity
  * that held forty default accounts, the purchasing tolerances, the budget control, the collection

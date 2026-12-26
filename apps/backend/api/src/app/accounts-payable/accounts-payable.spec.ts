@@ -3,6 +3,7 @@ import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/co
 import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
 import { paymentTermFixture, paymentTermsFor } from '../payment-terms/contracts/payment-terms.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
+import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -29,7 +30,6 @@ import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { AccountsPayableService } from './accounts-payable.service';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
@@ -39,6 +39,7 @@ import {
   BankAccountType,
 } from '../treasury/entities/bank-account.entity';
 import { WithholdingResolverService } from '../localization/fiscal/withholding-resolver.service';
+import { VendorBillFiguresService } from './vendor-bill-figures.service';
 import { TaxpayerType } from '../markets';
 import { VendorDebitNotesService } from './vendor-debit-notes.service';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
@@ -47,9 +48,11 @@ import { SupplierStatementService } from './supplier-statement.service';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
 import {
   AppRoleHarness,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { selfIssuedBills } from './testing/self-issued-bills';
 
 /**
  * Supplier invoices, from recording to settlement.
@@ -82,9 +85,13 @@ describeWithDb('accounts payable', () => {
   let organizationId: string;
   let ledgerId: string;
   let vendorId: string;
+  /** Electronic invoicing's answers, as Purchasing reaches them: the documents the company refused. */
+  const refused = jest.fn().mockResolvedValue(false);
+  const refusals = new ReceivedDocumentAnswerRegistry();
+  refusals.registerAnswers({ refused } as never);
   /** A persona física supplier, used by the tests that are about withholding. */
   let individualVendorId: string;
-  let inventory: { receiveGoods: jest.Mock; returnGoods: jest.Mock; absorbReceivedCostDifference: jest.Mock };
+  let inventory: { holdGoods: jest.Mock; receiveGoods: jest.Mock; returnGoods: jest.Mock; absorbReceivedCostDifferences: jest.Mock };
   let eventBus: EventEmitter2;
   const account: Record<string, string> = {};
   let bankAccountId: string;
@@ -103,9 +110,10 @@ describeWithDb('accounts payable', () => {
     inventory = {
       // Receiving goes through the same port a purchase-order receipt uses (QA C-07): stock in,
       // cost re-averaged, a stock-ledger line — and no second entry, since the bill booked it.
+      holdGoods: jest.fn().mockResolvedValue(undefined),
       receiveGoods: jest.fn().mockResolvedValue({ journalEntryId: null, stocked: [true], warehouseId: null }),
       returnGoods: jest.fn().mockResolvedValue(null),
-      absorbReceivedCostDifference: jest.fn().mockResolvedValue({ absorbed: 0, units: 0 }),
+      absorbReceivedCostDifferences: jest.fn(async (_m: unknown, _o: string, asked: unknown[]) => asked.map(() => ({ absorbed: 0, units: 0 }))),
     };
 
     //  Stock moves in the bill's own transaction through `GoodsReceiptPort` (AP-05); the events
@@ -118,6 +126,7 @@ describeWithDb('accounts payable', () => {
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
       db.uow,
+      {} as never,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
@@ -148,13 +157,14 @@ describeWithDb('accounts payable', () => {
       // The real resolver, not a stub: what is withheld from a supplier follows from the
       // supplier's fiscal classification and the tenant's country, and a stub would let the tests
       // agree with a rule the product does not actually apply.
-      new WithholdingResolverService(),
+      // The real tax engine prices the lines: a purchase's tax is checked against the catalogue in force (ARQ-05).
+      new VendorBillFiguresService(new WithholdingResolverService(), testExchangeRateResolver(db.uow), taxCalculationFor()),
       inventory as never,
       numberSeriesFor(db.uow),
       // The real payment terms: a bill's due date follows the supplier's term (ARQ-11).
       paymentTermsFor(db.uow),
-      // The real tax engine: a purchase's tax is checked against the catalogue in force (ARQ-05).
-      taxCalculationFor(),
+      selfIssuedBills(db.uow, afterCommit),
+      refusals,
     );
 
     debitNotes = new VendorDebitNotesService(
@@ -305,9 +315,7 @@ describeWithDb('accounts payable', () => {
   });
 
   afterEach(async () => {
-    await db.admin
-      .getRepository(Organization)
-      .delete({ id: organizationId });
+    await deleteTestOrganizations(db.admin, organizationId);
     // Rates are deliberately not tenant-scoped — what a currency was worth on a day is a fact
     // about the market — so they outlive the tenant and have to be cleared between tests.
     //
@@ -555,6 +563,18 @@ describeWithDb('accounts payable', () => {
         });
       }));
 
+    it('does not record as a purchase a document the company told its supplier it refuses (QA-16)', () =>
+      db.asTenant(organizationId, async () => {
+        await db.admin.query(`UPDATE suppliers SET "taxId" = '130-86234-6' WHERE id = $1`, [vendorId]);
+        refused.mockResolvedValueOnce(true);
+        await expect(bill({ supplierFiscalNumber: 'E310000000555' })).rejects.toMatchObject({
+          messageKey: 'accounts_payable.supplier_document_refused_by_company',
+          params: { document: 'E310000000555', authority: 'DGII' },
+        });
+        expect(refused).toHaveBeenLastCalledWith(expect.anything(), organizationId, { issuerTaxId: '130862346', documentNumber: 'E310000000555' });
+        await expect(bill({ supplierFiscalNumber: 'E310000000555' })).resolves.toBeDefined();
+      }));
+
     it('refuses an edit that gives a bill a number another live bill already has', () =>
       db.asTenant(organizationId, async () => {
         await bill({ supplierInvoiceNumber: 'FAC-1' });
@@ -716,8 +736,9 @@ describeWithDb('accounts payable', () => {
         const bill = await billWithTax();
         await payables.submitForApproval(bill.id, organizationId, ACTOR);
 
-        // The two regimes the supplier's classification produces, and nothing the caller chose.
-        expect(bill.withholdingRegimeCodes).toEqual(['DO-ITBIS-100-PF', 'DO-ISR-10-SERV-PF']);
+        // The two regimes the supplier's classification produces, and nothing the caller chose. The
+        // supplier has no tax identifier on record, so the ITBIS is an unregistered person's (NG 05-19).
+        expect(bill.withholdingRegimeCodes).toEqual(['DO-ITBIS-100-COMPRAS', 'DO-ISR-10-SERV-PF']);
         expect(bill.taxWithheld).toBe(1_800);
         expect(bill.incomeTaxWithheld).toBe(1_000);
 
@@ -791,6 +812,335 @@ describeWithDb('accounts payable', () => {
         expect(posted.status).toBe(VendorBillStatus.OPEN);
         // 11 800 less the 2 800 withheld from the supplier under the two regimes above.
         expect(posted.balance).toBe(9_000);
+      }));
+  });
+
+  describe('ITBIS between companies (NG 02-05) and the e-CF waiver (NG 02-2026)', () => {
+    let firmId: string;
+    beforeEach(async () => {
+      const firm = await db.admin.getRepository(Supplier).save(
+        db.admin.getRepository(Supplier).create({
+          organizationId,
+          name: 'Consultores Asociados SRL',
+          country: 'DO',
+          taxId: '130862346',
+          taxpayerType: TaxpayerType.COMPANY,
+        }),
+      );
+      firmId = firm.id;
+    });
+
+    const consulting = (document: string, extra: Partial<CreateVendorBillDto> = {}) =>
+      payables.create(
+        {
+          vendorId: firmId,
+          date: '2026-10-05',
+          dueDate: '2026-11-04',
+          supplierFiscalNumber: document,
+          lines: [{ product: 'Auditoría', quantity: 1, unitPrice: 10_000, expenseAccountId: account['expense'] }],
+          taxAmount: 1_800,
+          servicesAmount: 10_000,
+          fiscalAttributes: { purchaseCategory: '02', withholdingServiceCategory: 'PROFESSIONAL' },
+          ...extra,
+        } as CreateVendorBillDto,
+        organizationId,
+      );
+
+    it('withholds 30 % of the ITBIS on professional services invoiced on a paper NCF', () =>
+      db.asTenant(organizationId, async () => {
+        const bill = await consulting('B0100000901');
+        expect(bill.withholdingRegimeCodes).toEqual(['DO-ITBIS-30-PROF']);
+        expect(bill.taxWithheld).toBe(540);
+        expect(bill.incomeTaxWithheld).toBe(0);
+      }));
+
+    it('withholds nothing when the same service is invoiced with an e-CF (NG 02-2026)', () =>
+      db.asTenant(organizationId, async () => {
+        const bill = await consulting('E310000000901');
+        expect(bill.withholdingRegimeCodes).toEqual([]);
+        expect(bill.taxWithheld).toBe(0);
+      }));
+
+    it('withholds nothing on a service the norm does not name', () =>
+      db.asTenant(organizationId, async () => {
+        const bill = await consulting('B0100000902', { fiscalAttributes: { purchaseCategory: '02' } });
+        expect(bill.taxWithheld).toBe(0);
+      }));
+
+    it('withholds anew when a draft\'s document or kind of service changes', () =>
+      db.asTenant(organizationId, async () => {
+        const draft = await consulting('B0100000903');
+        expect(draft.taxWithheld).toBe(540);
+        const electronic = await payables.update(draft.id, { supplierFiscalNumber: 'E310000000903' } as never, organizationId);
+        expect(electronic.taxWithheld).toBe(0);
+        expect(electronic.withholdingRegimeCodes).toEqual([]);
+        const security = await payables.update(
+          draft.id,
+          { supplierFiscalNumber: 'B0100000904', fiscalAttributes: { purchaseCategory: '02', withholdingServiceCategory: 'SECURITY' } } as never,
+          organizationId,
+        );
+        expect(security.taxWithheld).toBe(1_800);
+        expect(security.withholdingRegimeCodes).toEqual(['DO-ITBIS-100-SEG']);
+      }));
+  });
+
+  describe('the figures of a bill, before it is recorded and when it is corrected (QA-10, QA-11)', () => {
+    let personId: string;
+    beforeEach(async () => {
+      const person = await db.admin.getRepository(Supplier).save(
+        db.admin.getRepository(Supplier).create({
+          organizationId,
+          name: 'Pedro Martínez',
+          country: 'DO',
+          taxId: '00114272360',
+          taxpayerType: TaxpayerType.INDIVIDUAL,
+        }),
+      );
+      personId = person.id;
+    });
+
+    /** The QA case: 50,000 of fees from a natural person, at 18 %. */
+    const fees = (extra: Record<string, unknown> = {}) => ({
+      vendorId: personId,
+      date: '2026-12-01',
+      lines: [{ product: 'Honorarios', quantity: 1, unitPrice: 50_000, taxRate: 0.18, expenseAccountId: account['expense'] }],
+      ...extra,
+    });
+    const quote = (extra: Record<string, unknown> = {}) => payables.quote(fees(extra) as never, organizationId);
+    const record = (extra: Record<string, unknown> = {}) =>
+      payables.create({ ...fees(extra), dueDate: '2026-12-31' } as unknown as CreateVendorBillDto, organizationId);
+
+    it('says the tax and what must be withheld, with the rule, and recording the bill agrees to the cent', () =>
+      db.asTenant(organizationId, async () => {
+        const quoted = await quote();
+        expect(quoted).toMatchObject({
+          taxRates: [0.18, 0.16, 0],
+          usualTaxRate: 0.18,
+          subtotal: 50_000,
+          taxAmount: 9_000,
+          taxWithheld: 9_000,
+          incomeTaxWithheld: 7_500,
+          total: 59_000,
+          payable: 42_500,
+          openQuestion: null,
+          problems: [],
+        });
+        expect(quoted.regimes).toEqual([
+          expect.objectContaining({ kind: 'VAT', rate: 1, legalBasis: expect.stringContaining('293-11') }),
+          expect.objectContaining({ kind: 'INCOME', rate: 0.15, legalBasis: expect.stringContaining('30-26') }),
+        ]);
+        const recorded = await record();
+        expect(recorded).toMatchObject({ taxAmount: 9_000, taxWithheld: 9_000, incomeTaxWithheld: 7_500, total: 59_000 });
+        // Nothing was written by asking.
+        expect(await db.admin.getRepository(VendorBill).countBy({ organizationId, vendorId: personId })).toBe(1);
+      }));
+
+    // The 606 (column 17) and the IR-17 ask which kind of income was withheld from: left blank, the
+    // return was refused at month end for something the rule applied already said.
+    it('answers what the withholding settles for the authority, and never over what somebody said', () =>
+      db.asTenant(organizationId, async () => {
+        const asked = { purchaseCategory: '02' };
+        expect((await quote({ fiscalAttributes: asked })).fiscalAttributes).toEqual({ purchaseCategory: '02', isrRetentionType: '02' });
+        expect((await record({ fiscalAttributes: asked })).fiscalAttributes).toEqual({ purchaseCategory: '02', isrRetentionType: '02' });
+        // The same 15 % on rent is another line of the return (art. 309, párrafo, lit. a).
+        expect((await quote({ fiscalAttributes: { purchaseCategory: '03' } })).fiscalAttributes['isrRetentionType']).toBe('01');
+        expect((await quote({ fiscalAttributes: { isrRetentionType: '03' } })).fiscalAttributes['isrRetentionType']).toBe('03');
+        // Goods withhold no income tax: there is no kind to state.
+        const goods = [{ product: 'Mesa', quantity: 1, unitPrice: 50_000, taxRate: 0.18, nature: 'GOODS', expenseAccountId: account['expense'] }];
+        expect((await quote({ lines: goods })).fiscalAttributes).toEqual({});
+        // Nor when what was withheld is, with its reason, nothing.
+        const none = { taxWithheld: 0, incomeTaxWithheld: 0, withholdingOverrideReason: 'Constancia de exención' };
+        expect((await quote(none)).fiscalAttributes).toEqual({});
+      }));
+
+    it('withholds 3 % on a technical service and 15 % on rent, each as its own line of the return (R-11)', () =>
+      db.asTenant(organizationId, async () => {
+        // A plumber was withheld the 15 % on fees: 7,500 of 50,000 instead of 1,500.
+        expect(await quote({ fiscalAttributes: { purchaseCategory: '02', withholdingServiceCategory: 'TECHNICAL' } })).toMatchObject({
+          taxWithheld: 9_000,
+          incomeTaxWithheld: 1_500,
+          fiscalAttributes: { isrRetentionType: '04' },
+        });
+        const rent = await record({ fiscalAttributes: { purchaseCategory: '03' } });
+        expect(rent).toMatchObject({ incomeTaxWithheld: 7_500, withholdingRegimeCodes: ['DO-ITBIS-100-PF', 'DO-ISR-15-ALQ-INM-PF'] });
+        expect(rent.fiscalAttributes).toEqual({ purchaseCategory: '03', isrRetentionType: '01' });
+      }));
+
+    it('withholds the whole ITBIS from a supplier under the RST, on goods too (R-11)', () =>
+      db.asTenant(organizationId, async () => {
+        const simplified = await db.admin.getRepository(Supplier).save(
+          db.admin.getRepository(Supplier).create({ organizationId, name: 'Taller RST SRL', country: 'DO', taxId: '131246753', taxpayerType: TaxpayerType.COMPANY, taxRegime: 'RST' }),
+        );
+        const goods = { vendorId: simplified.id, lines: [{ product: 'Mesa', quantity: 1, unitPrice: 1_000, taxRate: 0.18, nature: 'GOODS', expenseAccountId: account['expense'] }] };
+        expect(await quote(goods)).toMatchObject({ taxWithheld: 180, incomeTaxWithheld: 0, taxToCost: 0, creditsPurchaseTax: true });
+        expect(await record(goods)).toMatchObject({ taxWithheld: 180, withholdingRegimeCodes: ['DO-ITBIS-100-RST'] });
+      }));
+
+    it('records the whole ITBIS as cost for a company whose own regime credits none, whatever the form says (R-11)', () =>
+      db.asTenant(organizationId, async () => {
+        await db.admin.query(`UPDATE "organizations" SET "fiscal_profile" = '{"regimenTributario":"RST_COMPRAS"}'::jsonb WHERE "id" = $1`, [organizationId]);
+        try {
+          const goods = { lines: [{ product: 'Mercancía', quantity: 1, unitPrice: 1_000, taxRate: 0.18, nature: 'GOODS', expenseAccountId: account['expense'] }] };
+          expect(await quote(goods)).toMatchObject({ taxToCost: 180, taxProportional: 0, creditsPurchaseTax: false, problems: [] });
+          const bill = await record({ ...goods, taxToCost: 0, taxProportional: 50 });
+          expect(bill).toMatchObject({ taxAmount: 180, taxToCost: 180, taxProportional: 0 });
+          // Corrected, it is computed again: the stated figure does not come back in by the side door.
+          expect(await payables.update(bill.id, { taxToCost: 10 } as never, organizationId)).toMatchObject({ taxToCost: 180 });
+        } finally {
+          await db.admin.query(`UPDATE "organizations" SET "fiscal_profile" = '{}'::jsonb WHERE "id" = $1`, [organizationId]);
+        }
+      }));
+
+    it('refuses more ITBIS to cost and under proportionality than the bill has, before it is saved', () =>
+      db.asTenant(organizationId, async () => {
+        const refused = { messageKey: 'accounts_payable.tax_to_cost_exceeds_tax', params: { cost: 9_500, taxAmount: 9_000 } };
+        const stated = { taxToCost: 9_000, taxProportional: 500 };
+        expect((await quote(stated)).problems).toEqual([{ field: 'taxToCost', ...refused }]);
+        await expect(record(stated)).rejects.toMatchObject(refused);
+        expect(await record({ taxToCost: 8_500, taxProportional: 500 })).toMatchObject({ taxToCost: 8_500, taxProportional: 500 });
+      }));
+
+    it('offers the rates of the date before there is a supplier or a line, and none of tax on a purchase abroad', () =>
+      db.asTenant(organizationId, async () => {
+        expect(await payables.quote({ date: '2026-12-01' } as never, organizationId)).toMatchObject({ taxRates: [0.18, 0.16, 0], usualTaxRate: 0.18, total: 0, problems: [] });
+        const abroad = await db.admin.getRepository(Supplier).save(
+          db.admin.getRepository(Supplier).create({ organizationId, name: 'Cloud Inc.', country: 'US' }),
+        );
+        expect(await quote({ vendorId: abroad.id, lines: [{ quantity: 1, unitPrice: 100 }] })).toMatchObject({ usualTaxRate: 0, openQuestion: 'FOREIGN_CONCEPT_NOT_STATED' });
+      }));
+
+    it('says the supplier has to be classified, instead of proposing zero without a word', () =>
+      db.asTenant(organizationId, async () => {
+        const unknown = await db.admin.getRepository(Supplier).save(
+          db.admin.getRepository(Supplier).create({ organizationId, name: 'Sin clasificar', country: 'DO', taxId: '00113918205' }),
+        );
+        expect(await quote({ vendorId: unknown.id })).toMatchObject({ taxWithheld: 0, incomeTaxWithheld: 0, regimes: [], openQuestion: 'SUPPLIER_NOT_CLASSIFIED' });
+        // The document for a supplier who is not registered already says what they are (NG 05-19).
+        expect(await quote({ vendorId: unknown.id, selfIssuedDocumentType: 'E41' })).toMatchObject({ taxWithheld: 9_000, incomeTaxWithheld: 7_500, openQuestion: null });
+      }));
+
+    it('withholds all the ITBIS on goods bought on a comprobante de compras, electronic or on paper, and none on goods from a registered person', () =>
+      db.asTenant(organizationId, async () => {
+        const goods = { lines: [{ product: 'Sillas', quantity: 1, unitPrice: 2_500, taxRate: 0.18, nature: 'GOODS', expenseAccountId: account['expense'] }] };
+        expect(await quote({ ...goods, selfIssuedDocumentType: 'E41' })).toMatchObject({ taxWithheld: 450, incomeTaxWithheld: 0 });
+        expect(await quote({ ...goods, supplierFiscalNumber: 'B1100000001' })).toMatchObject({ taxWithheld: 450 });
+        expect(await quote({ ...goods, supplierFiscalNumber: 'B0100000001' })).toMatchObject({ taxWithheld: 0, regimes: [] });
+      }));
+
+    it('zeros are an exception that needs its reason, and says so before the bill is saved', () =>
+      db.asTenant(organizationId, async () => {
+        const zeros = { taxWithheld: 0, incomeTaxWithheld: 0 };
+        const refused = { messageKey: 'accounts_payable.withholding_differs_from_regime', params: { taxWithheld: 0, incomeTaxWithheld: 0, expectedTaxWithheld: 9_000, expectedIncomeTaxWithheld: 7_500 } };
+        expect((await quote(zeros)).problems).toEqual([{ field: 'withholding', ...refused }]);
+        await expect(record(zeros)).rejects.toMatchObject(refused);
+        const excepted = await record({ ...zeros, withholdingOverrideReason: 'Exento por resolución' });
+        expect(excepted).toMatchObject({ taxWithheld: 0, incomeTaxWithheld: 0, withholdingOverrideReason: 'Exento por resolución', withholdingRegimeCodes: [] });
+      }));
+
+    it('stating the very amounts that apply is no exception, however they round', () =>
+      db.asTenant(organizationId, async () => {
+        // 15 % of 101.50 is 15.225, withheld as 15.23: worked back, that is not a rate of 15 %.
+        const odd = { lines: [{ product: 'Honorarios', quantity: 1, unitPrice: 101.5, taxRate: 0.18, expenseAccountId: account['expense'] }] };
+        const { taxWithheld, incomeTaxWithheld } = await quote(odd);
+        expect(await record({ ...odd, taxWithheld, incomeTaxWithheld })).toMatchObject({ taxWithheld, incomeTaxWithheld, withholdingOverrideReason: null });
+      }));
+
+    it('keeps the quantity and the price as billed, so the line multiplies out', () =>
+      db.asTenant(organizationId, async () => {
+        const fuel = await record({ lines: [{ product: 'Combustible', quantity: 1.375, unitPrice: 293.6, taxRate: 0, nature: 'GOODS', expenseAccountId: account['expense'] }] });
+        const stored = await payables.findOne(fuel.id, organizationId);
+        expect(stored.lines[0]).toMatchObject({ quantity: 1.375, unitPrice: 293.6, total: 403.7 });
+      }));
+
+    describe('correcting a draft', () => {
+      it('cannot erase what the law withholds, change the tax or the total without a reason: it is computed again', () =>
+        db.asTenant(organizationId, async () => {
+          const draft = await record();
+          await expect(payables.update(draft.id, { taxWithheld: 0, incomeTaxWithheld: 0 }, organizationId)).rejects.toMatchObject({
+            messageKey: 'accounts_payable.withholding_differs_from_regime',
+          });
+          await expect(payables.update(draft.id, { taxAmount: 1 }, organizationId)).rejects.toMatchObject({ messageKey: 'accounts_payable.tax_amount_differs_from_lines' });
+          await expect(payables.update(draft.id, { total: 1 }, organizationId)).rejects.toMatchObject({ messageKey: 'accounts_payable.submitted_total_received_does_not_match' });
+          expect(await payables.findOne(draft.id, organizationId)).toMatchObject({ taxAmount: 9_000, taxWithheld: 9_000, incomeTaxWithheld: 7_500, total: 59_000, balance: 59_000 });
+        }));
+
+      it('takes new lines, and every figure follows them', () =>
+        db.asTenant(organizationId, async () => {
+          const draft = await record();
+          await payables.update(
+            draft.id,
+            { lines: [{ product: 'Honorarios', quantity: 2, unitPrice: 10_000, taxRate: 0.16, expenseAccountId: account['expense'] }] } as never,
+            organizationId,
+          );
+          const corrected = await payables.findOne(draft.id, organizationId);
+          expect(corrected).toMatchObject({ servicesAmount: 20_000, taxAmount: 3_200, taxWithheld: 3_200, incomeTaxWithheld: 3_000, total: 23_200, balance: 23_200, totalInBaseCurrency: 23_200 });
+          expect(corrected.lines).toHaveLength(1);
+          expect(corrected.lines[0]).toMatchObject({ quantity: 2, taxRate: 0.16, total: 20_000 });
+        }));
+
+      it('keeps an exception with its reason until the reason is taken away', () =>
+        db.asTenant(organizationId, async () => {
+          const draft = await record({ taxWithheld: 0, incomeTaxWithheld: 0, withholdingOverrideReason: 'Exento por resolución' });
+          expect(await payables.update(draft.id, { dueDate: '2027-01-15' }, organizationId)).toMatchObject({ taxWithheld: 0, withholdingOverrideReason: 'Exento por resolución' });
+          expect(await payables.update(draft.id, { withholdingOverrideReason: null }, organizationId)).toMatchObject({ taxWithheld: 9_000, incomeTaxWithheld: 7_500, withholdingOverrideReason: null });
+        }));
+    });
+  });
+
+  describe('income tax withheld on a payment abroad (Ley 30-26, arts. 20-22)', () => {
+    let abroadId: string;
+    beforeEach(async () => {
+      const supplier = await db.admin.getRepository(Supplier).save(
+        db.admin.getRepository(Supplier).create({
+          organizationId,
+          name: 'Cloud Services Inc.',
+          country: 'US',
+          taxId: 'US-98-7654321',
+          taxpayerType: TaxpayerType.FOREIGN,
+        }),
+      );
+      abroadId = supplier.id;
+    });
+
+    const subscription = (date: string, concept?: string) =>
+      payables.create(
+        {
+          vendorId: abroadId,
+          date,
+          dueDate: date,
+          lines: [{ product: 'Licencia anual', quantity: 1, unitPrice: 100_000, expenseAccountId: account['expense'] }],
+          taxAmount: 0,
+          servicesAmount: 100_000,
+          fiscalAttributes: { purchaseCategory: '02', ...(concept ? { foreignWithholdingConcept: concept } : {}) },
+        } as unknown as CreateVendorBillDto,
+        organizationId,
+      );
+
+    it('withholds 15 % on a software licence from 01-07-2026, by the concept the bill states', () =>
+      db.asTenant(organizationId, async () => {
+        const bill = await subscription('2026-10-05', 'DIGITAL');
+        expect(bill.withholdingRegimeCodes).toEqual(['DO-ISR-15-EXT-DIGITAL']);
+        expect(bill.incomeTaxWithheld).toBe(15_000);
+        expect(bill.taxWithheld).toBe(0);
+      }));
+
+    it('withholds 27 % on the same licence before the law took effect', () =>
+      db.asTenant(organizationId, async () => {
+        const bill = await subscription('2026-06-15', 'DIGITAL');
+        expect(bill.incomeTaxWithheld).toBe(27_000);
+      }));
+
+    it('withholds nothing until the bill says what the payment is for, and anew when it does', () =>
+      db.asTenant(organizationId, async () => {
+        const draft = await subscription('2026-10-06');
+        expect(draft.incomeTaxWithheld).toBe(0);
+        const stated = await payables.update(
+          draft.id,
+          { fiscalAttributes: { purchaseCategory: '02', foreignWithholdingConcept: 'GENERAL' } } as never,
+          organizationId,
+        );
+        expect(stated.incomeTaxWithheld).toBe(27_000);
+        expect(stated.withholdingRegimeCodes).toEqual(['DO-ISR-27-EXTERIOR']);
       }));
   });
 

@@ -101,6 +101,7 @@ describeWithDb('the accounting core', () => {
       db.uow.getRepository(JournalEntryAttachment),
       db.uow,
       {} as never,
+      {} as never,
       workflows as never,
       new EventEmitter2(),
       saas as never,

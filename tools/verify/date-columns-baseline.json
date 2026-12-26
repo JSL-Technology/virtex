@@ -7,7 +7,6 @@
     "apps/backend/api/src/app/accounting/entities/fiscal-year.entity.ts:endDate",
     "apps/backend/api/src/app/accounts-payable/entities/payment-batch.entity.ts:paymentDate",
     "apps/backend/api/src/app/accounts-payable/entities/vendor-payment.entity.ts:date",
-    "apps/backend/api/src/app/audit/entities/proposed-adjustment.entity.ts:date",
     "apps/backend/api/src/app/chart-of-accounts/entities/account.entity.ts:effectiveFrom",
     "apps/backend/api/src/app/chart-of-accounts/entities/account.entity.ts:effectiveTo",
     "apps/backend/api/src/app/currencies/entities/exchange-rate.entity.ts:date",

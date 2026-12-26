@@ -104,15 +104,15 @@ describeWithDb('tenant deletion', () => {
     // ── An invoice for a stocked product, and the credit note that corrects it ─
     const invoiceColumns =
       `(id, organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate",
-        subtotal, tax, total, balance, total_in_base_currency, version, customer_id)`;
+        subtotal, tax, total, balance, total_in_base_currency, version, currency_code, customer_id)`;
     await query(
       `INSERT INTO invoices ${invoiceColumns}
-       VALUES ($1, $2, $3, 'Cliente', '2026-01-10', '2026-02-10', 100, 0, 100, 0, 100, 1, $4)`,
+       VALUES ($1, $2, $3, 'Cliente', '2026-01-10', '2026-02-10', 100, 0, 100, 0, 100, 1, 'DOP', $4)`,
       [invoice, org, `F-${invoice.slice(0, 8)}`, customer],
     );
     await query(
       `INSERT INTO invoices ${invoiceColumns.slice(0, -1)}, original_invoice_id)
-       VALUES ($1, $2, $3, 'Cliente', '2026-01-20', '2026-02-20', -100, 0, -100, 0, -100, 1, $4, $5)`,
+       VALUES ($1, $2, $3, 'Cliente', '2026-01-20', '2026-02-20', -100, 0, -100, 0, -100, 1, 'DOP', $4, $5)`,
       [creditNote, org, `NC-${creditNote.slice(0, 8)}`, customer, invoice],
     );
     for (const [id, parent] of [[line, invoice], [creditLine, creditNote]] as const) {
@@ -125,8 +125,8 @@ describeWithDb('tenant deletion', () => {
 
     // ── A collection into a bank account, and a payment batch out of one ──────
     await query(
-      `INSERT INTO customer_payments (id, organization_id, customer_id, bank_account_id, total_amount, payment_date)
-       VALUES ($1, $2, $3, $4, 100, '2026-01-15')`,
+      `INSERT INTO customer_payments (id, organization_id, customer_id, bank_account_id, total_amount, payment_date, currency_code)
+       VALUES ($1, $2, $3, $4, 100, '2026-01-15', 'DOP')`,
       [payment, org, customer, bankA],
     );
     await query(
@@ -184,8 +184,8 @@ describeWithDb('tenant deletion', () => {
     await query(`UPDATE products SET category_id = $1 WHERE id = $2`, [category, product]);
     await query(`INSERT INTO suppliers (id, organization_id, name) VALUES ($1, $2, 'Proveedor')`, [supplier, org]);
     await query(
-      `INSERT INTO purchase_orders (id, organization_id, supplier_id, number, order_date)
-       VALUES ($1, $2, $3, $4, '2026-01-03')`,
+      `INSERT INTO purchase_orders (id, organization_id, supplier_id, number, order_date, currency_code)
+       VALUES ($1, $2, $3, $4, '2026-01-03', 'DOP')`,
       [order, org, supplier, `OC-${order.slice(0, 8)}`],
     );
     await query(

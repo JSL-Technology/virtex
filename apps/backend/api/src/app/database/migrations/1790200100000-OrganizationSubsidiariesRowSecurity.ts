@@ -116,6 +116,9 @@ export class OrganizationSubsidiariesRowSecurity1790200100000 implements Migrati
           parent_organization_id = NULLIF(current_setting('app.current_organization', true), '')::uuid
           AND organization_in_current_tenant(subsidiary_organization_id)
         )`);
+    // The schema's owner maintains every company's rows here too, as on every table under row-level
+    // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
+    await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
@@ -124,6 +127,7 @@ export class OrganizationSubsidiariesRowSecurity1790200100000 implements Migrati
     await queryRunner.query(`DROP POLICY IF EXISTS subsidiaries_within_tenant_read ON organization_subsidiaries`);
     await queryRunner.query(`ALTER TABLE organization_subsidiaries NO FORCE ROW LEVEL SECURITY`);
     await queryRunner.query(`ALTER TABLE organization_subsidiaries DISABLE ROW LEVEL SECURITY`);
+    await queryRunner.query(`DROP POLICY IF EXISTS schema_owner ON organization_subsidiaries`);
     await queryRunner.query(`DROP INDEX IF EXISTS "UQ_organization_subsidiaries_one_active_parent"`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS organization_in_current_tenant(uuid)`);
   }

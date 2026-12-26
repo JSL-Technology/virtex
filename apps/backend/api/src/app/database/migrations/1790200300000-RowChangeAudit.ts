@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * The database records every change to an audited table, whatever wrote it (AUDIT-010, ADR-0042).
+ * The database records every change to an audited table, whatever wrote it (AUDIT-010, ADR-0044).
  *
  * ## What was wrong
  *
@@ -26,7 +26,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *     each table whose entity is `@Audited()`, in the same statement as the change. If the row
  *     cannot be written, the change fails with it: a change without its trail is not committed.
  *   - The person, the impersonator, the company and the origin are the four claims each unit of work
- *     stamps on its connection (ADR-0041). The database cannot know who is behind a request: what
+ *     stamps on its connection (ADR-0043). The database cannot know who is behind a request: what
  *     the application stamps is what it records. The roles it records cannot be forged: the one
  *     that logged in, and the one the session set, which it may only set to a role it belongs to.
  *   - Columns whose name says they hold a secret (`password`, `secret`, `token`, `hash`, `totp`,
@@ -76,7 +76,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *   - `up` changes no data. It creates the role (if absent), the schema, the table, the functions
  *     and the triggers. From then on every write to an audited table also writes its row: one more
  *     INSERT per row changed, in the same statement.
- *   - It does not depend on the application version: the claims are stamped since ADR-0041, and a
+ *   - It does not depend on the application version: the claims are stamped since ADR-0043, and a
  *     connection without them is recorded with origin `sql:<role>@<application>`.
  *   - `down` drops the triggers, the functions, the table and the schema, and revokes the grants:
  *     everything returns to its previous state, **and the rows captured are lost**. Before reverting
@@ -94,16 +94,16 @@ export class RowChangeAudit1790200300000 implements MigrationInterface {
   static readonly AUDITED_TABLES: readonly string[] = [
     'account_defaults', 'accounting_periods', 'accounts', 'approval_policy_steps', 'bank_accounts',
     'bank_statements', 'bank_transactions', 'bank_transfers', 'banks', 'branches', 'budget_lines',
-    'budget_settings', 'budgets', 'collections_settings', 'customer_payments', 'customers',
+    'budget_settings', 'budgets', 'collections_settings', 'compliance_settings', 'customer_payments', 'customers',
     'document_nodes', 'employee_compensations', 'employees', 'fixed_asset', 'fixed_asset_books',
     'fixed_asset_settings', 'intercompany_transactions', 'inventory_adjustments', 'invoices',
     'invoicing_settings', 'journals', 'ledger_settings', 'ledgers', 'number_series',
     'number_series_counters', 'organization_domains', 'organization_settings',
     'organization_subsidiaries', 'payment_batches', 'payment_methods', 'payroll_company_parameters',
     'payroll_concepts', 'payroll_income_tax_brackets', 'payroll_runs', 'payroll_statutory_contributions',
-    'payroll_statutory_references', 'pos_sales', 'pos_shifts', 'price_list_items', 'price_lists',
+    'payroll_statutory_references', 'pos_sale_returns', 'pos_sales', 'pos_shifts', 'price_list_items', 'price_lists',
     'procurement_settings', 'products', 'purchase_agreements', 'purchase_order_receipts',
-    'purchase_orders', 'purchase_requisitions', 'quotes', 'reconciliation_matches',
+    'purchase_orders', 'purchase_requisitions', 'quotes', 'received_fiscal_documents', 'reconciliation_matches',
     'reconciliation_rules', 'replenishment_agent_settings', 'roles', 'security_policies',
     'supplier_quotes', 'suppliers', 'tax_jurisdictions', 'taxes', 'tenant_price_index_values',
     'tenant_withholding_regimes', 'user_branch_access', 'vendor_bills', 'vendor_debit_note',
@@ -393,6 +393,9 @@ export class RowChangeAudit1790200300000 implements MigrationInterface {
           FOR EACH STATEMENT EXECUTE FUNCTION audit.capture_row_change(${args})
       `);
     }
+    // The schema's owner maintains every company's rows here too, as on every table under row-level
+    // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
+    await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

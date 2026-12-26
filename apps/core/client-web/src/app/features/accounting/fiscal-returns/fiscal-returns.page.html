@@ -1,4 +1,5 @@
 <vx-list-shell
+  stacked
   titleKey="fiscal_returns.title"
   subtitleKey="fiscal_returns.subtitle"
   [count]="months().length"
@@ -99,6 +100,12 @@
           <vx-badge [tone]="tone(cell.kind, cell.month)">{{ 'fiscal_returns.states.' + state(cell.kind, cell.month) | translate }}</vx-badge>
         </header>
 
+        @if (dispensationOf(cell.kind, cell.month); as dispensation) {
+          <p class="fr-detail__note" role="note">
+            {{ dispensation.messageKey | translate: dispensation.params ?? {} }}
+          </p>
+        }
+
         @if (selectedFiling(); as filing) {
           <dl class="fr-facts">
             <div>
@@ -165,6 +172,30 @@
                       (ngModelChange)="setOption(cell.kind, option, $event)"
                     />
                   }
+                  @case ('AMOUNT') {
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      maxlength="22"
+                      placeholder="0.00"
+                      [id]="'fr-opt-' + cell.kind + '-' + option.name"
+                      [ngModel]="optionValue(cell.kind, option)"
+                      (ngModelChange)="setOption(cell.kind, option, $event)"
+                    />
+                  }
+                  @case ('PERCENT') {
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      maxlength="9"
+                      placeholder="0 – 100 %"
+                      [id]="'fr-opt-' + cell.kind + '-' + option.name"
+                      [ngModel]="optionValue(cell.kind, option)"
+                      (ngModelChange)="setOption(cell.kind, option, $event)"
+                    />
+                  }
                   @default {
                     <input
                       type="text"
@@ -206,12 +237,12 @@
         <header class="fr-detail__header">
           <h2>{{ filing.labelKey | translate }}</h2>
         </header>
-        <p class="fr-hint">{{ 'fiscal_returns.on_request_help' | translate }}</p>
+        <p class="fr-hint">{{ panelHelp(filing) | translate }}</p>
         <div class="fr-options">
           <label class="doc-filter">
-            <span>{{ 'fiscal_returns.period' | translate }}</span>
+            <span>{{ (filing.periodicity === 'ANNUAL' ? 'fiscal_returns.closing_month' : 'fiscal_returns.period') | translate }}</span>
             <select [ngModel]="requestMonth(filing.code)" (ngModelChange)="setRequestMonth(filing.code, $event)">
-              @for (month of months(); track month) {
+              @for (month of requestMonthsOf(filing); track month) {
                 <option [ngValue]="month">{{ monthDate(month) | vxDate: 'monthYear' : true }}</option>
               }
             </select>
@@ -235,6 +266,30 @@
                 @case ('DATE') {
                   <vx-date-field
                     [inputId]="'fr-opt-' + filing.code + '-' + option.name"
+                    [ngModel]="optionValue(filing.code, option)"
+                    (ngModelChange)="setOption(filing.code, option, $event)"
+                  />
+                }
+                @case ('AMOUNT') {
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    maxlength="22"
+                    placeholder="0.00"
+                    [id]="'fr-opt-' + filing.code + '-' + option.name"
+                    [ngModel]="optionValue(filing.code, option)"
+                    (ngModelChange)="setOption(filing.code, option, $event)"
+                  />
+                }
+                @case ('PERCENT') {
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    maxlength="9"
+                    placeholder="0 – 100 %"
+                    [id]="'fr-opt-' + filing.code + '-' + option.name"
                     [ngModel]="optionValue(filing.code, option)"
                     (ngModelChange)="setOption(filing.code, option, $event)"
                   />

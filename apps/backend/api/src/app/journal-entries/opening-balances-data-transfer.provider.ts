@@ -20,6 +20,7 @@ import { LedgerNarrativeService } from './ledger-narrative.service';
 import { accountNameIn } from '../chart-of-accounts/chart-of-accounts-data-transfer.provider';
 import { described } from '../contracts/ledger-posting/ledger-text';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** Recorded on the entry, so the books say where an opening balance came from. */
 const SYSTEM_REASON = 'opening-balances-import';
@@ -245,10 +246,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
       // Read again inside the transaction: the chart may have changed since the file was checked.
       for (const code of codes) this.assertUsable(accounts.get(code), code);
 
-      const [settings] = await manager.query(
-        `SELECT base_currency AS "baseCurrency" FROM organization_settings WHERE organization_id = $1`,
-        [context.organizationId],
-      );
+      const baseCurrency = await organizationBaseCurrency(manager, context.organizationId);
       const journal = await this.journals.requireByCode(context.organizationId, 'GENERAL', manager);
       const words = await this.narrative.describeAll(manager, context.organizationId, {
         entry: { key: 'ledger.opening_balances.entry' },
@@ -261,7 +259,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
           date: dtos[0].date,
           ...described(words.entry),
           journalId: journal.id,
-          currencyCode: settings?.baseCurrency ?? 'USD',
+          currencyCode: baseCurrency,
           exchangeRate: 1,
           entryType: JournalEntryType.OPENING_BALANCE,
           lines: dtos.map((dto) => ({

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Repository, EntityManager } from 'typeorm';
-import { CostingMethod, Product, ProductKind } from './entities/product.entity';
+import { Product, ProductKind } from './entities/product.entity';
 import { StockMovementType } from '../supply-chain/entities/stock-movement.entity';
 import { standardSalesTaxRate } from './contracts/sellable-product.contract';
 import { GoodsReceiptPort, GoodsReceiptRequest, GoodsReceiptResult, GoodsReturnRequest, ReceivedCostAdjustment } from './contracts/goods-receipt.contract';
@@ -13,9 +13,12 @@ import { ProductImagesService } from './product-images.service';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
 import { ProductCategoriesService } from './product-categories.service';
 import { likeTerm } from '../common/database/search-term';
+import { CursorQueryDto, cursorPage } from '../common/public-api/cursor-page';
+import { marketExcise } from '../markets';
 
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { roundAmount } from '../common/money';
 
 /** Documents that name a product by id. A product on any of them is deactivated, not deleted. */
 const PRODUCT_DEPENDENTS: readonly DependentReference[] = [
@@ -40,6 +43,8 @@ export interface StockMovementContext {
   reference: string;
   sourceType: string;
   sourceId: string | null;
+  /** See `StockMove.alreadyLeft`. */
+  alreadyLeft?: boolean;
 }
 
 /** At most this many attributes on a product, each key and value bounded. */
@@ -56,6 +61,16 @@ export function normaliseAttributes(
   const entries = Object.entries(attributes)
     .map(([key, value]) => [String(key).trim().slice(0, 40), value == null ? '' : String(value).trim().slice(0, 120)])
     .filter(([key, value]) => key && value)
+    .slice(0, MAX_ATTRIBUTES);
+  return entries.length ? Object.fromEntries(entries) : null;
+}
+
+/** Codes a market requires of an item: bounded keys and values, nothing empty. */
+export function normaliseFiscalCodes(codes: Record<string, unknown> | null | undefined): Record<string, string> | null {
+  if (!codes || typeof codes !== 'object' || Array.isArray(codes)) return null;
+  const entries = Object.entries(codes)
+    .map(([key, value]) => [String(key).trim().slice(0, 40), value == null ? '' : String(value).trim().slice(0, 100)])
+    .filter(([key, value]) => /^[A-Za-z][A-Za-z0-9_]*$/.test(key) && value)
     .slice(0, MAX_ATTRIBUTES);
   return entries.length ? Object.fromEntries(entries) : null;
 }
@@ -82,6 +97,38 @@ export class InventoryService implements GoodsReceiptPort {
    * The tax a product charges per unit is a FIXED tax of the same company (FAC-TX-01). Read by SQL:
    * the catalogue belongs to configuration, and inventory only checks the row it points at.
    */
+  /**
+   * The product's fiscal codes, trimmed, and checked against its market's excise rules where the
+   * market declares any (audit 2026-12-12, N-03): a Dominican product that names an ISC code states
+   * the degrees, volumes and retail price the DGII recomputes it from, names the specific amount in
+   * force as its fixed tax where the market publishes no catalogue of them and it is not sold in
+   * bulk, and carries no excise rate of the tenant's
+   * beside the market's, which would charge it twice.
+   */
+  private async checkedFiscalCodes(
+    manager: EntityManager,
+    organizationId: string,
+    raw: Record<string, unknown> | null | undefined,
+    product: { exciseRate?: number | null; exciseTaxId?: string | null; unitOfMeasure?: string | null },
+  ): Promise<Record<string, string> | null> {
+    const codes = normaliseFiscalCodes(raw);
+    if (!codes) return null;
+    const [org] = await manager.query(`SELECT "country" FROM "organizations" WHERE "id" = $1`, [organizationId]);
+    const excise = marketExcise(org?.country ?? null);
+    if (!excise || !excise.appliesTo(codes)) return codes;
+    const refusal = excise.validateAttributes(codes);
+    if (refusal) throw new BadRequestError(refusal.messageKey, refusal.params);
+    if (Number(product.exciseRate ?? 0) > 0) throw new BadRequestError('inventory.excise_rate_beside_market_codes');
+    const bulk = ['18', 'GRAN', 'GRANEL'].includes(String(product.unitOfMeasure ?? '').trim().toUpperCase());
+    const specific = excise.taxes.find((tax) => tax.kind === 'SPECIFIC' && Object.values(codes).includes(tax.code));
+    // A market that publishes its specific amounts (the DGII's catalogue, R-07) prices them itself;
+    // the product's own fixed tax is then only the fallback for dates that catalogue does not cover.
+    if (specific && !bulk && !product.exciseTaxId && !excise.specificCoverage) {
+      throw new BadRequestError('inventory.specific_excise_needs_fixed_tax', { code: specific.code });
+    }
+    return codes;
+  }
+
   private async assertFixedTax(manager: EntityManager, organizationId: string, taxId: string | null | undefined): Promise<void> {
     if (!taxId) return;
     const [tax] = await manager.query(`SELECT "name", "type" FROM "taxes" WHERE "id" = $1 AND "organization_id" = $2`, [taxId, organizationId]);
@@ -112,11 +159,13 @@ export class InventoryService implements GoodsReceiptPort {
             : await standardSalesTaxRate(manager, organizationId)
           : 0;
       await this.assertFixedTax(manager, organizationId, createProductDto.exciseTaxId);
+      const fiscalCodes = await this.checkedFiscalCodes(manager, organizationId, createProductDto.fiscalCodes, createProductDto);
       const { stock: openingStock = 0, warehouseId, imageIds = [], ...fields } = createProductDto;
       let product = await manager.save(
         manager.create(Product, {
           ...fields,
           attributes: normaliseAttributes(fields.attributes),
+          fiscalCodes,
           stock: 0,
           taxTreatment: treatment,
           taxRate,
@@ -179,6 +228,14 @@ export class InventoryService implements GoodsReceiptPort {
     return query.getMany();
   }
 
+  /** The catalogue a page at a time, for a program that walks it whole (`GET /public/products`). */
+  page(organizationId: string, query: CursorQueryDto & { search?: string }) {
+    const found = this.productRepository.createQueryBuilder('product').where('product.organizationId = :organizationId', { organizationId });
+    const term = likeTerm(query.search);
+    if (term) found.andWhere('(product.name ILIKE :term OR product.sku ILIKE :term OR product.barcode ILIKE :term)', { term });
+    return cursorPage(found, query);
+  }
+
   async findOne(id: string, organizationId: string): Promise<Product> {
     const product = await this.productRepository.findOne({
       where: { id, organizationId },
@@ -232,6 +289,23 @@ export class InventoryService implements GoodsReceiptPort {
       if (changes.taxTreatment && changes.taxTreatment !== 'TAXED') changes.taxRate = 0;
       if (changes.exciseTaxId !== undefined) await this.assertFixedTax(manager, organizationId, changes.exciseTaxId);
       if (changes.attributes !== undefined) changes.attributes = normaliseAttributes(changes.attributes);
+      if (
+        changes.fiscalCodes !== undefined ||
+        changes.exciseRate !== undefined ||
+        changes.exciseTaxId !== undefined ||
+        changes.unitOfMeasure !== undefined
+      ) {
+        changes.fiscalCodes = await this.checkedFiscalCodes(
+          manager,
+          organizationId,
+          changes.fiscalCodes !== undefined ? changes.fiscalCodes : product.fiscalCodes,
+          {
+            exciseRate: changes.exciseRate !== undefined ? changes.exciseRate : product.exciseRate,
+            exciseTaxId: changes.exciseTaxId !== undefined ? changes.exciseTaxId : product.exciseTaxId,
+            unitOfMeasure: changes.unitOfMeasure !== undefined ? changes.unitOfMeasure : product.unitOfMeasure,
+          },
+        );
+      }
 
       // A price or cost that changes leaves a row behind: who, when, from what, to what.
       const before = { price: Number(product.price), cost: Number(product.cost) };
@@ -283,7 +357,14 @@ export class InventoryService implements GoodsReceiptPort {
     actorUserId: string | null = null,
   ): Promise<void> {
     await this.db.transaction(async (manager) => {
-      const product = await manager.findOne(Product, { where: { id, organizationId } });
+      // Locked whole, key included, before anything else: its stock is read here and given back below,
+      // and a sale in between would be of a product that is no more.
+      const product = await manager
+        .createQueryBuilder(Product, 'product')
+        .where('product.id = :id', { id })
+        .andWhere('product.organizationId = :organizationId', { organizationId })
+        .setLock('pessimistic_write')
+        .getOne();
       if (!product) {
         throw new NotFoundError('inventory.product_id_not_found', { id });
       }
@@ -295,6 +376,11 @@ export class InventoryService implements GoodsReceiptPort {
       await this.posting.postValuationChange(manager, product, before, actorUserId);
       await manager.remove(product);
     });
+  }
+
+  /** The goods a document will move, held before its numbers and its entries: see `StockLedgerService.hold`. */
+  holdGoods(manager: EntityManager, organizationId: string, productIds: Iterable<string | null | undefined>): Promise<void> {
+    return this.ledger.hold(manager, organizationId, productIds);
   }
 
   /**
@@ -321,19 +407,24 @@ export class InventoryService implements GoodsReceiptPort {
       reference: movement.reference,
       sourceType: movement.sourceType,
       sourceId: movement.sourceId,
+      alreadyLeft: movement.alreadyLeft,
     });
     return { unitCost: Number(product.cost) };
   }
 
-  /** Goods coming back — a credit note that restocks — into the document's warehouse. */
+  /**
+   * Goods coming back — a credit note that restocks — into the document's warehouse. Returns the
+   * unit cost they came back at, so a caller posting the cost reversal (a till return) values it as
+   * the kardex line does.
+   */
   async increaseStock(
     productId: string,
     quantity: number,
     manager: EntityManager,
     organizationId: string,
     movement: StockMovementContext,
-  ): Promise<void> {
-    await this.ledger.move(manager, organizationId, {
+  ): Promise<{ unitCost: number }> {
+    const { product } = await this.ledger.move(manager, organizationId, {
       productId,
       warehouseId: await this.ledger.resolveWarehouse(manager, organizationId, movement.place),
       quantity: Math.abs(quantity),
@@ -342,6 +433,7 @@ export class InventoryService implements GoodsReceiptPort {
       sourceType: movement.sourceType,
       sourceId: movement.sourceId,
     });
+    return { unitCost: Number(product.cost) };
   }
 
   /**
@@ -367,6 +459,7 @@ export class InventoryService implements GoodsReceiptPort {
     const posted: Array<{ description: string; amount: number }> = [];
     let warehouseId: string | null = null;
 
+    await this.ledger.hold(manager, organizationId, receipt.lines.map((line) => line.productId));
     for (const line of receipt.lines) {
       if (!line.productId || line.quantity <= 0) {
         stocked.push(false);
@@ -381,14 +474,13 @@ export class InventoryService implements GoodsReceiptPort {
       const onHand = Number(product.stock);
       const previousCost = Number(product.cost);
       const averagingBase = Math.max(onHand, 0);
-      if (product.costingMethod === CostingMethod.WEIGHTED_AVERAGE || !product.costingMethod) {
-        const denominator = averagingBase + line.quantity;
-        product.cost =
-          denominator > 0
-            ? Math.round(((averagingBase * previousCost + line.quantity * line.unitCost) / denominator) * 1e6) / 1e6
-            : line.unitCost;
-        await manager.save(Product, product);
-      }
+      // `line.quantity` is positive here and the base never negative, so there is always something to
+      // average over.
+      product.cost = roundAmount(
+        (averagingBase * previousCost + line.quantity * line.unitCost) / (averagingBase + line.quantity),
+        6,
+      );
+      await manager.save(Product, product);
 
       warehouseId ??= await this.ledger.resolveWarehouse(manager, organizationId, receipt.place);
       await this.ledger.move(manager, organizationId, {
@@ -405,7 +497,7 @@ export class InventoryService implements GoodsReceiptPort {
       stocked.push(true);
       posted.push({
         description: product.name,
-        amount: Math.round(line.quantity * line.unitCost * 100) / 100,
+        amount: roundAmount(line.quantity * line.unitCost),
       });
     }
 
@@ -424,7 +516,7 @@ export class InventoryService implements GoodsReceiptPort {
   /**
    * Undo a receipt (see `GoodsReceiptPort.returnGoods`).
    *
-   * For a weighted-average item the receipt's value comes back out of the average exactly as it
+   * Every item is valued at its weighted average, and the receipt's value comes back out of the average exactly as it
    * went in: what remains is valued at (stock × cost − returned × receipt cost) / remaining stock.
    * That keeps the inventory account and the stock it describes equal once the return entry
    * (Dr GRNI / Cr Inventory, at the same values) is posted. If nothing remains, the cost is left as it was — there is nothing left to value.
@@ -436,22 +528,20 @@ export class InventoryService implements GoodsReceiptPort {
     actorUserId: string | null,
   ): Promise<string | null> {
     const returned: Array<{ description: string; amount: number }> = [];
+    await this.ledger.hold(manager, organizationId, request.lines.map((line) => line.productId));
     for (const line of request.lines) {
       if (line.quantity <= 0) continue;
       const product = await this.lockProduct(line.productId, organizationId, manager);
       if (product.kind === ProductKind.SERVICE) continue;
-      returned.push({ description: product.name, amount: Math.round(line.quantity * line.unitCost * 100) / 100 });
+      returned.push({ description: product.name, amount: roundAmount(line.quantity * line.unitCost) });
       const warehouseId =
         request.warehouseId ?? (await this.ledger.resolveWarehouse(manager, organizationId, request.place ?? {}));
 
       const onHand = Number(product.stock);
       const remaining = onHand - line.quantity;
-      if (
-        (product.costingMethod === CostingMethod.WEIGHTED_AVERAGE || !product.costingMethod) &&
-        remaining > 0
-      ) {
+      if (remaining > 0) {
         const value = onHand * Number(product.cost) - line.quantity * line.unitCost;
-        product.cost = Math.max(0, Math.round((value / remaining) * 1e6) / 1e6);
+        product.cost = Math.max(0, roundAmount(value / remaining, 6));
         await manager.save(Product, product);
       }
 
@@ -482,8 +572,19 @@ export class InventoryService implements GoodsReceiptPort {
     );
   }
 
-  /** See `GoodsReceiptPort.absorbReceivedCostDifference`. */
-  async absorbReceivedCostDifference(
+  /** See `GoodsReceiptPort.absorbReceivedCostDifferences`. */
+  async absorbReceivedCostDifferences(
+    manager: EntityManager,
+    organizationId: string,
+    adjustments: readonly ReceivedCostAdjustment[],
+  ): Promise<Array<{ absorbed: number; units: number }>> {
+    await this.ledger.hold(manager, organizationId, adjustments.map((adjustment) => adjustment.productId));
+    const answers: Array<{ absorbed: number; units: number }> = [];
+    for (const adjustment of adjustments) answers.push(await this.absorbReceivedCostDifference(manager, organizationId, adjustment));
+    return answers;
+  }
+
+  private async absorbReceivedCostDifference(
     manager: EntityManager,
     organizationId: string,
     adjustment: ReceivedCostAdjustment,
@@ -492,20 +593,19 @@ export class InventoryService implements GoodsReceiptPort {
     if (!adjustment.amount || adjustment.quantity <= 0) return none;
     const product = await this.lockProduct(adjustment.productId, organizationId, manager);
     if (product.kind === ProductKind.SERVICE) return none;
-    if (product.costingMethod && product.costingMethod !== CostingMethod.WEIGHTED_AVERAGE) return none;
 
     const onHand = Math.max(Number(product.stock), 0);
     if (onHand <= 0) return none;
     // Of the units this difference is about, at most what is still on the shelf can carry it.
     const units = Math.min(onHand, adjustment.quantity);
-    const absorbed = Math.round(((adjustment.amount * units) / adjustment.quantity) * 100) / 100;
+    const absorbed = roundAmount((adjustment.amount * units) / adjustment.quantity);
     if (absorbed === 0) return none;
     const value = onHand * Number(product.cost) + absorbed;
     // Never below zero: a give-back larger than the stock is worth is not absorbed at all.
     if (value < 0) return none;
-    product.cost = Math.round((value / onHand) * 1e6) / 1e6;
+    product.cost = roundAmount(value / onHand, 6);
     await manager.save(Product, product);
-    return { absorbed, units: Math.round(units * 1e6) / 1e6 };
+    return { absorbed, units: roundAmount(units, 6) };
   }
 
   private async lockProduct(
@@ -517,7 +617,7 @@ export class InventoryService implements GoodsReceiptPort {
       .createQueryBuilder(Product, 'product')
       .where('product.id = :productId', { productId })
       .andWhere('product.organizationId = :organizationId', { organizationId })
-      .setLock('pessimistic_write')
+      .setLock('for_no_key_update')
       .getOne();
 
     if (!product) {

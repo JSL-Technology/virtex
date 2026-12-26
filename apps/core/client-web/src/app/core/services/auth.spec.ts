@@ -8,6 +8,13 @@ import { NotificationService } from './notification';
 import { WebSocketService } from './websocket.service';
 import { ErrorHandlerService } from './error-handler.service';
 import { Subject } from 'rxjs';
+import { startRegistration } from '@simplewebauthn/browser';
+
+// The WebAuthn ceremony needs a real authenticator; stub it so registerPasskey can be unit-tested.
+jest.mock('@simplewebauthn/browser', () => ({
+  startRegistration: jest.fn(),
+  startAuthentication: jest.fn(),
+}));
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -65,5 +72,29 @@ describe('AuthService', () => {
     service.login({ email: 'test@test.com', password: '123', recaptchaToken: 'token' }).subscribe();
     const req = httpMock.expectOne('http://test-api/v1/auth/login');
     expect(req.request.method).toBe('POST');
+  });
+
+  // The verify endpoint's DTO is `{ credential }` and the global ValidationPipe runs
+  // `forbidNonWhitelisted`; a flat payload was rejected 400. The ceremony result MUST be wrapped.
+  it('registerPasskey posts the ceremony result wrapped as { credential }', async () => {
+    const options = { challenge: 'abc' };
+    const credential = { id: 'cred-id', rawId: 'cred-id', response: {}, type: 'public-key' };
+    (startRegistration as jest.Mock).mockResolvedValue(credential);
+
+    const done = service.registerPasskey();
+
+    const optionsReq = httpMock.expectOne('http://test-api/v1/auth/webauthn/register/options');
+    expect(optionsReq.request.method).toBe('GET');
+    optionsReq.flush(options);
+
+    // Let `firstValueFrom(options)` and the mocked `startRegistration` settle before verify fires.
+    await new Promise((r) => setTimeout(r));
+
+    const verifyReq = httpMock.expectOne('http://test-api/v1/auth/webauthn/register/verify');
+    expect(verifyReq.request.method).toBe('POST');
+    expect(verifyReq.request.body).toEqual({ credential });
+    verifyReq.flush({ verified: true });
+
+    await done;
   });
 });

@@ -1,0 +1,13 @@
+await p.goto('http://localhost:4200/e/virtex-dev/invoices/new', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+await pickCustomer('Comercial Alfa SRL');
+await addLine(0, 'Laptop QA 14', 2);
+await addLine(1, 'Servicio de consultoría', 3);
+await p.waitForTimeout(800);
+await shot(p, '29a-factura-e31-contenido');
+console.log((await p.locator('#main-content').innerText()).slice(0, 2500).replace(/(PAB · balboa[\s\S]*?CNY · yuan renminbi)/, '[monedas]'));
+await p.getByText('Fiscal y cobro', { exact: true }).first().click();
+await p.waitForTimeout(1200);
+await shot(p, '29b-factura-e31-fiscal');
+console.log(JSON.stringify(await dumpCtrls(), null, 0).slice(0, 6000));
+const t = await p.locator('#main-content').innerText(); const i = t.indexOf('Fiscal y cobro'); console.log(t.slice(i, i+3000));

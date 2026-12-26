@@ -1,0 +1,190 @@
+@use 'fiscal-ui';
+
+:host {
+  display: block;
+}
+
+.authority-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  background: var(--warning-surface);
+
+  p {
+    margin: 0;
+  }
+}
+
+.authority-alert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--error-border);
+  border-radius: var(--radius-md);
+  background: var(--error-surface);
+
+  p {
+    margin: 0;
+  }
+
+  &__reason {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding-left: var(--space-3);
+    border-left: 3px solid var(--border-strong);
+    color: var(--content-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    align-self: flex-start;
+  }
+}
+
+.authority-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  p {
+    margin: 0;
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  &__outage {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--warning-border);
+    border-radius: var(--radius-md);
+    background: var(--warning-surface);
+
+    &--overdue {
+      border-color: var(--error-border);
+      background: var(--error-surface);
+    }
+  }
+
+  &__counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+    margin: 0;
+
+    dt {
+      font-size: var(--text-xs);
+      color: var(--content-secondary);
+    }
+
+    dd {
+      margin: 0;
+      font-weight: var(--font-semibold);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+.authority-environments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    font-weight: var(--font-semibold);
+    margin-bottom: var(--space-2);
+  }
+
+  .field-hint {
+    flex-basis: 100%;
+  }
+}
+
+.authority-review {
+  &__title {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+  }
+
+  &__list {
+    list-style: none;
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: baseline;
+  }
+
+  &__kind {
+    color: var(--content-secondary);
+    font-size: var(--text-sm);
+  }
+
+  &__reason {
+    flex: 1 1 16rem;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  &__number {
+    font-family: var(--font-mono, monospace);
+  }
+
+  &__reason {
+    color: var(--content-secondary);
+    overflow-wrap: anywhere;
+  }
+}
+
+.authority-history {
+  flex-basis: 100%;
+  padding: var(--space-3);
+  border-left: 3px solid var(--border-strong);
+  font-size: var(--text-sm);
+
+  &__title {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+  }
+
+  &__list {
+    margin: 0 0 var(--space-2);
+    padding-left: var(--space-4);
+    color: var(--content-secondary);
+    overflow-wrap: anywhere;
+  }
+}
+
+//  «DGII dijo:» y, a su lado, el mensaje: traducido arriba, original debajo.
+.authority-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+}

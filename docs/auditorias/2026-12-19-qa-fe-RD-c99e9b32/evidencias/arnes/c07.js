@@ -1,0 +1,11 @@
+await p.goto('http://localhost:4200/e/virtex-dev/overview#settings/profile', { waitUntil: 'networkidle' });
+await p.waitForTimeout(1500);
+const d = p.getByRole('dialog');
+const rnc = d.getByLabel('RNC');
+await rnc.fill('131123456');
+await rnc.blur();
+await p.waitForTimeout(800);
+await shot(p, '07-rnc-invalido');
+console.log('after invalid:', (await d.innerText()).match(/RNC[^\n]*\n[^\n]*\n[^\n]*/)?.[0]);
+const btns = await d.getByRole('button').allInnerTexts();
+console.log('buttons', JSON.stringify(btns.map(b=>b.trim()).filter(Boolean)));

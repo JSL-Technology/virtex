@@ -1,5 +1,5 @@
 import { Audited } from '../../audit/audited.decorator';
-import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, VersionColumn } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, VersionColumn, Check } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { Supplier } from '../../suppliers/entities/supplier.entity';
@@ -47,6 +47,7 @@ export enum PurchaseOrderStatus {
  */
 @Index('IDX_purchase_orders_org_branch', ['organizationId', 'branchId'])
 @Audited()
+@Check('CHK_purchase_orders_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity('purchase_orders')
 @Index('IDX_purchase_orders_org_number', ['organizationId', 'number'], { unique: true })
 @Index('IDX_purchase_orders_org_status', ['organizationId', 'status'])
@@ -84,7 +85,8 @@ export class PurchaseOrder extends BaseEntity {
   })
   status: PurchaseOrderStatus;
 
-  @Column({ name: 'currency_code', type: 'varchar', length: 3, default: 'USD' })
+  // Stated by every writer, never assumed (migration DocumentCurrencyWithoutDefault).
+  @Column({ name: 'currency_code', type: 'varchar', length: 3 })
   currencyCode: string;
 
   @Column('decimal', {

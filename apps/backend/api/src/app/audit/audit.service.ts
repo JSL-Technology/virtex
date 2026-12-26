@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager, Repository } from 'typeorm';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
 import { InjectTenantRepository, storeFor } from '../shared/tenancy/tenant-unit-of-work';
+import { currentApiKeyId } from '../shared/tenancy/tenant-context';
 
 /**
  * A trail row as read: the log plus what a reader needs to recognise it — the actor's display name,
@@ -41,7 +42,9 @@ export function recordLabelOf(log: Pick<AuditLog, 'newValue' | 'previousValue'>)
 /** An event as the trail writes it. */
 export interface TrailEvent {
   userId: string | null;
-  /** The company whose trail it belongs to; `null` for an event of no company (ADR-0041). */
+  /** The API key the change was made with, when it was (R-16): the person is then its owner. */
+  apiKeyId?: string | null;
+  /** The company whose trail it belongs to; `null` for an event of no company (ADR-0043). */
   organizationId: string | null;
   entity: string;
   entityId: string;
@@ -83,6 +86,7 @@ export async function appendTrailEvents(manager: EntityManager, events: readonly
       JSON.stringify(
         ofNoCompany.slice(start, start + EVENTS_PER_APPEND).map((event) => ({
           user_id: event.userId ?? null,
+          api_key_id: event.apiKeyId ?? null,
           entity: event.entity,
           entity_id: event.entityId,
           action: event.actionType,
@@ -98,6 +102,7 @@ export async function appendTrailEvents(manager: EntityManager, events: readonly
 function rowOf(event: TrailEvent): Partial<AuditLog> {
   return {
     userId: event.userId ?? null,
+    apiKeyId: event.apiKeyId ?? null,
     entity: event.entity,
     entityId: event.entityId,
     actionType: event.actionType,
@@ -165,6 +170,7 @@ export class AuditTrailService {
     const event: TrailEvent = {
       userId,
       organizationId: organizationId === undefined ? actingFor : organizationId,
+      apiKeyId: currentApiKeyId(),
       entity,
       entityId,
       actionType,
@@ -216,7 +222,12 @@ export class AuditTrailService {
   async recordManyWithManager(manager: EntityManager, events: readonly TrailEvent[]): Promise<void> {
     await appendTrailEvents(
       manager,
-      events.map((event) => ({ ...event, userId: event.userId ?? null, organizationId: event.organizationId ?? null })),
+      events.map((event) => ({
+        ...event,
+        userId: event.userId ?? null,
+        apiKeyId: event.apiKeyId ?? currentApiKeyId(),
+        organizationId: event.organizationId ?? null,
+      })),
     );
   }
 

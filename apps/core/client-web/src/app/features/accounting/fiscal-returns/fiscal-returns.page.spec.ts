@@ -48,9 +48,17 @@ describe('FiscalReturnsPage', () => {
     ...overrides,
   });
 
-  const DGII: readonly ReturnFiling[] = ['606', '607', '608', '609'].map((code) =>
-    declared({ code, labelKey: `returns.do.${code}` }),
-  );
+  const DGII: readonly ReturnFiling[] = [
+    ...['606', '607', '608', '609'].map((code) => declared({ code, labelKey: `returns.do.${code}` })),
+    // Filed only when there is something to declare: no calendar column, but a panel.
+    declared({
+      code: 'IT-1',
+      labelKey: 'returns.do.it1',
+      tracked: false,
+      options: [{ name: 'saldoAFavorAnterior', labelKey: 'returns.do.option.it1_prior_credit', kind: 'AMOUNT', required: false }],
+    }),
+    declared({ code: '623', labelKey: 'returns.do.623', periodicity: 'ANNUAL', closingMonths: [3, 6, 9, 12], tracked: false }),
+  ];
 
   const SAT: readonly ReturnFiling[] = [
     declared({ code: 'catalogo', labelKey: 'returns.mx.catalogo', mediaType: 'application/xml', extension: 'xml' }),
@@ -153,6 +161,22 @@ describe('FiscalReturnsPage', () => {
     expect(page.onRequest().map((filing) => filing.code)).toEqual(['polizas']);
   });
 
+  it('offers every filing the calendar does not track in a panel: a monthly draft and an annual one by its closing month', () => {
+    const { page, fixture } = create('DO');
+    expect(page.onRequest().map((filing) => filing.code)).toEqual(['IT-1', '623']);
+    const annual = page.onRequest()[1];
+    expect(page.requestMonthsOf(annual)).toEqual([3, 6, 9, 12]);
+    expect(page.requestMonth('623')).toBe(12);
+    expect(page.panelHelp(annual)).toBe('fiscal_returns.annual_help');
+    expect(page.panelHelp(page.onRequest()[0])).toBe('fiscal_returns.untracked_help');
+
+    page.setRequestMonth('623', 3);
+    page.downloadOnRequest('623');
+    expect(service.download).toHaveBeenCalledWith('623', new Date().getFullYear(), 3, {});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('fiscal_returns.closing_month');
+  });
+
   it('says so, rather than showing an empty calendar, in a market that files nothing from here', () => {
     const { page } = create('CO');
     expect(page.filesNothing()).toBe(true);
@@ -178,6 +202,25 @@ describe('FiscalReturnsPage', () => {
     expect(page.state('606', 9)).toBe('overdue');
     // The year selector never offers a year before the company's first activity.
     expect(Math.min(...page.years())).toBe(2025);
+  });
+
+  it('marks «not required», never overdue, what the authority does not ask this company for (F-08)', () => {
+    const DISPENSATION = { messageKey: 'returns.do.dispensed_electronic_issuer', params: { code: '607' }, basis: 'NG 01-20' };
+    FILES['DO-E'] = DGII.map((option) => (option.code === '607' ? { ...option, dispensation: DISPENSATION } : option));
+    PACKS['DO-E'] = PACKS['DO'];
+    const { page } = create('DO-E', [
+      // A month generated with a serie B comprobante: owed, whatever the setup says.
+      filing({ kind: '607', month: 2, dispensation: null }),
+      filing({ kind: '608', month: 2, dispensation: { ...DISPENSATION, params: { code: '608' } } }),
+    ]);
+    page.setYear(2025);
+    page.load();
+
+    expect(page.state('607', 1)).toBe('dispensed');
+    expect(page.dispensationOf('607', 1)?.basis).toBe('NG 01-20');
+    expect(page.state('607', 2)).toBe('overdue');
+    expect(page.state('608', 2)).toBe('dispensed');
+    expect(page.state('606', 1)).toBe('overdue');
   });
 
   it('colours each month by where its return stands', () => {
@@ -268,6 +311,21 @@ describe('FiscalReturnsPage', () => {
       tipoSolicitud: 'FC',
       numOrden: 'ABC1234567/25',
     });
+  });
+
+  it('asks a draft for the figures only the taxpayer holds, as amounts, and sends them (R-10)', () => {
+    // The IT-1 left box 29 at zero: the balance in the company's favour on the last return, which only
+    // the return as filed states. Typed here, the draft liquidates boxes 33 and 34 with it.
+    const { page, fixture } = create('DO');
+    page.setYear(2025);
+    page.setRequestMonth('IT-1', 4);
+    const input = fixture.nativeElement.querySelector('#fr-opt-IT-1-saldoAFavorAnterior') as HTMLInputElement;
+    expect(input.getAttribute('inputmode')).toBe('decimal');
+
+    const [prior] = page.optionsFor('IT-1');
+    page.setOption('IT-1', prior, '12,500.00');
+    page.downloadOnRequest('IT-1');
+    expect(service.download).toHaveBeenLastCalledWith('IT-1', 2025, 4, { saldoAFavorAnterior: '12,500.00' });
   });
 
   it('saves the file under the name its authority gave it', () => {

@@ -90,6 +90,11 @@ export class UsersService {
       return this.http.post<{ avatarUrl: string }>(`${this.apiUrl}/profile/avatar`, formData);
   }
 
+  /** Clears the current user's profile photo, returning them to the default avatar. */
+  removeAvatar(): Observable<{ avatarUrl: string | null }> {
+      return this.http.delete<{ avatarUrl: string | null }>(`${this.apiUrl}/profile/avatar`);
+  }
+
   getUsers(options: {
     page: number;
     pageSize: number;

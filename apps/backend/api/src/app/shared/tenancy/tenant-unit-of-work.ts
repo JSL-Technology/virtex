@@ -14,7 +14,7 @@ import { currentTenantStore, TenantStore } from './tenant-context';
 import { forEachTenant, runAsPerson, runAsTenantJob, withPerson, withTenant } from './tenant-job';
 
 /**
- * The data access a service is given (AUDIT-006, ADR-0039).
+ * The data access a service is given (AUDIT-006, ADR-0041).
  *
  * ## What it replaces
  *
@@ -71,6 +71,14 @@ export class TenantUnitOfWork {
   /** Metadata of one entity (`DataSource.getMetadata`). */
   getMetadata(target: EntityTarget<ObjectLiteral>): EntityMetadata {
     return this.dataSource.getMetadata(target);
+  }
+
+  /**
+   * Whether the data source's pool is open (`DataSource.isInitialized`): false once the application
+   * has begun to shut down, so a long-running loop stops taking work it could no longer finish.
+   */
+  get isInitialized(): boolean {
+    return this.dataSource.isInitialized;
   }
 
   /** The database engine behind the data source (`DataSource.options.type`). */
@@ -160,8 +168,9 @@ export class TenantUnitOfWork {
     only?: readonly string[],
     onError?: (organizationId: string, error: unknown) => void,
     onSkip?: (skipped: ReadonlyArray<{ organizationId: string; reason: CompanyUnavailableReason }>) => void,
+    options: { concurrency?: number } = {},
   ): Promise<void> {
-    return forEachTenant(this.dataSource, work, only, onError, onSkip);
+    return forEachTenant(this.dataSource, work, only, onError, onSkip, options);
   }
 
   private store(): TenantStore | undefined {
@@ -184,11 +193,28 @@ export class TenantUnitOfWork {
 /** The current unit of work, if its connection belongs to `dataSource`. */
 export function storeFor(dataSource: DataSource): TenantStore | undefined {
   const store = currentTenantStore();
-  return store && store.manager.connection === dataSource ? store : undefined;
+  if (!store || store.manager.connection !== dataSource) return undefined;
+  // Work that outlived its request: its connection is being returned to the pool. A transaction it
+  // already opened may finish within the grace period; anything else would run between the RESET
+  // and the release, with no company stamped, or on a released runner. Refused, loudly, instead.
+  if (store.ended && !store.manager.queryRunner?.isTransactionActive) throw new UnitOfWorkEndedError(store.organizationId);
+  return store;
+}
+
+/** Work reached for a unit of work that is already over (`TenantStore.ended`). */
+export class UnitOfWorkEndedError extends Error {
+  constructor(organizationId: string | null) {
+    super(
+      `The unit of work of ${organizationId ? `company ${organizationId}` : 'a person'} is over and its ` +
+        'connection is going back to the pool: work started without being awaited cannot use it. ' +
+        'Await it inside the request, or give it a unit of work of its own (TenantUnitOfWork.run).',
+    );
+    this.name = 'UnitOfWorkEndedError';
+  }
 }
 
 /**
- * A `Repository` whose manager is the current unit of work's (ADR-0039).
+ * A `Repository` whose manager is the current unit of work's (ADR-0041).
  *
  * Built with the data source's DEFAULT manager, it answers `manager` on every read: the unit of
  * work's manager when one of the same data source is open, the default one otherwise. Built with a

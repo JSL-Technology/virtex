@@ -29,6 +29,7 @@
   }
   .fiscal-box .doc-title { font-size: 12px; font-weight: 700; letter-spacing: .04em; }
   .fiscal-box .ncf { font-size: 15px; font-weight: 700; font-family: 'Courier New', monospace; margin: 4px 0; }
+  .contingency-legend { margin: 10px 0 0; padding: 6px 10px; border: 1.5px solid #000; font-weight: 700; font-size: 11px; text-align: center; }
   .fiscal-box .meta { font-size: 9.5px; }
   .draft-banner {
     border: 1.5px dashed #a11; color: #a11; font-weight: 700;
@@ -46,12 +47,13 @@
     font-size: 9px; text-transform: uppercase; letter-spacing: .06em; text-align: left;
   }
   table.lines td { border-bottom: 1px solid #e3e3e3; padding: 5px 6px; vertical-align: top; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .center { text-align: center; }
+  .num, table.lines th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .center, table.lines th.center { text-align: center; }
 
   .footer-grid { display: flex; gap: 16px; margin-top: 14px; align-items: flex-start; }
   .verification { flex: 1; border: 1px solid #ccc; padding: 10px; text-align: center; }
-  .verification img { width: 34mm; height: 34mm; }
+  /* At least 22 x 22 mm of code with 3 mm clear on every side (Informe Técnico e-CF §18.2.3). */
+  .verification img { display: block; box-sizing: content-box; width: 34mm; height: 34mm; padding: 3mm; margin: 0 auto; }
   .verification .code { font-family: 'Courier New', monospace; font-size: 13px; font-weight: 700; letter-spacing: .12em; }
   .verification .label { font-size: 8.5px; text-transform: uppercase; letter-spacing: .08em; color: #555; }
 
@@ -60,6 +62,11 @@
   table.totals td.label { text-align: right; color: #333; }
   table.totals tr.grand td { border-top: 1.5px solid #111; font-weight: 700; font-size: 13px; padding-top: 6px; }
 
+  .reference { margin: 0 0 12px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 10px; }
+  .reference h2 { margin: 0 0 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  .reference p { margin: 1px 0; }
+  .excises { margin-top: 6px; font-size: 9px; color: #333; }
+  .excises td { padding: 1px 4px; }
   .notes { margin-top: 12px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 10px; }
   table.schedule { margin-top: 4px; border-collapse: collapse; }
   table.schedule th, table.schedule td { padding: 2px 8px; text-align: left; }
@@ -93,7 +100,7 @@
       </div>
     {{else}}
       <div class="fiscal-box">
-        <div class="doc-title">{{#if fiscal.electronic}}{{t 'invoice.pdf.electronic_title' title=title}}{{else}}{{title}}{{/if}}</div>
+        <div class="doc-title">{{#if titleIsTypeName}}{{title}}{{else}}{{#if fiscal.electronic}}{{t 'invoice.pdf.electronic_title' title=title}}{{else}}{{title}}{{/if}}{{/if}}</div>
         <div class="ncf">{{fiscal.number}}</div>
         <div class="meta">
           {{#if fiscal.validUntil}}{{t 'invoice.pdf.valid_until' date=fiscal.validUntil}}<br>{{/if}}
@@ -102,6 +109,14 @@
       </div>
     {{/if}}
   </header>
+
+  {{#if fiscal.contingencyLegend}}
+  <p class="contingency-legend">{{fiscal.contingencyLegend}}</p>
+  {{/if}}
+
+  {{#if gratuitous}}
+  <p class="contingency-legend">{{t 'invoice.pdf.gratuitous_legend'}}</p>
+  {{/if}}
 
   <div class="parties">
     <div class="party">
@@ -118,6 +133,16 @@
       {{#if fiscal.signedAt}}<p>{{t 'invoice.pdf.signed_signed' signedAt=fiscal.signedAt}}</p>{{/if}}
     </div>
   </div>
+
+  {{#if reference}}
+  <section class="reference">
+    <h2>{{t 'invoice.pdf.reference_title'}}</h2>
+    <p>{{t 'invoice.pdf.reference_document'}} <strong>{{reference.fiscalNumber}}</strong></p>
+    <p>{{t 'invoice.pdf.reference_issue_date'}} <strong>{{reference.issueDate}}</strong></p>
+    {{#if reference.reason}}<p>{{t 'invoice.pdf.reference_reason'}} {{#if reference.reasonCode}}{{reference.reasonCode}} — {{/if}}{{reference.reason}}</p>{{/if}}
+    {{#if reference.reasonText}}<p>{{reference.reasonText}}</p>{{/if}}
+  </section>
+  {{/if}}
 
   <table class="lines">
     <thead>
@@ -169,12 +194,20 @@
         {{#if totals.exempt}}<tr><td class="label">{{t 'invoice.pdf.exempt_amount'}}</td><td class="num">{{totals.exempt}}</td></tr>{{/if}}
         <tr><td class="label">{{t 'invoice.pdf.taxed_amount'}}</td><td class="num">{{totals.taxed}}</td></tr>
         <tr><td class="label">{{taxColumnHeader}}</td><td class="num">{{totals.tax}}</td></tr>
+        {{#if totals.excise}}<tr><td class="label">{{t 'invoice.pdf.excise_total'}}</td><td class="num">{{totals.excise}}</td></tr>{{/if}}
         {{#if totals.serviceCharge}}<tr><td class="label">{{t 'invoice.pdf.statutory_service_charge_10'}}</td><td class="num">{{totals.serviceCharge}}</td></tr>{{/if}}
         <tr class="grand"><td class="label">{{t 'invoice.pdf.total_currencycode' currencyCode=currencyCode}}</td><td class="num">{{totals.total}}</td></tr>
         {{#if totals.taxWithheld}}<tr><td class="label">{{t 'invoice.pdf.itbis_withheld'}}</td><td class="num">−{{totals.taxWithheld}}</td></tr>{{/if}}
         {{#if totals.incomeTaxWithheld}}<tr><td class="label">{{t 'invoice.pdf.income_tax_withheld'}}</td><td class="num">−{{totals.incomeTaxWithheld}}</td></tr>{{/if}}
         {{#if totals.netReceivable}}<tr><td class="label">{{t 'invoice.pdf.net_payable'}}</td><td class="num"><strong>{{totals.netReceivable}}</strong></td></tr>{{/if}}
       </table>
+      {{#if excises.length}}
+      <table class="excises" aria-label="{{t 'invoice.pdf.excise_detail'}}">
+        {{#each excises}}
+        <tr><td>{{this.code}}</td><td>{{this.label}}</td><td class="num">{{this.rate}}</td><td class="num">{{this.amount}}</td></tr>
+        {{/each}}
+      </table>
+      {{/if}}
     </div>
   </div>
 

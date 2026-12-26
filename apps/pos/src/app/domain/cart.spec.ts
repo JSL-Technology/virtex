@@ -5,6 +5,9 @@ import {
   filterCatalogue,
   findByCode,
   isOutOfStock,
+  lineSubtotal,
+  lineTax,
+  lineTotal,
   repriceCart,
   setQuantity,
   unitPriceAt,
@@ -29,11 +32,11 @@ const item = (over: Partial<CatalogueItem> = {}): CatalogueItem => ({
 describe('cart', () => {
   it('prices each line as the server does: per line, rounded to the cent, then summed', () => {
     const lines = addToCart([], item({ price: 0.335, taxRate: 0.18 }), 3).lines;
-    // 3 × 0.335 = 1.005 → 1.01 (line-rounded); tax 0.18 × 1.01 = 0.1818 → 0.18
+    // The unit price to the cent first, 0.34; 3 × 0.34 = 1.02; tax 0.18 × 1.02 = 0.1836 → 0.18
     expect(cartTotals(lines, 'DOP')).toMatchObject({
-      subtotal: 1.01,
+      subtotal: 1.02,
       tax: 0.18,
-      total: 1.19,
+      total: 1.2,
       units: 3,
       rate: 0.18,
     });
@@ -139,5 +142,23 @@ describe('cart', () => {
     it('an item an older server sent without breaks keeps its single price', () => {
       expect(addToCart([], item({ price: 385 }), 2).lines[0].price).toBe(385);
     });
+  });
+
+  it('charges a catalogue price of more than two decimals as the server does: rounded, then multiplied', () => {
+    // RD$10.3333 for a hundred: the till said 1,033.33, the server 1,033.00, and refused the sale.
+    const [line] = addToCart([], item({ price: 10.33, cataloguePrice: 10.3333, stock: 500 }), 100).lines;
+    expect(line.price).toBe(10.33);
+    expect(lineSubtotal(line)).toBe(1033);
+    expect(unitPriceAt({ price: 10.33, cataloguePrice: 10.3333, priceBreaks: [{ minQuantity: 12, price: 9.8765 }] }, 12)).toBe(9.88);
+    // In the tenant's currency, as the server rounds it (ARQ-05): a peso chileno has no cents.
+    expect(unitPriceAt({ price: 10.6, cataloguePrice: 10.6, priceBreaks: [] }, 1, 'CLP')).toBe(11);
+    expect(addToCart([], item({ price: 10.6, cataloguePrice: 10.6, stock: 5 }), 2, 'CLP').lines[0].price).toBe(11);
+  });
+
+  it('charges the tax the server charges on a price whose tax ends in half a cent', () => {
+    // RD$13.25 at 18 % is 2.385: the till said 2.38, the server 2.39, and the sale was refused.
+    const line = { price: 13.25, quantity: 1, taxRate: 0.18 };
+    expect(lineTax(line)).toBe(2.39);
+    expect(lineTotal(line)).toBe(15.64);
   });
 });

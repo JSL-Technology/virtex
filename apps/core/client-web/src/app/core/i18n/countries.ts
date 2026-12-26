@@ -38,6 +38,9 @@ export const ISO_COUNTRY_CODES: readonly string[] = Object.freeze([
   'ZA','ZM','ZW',
 ]);
 
+/** The only thing `Intl.DisplayNames` accepts here: it throws at anything else. */
+const ISO_CODE = /^[a-z]{2}$/i;
+
 /** A country as a picker shows it: the stored code, and the name the reader sees. */
 export interface CountryOption {
   code: string;
@@ -75,7 +78,7 @@ export class CountryNamesService {
    */
   readonly options = computed<CountryOption[]>(() => {
     const locale = this.store.locale();
-    const display = this.displayNames(locale);
+    const display = this.display();
     const collator = new Intl.Collator(locale, { sensitivity: 'base' });
 
     return ISO_COUNTRY_CODES.map((code) => ({ code, name: display(code) })).sort((a, b) =>
@@ -83,10 +86,13 @@ export class CountryNamesService {
     );
   });
 
-  /** One country's name, for showing a stored code outside a picker. */
+  /** Made once per language: a list names a country in every row, at every change on screen. */
+  private readonly display = computed(() => this.displayNames(this.store.locale()));
+
+  /** One country's name, for showing a stored code outside a picker. What is not a code is shown as it is. */
   nameOf(code: string | null | undefined): string {
     if (!code) return '';
-    return this.displayNames(this.store.locale())(code.toUpperCase());
+    return ISO_CODE.test(code) ? this.display()(code.toUpperCase()) : code;
   }
 
   /**

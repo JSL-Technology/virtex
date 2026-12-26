@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
 import { MAX_PAYMENT_TERM_DAYS } from '@virtex/shared/types';
 import { CreateCustomerDto } from './create-customer.dto';
@@ -16,9 +17,12 @@ export class ImportCustomerDto extends CreateCustomerDto {
   @IsOptional()
   paymentTermCode?: string;
 
+  // A cell of an imported file is text: only whole digits are a number of days. Anything else stays
+  // as written and is refused, never coerced (an empty cell would otherwise read as 0, due on receipt).
+  @Transform(({ value }) => (typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : value))
   @IsInt()
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   @Max(MAX_PAYMENT_TERM_DAYS, { message: `validation.constraints.max|{"max":${MAX_PAYMENT_TERM_DAYS}}` })
   @IsOptional()
-  creditDays?: number;
+  creditDays?: number | null;
 }

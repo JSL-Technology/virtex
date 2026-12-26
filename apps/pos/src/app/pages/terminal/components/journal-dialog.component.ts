@@ -6,7 +6,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { LucideAngularModule, Printer, Ban, Search } from 'lucide-angular';
+import { LucideAngularModule, Printer, Ban, Search, Undo2, RefreshCw } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import { DocumentsService } from '../../../core/documents.service';
@@ -14,9 +14,16 @@ import { PosSale } from '../../../core/pos-api.service';
 import { ToastService } from '../../../core/toast.service';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
+import { ReturnDialogComponent } from './return-dialog.component';
+import { fiscalStandingOf } from '../../../domain/fiscal-standing';
+
+/** A comprobante as printed on a ticket: B02…, E32…, or another market's prefixed number. */
+const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
 
 /**
- * The shift's sales: find a ticket, reprint it, and — as a supervisor — void it with a reason.
+ * The shift's sales: find a ticket, reprint it, and — as a supervisor — void it with a reason, or
+ * take goods back with a credit note. A sale of an earlier shift is found by the comprobante
+ * printed on its ticket; it can be returned and reprinted, not voided.
  *
  * A void is the supervisor's act because it puts money back out of the takings; the server enforces
  * `pos:manage_shifts`, and refuses on a shift that has already been cashed up.
@@ -28,6 +35,7 @@ import { DialogComponent } from './dialog.component';
     LucideAngularModule,
     TranslateModule,
     DialogComponent,
+    ReturnDialogComponent,
     ...FORMAT_PIPES,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +55,11 @@ import { DialogComponent } from './dialog.component';
           (input)="query.set($any($event.target).value)"
         />
       </label>
+      @if (lookupAvailable()) {
+        <button type="button" class="btn btn-sm lookup" (click)="lookUp()" [disabled]="lookingUp()">
+          {{ 'pos.journal.find_other_shift' | translate: { number: lookupNumber() } }}
+        </button>
+      }
 
       @if (loading()) {
         <p class="muted">{{ 'pos.journal.loading' | translate }}</p>
@@ -71,13 +84,29 @@ import { DialogComponent } from './dialog.component';
               @for (sale of visible(); track sale.id) {
                 <tr [class.voided]="sale.status === 'CANCELLED'">
                   <td class="num">{{ sale.createdAt | vxDate: 'time' }}</td>
-                  <td class="mono">{{ sale.id.slice(0, 8).toUpperCase() }}</td>
+                  <td class="mono">
+                    {{ sale.fiscalNumber || sale.id.slice(0, 8).toUpperCase() }}
+                    @if (!onThisShift(sale)) {
+                      <span class="tag">{{ 'pos.journal.other_shift' | translate }}</span>
+                    }
+                  </td>
                   <td>
                     {{
                       sale.customerName || ('pos.walk_in_customer' | translate)
                     }}
                   </td>
                   <td>
+                    @if (sale.fiscalCause) {
+                      <span class="tag tag--void">{{
+                        (sale.fiscalCause === 'REJECTED'
+                          ? 'pos.journal.rejected'
+                          : 'pos.journal.never_delivered') | translate
+                      }}</span>
+                    } @else if (fiscalStanding(sale); as standing) {
+                      <span class="tag" [class.tag--void]="standing === 'error'">{{
+                        'pos.journal.fiscal.' + standing | translate
+                      }}</span>
+                    }
                     @if (sale.status === 'CANCELLED') {
                       <span class="tag tag--void">{{
                         'pos.sale_status.cancelled' | translate
@@ -109,6 +138,36 @@ import { DialogComponent } from './dialog.component';
                     @if (auth.canSupervise() && sale.status === 'PAID') {
                       <button
                         type="button"
+                        class="icon-btn"
+                        (click)="returning.set(sale)"
+                        [attr.aria-label]="'pos.return.action' | translate"
+                        [title]="'pos.return.action' | translate"
+                      >
+                        <lucide-icon
+                          [img]="ReturnIcon"
+                          size="16"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    }
+                    @if (auth.canSupervise() && sale.status === 'PAID' && sale.fiscalCause) {
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        (click)="startReissue(sale)"
+                        [attr.aria-label]="'pos.reissue.action' | translate"
+                        [title]="'pos.reissue.action' | translate"
+                      >
+                        <lucide-icon
+                          [img]="ReissueIcon"
+                          size="16"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    }
+                    @if (auth.canSupervise() && sale.status === 'PAID' && onThisShift(sale)) {
+                      <button
+                        type="button"
                         class="icon-btn danger"
                         (click)="startVoid(sale)"
                         [attr.aria-label]="'pos.void.action' | translate"
@@ -123,6 +182,43 @@ import { DialogComponent } from './dialog.component';
                     }
                   </td>
                 </tr>
+                @if (reissuing()?.id === sale.id) {
+                  <tr class="void-row">
+                    <td colspan="6">
+                      <form
+                        class="void-form"
+                        (submit)="$event.preventDefault(); confirmReissue()"
+                      >
+                        <label class="field">
+                          {{ 'pos.reissue.reason' | translate }}
+                          <input
+                            type="text"
+                            minlength="3"
+                            maxlength="255"
+                            required
+                            [value]="reason()"
+                            (input)="reason.set($any($event.target).value)"
+                            autofocus
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          (click)="reissuing.set(null)"
+                        >
+                          {{ 'pos.cancel' | translate }}
+                        </button>
+                        <button
+                          type="submit"
+                          class="btn btn-sm btn-primary"
+                          [disabled]="reason().trim().length < 3 || busy()"
+                        >
+                          {{ 'pos.reissue.confirm' | translate }}
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                }
                 @if (voiding()?.id === sale.id) {
                   <tr class="void-row">
                     <td colspan="6">
@@ -179,6 +275,9 @@ import { DialogComponent } from './dialog.component';
         </div>
       }
     </pos-dialog>
+    @if (returning(); as sale) {
+      <pos-return-dialog [sale]="sale" (closed)="returning.set(null)" />
+    }
   `,
   styles: [
     `
@@ -265,6 +364,18 @@ import { DialogComponent } from './dialog.component';
       .danger:hover {
         color: var(--pos-danger) !important;
       }
+      .lookup {
+        margin-top: 8px;
+      }
+      .tag {
+        margin-left: 6px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: var(--pos-surface-2);
+        color: var(--pos-muted);
+        font-size: 0.7rem;
+        font-family: inherit;
+      }
       .void-row td {
         background: var(--pos-bg);
       }
@@ -291,6 +402,8 @@ export class JournalDialogComponent {
   protected readonly PrintIcon = Printer;
   protected readonly VoidIcon = Ban;
   protected readonly SearchIcon = Search;
+  protected readonly ReturnIcon = Undo2;
+  protected readonly ReissueIcon = RefreshCw;
 
   protected readonly loading = signal(true);
   protected readonly sales = signal<PosSale[]>([]);
@@ -298,6 +411,8 @@ export class JournalDialogComponent {
   protected readonly voiding = signal<PosSale | null>(null);
   protected readonly reason = signal('');
   protected readonly busy = signal(false);
+  protected readonly returning = signal<PosSale | null>(null);
+  protected readonly lookingUp = signal(false);
 
   protected readonly visible = computed(() => {
     const q = this.query().trim().toLocaleLowerCase();
@@ -305,6 +420,7 @@ export class JournalDialogComponent {
     return this.sales().filter(
       (sale) =>
         sale.id.toLocaleLowerCase().startsWith(q) ||
+        (sale.fiscalNumber ?? '').toLocaleLowerCase().startsWith(q) ||
         (sale.customerName ?? '').toLocaleLowerCase().includes(q) ||
         sale.items.some((line) =>
           line.productName.toLocaleLowerCase().includes(q),
@@ -312,8 +428,42 @@ export class JournalDialogComponent {
     );
   });
 
+  /** The query read as a comprobante, when it looks like one. */
+  protected readonly lookupNumber = computed(() => {
+    const candidate = this.query().trim().toUpperCase();
+    return FISCAL_NUMBER.test(candidate) && candidate.length >= 11 ? candidate : null;
+  });
+  /** A comprobante typed that no sale of this shift carries: it may be an earlier shift's. */
+  protected readonly lookupAvailable = computed(
+    () => !!this.lookupNumber() && !this.sales().some((sale) => sale.fiscalNumber === this.lookupNumber()),
+  );
+
   constructor() {
     this.load();
+  }
+
+  protected onThisShift(sale: PosSale): boolean {
+    return !!sale.shiftId && sale.shiftId === this.till.shift()?.id;
+  }
+
+  protected lookUp(): void {
+    const fiscalNumber = this.lookupNumber();
+    if (!fiscalNumber || this.lookingUp()) return;
+    this.lookingUp.set(true);
+    this.till.findSaleByFiscalNumber(fiscalNumber).subscribe({
+      next: (sale) => {
+        this.lookingUp.set(false);
+        if (!sale) {
+          this.toast.error('pos.journal.not_found');
+          return;
+        }
+        this.sales.update((list) => [sale, ...list.filter((s) => s.id !== sale.id)]);
+      },
+      error: (err) => {
+        this.lookingUp.set(false);
+        this.toast.error(this.till.errorKey(err, 'pos.journal.error'));
+      },
+    });
   }
 
   protected print(sale: PosSale): void {
@@ -323,6 +473,43 @@ export class JournalDialogComponent {
   protected startVoid(sale: PosSale): void {
     this.reason.set('');
     this.voiding.set(sale);
+  }
+
+  /** Where an electronic ticket stands with its authority, when it is not settled (QA-06). */
+  protected readonly fiscalStanding = fiscalStandingOf;
+
+  protected readonly reissuing = signal<PosSale | null>(null);
+
+  protected startReissue(sale: PosSale): void {
+    this.reason.set('');
+    this.voiding.set(null);
+    this.reissuing.set(sale);
+  }
+
+  /**
+   * The e-CF of a ticket the authority never accepted, sent again: the sale stands, the document is
+   * new. Whether it was rejected or never got there (its own rules refused it before it left), the
+   * correction is the same; the server decides whether the number can be kept.
+   */
+  protected confirmReissue(): void {
+    const sale = this.reissuing();
+    const reason = this.reason().trim();
+    if (!sale || reason.length < 3 || this.busy()) return;
+    this.busy.set(true);
+    this.till.reissueRejectedSale(sale, reason).subscribe({
+      next: (reissued) => {
+        this.busy.set(false);
+        this.reissuing.set(null);
+        this.toast.success('pos.reissue.done', { number: reissued.fiscalNumber ?? '' });
+        this.sales.update((list) =>
+          list.map((s) => (s.id === reissued.id ? { ...reissued, fiscalStatus: 'PENDING', fiscalCause: null } : s)),
+        );
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.toast.error(this.till.errorKey(err, 'pos.reissue.error'), this.till.errorParams(err));
+      },
+    });
   }
 
   protected confirmVoid(): void {

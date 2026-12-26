@@ -13,6 +13,18 @@
     </div>
 
     <div class="status">
+      <span
+        class="chip"
+        [class.chip--offline]="offline.offline()"
+        role="status"
+      >
+        <lucide-icon
+          [img]="offline.offline() ? icons.offline : icons.online"
+          size="14"
+          aria-hidden="true"
+        />
+        {{ (offline.offline() ? 'pos.offline' : 'pos.online') | translate }}
+      </span>
       <span class="chip" [title]="'pos.settings.terminal' | translate">
         @if (till.terminalId() === defaultTerminal) {
           {{ 'pos.terminal_default_label' | translate }}
@@ -47,18 +59,6 @@
           >{{ 'pos.no_shift_open' | translate }}</span
         >
       }
-      <span
-        class="chip"
-        [class.chip--offline]="!connectivity.online()"
-        role="status"
-      >
-        <lucide-icon
-          [img]="connectivity.online() ? icons.online : icons.offline"
-          size="14"
-          aria-hidden="true"
-        />
-        {{ (connectivity.online() ? 'pos.online' : 'pos.offline') | translate }}
-      </span>
     </div>
 
     <nav class="actions" [attr.aria-label]="'pos.actions' | translate">
@@ -149,6 +149,18 @@
     </nav>
   </header>
 
+  @if (offlineNotice(); as notice) {
+    <!-- Out of the bar, which a tablet has no room for: what it says must be seen on any screen. -->
+    <div class="notice" [class.notice--error]="notice.urgent" role="status">
+      <span>{{ notice.key | translate: { count: notice.count, date: (notice.until | vxDate: 'dateTime') } }}</span>
+      @if (notice.action) {
+        <button type="button" class="btn btn-sm" (click)="open('offline')" data-testid="pos-offline-review">
+          {{ notice.action | translate }}
+        </button>
+      }
+    </div>
+  }
+
   <main class="body">
     <pos-catalog-panel class="catalog" />
     <pos-ticket-panel
@@ -185,6 +197,9 @@
   }
   @case ('parked') {
     <pos-parked-dialog (closed)="closeDialog()" />
+  }
+  @case ('offline') {
+    <pos-offline-dialog (closed)="closeDialog()" />
   }
 }
 

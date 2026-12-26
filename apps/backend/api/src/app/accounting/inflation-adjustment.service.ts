@@ -377,7 +377,9 @@ export class InflationAdjustmentService {
     const policy: InflationAdjustmentPolicy = settings.inflationAdjustmentPolicy ?? 'NONE';
     const seriesCode = settings.inflationIndexSeriesCode ?? null;
     const series = priceIndexSeries(seriesCode);
-    const ledger = await this.ledgerOf(manager, organizationId, options.ledgerId).catch(() => null);
+    // A company with no ledger gets a plan that says so (a blocker), not a refusal; a database
+    // error is neither, and propagates.
+    const ledger = await this.findLedger(manager, organizationId, options.ledgerId);
     // The account by the one posting rule (ARQ-02): the column a person set, else the chart's role.
     const netMonetaryAccountId = (await determineAccounts(manager, organizationId, [AccountRole.INFLATION_ADJUSTMENT]))[
       AccountRole.INFLATION_ADJUSTMENT
@@ -734,12 +736,18 @@ export class InflationAdjustmentService {
   }
 
   private async ledgerOf(manager: EntityManager, organizationId: string, ledgerId?: string): Promise<Ledger> {
-    const ledger = ledgerId
-      ? await manager.findOne(Ledger, { where: { id: ledgerId, organizationId } })
-      : ((await manager.findOne(Ledger, { where: { organizationId, isDefault: true } })) ??
-        (await manager.findOne(Ledger, { where: { organizationId }, order: { createdAt: 'ASC' } })));
+    const ledger = await this.findLedger(manager, organizationId, ledgerId);
     if (!ledger) throw new UnprocessableEntityError('inflation_adjustment.no_ledger');
     return ledger;
+  }
+
+  /** The ledger named, or else the company's default (its first, when none is marked). */
+  private async findLedger(manager: EntityManager, organizationId: string, ledgerId?: string): Promise<Ledger | null> {
+    if (ledgerId) return manager.findOne(Ledger, { where: { id: ledgerId, organizationId } });
+    return (
+      (await manager.findOne(Ledger, { where: { organizationId, isDefault: true } })) ??
+      (await manager.findOne(Ledger, { where: { organizationId }, order: { createdAt: 'ASC' } }))
+    );
   }
 
   private postedRun(manager: EntityManager, organizationId: string, ledgerId: string, period: IsoMonth): Promise<InflationAdjustmentRun | null> {

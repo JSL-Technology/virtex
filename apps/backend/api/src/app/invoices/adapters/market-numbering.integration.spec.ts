@@ -4,6 +4,7 @@ import { Customer } from '../../customers/entities/customer.entity';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
@@ -87,7 +88,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
   });
 
   afterEach(async () => {
-    await db.admin.query(`DELETE FROM "organizations" WHERE "id" = $1`, [organizationId]);
+    await deleteTestOrganizations(db.admin, organizationId);
   });
 
   const register = (input: Omit<FiscalRangeRegistration, 'organizationId' | 'today'> & { today?: string }) =>
@@ -162,7 +163,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         // A database dump with a CAF in the clear lets whoever reads it stamp documents in the taxpayer's name.
         expect(stored.encryptedSecret).toBeTruthy();
         expect(stored.encryptedSecret).not.toContain('clave-privada-del-caf');
-        expect(vault.decrypt(stored.encryptedSecret as string).toString('utf8')).toBe(cafXml);
+        expect((await vault.decrypt(stored.encryptedSecret as string)).toString('utf8')).toBe(cafXml);
 
         const drawn = await db.uow.transaction((manager) =>
           ranges.drawNext(manager, { organizationId, countryCode: 'CL', documentType: '33', today: TODAY, withSecret: true }),
@@ -302,8 +303,29 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
 
         const tillReceipt = market('DO').assignTillReceiptNumber;
         if (!tillReceipt) throw new Error('the Dominican market hands consumers a receipt from the till');
+        // With an e-NCF range in force the till hands out the electronic consumo (audit 2026-12-10, C-06).
         const receipt = await db.uow.transaction((manager) => tillReceipt({ organizationId, today: TODAY, manager }));
-        expect(receipt).toMatchObject({ fiscalNumber: 'B0200000001', documentType: 'B02', sequence: 1 });
+        expect(receipt).toMatchObject({ fiscalNumber: 'E320000000002', documentType: 'E32', sequence: 2 });
+      }));
+
+    it('numbers a note under a declared contingency from the pre-printed range, and from the e-NCF one only without it (R-03)', () =>
+      db.asTenant(organizationId, async () => {
+        await register({ countryCode: 'DO', documentType: 'E34', startsAt: 1, endsAt: 100, validUntil: '2027-12-31' });
+        const note = (over: Partial<FiscalAssignmentContext> = {}) =>
+          db.uow.transaction((manager) =>
+            market('DO').assignCreditNoteNumber({
+              ...contextFor(manager, { type: InvoiceType.CREDIT_NOTE, currencyCode: 'DOP' }),
+              preferTraditional: true,
+              originalInvoice: { fiscalDocumentType: 'E31', fiscalNumber: 'E310000000009' } as Invoice,
+              ...over,
+            }),
+          );
+        // The company holds no B04 range: the electronic note is all it can issue.
+        expect(await note()).toMatchObject({ documentType: 'E34', fiscalNumber: 'E340000000001' });
+        await register({ countryCode: 'DO', documentType: 'B04', startsAt: 1, endsAt: 100, validUntil: '2027-12-31' });
+        expect(await note()).toMatchObject({ documentType: 'B04', fiscalNumber: 'B0400000001' });
+        // A type asked for is the one issued.
+        expect(await note({ requestedType: 'E34' })).toMatchObject({ documentType: 'E34', fiscalNumber: 'E340000000002' });
       }));
 
     it('refuses an NCF range without the expiry the DGII states, or with a series it does not have', () =>
@@ -416,8 +438,8 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       db.asTenant(organizationId, async () => {
         await db.admin.query(
           `INSERT INTO "invoices" ("organization_id", "invoiceNumber", "customerName", "issueDate", "dueDate", "subtotal", "tax", "total",
-                                   "total_in_base_currency", "version", "customer_id", "fiscal_number", "fiscal_document_type", "fiscal_sequence", "fiscal_series")
-           VALUES ($1, 'QA-1', 'c', $2, $2, 1, 0, 1, 1, 1, $3, '777', '33', 777, '')`,
+                                   "total_in_base_currency", "version", "customer_id", "fiscal_number", "fiscal_document_type", "fiscal_sequence", "fiscal_series", currency_code)
+           VALUES ($1, 'QA-1', 'c', $2, $2, 1, 0, 1, 1, 1, $3, '777', '33', 777, '', 'CLP')`,
           [organizationId, TODAY, customerId],
         );
         await expect(register({ countryCode: 'CL', documentType: '33', startsAt: 700, endsAt: 800 })).rejects.toMatchObject({

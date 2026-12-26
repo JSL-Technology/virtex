@@ -25,6 +25,8 @@ import { ErrorHandlerService } from '../../../core/services/error-handler.servic
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { UnitOfMeasure, UnitsOfMeasureService } from '../../masters/data/units-of-measure.service';
+import { CountryPackService } from '../../../core/api/country-pack.service';
+import { roundTyped } from '@virtex/shared/money';
 
 /** The form's controls and their label keys: what the problem summary names. */
 const PRODUCT_FIELD_LABELS: Record<string, string> = {
@@ -122,6 +124,19 @@ export class ProductFormPage implements OnInit {
    */
   private readonly suggested = signal<Record<string, number>>({});
   readonly attributes = signal<Array<{ key: string; value: string }>>([]);
+
+  private readonly countryPack = inject(CountryPackService);
+  /**
+   * What the market asks of a product about its excises (the Dominican ISC of Table I), drawn from
+   * the country pack: none in a market that computes no excise by code (audit 2026-12-12, N-03).
+   */
+  readonly fiscalFields = this.countryPack.productFiscalFields;
+  /** The product's fiscal codes as the form holds them; keys the market does not declare are kept. */
+  readonly fiscalCodes = signal<Record<string, string>>({});
+
+  setFiscalCode(key: string, value: string): void {
+    this.fiscalCodes.update((codes) => ({ ...codes, [key]: value.trim() }));
+  }
 
   /** Qué falta antes de guardar. Se llena al pulsar, no mientras se teclea el primer campo. */
   readonly problems = signal<DraftProblem[]>([]);
@@ -281,6 +296,7 @@ export class ProductFormPage implements OnInit {
         this.attributes.set(
           Object.entries(product.attributes ?? {}).map(([key, value]) => ({ key, value: String(value) })),
         );
+        this.fiscalCodes.set({ ...(product.fiscalCodes ?? {}) });
         this.currentUnit.set(product.unitOfMeasure ?? null);
         this.onHand.set(Number(product.stock ?? 0));
         //  Las existencias son el saldo de los movimientos: se ven aquí y se cambian con un ajuste
@@ -414,7 +430,7 @@ export class ProductFormPage implements OnInit {
   readonly suggestedPrice = computed(() => {
     const markup = this.suggestion()?.pricing.typicalMarkup;
     const cost = Number(this.costValue());
-    return markup && cost > 0 ? Math.round(cost * markup * 100) / 100 : null;
+    return markup && cost > 0 ? roundTyped(cost * markup) : null;
   });
   private readonly costValue = signal<number>(0);
   private readonly priceValue = signal<number>(0);
@@ -502,6 +518,8 @@ export class ProductFormPage implements OnInit {
       ? Object.fromEntries(this.attributes().map((a) => [a.key, a.value]))
       : null;
     if (!productId && this.imageIds().length) formValue.imageIds = this.imageIds();
+    const codes = Object.entries(this.fiscalCodes()).filter(([, value]) => value);
+    formValue.fiscalCodes = codes.length ? Object.fromEntries(codes) : null;
 
     //  What is held is changed by documents — adjustments, transfers, sales, receipts — never by
     //  editing the product; neither is the cost of stock already held.

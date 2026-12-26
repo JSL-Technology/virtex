@@ -50,6 +50,7 @@ export const UPLOAD_PURPOSES = [
   'dataImport',
   /** The company's electronic-invoice signing certificate (PKCS#12). Encrypted at rest, never in storage. */
   'signingCertificate',
+  'fiscalDocument',
 ] as const;
 
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
@@ -177,6 +178,9 @@ export const UPLOAD_POLICIES: { readonly [P in UploadPurpose]: UploadPolicy } = 
   statementImport: { maxBytes: 5 * MB, accepts: ['csv', 'txt', 'ofx', 'xml'] },
   dataImport: { maxBytes: 5 * MB, accepts: ['csv', 'xlsx'] },
   signingCertificate: { maxBytes: 5 * MB, accepts: ['pkcs12'] },
+  // An e-CF or a commercial approval posted by a counterparty to the DGII receptor services: the
+  // XML itself, never stored as a file (it is kept in the database as evidence).
+  fiscalDocument: { maxBytes: 2 * MB, accepts: ['xml'] },
 };
 
 /** The most files one request may carry, whatever the route declares. */

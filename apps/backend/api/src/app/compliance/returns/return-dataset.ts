@@ -2,16 +2,21 @@ import { Injectable } from '@nestjs/common';
 import { Between, EntityManager, IsNull, Not } from 'typeorm';
 import type {
   ReturnAccountRecord,
+  ReturnAuthorityStanding,
   ReturnDataset,
   ReturnFiler,
   ReturnJournalRecord,
   ReturnPeriod,
   ReturnPurchaseRecord,
+  ReturnSalesLine,
   ReturnSalesRecord,
   ReturnSettlement,
+  ReturnWithholdingSuffered,
+  WithholdingPartyType,
 } from '../../markets/contracts';
-import { marketFor } from '../../markets';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, PaymentMethod } from '../../invoices/entities/invoice.entity';
+import { creditNoteRefundsTax, marketFor } from '../../markets';
+import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, neverFiled, PaymentMethod } from '../../invoices/entities/invoice.entity';
+import { InvoiceLineItem, TaxTreatment } from '../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
 import { AccountNature } from '../../chart-of-accounts/enums/account-enums';
@@ -23,7 +28,7 @@ import { PurchaseFiscalRecordsRegistry } from '../../contracts/fiscal-records/pu
 import { PayrollFiscalRecordsRegistry } from '../../contracts/fiscal-records/payroll-fiscal-records.registry';
 import type { PurchaseFiscalDocument } from '../../contracts/fiscal-records/purchase-fiscal-records.contract';
 import { organizationTimeZone } from '../../shared/fiscal-clock';
-import { roundAmount } from '../../common/money';
+import { convert, roundAmount } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
@@ -35,6 +40,21 @@ export interface ReturnDatasetScope {
   month: number;
   /** Which ledger the bookkeeping filings read; the company's default one when not stated. */
   ledgerId?: string;
+  /**
+   * How many months the period spans, ending in `month`: 12 for an annual filing, which names the
+   * month its fiscal year closed. One when not stated.
+   */
+  months?: number;
+}
+
+/** The company, as the returns of its market name whoever files them. */
+export function returnFilerOf(organization: Organization): ReturnFiler {
+  return {
+    taxId: organization.taxId ?? '',
+    legalName: organization.legalName ?? '',
+    country: (organization.country ?? '').toUpperCase(),
+    fiscalProfile: (organization.fiscalProfile ?? {}) as Readonly<Record<string, string>>,
+  };
 }
 
 /**
@@ -59,13 +79,8 @@ export class ReturnDatasetFactory {
 
   of(scope: ReturnDatasetScope): ReturnDataset {
     const { organization } = scope;
-    const period = monthPeriod(scope.year, scope.month);
-    const filer: ReturnFiler = {
-      taxId: organization.taxId ?? '',
-      legalName: organization.legalName ?? '',
-      country: (organization.country ?? '').toUpperCase(),
-      fiscalProfile: (organization.fiscalProfile ?? {}) as Readonly<Record<string, string>>,
-    };
+    const period = spanPeriod(scope.year, scope.month, scope.months ?? 1);
+    const filer = returnFilerOf(organization);
 
     const once = <T>(load: () => Promise<T>): (() => Promise<T>) => {
       let pending: Promise<T> | null = null;
@@ -82,6 +97,7 @@ export class ReturnDatasetFactory {
       journals: once(() => this.journals(scope, period)),
       payslips: once(() => this.payslips(scope, period)),
       employeeEvents: once(() => this.employeeEvents(scope, period)),
+      withholdingsSuffered: once(() => this.withholdingsSuffered(scope, period)),
     };
   }
 
@@ -111,40 +127,96 @@ export class ReturnDatasetFactory {
       order: { issueDate: 'ASC', invoiceNumber: 'ASC' },
     });
 
+    // A document the authority rejected is not valid — «no se considerará válido» (*Informe Técnico
+    // e-CF*, §4) — whether it waits to be reissued or was annulled for it: it is in no sales report
+    // and no tax return (audit 2026-12-12, N-02). Reissued, its submission is live again, and it
+    // returns under the number the authority received.
+    // The authority's standing of every document, and of every document a note of the period
+    // modifies — which may be of an earlier period.
+    const originalIds = documents
+      .filter((document) => document.type !== InvoiceType.INVOICE && document.originalInvoiceId)
+      .map((document) => document.originalInvoiceId as string);
+    const standing = await this.submissionStatuses(manager, organizationId, [...documents.map((document) => document.id), ...originalIds]);
+    // Withdrawn — annulled before the authority ever received it (QA-05) — is no more a sale.
+    const rejected = (id: string | null | undefined) => !!id && NEVER_FILED_STATUSES.has(standing.get(id) ?? '');
+    const declared = documents.filter((document) => !rejected(document.id) && !neverFiled(document.cancellationMode));
+
     const [modified, withholdings] = await Promise.all([
-      this.modifiedFiscalNumbers(manager, organizationId, documents),
+      this.modifiedFiscalNumbers(manager, organizationId, declared),
       this.collectedWithholdings(manager, organizationId, period),
     ]);
 
-    const records = documents.map((document): ReturnSalesRecord => {
+    const country = scope.organization.country ?? null;
+    const records = declared.map((document): ReturnSalesRecord => {
       const withheld = withholdings.get(document.id);
+      const original = document.originalInvoiceId ? modified.get(document.originalInvoiceId) : undefined;
+      const issueDate = isoDate(document.issueDate);
+      // Every figure in the books' currency, at the rate the document was booked at (QA-02).
+      const rate = bookedRate(document.exchangeRate);
+      const books = (value: number | string | null | undefined) => inBooks(value, rate);
+      const booked = Number(document.totalInBaseCurrency);
+      const total = rate === 1 ? round(document.total) : booked > 0 || Number(document.total) === 0 ? round(booked) : books(document.total);
       return {
         fiscalNumber: document.fiscalNumber ?? '',
         documentType: document.fiscalDocumentType ?? null,
-        issueDate: isoDate(document.issueDate),
+        issueDate,
         counterpartyTaxId: document.customerTaxId ?? document.customer?.taxId ?? null,
         counterpartyName: document.customerName ?? document.customer?.companyName ?? null,
-        modifiedFiscalNumber: document.originalInvoiceId ? modified.get(document.originalInvoiceId) ?? null : null,
-        netAmount: round(Number(document.subtotal ?? 0) - Number(document.discountTotal ?? 0)),
-        taxAmount: round(document.tax),
+        // The kind of document the number is, frozen with it (QA-04): a passport is not filed as digits.
+        counterpartyDocumentType: document.customerTaxIdType ?? null,
+        counterpartyDocumentCountry: document.customerTaxIdCountry ?? null,
+        modifiedFiscalNumber: original?.fiscalNumber ?? null,
+        netAmount: books(Number(document.subtotal ?? 0) - Number(document.discountTotal ?? 0)),
+        taxAmount: books(document.tax),
         // The document-level figure the tax engine stored, never a sum over lines: the relation is
         // not loaded here, so a reduction over it would silently report zero.
-        exciseAmount: round(document.excise),
+        exciseAmount: books(document.excise),
         otherTaxes: 0,
-        serviceCharge: round(document.serviceCharge),
-        total: round(document.total),
+        serviceCharge: books(document.serviceCharge),
+        // The books' own figure for the total: the receivable the ledger holds.
+        total,
         taxWithheld: withheld?.tax ?? 0,
         incomeTaxWithheld: withheld?.incomeTax ?? 0,
         withheldOn: withheld?.date ?? null,
-        settlement: settlementOf(document),
+        settlement: settlementOf({ ...document, total }),
         annulled: document.status === InvoiceStatus.VOID && document.cancellationMode !== CancellationMode.CREDIT_NOTE,
         annulmentCode: document.cancellationReasonCode ?? null,
         annulmentReason: document.voidReason ?? null,
         origin: 'DOCUMENT',
+        authority: authorityStanding(standing.get(document.id)),
+        // A note on a document the authority rejected (QA-03), or annulled for that rejection.
+        modifiesRejectedDocument: rejected(document.originalInvoiceId) || neverFiled(original?.cancellationMode),
+        fiscalAttributes: document.fiscalAttributes ?? {},
+        // `lineItems` is an eager relation: `find` loaded it with the document. A document stored
+        // without lines has none to give, which is not the same as having lines that sum to zero.
+        lines: document.lineItems?.length ? document.lineItems.map((line) => invoiceLine(line, rate)) : undefined,
+        // Judged with the same rule, on the same two dates, as when the note was issued
+        // (`InvoicesService`): past the window its lines were issued without tax.
+        lateCreditNote:
+          document.type === InvoiceType.CREDIT_NOTE && !!original && !creditNoteRefundsTax(country, original.issueDate, issueDate),
       };
     });
 
-    return [...records, ...(await this.tillSales(scope, period))];
+    return [...records, ...(await this.tillSales(scope, period)), ...(await this.tillReturns(scope, period))];
+  }
+
+  /**
+   * The status of each of these documents' electronic submission; absent where there is none.
+   *
+   * The document's own: the e-CF that replaces one issued on paper during a contingency (Decreto
+   * 587-24, art. 41) is another submission's matter. The paper comprobante stays valid whatever the
+   * authority says of its replacement, and is reported under its paper number; read here, a rejected
+   * replacement took a sale that happened out of the 607 and of the IT-1.
+   */
+  private async submissionStatuses(manager: EntityManager, organizationId: string, ids: readonly string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return new Map();
+    const rows: Array<{ invoice_id: string; status: string }> = await manager.query(
+      `SELECT invoice_id, status FROM fiscal_submissions
+        WHERE organization_id = $1 AND invoice_id = ANY($2::uuid[]) AND replaces_fiscal_number IS NULL`,
+      [organizationId, unique],
+    );
+    return new Map(rows.map((row) => [row.invoice_id, row.status]));
   }
 
   /**
@@ -158,7 +230,9 @@ export class ReturnDatasetFactory {
       fiscal_number: string;
       fiscal_document_type: string | null;
       sale_date: string;
-      items: Array<{ lineSubtotal: number; isService?: boolean }>;
+      customer_tax_id: string | null;
+      customer_name: string | null;
+      items: TillItem[];
       tax: string;
       total: string;
       change_due: string;
@@ -166,6 +240,8 @@ export class ReturnDatasetFactory {
       payment_method: string | null;
       status: string;
       void_reason: string | null;
+      fiscal_attributes: Record<string, string> | null;
+      submission_status: string | null;
     }> = await this.db.query(
       // pos_sales mixes naming conventions: "createdAt" and "paymentMethod" are camelCase columns.
       // Written as snake_case they made this query fail, so the Dominican returns answered 500 for
@@ -173,10 +249,20 @@ export class ReturnDatasetFactory {
       // against the real schema so a rename cannot slip past again.
       `SELECT fiscal_number, fiscal_document_type,
               to_char("createdAt" AT TIME ZONE $2, 'YYYY-MM-DD') AS sale_date, items, tax, total,
-              change_due, payments, "paymentMethod" AS payment_method, status, void_reason
+              customer_tax_id, "customerName" AS customer_name,
+              change_due, payments, "paymentMethod" AS payment_method, status, void_reason, fiscal_attributes,
+              (SELECT fs.status FROM fiscal_submissions fs
+                WHERE fs.pos_sale_id = pos_sales.id AND fs.organization_id = pos_sales.organization_id
+                  AND fs.replaces_fiscal_number IS NULL) AS submission_status
          FROM pos_sales
         WHERE organization_id = $1 AND fiscal_number IS NOT NULL
           AND ("createdAt" AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
+          -- A ticket the authority rejected never existed fiscally (audit 2026-12-12, N-02), nor
+          -- one withdrawn before it ever received it (QA-05). Its own e-CF: the one that replaces a
+          -- paper ticket of a contingency says nothing of the ticket (submissionStatuses).
+          AND NOT EXISTS (SELECT 1 FROM fiscal_submissions fs
+                           WHERE fs.pos_sale_id = pos_sales.id AND fs.status IN ('REJECTED', 'WITHDRAWN')
+                             AND fs.replaces_fiscal_number IS NULL)
         ORDER BY "createdAt"`,
       [scope.organization.id, timeZone, period.from, period.to],
     );
@@ -199,8 +285,12 @@ export class ReturnDatasetFactory {
         fiscalNumber: row.fiscal_number,
         documentType: row.fiscal_document_type,
         issueDate: row.sale_date,
-        counterpartyTaxId: null,
-        counterpartyName: null,
+        // A buyer who gave their tax identifier at the till is named, as on the document.
+        counterpartyTaxId: row.customer_tax_id,
+        counterpartyName: row.customer_tax_id ? row.customer_name : null,
+        // A till records the number alone; its kind is read from its shape.
+        counterpartyDocumentType: null,
+        counterpartyDocumentCountry: null,
         modifiedFiscalNumber: null,
         netAmount: round(net),
         taxAmount: round(Number(row.tax)),
@@ -216,6 +306,94 @@ export class ReturnDatasetFactory {
         annulmentCode: null,
         annulmentReason: row.void_reason,
         origin: 'TILL',
+        authority: authorityStanding(row.submission_status),
+        fiscalAttributes: row.fiscal_attributes ?? {},
+        lines: tillLines(items),
+        lateCreditNote: false,
+      };
+    });
+  }
+
+  /**
+   * The month's credit notes of till returns (DO: E34, or B04 of an issuer without e-CF), each
+   * citing the till receipt it credits, dated in the company's fiscal time zone. Their amounts are
+   * positive, as a note's are; a late return's carries no ITBIS (Reglamento 293-11, art. 8).
+   */
+  private async tillReturns(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnSalesRecord[]> {
+    const timeZone = organizationTimeZone(scope.organization);
+    const rows: Array<{
+      fiscal_number: string;
+      fiscal_document_type: string | null;
+      return_date: string;
+      subtotal: string;
+      tax: string;
+      total: string;
+      refund_method: string;
+      reason: string;
+      modified_fiscal_number: string | null;
+      customer_tax_id: string | null;
+      customer_name: string | null;
+      items: TillItem[];
+      late: boolean;
+      fiscal_attributes: Record<string, string> | null;
+      submission_status: string | null;
+      modifies_rejected: boolean;
+    }> = await this.db.query(
+      `SELECT r.fiscal_number, r.fiscal_document_type,
+              to_char(r.created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS return_date,
+              r.subtotal, r.tax, r.total, r.refund_method, r.reason, r.items, r.late, r.fiscal_attributes,
+              s.fiscal_number AS modified_fiscal_number, s.customer_tax_id, s."customerName" AS customer_name,
+              (SELECT fs.status FROM fiscal_submissions fs
+                WHERE fs.pos_sale_return_id = r.id AND fs.organization_id = r.organization_id
+                  AND fs.replaces_fiscal_number IS NULL) AS submission_status,
+              EXISTS (SELECT 1 FROM fiscal_submissions fs
+                       WHERE fs.pos_sale_id = s.id AND fs.organization_id = s.organization_id
+                         AND fs.status IN ('REJECTED', 'WITHDRAWN') AND fs.replaces_fiscal_number IS NULL) AS modifies_rejected
+         FROM pos_sale_returns r
+         JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
+        WHERE r.organization_id = $1 AND r.fiscal_number IS NOT NULL
+          AND (r.created_at AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
+          AND NOT EXISTS (SELECT 1 FROM fiscal_submissions fs
+                           WHERE fs.pos_sale_return_id = r.id AND fs.status IN ('REJECTED', 'WITHDRAWN')
+                             AND fs.replaces_fiscal_number IS NULL)
+        ORDER BY r.created_at`,
+      [scope.organization.id, timeZone, period.from, period.to],
+    );
+    return rows.map((row): ReturnSalesRecord => {
+      const method = (['cash', 'card', 'transfer'] as const).find((m) => m === row.refund_method) ?? 'other';
+      return {
+        fiscalNumber: row.fiscal_number,
+        documentType: row.fiscal_document_type,
+        issueDate: row.return_date,
+        counterpartyTaxId: row.customer_tax_id,
+        counterpartyName: row.customer_tax_id ? row.customer_name : null,
+        // A till records the number alone; its kind is read from its shape.
+        counterpartyDocumentType: null,
+        counterpartyDocumentCountry: null,
+        modifiedFiscalNumber: row.modified_fiscal_number,
+        netAmount: round(Number(row.subtotal)),
+        taxAmount: round(Number(row.tax)),
+        exciseAmount: 0,
+        otherTaxes: 0,
+        serviceCharge: 0,
+        total: round(Number(row.total)),
+        taxWithheld: 0,
+        incomeTaxWithheld: 0,
+        withheldOn: null,
+        settlement: { ...NO_SETTLEMENT, [method]: round(Number(row.total)) },
+        annulled: false,
+        annulmentCode: null,
+        annulmentReason: null,
+        origin: 'TILL',
+        authority: authorityStanding(row.submission_status),
+        modifiesRejectedDocument: row.modifies_rejected === true,
+        fiscalAttributes: row.fiscal_attributes ?? {},
+        // The till decided it when the return was made, and stored it. A late return's lines bear no
+        // tax, as an invoice's late credit note is issued exempt.
+        lines: row.late
+          ? (row.items ?? []).map((item) => tillLine({ ...item, taxRate: 0, lineTax: 0 }))
+          : tillLines(row.items ?? []),
+        lateCreditNote: row.late === true,
       };
     });
   }
@@ -230,7 +408,7 @@ export class ReturnDatasetFactory {
     manager: EntityManager,
     organizationId: string,
     documents: readonly Invoice[],
-  ): Promise<Map<string, string>> {
+  ): Promise<Map<string, { fiscalNumber: string | null; issueDate: string; cancellationMode: CancellationMode | null }>> {
     const ids = [
       ...new Set(
         documents
@@ -238,16 +416,20 @@ export class ReturnDatasetFactory {
           .map((document) => document.originalInvoiceId as string),
       ),
     ];
-    const map = new Map<string, string>();
+    const map = new Map<string, { fiscalNumber: string | null; issueDate: string; cancellationMode: CancellationMode | null }>();
     if (!ids.length) return map;
 
     const originals = await manager
       .createQueryBuilder(Invoice, 'invoice')
-      .select(['invoice.id', 'invoice.fiscalNumber'])
+      .select(['invoice.id', 'invoice.fiscalNumber', 'invoice.issueDate', 'invoice.cancellationMode'])
       .where('invoice.organization_id = :organizationId AND invoice.id IN (:...ids)', { organizationId, ids })
       .getMany();
     for (const original of originals) {
-      if (original.fiscalNumber) map.set(original.id, original.fiscalNumber);
+      map.set(original.id, {
+        fiscalNumber: original.fiscalNumber ?? null,
+        issueDate: isoDate(original.issueDate),
+        cancellationMode: original.cancellationMode ?? null,
+      });
     }
     return map;
   }
@@ -264,9 +446,11 @@ export class ReturnDatasetFactory {
     period: ReturnPeriod,
   ): Promise<Map<string, { tax: number; incomeTax: number; date: string }>> {
     const rows: Array<{ invoice_id: string; tax: string; income_tax: string; withheld_on: string }> = await manager.query(
+      // In the books' currency at each receipt's own rate — the withholding happens when the customer
+      // pays, and is booked at that day's rate (QA-02). Rounded per receipt line, as the ledger posts it.
       `SELECT l.invoice_id,
-              SUM(l.tax_withheld)::text AS tax,
-              SUM(l.income_tax_withheld)::text AS income_tax,
+              SUM(ROUND(l.tax_withheld * COALESCE(NULLIF(p.exchange_rate, 0), 1), 2))::text AS tax,
+              SUM(ROUND(l.income_tax_withheld * COALESCE(NULLIF(p.exchange_rate, 0), 1), 2))::text AS income_tax,
               to_char(MAX(p.payment_date), 'YYYY-MM-DD') AS withheld_on
          FROM customer_payment_lines l
          JOIN customer_payments p ON p.id = l.payment_id
@@ -284,6 +468,63 @@ export class ReturnDatasetFactory {
         { tax: Number(row.tax), incomeTax: Number(row.income_tax), date: row.withheld_on },
       ]),
     );
+  }
+
+  /**
+   * What customers withheld from the company on receipts dated in the period: one row per receipt
+   * and document it paid, dated by the receipt. A voided receipt withheld nothing.
+   */
+  private async withholdingsSuffered(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnWithholdingSuffered[]> {
+    const rows: Array<{
+      payer_tax_id: string | null;
+      payer_name: string | null;
+      payer_type: string | null;
+      fiscal_number: string | null;
+      issue_date: string;
+      withheld_on: string;
+      income_tax: string;
+      tax: string;
+      method: string;
+      reference: string | null;
+      bank_name: string | null;
+    }> = await this.db.manager.query(
+      `SELECT c."taxId" AS payer_tax_id,
+              c."companyName" AS payer_name,
+              c.taxpayer_type AS payer_type,
+              i.fiscal_number,
+              to_char(i."issueDate", 'YYYY-MM-DD') AS issue_date,
+              to_char(p.payment_date, 'YYYY-MM-DD') AS withheld_on,
+              -- In the books' currency at the receipt's own rate (QA-02).
+              ROUND(l.income_tax_withheld * COALESCE(NULLIF(p.exchange_rate, 0), 1), 2)::text AS income_tax,
+              ROUND(l.tax_withheld * COALESCE(NULLIF(p.exchange_rate, 0), 1), 2)::text AS tax,
+              p.payment_method::text AS method,
+              p.reference,
+              b.bank_name
+         FROM customer_payment_lines l
+         JOIN customer_payments p ON p.id = l.payment_id
+         JOIN invoices i ON i.id = l.invoice_id
+         JOIN customers c ON c.id = p.customer_id
+         LEFT JOIN bank_accounts b ON b.id = p.bank_account_id
+        WHERE p.organization_id = $1 AND i.organization_id = $1
+          AND p.status <> 'VOID'
+          AND p.payment_date BETWEEN $2 AND $3
+          AND (l.tax_withheld <> 0 OR l.income_tax_withheld <> 0)
+        ORDER BY p.payment_date, p.created_at, i.fiscal_number`,
+      [scope.organization.id, period.from, period.to],
+    );
+    return rows.map((row) => ({
+      payerTaxId: row.payer_tax_id,
+      payerName: row.payer_name,
+      payerType: (row.payer_type as WithholdingPartyType | null) ?? null,
+      fiscalNumber: row.fiscal_number,
+      issueDate: row.issue_date,
+      withheldOn: row.withheld_on,
+      incomeTaxWithheld: Number(row.income_tax),
+      taxWithheld: Number(row.tax),
+      method: RECEIPT_METHOD[row.method] ?? 'OTHER',
+      reference: row.reference,
+      bankName: row.bank_name,
+    }));
   }
 
   // ── What the company received ─────────────────────────────────────────────
@@ -314,11 +555,15 @@ export class ReturnDatasetFactory {
     const ledgerId = await this.ledgerOf(scope);
     const language = booksLanguageOf(scope.organization);
 
-    const [accounts, rows] = await Promise.all([
+    const [accounts, rows, results] = await Promise.all([
       manager.find(Account, { where: { organizationId }, order: { code: 'ASC' } }),
       this.balances.trialBalance({ organizationId, ledgerId, from: period.from, to: period.to }, manager),
+      // The same period without the year-end close, which would otherwise bring every revenue and
+      // expense account to zero and leave an income-tax return with nothing to declare.
+      this.balances.movements({ organizationId, ledgerId, from: period.from, to: period.to, excludeClosingEntries: true }),
     ]);
     const byAccount = new Map(rows.map((row) => [row.accountId, row]));
+    const resultOf = new Map(results.map((row) => [row.accountId, roundAmount(row.debit - row.credit)]));
 
     return accounts.map((account): ReturnAccountRecord => {
       const row = byAccount.get(account.id);
@@ -331,6 +576,10 @@ export class ReturnDatasetFactory {
         debit: row?.debit ?? 0,
         credit: row?.credit ?? 0,
         closingBalance: row?.closingBalance ?? 0,
+        type: account.type as ReturnAccountRecord['type'],
+        category: account.category as ReturnAccountRecord['category'],
+        postable: account.isPostable !== false,
+        resultMovement: resultOf.get(account.id) ?? 0,
       };
     });
   }
@@ -389,6 +638,7 @@ export class ReturnDatasetFactory {
       to: period.to,
       year: period.year,
       month: period.month,
+      months: period.months ?? 1,
     };
   }
 
@@ -419,8 +669,11 @@ const NO_SETTLEMENT: ReturnSettlement = Object.freeze({
  * One method per document, so the whole amount lands in its column; the others are zero, which is
  * not the same as absent — a positional record still has to carry them.
  */
-function settlementOf(invoice: Invoice): ReturnSettlement {
+export function settlementOf(invoice: Pick<Invoice, 'total' | 'consideration' | 'paymentMethod'>): ReturnSettlement {
   const amount = round(invoice.total);
+  // A delivery free of charge was paid by no method (F-07). The 607 has no column for it, so it is
+  // «otras formas de venta» — never cash or credit, which would declare a payment nobody made.
+  if (invoice.consideration === 'GRATUITOUS') return { ...NO_SETTLEMENT, other: amount };
   switch (invoice.paymentMethod) {
     case PaymentMethod.CASH:
       return { ...NO_SETTLEMENT, cash: amount };
@@ -441,8 +694,14 @@ function settlementOf(invoice: Invoice): ReturnSettlement {
   }
 }
 
-/** A supplier comprobante, as a return reads it: the same facts, without the module's own names. */
+/**
+ * A supplier comprobante, as a return reads it: the same facts, without the module's own names, and
+ * every figure in the books' currency at the rate the bill was booked at. A bill of USD 100 at 63.50
+ * is RD$6,350.00 in the ledger, and the 606, the 609, the IT-1 and the IR-17 wrote 100.00 (QA-02).
+ */
 function purchaseRecord(document: PurchaseFiscalDocument): ReturnPurchaseRecord {
+  const rate = bookedRate(document.exchangeRate);
+  const books = (value: number) => inBooks(value, rate);
   return {
     kind: document.kind,
     reference: document.reference,
@@ -450,23 +709,60 @@ function purchaseRecord(document: PurchaseFiscalDocument): ReturnPurchaseRecord 
     supplierTaxId: document.supplierTaxId,
     supplierCountry: document.supplierCountry,
     fiscalNumber: document.fiscalNumber,
+    withoutValidDocument: document.withoutValidDocument,
+    supplierDocumentNumber: document.supplierDocumentNumber,
     modifiedFiscalNumber: document.modifiedFiscalNumber,
     date: document.date,
     paidOn: document.paidOn,
     fiscalAttributes: document.fiscalAttributes,
+    withholdingRegimeCodes: document.withholdingRegimeCodes,
     paymentFiscalCode: document.paymentFiscalCode,
-    servicesAmount: document.servicesAmount,
-    goodsAmount: document.goodsAmount,
-    taxAmount: document.taxAmount,
-    taxWithheld: document.taxWithheld,
-    taxProportional: document.taxProportional,
-    taxToCost: document.taxToCost,
-    incomeTaxWithheld: document.incomeTaxWithheld,
-    exciseAmount: document.exciseAmount,
-    otherTaxes: document.otherTaxes,
-    serviceCharge: document.serviceCharge,
-    total: document.total,
+    servicesAmount: books(document.servicesAmount),
+    goodsAmount: books(document.goodsAmount),
+    taxAmount: books(document.taxAmount),
+    taxWithheld: books(document.taxWithheld),
+    taxProportional: books(document.taxProportional),
+    taxToCost: books(document.taxToCost),
+    incomeTaxWithheld: books(document.incomeTaxWithheld),
+    exciseAmount: books(document.exciseAmount),
+    otherTaxes: books(document.otherTaxes),
+    serviceCharge: books(document.serviceCharge),
+    total: books(document.total),
   };
+}
+
+/**
+ * A submission's status, as the standing a return reads (QA-14). Unknown is the authority's to
+ * settle: it may hold the document. No submission at all is a document nobody transmits.
+ */
+/** The submission statuses under which a document never existed fiscally: rejected, or withdrawn unsent. */
+const NEVER_FILED_STATUSES: ReadonlySet<string> = new Set(['REJECTED', 'WITHDRAWN']);
+
+function authorityStanding(status: string | null | undefined): ReturnAuthorityStanding {
+  switch (status) {
+    case null:
+    case undefined:
+      return 'NOT_ELECTRONIC';
+    case 'ACCEPTED':
+    case 'ACCEPTED_WITH_OBSERVATIONS':
+      return 'ACCEPTED';
+    case 'SENT':
+    case 'UNKNOWN':
+      return 'AWAITING_VERDICT';
+    default:
+      return 'NOT_RECEIVED';
+  }
+}
+
+/** The rate a document was booked at, books' units per document unit; 1 for one in the books' currency. */
+function bookedRate(rate: number | string | null | undefined): number {
+  const value = Number(rate);
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+/** A document amount in the books' currency, rounded to the minor unit as the ledger posts it. */
+function inBooks(value: number | string | null | undefined, rate: number): number {
+  return rate === 1 ? round(value) : convert(Number(value ?? 0), rate);
 }
 
 /**
@@ -516,9 +812,65 @@ function natureOf(account: Account): 'DEBIT' | 'CREDIT' {
  * the period silently shifted.
  */
 export function monthPeriod(year: number, month: number): ReturnPeriod {
-  const from = new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 10);
+  return spanPeriod(year, month, 1);
+}
+
+/**
+ * The `months` months that end in `year`/`month`: one for a monthly filing, twelve for an annual one
+ * (a fiscal year closing in March runs from April of the year before). UTC, as {@link monthPeriod}.
+ */
+export function spanPeriod(year: number, month: number, months: number): ReturnPeriod {
+  const from = new Date(Date.UTC(year, month - months, 1)).toISOString().slice(0, 10);
   const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-  return { year, month, from, to };
+  return months === 1 ? { year, month, from, to } : { year, month, from, to, months };
+}
+
+/** How a receipt was paid, in the words a return reads. */
+const RECEIPT_METHOD: Readonly<Record<string, ReturnWithholdingSuffered['method']>> = {
+  BANK_TRANSFER: 'TRANSFER',
+  CHECK: 'CHECK',
+  CASH: 'CASH',
+  CREDIT_CARD: 'CARD',
+  DEBIT_CARD: 'CARD',
+};
+
+
+/** An invoice line, as a return reads it: its base and tax in the books' currency at the document's rate. */
+function invoiceLine(line: InvoiceLineItem, exchangeRate = 1): ReturnSalesLine {
+  const treatment = line.taxTreatment ?? TaxTreatment.TAXED;
+  return {
+    treatment,
+    rate: treatment === TaxTreatment.TAXED ? Number(line.taxRate ?? 0) : 0,
+    base: inBooks(line.taxableBase, exchangeRate),
+    tax: inBooks(line.taxAmount, exchangeRate),
+    service: line.isService === true,
+  };
+}
+
+/**
+ * A ticket's lines, or none when one of them does not say its rate: a ticket rung up before the
+ * till recorded it. Reading a missing rate as zero would declare a taxed sale exempt.
+ */
+function tillLines(items: readonly TillItem[]): ReturnSalesLine[] | undefined {
+  if (items.some((item) => item.taxRate === undefined || item.taxRate === null || !Number.isFinite(Number(item.taxRate)))) return undefined;
+  return items.map(tillLine);
+}
+
+type TillItem = { lineSubtotal: number; lineTax?: number; taxRate?: number | null; isService?: boolean };
+
+/**
+ * A till line: taxed at the rate it carries, or exempt where that rate is zero. A till records no
+ * treatment of its own, and sells nothing zero-rated: an export is invoiced, not rung up.
+ */
+function tillLine(item: TillItem): ReturnSalesLine {
+  const rate = Number(item.taxRate ?? 0);
+  return {
+    treatment: rate > 0 ? 'TAXED' : 'EXEMPT',
+    rate,
+    base: round(item.lineSubtotal),
+    tax: round(item.lineTax),
+    service: item.isService === true,
+  };
 }
 
 function isoDate(value: string | Date): string {

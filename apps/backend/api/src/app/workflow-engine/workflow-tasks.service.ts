@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Brackets, In, Repository } from 'typeorm';
+import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { NotFoundError } from '../i18n/localized.exception';
 import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowInstance } from './entities/workflow-instance.entity';
@@ -25,6 +25,10 @@ export interface InboxTask extends WorkflowTask {
 
 const MAX_FACTS = 12;
 
+/** A step of a process another module manages is decided in that module's screens, not here. */
+const NOT_MANAGED = `NOT EXISTS (SELECT 1 FROM workflow_instances mi JOIN workflow_definitions md ON md.id = mi.definition_id
+  WHERE mi.id = t.instance_id AND md.managed_by IS NOT NULL)`;
+
 /**
  * The human side of a workflow: the task inbox and completing a task.
  *
@@ -49,7 +53,7 @@ export class WorkflowTasksService {
    * The tasks this person may act on (`open`), or the ones they decided recently (`done`).
    */
   async inbox(organizationId: string, actor: TaskActor, view: 'open' | 'done' = 'open'): Promise<InboxTask[]> {
-    const qb = this.tasks.createQueryBuilder('t').where('t.organization_id = :organizationId', { organizationId });
+    const qb = this.unmanaged(organizationId);
     if (view === 'open') {
       qb.andWhere('t.status = :status', { status: WorkflowTaskStatus.OPEN }).andWhere(
         new Brackets((w) => {
@@ -59,6 +63,7 @@ export class WorkflowTasksService {
           }
         }),
       );
+      qb.andWhere('(t.excluded_user_id IS NULL OR t.excluded_user_id <> :userId)', { userId: actor.userId });
       qb.orderBy('t.due_at', 'ASC', 'NULLS LAST').addOrderBy('t.created_at', 'ASC');
     } else {
       qb.andWhere('t.completed_by_user_id = :userId', { userId: actor.userId })
@@ -70,7 +75,7 @@ export class WorkflowTasksService {
   }
 
   async get(id: string, organizationId: string): Promise<InboxTask> {
-    const task = await this.tasks.findOne({ where: { id, organizationId } });
+    const task = await this.unmanaged(organizationId).andWhere('t.id = :id', { id }).getOne();
     if (!task) throw new NotFoundError('workflow_engine.task_not_found');
     const [decorated] = await this.decorate([task], organizationId);
     return decorated;
@@ -82,12 +87,16 @@ export class WorkflowTasksService {
 
   /** Open approval-type tasks for the approvals centre, decorated the same way. */
   async openApprovals(organizationId: string): Promise<InboxTask[]> {
-    const open = await this.tasks.find({
-      where: { organizationId, status: WorkflowTaskStatus.OPEN, nodeType: 'approval' },
-      order: { createdAt: 'ASC' },
-      take: 500,
-    });
+    const open = await this.unmanaged(organizationId)
+      .andWhere(`t.status = :status AND t.node_type = 'approval'`, { status: WorkflowTaskStatus.OPEN })
+      .orderBy('t.createdAt', 'ASC')
+      .take(500)
+      .getMany();
     return this.decorate(open, organizationId);
+  }
+
+  private unmanaged(organizationId: string): SelectQueryBuilder<WorkflowTask> {
+    return this.tasks.createQueryBuilder('t').where('t.organization_id = :organizationId', { organizationId }).andWhere(NOT_MANAGED);
   }
 
   private async decorate(tasks: WorkflowTask[], organizationId: string): Promise<InboxTask[]> {

@@ -25,7 +25,7 @@ export const taxes: MarketTaxes = {
   coverage: {
     taxDetermination: needsConfiguration(
       'Sales tax por jurisdicción, con sourcing origen/destino y nexo',
-      'las jurisdicciones donde está registrado, en Ajustes → Impuestos',
+      'las jurisdicciones donde estás registrado, en Configuración › Jurisdicciones fiscales',
     ),
     // Backup and non-resident withholding are payment-level obligations (Forms 1099, 1042-S), never
     // a line of the sales invoice.

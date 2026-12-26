@@ -35,6 +35,7 @@ export const ACCOUNT_ROLE_SETTING = {
   [AccountRole.SALES_REVENUE]: 'defaultSalesRevenueId',
   [AccountRole.SERVICE_REVENUE]: 'defaultServiceRevenueId',
   [AccountRole.SALES_DISCOUNTS]: 'defaultSalesDiscountsId',
+  [AccountRole.GIVEAWAY_EXPENSE]: 'defaultGiveawayExpenseAccountId',
   [AccountRole.CASH]: 'defaultCashId',
   [AccountRole.BANK]: 'defaultBankId',
   [AccountRole.CUSTOMER_ADVANCES]: 'defaultCustomerAdvancesAccountId',
@@ -87,8 +88,25 @@ export type AccountRoleSetting = (typeof ACCOUNT_ROLE_SETTING)[ConfigurableAccou
  * fact, so the screen reads this and never keeps a list of its own (ARQ-02, ARQ-03).
  */
 export const ROLE_OF_ACCOUNT_SETTING: Readonly<Record<AccountRoleSetting, ConfigurableAccountRole>> = Object.freeze(
-  Object.fromEntries(Object.entries(ACCOUNT_ROLE_SETTING).map(([role, column]) => [column, role])),
-) as Record<AccountRoleSetting, ConfigurableAccountRole>;
+  invertRoleSettings(ACCOUNT_ROLE_SETTING),
+);
+
+/**
+ * The table turned round, refusing at load a column two roles default from: `Object.fromEntries`
+ * would keep the last and drop the other without a word, and the screen would then call one role's
+ * default the other's. Exported for its test.
+ */
+export function invertRoleSettings(table: Readonly<Partial<Record<string, string>>>): Record<AccountRoleSetting, ConfigurableAccountRole> {
+  const inverted: Record<string, string> = {};
+  for (const [role, column] of Object.entries(table)) {
+    if (column === undefined) continue;
+    if (Object.prototype.hasOwnProperty.call(inverted, column)) {
+      throw new Error(`The account settings column ${column} is the default of two roles: ${inverted[column]} and ${role}`);
+    }
+    inverted[column] = role;
+  }
+  return inverted as Record<AccountRoleSetting, ConfigurableAccountRole>;
+}
 
 /** What a subledger may know about an account it posts to: enough to refuse it, not to change it. */
 export interface PostingAccount {

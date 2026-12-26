@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
 import { LanguageCode } from '@virtex/shared/types';
-import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { findOrganizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 
 /** Formats an amount for one reader of one company's notice. */
@@ -17,7 +17,9 @@ export type AmountFormatter = (amount: number, language: LanguageCode, currencyC
 export async function amountFormatterFor(manager: EntityManager, organizationId: string): Promise<AmountFormatter> {
   const [identity, baseCurrency] = await Promise.all([
     organizationFiscalIdentity(manager, organizationId),
-    organizationBaseCurrency(manager, organizationId).catch(() => null),
+    // Without settings the company has no books' currency yet, and the amount is printed as the
+    // bare figure. A database error is not that, and propagates.
+    findOrganizationBaseCurrency(manager, organizationId),
   ]);
   const country = identity?.country ?? null;
   return (amount, language, currencyCode) => formatAmount(amount, language, currencyCode ?? baseCurrency, country);

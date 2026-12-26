@@ -18,6 +18,12 @@ contextBridge.exposeInMainWorld('virtexDesktop', {
    */
   setLanguage: (language) => ipcRenderer.send('virtex:language', String(language ?? '')),
   /**
+   * Open the passkey sign-in handoff in the system browser (Electron has no authenticator of its
+   * own). The main process accepts only a first-party `/desktop-auth` URL and ignores anything else,
+   * so this cannot be used to open arbitrary links. Resolves true when the browser was asked to open.
+   */
+  openSignIn: (url) => ipcRenderer.invoke('virtex:open-sign-in', String(url ?? '')),
+  /**
    * Los controles de ventana del topbar (minimizar, maximizar/restaurar, cerrar).
    *
    * Superficie mínima y de una sola dirección: el renderer pide una acción o el

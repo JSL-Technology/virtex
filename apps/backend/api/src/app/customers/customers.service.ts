@@ -1,17 +1,20 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Customer } from './entities/customer.entity';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
-import { DataSource } from 'typeorm';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { ForbiddenError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
+import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime.contract';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
+import { publishIntegrationEvent } from '../shared/integration-events/publish-integration-event';
+import { publicCustomersOf, toPublicCustomer } from './public-api/public-customer.dto';
+import { CursorQueryDto, cursorPage } from '../common/public-api/cursor-page';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
@@ -73,12 +76,22 @@ export class CustomersService {
    */
   async assertImportable(dto: CreateCustomerDto, organizationId: string): Promise<void> {
     await this.resolveIdentityDocument(dto, organizationId);
+    await this.assertTaxRegime(dto.taxRegime, organizationId);
   }
 
-  private async resolveIdentityDocument(
-    dto: Partial<CreateCustomerDto>,
+  private async assertTaxRegime(taxRegime: string | null | undefined, organizationId: string): Promise<void> {
+    if (taxRegime) assertPartyTaxRegime(await this.tenantCountry.resolve(organizationId), taxRegime);
+  }
+
+  /**
+   * The identity document a party's identifier is, checked and in canonical form: what a customer
+   * record stores, and what a document correcting its buyer stores beside the number (QA-04).
+   * Throws the refusal the customer form shows.
+   */
+  async resolveIdentityDocument(
+    dto: Pick<Partial<CreateCustomerDto>, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'>,
     organizationId: string,
-  ): Promise<Partial<Customer>> {
+  ): Promise<Pick<Customer, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'>> {
     if (!dto.taxId?.trim()) {
       return { taxId: undefined, identityDocumentTypeCode: null, identityDocumentCountry: null };
     }
@@ -138,6 +151,7 @@ export class CustomersService {
     // Validated before the transaction opens: a rejected tax id should not have held a row lock
     // or consumed the plan-limit check on its way to failing.
     const identity = await this.resolveIdentityDocument(createCustomerDto, organizationId);
+    await this.assertTaxRegime(createCustomerDto.taxRegime, organizationId);
 
     const created = await this.db.transaction(async (manager) => {
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.CUSTOMERS);
@@ -154,7 +168,9 @@ export class CustomersService {
         ...identity,
         organizationId,
       });
-      return manager.save(customer);
+      const saved = await manager.save(customer);
+      await publishIntegrationEvent(manager, organizationId, 'customer.created', async () => (await publicCustomersOf([saved], organizationId, this.paymentTerms))[0]);
+      return saved;
     });
     // After the commit: a listener reacting to it must find the row.
     this.events?.emit(BUSINESS_EVENTS.CUSTOMER_CREATED, {
@@ -212,8 +228,21 @@ export class CustomersService {
     return query.getMany();
   }
 
-  async findOne(id: string, organizationId: string): Promise<Customer> {
-    const customer = await this.customerRepository.findOne({
+  /** The same customers a page at a time, for a program that walks them all (`GET /public/customers`). */
+  page(organizationId: string, query: CursorQueryDto & { search?: string }) {
+    const found = this.customerRepository.createQueryBuilder('customer').where('customer.organizationId = :organizationId', { organizationId });
+    const term = likeTerm(query.search);
+    if (term) found.andWhere('(customer.companyName ILIKE :term OR customer.taxId ILIKE :term OR customer.email ILIKE :term)', { term });
+    return cursorPage(found, query);
+  }
+
+  /**
+   * `manager`: the caller's transaction, when it has one. Read on a second pooled connection, a
+   * burst of such transactions as large as the pool waits for ever (load probe, 2026-12-14, P-02).
+   */
+  async findOne(id: string, organizationId: string, manager?: EntityManager): Promise<Customer> {
+    const repository = manager ? manager.getRepository(Customer) : this.customerRepository;
+    const customer = await repository.findOne({
       where: { id, organizationId },
     });
     if (!customer) {
@@ -252,6 +281,8 @@ export class CustomersService {
       updateCustomerDto.identityDocumentTypeCode !== undefined ||
       updateCustomerDto.identityDocumentCountry !== undefined;
 
+    await this.assertTaxRegime(updateCustomerDto.taxRegime, organizationId);
+    const shownBefore = shownOf(customer);
     const updatedCustomer = this.customerRepository.merge(customer, updateCustomerDto);
     if (identityTouched) {
       Object.assign(
@@ -268,7 +299,14 @@ export class CustomersService {
         ),
       );
     }
-    return this.customerRepository.save(updatedCustomer);
+    return this.db.transaction(async (manager) => {
+      const saved = await manager.save(updatedCustomer);
+      // Which prices they buy at, or whether they are reminded, is the company's own business.
+      if (shownOf(saved) !== shownBefore) {
+        await publishIntegrationEvent(manager, organizationId, 'customer.updated', async () => (await publicCustomersOf([saved], organizationId, this.paymentTerms))[0]);
+      }
+      return saved;
+    });
   }
 
   /**
@@ -308,9 +346,19 @@ export class CustomersService {
       // refuses as well (ON DELETE RESTRICT); this check is what tells the reader why.
       await assertNoDependents(manager, customer.id, CUSTOMER_DEPENDENTS, 'customers.delete_blocked');
       await manager.remove(Customer, customer);
+      await publishIntegrationEvent(manager, organizationId, 'customer.deleted', () => ({ id }));
     });
   }
 }
+
+/**
+ * What other programs see of a customer, to tell whether an edit changed any of it. The term by its
+ * id: the days it shows follow from it, and a change of term is a change they see.
+ */
+function shownOf(customer: Customer): string {
+  return JSON.stringify({ ...toPublicCustomer(customer, null), paymentTermId: customer.paymentTermId ?? null, updatedAt: null });
+}
+
 /** Who may change which price list a customer buys at. */
 export interface PriceListAccess {
   mayAssignPriceList: boolean;

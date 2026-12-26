@@ -20,8 +20,8 @@
     "pt": "Conciliação de contas"
   },
   "page_titles.accounting_periods": {
-    "es": "Periodos contables",
-    "en": "Period management",
+    "es": "Períodos contables",
+    "en": "Accounting periods",
     "pt": "Períodos contábeis"
   },
   "page_titles.accounts_payable_aging": {
@@ -613,6 +613,11 @@
     "es": "Cotizaciones",
     "en": "Quotes",
     "pt": "Cotações"
+  },
+  "page_titles.received_purchase_documents": {
+    "es": "Documentos electrónicos recibidos",
+    "en": "Received electronic documents",
+    "pt": "Documentos eletrônicos recebidos"
   },
   "page_titles.recurring_entries": {
     "es": "Asientos recurrentes",

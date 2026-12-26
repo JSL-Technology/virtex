@@ -8,6 +8,7 @@ import {
 } from '../../contracts/inbound-mail/inbound-mail.contract';
 import { AiAssistContent, AiAssistPort } from '../../contracts/ai/ai-assist.contract';
 import { InspectedFile, UploadInspector } from '../../common/uploads/upload-inspector';
+import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { isLocalizedError } from '../../i18n/localized.exception';
 import { QuotesService } from '../services/quotes.service';
 import { CreateQuoteDto } from '../dto/create-quote.dto';
@@ -128,9 +129,11 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
     if (reasons.length || !owner) return review();
 
     try {
-      const quote = await this.db.within(organizationId, () =>
-        this.quotes.create(quoteFrom(customer!.id, read, items, message), organizationId, { id: owner }),
-      );
+      const quote = await this.db.within(organizationId, async () => {
+        // Dated on the company's calendar: an order mailed at 21:00 in Santo Domingo is a quote of that day.
+        const today = await organizationToday(this.db.manager, organizationId);
+        return this.quotes.create(quoteFrom(customer!.id, read, items, message, today), organizationId, { id: owner });
+      });
       const records = [{ type: 'quote', id: quote.id, label: quote.quoteNumber ?? '', link: `/quotes/${quote.id}/edit` }];
       // The quote is a draft either way; an attachment nobody read keeps the message in front of a person.
       return unread.length ? { status: 'NEEDS_REVIEW', records, review: withUnread } : { status: 'PROCESSED', records };
@@ -176,9 +179,12 @@ function toReview(read: ReadOrder, items: MatchedItem[], customer: { id: string;
   };
 }
 
-/** The draft quote: the customer's prices (list or catalogue), today's date, the customer's reference and wishes in the notes. */
-export function quoteFrom(customerId: string, read: ReadOrder, items: MatchedItem[], message: Pick<InboundMailMessage, 'from' | 'subject'>, today = new Date()): CreateQuoteDto {
-  const issueDate = today.toISOString().slice(0, 10);
+/**
+ * The draft quote: the customer's prices (list or catalogue), the company's `today` (`YYYY-MM-DD`,
+ * from `organizationToday`), the customer's reference and wishes in the notes.
+ */
+export function quoteFrom(customerId: string, read: ReadOrder, items: MatchedItem[], message: Pick<InboundMailMessage, 'from' | 'subject'>, today: string): CreateQuoteDto {
+  const issueDate = today;
   const notes = [
     `${message.from}: ${message.subject}`.slice(0, 300),
     read.customerReference ? `Ref. ${read.customerReference}` : null,
@@ -190,7 +196,7 @@ export function quoteFrom(customerId: string, read: ReadOrder, items: MatchedIte
   return {
     customerId,
     issueDate,
-    expiryDate: new Date(today.getTime() + QUOTE_VALID_DAYS * 86_400_000).toISOString().slice(0, 10),
+    expiryDate: new Date(Date.parse(`${today}T00:00:00Z`) + QUOTE_VALID_DAYS * 86_400_000).toISOString().slice(0, 10),
     notes: notes.slice(0, 1000),
     lines: items.map((item) => ({
       productId: item.product!.id,

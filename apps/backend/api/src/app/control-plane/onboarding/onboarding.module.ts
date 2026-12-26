@@ -21,7 +21,7 @@ import { TenantDataModule } from '../../shared/tenancy/tenant-data.module';
 
 /**
  * Onboarding: signing a company up, from the form to a tenant that can post its first entry
- * (ARQ-07, ADR-0034).
+ * (ARQ-07, ADR-0036).
  *
  * A control-plane process — the customer, their tenant, its founder, its subscription — and so
  * here, beside the control plane it writes to. It depends on Identity (`AuthModule`) for exactly

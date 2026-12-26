@@ -11,9 +11,10 @@ import { roundAmount } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 const QUANTITY_EPSILON = 0.000001;
-const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
+const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** An agreement line and what has been drawn on it. */
 export interface AgreementLineUsage {
@@ -308,8 +309,6 @@ export class PurchaseAgreementsService {
   }
 
   private async baseCurrency(manager: EntityManager, organizationId: string): Promise<string> {
-    // Read by SQL: the settings entity belongs to identity (verify:boundaries).
-    const [row] = await manager.query(`SELECT "base_currency" FROM "organization_settings" WHERE "organization_id" = $1`, [organizationId]);
-    return row?.base_currency ?? 'USD';
+    return organizationBaseCurrency(manager, organizationId);
   }
 }

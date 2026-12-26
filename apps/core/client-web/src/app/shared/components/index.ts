@@ -17,6 +17,7 @@
  * viven en `gestures/`, con su propia prueba de conformidad.
  */
 import { VxAmountComponent } from './amount';
+import { VxAuthorityMessageComponent } from './authority-message';
 import { VxBadgeComponent } from './badge';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from './branch-picker';
 import { VX_DATE } from './date';
@@ -27,6 +28,7 @@ import { VX_SELECT } from './select';
 import { VxTabsComponent } from './tabs';
 
 export * from './amount';
+export * from './authority-message';
 export * from './badge';
 export * from './branch-picker';
 export * from './context-menu';
@@ -39,6 +41,7 @@ export * from './tabs';
 
 export const VX_UI = [
   VxAmountComponent,
+  VxAuthorityMessageComponent,
   VxBadgeComponent,
   VxBranchLabelComponent,
   VxBranchPickerComponent,

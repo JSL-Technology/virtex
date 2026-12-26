@@ -1,13 +1,9 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { ApprovalPolicy, DocumentTypeForApproval } from './entities/approval-policy.entity';
-import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
-import {
-  ApprovalDecision,
-  ApprovalStepAction,
-} from './entities/approval-step-action.entity';
+import { ApprovalDecision, ApprovalStepAction } from './entities/approval-step-action.entity';
 import { ApprovalHandlerRegistry } from './approval-handler.registry';
 import { CreateApprovalPolicyDto, UpdateApprovalPolicyDto } from './dto/approval-policy.dto';
 import {
@@ -17,8 +13,23 @@ import {
   InternalServerError,
   NotFoundError,
 } from '../i18n/localized.exception';
+import { giveRequestsTheirRun } from '../database/migrations/support/approval-runs-1790133900000';
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
-import { toMinorUnits } from '../common/money';
+import {
+  WorkflowDefinitionsService,
+  WorkflowEngineService,
+  WorkflowInstanceStatus,
+  WorkflowTask,
+  whyCannotAct,
+} from '../workflow-engine/contracts/managed-process';
+import {
+  APPROVAL_POLICY_OWNER,
+  applicableSteps,
+  approvalContext,
+  approvalPolicyKey,
+  compileApprovalPolicy,
+  stepOrderOf,
+} from './approval-policy-graph';
 import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from './events/approval.events';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
@@ -30,10 +41,36 @@ export interface ApprovalActor {
   roleIds: string[];
 }
 
+/** One decision taken on a request: who, on which step, under which role, and what they said. */
+export interface ApprovalStepDecision {
+  id: string;
+  requestId: string;
+  stepOrder: number;
+  roleId: string | null;
+  actorUserId: string;
+  decision: 'APPROVED' | 'REJECTED';
+  comment: string | null;
+  createdAt: Date;
+}
+
 /**
  * Approval policies, and the decisions taken under them.
  *
- * ## What was broken, and why each part mattered
+ * ## What this module does, and what the engine does
+ *
+ * A policy is a form: who has to approve a type of document, and from what amount. It runs on the
+ * workflow engine like every other process of the product (audit 2026-12-18, R-24): the policy is
+ * compiled to a graph (`approval-policy-graph`) and each request is a run of it. The engine keeps
+ * the path, the row locks, who may act and what each person decided. This module keeps what only it
+ * knows: which document the request is about, what granting or refusing it does to that document
+ * —in the same transaction— and whom to tell.
+ *
+ * It used to be a second engine, and the copy lacked two things the first one had. It read the
+ * chain from the policy at every decision, so editing a policy left the documents already waiting
+ * with a step nobody could decide. And it locked nothing, so two approvers pressing the button at
+ * once both decided the same step.
+ *
+ * ## What was broken before that, and why each part mattered
  *
  * **The approval did nothing.** `approve` marked the request APPROVED and returned. The two
  * listeners meant to post the document — in `JournalEntriesService` and `AccountsPayableService` —
@@ -53,7 +90,8 @@ export interface ApprovalActor {
  * and approved their own entry. That is the one control the feature exists to provide.
  *
  * **The chain was not a record.** `approvedByUserId` was written only on the final step, so in a
- * multi-step policy the intermediate approvers left no trace of any kind.
+ * multi-step policy the intermediate approvers left no trace of any kind. Each decision is now a
+ * completed task of the run (`historyFor`).
  *
  * **Step selection was arbitrary.** `policy.steps.find(step => amount >= step.minAmount)` returned
  * the first step in relation order whose threshold was met, so a policy whose steps were stored out
@@ -71,6 +109,8 @@ export class WorkflowsService {
     private readonly handlers: ApprovalHandlerRegistry,
     private readonly changeAudit: ChangeAuditPort,
     private readonly db: TenantUnitOfWork,
+    private readonly engine: WorkflowEngineService,
+    private readonly definitions: WorkflowDefinitionsService,
     /** Optional so the flow runs without listeners (unit tests); nothing depends on being heard. */
     @Optional() private readonly events?: EventEmitter2,
   ) {}
@@ -129,14 +169,17 @@ export class WorkflowsService {
       where: { organizationId, policyId, status: ApprovalStatus.PENDING },
     });
     if (pending > 0) {
-      // Deleting the policy would strand them: `approve` cannot find the step to check the role
-      // against, so every one of them becomes undecidable and its document unpostable.
+      // They could still be decided —each runs on the chain it started on— but under a policy that
+      // no longer exists. Whoever deletes it decides those first.
       throw new BadRequestError('workflows.policy_cannot_deleted_has_pending_pending', { pending });
     }
-    const result = await this.policyRepository.delete({ id: policyId, organizationId });
-    if (result.affected === 0) {
-      throw new NotFoundError('workflows.approval_policy_not_found');
-    }
+    await this.db.transaction(async (manager) => {
+      const result = await manager.delete(ApprovalPolicy, { id: policyId, organizationId });
+      if (result.affected === 0) {
+        throw new NotFoundError('workflows.approval_policy_not_found');
+      }
+      await this.definitions.retireManaged(manager, APPROVAL_POLICY_OWNER, approvalPolicyKey(policyId), organizationId);
+    });
   }
 
   /**
@@ -193,22 +236,43 @@ export class WorkflowsService {
       where: { organizationId, documentType },
       relations: ['steps'],
     });
-    if (!policy || policy.steps.length === 0) return null;
+    const chain = applicableSteps(policy?.steps ?? [], amount);
+    if (!policy || chain.length === 0) return null;
 
-    const chain = this.applicableSteps(policy.steps, amount);
-    if (chain.length === 0) return null;
-
-    const request = em.create(ApprovalRequest, {
+    const definition = await this.definitions.ensureManaged(
+      em,
+      {
+        owner: APPROVAL_POLICY_OWNER,
+        key: approvalPolicyKey(policy.id),
+        name: policy.name,
+        graph: compileApprovalPolicy(policy.steps),
+      },
       organizationId,
-      documentId,
-      documentType,
-      policyId: policy.id,
-      status: ApprovalStatus.PENDING,
-      currentStep: chain[0].order,
-      requestedByUserId,
-      amount,
-    });
-    const saved = await em.save(request);
+    );
+    const run = await this.engine.startWithin(
+      em,
+      definition,
+      {
+        context: approvalContext(amount),
+        subject: { type: documentType.toLowerCase(), id: documentId },
+        startedByUserId: requestedByUserId,
+      },
+      organizationId,
+    );
+
+    const saved = await em.save(
+      em.create(ApprovalRequest, {
+        organizationId,
+        documentId,
+        documentType,
+        policyId: policy.id,
+        instanceId: run.id,
+        status: ApprovalStatus.PENDING,
+        requestedByUserId,
+        amount,
+        currentStep: chain[0].order,
+      }),
+    );
 
     await this.changeAudit.recordChangesWithin(em, [{
       userId: requestedByUserId,
@@ -239,28 +303,24 @@ export class WorkflowsService {
   async announcePending(requestId: string): Promise<void> {
     try {
       const request = await this.requestRepository.findOne({ where: { id: requestId } });
-      if (!request || request.status !== ApprovalStatus.PENDING) return;
-      const policy = await this.policyRepository.findOne({
-        where: { id: request.policyId, organizationId: request.organizationId },
-        relations: ['steps'],
-      });
-      const step = policy?.steps.find((candidate) => candidate.order === request.currentStep);
-      if (step) this.announceStep(request, step);
+      if (!request?.instanceId || request.status !== ApprovalStatus.PENDING) return;
+      const [task] = await this.engine.openTasksFor([request.instanceId], request.organizationId);
+      if (task) this.announceStep(request, task);
     } catch (error) {
       this.logger.warn(`Approval ${requestId} raised but not announced: ${(error as Error).message}`);
     }
   }
 
   /** The approvers of the step now open are told. Published after the commit, never inside it. */
-  private announceStep(request: ApprovalRequest, step: ApprovalPolicyStep): void {
+  private announceStep(request: ApprovalRequest, task: WorkflowTask): void {
     const event: ApprovalRequestedEvent = {
       organizationId: request.organizationId,
       requestId: request.id,
       documentType: request.documentType,
       documentId: request.documentId,
       amount: Number(request.amount),
-      roleId: step.roleId,
-      stepOrder: step.order,
+      roleId: task.assigneeRoleId,
+      stepOrder: stepOrderOf(task.nodeId),
       requestedByUserId: request.requestedByUserId ?? null,
     };
     this.events?.emit(APPROVAL_REQUESTED, event);
@@ -287,15 +347,6 @@ export class WorkflowsService {
   }
 
   /**
-   * The steps that apply to an amount, in order.
-   *
-   * Sorted by `order` first, so the chain is the chain the tenant configured rather than whatever
-   * order the rows came back in; then filtered by threshold, so "over 10 000 also needs the CFO"
-   * means what it says. The previous implementation took the FIRST step whose threshold was met in
-   * relation order and then walked to the next `order` regardless of threshold, which both skipped
-   * levels and applied levels that did not apply.
-   */
-  /**
    * How many approval steps a document of this type and amount would go through — without raising
    * a request. For the screen to say, before the person submits, whether their document will be
    * posted at once or wait for someone: the same policy lookup `startApprovalProcess` makes.
@@ -305,15 +356,7 @@ export class WorkflowsService {
       where: { organizationId, documentType },
       relations: ['steps'],
     });
-    if (!policy || policy.steps.length === 0) return 0;
-    return this.applicableSteps(policy.steps, amount).length;
-  }
-
-  private applicableSteps(steps: ApprovalPolicyStep[], amount: number): ApprovalPolicyStep[] {
-    const cents = toMinorUnits(amount, 'USD');
-    return [...steps]
-      .sort((a, b) => a.order - b.order)
-      .filter((step) => cents >= toMinorUnits(Number(step.minAmount), 'USD'));
+    return applicableSteps(policy?.steps ?? [], amount).length;
   }
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -326,46 +369,23 @@ export class WorkflowsService {
   async approve(requestId: string, actor: ApprovalActor, comment?: string): Promise<ApprovalRequest> {
     // Announced once the transaction has committed: a notice about an approval that rolled back
     // would tell somebody to act on something that did not happen.
-    const announcements: Array<() => void> = [];
-    const result = await this.db.transaction(async (manager) => {
-      const { request, policy, step } = await this.loadDecidable(manager, requestId, actor);
+    const { request, open } = await this.db.transaction(async (manager) => {
+      const decided = await this.decide(manager, requestId, actor, 'approve', comment);
+      const step = stepOrderOf(decided.task.nodeId);
 
-      // Segregation of duties. Configurable later if a tenant genuinely wants it off; closed by
-      // default, because an approval a submitter can grant themselves is not a control.
-      if (request.requestedByUserId && request.requestedByUserId === actor.userId) {
-        throw new ForbiddenError('workflows.you_cannot_approve_request_you_raised');
-      }
-
-      await manager.save(
-        manager.create(ApprovalStepAction, {
-          requestId: request.id,
-          organizationId: request.organizationId,
-          stepOrder: step.order,
-          roleId: step.roleId,
-          actorUserId: actor.userId,
-          decision: ApprovalDecision.APPROVED,
-          comment: comment ?? null,
-        }),
-      );
-
-      const chain = this.applicableSteps(policy.steps, Number(request.amount));
-      const next = chain.find((candidate) => candidate.order > request.currentStep);
-
-      if (next) {
-        request.currentStep = next.order;
-        const escalated = await manager.save(request);
-        await this.recordDecision(manager, escalated, actor, 'approval-step-granted', {
-          step: step.order,
-          nextStep: next.order,
+      if (decided.open) {
+        await manager.update(ApprovalRequest, { id: requestId }, { currentStep: decided.request.currentStep });
+        await this.recordDecision(manager, decided.request, actor, 'approval-step-granted', {
+          step,
+          nextStep: decided.request.currentStep,
         });
-        announcements.push(() => this.announceStep(escalated, next));
-        return escalated;
+        return decided;
       }
 
-      request.status = ApprovalStatus.APPROVED;
-      request.approvedByUserId = actor.userId;
-      request.approvedAt = new Date();
-      const approved = await manager.save(request);
+      decided.request.status = ApprovalStatus.APPROVED;
+      decided.request.approvedByUserId = actor.userId;
+      decided.request.approvedAt = new Date();
+      const approved = await manager.save(decided.request);
 
       // Inside the transaction. See `ApprovalHandlerRegistry`: an approval whose document did not
       // post is the failure this whole rebuild exists to remove, and a post-commit listener
@@ -384,17 +404,17 @@ export class WorkflowsService {
         actorUserId: actor.userId,
       });
 
-      await this.recordDecision(manager, approved, actor, 'approval-granted', {
-        step: step.order,
-      });
-      announcements.push(() => this.announceDecision(approved, 'APPROVED', actor.userId));
-      this.logger.log(
-        `Solicitud ${approved.id} (${approved.documentType}) aprobada por ${actor.userId}.`,
-      );
-      return approved;
+      await this.recordDecision(manager, approved, actor, 'approval-granted', { step });
+      return decided;
     });
-    for (const announce of announcements) announce();
-    return result;
+
+    if (open) {
+      this.announceStep(request, open);
+    } else {
+      this.announceDecision(request, 'APPROVED', actor.userId);
+      this.logger.log(`Solicitud ${request.id} (${request.documentType}) aprobada por ${actor.userId}.`);
+    }
+    return request;
   }
 
   /** Refuse the request. The document is told, in the same transaction. */
@@ -402,29 +422,15 @@ export class WorkflowsService {
     const trimmed = (reason ?? '').trim();
     if (!trimmed) throw new BadRequestError('workflows.reason_rejection_required');
 
-    const rejectedRequest = await this.db.transaction(async (manager) => {
-      const { request, step } = await this.loadDecidable(manager, requestId, actor);
+    const { request } = await this.db.transaction(async (manager) => {
+      const decided = await this.decide(manager, requestId, actor, 'reject', trimmed);
+      decided.request.status = ApprovalStatus.REJECTED;
+      decided.request.rejectionReason = trimmed;
+      decided.request.rejectedByUserId = actor.userId;
+      decided.request.rejectedAt = new Date();
+      const rejected = await manager.save(decided.request);
 
-      await manager.save(
-        manager.create(ApprovalStepAction, {
-          requestId: request.id,
-          organizationId: request.organizationId,
-          stepOrder: step.order,
-          roleId: step.roleId,
-          actorUserId: actor.userId,
-          decision: ApprovalDecision.REJECTED,
-          comment: trimmed,
-        }),
-      );
-
-      request.status = ApprovalStatus.REJECTED;
-      request.rejectionReason = trimmed;
-      request.rejectedByUserId = actor.userId;
-      request.rejectedAt = new Date();
-      const rejected = await manager.save(request);
-
-      const handler = this.handlers.get(rejected.typedDocumentType);
-      await handler?.onRejected?.({
+      await this.handlers.get(rejected.typedDocumentType)?.onRejected?.({
         manager,
         documentId: rejected.documentId,
         organizationId: rejected.organizationId,
@@ -433,75 +439,147 @@ export class WorkflowsService {
       });
 
       await this.recordDecision(manager, rejected, actor, 'approval-rejected', {
-        step: step.order,
+        step: stepOrderOf(decided.task.nodeId),
         reason: trimmed,
       });
-      return rejected;
+      return decided;
     });
-    this.announceDecision(rejectedRequest, 'REJECTED', actor.userId, trimmed);
-    return rejectedRequest;
-  }
-
-  /** Requests this tenant has open, for the approval inbox. */
-  async pendingFor(organizationId: string): Promise<ApprovalRequest[]> {
-    return this.requestRepository.find({
-      where: { organizationId, status: ApprovalStatus.PENDING },
-      order: { id: 'ASC' },
-    });
-  }
-
-  /** The decisions taken on one request, oldest first. */
-  async historyFor(requestId: string, organizationId: string): Promise<ApprovalStepAction[]> {
-    const request = await this.requestRepository.findOne({
-      where: { id: requestId, organizationId },
-    });
-    if (!request) throw new NotFoundError('workflows.approval_request_not_found');
-    return this.db.manager.find(ApprovalStepAction, {
-      where: { requestId, organizationId },
-      order: { createdAt: 'ASC' },
-    });
+    this.announceDecision(request, 'REJECTED', actor.userId, trimmed);
+    return request;
   }
 
   /**
-   * Load a request the actor is actually entitled to decide, or refuse.
+   * Give a run to the requests of this tenant the previous version wrote.
+   *
+   * It writes none: it did not know the workflow engine. That happens when it serves beside this
+   * one during a rollout, or when it came back for a while. Every reading calls this first, so nobody
+   * finds a request without its step; it asks an index that is otherwise empty. It leaves with the
+   * copies the previous version needs (tools/db/awaiting-removal.json).
+   */
+  async adopt(organizationId: string, manager?: EntityManager): Promise<void> {
+    const requests = manager ? manager.getRepository(ApprovalRequest) : this.requestRepository;
+    if (!(await requests.exists({ where: { organizationId, instanceId: IsNull() } }))) return;
+    const convert = (tx: EntityManager) =>
+      giveRequestsTheirRun(tx, {
+        organizationId,
+        // Its policy was left without steps. It stays without a run, as nobody could decide it.
+        onUndecidable: (error) => this.logger.error(error.message),
+      });
+    await (manager ? convert(manager) : this.db.transaction(convert));
+  }
+
+  /** Requests this tenant has open, for the approval inbox, each with the step it waits on. */
+  async pendingFor(organizationId: string): Promise<ApprovalRequest[]> {
+    await this.adopt(organizationId);
+    const pending = await this.requestRepository.find({
+      where: { organizationId, status: ApprovalStatus.PENDING },
+      order: { id: 'ASC' },
+    });
+    const tasks = await this.openSteps(pending, organizationId);
+    for (const request of pending) {
+      request.currentStep = stepOrderOf(tasks.get(request.id)?.nodeId ?? '');
+    }
+    return pending;
+  }
+
+  /** The step each pending request waits on, by request. */
+  async openSteps(requests: readonly ApprovalRequest[], organizationId: string): Promise<Map<string, WorkflowTask>> {
+    const tasks = await this.engine.openTasksFor(
+      requests.flatMap((request) => request.instanceId ?? []),
+      organizationId,
+    );
+    const byRun = new Map(tasks.map((task) => [task.instanceId, task]));
+    return new Map(
+      requests.flatMap((request) => {
+        const task = request.instanceId ? byRun.get(request.instanceId) : undefined;
+        return task ? [[request.id, task] as const] : [];
+      }),
+    );
+  }
+
+  /** The decisions taken on one request, oldest first. */
+  async historyFor(requestId: string, organizationId: string): Promise<ApprovalStepDecision[]> {
+    await this.adopt(organizationId);
+    const request = await this.requestRepository.findOne({ where: { id: requestId, organizationId } });
+    if (!request) throw new NotFoundError('workflows.approval_request_not_found');
+    if (!request.instanceId) return [];
+    const tasks = await this.engine.decisionsOf(request.instanceId, organizationId);
+    return tasks.map((task) => ({
+      id: task.id,
+      requestId,
+      stepOrder: stepOrderOf(task.nodeId) ?? 0,
+      // The role as it was when the step opened, so a later role change cannot rewrite history.
+      roleId: task.assigneeRoleId,
+      actorUserId: task.completedByUserId ?? '',
+      decision: task.outcome === 'reject' ? 'REJECTED' : 'APPROVED',
+      comment: task.comment,
+      createdAt: task.completedAt ?? task.updatedAt,
+    }));
+  }
+
+  /**
+   * Take one decision on the request's open step, or refuse.
    *
    * Scoped to the actor's tenant — the whole reason a user of one organization could reject another
-   * organization's documents was that this lookup used to be `findOneBy({ id })`.
+   * organization's documents was that this lookup used to be `findOneBy({ id })`. The request row
+   * is locked first: of two people deciding at once, the second waits here and then finds the step
+   * already decided.
    */
-  private async loadDecidable(
+  private async decide(
     manager: EntityManager,
     requestId: string,
     actor: ApprovalActor,
-  ): Promise<{ request: ApprovalRequest; policy: ApprovalPolicy; step: ApprovalPolicyStep }> {
+    outcome: 'approve' | 'reject',
+    comment?: string,
+  ): Promise<{ request: ApprovalRequest; task: WorkflowTask; open: WorkflowTask | null }> {
     const request = await manager.findOne(ApprovalRequest, {
       where: { id: requestId, organizationId: actor.organizationId },
+      lock: { mode: 'pessimistic_write' },
     });
     if (!request) throw new NotFoundError('workflows.approval_request_not_found');
     if (request.status !== ApprovalStatus.PENDING) {
       throw new BadRequestError('workflows.request_has_already_processed');
     }
 
-    const policy = await manager.findOne(ApprovalPolicy, {
-      where: { id: request.policyId, organizationId: actor.organizationId },
-      relations: ['steps'],
+    if (!request.instanceId) {
+      await this.adopt(actor.organizationId, manager);
+      ({ instanceId: request.instanceId } = await manager.findOneByOrFail(ApprovalRequest, { id: requestId }));
+    }
+    const runs = request.instanceId ? [request.instanceId] : [];
+
+    const [task] = await this.engine.openTasksFor(runs, request.organizationId, manager);
+    // A pending request always waits on a step: both are written in one transaction.
+    if (!task) throw new InternalServerError('workflows.request_without_open_step', { requestId });
+    // The engine would refuse too; this says it in the words of an approval.
+    const why = whyCannotAct(task, actor);
+    if (why === 'own_request') throw new ForbiddenError('workflows.you_cannot_approve_request_you_raised');
+    if (why) throw new ForbiddenError('workflows.you_do_not_have_permission_approve');
+
+    const run = await this.engine.completeTaskWithin(
+      manager,
+      APPROVAL_POLICY_OWNER,
+      task.id,
+      request.organizationId,
+      { outcome, comment },
+      actor,
+    );
+    const [open = null] =
+      run.status === WorkflowInstanceStatus.RUNNING
+        ? await this.engine.openTasksFor(runs, request.organizationId, manager)
+        : [];
+    request.currentStep = stepOrderOf((open ?? task).nodeId);
+    // The previous version's copy. After the task: that order is how the database tells whose
+    // decision it is (migration 1790133900000).
+    await manager.insert(ApprovalStepAction, {
+      requestId,
+      organizationId: request.organizationId,
+      stepOrder: stepOrderOf(task.nodeId) ?? 0,
+      roleId: task.assigneeRoleId,
+      actorUserId: actor.userId,
+      decision: outcome === 'reject' ? ApprovalDecision.REJECTED : ApprovalDecision.APPROVED,
+      comment: comment ?? null,
     });
-    if (!policy) {
-      throw new InternalServerError('workflows.approval_policy_policy_id_linked_request', {
-        policyId: request.policyId,
-      });
-    }
-
-    const step = policy.steps.find((candidate) => candidate.order === request.currentStep);
-    if (!step) {
-      throw new InternalServerError('workflows.step_step_no_longer_exists_approval', {
-        step: request.currentStep,
-      });
-    }
-    if (!actor.roleIds.includes(step.roleId)) {
-      throw new ForbiddenError('workflows.you_do_not_have_permission_approve');
-    }
-
-    return { request, policy, step };
+    return { request, task, open };
   }
 
   private async recordDecision(

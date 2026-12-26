@@ -12,6 +12,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
 
 /**
  * The tenant's bank catalogue: the institutions it deals with.
@@ -34,7 +35,7 @@ import { VX_SORT, sortable } from '../../../shared/components/sort';
 @Component({
   selector: 'app-banks-page',
   standalone: true,
-  imports: [...VX_SORT, RouterLink, HasPermissionDirective, CanOpenDirective, LucideAngularModule, TranslateModule, ListShellComponent, VxBadgeComponent, ...FORMAT_PIPES],
+  imports: [CountryNamePipe, ...VX_SORT, RouterLink, HasPermissionDirective, CanOpenDirective, LucideAngularModule, TranslateModule, ListShellComponent, VxBadgeComponent, ...FORMAT_PIPES],
   templateUrl: './banks.page.html',
   styleUrls: ['./banks.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

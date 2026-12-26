@@ -111,6 +111,8 @@ export async function bootApplication(overrides: ProviderOverride[] = []): Promi
 export interface QaCompanySessionOptions {
   /** Seeded platform roles (`organization_id IS NULL`) to hand the owner before they sign in. */
   platformRoles?: string[];
+  /** Leaves the companies of other probes as they are, instead of releasing their addresses and tax identifiers. */
+  besideOthers?: boolean;
 }
 
 /** A request sent as whoever signed in, and what came back. */
@@ -124,6 +126,8 @@ export type QaCall = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: 
 
 export interface QaCompanySession {
   organizationId: string;
+  /** The owner's address, to sign in as them somewhere else: {@link joinQaCompany}. */
+  email: string;
   /** Sends a request as the company's owner. */
   call: QaCall;
   /** Reads the company's own rows, in its tenant context. */
@@ -147,7 +151,7 @@ export async function qaCompanySession(
   // One source address per run: the login throttler is real (see `auth-http-contract.ts`).
   const stamp = Date.now();
   const remoteAddress = `127.${(stamp >> 16) & 0xff}.${(stamp >> 8) & 0xff}.${stamp & 0xff}`;
-  await purgeProbeAccounts(ds);
+  if (!options.besideOthers) await purgeProbeAccounts(ds);
 
   const email = `qa-${label.toLowerCase()}-${stamp}@example.test`;
   const password = QA_OWNER_PASSWORD;
@@ -178,7 +182,7 @@ export async function qaCompanySession(
       planSlug,
       status: PendingRegistrationStatus.PENDING,
       expiresAt: new Date(Date.now() + 3_600_000),
-    } as never),
+    }),
   );
   const owner = await app.get(TenantOnboardingService).completePendingRegistration(pending.id, {
     customerId: `cus_qa_${stamp}`,
@@ -198,9 +202,20 @@ export async function qaCompanySession(
     await ds.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [user.id, role.id]);
   }
 
-  const session = await signIn(app, email, password, remoteAddress);
+  return joinQaCompany(app, { organizationId, email }, remoteAddress);
+}
+
+/** The owner of a QA company, signed in on `app`: the same person, on another replica of the API. */
+export async function joinQaCompany(
+  app: NestFastifyApplication,
+  { organizationId, email }: Pick<QaCompanySession, 'organizationId' | 'email'>,
+  remoteAddress = '127.0.0.1',
+): Promise<QaCompanySession> {
+  const ds = app.get(DataSource);
+  const session = await signIn(app, email, QA_OWNER_PASSWORD, remoteAddress);
   return {
     organizationId,
+    email,
     signedIn: session.signedIn,
     call: session.call,
     query: <T>(sql: string, params: unknown[] = []) => runAsTenantJob(ds, organizationId, () => ds.query(sql, params)) as Promise<T[]>,

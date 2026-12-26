@@ -1,4 +1,4 @@
-import type { FiscalFieldSpec, ReceivedDocumentCheck } from '../contracts';
+import type { FiscalFieldSpec, MarketSelfIssuedPurchaseDocument, ReceivedDocumentCheck, ReceivedDocumentReading } from '../contracts';
 import {
   canonicalize,
   fiscalIdentifierFor,
@@ -30,6 +30,34 @@ export function exampleDocumentNumber(countryCode: string | null | undefined): s
 /** The number on a supplier's document, checked by its market's own rule. */
 export function checkReceivedDocument(countryCode: string | null | undefined, raw: string | null | undefined): ReceivedDocumentCheck {
   return marketFor(countryCode).purchases.receivedDocument.check(raw ?? '');
+}
+
+/**
+ * A received electronic document of the market, read field by field; null where the market reads
+ * none, or the payload is not one it reads.
+ */
+export function readReceivedDocument(countryCode: string | null | undefined, payload: string): ReceivedDocumentReading | null {
+  return marketFor(countryCode).purchases.receivedDocument.read?.(payload) ?? null;
+}
+
+/** The documents the company issues itself to back a purchase in the market; empty where it has none. */
+export function selfIssuedDocumentsFor(countryCode: string | null | undefined): readonly MarketSelfIssuedPurchaseDocument[] {
+  return marketFor(countryCode).purchases.selfIssuedDocuments ?? [];
+}
+
+/** One of them by its authority's code, or null where the market has no such document. */
+export function selfIssuedDocumentFor(
+  countryCode: string | null | undefined,
+  code: string | null | undefined,
+): MarketSelfIssuedPurchaseDocument | null {
+  const wanted = (code ?? '').trim().toUpperCase();
+  return selfIssuedDocumentsFor(countryCode).find((document) => document.code === wanted) ?? null;
+}
+
+/** Whether a document of that type backs a purchase from a person the market's authority does not know as a taxpayer. */
+export function isForUnregisteredSupplier(countryCode: string | null | undefined, documentType: string | null | undefined): boolean {
+  const type = (documentType ?? '').trim().toUpperCase();
+  return type !== '' && (marketFor(countryCode).purchases.unregisteredSupplierDocuments ?? []).includes(type);
 }
 
 /**
@@ -67,6 +95,21 @@ export function purchaseAttributesOf(
     if (value) kept[field.key] = value;
   }
   return kept;
+}
+
+/** The kind of service a purchase is for its withholding, from what it states for its market's authority. */
+export function withholdingServiceCategoryOf(countryCode: string | null | undefined, answers: Readonly<Record<string, string>>): string | null {
+  return marketFor(countryCode).purchases.withholdingServiceCategoryOf?.(answers) ?? null;
+}
+
+/** The purchase's answers, with the ones its withholding settles filled in where nobody gave them. */
+export function withAnswersFromWithholding(
+  countryCode: string | null | undefined,
+  answers: Readonly<Record<string, string>>,
+  regimeCodes: readonly string[],
+): Record<string, string> {
+  const settled = regimeCodes.length > 0 ? marketFor(countryCode).purchases.answersFromWithholding?.(regimeCodes, answers) : undefined;
+  return { ...settled, ...answers };
 }
 
 /**

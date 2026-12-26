@@ -1,6 +1,9 @@
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
-import { RESET_UNIT_OF_WORK_SQL, STAMP_TENANT_SQL } from '../../shared/tenancy/tenant-connection';
+import { RESET_UNIT_OF_WORK_SQL, STAMP_TENANT_SQL, stampParameters } from '../../shared/tenancy/tenant-connection';
 import { AiNotificationsListener } from './ai-notifications.listener';
+import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { testDouble } from '../../common/testing/test-double';
+import type { NotificationsService } from '../notifications.service';
 
 /**
  * The bell, told what the AI found: stockouts to those who can read forecasts, anomalies to those
@@ -20,19 +23,19 @@ describe('AiNotificationsListener', () => {
   const branchRows = [{ user_id: 'u-branch', branch_id: 'br-1' }];
 
   const build = () => {
-    const runner = { connect: jest.fn(), query: jest.fn(async () => undefined), release: jest.fn(async () => undefined) };
-    const dataSource = {
-      createQueryRunner: () => runner,
-      createEntityManager: () => ({}),
+    const dataSource = fakeTenantDataSource({
       query: jest.fn(async (sql: string) => (sql.includes('user_branch_access') ? branchRows : members)),
-    };
+    });
     const notifications = { createLocalizedNotification: jest.fn(async () => ({})) };
-    const listener = new AiNotificationsListener(notifications as never, new TenantUnitOfWork(dataSource as never));
-    return { listener, notifications, runner };
+    const listener = new AiNotificationsListener(
+      testDouble<NotificationsService>('notifications', notifications),
+      new TenantUnitOfWork(dataSource),
+    );
+    return { listener, notifications, dataSource };
   };
 
   it('tells the people who read forecasts which products are about to run out', async () => {
-    const { listener, notifications, runner } = build();
+    const { listener, notifications, dataSource } = build();
     await listener.onFindings({
       organizationId: 'org-1',
       runId: 'r1',
@@ -47,10 +50,11 @@ describe('AiNotificationsListener', () => {
       link: '/inventory/predictions',
       organizationId: 'org-1',
     });
-    // It acted as the tenant, and gave the connection back clean.
-    // A job: the company, no person, and `job` as its origin.
-    expect(runner.query).toHaveBeenCalledWith(STAMP_TENANT_SQL, ['org-1', '', '', 'job']);
-    expect(runner.query).toHaveBeenCalledWith(RESET_UNIT_OF_WORK_SQL);
+    // It acted as the tenant — a job: the company, no person, and `job` as its origin.
+    expect(dataSource.tenantCalls).toContainEqual([STAMP_TENANT_SQL, stampParameters({ organizationId: 'org-1', origin: 'job' })]);
+    // And gave its connection back clean: the cleanup verified it, nothing was discarded.
+    expect(dataSource.discarded).toEqual([]);
+    expect(dataSource.tenantQueries).toContain(RESET_UNIT_OF_WORK_SQL);
   });
 
   it('tells the people who read anomalies, flagging the critical ones in the title', async () => {

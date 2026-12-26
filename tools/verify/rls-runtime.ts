@@ -26,7 +26,7 @@ import { firstValueFrom, from, switchMap } from 'rxjs';
  * statement about PostgreSQL. This is the statement that matters: that a service using the
  * repository the application injects (`@InjectTenantRepository`) or its `TenantUnitOfWork`, issuing a
  * query with NO tenant filter of its own, still sees only its own tenant — because the request was
- * pinned to a connection carrying the setting (ADR-0039). And that TypeORM's own `DataSource`, which
+ * pinned to a connection carrying the setting (ADR-0041). And that TypeORM's own `DataSource`, which
  * nothing patches any more, sees nothing inside a request: there is no implicit routing left to
  * rely on, and none to leak through.
  *
@@ -321,7 +321,7 @@ async function main() {
     .then(() => 'aceptada', (error: Error) => (/row-level security/.test(error.message) ? 'rechazada' : error.message));
   check('auditoría: un evento sin empresa no entra sin la función acotada', appendedDirectly, 'rechazada');
 
-  // 14. La auditoría por filas (AUDIT-010, ADR-0042): un UPDATE con SQL escrito a mano dentro de la
+  // 14. La auditoría por filas (AUDIT-010, ADR-0044): un UPDATE con SQL escrito a mano dentro de la
   // unidad de trabajo de una empresa, que ningún evento de TypeORM ve, deja su fila en el rastro de
   // esa empresa; otra empresa no la ve, y la aplicación no puede escribir en ese rastro.
   const [probe] = (await asTenant(ORG_A, () =>

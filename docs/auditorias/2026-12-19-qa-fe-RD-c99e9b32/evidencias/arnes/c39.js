@@ -1,0 +1,21 @@
+await p.goto('http://localhost:4200/e/virtex-dev/invoices/6ad672af-ba90-4818-8f19-986802ac3ebc', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2500);
+await p.getByRole('button', { name: 'Nota de débito', exact: true }).first().click();
+await p.waitForTimeout(1500);
+const m = p.locator('#main-content');
+await m.locator('select:visible').first().selectOption('ADDITIONAL_CHARGES');
+await m.locator('textarea:visible').first().fill('Flete de entrega a domicilio');
+// line: description text, qty, price
+const texts = m.locator('input[type=text]:visible');
+await texts.last().fill('Flete de entrega');
+const nums = m.locator('input[type=number]:visible');
+await nums.nth(0).fill('1');
+await nums.nth(1).fill('1500');
+await p.waitForTimeout(600);
+await p.getByText(/Emitir nota de débito/).first().scrollIntoViewIfNeeded();
+await shot(p, '39a-nd-llena');
+await p.getByRole('button', { name: 'Emitir nota de débito' }).click();
+await p.waitForTimeout(4000);
+console.log('TOASTS', JSON.stringify(await toasts()));
+await shot(p, '39b-nd-emitida');
+const last = resps.filter(x=>/debit/i.test(x)).pop(); console.log('API', last ? last.slice(0, 1200) : JSON.stringify(resps.map(x=>x.slice(0,300))));

@@ -16,6 +16,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { stateTestBooksCurrency } from '../organizations/contracts/organization-settings.testing';
 
 /**
  * Requests for quotation and purchase agreements (audit 2026-11-07, CMP-15), against PostgreSQL.
@@ -34,9 +35,10 @@ describeWithDb('quotations and agreements', () => {
   let rfqs: RfqsService;
   let agreements: PurchaseAgreementsService;
   const goodsReceipts = {
+    holdGoods: jest.fn(async () => undefined),
     receiveGoods: jest.fn(async (_m: unknown, _o: string, receipt: { lines: readonly unknown[] }) => ({ journalEntryId: null, stocked: receipt.lines.map(() => false), warehouseId: null })),
     returnGoods: jest.fn(async () => null),
-    absorbReceivedCostDifference: jest.fn(async () => ({ absorbed: 0, units: 0 })),
+    absorbReceivedCostDifferences: jest.fn(async (_m: unknown, _o: string, asked: readonly unknown[]) => asked.map(() => ({ absorbed: 0, units: 0 }))),
   };
 
   let organizationId: string;
@@ -65,6 +67,7 @@ describeWithDb('quotations and agreements', () => {
       db.uow.getRepository(Organization).create({ legalName: `CQ ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timezone: 'America/Santo_Domingo', country: 'DO' }),
     );
     organizationId = org.id;
+    await stateTestBooksCurrency(db.uow, organizationId, 'USD');
     const make = async (name: string) =>
       (await db.admin.getRepository(Supplier).save(db.uow.getRepository(Supplier).create({ organizationId, name }))).id;
     supplierA = await make('Papelera Norte');

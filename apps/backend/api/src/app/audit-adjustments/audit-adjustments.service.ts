@@ -17,6 +17,7 @@ import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.serv
 import { I18nService } from '../i18n/i18n.service';
 import { described } from '../contracts/ledger-posting/ledger-text';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { roundAmount, toCents } from '../common/money';
 
 @Injectable()
 export class AuditAdjustmentsService {
@@ -106,7 +107,7 @@ export class AuditAdjustmentsService {
 
   /** What the adjustment moves: its total debit, which is also its total credit. */
   private amountOf(dto: CreateProposedAdjustmentDto): number {
-    return Math.round(dto.lines.reduce((sum, line) => sum + Number(line.debit ?? 0), 0) * 100) / 100;
+    return roundAmount(dto.lines.reduce((sum, line) => sum + Number(line.debit ?? 0), 0));
   }
 
   /**
@@ -123,7 +124,7 @@ export class AuditAdjustmentsService {
         throw new BadRequestError('audit.adjustment_line_one_side', { line: index + 1 });
       }
     });
-    const cents = (value: number) => Math.round(value * 100);
+    const cents = (value: number) => toCents(value);
     const debit = dto.lines.reduce((sum, line) => sum + cents(Number(line.debit ?? 0)), 0);
     const credit = dto.lines.reduce((sum, line) => sum + cents(Number(line.credit ?? 0)), 0);
     if (debit !== credit) throw new BadRequestError('audit.adjustment_unbalanced');
@@ -231,7 +232,6 @@ export class AuditAdjustmentsService {
         const journalEntry = await this.journalAdjustmentsService.createAuditAdjustment(
           {
             fiscalYearId: adjustment.fiscalYearId,
-            // `date` is a `date` column and arrives as a string, whatever the entity's type says.
             // `toISOString()` on it threw at runtime — the same defect this whole path already had
             // one instance of, in `createAuditAdjustment`.
             date: toIsoDate(adjustment.date),

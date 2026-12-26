@@ -46,7 +46,7 @@ export const poolAcquireTimeouts = metric(
   () =>
     new Counter({
       name: 'db_pool_acquire_timeouts_total',
-      help: 'Connection requests refused because the pool had none free within DB_POOL_ACQUIRE_TIMEOUT_MS',
+      help: 'Connection requests refused because the pool had none free within DB_POOL_WAIT_MS',
       labelNames: ['kind'],
     }),
 );
@@ -145,7 +145,7 @@ function poolOf(dataSource: DataSource): PgPool | undefined {
  * of whoever asked for the connection. A unit of work's own connection is acquired outside its
  * context (`openTenantConnection`), so what this counts is a connection taken WHILE holding one:
  * how a request comes to wait on itself when the pool is full. Application code cannot ask for
- * one any more (`verify:data-access`, ADR-0039); the counter is what shows it stays at zero.
+ * one any more (`verify:data-access`, ADR-0041); the counter is what shows it stays at zero.
  */
 export function observePool(dataSource: DataSource): void {
   for (const ref of observedPools) if (ref.deref() === dataSource) return;

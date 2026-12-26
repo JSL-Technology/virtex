@@ -162,7 +162,7 @@
   "settings.billing.choose_plan": {
     "es": "Elige tu plan",
     "en": "Choose your plan",
-    "pt": "Escolhe o teu plano"
+    "pt": "Escolhe o seu plano"
   },
   "settings.billing.choose_plan_prompt": {
     "es": "Selecciona el plan que mejor se adapte a tu organización.",
@@ -331,7 +331,7 @@
   },
   "settings.branding.accent_colour": {
     "es": "Color de acento",
-    "en": "Accent colour",
+    "en": "Accent color",
     "pt": "Cor de destaque"
   },
   "settings.branding.accent_hint": {
@@ -494,7 +494,7 @@
   },
   "settings.branding.presets": {
     "es": "Colores sugeridos",
-    "en": "Suggested colours",
+    "en": "Suggested colors",
     "pt": "Cores sugeridas"
   },
   "settings.branding.preview_hint": {
@@ -534,7 +534,7 @@
   },
   "settings.branding.reset_message": {
     "es": "El color, la tipografía y los bordes vuelven a los de Virtex para toda la empresa. El logo se conserva.",
-    "en": "Colour, typeface and corners return to Virtex’s for the whole company. The logo is kept.",
+    "en": "Color, typeface and corners return to Virtex’s for the whole company. The logo is kept.",
     "pt": "Cor, tipografia e cantos voltam aos da Virtex para toda a empresa. O logotipo é mantido."
   },
   "settings.branding.reset_title": {
@@ -757,6 +757,81 @@
     "en": "Alias",
     "pt": "Apelido"
   },
+  "settings.fiscal.archive.title": {
+    "es": "Archivo fiscal electrónico",
+    "en": "Electronic fiscal archive",
+    "pt": "Arquivo fiscal eletrônico"
+  },
+  "settings.fiscal.archive.description": {
+    "es": "Descarga los comprobantes electrónicos que emitiste, recibiste o declaraste. Van con su firma y con las respuestas que obtuvieron.",
+    "en": "Download the electronic documents you issued, received or declared. They carry their signature and the answers they got.",
+    "pt": "Baixe os documentos eletrônicos que você emitiu, recebeu ou declarou. Eles levam a assinatura e as respostas que obtiveram."
+  },
+  "settings.fiscal.archive.keep": {
+    "es": "Debes conservarlos {{years}} años. Guarda también una copia fuera de Virtex.",
+    "en": "You must keep them for {{years}} years. Keep a copy outside Virtex too.",
+    "pt": "Você deve conservá-los por {{years}} anos. Guarde também uma cópia fora do Virtex."
+  },
+  "settings.fiscal.archive.basis": {
+    "es": "Base legal: {{basis}}",
+    "en": "Legal basis: {{basis}}",
+    "pt": "Base legal: {{basis}}"
+  },
+  "settings.fiscal.archive.none": {
+    "es": "Todavía no hay comprobantes electrónicos que archivar.",
+    "en": "There are no electronic documents to archive yet.",
+    "pt": "Ainda não há documentos eletrônicos para arquivar."
+  },
+  "settings.fiscal.archive.period": {
+    "es": "Período",
+    "en": "Period",
+    "pt": "Período"
+  },
+  "settings.fiscal.archive.issued": {
+    "es": "Emitidos",
+    "en": "Issued",
+    "pt": "Emitidos"
+  },
+  "settings.fiscal.archive.received": {
+    "es": "Recibidos",
+    "en": "Received",
+    "pt": "Recebidos"
+  },
+  "settings.fiscal.archive.declared": {
+    "es": "Declaraciones",
+    "en": "Declarations",
+    "pt": "Declarações"
+  },
+  "settings.fiscal.archive.download": {
+    "es": "Descargar",
+    "en": "Download",
+    "pt": "Baixar"
+  },
+  "settings.fiscal.archive.download_label": {
+    "es": "Descargar el archivo fiscal de {{period}}",
+    "en": "Download the fiscal archive for {{period}}",
+    "pt": "Baixar o arquivo fiscal de {{period}}"
+  },
+  "settings.fiscal.archive.downloading": {
+    "es": "Descargando…",
+    "en": "Downloading…",
+    "pt": "Baixando…"
+  },
+  "settings.fiscal.archive.download_failed": {
+    "es": "No se pudo descargar el archivo fiscal.",
+    "en": "The fiscal archive could not be downloaded.",
+    "pt": "Não foi possível baixar o arquivo fiscal."
+  },
+  "settings.fiscal.archive.show_months": {
+    "es": "Ver los meses de {{year}}",
+    "en": "Show the months of {{year}}",
+    "pt": "Ver os meses de {{year}}"
+  },
+  "settings.fiscal.archive.hide_months": {
+    "es": "Ocultar los meses de {{year}}",
+    "en": "Hide the months of {{year}}",
+    "pt": "Ocultar os meses de {{year}}"
+  },
   "settings.fiscal.capability.accounting": {
     "es": "Contabilidad",
     "en": "Bookkeeping",
@@ -775,12 +850,12 @@
   "settings.fiscal.capability.electronic_accounting": {
     "es": "Contabilidad electrónica",
     "en": "Electronic accounting",
-    "pt": "Contabilidade eletrónica"
+    "pt": "Contabilidade eletrônica"
   },
   "settings.fiscal.capability.electronic_invoicing": {
     "es": "Facturación electrónica",
     "en": "Electronic invoicing",
-    "pt": "Faturação eletrónica"
+    "pt": "Faturamento eletrônico"
   },
   "settings.fiscal.capability.payroll": {
     "es": "Nómina",
@@ -814,7 +889,7 @@
   },
   "settings.fiscal.certificate_description": {
     "es": "Solo para comprobantes electrónicos. Sube el certificado (.p12 / .pfx) que te emitió una entidad certificadora reconocida por la autoridad fiscal ({{authority}}), a nombre del {{label}} de tu empresa o, donde la ley lo permite, de la persona que la representa. Se guarda cifrado y solo se usa para firmar.",
-    "en": "Only for electronic documents. Upload the certificate (.p12 / .pfx) issued by a certification authority the tax authority ({{authority}}) recognises, to your company's {{label}} or, where the law allows it, to the person who represents it. It is stored encrypted and used only to sign.",
+    "en": "Only for electronic documents. Upload the certificate (.p12 / .pfx) issued by a certification authority the tax authority ({{authority}}) recognizes, to your company's {{label}} or, where the law allows it, to the person who represents it. It is stored encrypted and used only to sign.",
     "pt": "Somente para comprovantes eletrônicos. Envie o certificado (.p12 / .pfx) emitido por uma autoridade certificadora reconhecida pela autoridade fiscal ({{authority}}), em nome do {{label}} da sua empresa ou, onde a lei permite, da pessoa que a representa. É guardado criptografado e usado apenas para assinar."
   },
   "settings.fiscal.certificate_example_name": {
@@ -847,6 +922,26 @@
     "en": "Digital certificate",
     "pt": "Certificado digital"
   },
+  "settings.fiscal.dispensations.apply": {
+    "es": "Aplicar las dispensas de formatos que concede {{authority}}",
+    "en": "Apply the filing dispensations {{authority}} grants",
+    "pt": "Aplicar as dispensas de formatos concedidas por {{authority}}"
+  },
+  "settings.fiscal.dispensations.description": {
+    "es": "Activado, un formato que {{authority}} no te pide (por ejemplo, el 607 y el 608 cuando todos tus comprobantes son electrónicos) aparece como dispensado en el calendario, con su fundamento. Desactívalo si tu contador los presenta igual o {{authority}} te los requiere: entonces todos los formatos cuentan como debidos. Siempre puedes generarlos.",
+    "en": "On, a filing {{authority}} does not ask of you (for example, the 607 and the 608 when all your comprobantes are electronic) shows as dispensed in the calendar, with its basis. Turn it off if your accountant files them anyway or {{authority}} requires them of you: every filing then counts as owed. You can always generate them.",
+    "pt": "Ativado, um formato que {{authority}} não exige de você (por exemplo, o 607 e o 608 quando todos os seus comprovantes são eletrônicos) aparece como dispensado no calendário, com seu fundamento. Desative-o se o seu contador os apresenta mesmo assim ou {{authority}} os exige: então todos os formatos contam como devidos. Você sempre pode gerá-los."
+  },
+  "settings.fiscal.dispensations.save_failed": {
+    "es": "No se pudo guardar la preferencia de dispensas.",
+    "en": "The dispensation preference could not be saved.",
+    "pt": "Não foi possível salvar a preferência de dispensas."
+  },
+  "settings.fiscal.dispensations.saved": {
+    "es": "Preferencia de dispensas guardada.",
+    "en": "Dispensation preference saved.",
+    "pt": "Preferência de dispensas salva."
+  },
   "settings.fiscal.document_types_load_failed": {
     "es": "No se pudieron cargar los tipos de comprobante de tu país.",
     "en": "Your country's document types could not be loaded.",
@@ -869,7 +964,7 @@
   },
   "settings.fiscal.holder_person_note": {
     "es": "Persona autorizada: debe constar como representante de tu empresa ante la autoridad fiscal ({{authority}}).",
-    "en": "Authorised person: must be registered as your company's representative with the tax authority ({{authority}}).",
+    "en": "Authorized person: must be registered as your company's representative with the tax authority ({{authority}}).",
     "pt": "Pessoa autorizada: deve constar como representante da sua empresa perante a autoridade fiscal ({{authority}})."
   },
   "settings.fiscal.level.implemented": {
@@ -949,7 +1044,7 @@
   },
   "settings.fiscal.mode.subtitle": {
     "es": "Puedes emitir comprobantes tradicionales (numerados de un rango autorizado e impresos), electrónicos (firmados y enviados a la autoridad fiscal) o ambos mientras haces la transición.",
-    "en": "You can issue traditional documents (numbered from an authorised range and printed), electronic ones (signed and sent to the tax authority), or both while you make the transition.",
+    "en": "You can issue traditional documents (numbered from an authorized range and printed), electronic ones (signed and sent to the tax authority), or both while you make the transition.",
     "pt": "Você pode emitir comprovantes tradicionais (numerados de uma faixa autorizada e impressos), eletrônicos (assinados e enviados à autoridade fiscal) ou ambos durante a transição."
   },
   "settings.fiscal.mode.title": {
@@ -959,7 +1054,7 @@
   },
   "settings.fiscal.mode.traditional_description": {
     "es": "Numerados con tus rangos autorizados e impresos. No necesitas certificado digital.",
-    "en": "Numbered from your authorised ranges and printed. You do not need a digital certificate.",
+    "en": "Numbered from your authorized ranges and printed. You do not need a digital certificate.",
     "pt": "Numerados com suas faixas autorizadas e impressos. Você não precisa de certificado digital."
   },
   "settings.fiscal.mode.traditional_title": {
@@ -984,7 +1079,7 @@
   },
   "settings.fiscal.range_series_hint": {
     "es": "Tal como la indica el acto que autorizó el rango. Vacía donde el mercado no numera por serie.",
-    "en": "As the act that authorised the range states it. Empty where the market does not number by series.",
+    "en": "As the act that authorized the range states it. Empty where the market does not number by series.",
     "pt": "Como o ato que autorizou a faixa a indica. Vazia onde o mercado não numera por série."
   },
   "settings.fiscal.range_status_active": {
@@ -1017,10 +1112,90 @@
     "en": "Reactivate",
     "pt": "Reativar"
   },
+  "settings.fiscal.receptor.approval_url": {
+    "es": "Aprobación comercial",
+    "en": "Commercial approval",
+    "pt": "Aprovação comercial"
+  },
+  "settings.fiscal.receptor.authentication_url": {
+    "es": "Autenticación (opcional)",
+    "en": "Authentication (optional)",
+    "pt": "Autenticação (opcional)"
+  },
+  "settings.fiscal.receptor.base_url": {
+    "es": "Dirección base (hasta /fe)",
+    "en": "Base address (up to /fe)",
+    "pt": "Endereço base (até /fe)"
+  },
+  "settings.fiscal.receptor.copied": {
+    "es": "Dirección copiada",
+    "en": "Address copied",
+    "pt": "Endereço copiado"
+  },
+  "settings.fiscal.receptor.copy": {
+    "es": "Copiar",
+    "en": "Copy",
+    "pt": "Copiar"
+  },
+  "settings.fiscal.receptor.copy_failed": {
+    "es": "No se pudo copiar la dirección",
+    "en": "The address could not be copied",
+    "pt": "Não foi possível copiar o endereço"
+  },
+  "settings.fiscal.receptor.description": {
+    "es": "Direcciones a las que tus proveedores envían sus comprobantes electrónicos y tus clientes la aprobación comercial. Regístralas ante la administración tributaria.",
+    "en": "Addresses your suppliers send their electronic documents to and your customers their commercial approval. Register them with the tax administration.",
+    "pt": "Endereços para os quais seus fornecedores enviam os comprovantes eletrônicos e seus clientes a aprovação comercial. Registre-os perante a administração tributária."
+  },
+  "settings.fiscal.receptor.no_address": {
+    "es": "No hay dirección pública: falta la identificación fiscal de la empresa o la URL pública del servidor.",
+    "en": "No public address: the company's tax identifier or the server's public URL is missing.",
+    "pt": "Não há endereço público: falta a identificação fiscal da empresa ou a URL pública do servidor."
+  },
+  "settings.fiscal.receptor.not_ready": {
+    "es": "Requiere certificado vigente e identificación fiscal",
+    "en": "Needs a certificate in force and a tax identifier",
+    "pt": "Requer certificado vigente e identificação fiscal"
+  },
+  "settings.fiscal.receptor.ready": {
+    "es": "Activo",
+    "en": "Active",
+    "pt": "Ativo"
+  },
+  "settings.fiscal.receptor.reception_url": {
+    "es": "Recepción",
+    "en": "Reception",
+    "pt": "Recepção"
+  },
+  "settings.fiscal.receptor.require_authentication": {
+    "es": "Exigir autenticación a quienes envían documentos",
+    "en": "Require senders to authenticate",
+    "pt": "Exigir autenticação de quem envia documentos"
+  },
+  "settings.fiscal.receptor.require_authentication_hint": {
+    "es": "Actívala solo si declaraste el servicio de autenticación ante la administración tributaria: sin token, los documentos enviados serán rechazados.",
+    "en": "Turn it on only if you declared the authentication service to the tax administration: without a token, documents sent to you will be refused.",
+    "pt": "Ative somente se declarou o serviço de autenticação perante a administração tributária: sem token, os documentos enviados serão recusados."
+  },
+  "settings.fiscal.receptor.save_failed": {
+    "es": "No se pudo guardar la configuración del receptor",
+    "en": "The receptor settings could not be saved",
+    "pt": "Não foi possível salvar a configuração do receptor"
+  },
+  "settings.fiscal.receptor.saved": {
+    "es": "Configuración del receptor guardada",
+    "en": "Receptor settings saved",
+    "pt": "Configuração do receptor salva"
+  },
+  "settings.fiscal.receptor.title": {
+    "es": "Servicios de receptor electrónico",
+    "en": "Electronic receptor services",
+    "pt": "Serviços de receptor eletrônico"
+  },
   "settings.fiscal.registering": {
     "es": "Registrando…",
     "en": "Registering…",
-    "pt": "A registar…"
+    "pt": "Registrando…"
   },
   "settings.fiscal.requires": {
     "es": "Necesita",
@@ -1028,9 +1203,9 @@
     "pt": "Precisa de"
   },
   "settings.fiscal.returns_moved": {
-    "es": "Las declaraciones fiscales de tu país se generan en Contabilidad › Reportes › Declaraciones fiscales, donde cada mes muestra si se generó y si se presentó. Aquí se configura lo que necesitan: el certificado y los rangos de numeración.",
-    "en": "Your country's fiscal returns are generated in Accounting › Reports › Fiscal returns, where each month shows whether it was generated and filed. This page configures what they need: the certificate and the numbering ranges.",
-    "pt": "As declarações fiscais do seu país são geradas em Contabilidade › Relatórios › Declarações fiscais, onde cada mês mostra se foi gerada e entregue. Aqui se configura o que elas precisam: o certificado e as faixas de numeração."
+    "es": "Las declaraciones fiscales de tu país se generan en Contabilidad › Declaraciones fiscales, donde cada mes muestra si se generó y si se presentó. Aquí se configura lo que necesitan: el certificado y los rangos de numeración.",
+    "en": "Your country's fiscal returns are generated in Accounting › Fiscal returns, where each month shows whether it was generated and filed. This page configures what they need: the certificate and the numbering ranges.",
+    "pt": "As declarações fiscais do seu país são geradas em Contabilidade › Declarações fiscais, onde cada mês mostra se foi gerada e entregue. Aqui se configura o que elas precisam: o certificado e as faixas de numeração."
   },
   "settings.fiscal.select_certificate_file_p12_pfx": {
     "es": "Selecciona el archivo del certificado (.p12 / .pfx).",
@@ -1076,6 +1251,951 @@
     "es": "Desactivar",
     "en": "Turn off",
     "pt": "Desativar"
+  },
+  "settings.fiscal.unused.answer": {
+    "es": "Respuesta de {{authority}}",
+    "en": "Answer from {{authority}}",
+    "pt": "Resposta de {{authority}}"
+  },
+  "settings.fiscal.unused.closed_on": {
+    "es": "Cerrados el",
+    "en": "Closed on",
+    "pt": "Fechados em"
+  },
+  "settings.fiscal.unused.confirm": {
+    "es": "Anular estos números",
+    "en": "Void these numbers",
+    "pt": "Anular estes números"
+  },
+  "settings.fiscal.unused.count": {
+    "es": "Cantidad",
+    "en": "Quantity",
+    "pt": "Quantidade"
+  },
+  "settings.fiscal.unused.declared": {
+    "es": "Números anulados y declarados a {{authority}}.",
+    "en": "Numbers voided and declared to {{authority}}.",
+    "pt": "Números anulados e declarados a {{authority}}."
+  },
+  "settings.fiscal.unused.declared_in_part": {
+    "es": "{{authority}} anuló solo una parte. Mira en su respuesta los números que dejó fuera.",
+    "en": "{{authority}} voided only part of them. See in its answer the numbers it left out.",
+    "pt": "{{authority}} anulou apenas uma parte. Veja na resposta os números que ficaram de fora."
+  },
+  "settings.fiscal.unused.declared_later": {
+    "es": "Los números ya están cerrados. {{authority}} no contestó: la declaración se enviará sola en cuanto responda.",
+    "en": "The numbers are closed already. {{authority}} did not answer: the declaration will be sent on its own as soon as it does.",
+    "pt": "Os números já estão fechados. {{authority}} não respondeu: a declaração será enviada sozinha assim que responder."
+  },
+  "settings.fiscal.unused.description": {
+    "es": "Decláralos a {{authority}} para que no queden huecos sin explicar en tu secuencia. Hazlo solo con los que estés seguro de no usar: no se pueden recuperar.",
+    "en": "Declare them to {{authority}} so your sequence has no unexplained gaps. Do it only with the ones you are sure not to use: they cannot be recovered.",
+    "pt": "Declare-os a {{authority}} para que sua sequência não fique com lacunas sem explicação. Faça isso apenas com os que tiver certeza de não usar: não podem ser recuperados."
+  },
+  "settings.fiscal.unused.dialog_from": {
+    "es": "{{type}}: se anula a partir del {{number}}.",
+    "en": "{{type}}: voided from {{number}} onwards.",
+    "pt": "{{type}}: anula-se a partir do {{number}}."
+  },
+  "settings.fiscal.unused.dialog_title": {
+    "es": "Anular números sin usar",
+    "en": "Void unused numbers",
+    "pt": "Anular números não usados"
+  },
+  "settings.fiscal.unused.download": {
+    "es": "Descargar XML",
+    "en": "Download XML",
+    "pt": "Baixar XML"
+  },
+  "settings.fiscal.unused.download_failed": {
+    "es": "No se pudo descargar la declaración. Inténtalo de nuevo.",
+    "en": "The declaration could not be downloaded. Try again.",
+    "pt": "Não foi possível baixar a declaração. Tente novamente."
+  },
+  "settings.fiscal.unused.download_label": {
+    "es": "Descargar el XML firmado de la declaración que empieza en {{number}}",
+    "en": "Download the signed XML of the declaration starting at {{number}}",
+    "pt": "Baixar o XML assinado da declaração que começa em {{number}}"
+  },
+  "settings.fiscal.unused.failed": {
+    "es": "No se pudieron anular los números. Inténtalo de nuevo.",
+    "en": "The numbers could not be voided. Try again.",
+    "pt": "Não foi possível anular os números. Tente novamente."
+  },
+  "settings.fiscal.unused.history": {
+    "es": "Declaraciones enviadas a {{authority}}",
+    "en": "Declarations sent to {{authority}}",
+    "pt": "Declarações enviadas a {{authority}}"
+  },
+  "settings.fiscal.unused.last": {
+    "es": "Último número que anulas",
+    "en": "Last number to void",
+    "pt": "Último número a anular"
+  },
+  "settings.fiscal.unused.last_help": {
+    "es": "Solo la parte final, sin ceros: entre {{from}} y {{to}}.",
+    "en": "Only the final part, without zeros: between {{from}} and {{to}}.",
+    "pt": "Apenas a parte final, sem zeros: entre {{from}} e {{to}}."
+  },
+  "settings.fiscal.unused.last_invalid": {
+    "es": "Escribe un número entre {{from}} y {{to}}.",
+    "en": "Enter a number between {{from}} and {{to}}.",
+    "pt": "Digite um número entre {{from}} e {{to}}."
+  },
+  "settings.fiscal.unused.leaves_none": {
+    "es": "Son todos los que te quedan. No podrás emitir «{{type}}» hasta que registres otro rango.",
+    "en": "These are all you have left. You will not be able to issue “{{type}}” until you register another range.",
+    "pt": "São todos os que restam. Você não poderá emitir “{{type}}” até registrar outra faixa."
+  },
+  "settings.fiscal.unused.load_failed": {
+    "es": "No se pudieron cargar las declaraciones de números anulados.",
+    "en": "The declarations of voided numbers could not be loaded.",
+    "pt": "Não foi possível carregar as declarações de números anulados."
+  },
+  "settings.fiscal.unused.none": {
+    "es": "No hay números electrónicos sin usar.",
+    "en": "There are no unused electronic numbers.",
+    "pt": "Não há números eletrônicos não usados."
+  },
+  "settings.fiscal.unused.not_declared": {
+    "es": "Los números quedaron cerrados, pero {{authority}} no aceptó la declaración. Corrige lo que indica su respuesta y envíala de nuevo.",
+    "en": "The numbers are closed, but {{authority}} did not accept the declaration. Correct what its answer says and send it again.",
+    "pt": "Os números ficaram fechados, mas {{authority}} não aceitou a declaração. Corrija o que a resposta indica e envie-a de novo."
+  },
+  "settings.fiscal.unused.numbers": {
+    "es": "Números",
+    "en": "Numbers",
+    "pt": "Números"
+  },
+  "settings.fiscal.unused.origin_in_force": {
+    "es": "Sin emitir: de aquí salen tus próximos comprobantes",
+    "en": "Not issued: your next documents take these",
+    "pt": "Não emitidos: daqui saem seus próximos documentos"
+  },
+  "settings.fiscal.unused.origin_recovered": {
+    "es": "Apartados al restaurar los datos. Antes de anularlos, comprueba que {{authority}} no tiene comprobantes con estos números",
+    "en": "Set aside when the data was restored. Before voiding them, check that {{authority}} has no documents with these numbers",
+    "pt": "Reservados ao restaurar os dados. Antes de anulá-los, verifique se {{authority}} não tem documentos com esses números"
+  },
+  "settings.fiscal.unused.origin_released": {
+    "es": "Los dejó libres un comprobante retirado o rechazado, o una caja que no los usó",
+    "en": "Freed by a withdrawn or rejected document, or by a till that did not use them",
+    "pt": "Liberados por um documento retirado ou rejeitado, ou por um caixa que não os usou"
+  },
+  "settings.fiscal.unused.origin_retired": {
+    "es": "Quedaron en un rango retirado o vencido",
+    "en": "Left over in a retired or expired range",
+    "pt": "Restaram em uma faixa retirada ou vencida"
+  },
+  "settings.fiscal.unused.resend": {
+    "es": "Enviar de nuevo",
+    "en": "Send again",
+    "pt": "Enviar de novo"
+  },
+  "settings.fiscal.unused.resend_label": {
+    "es": "Enviar de nuevo la declaración que empieza en {{number}}",
+    "en": "Send again the declaration starting at {{number}}",
+    "pt": "Enviar de novo a declaração que começa em {{number}}"
+  },
+  "settings.fiscal.unused.sending": {
+    "es": "Enviando…",
+    "en": "Sending…",
+    "pt": "Enviando…"
+  },
+  "settings.fiscal.unused.status.accepted": {
+    "es": "Aceptada",
+    "en": "Accepted",
+    "pt": "Aceita"
+  },
+  "settings.fiscal.unused.status.accepted_with_observations": {
+    "es": "Aceptada en parte",
+    "en": "Accepted in part",
+    "pt": "Aceita em parte"
+  },
+  "settings.fiscal.unused.status.contingency": {
+    "es": "Pendiente: sin respuesta",
+    "en": "Pending: no answer",
+    "pt": "Pendente: sem resposta"
+  },
+  "settings.fiscal.unused.status.error": {
+    "es": "No enviada",
+    "en": "Not sent",
+    "pt": "Não enviada"
+  },
+  "settings.fiscal.unused.status.pending": {
+    "es": "Pendiente de enviar",
+    "en": "Waiting to be sent",
+    "pt": "Pendente de envio"
+  },
+  "settings.fiscal.unused.status.rejected": {
+    "es": "Rechazada",
+    "en": "Rejected",
+    "pt": "Rejeitada"
+  },
+  "settings.fiscal.unused.status.sent": {
+    "es": "Enviada",
+    "en": "Sent",
+    "pt": "Enviada"
+  },
+  "settings.fiscal.unused.summary": {
+    "es": "Se anulan {{count}} números: del {{first}} al {{last}}.",
+    "en": "{{count}} numbers will be voided: from {{first}} to {{last}}.",
+    "pt": "Serão anulados {{count}} números: de {{first}} a {{last}}."
+  },
+  "settings.fiscal.unused.summary_one": {
+    "es": "Se anula un número: el {{number}}.",
+    "en": "One number will be voided: {{number}}.",
+    "pt": "Será anulado um número: {{number}}."
+  },
+  "settings.fiscal.unused.title": {
+    "es": "Números que no vas a usar",
+    "en": "Numbers you will not use",
+    "pt": "Números que você não vai usar"
+  },
+  "settings.fiscal.unused.tracking": {
+    "es": "Código de seguimiento: {{id}}",
+    "en": "Tracking code: {{id}}",
+    "pt": "Código de acompanhamento: {{id}}"
+  },
+  "settings.fiscal.unused.understood": {
+    "es": "Entiendo que estos números no se podrán emitir nunca, aunque {{authority}} rechace la declaración.",
+    "en": "I understand these numbers can never be issued, even if {{authority}} rejects the declaration.",
+    "pt": "Entendo que estes números nunca poderão ser emitidos, mesmo que {{authority}} rejeite a declaração."
+  },
+  "settings.fiscal.unused.understood_required": {
+    "es": "Marca la casilla para continuar.",
+    "en": "Tick the box to continue.",
+    "pt": "Marque a caixa para continuar."
+  },
+  "settings.fiscal.unused.void": {
+    "es": "Anular",
+    "en": "Void",
+    "pt": "Anular"
+  },
+  "settings.fiscal.unused.void_label": {
+    "es": "Anular los números sin usar a partir del {{number}}",
+    "en": "Void the unused numbers from {{number}} onwards",
+    "pt": "Anular os números não usados a partir do {{number}}"
+  },
+  "settings.fiscal.unused.why": {
+    "es": "Por qué están sin usar",
+    "en": "Why they are unused",
+    "pt": "Por que não foram usados"
+  },
+  "settings.fiscal.contingency.title": {
+    "es": "Contingencia: emitir en papel",
+    "en": "Contingency: issuing on paper",
+    "pt": "Contingência: emitir em papel"
+  },
+  "settings.fiscal.contingency.description": {
+    "es": "Si no puedes emitir comprobantes electrónicos, declara la contingencia a {{authority}} y regístrala aquí: podrás emitir en papel hasta por {{days}} días. Cuando termine, tendrás {{replacementDays}} días para enviar los electrónicos que los reemplazan.",
+    "en": "If you cannot issue electronic documents, declare the contingency to {{authority}} and record it here: you will be able to issue on paper for up to {{days}} days. Once it ends, you will have {{replacementDays}} days to send the electronic ones that replace them.",
+    "pt": "Se você não consegue emitir comprovantes eletrônicos, declare a contingência a {{authority}} e registre-a aqui: poderá emitir em papel por até {{days}} dias. Quando terminar, terá {{replacementDays}} dias para enviar os eletrônicos que os substituem."
+  },
+  "settings.fiscal.contingency.badge_open": {
+    "es": "Abierta",
+    "en": "Open",
+    "pt": "Aberta"
+  },
+  "settings.fiscal.contingency.badge_exceeded": {
+    "es": "Plazo vencido",
+    "en": "Term exceeded",
+    "pt": "Prazo vencido"
+  },
+  "settings.fiscal.contingency.none_open": {
+    "es": "No hay ninguna contingencia abierta.",
+    "en": "There is no open contingency.",
+    "pt": "Não há nenhuma contingência aberta."
+  },
+  "settings.fiscal.contingency.declare": {
+    "es": "Registrar contingencia",
+    "en": "Record contingency",
+    "pt": "Registrar contingência"
+  },
+  "settings.fiscal.contingency.end": {
+    "es": "Registrar la salida",
+    "en": "Record the end",
+    "pt": "Registrar a saída"
+  },
+  "settings.fiscal.contingency.exceeded": {
+    "es": "El plazo venció el {{date}}. Lo que emitas en papel desde entonces no tiene respaldo: vuelve a emitir comprobantes electrónicos y registra la salida.",
+    "en": "The term ended on {{date}}. What you issue on paper since then is not covered: go back to issuing electronic documents and record the end.",
+    "pt": "O prazo terminou em {{date}}. O que você emitir em papel desde então não tem respaldo: volte a emitir comprovantes eletrônicos e registre a saída."
+  },
+  "settings.fiscal.contingency.paper_until": {
+    "es": "Puedes emitir en papel hasta el",
+    "en": "You can issue on paper until",
+    "pt": "Você pode emitir em papel até"
+  },
+  "settings.fiscal.contingency.scope": {
+    "es": "Alcance",
+    "en": "Scope",
+    "pt": "Alcance"
+  },
+  "settings.fiscal.contingency.scope_legend": {
+    "es": "Qué no puede emitir comprobantes electrónicos",
+    "en": "What cannot issue electronic documents",
+    "pt": "O que não consegue emitir comprovantes eletrônicos"
+  },
+  "settings.fiscal.contingency.scope_total": {
+    "es": "Toda la empresa",
+    "en": "The whole company",
+    "pt": "Toda a empresa"
+  },
+  "settings.fiscal.contingency.scope_partial": {
+    "es": "Solo algunas sucursales",
+    "en": "Only some branches",
+    "pt": "Somente algumas filiais"
+  },
+  "settings.fiscal.contingency.branches": {
+    "es": "Sucursales en contingencia",
+    "en": "Branches in contingency",
+    "pt": "Filiais em contingência"
+  },
+  "settings.fiscal.contingency.branches_required": {
+    "es": "Elige al menos una sucursal.",
+    "en": "Choose at least one branch.",
+    "pt": "Escolha pelo menos uma filial."
+  },
+  "settings.fiscal.contingency.started_at": {
+    "es": "Inicio de la contingencia",
+    "en": "Start of the contingency",
+    "pt": "Início da contingência"
+  },
+  "settings.fiscal.contingency.started_at_help": {
+    "es": "La fecha y la hora que declaraste. No puede ser anterior a {{days}} días.",
+    "en": "The date and time you declared. It cannot be more than {{days}} days ago.",
+    "pt": "A data e a hora que você declarou. Não pode ser anterior a {{days}} dias."
+  },
+  "settings.fiscal.contingency.started_too_early": {
+    "es": "Una contingencia dura como máximo {{days}} días: su inicio no puede ser anterior.",
+    "en": "A contingency lasts {{days}} days at most: it cannot have started earlier.",
+    "pt": "Uma contingência dura no máximo {{days}} dias: seu início não pode ser anterior."
+  },
+  "settings.fiscal.contingency.moment_invalid": {
+    "es": "Escribe una fecha y una hora que ya hayan pasado.",
+    "en": "Enter a date and time that have already passed.",
+    "pt": "Escreva uma data e uma hora que já tenham passado."
+  },
+  "settings.fiscal.contingency.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "settings.fiscal.contingency.reason_help": {
+    "es": "Escríbelo como lo declaraste a {{authority}}.",
+    "en": "Write it as you declared it to {{authority}}.",
+    "pt": "Escreva como você declarou a {{authority}}."
+  },
+  "settings.fiscal.contingency.reason_required": {
+    "es": "Escribe el motivo, con 3 caracteres o más.",
+    "en": "Enter the reason, with 3 characters or more.",
+    "pt": "Escreva o motivo, com 3 caracteres ou mais."
+  },
+  "settings.fiscal.contingency.reference": {
+    "es": "Referencia de la declaración (opcional)",
+    "en": "Reference of the declaration (optional)",
+    "pt": "Referência da declaração (opcional)"
+  },
+  "settings.fiscal.contingency.reference_is": {
+    "es": "Referencia: {{reference}}",
+    "en": "Reference: {{reference}}",
+    "pt": "Referência: {{reference}}"
+  },
+  "settings.fiscal.contingency.declare_title": {
+    "es": "Registrar una contingencia",
+    "en": "Record a contingency",
+    "pt": "Registrar uma contingência"
+  },
+  "settings.fiscal.contingency.declare_note": {
+    "es": "Declárala primero en el portal de {{authority}}. Aquí queda registrada; no se envía.",
+    "en": "Declare it first on the {{authority}} portal. Here it is only recorded; it is not sent.",
+    "pt": "Declare-a primeiro no portal de {{authority}}. Aqui ela fica registrada; não é enviada."
+  },
+  "settings.fiscal.contingency.saving": {
+    "es": "Registrando…",
+    "en": "Recording…",
+    "pt": "Registrando…"
+  },
+  "settings.fiscal.contingency.declared": {
+    "es": "Contingencia registrada. Hasta el {{date}} puedes emitir en papel.",
+    "en": "Contingency recorded. Until {{date}} you can issue on paper.",
+    "pt": "Contingência registrada. Até {{date}} você pode emitir em papel."
+  },
+  "settings.fiscal.contingency.declare_failed": {
+    "es": "No se pudo registrar la contingencia. Inténtalo de nuevo.",
+    "en": "The contingency could not be recorded. Try again.",
+    "pt": "Não foi possível registrar a contingência. Tente novamente."
+  },
+  "settings.fiscal.contingency.end_title": {
+    "es": "Registrar la salida de la contingencia",
+    "en": "Record the end of the contingency",
+    "pt": "Registrar a saída da contingência"
+  },
+  "settings.fiscal.contingency.end_note": {
+    "es": "Declárala primero en el portal de {{authority}}. Aquí queda registrada; no se envía.",
+    "en": "Declare it first on the {{authority}} portal. Here it is only recorded; it is not sent.",
+    "pt": "Declare-a primeiro no portal de {{authority}}. Aqui ela fica registrada; não é enviada."
+  },
+  "settings.fiscal.contingency.end_consequence": {
+    "es": "Desde ese momento no se emite más en papel, y empiezan a correr {{days}} días para enviar los comprobantes electrónicos que reemplazan los emitidos en papel ({{documents}}).",
+    "en": "From then on nothing else is issued on paper, and {{days}} days start to run to send the electronic documents that replace the ones issued on paper ({{documents}}).",
+    "pt": "A partir desse momento não se emite mais em papel, e começam a correr {{days}} dias para enviar os comprovantes eletrônicos que substituem os emitidos em papel ({{documents}})."
+  },
+  "settings.fiscal.contingency.end_consequence_none": {
+    "es": "Desde ese momento no se emite más en papel. No hay nada que reemplazar: no se emitió ningún comprobante en papel.",
+    "en": "From then on nothing else is issued on paper. There is nothing to replace: no document was issued on paper.",
+    "pt": "A partir desse momento não se emite mais em papel. Não há nada a substituir: nenhum comprovante foi emitido em papel."
+  },
+  "settings.fiscal.contingency.ended_at": {
+    "es": "Salida de la contingencia",
+    "en": "End of the contingency",
+    "pt": "Saída da contingência"
+  },
+  "settings.fiscal.contingency.ended_at_help": {
+    "es": "La fecha y la hora que declaraste.",
+    "en": "The date and time you declared.",
+    "pt": "A data e a hora que você declarou."
+  },
+  "settings.fiscal.contingency.ended_too_early": {
+    "es": "No puede ser anterior a su inicio ({{date}}).",
+    "en": "It cannot be earlier than its start ({{date}}).",
+    "pt": "Não pode ser anterior ao seu início ({{date}})."
+  },
+  "settings.fiscal.contingency.end_reason": {
+    "es": "Motivo de la salida (opcional)",
+    "en": "Reason for the end (optional)",
+    "pt": "Motivo da saída (opcional)"
+  },
+  "settings.fiscal.contingency.ended": {
+    "es": "Salida registrada. Antes del {{date}} reemplaza los comprobantes en papel.",
+    "en": "End recorded. Before {{date}}, replace the paper documents.",
+    "pt": "Saída registrada. Antes de {{date}}, substitua os comprovantes em papel."
+  },
+  "settings.fiscal.contingency.ended_nothing": {
+    "es": "Salida registrada. No hay comprobantes en papel que reemplazar.",
+    "en": "End recorded. There are no paper documents to replace.",
+    "pt": "Saída registrada. Não há comprovantes em papel para substituir."
+  },
+  "settings.fiscal.contingency.end_failed": {
+    "es": "No se pudo registrar la salida. Inténtalo de nuevo.",
+    "en": "The end could not be recorded. Try again.",
+    "pt": "Não foi possível registrar a saída. Tente novamente."
+  },
+  "settings.fiscal.contingency.history": {
+    "es": "Contingencias anteriores",
+    "en": "Past contingencies",
+    "pt": "Contingências anteriores"
+  },
+  "settings.fiscal.contingency.period": {
+    "es": "Período",
+    "en": "Period",
+    "pt": "Período"
+  },
+  "settings.fiscal.contingency.issued_on_paper": {
+    "es": "Emitidos en papel",
+    "en": "Issued on paper",
+    "pt": "Emitidos em papel"
+  },
+  "settings.fiscal.contingency.replaced": {
+    "es": "Reemplazados",
+    "en": "Replaced",
+    "pt": "Substituídos"
+  },
+  "settings.fiscal.contingency.replace_before": {
+    "es": "Reemplazar antes del",
+    "en": "Replace before",
+    "pt": "Substituir antes de"
+  },
+  "settings.fiscal.contingency.complete": {
+    "es": "Todos reemplazados",
+    "en": "All replaced",
+    "pt": "Todos substituídos"
+  },
+  "settings.fiscal.contingency.overdue": {
+    "es": "Plazo vencido",
+    "en": "Overdue",
+    "pt": "Prazo vencido"
+  },
+  "settings.fiscal.contingency.view_documents": {
+    "es": "Ver comprobantes",
+    "en": "See documents",
+    "pt": "Ver comprovantes"
+  },
+  "settings.fiscal.contingency.hide_documents": {
+    "es": "Ocultar comprobantes",
+    "en": "Hide documents",
+    "pt": "Ocultar comprovantes"
+  },
+  "settings.fiscal.contingency.documents_between": {
+    "es": "Comprobantes en papel del {{from}} al {{to}}",
+    "en": "Paper documents from {{from}} to {{to}}",
+    "pt": "Comprovantes em papel de {{from}} a {{to}}"
+  },
+  "settings.fiscal.contingency.documents_since": {
+    "es": "Comprobantes en papel desde el {{from}}",
+    "en": "Paper documents since {{from}}",
+    "pt": "Comprovantes em papel desde {{from}}"
+  },
+  "settings.fiscal.contingency.replace_after_end": {
+    "es": "Se reemplazan después de registrar la salida.",
+    "en": "They are replaced after the end is recorded.",
+    "pt": "São substituídos depois de registrar a saída."
+  },
+  "settings.fiscal.contingency.states": {
+    "es": "Comprobantes en papel, según su reemplazo",
+    "en": "Paper documents, by their replacement",
+    "pt": "Comprovantes em papel, conforme sua substituição"
+  },
+  "settings.fiscal.contingency.state.pending": {
+    "es": "Por reemplazar",
+    "en": "To replace",
+    "pt": "Por substituir"
+  },
+  "settings.fiscal.contingency.state.in_process": {
+    "es": "En proceso",
+    "en": "In progress",
+    "pt": "Em andamento"
+  },
+  "settings.fiscal.contingency.state.attention": {
+    "es": "Requieren atención",
+    "en": "Need attention",
+    "pt": "Requerem atenção"
+  },
+  "settings.fiscal.contingency.state.replaced": {
+    "es": "Reemplazados",
+    "en": "Replaced",
+    "pt": "Substituídos"
+  },
+  "settings.fiscal.contingency.paper_document": {
+    "es": "Comprobante en papel",
+    "en": "Paper document",
+    "pt": "Comprovante em papel"
+  },
+  "settings.fiscal.contingency.date": {
+    "es": "Fecha",
+    "en": "Date",
+    "pt": "Data"
+  },
+  "settings.fiscal.contingency.party": {
+    "es": "Cliente o proveedor",
+    "en": "Customer or supplier",
+    "pt": "Cliente ou fornecedor"
+  },
+  "settings.fiscal.contingency.total": {
+    "es": "Total",
+    "en": "Total",
+    "pt": "Total"
+  },
+  "settings.fiscal.contingency.replacement": {
+    "es": "Electrónico que lo reemplaza",
+    "en": "Electronic one that replaces it",
+    "pt": "Eletrônico que o substitui"
+  },
+  "settings.fiscal.contingency.no_documents": {
+    "es": "No hay comprobantes en este estado.",
+    "en": "There are no documents in this state.",
+    "pt": "Não há comprovantes neste estado."
+  },
+  "settings.fiscal.contingency.load_failed": {
+    "es": "No se pudieron cargar los comprobantes.",
+    "en": "The documents could not be loaded.",
+    "pt": "Não foi possível carregar os comprovantes."
+  },
+  "settings.fiscal.contingency.review_above": {
+    "es": "Resuélvelo en «Autoridad fiscal», más arriba.",
+    "en": "Resolve it under “Tax authority”, above.",
+    "pt": "Resolva em «Autoridade fiscal», mais acima."
+  },
+  "settings.fiscal.contingency.replace": {
+    "es": "Reemplazar",
+    "en": "Replace",
+    "pt": "Substituir"
+  },
+  "settings.fiscal.contingency.replacing": {
+    "es": "Reemplazando…",
+    "en": "Replacing…",
+    "pt": "Substituindo…"
+  },
+  "settings.fiscal.contingency.replace_label": {
+    "es": "Emitir el comprobante electrónico que reemplaza a {{number}}",
+    "en": "Issue the electronic document that replaces {{number}}",
+    "pt": "Emitir o comprovante eletrônico que substitui {{number}}"
+  },
+  "settings.fiscal.contingency.replaced_one": {
+    "es": "{{number}} se reemplazó con {{replacement}}.",
+    "en": "{{number}} was replaced with {{replacement}}.",
+    "pt": "{{number}} foi substituído por {{replacement}}."
+  },
+  "settings.fiscal.contingency.replace_failed": {
+    "es": "No se pudo reemplazar. Inténtalo de nuevo.",
+    "en": "It could not be replaced. Try again.",
+    "pt": "Não foi possível substituir. Tente novamente."
+  },
+  "settings.fiscal.contingency.correct": {
+    "es": "Corregir",
+    "en": "Correct",
+    "pt": "Corrigir"
+  },
+  "settings.fiscal.contingency.correct_label": {
+    "es": "Corregir el comprobante electrónico que reemplaza a {{number}}",
+    "en": "Correct the electronic document that replaces {{number}}",
+    "pt": "Corrigir o comprovante eletrônico que substitui {{number}}"
+  },
+  "settings.fiscal.contingency.reissue_label": {
+    "es": "Corregir y reenviar el comprobante electrónico que reemplaza a {{number}}",
+    "en": "Correct and resend the electronic document that replaces {{number}}",
+    "pt": "Corrigir e reenviar o comprovante eletrônico que substitui {{number}}"
+  },
+  "settings.fiscal.contingency.reissue_message": {
+    "es": "El comprobante en papel {{number}} sigue siendo válido; solo se envía de nuevo el electrónico que lo reemplaza. Corrige antes, en la ficha del cliente o del proveedor, lo que indica {{authority}}, y escribe aquí qué corregiste.",
+    "en": "The paper document {{number}} is still valid; only the electronic one that replaces it is sent again. First correct what {{authority}} points out on the customer or supplier record, and write here what you corrected.",
+    "pt": "O comprovante em papel {{number}} continua válido; só o eletrônico que o substitui é enviado de novo. Corrija antes, no cadastro do cliente ou do fornecedor, o que {{authority}} indica, e escreva aqui o que você corrigiu."
+  },
+  "settings.fiscal.contingency.replace_all": {
+    "es": "Reemplazar los pendientes ({{count}})",
+    "en": "Replace the pending ones ({{count}})",
+    "pt": "Substituir os pendentes ({{count}})"
+  },
+  "settings.fiscal.contingency.replace_all_title": {
+    "es": "Reemplazar los comprobantes en papel",
+    "en": "Replace the paper documents",
+    "pt": "Substituir os comprovantes em papel"
+  },
+  "settings.fiscal.contingency.replace_all_message": {
+    "es": "Se emitirá un comprobante electrónico por cada uno ({{count}}) y se enviará solo a {{authority}}. Los que entregaste en papel siguen siendo válidos y no cambian.",
+    "en": "One electronic document will be issued for each ({{count}}) and sent only to {{authority}}. The ones you handed over on paper are still valid and do not change.",
+    "pt": "Será emitido um comprovante eletrônico para cada um ({{count}}) e enviado somente a {{authority}}. Os que você entregou em papel continuam válidos e não mudam."
+  },
+  "settings.fiscal.contingency.replace_all_confirm": {
+    "es": "Reemplazar todos",
+    "en": "Replace all",
+    "pt": "Substituir todos"
+  },
+  "settings.fiscal.contingency.progress": {
+    "es": "Reemplazando: {{done}} de {{total}}",
+    "en": "Replacing: {{done}} of {{total}}",
+    "pt": "Substituindo: {{done}} de {{total}}"
+  },
+  "settings.fiscal.contingency.stop": {
+    "es": "Detener",
+    "en": "Stop",
+    "pt": "Parar"
+  },
+  "settings.fiscal.contingency.run_result": {
+    "es": "Reemplazados: {{count}}. Se están enviando a {{authority}}.",
+    "en": "Replaced: {{count}}. They are being sent to {{authority}}.",
+    "pt": "Substituídos: {{count}}. Estão sendo enviados a {{authority}}."
+  },
+  "settings.fiscal.contingency.not_replaced": {
+    "es": "No se pudieron reemplazar: {{count}}",
+    "en": "Could not be replaced: {{count}}",
+    "pt": "Não foi possível substituir: {{count}}"
+  },
+  "settings.fiscal.offline_tills.title": {
+    "es": "Ventas de la caja sin conexión",
+    "en": "Till sales without a connection",
+    "pt": "Vendas do caixa sem conexão"
+  },
+  "settings.fiscal.offline_tills.on": {
+    "es": "Firma autorizada",
+    "en": "Signing allowed",
+    "pt": "Assinatura autorizada"
+  },
+  "settings.fiscal.offline_tills.off": {
+    "es": "Firma desactivada",
+    "en": "Signing turned off",
+    "pt": "Assinatura desativada"
+  },
+  "settings.fiscal.offline_tills.description": {
+    "es": "Si se corta la conexión, la caja puede seguir emitiendo comprobantes electrónicos: los firma, los entrega al cliente y los envía a {{authority}} cuando la conexión vuelve.",
+    "en": "If the connection drops, the till can keep issuing electronic documents: it signs them, hands them to the customer and sends them to {{authority}} when the connection returns.",
+    "pt": "Se a conexão cair, o caixa pode continuar emitindo documentos eletrônicos: ele os assina, entrega ao cliente e envia a {{authority}} quando a conexão volta."
+  },
+  "settings.fiscal.offline_tills.description_paper": {
+    "es": "Cuántos comprobantes guarda cada caja para seguir vendiendo cuando se corta la conexión.",
+    "en": "How many documents each till keeps to go on selling when the connection drops.",
+    "pt": "Quantos documentos cada caixa guarda para continuar vendendo quando a conexão cai."
+  },
+  "settings.fiscal.offline_tills.enable": {
+    "es": "Permitir que las cajas autorizadas firmen sin conexión",
+    "en": "Allow authorized tills to sign without a connection",
+    "pt": "Permitir que os caixas autorizados assinem sem conexão"
+  },
+  "settings.fiscal.offline_tills.enable_help": {
+    "es": "Cada caja recibe la firma de tu empresa sellada para ese equipo, solo con un turno abierto y por el plazo que elijas. La firma no se guarda en el equipo. Conviene usar un certificado dedicado a la facturación.",
+    "en": "Each till receives your company’s signature sealed for that device, only while a shift is open and for the time you choose. The signature is not stored on the device. A certificate used only for invoicing is advisable.",
+    "pt": "Cada caixa recebe a assinatura da sua empresa selada para aquele equipamento, só com um turno aberto e pelo prazo que você escolher. A assinatura não fica guardada no equipamento. É recomendável usar um certificado dedicado ao faturamento."
+  },
+  "settings.fiscal.offline_tills.lease_hours": {
+    "es": "Horas sin conexión",
+    "en": "Hours without a connection",
+    "pt": "Horas sem conexão"
+  },
+  "settings.fiscal.offline_tills.lease_help": {
+    "es": "Cuánto tiempo puede firmar una caja desde que recibe la firma: de {{min}} a {{max}}.",
+    "en": "How long a till may sign after receiving the signature: {{min}} to {{max}}.",
+    "pt": "Quanto tempo um caixa pode assinar depois de receber a assinatura: de {{min}} a {{max}}."
+  },
+  "settings.fiscal.offline_tills.reserve_help": {
+    "es": "Reserva por caja: de {{min}} a {{max}}.",
+    "en": "Reserve per till: {{min}} to {{max}}.",
+    "pt": "Reserva por caixa: de {{min}} a {{max}}."
+  },
+  "settings.fiscal.offline_tills.out_of_range": {
+    "es": "Escribe un número entero de {{min}} a {{max}}.",
+    "en": "Enter a whole number from {{min}} to {{max}}.",
+    "pt": "Escreva um número inteiro de {{min}} a {{max}}."
+  },
+  "settings.fiscal.offline_tills.reserves_note": {
+    "es": "La reserva es lo que cada caja puede vender sin conexión de cada tipo. Los números que no usa quedan disponibles cuando los devuelve.",
+    "en": "The reserve is how many of each type a till can sell without a connection. Numbers it does not use become available again when it returns them.",
+    "pt": "A reserva é quanto cada caixa pode vender sem conexão de cada tipo. Os números que não usa ficam disponíveis quando os devolve."
+  },
+  "settings.fiscal.offline_tills.saving": {
+    "es": "Guardando…",
+    "en": "Saving…",
+    "pt": "Salvando…"
+  },
+  "settings.fiscal.offline_tills.saved": {
+    "es": "Cambios guardados. Cada caja los aplica la próxima vez que se conecta.",
+    "en": "Changes saved. Each till applies them the next time it connects.",
+    "pt": "Alterações salvas. Cada caixa as aplica na próxima vez que se conectar."
+  },
+  "settings.fiscal.offline_tills.save_failed": {
+    "es": "No se pudieron guardar los cambios. Inténtalo de nuevo.",
+    "en": "The changes could not be saved. Try again.",
+    "pt": "Não foi possível salvar as alterações. Tente de novo."
+  },
+  "settings.fiscal.offline_tills.devices": {
+    "es": "Cajas que firman sin conexión",
+    "en": "Tills that sign without a connection",
+    "pt": "Caixas que assinam sem conexão"
+  },
+  "settings.fiscal.offline_tills.waiting": {
+    "es": "Por autorizar: {{count}}",
+    "en": "To authorize: {{count}}",
+    "pt": "Por autorizar: {{count}}"
+  },
+  "settings.fiscal.offline_tills.refresh": {
+    "es": "Actualizar la lista",
+    "en": "Refresh the list",
+    "pt": "Atualizar a lista"
+  },
+  "settings.fiscal.offline_tills.load_failed": {
+    "es": "No se pudo cargar la lista de cajas.",
+    "en": "The list of tills could not be loaded.",
+    "pt": "Não foi possível carregar a lista de caixas."
+  },
+  "settings.fiscal.offline_tills.changed": {
+    "es": "Esa caja cambió mientras tanto. La lista ya está al día.",
+    "en": "That till changed in the meantime. The list is up to date now.",
+    "pt": "Esse caixa mudou entretanto. A lista já está atualizada."
+  },
+  "settings.fiscal.offline_tills.no_devices": {
+    "es": "Ninguna caja lo ha pedido todavía. Un supervisor lo solicita en cada caja, desde «Ajustes de la caja».",
+    "en": "No till has asked yet. A supervisor requests it at each till, from “Till settings”.",
+    "pt": "Nenhum caixa pediu ainda. Um supervisor solicita em cada caixa, em «Configurações do caixa»."
+  },
+  "settings.fiscal.offline_tills.till": {
+    "es": "Caja",
+    "en": "Till",
+    "pt": "Caixa"
+  },
+  "settings.fiscal.offline_tills.till_named": {
+    "es": "Caja {{till}}",
+    "en": "Till {{till}}",
+    "pt": "Caixa {{till}}"
+  },
+  "settings.fiscal.offline_tills.status": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Estado"
+  },
+  "settings.fiscal.offline_tills.code": {
+    "es": "Código",
+    "en": "Code",
+    "pt": "Código"
+  },
+  "settings.fiscal.offline_tills.signs_until": {
+    "es": "Puede firmar hasta",
+    "en": "Can sign until",
+    "pt": "Pode assinar até"
+  },
+  "settings.fiscal.offline_tills.numbers": {
+    "es": "Números que guarda",
+    "en": "Numbers it holds",
+    "pt": "Números que guarda"
+  },
+  "settings.fiscal.offline_tills.no_lease": {
+    "es": "Al abrir un turno",
+    "en": "When a shift opens",
+    "pt": "Ao abrir um turno"
+  },
+  "settings.fiscal.offline_tills.state.pending": {
+    "es": "Por autorizar",
+    "en": "To authorize",
+    "pt": "Por autorizar"
+  },
+  "settings.fiscal.offline_tills.state.authorized": {
+    "es": "Autorizada",
+    "en": "Authorized",
+    "pt": "Autorizado"
+  },
+  "settings.fiscal.offline_tills.state.revoked": {
+    "es": "Sin autorización",
+    "en": "Not authorized",
+    "pt": "Sem autorização"
+  },
+  "settings.fiscal.offline_tills.requested": {
+    "es": "La pidió {{name}} el {{date}}",
+    "en": "Requested by {{name}} on {{date}}",
+    "pt": "Pedido por {{name}} em {{date}}"
+  },
+  "settings.fiscal.offline_tills.authorized": {
+    "es": "La autorizó {{name}} el {{date}}",
+    "en": "Authorized by {{name}} on {{date}}",
+    "pt": "Autorizado por {{name}} em {{date}}"
+  },
+  "settings.fiscal.offline_tills.replaced": {
+    "es": "Reemplazada por otro equipo",
+    "en": "Replaced by another device",
+    "pt": "Substituído por outro equipamento"
+  },
+  "settings.fiscal.offline_tills.act.authorize": {
+    "es": "Autorizar",
+    "en": "Authorize",
+    "pt": "Autorizar"
+  },
+  "settings.fiscal.offline_tills.act.refuse": {
+    "es": "Rechazar",
+    "en": "Refuse",
+    "pt": "Recusar"
+  },
+  "settings.fiscal.offline_tills.act.revoke": {
+    "es": "Quitar la autorización",
+    "en": "Withdraw authorization",
+    "pt": "Retirar a autorização"
+  },
+  "settings.fiscal.offline_tills.act.retire": {
+    "es": "Retirar sus números",
+    "en": "Retire its numbers",
+    "pt": "Retirar os números"
+  },
+  "settings.fiscal.offline_tills.authorize_named": {
+    "es": "Autorizar la caja {{till}}",
+    "en": "Authorize till {{till}}",
+    "pt": "Autorizar o caixa {{till}}"
+  },
+  "settings.fiscal.offline_tills.refuse_named": {
+    "es": "Rechazar la caja {{till}}",
+    "en": "Refuse till {{till}}",
+    "pt": "Recusar o caixa {{till}}"
+  },
+  "settings.fiscal.offline_tills.revoke_named": {
+    "es": "Quitar la autorización de la caja {{till}}",
+    "en": "Withdraw the authorization of till {{till}}",
+    "pt": "Retirar a autorização do caixa {{till}}"
+  },
+  "settings.fiscal.offline_tills.retire_named": {
+    "es": "Retirar los números de la caja {{till}}",
+    "en": "Retire the numbers of till {{till}}",
+    "pt": "Retirar os números do caixa {{till}}"
+  },
+  "settings.fiscal.offline_tills.dialog.authorize": {
+    "es": "Autorizar esta caja a firmar",
+    "en": "Authorize this till to sign",
+    "pt": "Autorizar este caixa a assinar"
+  },
+  "settings.fiscal.offline_tills.dialog.refuse": {
+    "es": "Rechazar la solicitud",
+    "en": "Refuse the request",
+    "pt": "Recusar a solicitação"
+  },
+  "settings.fiscal.offline_tills.dialog.revoke": {
+    "es": "Quitar la autorización",
+    "en": "Withdraw authorization",
+    "pt": "Retirar a autorização"
+  },
+  "settings.fiscal.offline_tills.dialog.retire": {
+    "es": "Retirar los números de esta caja",
+    "en": "Retire this till’s numbers",
+    "pt": "Retirar os números deste caixa"
+  },
+  "settings.fiscal.offline_tills.compare": {
+    "es": "Compara este código con el que muestra la caja en «Ajustes de la caja». Si no es el mismo, rechaza la solicitud: viene de otro equipo.",
+    "en": "Compare this code with the one the till shows in “Till settings”. If it is not the same, refuse the request: it comes from another device.",
+    "pt": "Compare este código com o que o caixa mostra em «Configurações do caixa». Se não for o mesmo, recuse a solicitação: ela vem de outro equipamento."
+  },
+  "settings.fiscal.offline_tills.grants": {
+    "es": "Al autorizarla, esta caja firma comprobantes a nombre de tu empresa hasta {{hours}} horas sin conexión.",
+    "en": "This till will be able to sign documents on behalf of your company for up to {{hours}} hours without a connection.",
+    "pt": "Este caixa poderá assinar documentos em nome da sua empresa por até {{hours}} horas sem conexão."
+  },
+  "settings.fiscal.offline_tills.replaces": {
+    "es": "Otro equipo tenía la autorización de esta caja. La pierde al autorizar este.",
+    "en": "Another device was authorized for this till. It loses its authorization when you authorize this one.",
+    "pt": "Outro equipamento tinha a autorização deste caixa. Ele a perde quando você autorizar este."
+  },
+  "settings.fiscal.offline_tills.compared": {
+    "es": "Comprobé que la caja muestra el mismo código",
+    "en": "I checked that the till shows the same code",
+    "pt": "Verifiquei que o caixa mostra o mesmo código"
+  },
+  "settings.fiscal.offline_tills.compared_required": {
+    "es": "Comprueba el código en la caja antes de autorizarla.",
+    "en": "Check the code at the till before authorizing it.",
+    "pt": "Verifique o código no caixa antes de autorizá-lo."
+  },
+  "settings.fiscal.offline_tills.still_signs": {
+    "es": "Este equipo ya recibió la firma: si no se conecta antes, puede seguir firmando hasta el {{date}} como máximo. Si lo perdiste o te lo robaron, revoca también el certificado con quien lo emitió.",
+    "en": "This device already received the signature: unless it connects sooner, it can keep signing until {{date}} at the latest. If it was lost or stolen, also revoke the certificate with whoever issued it.",
+    "pt": "Este equipamento já recebeu a assinatura: se não se conectar antes, pode continuar assinando até {{date}} no máximo. Se foi perdido ou roubado, revogue também o certificado com quem o emitiu."
+  },
+  "settings.fiscal.offline_tills.retire_consequence": {
+    "es": "Este equipo guardaba {{count}} números sin usar. Al retirarlos no se emitirán nunca, y podrás declararlos como no utilizados.",
+    "en": "This device held {{count}} unused numbers. Once retired they will never be issued, and you can declare them as unused.",
+    "pt": "Este equipamento guardava {{count}} números sem usar. Ao retirá-los, nunca serão emitidos, e você poderá declará-los como não utilizados."
+  },
+  "settings.fiscal.offline_tills.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "settings.fiscal.offline_tills.reason_help": {
+    "es": "La caja lo muestra a quien la usa.",
+    "en": "The till shows it to whoever uses it.",
+    "pt": "O caixa o mostra a quem o usa."
+  },
+  "settings.fiscal.offline_tills.reason_required": {
+    "es": "Escribe el motivo, con 3 letras o más.",
+    "en": "Enter the reason, with 3 letters or more.",
+    "pt": "Escreva o motivo, com 3 letras ou mais."
+  },
+  "settings.fiscal.offline_tills.done.authorize": {
+    "es": "La caja {{till}} ya puede firmar sin conexión.",
+    "en": "Till {{till}} can now sign without a connection.",
+    "pt": "O caixa {{till}} já pode assinar sem conexão."
+  },
+  "settings.fiscal.offline_tills.done.refuse": {
+    "es": "Solicitud de la caja {{till}} rechazada.",
+    "en": "Request from till {{till}} refused.",
+    "pt": "Solicitação do caixa {{till}} recusada."
+  },
+  "settings.fiscal.offline_tills.done.revoke": {
+    "es": "La caja {{till}} ya no tiene autorización.",
+    "en": "Till {{till}} is no longer authorized.",
+    "pt": "O caixa {{till}} não tem mais autorização."
+  },
+  "settings.fiscal.offline_tills.done.retire": {
+    "es": "Números de la caja {{till}} retirados.",
+    "en": "Numbers of till {{till}} retired.",
+    "pt": "Números do caixa {{till}} retirados."
+  },
+  "settings.fiscal.offline_tills.act_failed": {
+    "es": "No se pudo completar. Inténtalo de nuevo.",
+    "en": "It could not be completed. Try again.",
+    "pt": "Não foi possível concluir. Tente de novo."
   },
   "settings.fiscal.upload_certificate": {
     "es": "Subir certificado",
@@ -1154,7 +2274,7 @@
   },
   "settings.integrations.einvoicing.description": {
     "es": "Envío de comprobantes electrónicos a la autoridad tributaria de tu país, con su certificado y sus rangos autorizados.",
-    "en": "Electronic documents sent to your country's tax authority, with its certificate and authorised ranges.",
+    "en": "Electronic documents sent to your country's tax authority, with its certificate and authorized ranges.",
     "pt": "Envio de documentos eletrônicos à autoridade tributária do seu país, com seu certificado e faixas autorizadas."
   },
   "settings.integrations.einvoicing.inactive": {
@@ -1246,6 +2366,761 @@
     "es": "No tienes permiso para ver el estado de esta integración.",
     "en": "You are not allowed to see the state of this integration.",
     "pt": "Você não tem permissão para ver o estado desta integração."
+  },
+  "settings.integrations.name": {
+    "es": "Nombre",
+    "en": "Name",
+    "pt": "Nome"
+  },
+  "settings.integrations.name_required": {
+    "es": "Escribe un nombre de al menos 3 letras.",
+    "en": "Enter a name of at least 3 letters.",
+    "pt": "Escreva um nome de pelo menos 3 letras."
+  },
+  "settings.integrations.status": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Situação"
+  },
+  "settings.integrations.created": {
+    "es": "Creada el {{date}} por {{name}}",
+    "en": "Created on {{date}} by {{name}}",
+    "pt": "Criada em {{date}} por {{name}}"
+  },
+  "settings.integrations.not_yours": {
+    "es": "Tú no tienes este permiso, así que no puedes darlo.",
+    "en": "You do not hold this permission, so you cannot grant it.",
+    "pt": "Você não tem esta permissão, então não pode concedê-la."
+  },
+  "settings.integrations.working": {
+    "es": "Guardando…",
+    "en": "Saving…",
+    "pt": "Salvando…"
+  },
+  "settings.integrations.kept": {
+    "es": "Ya la guardé",
+    "en": "I have kept it",
+    "pt": "Já guardei"
+  },
+  "settings.integrations.copied": {
+    "es": "Copiado.",
+    "en": "Copied.",
+    "pt": "Copiado."
+  },
+  "settings.integrations.copy_failed": {
+    "es": "No se pudo copiar. Quedó seleccionado para que lo copies tú.",
+    "en": "It could not be copied. It is selected so you can copy it yourself.",
+    "pt": "Não foi possível copiar. Ficou selecionado para você copiar."
+  },
+  "settings.integrations.overlap.label": {
+    "es": "Lo que se reemplaza sigue funcionando",
+    "en": "What is replaced keeps working for",
+    "pt": "O que é substituído continua funcionando"
+  },
+  "settings.integrations.overlap.none": {
+    "es": "Nada: deja de funcionar ahora mismo",
+    "en": "No time: it stops working right now",
+    "pt": "Nada: para de funcionar agora mesmo"
+  },
+  "settings.integrations.overlap.day": {
+    "es": "24 horas",
+    "en": "24 hours",
+    "pt": "24 horas"
+  },
+  "settings.integrations.overlap.three_days": {
+    "es": "3 días",
+    "en": "3 days",
+    "pt": "3 dias"
+  },
+  "settings.integrations.overlap.week": {
+    "es": "7 días",
+    "en": "7 days",
+    "pt": "7 dias"
+  },
+  "settings.integrations.scope.customers_view": {
+    "es": "Consultar clientes",
+    "en": "Read customers",
+    "pt": "Consultar clientes"
+  },
+  "settings.integrations.scope.customers_create": {
+    "es": "Crear clientes",
+    "en": "Create customers",
+    "pt": "Criar clientes"
+  },
+  "settings.integrations.scope.customers_edit": {
+    "es": "Modificar clientes",
+    "en": "Change customers",
+    "pt": "Alterar clientes"
+  },
+  "settings.integrations.scope.products_view": {
+    "es": "Consultar productos, precios y existencias",
+    "en": "Read products, prices and stock",
+    "pt": "Consultar produtos, preços e estoque"
+  },
+  "settings.integrations.scope.invoices_view": {
+    "es": "Consultar facturas",
+    "en": "Read invoices",
+    "pt": "Consultar faturas"
+  },
+  "settings.integrations.scope.invoices_create": {
+    "es": "Crear y emitir facturas",
+    "en": "Create and issue invoices",
+    "pt": "Criar e emitir faturas"
+  },
+  "settings.integrations.event.customer_created": {
+    "es": "Cliente creado",
+    "en": "Customer created",
+    "pt": "Cliente criado"
+  },
+  "settings.integrations.event.customer_updated": {
+    "es": "Cliente modificado",
+    "en": "Customer changed",
+    "pt": "Cliente alterado"
+  },
+  "settings.integrations.event.customer_deleted": {
+    "es": "Cliente eliminado",
+    "en": "Customer deleted",
+    "pt": "Cliente excluído"
+  },
+  "settings.integrations.event.customer_payment_received": {
+    "es": "Cobro recibido",
+    "en": "Payment received",
+    "pt": "Recebimento registrado"
+  },
+  "settings.integrations.event.customer_payment_voided": {
+    "es": "Cobro anulado",
+    "en": "Payment voided",
+    "pt": "Recebimento anulado"
+  },
+  "settings.integrations.event.invoice_issued": {
+    "es": "Factura o nota emitida",
+    "en": "Invoice or note issued",
+    "pt": "Fatura ou nota emitida"
+  },
+  "settings.integrations.event.invoice_voided": {
+    "es": "Factura o nota anulada",
+    "en": "Invoice or note voided",
+    "pt": "Fatura ou nota anulada"
+  },
+  "settings.integrations.event.invoice_fiscal_status_changed": {
+    "es": "Cambio del estado fiscal",
+    "en": "Fiscal status changed",
+    "pt": "Mudança da situação fiscal"
+  },
+  "settings.integrations.event.webhook_test": {
+    "es": "Mensaje de prueba",
+    "en": "Test message",
+    "pt": "Mensagem de teste"
+  },
+  "settings.integrations.event.other": {
+    "es": "Otro evento",
+    "en": "Another event",
+    "pt": "Outro evento"
+  },
+  "settings.integrations.failure.private_address": {
+    "es": "La dirección es de una red privada",
+    "en": "The address is in a private network",
+    "pt": "O endereço é de uma rede privada"
+  },
+  "settings.integrations.failure.host_unresolvable": {
+    "es": "No se encontró el servidor",
+    "en": "The server was not found",
+    "pt": "O servidor não foi encontrado"
+  },
+  "settings.integrations.failure.timeout": {
+    "es": "El servidor no respondió en 10 segundos",
+    "en": "The server did not answer within 10 seconds",
+    "pt": "O servidor não respondeu em 10 segundos"
+  },
+  "settings.integrations.failure.tls_failed": {
+    "es": "El certificado del servidor no es válido",
+    "en": "The server’s certificate is not valid",
+    "pt": "O certificado do servidor não é válido"
+  },
+  "settings.integrations.failure.connection_failed": {
+    "es": "No se pudo conectar con el servidor",
+    "en": "Could not connect to the server",
+    "pt": "Não foi possível conectar ao servidor"
+  },
+  "settings.integrations.api_keys.title": {
+    "es": "Claves de API",
+    "en": "API keys",
+    "pt": "Chaves de API"
+  },
+  "settings.integrations.api_keys.description": {
+    "es": "Para que otro programa, como tu tienda en línea o tu CRM, pueda consultar y registrar datos de esta empresa. Cada clave solo puede lo que elijas.",
+    "en": "For another program, such as your online store or your CRM, to read and record this company’s data. Each key can only do what you choose.",
+    "pt": "Para que outro programa, como sua loja virtual ou seu CRM, consulte e registre dados desta empresa. Cada chave só pode o que você escolher."
+  },
+  "settings.integrations.api_keys.address": {
+    "es": "Dirección de la API:",
+    "en": "API address:",
+    "pt": "Endereço da API:"
+  },
+  "settings.integrations.api_keys.contract": {
+    "es": "Contrato para quien integra (OpenAPI)",
+    "en": "Contract for integrators (OpenAPI)",
+    "pt": "Contrato para quem integra (OpenAPI)"
+  },
+  "settings.integrations.api_keys.new": {
+    "es": "Nueva clave",
+    "en": "New key",
+    "pt": "Nova chave"
+  },
+  "settings.integrations.api_keys.none": {
+    "es": "No hay claves en uso. Crea una por cada programa que vayas a conectar.",
+    "en": "No keys in use. Create one for each program you connect.",
+    "pt": "Não há chaves em uso. Crie uma para cada programa que você for conectar."
+  },
+  "settings.integrations.api_keys.may": {
+    "es": "Qué puede hacer",
+    "en": "What it can do",
+    "pt": "O que pode fazer"
+  },
+  "settings.integrations.api_keys.may_required": {
+    "es": "Elige al menos un permiso.",
+    "en": "Choose at least one permission.",
+    "pt": "Escolha pelo menos uma permissão."
+  },
+  "settings.integrations.api_keys.name_help": {
+    "es": "El programa que la va a usar, por ejemplo «Tienda en línea».",
+    "en": "The program that will use it, for example “Online store”.",
+    "pt": "O programa que vai usá-la, por exemplo «Loja virtual»."
+  },
+  "settings.integrations.api_keys.lifetime": {
+    "es": "Vigencia",
+    "en": "Valid for",
+    "pt": "Validade"
+  },
+  "settings.integrations.api_keys.lifetime_help": {
+    "es": "Dejará de funcionar el {{date}} y avisaremos dos semanas antes.",
+    "en": "It will stop working on {{date}}, and we will tell you two weeks before.",
+    "pt": "Vai parar de funcionar em {{date}} e avisaremos duas semanas antes."
+  },
+  "settings.integrations.api_keys.days": {
+    "es": "{{days}} días",
+    "en": "{{days}} days",
+    "pt": "{{days}} dias"
+  },
+  "settings.integrations.api_keys.acts_as_you": {
+    "es": "La clave actúa en tu nombre: si pierdes un permiso o sales de la empresa, ella también.",
+    "en": "The key acts on your behalf: if you lose a permission or leave the company, so does the key.",
+    "pt": "A chave age em seu nome: se você perder uma permissão ou sair da empresa, ela também."
+  },
+  "settings.integrations.api_keys.issue": {
+    "es": "Crear clave",
+    "en": "Create key",
+    "pt": "Criar chave"
+  },
+  "settings.integrations.api_keys.issue_failed": {
+    "es": "No se pudo crear la clave. Inténtalo de nuevo.",
+    "en": "The key could not be created. Try again.",
+    "pt": "Não foi possível criar a chave. Tente novamente."
+  },
+  "settings.integrations.api_keys.issued_title": {
+    "es": "Tu clave nueva",
+    "en": "Your new key",
+    "pt": "Sua chave nova"
+  },
+  "settings.integrations.api_keys.token": {
+    "es": "Clave de API",
+    "en": "API key",
+    "pt": "Chave de API"
+  },
+  "settings.integrations.api_keys.once": {
+    "es": "Cópiala y guárdala en el programa que la va a usar. No volveremos a mostrarla.",
+    "en": "Copy it and store it in the program that will use it. We will not show it again.",
+    "pt": "Copie-a e guarde-a no programa que vai usá-la. Não vamos mostrá-la de novo."
+  },
+  "settings.integrations.api_keys.how_to_send": {
+    "es": "El programa la envía en cada petición, en el encabezado Authorization: Bearer.",
+    "en": "The program sends it with every request, in the Authorization: Bearer header.",
+    "pt": "O programa a envia em cada requisição, no cabeçalho Authorization: Bearer."
+  },
+  "settings.integrations.api_keys.rotate": {
+    "es": "Renovar",
+    "en": "Renew",
+    "pt": "Renovar"
+  },
+  "settings.integrations.api_keys.rotate_named": {
+    "es": "Renovar la clave {{name}}",
+    "en": "Renew the key {{name}}",
+    "pt": "Renovar a chave {{name}}"
+  },
+  "settings.integrations.api_keys.rotate_title": {
+    "es": "Renovar la clave",
+    "en": "Renew the key",
+    "pt": "Renovar a chave"
+  },
+  "settings.integrations.api_keys.rotate_help": {
+    "es": "Se creará otra clave con los mismos permisos que «{{name}}». Deja un tiempo en que funcionen las dos, para cambiarla en el programa sin cortes.",
+    "en": "Another key will be created with the same permissions as “{{name}}”. Leave some time in which both work, to change it in the program without a cut.",
+    "pt": "Será criada outra chave com as mesmas permissões de «{{name}}». Deixe um tempo em que as duas funcionem, para trocá-la no programa sem interrupção."
+  },
+  "settings.integrations.api_keys.revoke": {
+    "es": "Revocar",
+    "en": "Revoke",
+    "pt": "Revogar"
+  },
+  "settings.integrations.api_keys.revoke_named": {
+    "es": "Revocar la clave {{name}}",
+    "en": "Revoke the key {{name}}",
+    "pt": "Revogar a chave {{name}}"
+  },
+  "settings.integrations.api_keys.revoke_title": {
+    "es": "¿Revocar esta clave?",
+    "en": "Revoke this key?",
+    "pt": "Revogar esta chave?"
+  },
+  "settings.integrations.api_keys.revoke_message": {
+    "es": "El programa que usa «{{name}}» dejará de entrar ahora mismo, y no se puede deshacer.",
+    "en": "The program that uses “{{name}}” will be shut out right now, and this cannot be undone.",
+    "pt": "O programa que usa «{{name}}» deixará de entrar agora mesmo, e isso não pode ser desfeito."
+  },
+  "settings.integrations.api_keys.revoked": {
+    "es": "La clave «{{name}}» ya no funciona.",
+    "en": "The key “{{name}}” no longer works.",
+    "pt": "A chave «{{name}}» não funciona mais."
+  },
+  "settings.integrations.api_keys.revoke_failed": {
+    "es": "No se pudo revocar la clave. Inténtalo de nuevo.",
+    "en": "The key could not be revoked. Try again.",
+    "pt": "Não foi possível revogar a chave. Tente novamente."
+  },
+  "settings.integrations.api_keys.last_used": {
+    "es": "Último uso",
+    "en": "Last used",
+    "pt": "Último uso"
+  },
+  "settings.integrations.api_keys.never_used": {
+    "es": "Sin usar",
+    "en": "Never used",
+    "pt": "Sem uso"
+  },
+  "settings.integrations.api_keys.until": {
+    "es": "Hasta el {{date}}",
+    "en": "Until {{date}}",
+    "pt": "Até {{date}}"
+  },
+  "settings.integrations.api_keys.expires_soon": {
+    "es": "Caduca pronto",
+    "en": "Expires soon",
+    "pt": "Expira em breve"
+  },
+  "settings.integrations.api_keys.replaced": {
+    "es": "Reemplazada",
+    "en": "Replaced",
+    "pt": "Substituída"
+  },
+  "settings.integrations.api_keys.ends_in": {
+    "es": "Termina en {{hint}}",
+    "en": "Ends in {{hint}}",
+    "pt": "Termina em {{hint}}"
+  },
+  "settings.integrations.api_keys.lost_scope": {
+    "es": "{{name}} ya no tiene este permiso",
+    "en": "{{name}} no longer holds this permission",
+    "pt": "{{name}} não tem mais esta permissão"
+  },
+  "settings.integrations.api_keys.owner_gone": {
+    "es": "{{name}} ya no trabaja en la empresa: la clave no abre nada. Renuévala para que actúe en tu nombre.",
+    "en": "{{name}} no longer works in the company: the key opens nothing. Renew it so that it acts on your behalf.",
+    "pt": "{{name}} não trabalha mais na empresa: a chave não abre nada. Renove-a para que aja em seu nome."
+  },
+  "settings.integrations.api_keys.state.active": {
+    "es": "Activa",
+    "en": "Active",
+    "pt": "Ativa"
+  },
+  "settings.integrations.api_keys.state.expired": {
+    "es": "Caducada",
+    "en": "Expired",
+    "pt": "Expirada"
+  },
+  "settings.integrations.api_keys.state.revoked": {
+    "es": "Revocada",
+    "en": "Revoked",
+    "pt": "Revogada"
+  },
+  "settings.integrations.api_keys.state.owner_without_access": {
+    "es": "Sin acceso",
+    "en": "No access",
+    "pt": "Sem acesso"
+  },
+  "settings.integrations.api_keys.show_old": {
+    "es": "Ver las que ya no funcionan ({{count}})",
+    "en": "Show those that no longer work ({{count}})",
+    "pt": "Ver as que não funcionam mais ({{count}})"
+  },
+  "settings.integrations.api_keys.hide_old": {
+    "es": "Ocultar las que ya no funcionan",
+    "en": "Hide those that no longer work",
+    "pt": "Ocultar as que não funcionam mais"
+  },
+  "settings.integrations.webhooks.title": {
+    "es": "Webhooks",
+    "en": "Webhooks",
+    "pt": "Webhooks"
+  },
+  "settings.integrations.webhooks.description": {
+    "es": "Avisamos a tu programa en el momento en que algo pasa, sin que tenga que preguntar. Cada mensaje va firmado y, si tu servidor falla, se reintenta durante unas 72 horas.",
+    "en": "We tell your program the moment something happens, without it having to ask. Every message is signed and, if your server fails, it is retried for about 72 hours.",
+    "pt": "Avisamos o seu programa no momento em que algo acontece, sem que ele precise perguntar. Cada mensagem vai assinada e, se o seu servidor falhar, é reenviada por cerca de 72 horas."
+  },
+  "settings.integrations.webhooks.new": {
+    "es": "Nuevo webhook",
+    "en": "New webhook",
+    "pt": "Novo webhook"
+  },
+  "settings.integrations.webhooks.none": {
+    "es": "No hay webhooks. Crea uno con la dirección en la que tu programa espera los avisos.",
+    "en": "There are no webhooks. Create one with the address where your program expects the notices.",
+    "pt": "Não há webhooks. Crie um com o endereço em que seu programa espera os avisos."
+  },
+  "settings.integrations.webhooks.url": {
+    "es": "Dirección",
+    "en": "Address",
+    "pt": "Endereço"
+  },
+  "settings.integrations.webhooks.url_help": {
+    "es": "De tu servidor, con https y accesible desde internet.",
+    "en": "On your server, with https and reachable from the internet.",
+    "pt": "Do seu servidor, com https e acessível pela internet."
+  },
+  "settings.integrations.webhooks.url_required": {
+    "es": "Escribe una dirección que empiece por https://.",
+    "en": "Enter an address that starts with https://.",
+    "pt": "Escreva um endereço que comece com https://."
+  },
+  "settings.integrations.webhooks.tell_of": {
+    "es": "Avisar cuando",
+    "en": "Notify when",
+    "pt": "Avisar quando"
+  },
+  "settings.integrations.webhooks.events_required": {
+    "es": "Elige al menos un evento.",
+    "en": "Choose at least one event.",
+    "pt": "Escolha pelo menos um evento."
+  },
+  "settings.integrations.webhooks.edit_title": {
+    "es": "Editar webhook",
+    "en": "Edit webhook",
+    "pt": "Editar webhook"
+  },
+  "settings.integrations.webhooks.edit_named": {
+    "es": "Editar el webhook {{name}}",
+    "en": "Edit the webhook {{name}}",
+    "pt": "Editar o webhook {{name}}"
+  },
+  "settings.integrations.webhooks.saved": {
+    "es": "El webhook «{{name}}» quedó guardado.",
+    "en": "The webhook “{{name}}” was saved.",
+    "pt": "O webhook «{{name}}» foi salvo."
+  },
+  "settings.integrations.webhooks.save_failed": {
+    "es": "No se pudo guardar el webhook. Inténtalo de nuevo.",
+    "en": "The webhook could not be saved. Try again.",
+    "pt": "Não foi possível salvar o webhook. Tente novamente."
+  },
+  "settings.integrations.webhooks.issued_title": {
+    "es": "Clave para verificar la firma",
+    "en": "Key to verify the signature",
+    "pt": "Chave para verificar a assinatura"
+  },
+  "settings.integrations.webhooks.secret": {
+    "es": "Clave de firma",
+    "en": "Signing key",
+    "pt": "Chave de assinatura"
+  },
+  "settings.integrations.webhooks.once": {
+    "es": "Cópiala y guárdala en tu servidor. No volveremos a mostrarla.",
+    "en": "Copy it and store it on your server. We will not show it again.",
+    "pt": "Copie-a e guarde-a no seu servidor. Não vamos mostrá-la de novo."
+  },
+  "settings.integrations.webhooks.how_to_verify": {
+    "es": "Con ella tu servidor comprueba que cada mensaje es nuestro: la firma sigue la norma Standard Webhooks y llega en el encabezado webhook-signature.",
+    "en": "With it your server checks that each message is ours: the signature follows the Standard Webhooks specification and comes in the webhook-signature header.",
+    "pt": "Com ela o seu servidor confere que cada mensagem é nossa: a assinatura segue a norma Standard Webhooks e chega no cabeçalho webhook-signature."
+  },
+  "settings.integrations.webhooks.rotate": {
+    "es": "Cambiar clave de firma",
+    "en": "Change signing key",
+    "pt": "Trocar chave de assinatura"
+  },
+  "settings.integrations.webhooks.rotate_named": {
+    "es": "Cambiar la clave de firma de {{name}}",
+    "en": "Change the signing key of {{name}}",
+    "pt": "Trocar a chave de assinatura de {{name}}"
+  },
+  "settings.integrations.webhooks.rotate_title": {
+    "es": "Cambiar la clave de firma",
+    "en": "Change the signing key",
+    "pt": "Trocar a chave de assinatura"
+  },
+  "settings.integrations.webhooks.rotate_help": {
+    "es": "Se creará otra clave de firma para «{{name}}». Mientras valgan las dos, cada mensaje llevará ambas firmas y tu servidor no rechazará ninguno.",
+    "en": "Another signing key will be created for “{{name}}”. While both are good, each message carries both signatures and your server will not refuse any.",
+    "pt": "Será criada outra chave de assinatura para «{{name}}». Enquanto as duas valerem, cada mensagem levará ambas as assinaturas e o seu servidor não recusará nenhuma."
+  },
+  "settings.integrations.webhooks.two_secrets": {
+    "es": "Dos claves de firma hasta el {{date}}",
+    "en": "Two signing keys until {{date}}",
+    "pt": "Duas chaves de assinatura até {{date}}"
+  },
+  "settings.integrations.webhooks.state.active": {
+    "es": "Activo",
+    "en": "Active",
+    "pt": "Ativo"
+  },
+  "settings.integrations.webhooks.state.paused": {
+    "es": "En pausa",
+    "en": "Paused",
+    "pt": "Em pausa"
+  },
+  "settings.integrations.webhooks.state.disabled": {
+    "es": "Detenido",
+    "en": "Stopped",
+    "pt": "Parado"
+  },
+  "settings.integrations.webhooks.failing": {
+    "es": "Fallando",
+    "en": "Failing",
+    "pt": "Falhando"
+  },
+  "settings.integrations.webhooks.failing_note": {
+    "es": "Tu servidor no acepta los mensajes desde el {{date}}; seguimos intentándolo. En el registro está lo que responde.",
+    "en": "Your server has not taken a message since {{date}}; we are still trying. The log says what it answers.",
+    "pt": "O seu servidor não aceita as mensagens desde {{date}}; continuamos tentando. No registro está o que ele responde."
+  },
+  "settings.integrations.webhooks.stopped_unreachable": {
+    "es": "Se detuvo el {{date}} porque tu servidor no aceptó ningún mensaje en unas 72 horas. Lo que pasa mientras tanto se guarda 30 días: reanúdalo cuando el servidor funcione.",
+    "en": "It was stopped on {{date}} because your server accepted no messages for about 72 hours. What happens meanwhile is kept for 30 days: resume it when the server works.",
+    "pt": "Foi parado em {{date}} porque o seu servidor não aceitou nenhuma mensagem em cerca de 72 horas. O que acontecer enquanto isso fica guardado por 30 dias: retome-o quando o servidor funcionar."
+  },
+  "settings.integrations.webhooks.stopped_gone": {
+    "es": "Se detuvo el {{date}} porque tu servidor respondió que esa dirección ya no existe (HTTP 410). Corrige la dirección y reanúdalo.",
+    "en": "It was stopped on {{date}} because your server answered that this address no longer exists (HTTP 410). Correct the address and resume it.",
+    "pt": "Foi parado em {{date}} porque o seu servidor respondeu que esse endereço não existe mais (HTTP 410). Corrija o endereço e retome-o."
+  },
+  "settings.integrations.webhooks.paused_note": {
+    "es": "No se envía nada. Lo que pasa mientras tanto se guarda 30 días y saldrá al reanudarlo.",
+    "en": "Nothing is sent. What happens meanwhile is kept for 30 days and will go out when you resume it.",
+    "pt": "Nada é enviado. O que acontecer enquanto isso fica guardado por 30 dias e sairá ao retomá-lo."
+  },
+  "settings.integrations.webhooks.last_success": {
+    "es": "Último mensaje entregado: {{date}}",
+    "en": "Last message delivered: {{date}}",
+    "pt": "Última mensagem entregue: {{date}}"
+  },
+  "settings.integrations.webhooks.nothing_yet": {
+    "es": "Todavía no se ha entregado ningún mensaje",
+    "en": "No message delivered yet",
+    "pt": "Nenhuma mensagem entregue ainda"
+  },
+  "settings.integrations.webhooks.pending": {
+    "es": "{{count}} por entregar",
+    "en": "{{count}} to deliver",
+    "pt": "{{count}} por entregar"
+  },
+  "settings.integrations.webhooks.failed": {
+    "es": "{{count}} sin entregar",
+    "en": "{{count}} not delivered",
+    "pt": "{{count}} não entregues"
+  },
+  "settings.integrations.webhooks.test": {
+    "es": "Enviar prueba",
+    "en": "Send test",
+    "pt": "Enviar teste"
+  },
+  "settings.integrations.webhooks.test_named": {
+    "es": "Enviar una prueba a {{name}}",
+    "en": "Send a test to {{name}}",
+    "pt": "Enviar um teste a {{name}}"
+  },
+  "settings.integrations.webhooks.test_failed": {
+    "es": "No se pudo enviar la prueba. Inténtalo de nuevo.",
+    "en": "The test could not be sent. Try again.",
+    "pt": "Não foi possível enviar o teste. Tente novamente."
+  },
+  "settings.integrations.webhooks.pause": {
+    "es": "Pausar",
+    "en": "Pause",
+    "pt": "Pausar"
+  },
+  "settings.integrations.webhooks.pause_named": {
+    "es": "Pausar {{name}}",
+    "en": "Pause {{name}}",
+    "pt": "Pausar {{name}}"
+  },
+  "settings.integrations.webhooks.paused": {
+    "es": "El webhook «{{name}}» está en pausa.",
+    "en": "The webhook “{{name}}” is paused.",
+    "pt": "O webhook «{{name}}» está em pausa."
+  },
+  "settings.integrations.webhooks.pause_failed": {
+    "es": "No se pudo pausar. Inténtalo de nuevo.",
+    "en": "It could not be paused. Try again.",
+    "pt": "Não foi possível pausar. Tente novamente."
+  },
+  "settings.integrations.webhooks.resume": {
+    "es": "Reanudar",
+    "en": "Resume",
+    "pt": "Retomar"
+  },
+  "settings.integrations.webhooks.resume_named": {
+    "es": "Reanudar {{name}}",
+    "en": "Resume {{name}}",
+    "pt": "Retomar {{name}}"
+  },
+  "settings.integrations.webhooks.resumed": {
+    "es": "El webhook «{{name}}» vuelve a enviar.",
+    "en": "The webhook “{{name}}” is sending again.",
+    "pt": "O webhook «{{name}}» voltou a enviar."
+  },
+  "settings.integrations.webhooks.resume_failed": {
+    "es": "No se pudo reanudar. Inténtalo de nuevo.",
+    "en": "It could not be resumed. Try again.",
+    "pt": "Não foi possível retomar. Tente novamente."
+  },
+  "settings.integrations.webhooks.remove_named": {
+    "es": "Eliminar {{name}}",
+    "en": "Delete {{name}}",
+    "pt": "Excluir {{name}}"
+  },
+  "settings.integrations.webhooks.remove_title": {
+    "es": "¿Eliminar este webhook?",
+    "en": "Delete this webhook?",
+    "pt": "Excluir este webhook?"
+  },
+  "settings.integrations.webhooks.remove_message": {
+    "es": "«{{name}}» dejará de recibir avisos, y se borran su registro y lo que estaba por entregar.",
+    "en": "“{{name}}” will stop receiving notices, and its log and what was still to deliver are deleted.",
+    "pt": "«{{name}}» deixará de receber avisos, e são apagados o seu registro e o que estava por entregar."
+  },
+  "settings.integrations.webhooks.removed": {
+    "es": "El webhook «{{name}}» se eliminó.",
+    "en": "The webhook “{{name}}” was deleted.",
+    "pt": "O webhook «{{name}}» foi excluído."
+  },
+  "settings.integrations.webhooks.remove_failed": {
+    "es": "No se pudo eliminar. Inténtalo de nuevo.",
+    "en": "It could not be deleted. Try again.",
+    "pt": "Não foi possível excluir. Tente novamente."
+  },
+  "settings.integrations.webhooks.log": {
+    "es": "Registro",
+    "en": "Log",
+    "pt": "Registro"
+  },
+  "settings.integrations.webhooks.log_named": {
+    "es": "Ver el registro de {{name}}",
+    "en": "See the log of {{name}}",
+    "pt": "Ver o registro de {{name}}"
+  },
+  "settings.integrations.webhooks.log_title": {
+    "es": "Registro de entregas",
+    "en": "Delivery log",
+    "pt": "Registro de entregas"
+  },
+  "settings.integrations.webhooks.log_note": {
+    "es": "Se guardan 30 días. Al reenviar, el mensaje lleva el mismo identificador, para que tu servidor no lo procese dos veces.",
+    "en": "Kept for 30 days. When sent again, a message carries the same identifier, so that your server does not process it twice.",
+    "pt": "Ficam guardadas por 30 dias. Ao reenviar, a mensagem leva o mesmo identificador, para que o seu servidor não a processe duas vezes."
+  },
+  "settings.integrations.webhooks.log_none": {
+    "es": "Todavía no hay mensajes.",
+    "en": "No messages yet.",
+    "pt": "Ainda não há mensagens."
+  },
+  "settings.integrations.webhooks.log_none_so": {
+    "es": "No hay mensajes en ese estado.",
+    "en": "No messages in that state.",
+    "pt": "Não há mensagens nessa situação."
+  },
+  "settings.integrations.webhooks.all": {
+    "es": "Todos",
+    "en": "All",
+    "pt": "Todas"
+  },
+  "settings.integrations.webhooks.event": {
+    "es": "Mensaje",
+    "en": "Message",
+    "pt": "Mensagem"
+  },
+  "settings.integrations.webhooks.answer": {
+    "es": "Última respuesta",
+    "en": "Last answer",
+    "pt": "Última resposta"
+  },
+  "settings.integrations.webhooks.delivery.pending": {
+    "es": "Por entregar",
+    "en": "To deliver",
+    "pt": "Por entregar"
+  },
+  "settings.integrations.webhooks.delivery.delivered": {
+    "es": "Entregado",
+    "en": "Delivered",
+    "pt": "Entregue"
+  },
+  "settings.integrations.webhooks.delivery.failed": {
+    "es": "Sin entregar",
+    "en": "Not delivered",
+    "pt": "Não entregue"
+  },
+  "settings.integrations.webhooks.next_attempt": {
+    "es": "Se reintenta el {{date}}",
+    "en": "Next attempt {{date}}",
+    "pt": "Nova tentativa em {{date}}"
+  },
+  "settings.integrations.webhooks.show_detail": {
+    "es": "Ver detalle",
+    "en": "See detail",
+    "pt": "Ver detalhe"
+  },
+  "settings.integrations.webhooks.hide_detail": {
+    "es": "Ocultar detalle",
+    "en": "Hide detail",
+    "pt": "Ocultar detalhe"
+  },
+  "settings.integrations.webhooks.message": {
+    "es": "Lo que se envió",
+    "en": "What was sent",
+    "pt": "O que foi enviado"
+  },
+  "settings.integrations.webhooks.message_hidden": {
+    "es": "No tienes permiso para ver los datos de este mensaje.",
+    "en": "You do not have permission to see the data of this message.",
+    "pt": "Você não tem permissão para ver os dados desta mensagem."
+  },
+  "settings.integrations.webhooks.resend": {
+    "es": "Reenviar",
+    "en": "Send again",
+    "pt": "Reenviar"
+  },
+  "settings.integrations.webhooks.resend_all_failed": {
+    "es": "Reenviar los no entregados",
+    "en": "Send again those not delivered",
+    "pt": "Reenviar as não entregues"
+  },
+  "settings.integrations.webhooks.resent": {
+    "es": "Reenviado: en unos segundos verás la respuesta.",
+    "en": "Sent again: you will see the answer in a few seconds.",
+    "pt": "Reenviado: em alguns segundos você verá a resposta."
+  },
+  "settings.integrations.webhooks.resent_when_resumed": {
+    "es": "Se enviará cuando reanudes el webhook.",
+    "en": "It will be sent when you resume the webhook.",
+    "pt": "Será enviado quando você retomar o webhook."
+  },
+  "settings.integrations.webhooks.resend_failed": {
+    "es": "No se pudo reenviar. Inténtalo de nuevo.",
+    "en": "It could not be sent again. Try again.",
+    "pt": "Não foi possível reenviar. Tente novamente."
+  },
+  "settings.integrations.webhooks.older": {
+    "es": "Ver anteriores",
+    "en": "See older ones",
+    "pt": "Ver anteriores"
   },
   "settings.language.choose": {
     "es": "Elegir idioma",
@@ -1511,7 +3386,7 @@
     "pt": "Escolha o tipo"
   },
   "settings.pages.einvoicing.configured_elsewhere": {
-    "en": "Your market’s regime signs its documents with your own certificate, so it has no endpoint or credential to configure here. The emission mode, the authorised ranges and the certificate are configured in:",
+    "en": "Your market’s regime signs its documents with your own certificate, so it has no endpoint or credential to configure here. The emission mode, the authorized ranges and the certificate are configured in:",
     "es": "El régimen de tu mercado firma los documentos con tu propio certificado, así que no tiene endpoint ni credencial que configurar aquí. La modalidad de emisión, los rangos autorizados y el certificado se configuran en:",
     "pt": "O regime do seu mercado assina os documentos com o seu próprio certificado, portanto não há endpoint nem credencial a configurar aqui. A modalidade de emissão, as faixas autorizadas e o certificado são configurados em:"
   },
@@ -1683,7 +3558,7 @@
   "settings.pages.einvoicing.transmission.configured": {
     "es": "Configurada: los documentos electrónicos se transmiten al emitirse.",
     "en": "Set up: electronic documents are transmitted when issued.",
-    "pt": "Configurada: os documentos eletrónicos são transmitidos ao serem emitidos."
+    "pt": "Configurada: os documentos eletrônicos são transmitidos ao serem emitidos."
   },
   "settings.pages.einvoicing.transmission.credential": {
     "es": "Credencial",
@@ -1693,7 +3568,7 @@
   "settings.pages.einvoicing.transmission.credential_hint": {
     "es": "El token, o usuario:contraseña.",
     "en": "The token, or user:password.",
-    "pt": "O token, ou utilizador:palavra-passe."
+    "pt": "O token, ou usuário:senha."
   },
   "settings.pages.einvoicing.transmission.credential_stored": {
     "es": "Hay una credencial guardada. Déjalo vacío para conservarla.",
@@ -1707,18 +3582,18 @@
   },
   "settings.pages.einvoicing.transmission.endpoint_hint": {
     "es": "La que te dio la autoridad o tu proveedor autorizado. Solo HTTPS.",
-    "en": "The one your authority or authorised provider gave you. HTTPS only.",
+    "en": "The one your authority or authorized provider gave you. HTTPS only.",
     "pt": "O que a autoridade ou o seu fornecedor autorizado lhe deu. Apenas HTTPS."
   },
   "settings.pages.einvoicing.transmission.intro": {
     "es": "La dirección y la credencial con que la empresa envía sus documentos a la autoridad o a su proveedor autorizado (PAC, PSE, OSE). Son de la empresa: la credencial se guarda cifrada y nunca se muestra. Guardarla pide confirmar tu contraseña.",
-    "en": "The address and credential the company sends its documents to the authority or its authorised provider (PAC, PSE, OSE) with. They are the company's own: the credential is stored encrypted and never shown. Saving it asks you to confirm your password.",
-    "pt": "O endereço e a credencial com que a empresa envia os seus documentos à autoridade ou ao seu fornecedor autorizado (PAC, PSE, OSE). São da empresa: a credencial é guardada cifrada e nunca é mostrada. Guardá-la pede que confirme a sua palavra-passe."
+    "en": "The address and credential the company sends its documents to the authority or its authorized provider (PAC, PSE, OSE) with. They are the company's own: the credential is stored encrypted and never shown. Saving it asks you to confirm your password.",
+    "pt": "O endereço e a credencial com que a empresa envia os seus documentos à autoridade ou ao seu fornecedor autorizado (PAC, PSE, OSE). São da empresa: a credencial é guardada cifrada e nunca é mostrada. Guardá-la pede que confirme a sua senha."
   },
   "settings.pages.einvoicing.transmission.not_configured": {
     "es": "Sin configurar: no se pueden emitir documentos electrónicos.",
     "en": "Not set up: electronic documents cannot be issued.",
-    "pt": "Por configurar: não é possível emitir documentos eletrónicos."
+    "pt": "Por configurar: não é possível emitir documentos eletrônicos."
   },
   "settings.pages.einvoicing.transmission.remove_credential": {
     "es": "Quitar la credencial",
@@ -1728,12 +3603,12 @@
   "settings.pages.einvoicing.transmission.save": {
     "es": "Guardar transmisión",
     "en": "Save transmission",
-    "pt": "Guardar transmissão"
+    "pt": "Salvar transmissão"
   },
   "settings.pages.einvoicing.transmission.saved": {
     "es": "Transmisión guardada. Los documentos pendientes se reenvían ahora.",
     "en": "Transmission saved. Pending documents are being sent now.",
-    "pt": "Transmissão guardada. Os documentos pendentes estão a ser enviados agora."
+    "pt": "Transmissão salva. Os documentos pendentes estão sendo enviados agora."
   },
   "settings.pages.einvoicing.transmission.scheme": {
     "es": "Tipo de credencial",
@@ -1743,7 +3618,7 @@
   "settings.pages.einvoicing.transmission.scheme_basic": {
     "es": "Usuario y contraseña",
     "en": "User and password",
-    "pt": "Utilizador e palavra-passe"
+    "pt": "Usuário e senha"
   },
   "settings.pages.einvoicing.transmission.scheme_bearer": {
     "es": "Token",
@@ -1968,12 +3843,12 @@
   "settings.pages.withholding.capability.electronic_accounting": {
     "es": "Contabilidad electrónica",
     "en": "Electronic accounting",
-    "pt": "Contabilidade eletrónica"
+    "pt": "Contabilidade eletrônica"
   },
   "settings.pages.withholding.capability.electronic_invoicing": {
     "es": "Facturación electrónica",
     "en": "Electronic invoicing",
-    "pt": "Faturação eletrónica"
+    "pt": "Faturamento eletrônico"
   },
   "settings.pages.withholding.capability.payroll": {
     "es": "Nómina",
@@ -2165,6 +4040,11 @@
     "en": "What the product covers in {{country}}",
     "pt": "O que o produto cobre em {{country}}"
   },
+  "settings.profile.avatar_removed": {
+    "es": "Foto eliminada.",
+    "en": "Photo removed.",
+    "pt": "Foto removida."
+  },
   "settings.permission_names.ai_settings_manage": {
     "es": "Gestionar la IA",
     "en": "Manage AI",
@@ -2270,6 +4150,11 @@
     "en": "Change email",
     "pt": "Alterar e-mail"
   },
+  "settings.profile.remove_avatar": {
+    "es": "Eliminar foto",
+    "en": "Remove photo",
+    "pt": "Remover foto"
+  },
   "settings.profile.confirm_password": {
     "es": "Confirmar contraseña",
     "en": "Confirm password",
@@ -2289,6 +4174,11 @@
     "es": "Si los datos son correctos, enviamos un enlace de confirmación al nuevo correo.",
     "en": "If the details are correct, we sent a confirmation link to the new address.",
     "pt": "Se os dados estiverem corretos, enviamos um link de confirmação para o novo e-mail."
+  },
+  "settings.profile.errors.avatar_remove": {
+    "es": "No se pudo eliminar la foto.",
+    "en": "We couldn't remove the photo.",
+    "pt": "Não foi possível remover a foto."
   },
   "settings.profile.errors.avatar_upload": {
     "es": "Error al subir la imagen.",
@@ -3073,7 +4963,7 @@
   "settings.sections.fields.po_receipt_over_tolerance": {
     "es": "Tolerancia de sobre-entrega en recepciones",
     "en": "Over-delivery tolerance on receipts",
-    "pt": "Tolerância de excesso nas receções"
+    "pt": "Tolerância de excesso nos recebimentos"
   },
   "settings.sections.fields.po_receipt_over_tolerance_help": {
     "es": "Cuánto más de lo pedido puede llegar en una línea de la orden de compra. 0 % no admite ni una unidad de más.",
@@ -3447,12 +5337,12 @@
   },
   "settings.sections_meta.branding.description": {
     "es": "Logo, color, tipografía y bordes que ve toda la empresa.",
-    "en": "Logo, colour, typeface and corners everyone in the company sees.",
+    "en": "Logo, color, typeface and corners everyone in the company sees.",
     "pt": "Logotipo, cor, tipografia e cantos que toda a empresa vê."
   },
   "settings.sections_meta.branding.keywords": {
     "es": "marca logo color acento tipografía fuente",
-    "en": "brand logo colour accent typeface font",
+    "en": "brand logo color accent typeface font",
     "pt": "marca logotipo cor destaque tipografia fonte"
   },
   "settings.sections_meta.branding.label": {
@@ -3522,7 +5412,7 @@
   },
   "settings.sections_meta.fiscal.description": {
     "es": "Cómo emite la empresa sus comprobantes ante la autoridad tributaria: modalidad, numeración autorizada y certificado.",
-    "en": "How the company issues its fiscal documents with the tax authority: mode, authorised numbering and certificate.",
+    "en": "How the company issues its fiscal documents with the tax authority: mode, authorized numbering and certificate.",
     "pt": "Como a empresa emite os seus documentos fiscais perante a autoridade tributária: modalidade, numeração autorizada e certificado."
   },
   "settings.sections_meta.fiscal.keywords": {
@@ -3541,9 +5431,9 @@
     "pt": "As ligações da empresa a outros sistemas e seu estado."
   },
   "settings.sections_meta.integrations.keywords": {
-    "es": "integraciones api correo entrante agentes mcp importar exportar",
-    "en": "integrations api inbound email agents mcp import export",
-    "pt": "integrações api email de entrada agentes mcp importar exportar"
+    "es": "integraciones api claves clave webhook webhooks avisos desarrolladores correo entrante agentes mcp importar exportar",
+    "en": "integrations api keys key webhook webhooks notices developers inbound mail agents mcp import export",
+    "pt": "integrações api chaves chave webhook webhooks avisos desenvolvedores e-mail recebido agentes mcp importar exportar"
   },
   "settings.sections_meta.integrations.label": {
     "es": "Integraciones",
@@ -4305,6 +6195,16 @@
     "en": "That code isn't right.",
     "pt": "Código incorreto."
   },
+  "settings.security.errors.passkey_rename_failed": {
+    "es": "No se pudo renombrar la llave de acceso.",
+    "en": "The passkey could not be renamed.",
+    "pt": "Não foi possível renomear a chave de acesso."
+  },
+  "settings.security.errors.passkey_remove_failed": {
+    "es": "No se pudo eliminar la llave de acceso.",
+    "en": "The passkey could not be removed.",
+    "pt": "Não foi possível remover a chave de acesso."
+  },
   "settings.security.errors.revoke_failed": {
     "es": "No se pudo cerrar esa sesión.",
     "en": "That session could not be signed out.",
@@ -4460,6 +6360,76 @@
     "en": "Passkeys",
     "pt": "Chaves de acesso"
   },
+  "settings.security.passkey_empty": {
+    "es": "Aún no has añadido ninguna llave de acceso.",
+    "en": "You haven't added any passkeys yet.",
+    "pt": "Você ainda não adicionou nenhuma chave de acesso."
+  },
+  "settings.security.passkey_desktop_unavailable": {
+    "es": "Para añadir una llave de acceso, abre Virtex en tu navegador. La app de escritorio no puede usar el lector de huella, el rostro ni el PIN del dispositivo; aquí puedes gestionar las que ya tienes.",
+    "en": "To add a passkey, open Virtex in your browser. The desktop app can't use your device's fingerprint, face or PIN; here you can still manage the ones you already have.",
+    "pt": "Para adicionar uma chave de acesso, abra o Virtex no seu navegador. O aplicativo para desktop não pode usar a impressão digital, o rosto ou o PIN do dispositivo; aqui você pode gerenciar as que já tem."
+  },
+  "settings.security.passkey_added": {
+    "es": "Añadida el",
+    "en": "Added on",
+    "pt": "Adicionada em"
+  },
+  "settings.security.passkey_last_used": {
+    "es": "Último uso:",
+    "en": "Last used:",
+    "pt": "Último uso:"
+  },
+  "settings.security.passkey_never_used": {
+    "es": "Nunca usada",
+    "en": "Never used",
+    "pt": "Nunca usada"
+  },
+  "settings.security.passkey_rename": {
+    "es": "Renombrar",
+    "en": "Rename",
+    "pt": "Renomear"
+  },
+  "settings.security.passkey_remove": {
+    "es": "Eliminar llave de acceso",
+    "en": "Remove passkey",
+    "pt": "Remover chave de acesso"
+  },
+  "settings.security.passkey_name_label": {
+    "es": "Nombre de la llave de acceso",
+    "en": "Passkey name",
+    "pt": "Nome da chave de acesso"
+  },
+  "settings.security.passkey_renamed": {
+    "es": "Llave de acceso renombrada.",
+    "en": "Passkey renamed.",
+    "pt": "Chave de acesso renomeada."
+  },
+  "settings.security.passkey_removed": {
+    "es": "Llave de acceso eliminada.",
+    "en": "Passkey removed.",
+    "pt": "Chave de acesso removida."
+  },
+  "settings.security.passkey_synced": {
+    "es": "Llave de acceso sincronizada",
+    "en": "Synced passkey",
+    "pt": "Chave de acesso sincronizada"
+  },
+  "settings.security.passkey_device_bound": {
+    "es": "Llave de acceso de este dispositivo",
+    "en": "This device's passkey",
+    "pt": "Chave de acesso deste dispositivo"
+  },
+  "settings.security.passkey_synced_badge": {
+    "es": "Sincronizada",
+    "en": "Synced",
+    "pt": "Sincronizada"
+  },
+  "settings.security.passkey_device_badge": {
+    "es": "Este dispositivo",
+    "en": "This device",
+    "pt": "Este dispositivo"
+  },
   "settings.security.password_description": {
     "es": "Toda contraseña, al registrarse, restablecerla o cambiarla, debe cumplir estas reglas.",
     "en": "Every password, when signing up, resetting or changing it, must meet these rules.",
@@ -4527,13 +6497,13 @@
   },
   "settings.security.sessions_description": {
     "es": "Dispositivos donde tu cuenta tiene la sesión abierta. Si no reconoces alguno, ciérralo.",
-    "en": "Devices where your account is signed in. If you do not recognise one, sign it out.",
+    "en": "Devices where your account is signed in. If you do not recognize one, sign it out.",
     "pt": "Dispositivos onde sua conta está conectada. Se você não reconhecer algum, encerre a sessão."
   },
-  "settings.security.sessions_in_group": {
-    "es": "{{count}} sesiones en este dispositivo",
-    "en": "{{count}} sessions on this device",
-    "pt": "{{count}} sessões neste dispositivo"
+  "settings.security.sessions_count": {
+    "es": "{{count}} sesiones",
+    "en": "{{count}} sessions",
+    "pt": "{{count}} sessões"
   },
   "settings.security.sessions_title": {
     "es": "Sesiones activas",
@@ -4835,6 +6805,11 @@
     "en": "Current session",
     "pt": "Sessão atual"
   },
+  "settings.sessions.desktop_app": {
+    "es": "Virtex Desktop",
+    "en": "Virtex Desktop",
+    "pt": "Virtex Desktop"
+  },
   "settings.sessions.geolocation_denied": {
     "es": "No se pudo obtener la ubicación. Revisa los permisos del navegador.",
     "en": "Could not get your location. Check your browser permissions.",
@@ -5009,6 +6984,11 @@
     "es": "Hay cambios sin guardar en «{{section}}».",
     "en": "There are unsaved changes in “{{section}}”.",
     "pt": "Há alterações não salvas em “{{section}}”."
+  },
+  "settings.shell.version": {
+    "es": "Versión {{version}}",
+    "en": "Version {{version}}",
+    "pt": "Versão {{version}}"
   },
   "settings.sso.acme_com": {
     "literal": "acme.com"
@@ -5423,7 +7403,7 @@
   "settings.user_management.edit_user": {
     "es": "Editar usuario",
     "en": "Edit user",
-    "pt": "Editar utilizador"
+    "pt": "Editar usuário"
   },
   "settings.user_management.email": {
     "es": "Correo electrónico",
@@ -5478,7 +7458,7 @@
   "settings.user_management.invite_new_user": {
     "es": "Invitar nuevo usuario",
     "en": "Invite new user",
-    "pt": "Convidar novo utilizador"
+    "pt": "Convidar novo usuário"
   },
   "settings.user_management.invite_user": {
     "es": "Invitar usuario",
@@ -5582,5 +7562,315 @@
     "es": "¿Está seguro que desea eliminar permanentemente al usuario",
     "en": "Are you sure you want to permanently delete the user",
     "pt": "Tem certeza de que deseja excluir permanentemente o usuário"
+  },
+  "settings.fiscal.authority.title": {
+    "es": "Autoridad fiscal",
+    "en": "Tax authority",
+    "pt": "Autoridade fiscal"
+  },
+  "settings.fiscal.authority.description": {
+    "es": "El ambiente al que se envían los comprobantes, el estado del intercambio con la autoridad y los documentos que requieren tu revisión.",
+    "en": "The environment documents are sent to, the state of the exchange with the authority, and the documents that need your review.",
+    "pt": "O ambiente para o qual os documentos são enviados, o estado do intercâmbio com a autoridade e os documentos que precisam da sua revisão."
+  },
+  "settings.fiscal.authority.exchange": {
+    "es": "Conexión con {{authority}}",
+    "en": "Connection with {{authority}}",
+    "pt": "Conexão com {{authority}}"
+  },
+  "settings.fiscal.authority.exchange_up": {
+    "es": "Funciona",
+    "en": "Working",
+    "pt": "Funcionando"
+  },
+  "settings.fiscal.authority.exchange_down": {
+    "es": "Sin respuesta",
+    "en": "Not responding",
+    "pt": "Sem resposta"
+  },
+  "settings.fiscal.authority.outage": {
+    "es": "{{authority}} no responde desde el {{since}}. Puedes seguir emitiendo: cada comprobante se enviará solo, en orden, cuando responda otra vez.",
+    "en": "{{authority}} has not responded since {{since}}. You can keep issuing: each document will be sent on its own, in order, once it responds again.",
+    "pt": "{{authority}} não responde desde {{since}}. Você pode continuar emitindo: cada comprovante será enviado automaticamente, em ordem, quando voltar a responder."
+  },
+  "settings.fiscal.authority.announced_down": {
+    "es": "{{authority}} informa que su servicio no está disponible. Lo que emitas se enviará solo cuando esté disponible.",
+    "en": "{{authority}} reports that its service is unavailable. What you issue will be sent on its own once it is back.",
+    "pt": "{{authority}} informa que seu serviço está indisponível. O que você emitir será enviado automaticamente quando voltar."
+  },
+  "settings.fiscal.authority.owed_term": {
+    "es": "Desde que {{authority}} responda otra vez hay {{hours}} horas para enviarlos.",
+    "en": "Once {{authority}} responds again there are {{hours}} hours to send them.",
+    "pt": "A partir do momento em que {{authority}} voltar a responder, há {{hours}} horas para enviá-los."
+  },
+  "settings.fiscal.authority.owed_until": {
+    "es": "{{authority}} volvió a responder. Comprobantes de la caída por enviar: {{count}}. El plazo de {{hours}} horas vence el {{date}}; se están enviando solos.",
+    "en": "{{authority}} is responding again. Documents left to send from the outage: {{count}}. The {{hours}}-hour term ends on {{date}}; they are being sent on their own.",
+    "pt": "{{authority}} voltou a responder. Comprovantes da queda por enviar: {{count}}. O prazo de {{hours}} horas termina em {{date}}; estão sendo enviados automaticamente."
+  },
+  "settings.fiscal.authority.owed_overdue": {
+    "es": "El plazo de {{hours}} horas para enviar lo emitido durante la caída venció el {{date}}. Comprobantes por enviar: {{count}}. Revisa abajo qué los detiene.",
+    "en": "The {{hours}}-hour term to send what was issued during the outage ended on {{date}}. Documents left to send: {{count}}. Check below what is holding them.",
+    "pt": "O prazo de {{hours}} horas para enviar o que foi emitido durante a queda terminou em {{date}}. Comprovantes por enviar: {{count}}. Veja abaixo o que os impede."
+  },
+  "settings.fiscal.authority.waiting": {
+    "es": "Comprobantes por enviar",
+    "en": "Documents to send",
+    "pt": "Comprovantes por enviar"
+  },
+  "settings.fiscal.authority.awaiting_verdict": {
+    "es": "Enviados, sin respuesta de {{authority}}",
+    "en": "Sent, no answer from {{authority}} yet",
+    "pt": "Enviados, sem resposta de {{authority}}"
+  },
+  "settings.fiscal.authority.declarations_waiting": {
+    "es": "Declaraciones por enviar",
+    "en": "Declarations to send",
+    "pt": "Declarações por enviar"
+  },
+  "settings.fiscal.authority.waiting_list": {
+    "es": "Ver los comprobantes por enviar",
+    "en": "See the documents to send",
+    "pt": "Ver os comprovantes por enviar"
+  },
+  "settings.fiscal.authority.waiting_oldest": {
+    "es": "Ver los {{count}} más antiguos",
+    "en": "See the {{count}} oldest",
+    "pt": "Ver os {{count}} mais antigos"
+  },
+  "settings.fiscal.authority.issued_at": {
+    "es": "Emitido el {{date}}",
+    "en": "Issued on {{date}}",
+    "pt": "Emitido em {{date}}"
+  },
+  "settings.fiscal.authority.next_attempt": {
+    "es": "próximo intento: {{date}}",
+    "en": "next attempt: {{date}}",
+    "pt": "próxima tentativa: {{date}}"
+  },
+  "settings.fiscal.authority.env_test": {
+    "es": "Pre-certificación (TesteCF)",
+    "en": "Pre-certification (test)",
+    "pt": "Pré-certificação (testes)"
+  },
+  "settings.fiscal.authority.change_title": {
+    "es": "¿Cambiar el ambiente de la autoridad?",
+    "en": "Change the authority environment?",
+    "pt": "Alterar o ambiente da autoridade?"
+  },
+  "settings.fiscal.authority.to_production": {
+    "es": "Desde ahora, todo comprobante emitido produce efecto fiscal ante la autoridad. Los documentos ya enviados a pruebas no se reenvían a producción. Se te pedirá confirmar tu identidad.",
+    "en": "From now on every document you issue will have fiscal effect with the authority. Documents already sent to testing are not resent to production. You will be asked to confirm your identity.",
+    "pt": "A partir de agora cada documento que você emitir terá efeito fiscal perante a autoridade. Os documentos já enviados a testes não são reenviados à produção. Será solicitado que você confirme sua identidade."
+  },
+  "settings.fiscal.authority.to_testing": {
+    "es": "Los comprobantes que emitas desde ahora irán a un ambiente de pruebas y no tendrán efecto fiscal. Los documentos ya enviados se quedan en su ambiente. Se te pedirá confirmar tu identidad.",
+    "en": "Documents you issue from now on will go to a test environment and will have no fiscal effect. Documents already sent stay in their environment. You will be asked to confirm your identity.",
+    "pt": "Os documentos que você emitir a partir de agora irão para um ambiente de testes e não terão efeito fiscal. Os documentos já enviados permanecem em seu ambiente. Será solicitado que você confirme sua identidade."
+  },
+  "settings.fiscal.authority.change_confirm": {
+    "es": "Cambiar ambiente",
+    "en": "Change environment",
+    "pt": "Alterar ambiente"
+  },
+  "settings.fiscal.authority.changed": {
+    "es": "Ambiente cambiado.",
+    "en": "Environment changed.",
+    "pt": "Ambiente alterado."
+  },
+  "settings.fiscal.authority.change_failed": {
+    "es": "No se pudo cambiar el ambiente.",
+    "en": "The environment could not be changed.",
+    "pt": "Não foi possível alterar o ambiente."
+  },
+  "settings.fiscal.authority.suspended_title": {
+    "es": "Envíos detenidos: la autoridad rechazó tus credenciales",
+    "en": "Submissions stopped: the authority refused your credentials",
+    "pt": "Envios interrompidos: a autoridade recusou suas credenciais"
+  },
+  "settings.fiscal.authority.suspended_since": {
+    "es": "Desde {{since}}, en el ambiente {{environment}}, no se envía nada para no repetir una autenticación que la autoridad rechaza. Esto dijo la autoridad:",
+    "en": "Since {{since}}, in the {{environment}} environment, nothing is sent so as not to repeat an authentication the authority refuses. This is what the authority said:",
+    "pt": "Desde {{since}}, no ambiente {{environment}}, nada é enviado para não repetir uma autenticação que a autoridade recusa. Foi isto que a autoridade disse:"
+  },
+  "settings.fiscal.authority.suspended_hint": {
+    "es": "Corrige la delegación del certificado o la autorización de la empresa en el portal de la autoridad y reanuda. Subir otro certificado reanuda los envíos automáticamente.",
+    "en": "Fix the certificate delegation or the company authorization on the authority portal and resume. Uploading another certificate resumes submissions automatically.",
+    "pt": "Corrija a delegação do certificado ou a autorização da empresa no portal da autoridade e retome. Enviar outro certificado retoma os envios automaticamente."
+  },
+  "settings.fiscal.authority.resume": {
+    "es": "Reanudar envíos",
+    "en": "Resume submissions",
+    "pt": "Retomar envios"
+  },
+  "settings.fiscal.authority.resume_title": {
+    "es": "¿Reanudar los envíos a la autoridad?",
+    "en": "Resume submissions to the authority?",
+    "pt": "Retomar os envios à autoridade?"
+  },
+  "settings.fiscal.authority.resume_message": {
+    "es": "Hazlo solo si ya corregiste la causa del rechazo. Si la autoridad vuelve a rechazar las credenciales, los envíos se detendrán otra vez. Se te pedirá confirmar tu identidad.",
+    "en": "Do it only if you have already fixed the cause of the refusal. If the authority refuses the credentials again, submissions will stop again. You will be asked to confirm your identity.",
+    "pt": "Faça isso somente se já corrigiu a causa da recusa. Se a autoridade recusar as credenciais novamente, os envios serão interrompidos de novo. Será solicitado que você confirme sua identidade."
+  },
+  "settings.fiscal.authority.resumed": {
+    "es": "Envíos reanudados: {{count}} documento(s) en cola.",
+    "en": "Submissions resumed: {{count}} document(s) queued.",
+    "pt": "Envios retomados: {{count}} documento(s) na fila."
+  },
+  "settings.fiscal.authority.resume_failed": {
+    "es": "No se pudieron reanudar los envíos.",
+    "en": "Submissions could not be resumed.",
+    "pt": "Não foi possível retomar os envios."
+  },
+  "settings.fiscal.authority.review_title": {
+    "es": "Documentos que requieren revisión ({{count}})",
+    "en": "Documents that need review ({{count}})",
+    "pt": "Documentos que precisam de revisão ({{count}})"
+  },
+  "settings.fiscal.authority.review_hint": {
+    "es": "Ya no se reintentan ni se consultan solos: la autoridad no dio veredicto a tiempo, el ambiente cambió después del envío o se agotaron los reintentos. Revísalos y pide otro intento cuando corresponda.",
+    "en": "They are no longer retried or queried on their own: the authority gave no verdict in time, the environment changed after sending, or the retries ran out. Review them and ask for another attempt when appropriate.",
+    "pt": "Eles não são mais reenviados nem consultados sozinhos: a autoridade não deu veredito a tempo, o ambiente mudou depois do envio ou as tentativas se esgotaram. Revise-os e peça outra tentativa quando for o caso."
+  },
+  "settings.fiscal.authority.retry": {
+    "es": "Reintentar",
+    "en": "Retry",
+    "pt": "Tentar novamente"
+  },
+  "settings.fiscal.authority.retried": {
+    "es": "Se pidió otro intento para {{number}}.",
+    "en": "Another attempt was requested for {{number}}.",
+    "pt": "Foi solicitada outra tentativa para {{number}}."
+  },
+  "settings.fiscal.authority.retry_failed": {
+    "es": "No se pudo reintentar el documento.",
+    "en": "The document could not be retried.",
+    "pt": "Não foi possível tentar novamente o documento."
+  },
+  "settings.fiscal.authority.kind_invoice": {
+    "es": "Factura",
+    "en": "Invoice",
+    "pt": "Fatura"
+  },
+  "settings.fiscal.authority.kind_pos_sale": {
+    "es": "Venta POS",
+    "en": "POS sale",
+    "pt": "Venda PDV"
+  },
+  "settings.fiscal.authority.kind_pos_return": {
+    "es": "Devolución POS",
+    "en": "POS return",
+    "pt": "Devolução PDV"
+  },
+  "settings.fiscal.authority.kind_purchase": {
+    "es": "Compra",
+    "en": "Purchase",
+    "pt": "Compra"
+  },
+  "settings.fiscal.authority.status_unknown": {
+    "es": "Resultado desconocido",
+    "en": "Outcome unknown",
+    "pt": "Resultado desconhecido"
+  },
+  "settings.fiscal.authority.history": {
+    "es": "Historial",
+    "en": "History",
+    "pt": "Histórico"
+  },
+  "settings.fiscal.authority.history_hide": {
+    "es": "Ocultar historial",
+    "en": "Hide history",
+    "pt": "Ocultar histórico"
+  },
+  "settings.fiscal.authority.history_loading": {
+    "es": "Cargando historial…",
+    "en": "Loading history…",
+    "pt": "Carregando histórico…"
+  },
+  "settings.fiscal.authority.history_empty": {
+    "es": "Sin intercambios ni cambios de estado registrados.",
+    "en": "No exchanges or changes of state recorded.",
+    "pt": "Sem trocas nem mudanças de estado registradas."
+  },
+  "settings.fiscal.authority.history_attempts": {
+    "es": "Intercambios con la autoridad",
+    "en": "Exchanges with the authority",
+    "pt": "Trocas com a autoridade"
+  },
+  "settings.fiscal.authority.history_transitions": {
+    "es": "Cambios de estado",
+    "en": "Changes of state",
+    "pt": "Mudanças de estado"
+  },
+  "settings.fiscal.authority.reason_refused": {
+    "es": "No cumple las reglas de la autoridad y no se envió: ábrelo para ver los motivos, corrígelo y reenvíalo, o retíralo.",
+    "en": "It does not meet the authority's rules and was not sent: open it to see the reasons, then correct and resend it, or withdraw it.",
+    "pt": "Não cumpre as regras da autoridade e não foi enviado: abre-o para ver os motivos, corrige-o e reenvia-o, ou retira-o."
+  },
+  "settings.fiscal.authority.attempt_said": {
+    "es": "{{authority}} dijo:",
+    "en": "{{authority}} said:",
+    "pt": "{{authority}} disse:"
+  },
+  "settings.fiscal.authority.attempt_notice": {
+    "es": "Aviso de Virtex: {{text}}",
+    "en": "Notice from Virtex: {{text}}",
+    "pt": "Aviso do Virtex: {{text}}"
+  },
+  "settings.fiscal.authority.history_failed": {
+    "es": "No se pudo cargar el historial.",
+    "en": "The history could not be loaded.",
+    "pt": "Não foi possível carregar o histórico."
+  },
+  "settings.fiscal.authority.attempt_transmit": {
+    "es": "Envío",
+    "en": "Submission",
+    "pt": "Envio"
+  },
+  "settings.fiscal.authority.attempt_status": {
+    "es": "Consulta de estado",
+    "en": "Status query",
+    "pt": "Consulta de status"
+  },
+  "settings.fiscal.authority.delivery_delivered": {
+    "es": "Respondido por {{authority}}",
+    "en": "Answered by {{authority}}",
+    "pt": "Respondido por {{authority}}"
+  },
+  "settings.fiscal.authority.delivery_not_delivered": {
+    "es": "No llegó a {{authority}}",
+    "en": "Did not reach {{authority}}",
+    "pt": "Não chegou a {{authority}}"
+  },
+  "settings.fiscal.authority.delivery_unknown": {
+    "es": "Pudo llegar a {{authority}} (sin respuesta)",
+    "en": "May have reached {{authority}} (no answer)",
+    "pt": "Pode ter chegado a {{authority}} (sem resposta)"
+  },
+  "settings.fiscal.authority.delivery_open": {
+    "es": "Sin cerrar",
+    "en": "Not closed",
+    "pt": "Não encerrado"
+  },
+  "settings.company_profile.fiscal_details": {
+    "es": "Datos fiscales",
+    "en": "Tax details",
+    "pt": "Dados fiscais"
+  },
+  "settings.company_profile.fiscal_details_hint": {
+    "es": "Lo que {{authority}} pide de la empresa. Cada comprobante declara estos datos cuando se emite: un cambio aplica a los que emitas después, no a los ya emitidos.",
+    "en": "What {{authority}} requires of the company. Each document declares these details when it is issued: a change applies to the documents you issue afterwards, not to those already issued.",
+    "pt": "O que {{authority}} exige da empresa. Cada comprovante declara estes dados quando é emitido: uma alteração vale para os que você emitir depois, não para os já emitidos."
+  },
+  "settings.sections.fields.giveaway_expense_account": {
+    "es": "Obsequios y muestras entregados",
+    "en": "Gifts and samples given away",
+    "pt": "Brindes e amostras entregues"
+  },
+  "settings.sections.fields.giveaway_expense_account_help": {
+    "es": "Recibe el costo de los bienes entregados gratis y el impuesto que tu empresa asume sobre ellos.",
+    "en": "Receives the cost of goods given away and the tax your company bears on them.",
+    "pt": "Recebe o custo dos bens entregues gratuitamente e o imposto que sua empresa assume sobre eles."
   }
 }

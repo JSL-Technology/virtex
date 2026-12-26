@@ -19,7 +19,7 @@ import { InModule } from '../shared/product-scope/product-scope';
  */
 @ApiTags('Audit')
 @ApiBearerAuth()
-@InModule('configuracion')
+@InModule('plataforma')
 @Controller('audit')
 export class AuditController {
   constructor(private readonly auditTrailService: AuditTrailService) {}

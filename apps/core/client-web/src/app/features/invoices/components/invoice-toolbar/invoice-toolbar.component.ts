@@ -68,6 +68,8 @@ export class InvoiceToolbarComponent {
   @Input() isNew = false;
   /** «Registrar cobro»: only for an issued document with something still owed. */
   @Input() canCollect = false;
+  /** Whether it is what the document asks for first. Not while it has no fiscal validity: that is corrected first (QA-20). */
+  @Input() collectIsMain = true;
 
   @Output() navigateRequested = new EventEmitter<'first' | 'prev' | 'next' | 'last'>();
   @Output() printRequested = new EventEmitter<void>();

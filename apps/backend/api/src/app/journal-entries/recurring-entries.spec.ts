@@ -70,6 +70,7 @@ describeWithDb('recurring journal entries', () => {
       db.uow.getRepository(JournalEntryAttachment),
       db.uow,
       {} as never,
+      {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,

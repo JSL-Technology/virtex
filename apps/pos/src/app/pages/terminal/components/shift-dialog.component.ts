@@ -87,6 +87,16 @@ import { DialogComponent } from './dialog.component';
                 </dt>
                 <dd>{{ r.voidedTotal | vxMoney: till.currency() }}</dd>
               </div>
+              @if (r.refundsCount) {
+                <div>
+                  <dt>
+                    {{
+                      'pos.report.refunds' | translate: { count: r.refundsCount }
+                    }}
+                  </dt>
+                  <dd>{{ r.refundsTotal ?? 0 | vxMoney: till.currency() }}</dd>
+                </div>
+              }
             </dl>
           </section>
           <section>
@@ -119,6 +129,12 @@ import { DialogComponent } from './dialog.component';
               <dt>{{ 'pos.report.cash_sales' | translate }}</dt>
               <dd>{{ r.byMethod.cash | vxMoney: till.currency() }}</dd>
             </div>
+            @if (r.cashRefunds) {
+              <div>
+                <dt>{{ 'pos.report.cash_refunds' | translate }}</dt>
+                <dd>{{ -r.cashRefunds | vxMoney: till.currency() }}</dd>
+              </div>
+            }
             <div class="strong">
               <dt>{{ 'pos.report.expected_cash' | translate }}</dt>
               <dd>{{ expected() | vxMoney: till.currency() }}</dd>

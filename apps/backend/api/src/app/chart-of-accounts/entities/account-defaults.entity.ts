@@ -4,7 +4,7 @@ import { Account } from './account.entity';
 
 /**
  * The accounts each subledger posts to when nothing more specific says otherwise — the company's
- * default receivable, revenue, tax, cash, payroll… accounts (ARQ-03, ADR-0038).
+ * default receivable, revenue, tax, cash, payroll… accounts (ARQ-03, ADR-0040).
  *
  * They belong to the chart of accounts, not to Identity: they lived in `organization_settings`
  * beside the MFA policy and the brand colour, and every posting module depended on Identity to
@@ -109,6 +109,17 @@ export class AccountDefaults extends DomainSettingsEntity {
   @ManyToOne(() => Account, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'default_sales_discounts_id', foreignKeyConstraintName: 'FK_account_defaults_sales_discounts' })
   defaultSalesDiscounts?: Account | null;
+
+  /**
+   * See `AccountRole.GIVEAWAY_EXPENSE`: where a delivery free of charge charges the goods and the
+   * consumption tax owed on them. A gratuitous invoice is refused while it is unset.
+   */
+  @Column({ name: 'default_giveaway_expense_account_id', type: 'uuid', nullable: true })
+  defaultGiveawayExpenseAccountId: string | null = null;
+
+  @ManyToOne(() => Account, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'default_giveaway_expense_account_id', foreignKeyConstraintName: 'FK_account_defaults_giveaway_expense' })
+  defaultGiveawayExpenseAccount?: Account | null;
 
   /**
    * Legally mandated service charge (propina legal, 10 % in the Dominican Republic). It is

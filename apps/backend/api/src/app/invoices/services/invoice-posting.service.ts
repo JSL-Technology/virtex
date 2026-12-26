@@ -102,9 +102,12 @@ export class InvoicePostingService {
     const accounts = await this.requireAccounts(invoice.organizationId, manager);
     const ledger = await this.requireDefaultLedger(invoice.organizationId, manager);
     const cancellation = { date };
+    // The mirror of what the issue posted: a sale's entries reversed are a credit, a credit note's
+    // reversed — a note the authority rejected and the issuer annulled (N-02) — are a debit.
+    const reverse = invoice.type !== InvoiceType.CREDIT_NOTE;
     return {
-      revenueEntryId: await this.postRevenue(invoice, accounts, ledger, manager, true, cancellation),
-      costEntryId: await this.postCost(invoice, settings, accounts, ledger, manager, true, cancellation),
+      revenueEntryId: await this.postRevenue(invoice, accounts, ledger, manager, reverse, cancellation),
+      costEntryId: await this.postCost(invoice, settings, accounts, ledger, manager, reverse, cancellation),
     };
   }
 
@@ -121,6 +124,10 @@ export class InvoicePostingService {
     const currency = invoice.currencyCode;
     const debits: PostingLine[] = [];
     const credits: PostingLine[] = [];
+
+    if (invoice.consideration === 'GRATUITOUS') {
+      return this.postGratuitousTax(invoice, accounts, manager, isCredit, cancellation);
+    }
 
     push(debits, accounts[AccountRole.ACCOUNTS_RECEIVABLE], invoice.netReceivable, 'Cuenta por cobrar');
 
@@ -210,6 +217,50 @@ export class InvoicePostingService {
       );
     }
 
+    return this.record(invoice, debits, credits, manager, isCredit, cancellation);
+  }
+
+  /**
+   * A delivery free of charge (F-07): the consumption tax the law charges on its stated value, which
+   * no customer pays, so the company bears it — Dr giveaway expense / Cr the tax and the excise
+   * payable. No receivable and no revenue: nothing was sold and nobody owes anything. The goods
+   * themselves are charged to the same expense by the cost entry (`postCost`).
+   */
+  private async postGratuitousTax(
+    invoice: Invoice,
+    accounts: SalesAccounts,
+    manager: EntityManager,
+    isCredit: boolean,
+    cancellation?: { date: string },
+  ): Promise<string | null> {
+    const currency = invoice.currencyCode;
+    const borne = roundToCurrency(invoice.tax + invoice.excise, currency);
+    if (borne <= 0) return null;
+
+    const debits: PostingLine[] = [];
+    const credits: PostingLine[] = [];
+    push(debits, giveawayAccount(accounts), borne, 'Impuestos de la entrega gratuita');
+    push(credits, accounts[AccountRole.TAX_PAYABLE], invoice.tax, 'Impuesto sobre las ventas');
+    if (roundToCurrency(invoice.excise, currency) > 0) {
+      const exciseAccountId = accounts[AccountRole.EXCISE_TAX_PAYABLE];
+      if (!exciseAccountId) {
+        throw new BadRequestError('invoices.no_account_configured_excise_tax_payable');
+      }
+      push(credits, exciseAccountId, invoice.excise, 'Impuesto selectivo al consumo');
+    }
+    return this.record(invoice, debits, credits, manager, isCredit, cancellation);
+  }
+
+  /** The sales entry, checked to the minor unit and posted under the document's own key. */
+  private async record(
+    invoice: Invoice,
+    debits: PostingLine[],
+    credits: PostingLine[],
+    manager: EntityManager,
+    isCredit: boolean,
+    cancellation?: { date: string },
+  ): Promise<string | null> {
+    const currency = invoice.currencyCode;
     if (debits.length === 0 && credits.length === 0) return null;
 
     // A last check in the document's own currency, exact to the minor unit.
@@ -269,7 +320,11 @@ export class InvoicePostingService {
   ): Promise<string | null> {
     const cost = roundToCurrency(invoice.costOfSale, settings.baseCurrency);
     if (cost <= 0) return null;
-    if (!accounts[AccountRole.COST_OF_GOODS_SOLD] || !accounts[AccountRole.INVENTORY]) {
+    // Goods given away are not a cost of anything sold: they go to the giveaway expense, so the
+    // gross margin stays the margin on sales (F-07).
+    const expenseAccountId =
+      invoice.consideration === 'GRATUITOUS' ? giveawayAccount(accounts) : accounts[AccountRole.COST_OF_GOODS_SOLD];
+    if (!expenseAccountId || !accounts[AccountRole.INVENTORY]) {
       // The goods have already left the stock ledger in this transaction. Posting the sale without
       // its cost would leave the inventory account overstated by exactly that amount, silently —
       // it used to be a log warning (audit 2026-10-31, INV-03). Refusing rolls the stock movement
@@ -282,10 +337,11 @@ export class InvoicePostingService {
     const journal = await this.requireJournal(invoice.organizationId, 'GENERAL', manager);
     const words = await this.ledgerPosting.describeAll(manager, invoice.organizationId, {
       cost: { key: 'ledger.sales.cost_of_sales' },
+      giveaway: { key: 'ledger.sales.goods_given_away' },
       stock: { key: 'ledger.sales.stock_released' },
     });
     const debits: PostingLine[] = [
-      { accountId: accounts[AccountRole.COST_OF_GOODS_SOLD], amount: cost, ...described(words.cost) },
+      { accountId: expenseAccountId, amount: cost, ...described(invoice.consideration === 'GRATUITOUS' ? words.giveaway : words.cost) },
     ];
     const credits: PostingLine[] = [
       { accountId: accounts[AccountRole.INVENTORY], amount: cost, ...described(words.stock) },
@@ -402,6 +458,16 @@ export class InvoicePostingService {
   }
 
   /**
+   * Whether a delivery free of charge has an account to be charged to (F-07), by the same rule its
+   * posting uses: the column a person chose, else the chart's `GIVEAWAY_EXPENSE` account. The form
+   * offers the gratuitous document only when its posting would not be refused.
+   */
+  async hasGiveawayAccount(organizationId: string, manager: EntityManager): Promise<boolean> {
+    const accounts = await this.accountDetermination.accountsFor(manager, organizationId, [AccountRole.GIVEAWAY_EXPENSE]);
+    return Boolean(accounts[AccountRole.GIVEAWAY_EXPENSE]);
+  }
+
+  /**
    * Every account a sales entry can touch, from the one rule all subledgers share
    * (`AccountDeterminationRegistry`): the settings column a person chose, else the chart's role.
    * The receivable, revenue and output tax are demanded here; the rest only where a line needs them.
@@ -446,9 +512,17 @@ const SALES_ROLES = [
   AccountRole.SERVICE_CHARGE_PAYABLE,
   AccountRole.COST_OF_GOODS_SOLD,
   AccountRole.INVENTORY,
+  AccountRole.GIVEAWAY_EXPENSE,
 ] as const;
 
 type SalesAccounts = Record<(typeof SALES_ROLES)[number], string | null>;
+
+/** Where a delivery free of charge is charged (F-07); refused by name when the company has none. */
+function giveawayAccount(accounts: SalesAccounts): string {
+  const accountId = accounts[AccountRole.GIVEAWAY_EXPENSE];
+  if (!accountId) throw new BadRequestError('invoices.gratuitous.no_giveaway_account');
+  return accountId;
+}
 
 interface PostingLine {
   accountId: string;

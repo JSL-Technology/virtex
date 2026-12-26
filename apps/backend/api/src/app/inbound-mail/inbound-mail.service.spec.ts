@@ -9,6 +9,7 @@ import { withTenant } from '../shared/tenancy/tenant-job';
 import { InspectedFile, UploadInspector } from '../common/uploads/upload-inspector';
 import { sampleDocm, sampleExe, sampleHtml, samplePdf } from '../common/uploads/testing/sample-files';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 
 /**
  * Receiving mail as the application's own role: the token in the address is the only way to the
@@ -60,6 +61,7 @@ describeWithDb('InboundMailService (as virtex_app)', () => {
       uow.getRepository(InboundMessage),
       uow,
       storage as never,
+      new StorageReclaimer(storage as never, uow),
       new UploadInspector(),
       registry,
       { get: (key: string) => ({ INBOUND_MAIL_DOMAIN: 'in.virtex.test', INBOUND_MAIL_WEBHOOK_SECRET: 'x'.repeat(40) })[key] } as never,

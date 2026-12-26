@@ -147,7 +147,7 @@ export class AutomaticRemindersService {
     daysOverdue: number,
   ): Promise<'sent' | 'skipped' | 'failed'> {
     // The person-free path: no branch scope, the company's own invoice, still owed.
-    const invoice = await this.collections.openInvoice(organizationId, null, invoiceId).catch(() => null);
+    const invoice = await this.collections.findOpenInvoice(organizationId, invoiceId);
     if (!invoice) return 'skipped';
     const to = customerAddresses(invoice)[0];
     if (!to) return 'skipped';

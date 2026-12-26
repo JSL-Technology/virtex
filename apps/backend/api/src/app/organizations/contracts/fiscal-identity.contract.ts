@@ -1,6 +1,8 @@
 import { EntityManager } from 'typeorm';
-import { Organization } from '../entities/organization.entity';
 import { organizationTimeZone } from '../../shared/fiscal-clock';
+import { fiscalAuthorityOf, resolveDocumentFiscalAttributes } from '../../markets';
+import { BadRequestError } from '../../i18n/localized.exception';
+import { companyOf } from './company.contract';
 
 /** Who the company is before a tax authority: its market, its identifier and what kind of taxpayer. */
 export interface OrganizationFiscalIdentity {
@@ -30,10 +32,7 @@ export async function organizationFiscalIdentity(
   manager: EntityManager,
   organizationId: string,
 ): Promise<OrganizationFiscalIdentity | null> {
-  const organization = await manager.findOne(Organization, {
-    where: { id: organizationId },
-    select: ['id', 'country', 'taxId', 'taxpayerKind', 'legalName', 'fiscalProfile', 'timezone'],
-  });
+  const organization = await companyOf(manager, organizationId);
   if (!organization) return null;
   return {
     country: organization.country ? organization.country.toUpperCase() : null,
@@ -43,4 +42,53 @@ export async function organizationFiscalIdentity(
     fiscalProfile: organization.fiscalProfile ?? {},
     timeZone: organizationTimeZone(organization),
   };
+}
+
+/** What the company's own fiscal documents state of it: the issuer's block, in any market. */
+export interface OrganizationIssuerParticulars {
+  taxId?: string | null;
+  legalName: string;
+  commercialName?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+  fiscalProfile?: Readonly<Record<string, string>> | null;
+  timezone?: string | null;
+}
+
+/** The company as its documents present it, read inside the caller's transaction. */
+export async function organizationIssuerParticulars(
+  manager: EntityManager,
+  organizationId: string,
+): Promise<OrganizationIssuerParticulars | null> {
+  return companyOf(manager, organizationId);
+}
+
+/**
+ * What an issued document declares to its authority (`fiscal_attributes`), frozen on it: what was
+ * stated for it, else what the document it modifies declared, else the company's own answer
+ * (audit 2026-12-13, F-06). One rule for every origin — a document screen, a till — so a receipt
+ * and an invoice of the same company never declare by different rules.
+ *
+ * A required answer none of the sources gives refuses the issue inside the caller's transaction, so
+ * the number drawn is given back: the authority's code is never invented for a document.
+ */
+export async function issuedDocumentFiscalAttributes(
+  manager: EntityManager,
+  organizationId: string,
+  sources: { stated?: Readonly<Record<string, unknown>> | null; inherited?: Readonly<Record<string, unknown>> | null },
+): Promise<Record<string, string>> {
+  const identity = await organizationFiscalIdentity(manager, organizationId);
+  const country = identity?.country ?? null;
+  const { attributes, missing } = resolveDocumentFiscalAttributes(country, { ...sources, taxpayer: identity?.fiscalProfile });
+  if (missing.length > 0) {
+    throw new BadRequestError('invoices.document_fiscal_attributes_missing', {
+      authority: fiscalAuthorityOf(country),
+      fields: missing.map((field) => field.label).join(', '),
+    });
+  }
+  return attributes;
 }

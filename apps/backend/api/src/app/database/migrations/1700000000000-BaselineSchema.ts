@@ -434,7 +434,7 @@ export class BaselineSchema1700000000000 implements MigrationInterface {
      WHERE seg."account_id" = acc."id") AS "account_code", ("jlv"."debit" - "jlv"."credit") AS "net_change", "jel"."dimensions" ->> 'Centro de Costo' AS "cost_center", "jel"."dimensions" ->> 'Proyecto' AS "project" FROM "journal_entry_lines" "jel" INNER JOIN "journal_entries" "je" ON "jel"."journal_entry_id" = "je"."id"  INNER JOIN "accounts" "acc" ON "jel"."account_id" = "acc"."id"  INNER JOIN "journal_entry_line_valuations" "jlv" ON "jlv"."journal_entry_line_id" = "jel"."id" WHERE "je"."status" = 'Posted'`);
   // TypeORM creates `typeorm_metadata` before a migration only while some entity is a view
   // (`createMetadataTableIfNecessary`). Since the analytical view became a table
-  // (1790100000000-AnalyticalLedgerFacts) none is, so a fresh database would fail here. The
+  // (1790140800000-AnalyticalLedgerFacts) none is, so a fresh database would fail here. The
   // baseline creates what it writes to, with TypeORM's own definition; where the table already
   // exists this is a no-op.
   await queryRunner.query(`CREATE TABLE IF NOT EXISTS "typeorm_metadata" ("type" character varying NOT NULL, "database" character varying, "schema" character varying, "table" character varying, "name" character varying, "value" text)`);

@@ -1,4 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * A rate typed as a percentage and held as a fraction (`appPercent`), kept between two limits
@@ -23,7 +24,11 @@ export function rateRange(minPercent: number, maxPercent: number): ValidatorFn {
   };
 }
 
-/** Percent from a fraction without the binary noise of `0.07 * 100`. */
+/**
+ * Percent from a fraction without the binary noise of `0.07 * 100`: read on its decimal value, to
+ * the six decimals a rate carries. What is past the exact range is left as typed, for the bounds
+ * above to refuse.
+ */
 function round(percent: number): number {
-  return Math.round(percent * 1e6) / 1e6;
+  return roundTyped(percent, 6);
 }

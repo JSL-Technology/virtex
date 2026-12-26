@@ -49,11 +49,13 @@ entrega 1.8 de la hoja de ruta.
 
 ## Estado en el código
 
-Ninguna IaC todavía. CI en GitHub Actions; imágenes Docker de la API y del motor de IA. El código no
-importa ningún SDK de AWS.
+`deploy/terraform/` describe la primera celda en `us-east-1`, con recuperación en `us-east-2` (la región
+es un parámetro: la decide [13](../13-evaluacion-region-aws.md)). Sin aplicar: faltan las cuentas. En el
+código, los SDK de AWS se usan dentro de sus adaptadores: archivos (S3) y claves (KMS).
 
 ## Cómo se verifica
 
-`terraform validate` y las políticas de la IaC en CI (entrega 1.8). La regla de `verify:boundaries`
+`tools/ci/infrastructure.sh` en CI: validación, pruebas con AWS simulado y políticas de la IaC (entrega
+1.8). La regla de `verify:boundaries`
 sobre SDK de proveedores fuera de adaptadores (entrega 1.6). Un ejercicio de restauración medido en
 la región elegida, antes del primer cliente.

@@ -64,6 +64,16 @@
     "en": "With {{authority}}, an issued fiscal document is not cancelled: it is reversed with a credit note.",
     "pt": "Perante {{authority}}, um documento fiscal emitido não se anula: reverte-se com uma nota de crédito."
   },
+  "invoices.cancellation_rejected_use_annulment": {
+    "es": "{{authority}} rechazó este comprobante: no se revierte con una nota de crédito. Anúlalo por rechazo desde el aviso del rechazo, en su detalle.",
+    "en": "{{authority}} rejected this document: it is not reversed with a credit note. Annul it for its rejection from the rejection notice, in its detail.",
+    "pt": "{{authority}} rejeitou este comprovante: ele não é revertido com uma nota de crédito. Anule-o pela rejeição a partir do aviso da rejeição, no seu detalhe."
+  },
+  "invoices.cancellation_unreceived_use_withdrawal": {
+    "es": "{{authority}} nunca recibió este comprobante: no se revierte con una nota de crédito. Retíralo sin enviarlo desde su detalle; su número vuelve al rango.",
+    "en": "{{authority}} never received this document: it is not reversed with a credit note. Withdraw it unsent from its detail; its number goes back to the range.",
+    "pt": "{{authority}} nunca recebeu este comprovante: ele não é revertido com uma nota de crédito. Retire-o sem enviá-lo a partir do seu detalhe; o seu número volta à faixa."
+  },
   "invoices.cancellation_only_untouched": {
     "es": "Solo se anula una factura emitida que no se ha cobrado, acreditado ni modificado con una nota. Para esta, emite una nota de crédito.",
     "en": "Only an issued invoice that has not been collected, credited or modified by a note is cancelled. For this one, issue a credit note.",
@@ -85,9 +95,9 @@
     "pt": "Escolha o motivo da anulação da lista da autoridade."
   },
   "invoices.cost_accounts_not_configured": {
-    "es": "No se puede emitir {{invoice}}: la empresa no tiene configuradas las cuentas de inventario y de costo de ventas. Configúralas en Ajustes › Cuentas predeterminadas; sin ellas, la salida de mercancía no tendría su asiento.",
+    "es": "No se puede emitir {{invoice}}: la empresa no tiene configuradas las cuentas de inventario y de costo de ventas. Configúralas en Configuración › Cuentas predeterminadas; sin ellas, la salida de mercancía no tendría su asiento.",
     "en": "{{invoice}} cannot be issued: the company has no inventory and cost-of-sales accounts configured. Set them in Settings › Default accounts; without them the goods leaving stock would have no entry.",
-    "pt": "Não é possível emitir {{invoice}}: a empresa não tem configuradas as contas de estoque e de custo das vendas. Configure-as em Ajustes › Contas padrão; sem elas, a saída de mercadoria não teria o seu lançamento."
+    "pt": "Não é possível emitir {{invoice}}: a empresa não tem configuradas as contas de estoque e de custo das vendas. Configure-as em Configurações › Contas predefinidas; sem elas, a saída de mercadoria não teria o seu lançamento."
   },
   "invoices.credit_exceeds_remaining": {
     "es": "No se puede acreditar {{quantity}} de «{{description}}»: quedan {{available}} por acreditar de {{invoiced}} facturadas.",
@@ -359,6 +369,131 @@
     "en": "Delete draft",
     "pt": "Excluir rascunho"
   },
+  "invoices.detail.delivery.download_acknowledgement": {
+    "es": "Descargar acuse de recibo",
+    "en": "Download acknowledgement",
+    "pt": "Baixar aviso de recebimento"
+  },
+  "invoices.detail.delivery.next_attempt": {
+    "es": "Próximo intento: {{when}} (intentos: {{attempts}})",
+    "en": "Next attempt: {{when}} (attempts: {{attempts}})",
+    "pt": "Próxima tentativa: {{when}} (tentativas: {{attempts}})"
+  },
+  "invoices.detail.delivery.no_acknowledgement": {
+    "es": "No hay acuse de recibo que descargar.",
+    "en": "There is no acknowledgement to download.",
+    "pt": "Não há aviso de recebimento para baixar."
+  },
+  "invoices.detail.delivery.reason.1": {
+    "es": "Motivo: error de especificación del documento.",
+    "en": "Reason: the document does not meet its specification.",
+    "pt": "Motivo: erro de especificação do documento."
+  },
+  "invoices.detail.delivery.reason.2": {
+    "es": "Motivo: error en la firma digital.",
+    "en": "Reason: digital signature error.",
+    "pt": "Motivo: erro na assinatura digital."
+  },
+  "invoices.detail.delivery.reason.3": {
+    "es": "Motivo: envío duplicado.",
+    "en": "Reason: duplicate delivery.",
+    "pt": "Motivo: envio duplicado."
+  },
+  "invoices.detail.delivery.reason.4": {
+    "es": "Motivo: el comprador del documento no corresponde a quien lo recibió.",
+    "en": "Reason: the document's buyer is not the party that received it.",
+    "pt": "Motivo: o comprador do documento não corresponde a quem o recebeu."
+  },
+  "invoices.detail.delivery.retried": {
+    "es": "Se intentó entregar el documento al comprador.",
+    "en": "The document was sent to the buyer again.",
+    "pt": "Tentou-se entregar o documento ao comprador."
+  },
+  "invoices.detail.delivery.retry": {
+    "es": "Entregar de nuevo",
+    "en": "Deliver again",
+    "pt": "Entregar novamente"
+  },
+  "invoices.detail.delivery.retry_failed": {
+    "es": "No se pudo intentar la entrega.",
+    "en": "The delivery could not be attempted.",
+    "pt": "Não foi possível tentar a entrega."
+  },
+  "invoices.detail.delivery.retrying": {
+    "es": "Entregando…",
+    "en": "Delivering…",
+    "pt": "Entregando…"
+  },
+  "invoices.detail.delivery.status.delivered": {
+    "es": "{{buyer}} acusó recibo del documento",
+    "en": "{{buyer}} acknowledged receipt of the document",
+    "pt": "{{buyer}} acusou o recebimento do documento"
+  },
+  "invoices.detail.delivery.status.failed": {
+    "es": "No se pudo entregar a {{buyer}} tras varios intentos",
+    "en": "Could not be delivered to {{buyer}} after several attempts",
+    "pt": "Não foi possível entregar a {{buyer}} após várias tentativas"
+  },
+  "invoices.detail.delivery.status.not_electronic": {
+    "es": "{{buyer}} no es receptor electrónico: entrégale la representación impresa",
+    "en": "{{buyer}} is not an electronic receptor: give it the printed representation",
+    "pt": "{{buyer}} não é receptor eletrônico: entregue-lhe a representação impressa"
+  },
+  "invoices.detail.delivery.status.not_received": {
+    "es": "{{buyer}} respondió que no recibió el documento",
+    "en": "{{buyer}} answered that it did not receive the document",
+    "pt": "{{buyer}} respondeu que não recebeu o documento"
+  },
+  "invoices.detail.delivery.status.pending": {
+    "es": "Pendiente de entregar a {{buyer}}",
+    "en": "Waiting to be delivered to {{buyer}}",
+    "pt": "Aguardando entrega a {{buyer}}"
+  },
+  "invoices.detail.delivery.status.skipped": {
+    "es": "Este documento no se entrega a un receptor electrónico",
+    "en": "This document is not delivered to an electronic receptor",
+    "pt": "Este documento não é entregue a um receptor eletrônico"
+  },
+  "invoices.detail.delivery.title": {
+    "es": "Entrega al receptor del comprador",
+    "en": "Delivery to the buyer's receptor",
+    "pt": "Entrega ao receptor do comprador"
+  },
+  "invoices.detail.delivery.unverified": {
+    "es": "El acuse de recibo no pudo verificarse como firmado por el comprador; se conserva tal como llegó.",
+    "en": "The acknowledgement could not be verified as signed by the buyer; it is kept as received.",
+    "pt": "O aviso de recebimento não pôde ser verificado como assinado pelo comprador; é mantido como chegou."
+  },
+  "invoices.detail.customer_answer.accepted": {
+    "es": "{{buyer}} aceptó el documento el {{when}}",
+    "en": "{{buyer}} accepted the document on {{when}}",
+    "pt": "{{buyer}} aceitou o documento em {{when}}"
+  },
+  "invoices.detail.customer_answer.reason": {
+    "es": "Motivo: {{reason}}",
+    "en": "Reason: {{reason}}",
+    "pt": "Motivo: {{reason}}"
+  },
+  "invoices.detail.customer_answer.rejected": {
+    "es": "{{buyer}} rechazó el documento el {{when}}",
+    "en": "{{buyer}} rejected the document on {{when}}",
+    "pt": "{{buyer}} rejeitou o documento em {{when}}"
+  },
+  "invoices.detail.customer_answer.rejected_help": {
+    "es": "El documento sigue vigente hasta que lo anules con una nota de crédito.",
+    "en": "The document stands until you annul it with a credit note.",
+    "pt": "O documento continua vigente até que você o anule com uma nota de crédito."
+  },
+  "invoices.detail.customer_answer.title": {
+    "es": "Respuesta del comprador",
+    "en": "The buyer's answer",
+    "pt": "Resposta do comprador"
+  },
+  "invoices.detail.customer_answer.unverified": {
+    "es": "La firmó una persona y no la empresa: confírmala con tu cliente antes de actuar.",
+    "en": "A person signed it rather than the company: confirm it with your customer before acting.",
+    "pt": "Foi assinada por uma pessoa e não pela empresa: confirme com seu cliente antes de agir."
+  },
   "invoices.detail.description": {
     "es": "Descripción",
     "en": "Description",
@@ -459,6 +594,11 @@
     "es": "N.º de comprobante fiscal",
     "pt": "N.º do documento fiscal"
   },
+  "invoices.detail.external_reference": {
+    "es": "Referencia externa",
+    "en": "External reference",
+    "pt": "Referência externa"
+  },
   "invoices.detail.grand_total_label": {
     "literal": "TOTAL:"
   },
@@ -511,6 +651,16 @@
     "es": "Mensajes de {{authority}}",
     "en": "Messages from {{authority}}",
     "pt": "Mensagens de {{authority}}"
+  },
+  "invoices.detail.regime.notice_from_product": {
+    "es": "Aviso de Virtex",
+    "en": "Notice from Virtex",
+    "pt": "Aviso do Virtex"
+  },
+  "invoices.detail.regime.notice_repeated": {
+    "es": "Se repitió {{count}} veces seguidas desde el {{since}}; la última, el {{at}}.",
+    "en": "Raised {{count}} times in a row since {{since}}; last on {{at}}.",
+    "pt": "Repetiu-se {{count}} vezes seguidas desde {{since}}; a última, em {{at}}."
   },
   "invoices.detail.no_signed_xml_available": {
     "es": "No hay XML firmado disponible.",
@@ -583,14 +733,14 @@
     "pt": "A autoridade não respondia; o documento é válido e será enviado assim que estiver disponível."
   },
   "invoices.detail.regime.hint.error": {
-    "es": "Se reintenta automáticamente; el detalle está en el registro del envío.",
-    "en": "It is retried automatically; the detail is in the submission record.",
-    "pt": "É reenviado automaticamente; o detalhe está no registo do envio."
+    "es": "Se reintenta solo; el próximo intento es el {{when}}. El motivo está en el aviso de abajo.",
+    "en": "It is retried on its own; the next attempt is on {{when}}. The reason is in the notice below.",
+    "pt": "É reenviado automaticamente; a próxima tentativa é em {{when}}. O motivo está no aviso abaixo."
   },
   "invoices.detail.regime.hint.not_configured": {
-    "es": "Revisa el certificado y la transmisión en Ajustes › Facturación electrónica; al guardarlos se reintenta solo.",
-    "en": "Check the certificate and transmission in Settings › E-invoicing; it is retried as soon as they are saved.",
-    "pt": "Verifique o certificado e a transmissão em Ajustes › Faturação eletrónica; é reenviado assim que forem guardados."
+    "es": "Revisa el certificado y la transmisión en Configuración › Facturación electrónica; al guardarlos se reintenta solo.",
+    "en": "Check the certificate and transmission in Settings › Electronic invoicing; it is retried as soon as they are saved.",
+    "pt": "Verifique o certificado e a transmissão em Configurações › Faturamento eletrônico; é reenviado assim que forem salvos."
   },
   "invoices.detail.regime.hint.pending": {
     "es": "Se enviará en unos instantes.",
@@ -598,9 +748,9 @@
     "pt": "Será enviado dentro de instantes."
   },
   "invoices.detail.regime.hint.rejected": {
-    "es": "Corrige la causa indicada por la autoridad y emite una nota de crédito o un documento nuevo, según tu normativa (verificar con tu contador).",
-    "en": "Fix the cause the authority gave and issue a credit note or a new document, as your rules require (check with your accountant).",
-    "pt": "Corrija a causa indicada pela autoridade e emita uma nota de crédito ou um documento novo, conforme as suas regras (verifique com o seu contabilista)."
+    "es": "No es válido. Reemítelo corregido o anúlalo por rechazo desde el aviso de abajo; no admite notas de crédito ni de débito.",
+    "en": "It is not valid. Reissue it corrected, or annul it for its rejection, from the notice below; it takes no credit or debit note.",
+    "pt": "Não é válido. Reemita-o corrigido ou anule-o pela rejeição a partir do aviso abaixo; não admite notas de crédito nem de débito."
   },
   "invoices.detail.regime.hint.sent": {
     "es": "La autoridad lo recibió; se consulta su veredicto periódicamente. No se reenvía para no duplicarlo.",
@@ -655,17 +805,212 @@
   "invoices.detail.regime.title": {
     "es": "Documento electrónico ({{regime}})",
     "en": "Electronic document ({{regime}})",
-    "pt": "Documento eletrónico ({{regime}})"
+    "pt": "Documento eletrônico ({{regime}})"
   },
   "invoices.detail.regime.tracking": {
     "es": "Identificador de la autoridad",
     "en": "Authority identifier",
     "pt": "Identificador da autoridade"
   },
+  "invoices.detail.rejection.annul": {
+    "es": "Anular por rechazo",
+    "en": "Annul for rejection",
+    "pt": "Anular pela rejeição"
+  },
+  "invoices.detail.rejection.annul_failed": {
+    "es": "No se pudo anular el comprobante.",
+    "en": "The document could not be annulled.",
+    "pt": "Não foi possível anular o comprovante."
+  },
+  "invoices.detail.rejection.annul_message": {
+    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. El documento sale de los reportes fiscales.",
+    "en": "The entries of {{number}} are reversed and the goods return to stock. The document leaves the tax reports.",
+    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. O documento sai dos relatórios fiscais."
+  },
+  "invoices.detail.rejection.annul_message_reusable": {
+    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. Como la autoridad no consumió el número, lo llevará el próximo comprobante.",
+    "en": "The entries of {{number}} are reversed and the goods return to stock. Since the authority did not consume the number, the next document will carry it.",
+    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. Como a autoridade não consumiu o número, o próximo comprovante o usará."
+  },
+  "invoices.detail.rejection.annul_title": {
+    "es": "Anular el comprobante rechazado",
+    "en": "Annul the rejected document",
+    "pt": "Anular o comprovante rejeitado"
+  },
+  "invoices.detail.rejection.annulled": {
+    "es": "Comprobante {{number}} anulado por rechazo.",
+    "en": "Document {{number}} annulled for rejection.",
+    "pt": "Comprovante {{number}} anulado pela rejeição."
+  },
+  "invoices.detail.rejection.customer_address": {
+    "es": "Dirección del comprador",
+    "en": "Buyer's address",
+    "pt": "Endereço do comprador"
+  },
+  "invoices.detail.rejection.customer_name": {
+    "es": "Nombre o razón social del comprador",
+    "en": "Buyer's name",
+    "pt": "Nome ou razão social do comprador"
+  },
+  "invoices.detail.rejection.customer_tax_id": {
+    "es": "Identificación fiscal del comprador",
+    "en": "Buyer's tax ID",
+    "pt": "Identificação fiscal do comprador"
+  },
+  "invoices.detail.rejection.history": {
+    "es": "Intentos anteriores ({{count}})",
+    "en": "Earlier attempts ({{count}})",
+    "pt": "Tentativas anteriores ({{count}})"
+  },
+  "invoices.detail.rejection.cause.rejected": {
+    "es": "rechazado",
+    "en": "rejected",
+    "pt": "rejeitado"
+  },
+  "invoices.detail.rejection.cause.never_delivered": {
+    "es": "no se envió",
+    "en": "not sent",
+    "pt": "não enviado"
+  },
+  "invoices.detail.rejection.number_reusable": {
+    "es": "La autoridad no consumió el número {{number}}: el comprobante corregido puede llevarlo. Reemítelo corregido o, si los montos estaban mal, anúlalo y emite uno nuevo.",
+    "en": "The authority did not consume number {{number}}: the corrected document may carry it. Reissue it corrected or, if the amounts were wrong, annul it and issue a new one.",
+    "pt": "A autoridade não consumiu o número {{number}}: o comprovante corrigido pode levá-lo. Reemita-o corrigido ou, se os valores estavam errados, anule-o e emita um novo."
+  },
+  "invoices.detail.rejection.number_spent": {
+    "es": "El número {{number}} quedó consumido: la reemisión llevará uno nuevo del mismo tipo. Reemítelo corregido o, si los montos estaban mal, anúlalo.",
+    "en": "Number {{number}} was consumed: the reissue will carry a new one of the same type. Reissue it corrected or, if the amounts were wrong, annul it.",
+    "pt": "O número {{number}} ficou consumido: a reemissão levará um novo do mesmo tipo. Reemita-o corrigido ou, se os valores estavam errados, anule-o."
+  },
+  "invoices.detail.rejection.reason": {
+    "es": "Qué se corrigió",
+    "en": "What was corrected",
+    "pt": "O que foi corrigido"
+  },
+  "invoices.detail.rejection.reissue": {
+    "es": "Reemitir corregido",
+    "en": "Reissue corrected",
+    "pt": "Reemitir corrigido"
+  },
+  "invoices.detail.rejection.reissue_failed": {
+    "es": "No se pudo reemitir el comprobante.",
+    "en": "The document could not be reissued.",
+    "pt": "Não foi possível reemitir o comprovante."
+  },
+  "invoices.detail.rejection.reissue_hint": {
+    "es": "La venta, sus asientos y sus cobros se mantienen; se corrigen los datos del comprador y se envía un comprobante nuevo.",
+    "en": "The sale, its entries and its collections stand; the buyer's details are corrected and a new document is sent.",
+    "pt": "A venda, seus lançamentos e seus recebimentos se mantêm; os dados do comprador são corrigidos e um novo comprovante é enviado."
+  },
+  "invoices.detail.rejection.reissue_title": {
+    "es": "Reemitir el comprobante rechazado",
+    "en": "Reissue the rejected document",
+    "pt": "Reemitir o comprovante rejeitado"
+  },
+  "invoices.detail.rejection.reissued": {
+    "es": "Comprobante {{number}} reemitido: se envía a la autoridad.",
+    "en": "Document {{number}} reissued: it is being sent to the authority.",
+    "pt": "Comprovante {{number}} reemitido: está sendo enviado à autoridade."
+  },
+  "invoices.detail.rejection.resolution.annulled": {
+    "es": "anulado",
+    "en": "annulled",
+    "pt": "anulado"
+  },
+  "invoices.detail.rejection.resolution.open": {
+    "es": "pendiente de resolver",
+    "en": "awaiting resolution",
+    "pt": "pendente de resolução"
+  },
+  "invoices.detail.rejection.resolution.reissued": {
+    "es": "reemitido como {{number}}",
+    "en": "reissued as {{number}}",
+    "pt": "reemitido como {{number}}"
+  },
+  "invoices.detail.rejection.title": {
+    "es": "{{authority}} rechazó este comprobante: no es válido.",
+    "en": "{{authority}} rejected this document: it is not valid.",
+    "pt": "{{authority}} rejeitou este comprovante: ele não é válido."
+  },
+  "invoices.detail.unreceived.title": {
+    "es": "{{authority}} nunca recibió este comprobante: no es válido.",
+    "en": "{{authority}} never received this document: it is not valid.",
+    "pt": "{{authority}} nunca recebeu este comprovante: ele não é válido."
+  },
+  "invoices.detail.unreceived.explain": {
+    "es": "Se detuvo antes de enviarse y no se reintenta solo. Corrígelo y reenvíalo con el mismo número {{number}}, o retíralo: se anula sin enviarse y su número vuelve al rango para el próximo comprobante.",
+    "en": "It stopped before being sent and is not retried on its own. Correct and resend it under the same number {{number}}, or withdraw it: it is annulled unsent and its number goes back to the range for the next document.",
+    "pt": "Parou antes de ser enviado e não é reenviado sozinho. Corrija-o e reenvie-o com o mesmo número {{number}}, ou retire-o: é anulado sem envio e o seu número volta à faixa para o próximo comprovante."
+  },
+  "invoices.detail.unreceived.refusal": {
+    "es": "Lo que incumple de las reglas de {{authority}}:",
+    "en": "What it breaks of {{authority}}'s rules:",
+    "pt": "O que não cumpre das regras de {{authority}}:"
+  },
+  "invoices.detail.unreceived.reissue": {
+    "es": "Corregir y reenviar",
+    "en": "Correct and resend",
+    "pt": "Corrigir e reenviar"
+  },
+  "invoices.detail.unreceived.reissue_title": {
+    "es": "Corregir y reenviar el comprobante",
+    "en": "Correct and resend the document",
+    "pt": "Corrigir e reenviar o comprovante"
+  },
+  "invoices.detail.unreceived.reissue_hint": {
+    "es": "La venta, sus asientos y sus cobros se mantienen; se corrigen los datos del comprador o el tipo de comprobante y se envía con el mismo número. Si los montos estaban mal, retíralo y emite una factura nueva.",
+    "en": "The sale, its entries and its collections stand; the buyer's details or the document type are corrected and it is sent under the same number. If the amounts were wrong, withdraw it and issue a new invoice.",
+    "pt": "A venda, os seus lançamentos e os seus recebimentos mantêm-se; corrigem-se os dados do comprador ou o tipo de comprovante e ele é enviado com o mesmo número. Se os valores estavam errados, retire-o e emita uma fatura nova."
+  },
+  "invoices.detail.unreceived.document_type": {
+    "es": "Tipo de comprobante",
+    "en": "Document type",
+    "pt": "Tipo de comprovante"
+  },
+  "invoices.detail.unreceived.document_type_unchanged": {
+    "es": "El mismo ({{type}})",
+    "en": "The same ({{type}})",
+    "pt": "O mesmo ({{type}})"
+  },
+  "invoices.detail.unreceived.reissued": {
+    "es": "Comprobante {{number}} corregido: se envía a la autoridad.",
+    "en": "Document {{number}} corrected: it is being sent to the authority.",
+    "pt": "Comprovante {{number}} corrigido: está sendo enviado à autoridade."
+  },
+  "invoices.detail.unreceived.withdraw": {
+    "es": "Retirar sin enviar",
+    "en": "Withdraw unsent",
+    "pt": "Retirar sem enviar"
+  },
+  "invoices.detail.unreceived.withdraw_title": {
+    "es": "Retirar el comprobante sin enviarlo",
+    "en": "Withdraw the document unsent",
+    "pt": "Retirar o comprovante sem enviá-lo"
+  },
+  "invoices.detail.unreceived.withdraw_message": {
+    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. Como la autoridad nunca lo recibió, su número lo llevará el próximo comprobante del mismo tipo y no hay que anularlo ante ella.",
+    "en": "The entries of {{number}} are reversed and the goods go back to the warehouse. As the authority never received it, the next document of the same type will carry its number, and nothing has to be annulled with the authority.",
+    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao armazém. Como a autoridade nunca o recebeu, o seu número será levado pelo próximo comprovante do mesmo tipo e não é preciso anulá-lo perante ela."
+  },
+  "invoices.detail.unreceived.withdrawn": {
+    "es": "Comprobante {{number}} retirado sin enviarse; su número vuelve al rango.",
+    "en": "Document {{number}} withdrawn unsent; its number goes back to the range.",
+    "pt": "Comprovante {{number}} retirado sem envio; o seu número volta à faixa."
+  },
+  "invoices.detail.unreceived.withdraw_failed": {
+    "es": "No se pudo retirar el comprobante.",
+    "en": "The document could not be withdrawn.",
+    "pt": "Não foi possível retirar o comprovante."
+  },
   "invoices.detail.resend_to_authority": {
     "es": "Reenviar a {{authority}}",
     "en": "Resend to {{authority}}",
     "pt": "Reenviar a {{authority}}"
+  },
+  "invoices.detail.revalidate": {
+    "es": "Volver a comprobar",
+    "en": "Check again",
+    "pt": "Verificar novamente"
   },
   "invoices.detail.resending": {
     "es": "Reenviando…",
@@ -774,7 +1119,7 @@
     "pt": "O tipo de comprovante só pode conter letras e números."
   },
   "invoices.document_type_not_allowed_by_emission_mode": {
-    "es": "Tu empresa no emite comprobantes {{type}}: revisa la modalidad de emisión en Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país.",
+    "es": "Tu empresa no emite comprobantes {{type}}: revisa la modalidad de emisión en Configuración › Comprobantes fiscales o Facturación electrónica, según tu país.",
     "en": "Your company does not issue {{type}} documents: check the emission mode in Settings › Fiscal documents or Electronic invoicing, depending on your country.",
     "pt": "Sua empresa não emite comprovantes {{type}}: verifique a modalidade de emissão em Configurações › Comprovantes fiscais ou Faturamento eletrônico, conforme o seu país."
   },
@@ -794,9 +1139,9 @@
     "pt": "O tipo de documento {{type}} não corresponde a um documento de venda."
   },
   "invoices.document_type_undetermined": {
-    "es": "No se puede determinar el tipo de comprobante: falta un dato fiscal de la empresa que {{authority}} exige (por ejemplo, su condición frente al impuesto). Complétalo en Ajustes › Empresa.",
-    "en": "The document type cannot be determined: the company is missing a fiscal detail {{authority}} requires (for instance, its tax condition). Complete it in Settings › Company.",
-    "pt": "Não é possível determinar o tipo de documento: falta um dado fiscal da empresa que {{authority}} exige (por exemplo, sua condição perante o imposto). Complete-o em Configurações › Empresa."
+    "es": "No se puede determinar el tipo de comprobante: falta un dato fiscal de la empresa que {{authority}} exige (por ejemplo, su condición frente al impuesto). Complétalo en Configuración › Perfil de la empresa.",
+    "en": "The document type cannot be determined: the company is missing a fiscal detail {{authority}} requires (for instance, its tax condition). Complete it in Settings › Company profile.",
+    "pt": "Não é possível determinar o tipo de documento: falta um dado fiscal da empresa que {{authority}} exige (por exemplo, sua condição perante o imposto). Complete-o em Configurações › Perfil da empresa."
   },
   "invoices.draft_cannot_be_debited": {
     "es": "Un borrador no admite nota de débito: edítalo directamente.",
@@ -892,6 +1237,146 @@
     "es": "La tasa de cambio configurada para {{currencyCode}} no es válida.",
     "en": "The exchange rate configured for {{currencyCode}} is not valid.",
     "pt": "A taxa de câmbio configurada para {{currencyCode}} não é válida."
+  },
+  "invoices.excise.do.ad_valorem_needs_specific": {
+    "es": "El ISC ad valorem {{code}} se calcula después del específico: indique también el código {{specific}}.",
+    "en": "Ad valorem excise {{code}} is computed after the specific one: also set code {{specific}}.",
+    "pt": "O imposto ad valorem {{code}} é calculado depois do específico: informe também o código {{specific}}."
+  },
+  "invoices.excise.do.alcohol_degrees_out_of_range": {
+    "es": "Los grados de alcohol ({{degrees}}) deben estar entre 0 y 100.",
+    "en": "Alcohol by volume ({{degrees}}) must be between 0 and 100.",
+    "pt": "O teor alcoólico ({{degrees}}) deve estar entre 0 e 100."
+  },
+  "invoices.excise.do.attribute_not_a_number": {
+    "es": "El campo {{field}} debe ser un número positivo.",
+    "en": "Field {{field}} must be a positive number.",
+    "pt": "O campo {{field}} deve ser um número positivo."
+  },
+  "invoices.excise.do.attribute_not_a_unit": {
+    "es": "El campo {{field}} debe ser un código de la Tabla IV (unidades de medida).",
+    "en": "Field {{field}} must be a Table IV code (units of measure).",
+    "pt": "O campo {{field}} deve ser um código da Tabela IV (unidades de medida)."
+  },
+  "invoices.excise.do.attribute_required": {
+    "es": "El código {{code}} requiere el campo {{field}}.",
+    "en": "Code {{code}} requires field {{field}}.",
+    "pt": "O código {{code}} exige o campo {{field}}."
+  },
+  "invoices.excise.do.codes_do_not_match": {
+    "es": "El ISC ad valorem {{adValorem}} no corresponde al específico {{specific}}: deben ser del mismo producto.",
+    "en": "Ad valorem excise {{adValorem}} does not match specific excise {{specific}}: they must be for the same product.",
+    "pt": "O imposto ad valorem {{adValorem}} não corresponde ao específico {{specific}}: devem ser do mesmo produto."
+  },
+  "invoices.excise.do.exchange_rate_invalid": {
+    "es": "La tasa de cambio del documento no es válida para calcular el ISC.",
+    "en": "The document's exchange rate is not valid for computing the excise.",
+    "pt": "A taxa de câmbio do documento não é válida para calcular o imposto seletivo."
+  },
+  "invoices.excise.do.field.ad_valorem_code": {
+    "es": "ISC ad valorem (Tabla I)",
+    "en": "Ad valorem excise (Table I)",
+    "pt": "Imposto seletivo ad valorem (Tabela I)"
+  },
+  "invoices.excise.do.field.alcohol_degrees": {
+    "es": "Grados de alcohol (%)",
+    "en": "Alcohol by volume (%)",
+    "pt": "Teor alcoólico (%)"
+  },
+  "invoices.excise.do.field.other_code": {
+    "es": "Otro impuesto adicional (Tabla I)",
+    "en": "Other additional tax (Table I)",
+    "pt": "Outro imposto adicional (Tabela I)"
+  },
+  "invoices.excise.do.field.reference_quantity": {
+    "es": "Cantidad de referencia",
+    "en": "Reference quantity",
+    "pt": "Quantidade de referência"
+  },
+  "invoices.excise.do.field.reference_unit": {
+    "es": "Unidad de referencia (código de la Tabla IV)",
+    "en": "Reference unit (Table IV code)",
+    "pt": "Unidade de referência (código da Tabela IV)"
+  },
+  "invoices.excise.do.field.reference_unit_price": {
+    "es": "Precio unitario de referencia (PVP, RD$)",
+    "en": "Reference unit price (retail price, RD$)",
+    "pt": "Preço unitário de referência (preço ao consumidor, RD$)"
+  },
+  "invoices.excise.do.field.specific_code": {
+    "es": "ISC específico (Tabla I)",
+    "en": "Specific excise (Table I)",
+    "pt": "Imposto seletivo específico (Tabela I)"
+  },
+  "invoices.excise.do.field.subquantity": {
+    "es": "Subcantidad",
+    "en": "Subquantity",
+    "pt": "Subquantidade"
+  },
+  "invoices.excise.do.field.subquantity_unit": {
+    "es": "Unidad de la subcantidad (código de la Tabla IV)",
+    "en": "Subquantity unit (Table IV code)",
+    "pt": "Unidade da subquantidade (código da Tabela IV)"
+  },
+  "invoices.excise.do.help.ad_valorem_code": {
+    "es": "El de la misma bebida o cigarrillo que el específico (código específico + 17). Requiere el precio de referencia.",
+    "en": "The one for the same drink or cigarette as the specific code (specific code + 17). Requires the reference price.",
+    "pt": "O da mesma bebida ou cigarro que o específico (código específico + 17). Exige o preço de referência."
+  },
+  "invoices.excise.do.help.other_code": {
+    "es": "CDT (002), seguros (003), telecomunicaciones (004) o primera placa (005): un porcentaje del monto, fuera de la base del ITBIS.",
+    "en": "CDT (002), insurance (003), telecommunications (004) or first registration (005): a percentage of the amount, outside the ITBIS base.",
+    "pt": "CDT (002), seguros (003), telecomunicações (004) ou primeiro emplacamento (005): uma porcentagem do valor, fora da base do ITBIS."
+  },
+  "invoices.excise.do.help.reference_quantity": {
+    "es": "Unidades de presentación que contiene una unidad vendida: botellas por caja, cajetillas por cartón.",
+    "en": "Presentation units in one unit sold: bottles per case, packs per carton.",
+    "pt": "Unidades de apresentação em uma unidade vendida: garrafas por caixa, maços por pacote."
+  },
+  "invoices.excise.do.help.reference_unit_price": {
+    "es": "Precio de venta al público de una unidad de referencia, con ITBIS: la base del ISC ad valorem.",
+    "en": "Retail price of one reference unit, ITBIS included: the base of the ad valorem excise.",
+    "pt": "Preço ao consumidor de uma unidade de referência, com ITBIS: a base do imposto ad valorem."
+  },
+  "invoices.excise.do.help.specific_code": {
+    "es": "Alcohol (006–018) o cigarrillos (019–022). Se cobra el monto que publica la DGII para la fecha del documento; el impuesto fijo del producto solo se usa en fechas que ese catálogo todavía no cubre.",
+    "en": "Alcohol (006–018) or cigarettes (019–022). The amount the DGII publishes for the document's date is charged; the product's fixed tax is used only for dates that catalogue does not cover yet.",
+    "pt": "Álcool (006–018) ou cigarros (019–022). Cobra-se o valor que a DGII publica para a data do documento; o imposto fixo do produto só é usado em datas que esse catálogo ainda não cobre."
+  },
+  "invoices.excise.do.help.subquantity": {
+    "es": "Alcohol: litros de volumen de cada unidad de referencia (0.355). Cigarrillos: unidades por cajetilla.",
+    "en": "Alcohol: litres of volume of each reference unit (0.355). Cigarettes: units per pack.",
+    "pt": "Álcool: litros de volume de cada unidade de referência (0.355). Cigarros: unidades por maço."
+  },
+  "invoices.excise.do.reference_price_too_low": {
+    "es": "Línea {{line}}: el precio de referencia no deja base para el ISC ad valorem {{code}} después del específico.",
+    "en": "Line {{line}}: the reference price leaves no base for ad valorem excise {{code}} after the specific one.",
+    "pt": "Linha {{line}}: o preço de referência não deixa base para o imposto ad valorem {{code}} depois do específico."
+  },
+  "invoices.excise.do.specific_rate_missing": {
+    "es": "Línea {{line}}: el catálogo de montos que publica la DGII todavía no cubre la fecha del documento para el ISC específico {{code}}. Asigna al producto el impuesto fijo con el monto vigente.",
+    "en": "Line {{line}}: the catalogue of amounts the DGII publishes does not cover the document's date yet for specific excise {{code}}. Give the product the fixed tax with the amount in force.",
+    "pt": "Linha {{line}}: o catálogo de valores que a DGII publica ainda não cobre a data do documento para o ISC específico {{code}}. Atribua ao produto o imposto fixo com o valor vigente."
+  },
+  "invoices.excise.do.too_many_taxes": {
+    "es": "Línea {{line}}: el e-CF admite dos impuestos adicionales por ítem.",
+    "en": "Line {{line}}: the e-CF admits two additional taxes per item.",
+    "pt": "Linha {{line}}: o e-CF admite dois impostos adicionais por item."
+  },
+  "invoices.excise.do.unknown_code": {
+    "es": "El código {{code}} no es un impuesto de ese tipo en la Tabla I del Formato e-CF.",
+    "en": "Code {{code}} is not a tax of that kind in Table I of the e-CF format.",
+    "pt": "O código {{code}} não é um imposto desse tipo na Tabela I do formato e-CF."
+  },
+  "invoices.excise.product_needs_authority_code": {
+    "es": "Línea {{line}} («{{description}}»): el producto lleva un impuesto selectivo sin su código de la autoridad. Indique el código del ISC en el producto antes de emitir el comprobante electrónico.",
+    "en": "Line {{line}} (“{{description}}”): the product bears an excise without the authority's code. Set the excise code on the product before issuing the electronic document.",
+    "pt": "Linha {{line}} (“{{description}}”): o produto tem um imposto seletivo sem o código da autoridade. Informe o código do imposto no produto antes de emitir o documento eletrônico."
+  },
+  "invoices.excise_components_and_rates_exclusive": {
+    "es": "Una línea no puede llevar a la vez los impuestos selectivos del mercado y una tasa o monto fijo propios.",
+    "en": "A line cannot carry the market's excises and an excise rate or fixed amount of its own at the same time.",
+    "pt": "Uma linha não pode ter ao mesmo tempo os impostos seletivos do mercado e uma taxa ou valor fixo próprios."
   },
   "invoices.export.balance": {
     "es": "Saldo",
@@ -1012,18 +1497,18 @@
     "pt": "o livro contábil padrão"
   },
   "invoices.gaps.fiscal_sequence": {
-    "es": "un rango de numeración fiscal vigente autorizado por la autoridad tributaria (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
-    "en": "a current fiscal numbering range authorised by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
+    "es": "un rango de numeración fiscal vigente autorizado por la autoridad tributaria (Configuración › Comprobantes fiscales o Facturación electrónica, según tu país)",
+    "en": "a current fiscal numbering range authorized by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
     "pt": "uma faixa de numeração fiscal vigente autorizada pela autoridade tributária (Configurações › Comprovantes fiscais ou Faturamento eletrônico, conforme o seu país)"
   },
   "invoices.gaps.fiscal_sequence_electronic": {
-    "es": "un rango de numeración electrónica vigente autorizado por la autoridad tributaria (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
-    "en": "a current electronic numbering range authorised by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
+    "es": "un rango de numeración electrónica vigente autorizado por la autoridad tributaria (Configuración › Comprobantes fiscales o Facturación electrónica, según tu país)",
+    "en": "a current electronic numbering range authorized by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
     "pt": "uma faixa de numeração eletrônica vigente autorizada pela autoridade tributária (Configurações › Comprovantes fiscais ou Faturamento eletrônico, conforme o seu país)"
   },
   "invoices.gaps.fiscal_sequence_traditional": {
-    "es": "un rango de numeración tradicional (impresa) vigente autorizado por la autoridad tributaria (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
-    "en": "a current traditional (printed) numbering range authorised by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
+    "es": "un rango de numeración tradicional (impresa) vigente autorizado por la autoridad tributaria (Configuración › Comprobantes fiscales o Facturación electrónica, según tu país)",
+    "en": "a current traditional (printed) numbering range authorized by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
     "pt": "uma faixa de numeração tradicional (impressa) vigente autorizada pela autoridade tributária (Configurações › Comprovantes fiscais ou Faturamento eletrônico, conforme o seu país)"
   },
   "invoices.gaps.fiscal_year": {
@@ -1043,7 +1528,7 @@
   },
   "invoices.gaps.issuer_tax_id": {
     "en": "your company’s tax id (Settings › Company profile)",
-    "es": "la identificación fiscal de tu empresa (Ajustes › Perfil de la empresa)",
+    "es": "la identificación fiscal de tu empresa (Configuración › Perfil de la empresa)",
     "pt": "a identificação fiscal da sua empresa (Configurações › Perfil da empresa)"
   },
   "invoices.gaps.open_period": {
@@ -1082,9 +1567,9 @@
     "pt": "a conta de taxa de serviço a pagar"
   },
   "invoices.gaps.signing_certificate": {
-    "es": "un certificado digital vigente para firmar comprobantes electrónicos (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
+    "es": "un certificado digital vigente para firmar comprobantes electrónicos (Configuración › Comprobantes fiscales o Facturación electrónica, según tu país)",
     "en": "a valid digital certificate to sign electronic documents (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
-    "pt": "um certificado digital válido para assinar comprovativos eletrónicos (Definições › Faturação eletrónica)"
+    "pt": "um certificado digital válido para assinar comprovantes eletrônicos (Configurações › Comprovantes fiscais ou Faturamento eletrônico, conforme o seu país)"
   },
   "invoices.gaps.tax_withheld_account": {
     "es": "la cuenta de retenciones recibidas (impuesto retenido por el cliente)",
@@ -1256,12 +1741,12 @@
   },
   "invoices.issuer_tax_id_required": {
     "en": "A fiscal document cannot be issued without your company’s tax id: the document and the tax returns require it. Record it in Settings › Company profile.",
-    "es": "No se puede emitir un comprobante fiscal sin la identificación fiscal de tu empresa: el documento y las declaraciones la exigen. Regístrala en Ajustes › Perfil de la empresa.",
+    "es": "No se puede emitir un comprobante fiscal sin la identificación fiscal de tu empresa: el documento y las declaraciones la exigen. Regístrala en Configuración › Perfil de la empresa.",
     "pt": "Não é possível emitir um comprovante fiscal sem a identificação fiscal da sua empresa. Registre-a em Configurações › Perfil da empresa."
   },
   "invoices.issuing_point_missing": {
-    "es": "{{authority}} numera por establecimiento y punto de emisión, y no están indicados. Configúralos en la sucursal o en Ajustes › Facturación electrónica.",
-    "en": "{{authority}} numbers by establishment and emission point, and they are not set. Configure them on the branch or in Settings › E-invoicing.",
+    "es": "{{authority}} numera por establecimiento y punto de emisión, y no están indicados. Configúralos en la sucursal o en Configuración › Facturación electrónica.",
+    "en": "{{authority}} numbers by establishment and emission point, and they are not set. Configure them on the branch or in Settings › Electronic invoicing.",
     "pt": "{{authority}} numera por estabelecimento e ponto de emissão, e eles não estão informados. Configure-os na filial ou em Configurações › Faturamento eletrônico."
   },
   "invoices.label_must_expressed_fraction_between": {
@@ -1557,10 +2042,20 @@
     "en": "Document type",
     "pt": "Tipo de documento"
   },
+  "invoices.new.draft_could_not_be_loaded": {
+    "es": "No se pudo cargar el borrador.",
+    "en": "The draft could not be loaded.",
+    "pt": "Não foi possível carregar o rascunho."
+  },
   "invoices.new.draft_number_saved": {
     "es": "Borrador {{number}} guardado.",
     "en": "Draft {{number}} saved.",
     "pt": "Rascunho {{number}} salvo."
+  },
+  "invoices.new.draft_saved_not_issued": {
+    "es": "Se guardaron los cambios del borrador, pero no se pudo emitir.",
+    "en": "The draft's changes were saved, but it could not be issued.",
+    "pt": "As alterações do rascunho foram salvas, mas não foi possível emiti-lo."
   },
   "invoices.new.due_date": {
     "es": "Fecha de vencimiento",
@@ -1659,7 +2154,7 @@
   },
   "invoices.new.market_has_no_electronic_invoicing_regime": {
     "es": "En este mercado todavía no emitimos comprobantes ante la autoridad tributaria: el documento se numera internamente y se contabiliza, pero no se sella. Si la ley de tu país lo exige, emite el comprobante con tu proveedor autorizado (verificar con contador local).",
-    "en": "In this market we do not issue fiscal documents with the tax authority yet: the document is numbered internally and posted, but not stamped. If your country’s law requires one, issue it through your authorised provider (check with a local accountant).",
+    "en": "In this market we do not issue fiscal documents with the tax authority yet: the document is numbered internally and posted, but not stamped. If your country’s law requires one, issue it through your authorized provider (check with a local accountant).",
     "pt": "Neste mercado ainda não emitimos documentos fiscais perante a autoridade tributária: o documento é numerado internamente e contabilizado, mas não é autorizado. Se a lei do seu país o exigir, emita-o pelo seu fornecedor autorizado (confirmar com um contabilista local)."
   },
   "invoices.new.net_receivable": {
@@ -1682,10 +2177,10 @@
     "en": "In your country a sales invoice carries no tax authority number or stamp: it is numbered internally, and that is complete.",
     "pt": "No seu país a fatura de venda não leva número nem selo da autoridade tributária: é numerada internamente e isso basta."
   },
-  "invoices.new.only_drafts_editable": {
-    "es": "Solo se editan los borradores. Un comprobante emitido se corrige con una nota de crédito.",
-    "en": "Only drafts can be edited. An issued document is corrected with a credit note.",
-    "pt": "Só os rascunhos podem ser editados. Um documento emitido corrige-se com uma nota de crédito."
+  "invoices.new.only_drafts_can_be_edited": {
+    "es": "Solo se puede editar un borrador. Un documento emitido se corrige con una nota de crédito.",
+    "en": "Only a draft can be edited. An issued document is corrected with a credit note.",
+    "pt": "Só um rascunho pode ser editado. Um documento emitido é corrigido com uma nota de crédito."
   },
   "invoices.new.other": {
     "es": "Otra",
@@ -1819,6 +2314,16 @@
     "en": "What the buyer withholds and remits on the seller's behalf. It reduces the amount to collect, not the value of the document.",
     "pt": "O que o comprador retém e recolhe por conta do vendedor. Reduz o valor a receber, não o valor do documento."
   },
+  "invoices.new.withholding_override_reason": {
+    "es": "Motivo de la retención distinta",
+    "en": "Reason for the different withholding",
+    "pt": "Motivo da retenção diferente"
+  },
+  "invoices.new.withholding_override_reason_hint": {
+    "es": "Obligatorio si las tasas no coinciden con el régimen del comprador. Queda guardado en el documento.",
+    "en": "Required when the rates differ from the buyer's regime. It is kept on the document.",
+    "pt": "Obrigatório quando as taxas diferem do regime do comprador. Fica registrado no documento."
+  },
   "invoices.new.withholding_source": {
     "es": "Retenciones en la fuente",
     "en": "Withholding at source",
@@ -1855,14 +2360,14 @@
     "pt": "Não há conta de retenções recebidas configurada e o documento aplica retenção."
   },
   "invoices.no_journal_code_organization_create_under": {
-    "es": "No existe el diario \"{{code}}\" para esta organización. Créalo en Ajustes → Contabilidad.",
-    "en": "There is no journal \"{{code}}\" for this organization. Create it under Settings → Accounting.",
-    "pt": "Não existe o diário \"{{code}}\" para esta organização. Crie-o em Configurações → Contabilidade."
+    "es": "No existe el diario \"{{code}}\" para esta organización. Créalo en Contabilidad › Diarios.",
+    "en": "There is no journal \"{{code}}\" for this organization. Create it under Accounting › Journals.",
+    "pt": "Não existe o diário \"{{code}}\" para esta organização. Crie-o em Contabilidade › Diários."
   },
   "invoices.no_tax_rate_in_force_on_date": {
-    "es": "No hay ninguna tasa de impuesto registrada para {{countryCode}} en la fecha {{date}}. Registra la tasa vigente en esa fecha en Ajustes › Impuestos, indicando desde cuándo aplica.",
-    "en": "No tax rate is recorded for {{countryCode}} on {{date}}. Record the rate in force on that date in Settings › Taxes, stating when it applies from.",
-    "pt": "Não há nenhuma taxa de imposto registada para {{countryCode}} na data {{date}}. Registe a taxa vigente nessa data em Configurações › Impostos, indicando desde quando se aplica."
+    "es": "No hay ninguna tasa de impuesto registrada para {{countryCode}} en la fecha {{date}}. Registra la tasa vigente en esa fecha en Contabilidad › Impuestos, indicando desde cuándo aplica.",
+    "en": "No tax rate is recorded for {{countryCode}} on {{date}}. Record the rate in force on that date in Accounting › Taxes, stating when it applies from.",
+    "pt": "Não há nenhuma taxa de imposto registrada para {{countryCode}} na data {{date}}. Registre a taxa vigente nessa data em Contabilidade › Impostos, indicando desde quando se aplica."
   },
   "invoices.only_draft_can_edited_issued_document": {
     "es": "Solo se puede modificar un borrador. Un comprobante emitido se corrige con una nota de crédito.",
@@ -1885,19 +2390,19 @@
     "pt": "Somente uma fatura pode receber nota de crédito."
   },
   "invoices.organization_accounting_setup_incomplete_accounts_receivable": {
-    "es": "La configuración contable de la organización está incompleta: se requieren las cuentas de Cuentas por Cobrar, Ingresos por Ventas e Impuesto sobre Ventas por Pagar. Revísalas en Ajustes → Contabilidad.",
-    "en": "The organization's accounting setup is incomplete: the Accounts Receivable, Sales Revenue and Sales Tax Payable accounts are required. Review them in Settings → Accounting.",
-    "pt": "A configuração contábil da organização está incompleta: são necessárias as contas de Contas a Receber, Receita de Vendas e Imposto sobre Vendas a Pagar. Revise em Configurações → Contabilidade."
+    "es": "La configuración contable de la organización está incompleta: se requieren las cuentas de Cuentas por Cobrar, Ingresos por Ventas e Impuesto sobre Ventas por Pagar. Revísalas en Configuración › Cuentas predeterminadas.",
+    "en": "The organization's accounting setup is incomplete: the Accounts Receivable, Sales Revenue and Sales Tax Payable accounts are required. Review them in Settings › Default accounts.",
+    "pt": "A configuração contábil da organização está incompleta: são necessárias as contas de Contas a Receber, Receita de Vendas e Imposto sobre Vendas a Pagar. Revise-as em Configurações › Contas predefinidas."
   },
   "invoices.organization_cannot_invoice_yet": {
-    "es": "La organización todavía no puede facturar. Falta: {{missing}}. Complétalo en Ajustes → Contabilidad.",
-    "en": "The organization cannot invoice yet. Missing: {{missing}}. Complete it under Settings → Accounting.",
-    "pt": "A organização ainda não pode faturar. Falta: {{missing}}. Complete em Configurações → Contabilidade."
+    "es": "La organización todavía no puede facturar. Falta: {{missing}}. Las cuentas se eligen en Configuración › Cuentas predeterminadas.",
+    "en": "The organization cannot invoice yet. Missing: {{missing}}. The accounts are chosen in Settings › Default accounts.",
+    "pt": "A organização ainda não pode faturar. Falta: {{missing}}. As contas são escolhidas em Configurações › Contas predefinidas."
   },
   "invoices.organization_has_no_default_ledger_create": {
-    "es": "La organización no tiene un libro contable por defecto. Créalo en Ajustes → Contabilidad.",
-    "en": "The organization has no default ledger. Create one under Settings → Accounting.",
-    "pt": "A organização não tem um livro contábil padrão. Crie um em Configurações → Contabilidade."
+    "es": "La organización no tiene un libro contable por defecto. Créalo en Contabilidad › Libros contables.",
+    "en": "The organization has no default ledger. Create one under Accounting › Ledgers.",
+    "pt": "A organização não tem um livro contábil padrão. Crie um em Contabilidade › Livros contábeis."
   },
   "invoices.organization_not_found": {
     "es": "Organización no encontrada.",
@@ -1984,6 +2489,46 @@
     "en": "Product{{p1}} not found{{p2}} in the catalogue: {{p3}}.",
     "pt": "Produto{{p1}} não encontrado{{p2}} no catálogo: {{p3}}."
   },
+  "invoices.rejection.annul_has_collections": {
+    "es": "El documento tiene cobros registrados. Anula los cobros antes de anularlo, o reemítelo corregido.",
+    "en": "The document has collections recorded. Void them before annulling it, or reissue it corrected.",
+    "pt": "O documento tem recebimentos registrados. Anule-os antes de anulá-lo, ou reemita-o corrigido."
+  },
+  "invoices.rejection.annul_has_notes": {
+    "es": "El documento tiene notas que lo modifican. Anúlalas primero, o reemítelo corregido.",
+    "en": "The document has notes modifying it. Annul them first, or reissue it corrected.",
+    "pt": "O documento tem notas que o modificam. Anule-as primeiro, ou reemita-o corrigido."
+  },
+  "invoices.rejection.document_voided": {
+    "es": "El documento ya está anulado.",
+    "en": "The document is already voided.",
+    "pt": "O documento já está anulado."
+  },
+  "invoices.rejection.no_number_drawn": {
+    "es": "No se obtuvo un número fiscal para reemitir el documento.",
+    "en": "No fiscal number was obtained to reissue the document.",
+    "pt": "Nenhum número fiscal foi obtido para reemitir o documento."
+  },
+  "invoices.rejection.not_issued": {
+    "es": "El documento no se ha emitido.",
+    "en": "The document has not been issued.",
+    "pt": "O documento não foi emitido."
+  },
+  "invoices.rejection.note_type_fixed": {
+    "es": "El tipo de una nota sigue al del documento que modifica: no se cambia al reemitirla.",
+    "en": "A note's type follows the document it modifies: it is not changed when reissued.",
+    "pt": "O tipo de uma nota segue o do documento que modifica: não é alterado ao reemiti-la."
+  },
+  "invoices.rejection.replacement_reissue_only": {
+    "es": "El comprobante en papel emitido en contingencia es válido: su e-CF de reemplazo rechazado se reemite, no se anula.",
+    "en": "The paper document issued under contingency is valid: its rejected replacement e-CF is reissued, not annulled.",
+    "pt": "O comprovante em papel emitido em contingência é válido: seu e-CF de substituição rejeitado é reemitido, não anulado."
+  },
+  "invoices.rejection.replacement_type_fixed": {
+    "es": "El e-CF que reemplaza un comprobante en papel se reemite con su mismo tipo ({{type}}).",
+    "en": "The e-CF replacing a paper document is reissued with its own type ({{type}}).",
+    "pt": "O e-CF que substitui um comprovante em papel é reemitido com o mesmo tipo ({{type}})."
+  },
   "invoices.status.credit_note": {
     "es": "Nota de crédito",
     "en": "Credit note",
@@ -1993,6 +2538,21 @@
     "es": "Borrador",
     "en": "Draft",
     "pt": "Rascunho"
+  },
+  "invoices.status.no_fiscal_validity": {
+    "es": "Sin validez fiscal",
+    "en": "No fiscal validity",
+    "pt": "Sem validade fiscal"
+  },
+  "invoices.status.no_fiscal_validity_never_delivered": {
+    "es": "{{authority}} nunca lo recibió: no es un comprobante válido. Corrígelo y reenvíalo, o retíralo sin enviarlo, desde su detalle.",
+    "en": "{{authority}} never received it: it is not a valid fiscal document. Correct and resend it, or withdraw it unsent, from its detail.",
+    "pt": "{{authority}} nunca o recebeu: não é um comprovante válido. Corrija-o e reenvie-o, ou retire-o sem enviá-lo, a partir do seu detalhe."
+  },
+  "invoices.status.no_fiscal_validity_rejected": {
+    "es": "{{authority}} lo rechazó: no es un comprobante válido. Reemítelo corregido, o anúlalo por rechazo, desde su detalle.",
+    "en": "{{authority}} rejected it: it is not a valid fiscal document. Reissue it corrected, or annul it as rejected, from its detail.",
+    "pt": "{{authority}} o rejeitou: não é um comprovante válido. Reemita-o corrigido, ou anule-o por rejeição, a partir do seu detalhe."
   },
   "invoices.status.paid": {
     "es": "Cobrada",
@@ -2030,14 +2590,19 @@
     "pt": "A alíquota {{rate}} não é válida para {{countryCode}}. Alíquotas permitidas: {{allowed}}."
   },
   "invoices.transmission_not_configured": {
-    "es": "Configura la transmisión a la autoridad fiscal ({{country}}) en Ajustes › Facturación electrónica antes de emitir un documento electrónico: sin ella el número se gastaría en un documento que la autoridad nunca recibiría.",
-    "en": "Set up transmission to the tax authority ({{country}}) in Settings › E-invoicing before issuing an electronic document: without it the number would be spent on a document the authority never receives.",
-    "pt": "Configure a transmissão à autoridade fiscal ({{country}}) em Ajustes › Faturação eletrónica antes de emitir um documento eletrónico: sem ela o número seria gasto num documento que a autoridade nunca receberia."
+    "es": "Configura la transmisión a la autoridad fiscal ({{country}}) en Configuración › Facturación electrónica antes de emitir un documento electrónico: sin ella el número se gastaría en un documento que la autoridad nunca recibiría.",
+    "en": "Set up transmission to the tax authority ({{country}}) in Settings › Electronic invoicing before issuing an electronic document: without it the number would be spent on a document the authority never receives.",
+    "pt": "Configure a transmissão à autoridade fiscal ({{country}}) em Configurações › Faturamento eletrônico antes de emitir um documento eletrônico: sem ela o número seria gasto num documento que a autoridade nunca receberia."
   },
   "invoices.type_blocked.no_certificate": {
     "es": "falta el certificado digital",
     "en": "digital certificate missing",
     "pt": "falta o certificado digital"
+  },
+  "invoices.type_blocked.no_contingency": {
+    "es": "solo en contingencia declarada",
+    "en": "only in a declared contingency",
+    "pt": "somente em contingência declarada"
   },
   "invoices.type_blocked.no_range": {
     "es": "sin rango vigente",
@@ -2054,15 +2619,20 @@
     "en": "Type {{type}} is not a valid credit-note document.",
     "pt": "O tipo {{type}} não é um documento de nota de crédito válido."
   },
+  "invoices.withholding_changed_with_emission_kind": {
+    "es": "La retención del borrador se calculó para otra modalidad de emisión que la del comprobante {{type}} que se asignaría (cambió la contingencia). Guarda el borrador de nuevo para recalcularla con la modalidad vigente.",
+    "en": "The draft's withholding was worked out for a different issuing mode than the {{type}} document it would receive (the contingency changed). Save the draft again to recalculate it for the mode now in force.",
+    "pt": "A retenção do rascunho foi calculada para outro modo de emissão que o do comprovante {{type}} que seria atribuído (a contingência mudou). Salve o rascunho de novo para recalculá-la com o modo vigente."
+  },
   "invoices.withholding_not_in_market": {
     "es": "En tu país las facturas no llevan retenciones en la fuente; deja las retenciones en 0.",
     "en": "Invoices in your country carry no withholding at source; leave withholding at 0.",
     "pt": "No seu país as faturas não têm retenção na fonte; deixe as retenções em 0."
   },
   "invoices.withholding_stated_stated_not_what_applicable": {
-    "es": "La retención indicada ({{stated}}) no corresponde al régimen aplicable ({{resolved}}, regímenes: {{regimes}}). Si la excepción es correcta, indica el motivo en «withholdingOverrideReason».",
-    "en": "The withholding stated ({{stated}}) is not what the applicable regime produces ({{resolved}}, regimes: {{regimes}}). If the exception is correct, state why in `withholdingOverrideReason`.",
-    "pt": "A retenção informada ({{stated}}) não corresponde ao regime aplicável ({{resolved}}, regimes: {{regimes}}). Se a exceção estiver correta, informe o motivo em «withholdingOverrideReason»."
+    "es": "La retención indicada ({{stated}}) no corresponde al régimen aplicable ({{resolved}}, regímenes: {{regimes}}). Deja la que corresponde o escribe el motivo de la excepción.",
+    "en": "The withholding stated ({{stated}}) is not what the applicable regime produces ({{resolved}}, regimes: {{regimes}}). Leave the one that applies, or write why this is an exception.",
+    "pt": "A retenção informada ({{stated}}) não corresponde ao regime aplicável ({{resolved}}, regimes: {{regimes}}). Deixe a que se aplica ou escreva o motivo da exceção."
   },
   "invoices.you_asked_type_requested_document_type": {
     "es": "Pediste el tipo {{requested}} y este documento corresponde al tipo {{resolved}}. El tipo lo determina el documento, no la solicitud.",
@@ -2078,5 +2648,190 @@
     "es": "No se pudieron calcular los totales. Se volverán a calcular cuando cambies el documento.",
     "en": "The totals could not be calculated. They will be recalculated when you change the document.",
     "pt": "Não foi possível calcular os totais. Serão recalculados quando você alterar o documento."
+  },
+  "invoices.document_fiscal_attributes_missing": {
+    "es": "{{authority}} pide en cada comprobante estos datos y la empresa no los tiene definidos: {{fields}}. Defínelos en Configuración › Perfil de la empresa › Datos fiscales, o indícalos en el documento.",
+    "en": "{{authority}} asks for these details on every document and the company has not set them: {{fields}}. Set them in Settings › Company profile › Tax details, or state them on the document.",
+    "pt": "{{authority}} pede estes dados em cada comprovante e a empresa não os definiu: {{fields}}. Defina-os em Configurações › Perfil da empresa › Dados fiscais, ou informe-os no documento."
+  },
+  "invoices.document_fiscal_attributes_refused": {
+    "es": "{{authority}} no acepta estos datos del documento: {{fields}}. Elige un valor de su catálogo.",
+    "en": "{{authority}} does not accept these details of the document: {{fields}}. Choose a value from its catalogue.",
+    "pt": "{{authority}} não aceita estes dados do documento: {{fields}}. Escolha um valor do seu catálogo."
+  },
+  "invoices.gaps.document_fiscal_attributes": {
+    "es": "los datos fiscales que la autoridad pide en cada comprobante (Configuración › Perfil de la empresa › Datos fiscales)",
+    "en": "the tax details the authority asks for on every document (Settings › Company profile › Tax details)",
+    "pt": "os dados fiscais que a autoridade pede em cada comprovante (Configurações › Perfil da empresa › Dados fiscais)"
+  },
+  "invoices.gratuitous.not_offered": {
+    "es": "La entrega gratuita no está definida para el país de tu empresa ({{country}}): emite el documento como una venta.",
+    "en": "A free-of-charge delivery is not defined for your company's country ({{country}}): issue the document as a sale.",
+    "pt": "A entrega gratuita não está definida para o país da sua empresa ({{country}}): emita o documento como uma venda."
+  },
+  "invoices.gratuitous.carries_withholding": {
+    "es": "Una entrega gratuita no lleva retención: no hay ningún pago del que retener.",
+    "en": "A free-of-charge delivery carries no withholding: there is no payment to withhold from.",
+    "pt": "Uma entrega gratuita não leva retenção: não há pagamento do qual reter."
+  },
+  "invoices.gratuitous.carries_service_charge": {
+    "es": "Una entrega gratuita no lleva cargo por servicio: no se le cobra nada al cliente.",
+    "en": "A free-of-charge delivery carries no service charge: nothing is charged to the customer.",
+    "pt": "Uma entrega gratuita não leva taxa de serviço: nada é cobrado do cliente."
+  },
+  "invoices.gratuitous.carries_discount": {
+    "es": "Una entrega gratuita no lleva descuentos: indica el valor de los bienes tal cual.",
+    "en": "A free-of-charge delivery carries no discounts: state the value of the goods as it is.",
+    "pt": "Uma entrega gratuita não leva descontos: informe o valor dos bens como ele é."
+  },
+  "invoices.gratuitous.carries_payment_method": {
+    "es": "Una entrega gratuita no lleva forma de pago: nadie la paga.",
+    "en": "A free-of-charge delivery has no payment method: nobody pays for it.",
+    "pt": "Uma entrega gratuita não tem forma de pagamento: ninguém a paga."
+  },
+  "invoices.gratuitous.document_type_not_allowed": {
+    "es": "El tipo de comprobante «{{type}}» no admite una entrega gratuita. Tipos que la admiten: {{allowed}}.",
+    "en": "Document type «{{type}}» cannot carry a free-of-charge delivery. Types that can: {{allowed}}.",
+    "pt": "O tipo de documento «{{type}}» não admite uma entrega gratuita. Tipos que a admitem: {{allowed}}."
+  },
+  "invoices.gratuitous.value_below_cost": {
+    "es": "«{{line}}»: el valor indicado ({{value}} {{currency}}) es inferior a su costo ({{cost}} {{currency}}), y la ley no admite un valor menor. Base legal: {{basis}}.",
+    "en": "«{{line}}»: the stated value ({{value}} {{currency}}) is below its cost ({{cost}} {{currency}}), and the law allows no lower value. Legal basis: {{basis}}.",
+    "pt": "«{{line}}»: o valor informado ({{value}} {{currency}}) é inferior ao seu custo ({{cost}} {{currency}}), e a lei não admite um valor menor. Base legal: {{basis}}."
+  },
+  "invoices.gratuitous.no_debit_note": {
+    "es": "Una entrega gratuita no admite nota de débito: nadie debe nada. Si el valor quedó corto, acredítala y emítela de nuevo.",
+    "en": "A free-of-charge delivery takes no debit note: nobody owes anything. If its value was stated too low, credit it and issue it again.",
+    "pt": "Uma entrega gratuita não admite nota de débito: ninguém deve nada. Se o valor ficou baixo, credite-a e emita-a novamente."
+  },
+  "invoices.gratuitous.no_giveaway_account": {
+    "es": "Configura la cuenta de obsequios y muestras entregados en Configuración › Cuentas predeterminadas antes de emitir una entrega gratuita.",
+    "en": "Set up the gifts and samples account in Settings › Default accounts before issuing a free-of-charge delivery.",
+    "pt": "Configure a conta de brindes e amostras em Configurações › Contas predefinidas antes de emitir uma entrega gratuita."
+  },
+  "invoices.new.gratuitous": {
+    "es": "Entrega gratuita (muestra u obsequio)",
+    "en": "Free-of-charge delivery (sample or gift)",
+    "pt": "Entrega gratuita (amostra ou brinde)"
+  },
+  "invoices.new.gratuitous_help": {
+    "es": "Indica el valor de los bienes: el impuesto sobre ese valor lo asume tu empresa y el cliente no debe nada.",
+    "en": "State the value of the goods: your company bears the tax on that value and the customer owes nothing.",
+    "pt": "Informe o valor dos bens: sua empresa assume o imposto sobre esse valor e o cliente não deve nada."
+  },
+  "invoices.new.gratuitous_account_missing": {
+    "es": "Antes de emitirla, configura la cuenta de obsequios y muestras en Configuración › Cuentas predeterminadas.",
+    "en": "Before issuing it, set up the gifts and samples account in Settings › Default accounts.",
+    "pt": "Antes de emiti-la, configure a conta de brindes e amostras em Configurações › Contas predefinidas."
+  },
+  "invoices.detail.gratuitous": {
+    "es": "Entrega gratuita",
+    "en": "Free-of-charge delivery",
+    "pt": "Entrega gratuita"
+  },
+  "invoices.detail.regime.status.unknown": {
+    "es": "Resultado desconocido",
+    "en": "Outcome unknown",
+    "pt": "Resultado desconhecido"
+  },
+  "invoices.detail.regime.status.withdrawn": {
+    "es": "Retirado sin enviar",
+    "en": "Withdrawn unsent",
+    "pt": "Retirado sem envio"
+  },
+  "invoices.detail.regime.hint.unknown": {
+    "es": "Puede que la autoridad lo haya recibido, pero no respondió a tiempo. No se reenvía a ciegas: se le consulta primero; si no se le puede consultar, una persona debe conciliarlo.",
+    "en": "The authority may have received it, but did not answer in time. It is not resent blind: the authority is asked first; where it cannot be asked, a person must reconcile it.",
+    "pt": "A autoridade pode tê-lo recebido, mas não respondeu a tempo. Não é reenviado às cegas: a autoridade é consultada primeiro; se não puder ser consultada, uma pessoa deve conciliá-lo."
+  },
+  "invoices.detail.regime.hint.withdrawn": {
+    "es": "Se anuló antes de que la autoridad lo recibiera: no se envía, y su número volvió al rango para el próximo comprobante.",
+    "en": "It was annulled before the authority received it: it is not sent, and its number went back to the range for the next document.",
+    "pt": "Foi anulado antes de a autoridade o receber: não é enviado, e o seu número voltou à faixa para o próximo comprovante."
+  },
+  "invoices.detail.regime.hint.refused": {
+    "es": "No cumple las reglas de {{authority}}, así que no se envió y no se reintenta solo: cada intento fallaría igual. Corrígelo y reenvíalo, o retíralo sin enviarlo.",
+    "en": "It breaks {{authority}}'s rules, so it was not sent and is not retried on its own: every attempt would fail the same way. Correct and resend it, or withdraw it unsent.",
+    "pt": "Não cumpre as regras de {{authority}}, por isso não foi enviado e não é reenviado sozinho: cada tentativa falharia igual. Corrija-o e reenvie-o, ou retire-o sem enviá-lo."
+  },
+  "invoices.detail.regime.hint.review": {
+    "es": "Ya no se reintenta solo: una persona tiene que revisarlo. El motivo está en el aviso de abajo; cuando lo resuelvas, vuelve a intentarlo desde aquí o desde Configuración › Comprobantes fiscales.",
+    "en": "It is no longer retried on its own: a person has to review it. The reason is in the notice below; once you have resolved it, try again from here or from Settings › Fiscal documents.",
+    "pt": "Já não é reenviado automaticamente: uma pessoa precisa revisá-lo. O motivo está no aviso abaixo; quando o resolver, tente de novo aqui ou em Configurações › Comprovantes fiscais."
+  },
+  "invoices.detail.reconcile.ask_again": {
+    "es": "Consultar de nuevo a {{authority}}",
+    "en": "Ask {{authority}} again",
+    "pt": "Consultar novamente {{authority}}"
+  },
+  "invoices.detail.reconcile.authorize": {
+    "es": "Autorizar reenvío",
+    "en": "Authorize resend",
+    "pt": "Autorizar reenvio"
+  },
+  "invoices.detail.reconcile.authorize_title": {
+    "es": "Autorizar el reenvío",
+    "en": "Authorize resending",
+    "pt": "Autorizar o reenvio"
+  },
+  "invoices.detail.reconcile.authorize_message": {
+    "es": "Solo si comprobaste en el portal de {{authority}} que este documento NO consta recibido. Si ya lo tenía, el reenvío quedaría como duplicado. Indica qué comprobaste: queda registrado con tu nombre.",
+    "en": "Only if you checked {{authority}}'s portal and this document is NOT on record as received. If it was, the resend would be a duplicate. Say what you checked: it is recorded under your name.",
+    "pt": "Somente se verificou no portal de {{authority}} que este documento NÃO consta como recebido. Se já o tinha, o reenvio ficaria como duplicado. Indique o que verificou: fica registrado com o seu nome."
+  },
+  "invoices.detail.reconcile.handle_title": {
+    "es": "Registrar el identificador de la autoridad",
+    "en": "Record the authority's handle",
+    "pt": "Registrar o identificador da autoridade"
+  },
+  "invoices.detail.reconcile.handle_message": {
+    "es": "El identificador (Track ID) que el portal de {{authority}} muestra para este documento. Se confirmará con la autoridad antes de darlo por bueno.",
+    "en": "The handle (Track ID) {{authority}}'s portal shows for this document. It is confirmed with the authority before it is relied on.",
+    "pt": "O identificador (Track ID) que o portal de {{authority}} mostra para este documento. Será confirmado com a autoridade antes de ser considerado válido."
+  },
+  "invoices.detail.reconcile.handle_placeholder": {
+    "es": "p. ej. 1c6a7f3e-…",
+    "en": "e.g. 1c6a7f3e-…",
+    "pt": "ex. 1c6a7f3e-…"
+  },
+  "invoices.detail.reconcile.handle_reason_message": {
+    "es": "¿Dónde encontraste {{trackingId}}? Queda registrado con tu nombre.",
+    "en": "Where did you find {{trackingId}}? It is recorded under your name.",
+    "pt": "Onde encontrou {{trackingId}}? Fica registrado com o seu nome."
+  },
+  "invoices.detail.reconcile.record_handle": {
+    "es": "Registrar Track ID",
+    "en": "Record Track ID",
+    "pt": "Registrar Track ID"
+  },
+  "invoices.detail.reconcile.reason_placeholder": {
+    "es": "Qué comprobaste y dónde",
+    "en": "What you checked, and where",
+    "pt": "O que verificou e onde"
+  },
+  "invoices.detail.reconcile.reason_too_short": {
+    "es": "Explica la decisión en al menos 10 caracteres.",
+    "en": "Explain the decision in at least 10 characters.",
+    "pt": "Explique a decisão em pelo menos 10 caracteres."
+  },
+  "invoices.detail.reconcile.done": {
+    "es": "Conciliación registrada.",
+    "en": "Reconciliation recorded.",
+    "pt": "Conciliação registrada."
+  },
+  "invoices.detail.reconcile.failed": {
+    "es": "No se pudo registrar la conciliación.",
+    "en": "The reconciliation could not be recorded.",
+    "pt": "Não foi possível registrar a conciliação."
+  },
+  "invoices.note_on_rejected_document": {
+    "es": "{{authority}} rechazó el comprobante {{document}}: no tiene validez fiscal y no admite notas de crédito ni de débito. Corrígelo y reemítelo, o anúlalo, desde su detalle; después podrás emitirle notas.",
+    "en": "{{authority}} rejected document {{document}}: it has no fiscal validity and takes no credit or debit note. Correct and reissue it, or annul it, from its detail; then you can issue notes on it.",
+    "pt": "{{authority}} rejeitou o comprovante {{document}}: ele não tem validade fiscal e não admite notas de crédito nem de débito. Corrija-o e reemita-o, ou anule-o, a partir do seu detalhe; depois você poderá emitir notas sobre ele."
+  },
+  "invoices.note_on_unreceived_document": {
+    "es": "{{authority}} nunca recibió el comprobante {{document}}: no tiene validez fiscal y no admite notas de crédito ni de débito. Corrígelo y reenvíalo, o retíralo, desde su detalle; después podrás emitirle notas.",
+    "en": "{{authority}} never received document {{document}}: it has no fiscal validity and takes no credit or debit note. Correct and resend it, or withdraw it, from its detail; then you can issue notes on it.",
+    "pt": "{{authority}} nunca recebeu o comprovante {{document}}: ele não tem validade fiscal e não admite notas de crédito nem de débito. Corrija-o e reenvie-o, ou retire-o, a partir do seu detalhe; depois você poderá emitir notas sobre ele."
   }
 }

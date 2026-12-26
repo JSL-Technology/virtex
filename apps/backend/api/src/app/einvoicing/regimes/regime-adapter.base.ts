@@ -106,7 +106,7 @@ export abstract class RegimeAdapterBase {
   protected assignedNumber(context: FiscalRegimeContext, regimeName: string): number {
     const sequence = Number(context.invoice.fiscalSequence ?? NaN);
     if (!Number.isSafeInteger(sequence) || sequence < 1) {
-      throw new RegimeNotConfigured(regimeName, 'el número fiscal del documento');
+      throw new RegimeNotConfigured(regimeName, 'einvoicing.missing.document_fiscal_number');
     }
     return sequence;
   }

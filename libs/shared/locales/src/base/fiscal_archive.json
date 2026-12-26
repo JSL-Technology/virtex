@@ -1,0 +1,206 @@
+{
+  "$note": "The words inside the fiscal archive a company downloads (einvoicing/archive): its folders, its index and its read-me. The server writes them, in the reader's language; no screen shows them.",
+  "fiscal_archive.file_name": {
+    "es": "{{taxId}}_archivo-fiscal_{{period}}",
+    "en": "{{taxId}}_fiscal-archive_{{period}}",
+    "pt": "{{taxId}}_arquivo-fiscal_{{period}}"
+  },
+  "fiscal_archive.folder.issued": {
+    "es": "emitidos",
+    "en": "issued",
+    "pt": "emitidos"
+  },
+  "fiscal_archive.folder.received": {
+    "es": "recibidos",
+    "en": "received",
+    "pt": "recebidos"
+  },
+  "fiscal_archive.folder.declared": {
+    "es": "declaraciones",
+    "en": "declarations",
+    "pt": "declaracoes"
+  },
+  "fiscal_archive.suffix.receipt": {
+    "es": "acuse",
+    "en": "receipt",
+    "pt": "recibo"
+  },
+  "fiscal_archive.suffix.rejected": {
+    "es": "rechazado",
+    "en": "rejected",
+    "pt": "rejeitado"
+  },
+  "fiscal_archive.suffix.record": {
+    "es": "registro",
+    "en": "record",
+    "pt": "registro"
+  },
+  "fiscal_archive.index_file": {
+    "es": "indice",
+    "en": "index",
+    "pt": "indice"
+  },
+  "fiscal_archive.readme_file": {
+    "es": "LEEME",
+    "en": "README",
+    "pt": "LEIAME"
+  },
+  "fiscal_archive.source.issued": {
+    "es": "Emitido",
+    "en": "Issued",
+    "pt": "Emitido"
+  },
+  "fiscal_archive.source.received": {
+    "es": "Recibido",
+    "en": "Received",
+    "pt": "Recebido"
+  },
+  "fiscal_archive.source.declared": {
+    "es": "Declarado a la autoridad",
+    "en": "Declared to the authority",
+    "pt": "Declarado à autoridade"
+  },
+  "fiscal_archive.column.source": {
+    "es": "Clase",
+    "en": "Kind",
+    "pt": "Classe"
+  },
+  "fiscal_archive.column.type": {
+    "es": "Tipo de comprobante",
+    "en": "Document type",
+    "pt": "Tipo de documento"
+  },
+  "fiscal_archive.column.number": {
+    "es": "Número",
+    "en": "Number",
+    "pt": "Número"
+  },
+  "fiscal_archive.column.day": {
+    "es": "Fecha",
+    "en": "Date",
+    "pt": "Data"
+  },
+  "fiscal_archive.column.counterparty_tax_id": {
+    "es": "Identificación fiscal de la contraparte",
+    "en": "Counterparty tax ID",
+    "pt": "Identificação fiscal da contraparte"
+  },
+  "fiscal_archive.column.counterparty_name": {
+    "es": "Contraparte",
+    "en": "Counterparty",
+    "pt": "Contraparte"
+  },
+  "fiscal_archive.column.currency": {
+    "es": "Moneda",
+    "en": "Currency",
+    "pt": "Moeda"
+  },
+  "fiscal_archive.column.total": {
+    "es": "Total",
+    "en": "Total",
+    "pt": "Total"
+  },
+  "fiscal_archive.column.status": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Situação"
+  },
+  "fiscal_archive.column.tracking_id": {
+    "es": "Código de seguimiento",
+    "en": "Tracking code",
+    "pt": "Código de acompanhamento"
+  },
+  "fiscal_archive.column.sent_at": {
+    "es": "Enviado o recibido (UTC)",
+    "en": "Sent or received (UTC)",
+    "pt": "Enviado ou recebido (UTC)"
+  },
+  "fiscal_archive.column.answered_at": {
+    "es": "Respondido (UTC)",
+    "en": "Answered (UTC)",
+    "pt": "Respondido (UTC)"
+  },
+  "fiscal_archive.column.file": {
+    "es": "Archivo",
+    "en": "File",
+    "pt": "Arquivo"
+  },
+  "fiscal_archive.column.digest": {
+    "literal": "SHA-256"
+  },
+  "fiscal_archive.status.pending": {
+    "es": "Pendiente de envío",
+    "en": "Not sent yet",
+    "pt": "Pendente de envio"
+  },
+  "fiscal_archive.status.not_configured": {
+    "es": "Sin transmisión configurada",
+    "en": "Transmission not set up",
+    "pt": "Sem transmissão configurada"
+  },
+  "fiscal_archive.status.sent": {
+    "es": "Enviado, sin respuesta",
+    "en": "Sent, no answer yet",
+    "pt": "Enviado, sem resposta"
+  },
+  "fiscal_archive.status.contingency": {
+    "es": "Emitido en contingencia",
+    "en": "Issued in contingency",
+    "pt": "Emitido em contingência"
+  },
+  "fiscal_archive.status.accepted": {
+    "es": "Aceptado",
+    "en": "Accepted",
+    "pt": "Aceito"
+  },
+  "fiscal_archive.status.accepted_with_observations": {
+    "es": "Aceptado con observaciones",
+    "en": "Accepted with observations",
+    "pt": "Aceito com observações"
+  },
+  "fiscal_archive.status.conditional": {
+    "es": "Aceptado condicional",
+    "en": "Conditionally accepted",
+    "pt": "Aceito condicionalmente"
+  },
+  "fiscal_archive.status.rejected": {
+    "es": "Rechazado",
+    "en": "Rejected",
+    "pt": "Rejeitado"
+  },
+  "fiscal_archive.status.error": {
+    "es": "Con error de envío",
+    "en": "Sending failed",
+    "pt": "Com erro de envio"
+  },
+  "fiscal_archive.status.unknown": {
+    "es": "Resultado desconocido",
+    "en": "Outcome unknown",
+    "pt": "Resultado desconhecido"
+  },
+  "fiscal_archive.status.withdrawn": {
+    "es": "Retirado",
+    "en": "Withdrawn",
+    "pt": "Retirado"
+  },
+  "fiscal_archive.status.received": {
+    "es": "Recibido",
+    "en": "Received",
+    "pt": "Recebido"
+  },
+  "fiscal_archive.status.not_received": {
+    "es": "No recibido",
+    "en": "Not received",
+    "pt": "Não recebido"
+  },
+  "fiscal_archive.status.not_found": {
+    "es": "No consta en la autoridad",
+    "en": "Not found at the authority",
+    "pt": "Não consta na autoridade"
+  },
+  "fiscal_archive.readme": {
+    "es": "ARCHIVO FISCAL ELECTRÓNICO\n\nEmpresa: {{company}}\nIdentificación fiscal: {{taxId}}\nPeríodo: {{period}}\nDocumentos: {{count}}\n\nQUÉ CONTIENE\n- emitidos: los comprobantes que la empresa firmó. «acuse» es la respuesta firmada del receptor y «rechazado», una versión que la autoridad no aceptó.\n- recibidos: los documentos que otros emitieron o respondieron a la empresa, con el acuse que ella firmó.\n- declaraciones: lo que la empresa declaró a la autoridad o respondió a sus proveedores.\n- {{index}}: la lista de todos, con su estado y la huella de cada archivo.\n- «registro»: el historial de cada documento. Incluye sus envíos, respuestas y cambios de estado.\n\nCÓMO COMPROBARLO\n- Los XML son los mismos que se enviaron o recibieron, sin cambios: su firma digital sigue siendo válida. No los edites ni los vuelvas a guardar con otro formato.\n- SHA256SUMS.txt permite comprobar que ningún archivo cambió: «sha256sum -c SHA256SUMS.txt».\n\nLos comprobantes en papel no están aquí. Se consultan e imprimen desde Virtex.",
+    "en": "ELECTRONIC FISCAL ARCHIVE\n\nCompany: {{company}}\nTax ID: {{taxId}}\nPeriod: {{period}}\nDocuments: {{count}}\n\nWHAT IT HOLDS\n- issued: the documents the company signed. \"receipt\" is the recipient's signed answer, and \"rejected\" a version the authority did not accept.\n- received: the documents others issued or answered to the company, with the receipt it signed.\n- declarations: what the company declared to the authority or answered to its suppliers.\n- {{index}}: the list of them all, with their status and the digest of each file.\n- \"record\": the history of each document. It includes its transmissions, answers and changes of status.\n\nHOW TO CHECK IT\n- The XML files are the ones that were sent or received, unchanged: their digital signature is still valid. Do not edit them or save them again in another format.\n- SHA256SUMS.txt shows that no file has changed: \"sha256sum -c SHA256SUMS.txt\".\n\nPaper documents are not here. They are viewed and printed from Virtex.",
+    "pt": "ARQUIVO FISCAL ELETRÔNICO\n\nEmpresa: {{company}}\nIdentificação fiscal: {{taxId}}\nPeríodo: {{period}}\nDocumentos: {{count}}\n\nO QUE CONTÉM\n- emitidos: os documentos que a empresa assinou. «recibo» é a resposta assinada do destinatário e «rejeitado», uma versão que a autoridade não aceitou.\n- recebidos: os documentos que outros emitiram ou responderam à empresa, com o recibo que ela assinou.\n- declaracoes: o que a empresa declarou à autoridade ou respondeu aos seus fornecedores.\n- {{index}}: a lista de todos, com a situação e a impressão digital de cada arquivo.\n- «registro»: o histórico de cada documento. Inclui seus envios, respostas e mudanças de situação.\n\nCOMO CONFERIR\n- Os XML são os mesmos que foram enviados ou recebidos, sem mudanças: a assinatura digital continua válida. Não os edite nem os salve de novo em outro formato.\n- SHA256SUMS.txt permite conferir que nenhum arquivo mudou: «sha256sum -c SHA256SUMS.txt».\n\nOs documentos em papel não estão aqui. Eles são consultados e impressos no Virtex."
+  }
+}

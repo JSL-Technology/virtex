@@ -34,6 +34,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxAmountComponent } from '../../../../shared/components/amount';
 import { NotificationService } from '../../../../core/services/notification';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * The bank reconciliation workbench.
@@ -275,7 +276,7 @@ export class AccountReconciliationPage {
     const fromCandidates = suggestion.candidates
       .filter((candidate) => selected.has(candidate.journalEntryLineId))
       .reduce((sum, candidate) => sum + candidate.amount, 0);
-    return Math.round(fromCandidates * 100) / 100;
+    return roundTyped(fromCandidates);
   }
 
   canConfirm(suggestion: TransactionSuggestion): boolean {
@@ -287,9 +288,7 @@ export class AccountReconciliationPage {
         group.journalEntryLineIds.every((id) => this.selectedLineIds().has(id)),
     );
     if (fromGroup) return true;
-    return (
-      Math.round(this.selectedTotal(suggestion) * 100) === Math.round(suggestion.amount * 100)
-    );
+    return this.selectedTotal(suggestion) === roundTyped(suggestion.amount);
   }
 
   confirmMatch(suggestion: TransactionSuggestion): void {
@@ -514,7 +513,7 @@ export class AccountReconciliationPage {
 
   /** Positive into the account, negative out of it — the same sense the server uses. */
   signedAmount(transaction: { debit: number; credit: number }): number {
-    return Math.round((transaction.debit - transaction.credit) * 100) / 100;
+    return roundTyped(transaction.debit - transaction.credit);
   }
 
   private reloadStatements(): void {

@@ -467,19 +467,31 @@ export class CollectionsService {
     invoiceId: string,
     options: { allowSettled?: boolean } = {},
   ): Promise<Invoice> {
-    const invoice = await this.db.getRepository(Invoice).findOne({
-      where: { id: invoiceId, organizationId },
-      // The contacts are the addresses a reminder may go to (`recipientFor`).
-      relations: ['customer', 'customer.contacts'],
-    });
+    const invoice = await this.invoiceWithContacts(organizationId, invoiceId);
     if (!invoice) throw new NotFoundError('collections.invoice_not_found');
     if (actorUserId) {
       assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), invoice.branchId);
     }
-    const owed =
-      [InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID].includes(invoice.status) && toCents(invoice.balance) > 0;
-    if (!owed && !options.allowSettled) throw new BadRequestError('collections.invoice_not_open');
+    if (!isOwed(invoice) && !options.allowSettled) throw new BadRequestError('collections.invoice_not_open');
     return invoice;
+  }
+
+  /**
+   * The invoice, if the company still has it and it is still owed; null otherwise. For the
+   * person-free reminder run, to which an invoice paid or voided since it was picked is a skip and
+   * not an error — while a failed read is an error, and is not mistaken for either.
+   */
+  async findOpenInvoice(organizationId: string, invoiceId: string): Promise<Invoice | null> {
+    const invoice = await this.invoiceWithContacts(organizationId, invoiceId);
+    return invoice && isOwed(invoice) ? invoice : null;
+  }
+
+  private invoiceWithContacts(organizationId: string, invoiceId: string): Promise<Invoice | null> {
+    return this.db.getRepository(Invoice).findOne({
+      where: { id: invoiceId, organizationId },
+      // The contacts are the addresses a reminder may go to (`recipientFor`).
+      relations: ['customer', 'customer.contacts'],
+    });
   }
 
   private baseAmount(invoice: Invoice, baseCurrency: string): number {
@@ -599,3 +611,7 @@ export function daysBetween(from: string | Date, to: string): number {
   return Math.round((b - a) / 86_400_000);
 }
 
+/** Still owed: open, and with a balance left. */
+function isOwed(invoice: Invoice): boolean {
+  return [InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID].includes(invoice.status) && toCents(invoice.balance) > 0;
+}

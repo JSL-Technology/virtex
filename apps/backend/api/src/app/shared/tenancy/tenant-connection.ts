@@ -31,6 +31,9 @@ const logger = new Logger('TenantConnection');
  *    audit triggers. Never read by a policy: the session acts as the impersonated person.
  *  - `app.current_origin` — where the work comes from (`request POST /invoices/:id/issue`, `job`),
  *    for the audit triggers (AUDIT-010).
+ *  - `app.current_api_key_id` — the API key a program sent the person's request with, for the audit
+ *    triggers: `audit_logs` names it (R-16), and the trigger's record of the same change must too.
+ *    Never read by a policy: a key acts with its person's permissions, in its person's company.
  *
  * A setting a unit of work has no value for is stamped EMPTY, never left as it was: a connection
  * carries exactly the claims of the unit of work holding it.
@@ -40,6 +43,7 @@ export const UNIT_OF_WORK_SETTINGS = [
   'app.current_user_id',
   'app.current_impersonator_id',
   'app.current_origin',
+  'app.current_api_key_id',
 ] as const;
 
 export const STAMP_TENANT_SQL = `SELECT ${UNIT_OF_WORK_SETTINGS.map((name, i) => `set_config('${name}', $${i + 1}, false)`).join(', ')}`;
@@ -61,17 +65,19 @@ export interface UnitOfWorkClaims {
   readonly userId?: string | null;
   readonly impersonatorId?: string | null;
   readonly origin?: string | null;
+  readonly apiKeyId?: string | null;
 }
 
 /** The positional parameters of `STAMP_TENANT_SQL` for `claims`. */
 export function stampParameters(claims: UnitOfWorkClaims): string[] {
-  const person = (id: string | null | undefined) => (id && UUID.test(id) ? id : '');
+  const uuid = (id: string | null | undefined) => (id && UUID.test(id) ? id : '');
   return [
     claims.organizationId ?? '',
-    person(claims.userId),
-    person(claims.impersonatorId),
+    uuid(claims.userId),
+    uuid(claims.impersonatorId),
     // Bounded: it is a label, and a setting has no business carrying a payload.
     (claims.origin ?? '').slice(0, 200),
+    uuid(claims.apiKeyId),
   ];
 }
 
@@ -134,7 +140,13 @@ async function openStampedConnection(
   try {
     await runner.query(
       STAMP_TENANT_SQL,
-      stampParameters({ organizationId, userId: options.actor?.userId, impersonatorId: options.impersonatorId, origin }),
+      stampParameters({
+        organizationId,
+        userId: options.actor?.userId,
+        impersonatorId: options.impersonatorId,
+        origin,
+        apiKeyId: options.actor?.apiKeyId,
+      }),
     );
   } catch (error) {
     await discard(runner, 'stamp_failed', error, organizationId ?? undefined);

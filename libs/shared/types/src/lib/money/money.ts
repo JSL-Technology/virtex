@@ -187,6 +187,16 @@ export function convert(amount: number, rate: number, scale = 2): number {
   return multiplyAmount(amount, rate, scale);
 }
 
+/**
+ * An amount a form is still being typed into, rounded for display: what is not a number yet counts
+ * as zero, and one past the exact range is left as typed for the form's own limits to refuse.
+ */
+export function roundTyped(value: unknown, scale = 2): number {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return 0;
+  return Math.abs(amount) * 10 ** scale > MAX_SAFE_MINOR ? amount : roundAmount(amount, scale);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Currency-aware forms. Prefer these wherever an ISO code is in scope.
 // ─────────────────────────────────────────────────────────────────────────────

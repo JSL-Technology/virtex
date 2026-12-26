@@ -67,7 +67,7 @@ describeWithDb('automatic payment reminders', () => {
     );
     // In service: a subscription in force, where the product keeps it.
     await grantTestSubscription(db.admin, row.id, { status: 'active' });
-    await setCompanySettings(db.admin, row.id, {  });
+    await setCompanySettings(db.admin, row.id, { baseCurrency: 'USD' });
     return row.id;
   };
 

@@ -55,7 +55,34 @@ export interface TaxableLineInput {
    * consumption-tax base. Charged whatever the treatment: an exempt good can carry a specific tax.
    */
   exciseUnitAmount?: number;
+  /**
+   * The line's excises as its market computes them (the Dominican ISC by its Table I code: audit
+   * 2026-12-12, N-03). In place of `exciseRate` and `exciseUnitAmount`, never beside them: each
+   * component is charged on its own and only those `inConsumptionTaxBase` are added to the base the
+   * consumption tax is charged on, which is how the DGII computes the ITBIS of an item that bears
+   * codes 001–005 (outside) or 006–039 (inside).
+   */
+  exciseComponents?: readonly ExciseComponentInput[];
   isService: boolean;
+}
+
+export interface ExciseComponentInput {
+  code: string;
+  /** As the authority prints it: a percentage, or the amount in force of a specific excise. */
+  printedRate: number;
+  /** Fraction of the line's taxable base. */
+  rateOnBase: number;
+  /** Amount per unit sold, in the document's currency. */
+  perUnitAmount: number;
+  inConsumptionTaxBase: boolean;
+}
+
+/** One excise charged on a line, rounded, as the document records it. */
+export interface ComputedExcise {
+  code: string;
+  printedRate: number;
+  amount: number;
+  inConsumptionTaxBase: boolean;
 }
 
 export interface DocumentTaxInput {
@@ -119,6 +146,10 @@ export interface ComputedLine {
   taxableBase: number;
   taxAmount: number;
   exciseAmount: number;
+  /** The part of `exciseAmount` the consumption tax was charged on. */
+  exciseInTaxBase: number;
+  /** Each excise of the line, where the market computed them by code; empty otherwise. */
+  excises: ComputedExcise[];
   taxRate: number;
   taxTreatment: TaxTreatment;
   isService: boolean;
@@ -189,11 +220,16 @@ export abstract class TaxCalculation {
    * A retail sale — the till's ticket — priced by the engine at the rates in force on `date`, in
    * `currencyCode`'s minor units. A line at no rate is exempt. The till shows the same figures
    * through `priceRetailLines` (`@virtex/shared/types`), held to this by a parity test.
+   *
+   * `alreadyCharged`: a sale a till rang offline, whose customer already paid and holds its
+   * comprobante. The arithmetic is the same, but the rate each line carries is the one charged and
+   * is recorded as it was, not refused: a sale that happened is never left off the books for a rate
+   * since changed. The caller says so where it differs from the catalogue.
    */
   abstract computeSale(
     manager: EntityManager,
     organizationId: string,
-    sale: { date: string; currencyCode: string; lines: readonly SaleLineInput[] },
+    sale: { date: string; currencyCode: string; lines: readonly SaleLineInput[]; alreadyCharged?: boolean },
   ): Promise<ComputedDocument>;
 }
 

@@ -26,7 +26,7 @@ const NOTICE_COOLDOWN_MS = 5 * 60 * 1000;
 
 /** SHA-256 of a 256-bit random token — the same reasoning as `hashOpaqueToken` for resets. */
 function hashToken(token: string): string {
-  // codeql[js/insufficient-password-hash] The input is a 256-bit random token, not a password.
+  // The input is a 256-bit random token, not a password: a fast digest is the right tool.
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 

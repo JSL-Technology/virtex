@@ -1,0 +1,45 @@
+@if (services(); as receptor) {
+  <section class="card" aria-labelledby="receptor-title">
+    <div class="card__head">
+      <h2 id="receptor-title" class="card__title">
+        {{ 'settings.fiscal.receptor.title' | translate }}
+        <vx-badge [tone]="receptor.ready ? 'ok' : 'warning'" size="sm">
+          {{ (receptor.ready ? 'settings.fiscal.receptor.ready' : 'settings.fiscal.receptor.not_ready') | translate }}
+        </vx-badge>
+      </h2>
+      <p class="card__subtitle">{{ 'settings.fiscal.receptor.description' | translate }}</p>
+    </div>
+    <div class="card__body">
+      @if (!receptor.baseUrl) {
+        <p class="empty">{{ 'settings.fiscal.receptor.no_address' | translate }}</p>
+      } @else {
+        <dl class="receptor-urls">
+          @for (row of [
+            { key: 'settings.fiscal.receptor.base_url', value: receptor.baseUrl },
+            { key: 'settings.fiscal.receptor.reception_url', value: receptor.receptionUrl },
+            { key: 'settings.fiscal.receptor.approval_url', value: receptor.commercialApprovalUrl },
+            { key: 'settings.fiscal.receptor.authentication_url', value: receptor.authenticationUrl }
+          ]; track row.key) {
+            <dt>{{ row.key | translate }}</dt>
+            <dd>
+              <code>{{ row.value }}</code>
+              <button type="button" class="link-button" (click)="copy(row.value)">
+                {{ 'settings.fiscal.receptor.copy' | translate }}
+              </button>
+            </dd>
+          }
+        </dl>
+      }
+      <label class="checkbox-field">
+        <input
+          type="checkbox"
+          [checked]="receptor.inboundAuthentication"
+          [disabled]="readonly() || saving()"
+          (change)="setAuthentication($any($event.target).checked)"
+        />
+        <span>{{ 'settings.fiscal.receptor.require_authentication' | translate }}</span>
+      </label>
+      <small class="field-hint">{{ 'settings.fiscal.receptor.require_authentication_hint' | translate }}</small>
+    </div>
+  </section>
+}

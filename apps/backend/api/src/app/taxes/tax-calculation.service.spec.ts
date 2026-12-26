@@ -116,4 +116,17 @@ describeWithDb('TaxCalculationService — purchases', () => {
       const jpy = await price('2026-06-01', 'JPY', [{ quantity: 1, unitPrice: 1003, taxId: standard }]);
       expect(jpy).toMatchObject({ subtotal: 1003, taxTotal: 181, total: 1184 });
     }));
+
+  // A till that rang a sale offline (R-05): the customer paid the rate the till charged and holds its
+  // comprobante. The same arithmetic, but the sale is recorded as made instead of refused.
+  it('refuses a sale at a rate not in force, unless the sale was already charged', () =>
+    db.asTenant(org, async () => {
+      const lines = [{ quantity: 2, unitPrice: 10.01, taxRate: 0.07, isService: false }];
+      await expect(engine.computeSale(db.manager(), org, { date: '2026-06-01', currencyCode: 'DOP', lines })).rejects.toMatchObject({
+        messageKey: 'invoices.tax_rate_rate_not_valid_country',
+      });
+      const charged = await engine.computeSale(db.manager(), org, { date: '2026-06-01', currencyCode: 'DOP', lines, alreadyCharged: true });
+      // 20.02 × 7 % = 1.4014, rounded to the currency as every other sale is.
+      expect(charged).toMatchObject({ subtotal: 20.02, tax: 1.4, total: 21.42 });
+    }));
 });

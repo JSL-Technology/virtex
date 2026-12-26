@@ -63,7 +63,7 @@ export class DianRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
     });
 
     if (range.secretKind !== FiscalRangeSecretKind.TECHNICAL_KEY || !range.encryptedSecret) {
-      throw new RegimeNotConfigured(this.regime, 'la ClaveTécnica de la resolución de facturación');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.co.technical_key');
     }
 
     const { xml, cufe } = this.builder.build({
@@ -72,7 +72,7 @@ export class DianRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
       customer,
       // On a nota crédito/débito: the document it corrects, with the DIAN's concepto for why.
       modifies: await modifiedDocumentOf(context.manager, context.invoice, 'CO'),
-      technicalKey: this.ranges.secretOfRange(range),
+      technicalKey: await this.ranges.secretOfRange(range),
       // The DIAN's own coding: `1` producción, `2` pruebas. The CUFE differs between the two
       // deliberately, so a document built for one environment cannot be filed into the other.
       environment: this.environmentCode(settings, { production: '1', certification: '2' }) as
@@ -133,6 +133,6 @@ export class DianRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
 
   /** The tenant's DIAN signing certificate. */
   loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate> {
-    return this.certificateFor(context, this.regime, 'su certificado de firma digital');
+    return this.certificateFor(context, this.regime, 'einvoicing.missing.co.certificate');
   }
 }

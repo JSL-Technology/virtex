@@ -1,0 +1,11 @@
+let d = await openForm();
+await fillRange(d, { type: 'E31', from: 100, to: 1, until: '31/12/2027' });
+await p.waitForTimeout(500);
+console.log('until value:', await d.locator('#fiscal-range-valid-until').inputValue());
+const saveBtn = d.getByRole('button', { name: 'Registrar', exact: true });
+await saveBtn.click(); await p.waitForTimeout(1500);
+await d.getByLabel(/^Hasta/).scrollIntoViewIfNeeded();
+await shot(p, '18-rango-desde-mayor-hasta');
+console.log('TOASTS', JSON.stringify(await toasts()));
+const t = await d.innerText(); const i = t.indexOf('Desde *'); console.log('FORM', t.slice(i, i+600));
+console.log('RESPS', JSON.stringify(resps, null, 1));

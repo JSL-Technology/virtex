@@ -1,5 +1,8 @@
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { ApprovalNotificationsListener } from './approval-notifications.listener';
+import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { testDouble } from '../../common/testing/test-double';
+import type { NotificationsService } from '../notifications.service';
 import { ApprovalDecidedEvent, ApprovalRequestedEvent } from '../../workflows/events/approval.events';
 
 /** QA B-02: approvals reach the people who must act on them, and the decision reaches the requester. */
@@ -7,13 +10,20 @@ describe('ApprovalNotificationsListener', () => {
   const notifications = { createLocalizedNotification: jest.fn() };
   const query = jest.fn();
   // A connection of its own, as the listener opens one (the request's is gone by then).
-  const runner = { connect: jest.fn(), query: jest.fn(async () => undefined), release: jest.fn(async () => undefined) };
-  const listener = new ApprovalNotificationsListener(
-    notifications as never,
-    new TenantUnitOfWork({ query, createQueryRunner: () => runner, createEntityManager: () => ({}), manager: { findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) } } as never),
-  );
+  let dataSource: ReturnType<typeof fakeTenantDataSource>;
+  let listener: ApprovalNotificationsListener;
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    dataSource = fakeTenantDataSource({ query, findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) });
+    listener = new ApprovalNotificationsListener(
+      testDouble<NotificationsService>('notifications', notifications),
+      new TenantUnitOfWork(dataSource),
+    );
+  });
+
+  // Every connection the listener opened came back clean: the cleanup verified it, nothing was discarded.
+  afterEach(() => expect(dataSource.discarded).toEqual([]));
 
   const requested: ApprovalRequestedEvent = {
     organizationId: 'org-1',

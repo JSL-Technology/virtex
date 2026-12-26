@@ -6,7 +6,7 @@ import { DomainSettingsProvider } from '../../shared/settings/domain-settings.pr
 import { BudgetSettings } from './budget-settings.entity';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
-/** What a posting past its budget line does (FINB-20), owned by budgets (ARQ-03, ADR-0038). */
+/** What a posting past its budget line does (FINB-20), owned by budgets (ARQ-03, ADR-0040). */
 @Injectable()
 export class BudgetSettingsService extends DomainSettingsProvider<BudgetSettings> {
   constructor(db: TenantUnitOfWork, registry: DomainSettingsRegistry) {

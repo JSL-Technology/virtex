@@ -352,7 +352,7 @@ for (const file of files) {
     // the inventory adjustment's own transaction, so a close cannot slip in between). What this
     // rule exists to catch is a module reaching ANOTHER module's service with its manager.
     if (t.startsWith('contracts/')) continue;
-    // The unit of work (ADR-0039) is where a transaction is OPENED, not a service it is handed to:
+    // The unit of work (ADR-0041) is where a transaction is OPENED, not a service it is handed to:
     // `this.db.transaction(async (manager) => …)` is what `this.dataSource.transaction(…)` was, and
     // TypeORM's own `DataSource` never resolved to a module here either.
     if (t === 'shared/tenancy/tenant-unit-of-work') continue;

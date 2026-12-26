@@ -1,8 +1,13 @@
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
-import { STAMP_TENANT_SQL } from '../../shared/tenancy/tenant-connection';
+import { STAMP_TENANT_SQL, stampParameters } from '../../shared/tenancy/tenant-connection';
 import { ExecutionContext } from '@nestjs/common';
 import { ExtensionScopeGuard } from './extension-scope.guard';
 import { PluginStatus } from '../entities/plugin.entity';
+import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { testDouble } from '../../common/testing/test-double';
+import type { Repository } from 'typeorm';
+import type { ConfigService } from '@nestjs/config';
+import type { TenantConsent } from '../entities/tenant-consent.entity';
 import { normalizeExtensionApiPath, extensionMayRead } from '@virtex/shared/util-auth';
 
 /**
@@ -50,15 +55,7 @@ describe('extension scope', () => {
     let consent: unknown;
     let guard: ExtensionScopeGuard;
 
-    const runner = {
-      connect: jest.fn(),
-      query: jest.fn().mockResolvedValue(undefined),
-      release: jest.fn().mockResolvedValue(undefined),
-    };
-    const dataSource = {
-      createQueryRunner: () => runner,
-      createEntityManager: () => ({}),
-    };
+    let dataSource: ReturnType<typeof fakeTenantDataSource>;
 
     beforeEach(() => {
       consent = {
@@ -72,10 +69,11 @@ describe('extension scope', () => {
         andWhere: jest.fn().mockReturnThis(),
         getOne: jest.fn(async () => consent),
       };
+      dataSource = fakeTenantDataSource();
       guard = new ExtensionScopeGuard(
-        { createQueryBuilder: () => qb } as never,
-        new TenantUnitOfWork(dataSource as never),
-        { get: (_key: string, fallback: string) => fallback } as never,
+        testDouble<Repository<TenantConsent>>('consents', { createQueryBuilder: () => qb }),
+        new TenantUnitOfWork(dataSource),
+        testDouble<ConfigService>('config', { get: (_key: string, fallback: string) => fallback }),
       );
     });
 
@@ -131,7 +129,9 @@ describe('extension scope', () => {
     it('reads the grant as the tenant the request acts in', async () => {
       await guard.canActivate(context(request('/api/v1/invoices')));
       // The company, no person (the guard runs before the request's unit of work), `job` as origin.
-      expect(runner.query).toHaveBeenCalledWith(STAMP_TENANT_SQL, ['org-1', '', '', 'job']);
+      expect(dataSource.tenantCalls).toContainEqual([STAMP_TENANT_SQL, stampParameters({ organizationId: 'org-1', origin: 'job' })]);
+      // And gave its connection back clean: the cleanup verified it, nothing was discarded.
+      expect(dataSource.discarded).toEqual([]);
     });
   });
 });

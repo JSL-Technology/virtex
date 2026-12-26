@@ -1,7 +1,9 @@
 import { SetMetadata, UseInterceptors, applyDecorators } from '@nestjs/common';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 
-export const IDEMPOTENT_KEY = 'idempotent';
+import { IDEMPOTENT_KEY } from './idempotency.constants';
+
+export { IDEMPOTENT_KEY };
 
 /**
  * The route may be retried without repeating its effect.
@@ -23,5 +25,16 @@ export const IDEMPOTENT_KEY = 'idempotent';
  * refused rather than executed, because a transition the client cannot safely retry is a transition
  * that will eventually be executed twice.
  */
-export const Idempotent = () =>
-  applyDecorators(SetMetadata(IDEMPOTENT_KEY, true), UseInterceptors(IdempotencyInterceptor));
+export interface IdempotentOptions {
+  /**
+   * The handler is idempotent by itself for a given key: it stores the key with what it produces,
+   * in the same transaction, and returns that on a repeat (audit 2026-12-14, P-01). Only then may a
+   * key left «in progress» by a crashed attempt be taken over once it is stale (`STALE_CLAIM_MS`):
+   * the retry runs the handler, which finds what the first attempt produced instead of producing it
+   * twice. Never set it on a handler that would act a second time.
+   */
+  resumable?: boolean;
+}
+
+export const Idempotent = (options: IdempotentOptions = {}) =>
+  applyDecorators(SetMetadata(IDEMPOTENT_KEY, options.resumable ? { resumable: true } : true), UseInterceptors(IdempotencyInterceptor));

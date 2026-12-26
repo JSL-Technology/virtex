@@ -43,6 +43,7 @@ import {
 } from '../treasury/entities/bank-account.entity';
 import {
   AppRoleHarness,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -93,6 +94,7 @@ describeWithDb('customer collections', () => {
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
       db.uow,
+      {} as never,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
@@ -215,9 +217,8 @@ describeWithDb('customer collections', () => {
   });
 
   afterEach(async () => {
-    await db.uow
-      .getRepository(Organization)
-      .delete({ id: organizationId });
+    // The company goes as it was made: by the owner, past the fiscal records that refuse a delete.
+    await deleteTestOrganizations(db.admin, organizationId);
     // Scoped to the pair this suite publishes, and that pair is this suite's alone: Jest runs
     // suites in parallel workers against one database and rates are not tenant-scoped, so a
     // second suite writing GBP→DOP for the same day would collide on

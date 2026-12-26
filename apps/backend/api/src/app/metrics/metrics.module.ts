@@ -2,11 +2,14 @@
 import { Module } from '@nestjs/common';
 import { PrometheusModule, makeCounterProvider, makeGaugeProvider } from '@willsoto/nestjs-prometheus';
 import { MetricsService } from './metrics.service';
+import { MetricsController } from './metrics.controller';
 
 @Module({
   imports: [
     PrometheusModule.register({
       path: '/metrics',
+      // Public to the scraper only, with its own token (METRICS_TOKEN).
+      controller: MetricsController,
       defaultMetrics: {
         enabled: true,
       },
@@ -35,6 +38,12 @@ import { MetricsService } from './metrics.service';
       // provider="simulated" grants subscriptions without charging: alert on it (IAM-P2).
       help: 'The payment provider this process charges through (1 for the active one)',
       labelNames: ['provider'],
+    }),
+    makeGaugeProvider({
+      name: 'virtex_build_info',
+      // During a rollout, or after a way back, this is what tells which version each replica runs.
+      help: 'The version and commit this process was built from (always 1)',
+      labelNames: ['version', 'commit'],
     }),
   ],
   exports: [MetricsService],

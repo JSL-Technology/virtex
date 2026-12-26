@@ -9,7 +9,7 @@ import { toIsoDate } from '../../common/dates';
 import { Journal, JournalType } from '../../journal-entries/entities/journal.entity';
 import { Ledger } from '../entities/ledger.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { ensureOrganizationSettings, organizationBooksCurrency } from '../../organizations/contracts/base-currency.contract';
+import { ensureOrganizationSettings, findOrganizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
 import { provisionAccountDefaults } from '../../chart-of-accounts/services/account-defaults.service';
 import { determineAccounts } from '../../chart-of-accounts/services/account-determination.service';
 import { LedgerSettings } from '../settings/ledger-settings.entity';
@@ -354,7 +354,8 @@ export class TenantBookkeepingProvisioner {
   ): Promise<void> {
     const tax = marketFor(country).accounting.taxDepreciation;
     if (!tax) return;
-    for (const category of tax.categories) {
+    // A conditional category (accelerated depreciation for listed goods) is the company's to adopt.
+    for (const category of tax.categories.filter((entry) => !entry.conditional)) {
       await manager.query(
         `INSERT INTO "fixed_asset_categories"
            ("organization_id", "code", "name", "name_translations", "tax_category_code", "tax_method", "tax_annual_rate")
@@ -422,7 +423,7 @@ export class TenantBookkeepingProvisioner {
     // The accounts the sales cycle posts to, by the same rule issuance uses (ARQ-02): the column a
     // person set, else the account the chart tags with the role. A gap here is a refusal there.
     const accounts = await determineAccounts(manager, organizationId, SALES_CYCLE_ROLES);
-    if ((await organizationBooksCurrency(manager, organizationId)) === null) {
+    if ((await findOrganizationBaseCurrency(manager, organizationId)) === null) {
       gaps.push('invoices.gaps.accounting_settings');
     } else {
       if (!accounts[AccountRole.ACCOUNTS_RECEIVABLE]) gaps.push('invoices.gaps.receivables_account');

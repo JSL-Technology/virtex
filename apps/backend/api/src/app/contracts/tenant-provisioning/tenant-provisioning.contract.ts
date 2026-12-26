@@ -59,6 +59,8 @@ export const TENANT_PROVISIONING_ORDER = {
   CHART_OF_ACCOUNTS: 200,
   /** `FISCAL_PACKAGE`: settings, ledger, journals, series and periods, from the chart's roles (accounting). */
   BOOKKEEPING: 300,
+  /** `FISCAL_PACKAGE`: the standard payment terms, named in the books' language (finance). */
+  PAYMENT_TERMS: 400,
 } as const;
 
 /**

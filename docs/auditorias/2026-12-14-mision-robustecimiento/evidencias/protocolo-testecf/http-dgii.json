@@ -1,0 +1,20 @@
+[
+  {
+    "at": "2026-12-14T02:12:32.559Z",
+    "method": "GET",
+    "url": "https://ecf.dgii.gov.do/testecf/autenticacion/api/autenticacion/semilla",
+    "params": null,
+    "status": 200,
+    "ms": 814,
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<SemillaModel xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\r\n  <valor>i3q7IqnYQ6M0vvN3ahRVZGuRgARGhI+r1coyac42nyTJmHlUZ3slh0Po6ritiXu9MEiU6icwuuZ9QSNpzUHsb67lNBKdL9D+VEW2hJLI5s6WW704MaM2a/uydRGX1bkHZPf5AXetuviKp5yjEL05fw==</valor>\r\n  <fecha>2026-12-13T22:12:32.517536-04:00</fecha>\r\n</SemillaModel>"
+  },
+  {
+    "at": "2026-12-14T02:12:33.017Z",
+    "method": "POST",
+    "url": "https://ecf.dgii.gov.do/testecf/autenticacion/api/autenticacion/validarsemilla",
+    "params": null,
+    "status": 400,
+    "ms": 445,
+    "body": "Tipo de certificado no admitido"
+  }
+]

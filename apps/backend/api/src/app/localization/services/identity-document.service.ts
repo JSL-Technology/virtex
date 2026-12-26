@@ -1,3 +1,4 @@
+import { countryToday } from '../../shared/fiscal-clock';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { IdentityDocumentType } from '../entities/identity-document-type.entity';
@@ -178,7 +179,7 @@ export class IdentityDocumentService implements OnModuleInit {
     filters: { appliesTo?: DocumentAppliesTo; usedFor?: DocumentContext } = {},
   ): Promise<IdentityDocumentType[]> {
     const country = (countryCode ?? '').trim().toUpperCase();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = countryToday(country);
     const rows = await this.all();
 
     return rows.filter((row) => {

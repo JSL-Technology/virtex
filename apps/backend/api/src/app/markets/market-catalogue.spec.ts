@@ -128,9 +128,29 @@ describe('market catalogue', () => {
 
     it('says what the taxpayer must supply wherever coverage waits on them', () => {
       for (const line of coverageFor(code).capabilities) {
+        // Read by whoever is choosing the product: no name of a constant.
+        expect(line.detail ?? '').not.toMatch(/\b[A-Z]+_[A-Z_]+\b/);
         if (line.level === 'needs-credentials' || line.level === 'needs-configuration') {
           expect(line.requires?.trim()).toBeTruthy();
         }
+      }
+    });
+
+    it('recognises its authority\'s messages only by wording it can cite, each under its own key', () => {
+      const messages = market.einvoicing.authorityMessages;
+      if (!messages) return;
+      expect(messages.language).toMatch(/^[a-z]{2,3}(?:-[A-Z]{2})?$/);
+      const ids = messages.catalogue.map((entry) => entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const entry of messages.catalogue) {
+        expect(entry.id).toMatch(/^[a-z][a-z_]*$/);
+        // The key is the market's own: `einvoicing.<cc>.authority_message.<id>`.
+        expect(entry.messageKey).toBe(`einvoicing.${code.toLowerCase()}.authority_message.${entry.id}`);
+        // A wording nobody can trace to the authority's document, or to where it was seen, is a guess.
+        expect([entry.id, entry.source.trim().length > 20]).toEqual([entry.id, true]);
+        // Matched whole: a message that says more than the wording is not this message.
+        expect([entry.id, entry.pattern.source.startsWith('^') && entry.pattern.source.endsWith('$')]).toEqual([entry.id, true]);
+        expect(entry.pattern.flags).toContain('i');
       }
     });
   });

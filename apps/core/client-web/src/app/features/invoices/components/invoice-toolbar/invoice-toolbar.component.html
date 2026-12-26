@@ -20,7 +20,7 @@
   @if (!isNew) {
     <div class="toolbar-group">
       @if (canCollect) {
-        <button class="tool-btn text-btn tool-btn--primary" (click)="collectRequested.emit()" type="button">
+        <button class="tool-btn text-btn" [class.tool-btn--primary]="collectIsMain" (click)="collectRequested.emit()" type="button">
           <lucide-icon [img]="CollectIcon" size="16" aria-hidden="true"></lucide-icon>
           <span>{{ 'invoices.invoice_toolbar.collect' | translate }}</span>
         </button>

@@ -9,7 +9,7 @@ import {
   UpdateBankAccountDto,
 } from './dto/bank-account.dto';
 import { Account } from '../chart-of-accounts/entities/account.entity';
-import { organizationBooksCurrency } from '../organizations/contracts/base-currency.contract';
+import { findOrganizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { LedgerPostingLine, LedgerPostingRegistry, PostedLedgerEntry } from '../contracts/ledger-posting/ledger-posting.contract';
@@ -460,7 +460,7 @@ export class TreasuryService {
         where: { organizationId, isActive: true },
         order: { name: 'ASC' },
       }),
-      organizationBooksCurrency(this.db.manager, organizationId),
+      findOrganizationBaseCurrency(this.db.manager, organizationId),
       this.ledgerPosting.defaultLedger(this.db.manager, organizationId),
     ]);
 

@@ -1,0 +1,41 @@
+# CI de main en 006a5cdd (run 49106839454, 13-dic-2026): conclusión failure
+# Job 'main', pasos fallidos: design system tokens and contrast; tenant isolation policies cover every tenant table; npm run verify:boundaries
+# Workflow 'Merge discipline' (run 49106839448): 'The merged pull request had a green «CI required»' = failure
+
+## design system tokens
+  Tokens usados pero nunca definidos: 3
+    --border-danger
+    --surface-danger-subtle
+    --vx-space-4
+
+
+El guardián de tokens ha fallado.
+Guardián de tokens
+
+  Colores literales: ninguno fuera del sistema de diseño.
+  Secuestro de tokens globales: ninguno.
+## verify:rls
+  ✓ ninguna tabla nombra la empresa en camelCase
+  ✗ toda tabla está protegida o clasificada explícitamente
+      esperado [], obtenido ["storage_pending_deletions"]
+## verify:boundaries
+
+✗ 2 par(es) empeoraron respecto al baseline:
+
+   forbidden-dependency:spec: plataforma -> identidad   1 → 4  (+3)
+       common/phone/e164.spec.ts:4  ../../auth/dto/auth-payloads.dto
+       common/phone/e164.spec.ts:5  ../../users/dto/update-profile.dto
+       common/phone/e164.spec.ts:6  ../../auth/services/sms.provider
+       i18n/validation-messages.spec.ts:18  ../auth/dto/register-user.dto
+   private-import:spec: plataforma -> identidad   1 → 4  (+3)
+       common/phone/e164.spec.ts:4  ../../auth/dto/auth-payloads.dto
+       common/phone/e164.spec.ts:5  ../../users/dto/update-profile.dto
+       common/phone/e164.spec.ts:6  ../../auth/services/sms.provider
+       i18n/validation-messages.spec.ts:18  ../auth/dto/register-user.dto
+
+  La frontera está declarada en tools/verify/module-boundaries.config.mjs.
+  Para ver todo el detalle: npm run verify:boundaries -- --report
+
+
+## Rulesets del repositorio (gh api repos/JSL-Technology/virtex/rulesets)
+[]

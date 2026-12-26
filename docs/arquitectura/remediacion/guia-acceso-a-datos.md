@@ -1,7 +1,7 @@
 # Guía de acceso a datos
 
 Cómo lee y escribe la base de datos un servicio de Virtex. La decisión está en
-[ADR-0039](../adr/0039-unidad-de-trabajo-explicita.md) y las garantías en el
+[ADR-0041](../adr/0041-unidad-de-trabajo-explicita.md) y las garantías en el
 [contrato de `TenantUnitOfWork`](contrato-tenant-unit-of-work.md). El gate `npm run verify:data-access`
 rechaza lo que esta guía prohíbe.
 

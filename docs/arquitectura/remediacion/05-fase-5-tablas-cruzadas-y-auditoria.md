@@ -13,14 +13,14 @@ Estados:
 
 Ningún commit de esta fase está verificado todavía en CI.
 
-Decisiones: [ADR-0041](../adr/0041-politicas-propias-para-filas-sin-una-empresa.md) (AUDIT-008) y
-[ADR-0042](../adr/0042-auditoria-de-filas-en-la-base.md) (AUDIT-010).
+Decisiones: [ADR-0043](../adr/0043-politicas-propias-para-filas-sin-una-empresa.md) (AUDIT-008) y
+[ADR-0044](../adr/0044-auditoria-de-filas-en-la-base.md) (AUDIT-010).
 
 ## 5a · La conexión lleva a la persona
 
 | Cambio | Estado | Evidencia |
 |---|---|---|
-| Cuatro claims por unidad de trabajo: `app.current_organization`, `app.current_user_id`, `app.current_impersonator_id` y `app.current_origin`. Un claim ausente se estampa vacío. | I · P · PG | `tenant-connection.spec.ts`; «a request stamps the company, the person, the impersonator and the origin, and none survives the return» |
+| Cinco claims por unidad de trabajo: `app.current_organization`, `app.current_user_id`, `app.current_impersonator_id`, `app.current_origin` y `app.current_api_key_id` (la clave de API de main, R-16). Un claim ausente se estampa vacío. | I · P · PG | `tenant-connection.spec.ts`; «a request stamps the company, the person, the impersonator, the origin and the API key, and none survives the return» |
 | `returnTenantConnection` reinicia los cuatro en una ida y vuelta y los relee. Si sobrevive uno, o la relectura no devuelve fila, la conexión se destruye. | I · P | `tenant-connection.spec.ts`: un caso por claim |
 | Un id de persona que no es uuid no se estampa. | I · P | «does not stamp a person id that is not a uuid» |
 | El interceptor estampa la persona, quien suplanta y el patrón de la ruta. Nunca la URL. | I | `requestOrigin` en `tenant-connection.interceptor.ts` |
@@ -160,7 +160,7 @@ recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id I
 ### Despliegue
 
 - **Datos:** la migración no cambia datos ni depende de la versión de la aplicación. Los claims se
-  estampan desde ADR-0041, y una conexión sin ellos queda registrada con origen
+  estampan desde ADR-0043, y una conexión sin ellos queda registrada con origen
   `sql:<rol>@<programa>`.
 - **Escritura:** desde que se aplica, cada escritura a una tabla auditada escribe además su fila. Es
   un INSERT más por fila cambiada, en la misma sentencia.

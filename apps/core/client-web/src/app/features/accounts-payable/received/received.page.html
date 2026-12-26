@@ -1,0 +1,81 @@
+<vx-list-shell
+  titleKey="accounts_payable.received.title"
+  subtitleKey="accounts_payable.received.subtitle"
+  [count]="count()"
+  [loading]="loading()"
+  [error]="error() ? 'accounts_payable.received.load_failed' : null"
+  [empty]="empty()"
+  (reload)="load()"
+>
+  <label listFilters class="doc-check">
+    <input type="checkbox" [checked]="onlyPending()" (change)="togglePending()" />
+    <span>{{ 'accounts_payable.received.only_pending' | translate }}</span>
+  </label>
+
+  @if (anyTakesAnswer()) {
+    <p listFilters class="doc-check">{{ 'accounts_payable.received.answer.optional' | translate }}</p>
+  }
+
+  <div listEmpty class="empty-copy">
+    <p class="ls__state-title">{{ 'accounts_payable.received.empty_title' | translate }}</p>
+    <p class="ls__state-help">{{ 'accounts_payable.received.empty_help' | translate }}</p>
+  </div>
+
+  <div class="table-container card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ 'accounts_payable.received.document' | translate }}</th>
+          <th>{{ 'accounts_payable.received.issue_date' | translate }}</th>
+          <th>{{ 'accounts_payable.received.supplier' | translate }}</th>
+          <th class="numeric">{{ 'accounts_payable.received.total' | translate }}</th>
+          <th>{{ 'accounts_payable.received.received_at' | translate }}</th>
+          <th>{{ 'accounts_payable.received.answer.title' | translate }}</th>
+          <th>{{ 'accounts_payable.received.bill' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of visible(); track row.id) {
+          <tr>
+            <td>{{ row.documentNumber }}</td>
+            <td>{{ row.issueDate ? (row.issueDate | vxDate: 'date' : true) : '—' }}</td>
+            <td>
+              {{ row.supplier?.name ?? row.issuerName ?? row.issuerTaxId }}
+              @if (row.supplier || row.issuerName) {
+                <div class="muted">{{ row.issuerTaxId }}</div>
+              }
+            </td>
+            <td class="numeric">
+              @if (row.total !== null) {
+                <vx-amount [value]="+row.total" />
+              } @else {
+                —
+              }
+            </td>
+            <td>{{ row.receivedAt | vxDate: 'dateTime' }}</td>
+            <td><app-received-answer [row]="row" (answered)="onAnswered($event)" /></td>
+            <td>
+              @if (row.billId) {
+                <a class="table-link" [routerLink]="['/accounts-payable', row.billId]">{{ 'accounts_payable.received.view_bill' | translate }}</a>
+              } @else if (!toEnter(row)) {
+                <span class="muted">{{ 'accounts_payable.received.refused_not_a_purchase' | translate }}</span>
+              } @else {
+                <vx-badge tone="warning">{{ 'accounts_payable.received.pending' | translate }}</vx-badge>
+                <a
+                  *appHasPermission="'accounts_payable:create'"
+                  class="table-link"
+                  routerLink="/accounts-payable/new"
+                  [queryParams]="{ fromReceived: row.id }"
+                  >{{ 'accounts_payable.received.enter_bill' | translate }}</a
+                >
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (nextCursor()) {
+    <button type="button" class="secondary-button doc-more" [disabled]="loadingMore()" (click)="load(true)">{{ 'common.load_more' | translate }}</button>
+  }
+</vx-list-shell>

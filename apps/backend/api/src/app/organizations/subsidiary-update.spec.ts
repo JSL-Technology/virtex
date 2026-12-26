@@ -1,6 +1,7 @@
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { OrganizationsService } from './organizations.service';
+import { organizationsServiceWith } from './testing/organizations-service';
 import { AppRoleHarness, createTestOrganization, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
 
 /**
@@ -20,17 +21,10 @@ describeWithDb('OrganizationsService.updateSubsidiary', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    const organizations = new OrganizationsService(
-      db.uow.getRepository(Organization),
-      db.uow.getRepository(OrganizationSubsidiary),
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-    );
+    const organizations = organizationsServiceWith({
+      organizationRepository: db.uow.getRepository(Organization),
+      subsidiaryRepository: db.uow.getRepository(OrganizationSubsidiary),
+    });
     service = {
       updateSubsidiary: (parent, child, dto) => db.asTenant(parent, () => organizations.updateSubsidiary(parent, child, dto)),
     };

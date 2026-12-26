@@ -76,6 +76,13 @@ export interface ReceivedCostAdjustment {
  * exists to prevent, so both happen in the caller's transaction or neither does.
  */
 export abstract class GoodsReceiptPort {
+  /**
+   * Hold the goods a document moves until its transaction ends. Called before anything else the
+   * document takes — a fiscal number, an entry — so that two of them never wait for each other;
+   * `receiveGoods` and `returnGoods` do it for their own lines.
+   */
+  abstract holdGoods(manager: EntityManager, organizationId: string, productIds: Iterable<string | null | undefined>): Promise<void>;
+
   abstract receiveGoods(
     manager: EntityManager,
     organizationId: string,
@@ -97,7 +104,7 @@ export abstract class GoodsReceiptPort {
   ): Promise<string | null>;
 
   /**
-   * Carry a price difference on received goods into the value of the stock that is still on hand.
+   * Carry the price differences of received goods into the value of the stock that is still on hand.
    *
    * The receipt valued the goods at the order's price; the invoice says what they cost. For a
    * weighted-average item, the share of those goods still in the warehouse takes its share of the
@@ -107,11 +114,11 @@ export abstract class GoodsReceiptPort {
    *
    * Giving a difference back (a negative `amount` with `quantity` the units that absorbed it)
    * comes out in full only while those units are still on hand; otherwise less comes back, and
-   * the caller decides what that means.
+   * the caller decides what that means. The answers come in the order of the adjustments.
    */
-  abstract absorbReceivedCostDifference(
+  abstract absorbReceivedCostDifferences(
     manager: EntityManager,
     organizationId: string,
-    adjustment: ReceivedCostAdjustment,
-  ): Promise<{ absorbed: number; units: number }>;
+    adjustments: readonly ReceivedCostAdjustment[],
+  ): Promise<Array<{ absorbed: number; units: number }>>;
 }

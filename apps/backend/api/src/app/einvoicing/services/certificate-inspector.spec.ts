@@ -164,7 +164,7 @@ describe('assertStoredCertificateUsable', () => {
 
   it("refuses one whose company's identifier has since changed", () => {
     expect(
-      refusal(() => assertStoredCertificateUsable(stored, { country: 'DO', taxId: '131190317' }, DO, ALLOW_TEST)),
+      refusal(() => assertStoredCertificateUsable(stored, { country: 'DO', taxId: '131190316' }, DO, ALLOW_TEST)),
     ).toBe('einvoicing.certificate.belongs_to_other_company');
   });
 
@@ -174,5 +174,64 @@ describe('assertStoredCertificateUsable', () => {
         assertStoredCertificateUsable({ ...stored, isTest: true }, colmado, DO, { allowTestCertificates: false }),
       ),
     ).toBe('einvoicing.certificate.self_signed');
+  });
+});
+
+/**
+ * QA-26: the day a refusal names is a day of the company's calendar.
+ *
+ * A certificate's validity ends at an instant. The refusal cut it with `toISOString()`, so one that
+ * expired at 21:00 in Santo Domingo on 18 December was announced as expired «el 19/12/2026».
+ */
+describe('the dates a certificate refusal names', () => {
+  const stored = { holderKind: 'company', holderTaxId: '130456781', subjectCommonName: 'Colmado La Esquina SRL' };
+  // 01:00 UTC on the 19th is 21:00 on the 18th in Santo Domingo (UTC−4, no daylight saving).
+  const eveningOfThe18th = new Date('2026-12-19T01:00:00Z');
+  const now = new Date('2026-12-19T03:00:00Z');
+
+  function params(run: () => unknown): Record<string, unknown> {
+    try {
+      run();
+    } catch (error) {
+      if (error instanceof BadRequestError) return error.params ?? {};
+      throw error;
+    }
+    throw new Error('expected a refusal');
+  }
+
+  it('dates the expiry of a stored certificate in the country of the company', () => {
+    expect(
+      params(() => assertStoredCertificateUsable({ ...stored, notAfter: eveningOfThe18th }, colmado, DO, { ...ALLOW_TEST, now })),
+    ).toEqual({ expiredOn: '2026-12-18' });
+  });
+
+  it('dates the expiry of an uploaded certificate the same way', () => {
+    const facts = { ...inspectCertificate(load('test-ecf-do-130456781.p12')), notAfter: eveningOfThe18th };
+    expect(params(() => assessCertificate(facts, colmado, DO, { ...ALLOW_TEST, now }))).toEqual({ expiredOn: '2026-12-18' });
+  });
+
+  it("follows the company's own zone when it records one", () => {
+    // 04:30 UTC on the 19th: already the 19th in Santo Domingo, still 23:30 on the 18th in Bogotá.
+    const late = new Date('2026-12-19T04:30:00Z');
+    const later = new Date('2026-12-19T06:00:00Z');
+    const inBogota = { ...colmado, timeZone: 'America/Bogota' };
+    expect(
+      params(() => assertStoredCertificateUsable({ ...stored, notAfter: late }, inBogota, DO, { ...ALLOW_TEST, now: later })),
+    ).toEqual({ expiredOn: '2026-12-18' });
+    expect(
+      params(() => assertStoredCertificateUsable({ ...stored, notAfter: late }, colmado, DO, { ...ALLOW_TEST, now: later })),
+    ).toEqual({ expiredOn: '2026-12-19' });
+  });
+
+  it('dates a certificate not yet in force the same way', () => {
+    const startsTheEveningOfThe18th = {
+      ...inspectCertificate(load('test-ecf-do-130456781.p12')),
+      notBefore: eveningOfThe18th,
+      notAfter: new Date('2030-01-01T00:00:00Z'),
+    };
+    const before = new Date('2026-12-18T20:00:00Z');
+    expect(params(() => assessCertificate(startsTheEveningOfThe18th, colmado, DO, { ...ALLOW_TEST, now: before }))).toEqual({
+      date: '2026-12-18',
+    });
   });
 });

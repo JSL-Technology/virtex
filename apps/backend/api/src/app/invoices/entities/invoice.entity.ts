@@ -35,6 +35,18 @@ export enum InvoiceStatus {
   CREDIT_NOTE = 'Credit Note',
 }
 
+/**
+ * What the customer gives for what the document delivers.
+ *
+ * `GRATUITOUS` is a delivery free of charge — a sample, a gift — that the market's law still treats
+ * as a transfer (`MarketDocuments.gratuitousTransfer`): the document states the goods' value and
+ * the consumption tax owed on it, the company bears both, and nobody owes it anything. Not a sale
+ * at price zero: a zero price states no value, and the tax the law charges on that value would be
+ * left undeclared (audit 2026-12-13, F-07).
+ */
+export const INVOICE_CONSIDERATIONS = ['ONEROUS', 'GRATUITOUS'] as const;
+export type InvoiceConsideration = (typeof INVOICE_CONSIDERATIONS)[number];
+
 /** How a VOID document came to be void. */
 export enum CancellationMode {
   /** A commercial document the authority never saw, voided because nothing had touched it. */
@@ -43,6 +55,25 @@ export enum CancellationMode {
   REPORTED = 'REPORTED',
   /** Reversed in full by a credit note: still the sale it was, corrected by the note. */
   CREDIT_NOTE = 'CREDIT_NOTE',
+  /**
+   * Annulled because the authority rejected its electronic document: it never existed fiscally, so
+   * it leaves the sales report and its number, where the authority did not spend it, is reissued.
+   */
+  REJECTED = 'REJECTED',
+  /**
+   * Annulled before its authority ever received its electronic document (QA-05): withdrawn, never
+   * sent. It never existed fiscally either: it leaves every report, and its number goes back to its
+   * range for the next document.
+   */
+  WITHDRAWN = 'WITHDRAWN',
+}
+
+/** The ways out of a document the authority holds no valid electronic document for: it never existed fiscally. */
+export const NEVER_FILED_CANCELLATIONS: readonly CancellationMode[] = [CancellationMode.REJECTED, CancellationMode.WITHDRAWN];
+
+/** Whether a document was annulled because the authority holds no valid document for it. */
+export function neverFiled(mode: CancellationMode | null | undefined): boolean {
+  return !!mode && NEVER_FILED_CANCELLATIONS.includes(mode);
 }
 
 export enum InvoiceType {
@@ -72,22 +103,52 @@ export enum PaymentMethod {
 @Index('IDX_invoices_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
 @Check('CHK_invoices_payment_schedule', `"payment_schedule" IS NULL OR (jsonb_typeof("payment_schedule") = 'array' AND jsonb_array_length("payment_schedule") >= 1)`)
 @Audited()
+@Check('CHK_invoices_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'invoices' })
+@Check('CHK_invoices_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Check(
   'CHK_invoices_adjustment_reason',
   `"adjustment_reason" IS NULL OR "adjustment_reason" IN (${ADJUSTMENT_REASONS.map((reason) => `'${reason}'`).join(', ')})`,
 )
-@Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE')`)
+@Check('CHK_invoices_document_discount_rate', `"document_discount_rate" >= 0 AND "document_discount_rate" < 1`)
+@Check('CHK_invoices_service_charge_rate', `"service_charge_rate" >= 0 AND "service_charge_rate" <= 0.5`)
+@Check(
+  'CHK_invoices_withholding_override_rates',
+  `("withholding_override_tax_rate" IS NULL OR "withholding_override_tax_rate" BETWEEN 0 AND 1) AND ("withholding_override_income_tax_rate" IS NULL OR "withholding_override_income_tax_rate" BETWEEN 0 AND 1)`,
+)
+@Check('CHK_invoices_consideration', `"consideration" IN ('ONEROUS', 'GRATUITOUS')`)
+// A delivery free of charge is owed by nobody and paid by nobody: no receivable, no withholding (no
+// payment to withhold from) and no service charge (no service billed). Enforced here so no path —
+// a migration, an import, a future screen — can record one that is half a sale.
+@Check(
+  'CHK_invoices_gratuitous_owes_nothing',
+  `"consideration" <> 'GRATUITOUS' OR ("net_receivable" = 0 AND "balance" = 0 AND "service_charge" = 0 AND "tax_withheld" = 0 AND "income_tax_withheld" = 0)`,
+)
+@Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE', 'REJECTED', 'WITHDRAWN')`)
+// The buyer's document is named by both halves of the catalogue's key, and only beside a number
+// (migration InvoiceBuyerDocument1790131800000, QA-04).
+@Check(
+  'CK_invoices_customer_tax_id_document',
+  `("customer_tax_id_type" IS NULL AND "customer_tax_id_country" IS NULL) OR ("customer_tax_id_type" IS NOT NULL AND "customer_tax_id_country" IS NOT NULL AND "customer_tax_id" IS NOT NULL)`,
+)
+@Check('CK_invoices_customer_country', `"customer_country" IS NULL OR "customer_country" ~ '^[A-Z]{2}$'`)
 @Index('IDX_invoices_org_issue_date', ['organizationId', 'issueDate'])
+// What was issued on paper during a contingency is found by its moment, not its calendar date (R-03).
+@Index('IDX_invoices_org_issued_at', ['organizationId', 'issuedAt'])
+@Index('IDX_invoices_org_created', ['organizationId', 'createdAt', 'id'])
+@Index('IDX_invoices_org_external_reference', ['organizationId', 'externalReference'], { where: '"external_reference" IS NOT NULL' })
 @Index('IDX_invoices_org_status', ['organizationId', 'status'])
 @Index('IDX_invoices_org_customer', ['organizationId', 'customerId'])
 // One fiscal number per tenant, enforced by the database rather than by hope. Re-provisioning a
 // range used to reset the counter and silently reissue numbers already on customers' invoices; the
 // overlap check in FiscalRangeService.register prevents it, and this index is what makes the
-// guarantee hold even if a future path forgets to ask.
+// guarantee hold even if a future path forgets to ask. A document annulled because the authority
+// rejected it, or withdrawn before it ever received it, never existed fiscally: the number it
+// carried, where the authority did not spend it, goes to the next document (audit 2026-12-12,
+// N-02; QA-05).
 @Index('UQ_invoices_org_fiscal_number', ['organizationId', 'fiscalNumber'], {
   unique: true,
-  where: '"fiscal_number" IS NOT NULL',
+  where: `"fiscal_number" IS NOT NULL AND "cancellation_mode" IS DISTINCT FROM 'REJECTED' AND "cancellation_mode" IS DISTINCT FROM 'WITHDRAWN'`,
 })
 @Index('UQ_invoices_org_number', ['organizationId', 'invoiceNumber'], { unique: true })
 // The numbers already drawn from a range, for registering a new range that must not overlap them
@@ -155,6 +216,18 @@ export class Invoice {
   fiscalSeries?: string | null;
 
   /**
+   * What the market's authority asks of THIS document beyond its figures, by the keys the market
+   * declares document-level (`FiscalFieldSpec.documentLevel`): the Dominican `TipoIngresos`.
+   *
+   * A draft holds only what was stated for it. Issuing freezes every answer the document declares —
+   * the stated one, else the one of the document it modifies, else the company's — so the e-CF and
+   * every return that lists the document read one value, whatever the company's profile says later
+   * (audit 2026-12-13, F-06). Validated against the market's catalogue before it is written.
+   */
+  @Column({ name: 'fiscal_attributes', type: 'jsonb', default: () => `'{}'` })
+  fiscalAttributes!: Record<string, string>;
+
+  /**
    * One customer column, with a foreign key.
    *
    * The table used to carry BOTH `"customerId" varchar NOT NULL` (from a bare `@Column()`) and
@@ -187,6 +260,24 @@ export class Invoice {
 
   @Column({ name: 'customer_tax_id', type: 'varchar', nullable: true })
   customerTaxId?: string | null;
+
+  /**
+   * Which document `customerTaxId` is, by the identity-document catalogue's key, frozen with it
+   * (QA-04). A Dominican RNC and a passport are both "the buyer's identifier", and the e-CF sends
+   * them in different elements; reading the kind from the customer at send time would describe the
+   * old number by a newer record. Both or neither (`CK_invoices_customer_tax_id_document`); null on
+   * a document whose kind was never known, which readers judge by the number's shape.
+   */
+  @Column({ name: 'customer_tax_id_type', type: 'varchar', length: 32, nullable: true })
+  customerTaxIdType?: string | null;
+
+  /** The country that issued that document: `XX` for a passport, as the catalogue files it. */
+  @Column({ name: 'customer_tax_id_country', type: 'char', length: 2, nullable: true })
+  customerTaxIdCountry?: string | null;
+
+  /** Where the buyer is, ISO 3166-1 alpha-2, frozen at issuance (`PaisComprador` of an export). */
+  @Column({ name: 'customer_country', type: 'char', length: 2, nullable: true })
+  customerCountry?: string | null;
 
   @Column('date')
   issueDate: string;
@@ -347,6 +438,32 @@ export class Invoice {
   withholdingOverrideReason: string | null;
 
   /**
+   * The withholding rates the person stated against the regime, kept with the reason above.
+   *
+   * Null unless there is an override. A draft is rebuilt from what was stated each time it is
+   * edited; without these the edit screen could only send the regime's rates back, and the
+   * override would vanish on the first save.
+   */
+  @Column('decimal', { name: 'withholding_override_tax_rate', precision: 7, scale: 6, nullable: true, transformer: numericTransformer })
+  withholdingOverrideTaxRate: number | null;
+
+  @Column('decimal', { name: 'withholding_override_income_tax_rate', precision: 7, scale: 6, nullable: true, transformer: numericTransformer })
+  withholdingOverrideIncomeTaxRate: number | null;
+
+  /**
+   * The document discount as stated, a fraction of the subtotal; `discountTotal` is its result.
+   *
+   * Stored for the same reason as the rates above: a draft is rebuilt from what was stated, and an
+   * amount cannot be turned back into the rate that produced it exactly.
+   */
+  @Column('decimal', { name: 'document_discount_rate', precision: 7, scale: 6, default: 0, transformer: numericTransformerNotNull })
+  documentDiscountRate: number;
+
+  /** The statutory service charge as stated (the 10 % propina legal in RD); `serviceCharge` is its result. */
+  @Column('decimal', { name: 'service_charge_rate', precision: 7, scale: 6, default: 0, transformer: numericTransformerNotNull })
+  serviceChargeRate: number;
+
+  /**
    * How the tax rate was determined, in a market that has no national rate.
    *
    * The United States and Brazil levy sub-nationally: what a buyer pays is the sum of a state,
@@ -434,6 +551,10 @@ export class Invoice {
   @Column({ type: 'enum', enum: InvoiceType, default: InvoiceType.INVOICE })
   type: InvoiceType;
 
+  /** See `InvoiceConsideration`. A note follows the document it modifies. */
+  @Column({ type: 'varchar', length: 16, default: 'ONEROUS' })
+  consideration: InvoiceConsideration;
+
   @Column({
     name: 'payment_method',
     type: 'enum',
@@ -456,6 +577,10 @@ export class Invoice {
 
   @Column({ type: 'text', nullable: true })
   notes?: string;
+
+  /** What another system calls this invoice — its order number — when one created it (audit R-16). */
+  @Column({ name: 'external_reference', type: 'varchar', length: 64, nullable: true })
+  externalReference?: string | null;
 
   /** Set on a credit/debit note: the invoice it modifies. */
   @Column({ name: 'original_invoice_id', type: 'uuid', nullable: true })
@@ -519,7 +644,8 @@ export class Invoice {
   @Column({ name: 'cancellation_cost_journal_entry_id', type: 'uuid', nullable: true })
   cancellationCostJournalEntryId?: string | null;
 
-  @Column({ length: 3, default: 'USD', name: 'currency_code' })
+  // Stated by every writer, never assumed (migration DocumentCurrencyWithoutDefault).
+  @Column({ length: 3, name: 'currency_code' })
   currencyCode: string;
 
   @ManyToOne(() => Currency)
@@ -563,6 +689,24 @@ export class Invoice {
 
   @VersionColumn()
   version: number;
+
+  /**
+   * The transaction that took the document out of draft. Written only by the database
+   * (`trg_invoices_snapshot_immutable`): once it commits, the amounts and lines of the document are
+   * frozen there, whatever code path writes (IssuedInvoiceSnapshotImmutable1790131200000). Never
+   * read or written by the application; mapped so the schema and the entities describe one table.
+   */
+  @Column({
+    type: 'bigint',
+    name: 'sealed_by_transaction',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+    comment:
+      'Transaction that took the document out of draft (pg_current_xact_id). Written only by trg_invoices_snapshot_immutable; NULL on a draft and on documents issued before the guard existed.',
+  })
+  readonly sealedByTransaction?: string | null;
 
   /** Amount still creditable by a credit note, in transaction currency. */
   get creditableRemaining(): number {

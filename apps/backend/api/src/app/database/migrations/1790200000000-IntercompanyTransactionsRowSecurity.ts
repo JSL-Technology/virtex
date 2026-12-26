@@ -90,6 +90,9 @@ export class IntercompanyTransactionsRowSecurity1790200000000 implements Migrati
           from_organization_id = NULLIF(current_setting('app.current_organization', true), '')::uuid
           OR to_organization_id = NULLIF(current_setting('app.current_organization', true), '')::uuid
         )`);
+    // The schema's owner maintains every company's rows here too, as on every table under row-level
+    // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
+    await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
@@ -98,6 +101,7 @@ export class IntercompanyTransactionsRowSecurity1790200000000 implements Migrati
     await queryRunner.query(`DROP POLICY IF EXISTS intercompany_parties_read ON intercompany_transactions`);
     await queryRunner.query(`ALTER TABLE intercompany_transactions NO FORCE ROW LEVEL SECURITY`);
     await queryRunner.query(`ALTER TABLE intercompany_transactions DISABLE ROW LEVEL SECURITY`);
+    await queryRunner.query(`DROP POLICY IF EXISTS schema_owner ON intercompany_transactions`);
     await queryRunner.query(`DROP TRIGGER IF EXISTS intercompany_transactions_parties_fixed ON intercompany_transactions`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS intercompany_transactions_parties_fixed()`);
   }

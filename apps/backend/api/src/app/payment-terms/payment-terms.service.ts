@@ -19,7 +19,7 @@ import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tena
 
 /**
  * The payment terms a company starts with: due on receipt — the default — and net 15, 30 and 60
- * days. The same codes `PaymentTerms1789980000000` gives the terms it creates from the day counts
+ * days. The same codes `PaymentTerms1790140400000` gives the terms it creates from the day counts
  * companies had, so a company created before and one created after that migration hold the same
  * master.
  */

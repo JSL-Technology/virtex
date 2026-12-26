@@ -1,7 +1,7 @@
 # Contrato de `TenantUnitOfWork`
 
 Fuente: `apps/backend/api/src/app/shared/tenancy/tenant-unit-of-work.ts`. Decisión:
-[ADR-0039](../adr/0039-unidad-de-trabajo-explicita.md).
+[ADR-0041](../adr/0041-unidad-de-trabajo-explicita.md).
 
 ## Qué es una unidad de trabajo
 
@@ -53,7 +53,7 @@ La unidad de trabajo se cierra en `returnTenantConnection`:
 |---|---|
 | `organizationId()` / `tenantManager()` sin unidad de trabajo | `Error('No tenant unit of work: …')` |
 | Escritura de otra empresa dentro de una unidad de trabajo | `QueryFailedError` de PostgreSQL (`row-level security`) |
-| Pool agotado | error de pg-pool `timeout exceeded when trying to connect` dentro de `DB_POOL_ACQUIRE_TIMEOUT_MS`; se cuenta en `db_pool_acquire_timeouts_total` |
+| Pool agotado | error de pg-pool `timeout exceeded when trying to connect` dentro de `DB_POOL_WAIT_MS`; se cuenta en `db_pool_acquire_timeouts_total` |
 | `within(org)` dentro de una unidad de trabajo de **otra** empresa | abre una propia para `org` (no reutiliza la ajena; corregido en la fase 4) |
 
 ## Señales

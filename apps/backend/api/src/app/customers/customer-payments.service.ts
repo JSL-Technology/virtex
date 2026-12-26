@@ -7,6 +7,7 @@ import {
   CustomerPaymentStatus,
 } from './entities/customer-payment.entity';
 import { CustomerPaymentLine } from './entities/customer-payment-line.entity';
+import { publishPaymentEvent } from './public-api/customer-payment-events';
 import {
   CreateCustomerPaymentDto,
   VoidCustomerPaymentDto,
@@ -139,7 +140,7 @@ export class CustomerPaymentsService {
           'customers.default_receivable_account_not_configured_organization',
         );
       }
-      const baseCurrency = settings.baseCurrency ?? 'USD';
+      const baseCurrency = settings.baseCurrency;
       const currencyCode = (dto.currencyCode ?? baseCurrency).toUpperCase();
 
       const customer = await manager.findOneBy(Customer, {
@@ -524,6 +525,7 @@ export class CustomerPaymentsService {
 
       payment.journalEntryId = entry.id;
       const saved = await manager.save(payment);
+      await publishPaymentEvent(manager, 'customer_payment.received', saved);
 
       this.logger.log(
         `Cobro ${saved.receiptNumber} contabilizado en ${entry.entryNumber}.`,
@@ -635,6 +637,7 @@ export class CustomerPaymentsService {
       payment.voidReason = dto.reason;
       payment.voidedAt = new Date();
       const saved = await manager.save(payment);
+      await publishPaymentEvent(manager, 'customer_payment.voided', saved);
 
       this.logger.log(`Cobro ${payment.receiptNumber} anulado: ${dto.reason}`);
       return saved;
@@ -698,10 +701,9 @@ export class CustomerPaymentsService {
     // A slice by branch is a view of the same report; the whole-company figure is still the one
     // that ties to the control account. A person limited to some branches only ever sees theirs.
     const branchFilter = await this.agingBranchFilter(organizationId, options);
-    const settings = await this.db.manager.findOneBy(OrganizationSettings, {
-      organizationId,
-    });
-    const baseCurrency = settings?.baseCurrency ?? 'USD';
+    const settings = await this.db.manager.findOneBy(OrganizationSettings, { organizationId });
+    if (!settings) throw new BadRequestError('shared.organization_settings_not_found');
+    const baseCurrency = settings.baseCurrency;
 
     const invoices = await this.db.getRepository(Invoice).find({
       where: {

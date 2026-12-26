@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsDateString, IsNumber, IsOptional, IsString, IsUUID, Length, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsNumber, IsOptional, IsString, IsUUID, Length, Min, ValidateNested } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
 import { IsRate } from '../../shared/validation/is-rate.decorator';
 
 /** A purchasing line as the screen holds it while it is being written. */
@@ -27,7 +28,7 @@ export class PurchaseTaxPreviewLineDto {
  */
 export class PurchaseTaxPreviewDto {
   /** The document's date: the rates in force are that day's. Omitted: the company's today. */
-  @IsDateString()
+  @IsIsoDate()
   @IsOptional()
   date?: string;
 

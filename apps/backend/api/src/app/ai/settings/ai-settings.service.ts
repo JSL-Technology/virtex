@@ -7,6 +7,7 @@ import { AiFeature, AI_ROUTES } from '../gateway/ai-models';
 import { BadRequestError, ForbiddenError, TooManyRequestsError } from '../../i18n/localized.exception';
 import { AI_BUDGET_THRESHOLD, AiBudgetThresholdEvent } from '../../contracts/ai-insights/ai-budget.contract';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { roundAmount } from '../../common/money';
 
 /** The settings a company has in effect: its own row over the platform's defaults. */
 export interface EffectiveAiSettings {
@@ -187,7 +188,7 @@ export class AiSettingsService {
           organizationId,
           percent: threshold,
           month,
-          spentUsd: Math.round(spent.monthUsd * 100) / 100,
+          spentUsd: roundAmount(spent.monthUsd),
           budgetUsd: settings.monthlyBudgetUsd,
         } satisfies AiBudgetThresholdEvent);
       }

@@ -93,6 +93,8 @@ export interface CountryPackFiscalField {
   multiple: boolean;
   /** For `select`: the authority's own catalogue. Empty for `text`. */
   options: CountryPackFiscalOption[];
+  /** The codes mean nothing to whoever answers: only the labels are shown. */
+  hideCodes: boolean;
   /** For `text`: the shape the server accepts, anchored at both ends. */
   pattern: string | null;
   /** Placeholder, in the market's own shape. */
@@ -121,6 +123,8 @@ export interface PublicCountryPack {
     supplierDocumentNumberKey: string;
     /** A number of that shape, as the field's placeholder; null where the market publishes none. */
     supplierDocumentExample: string | null;
+    /** The product reads a supplier's electronic document in this market: attaching its XML fills in the bill. */
+    supplierElectronicDocument: boolean;
     /** Purchases are classified for an authority report (DGII 606 «Tipo de bienes y servicios»). */
     purchaseClassification: boolean;
   };
@@ -131,6 +135,21 @@ export interface PublicCountryPack {
      * asks for nothing: the form then shows no such section at all.
      */
     fiscalAttributes: CountryPackFiscalField[];
+    /**
+     * The documents the company issues ITSELF to back a purchase whose supplier issues none (the
+     * Dominican E41, E43 and E47). Empty where the authority has none: the form then only asks for
+     * the supplier's own document.
+     */
+    selfIssuedDocuments: CountryPackSelfIssuedDocument[];
+  };
+
+  products: {
+    /**
+     * What a product states about its excises in this market (the Dominican ISC of Table I: code,
+     * degrees of alcohol, reference quantities, retail price), stored in its `fiscalCodes`. Empty
+     * where the market computes no excise by code: the product form then shows no such section.
+     */
+    fiscalAttributes: CountryPackFiscalField[];
   };
 
   /**
@@ -138,7 +157,15 @@ export interface PublicCountryPack {
    * price and remit it on the seller's behalf. Drives the withholding fields of invoices and bills
    * and the taxpayer classification of customers and suppliers.
    */
-  withholding: { applies: boolean };
+  withholding: {
+    applies: boolean;
+    /**
+     * Tax regimes of their own a customer or a supplier may be under, apart from the ordinary one
+     * and from what kind of taxpayer they are: each changes what is withheld between the parties.
+     * Empty where the market has none, and then nothing asks about it.
+     */
+    partyTaxRegimes: ReadonlyArray<{ code: string; label: string; labelKey: string }>;
+  };
 
   taxes: {
     model: CountryTaxModel;
@@ -197,6 +224,18 @@ export interface PublicCountryPack {
   };
 
   examples: CountryPackExamples;
+}
+
+/** A document the company issues itself to back a purchase, as the bill form offers it. */
+export interface CountryPackSelfIssuedDocument {
+  /** The authority's type code: `E41`. */
+  code: string;
+  /** Catalogue key of the document's name. */
+  labelKey: string;
+  /** Who may be the supplier: someone the authority does not register, nobody named, or one abroad. */
+  counterparty: 'UNREGISTERED' | 'NONE' | 'FOREIGN';
+  /** Whether it may declare consumption tax; false where the authority makes it exempt by definition. */
+  carriesConsumptionTax: boolean;
 }
 
 /** First-level division of a market, as the country pack endpoint lists it. */

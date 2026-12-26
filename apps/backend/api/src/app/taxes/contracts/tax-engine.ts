@@ -1,6 +1,7 @@
 import { taxSchemeFor } from '../../markets';
 import {
   ComputedDocument,
+  ComputedExcise,
   ComputedLine,
   DocumentTaxInput,
   TaxTreatment,
@@ -164,12 +165,26 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
     if (!Number.isFinite(exciseUnitAmount) || exciseUnitAmount < 0) {
       throw new BadRequestError('invoices.fixed_tax_amount_invalid');
     }
+    const components = line.exciseComponents ?? null;
+    if (components) {
+      if (exciseRate > 0 || exciseUnitAmount > 0) {
+        throw new BadRequestError('invoices.excise_components_and_rates_exclusive');
+      }
+      for (const component of components) {
+        if (!Number.isFinite(component.rateOnBase) || component.rateOnBase < 0 || component.rateOnBase > 1) {
+          throw new BadRequestError('invoices.tax_rate_must_expressed_fraction_between');
+        }
+        if (!Number.isFinite(component.perUnitAmount) || component.perUnitAmount < 0) {
+          throw new BadRequestError('invoices.fixed_tax_amount_invalid');
+        }
+      }
+    }
 
     const gross = round(line.quantity * line.unitPrice);
     const discountAmount = round(gross * discountRate);
     const lineSubtotal = round(gross - discountAmount);
 
-    return { line, gross, discountAmount, lineSubtotal, effectiveRate, exciseRate, exciseUnitAmount };
+    return { line, gross, discountAmount, lineSubtotal, effectiveRate, exciseRate, exciseUnitAmount, components };
   });
 
   const subtotal = sum(bases.map((base) => base.lineSubtotal));
@@ -195,11 +210,25 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
     const documentDiscountAmount = documentDiscountShares[index];
     const taxableBase = round(base.lineSubtotal - documentDiscountAmount);
     // The ad-valorem part on the discounted base; the specific part on the quantity, which no
-    // discount on the price reduces.
-    const exciseAmount = round(taxableBase * base.exciseRate + base.line.quantity * base.exciseUnitAmount);
-    // Excise is part of the base the consumption tax is charged on, which is how the DGII computes
-    // ITBIS on an item subject to ISC.
-    const taxAmount = round((taxableBase + exciseAmount) * base.effectiveRate);
+    // discount on the price reduces. Each excise the market computed by code is rounded on its own,
+    // as the authority totals them by code.
+    const excises: ComputedExcise[] = (base.components ?? [])
+      .map((component) => ({
+        code: component.code,
+        printedRate: component.printedRate,
+        amount: round(taxableBase * component.rateOnBase + base.line.quantity * component.perUnitAmount),
+        inConsumptionTaxBase: component.inConsumptionTaxBase,
+      }))
+      .filter((excise) => excise.amount > 0);
+    const exciseAmount = base.components
+      ? sum(excises.map((excise) => excise.amount))
+      : round(taxableBase * base.exciseRate + base.line.quantity * base.exciseUnitAmount);
+    // The tenant's own excise is part of the base the consumption tax is charged on; a market's,
+    // only where the market says so (the DGII: codes 006–039 inside, 001–005 outside).
+    const exciseInTaxBase = base.components
+      ? sum(excises.filter((excise) => excise.inConsumptionTaxBase).map((excise) => excise.amount))
+      : exciseAmount;
+    const taxAmount = round((taxableBase + exciseInTaxBase) * base.effectiveRate);
 
     return {
       gross: base.gross,
@@ -209,6 +238,8 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
       taxableBase,
       taxAmount,
       exciseAmount,
+      exciseInTaxBase,
+      excises,
       taxRate: base.effectiveRate,
       taxTreatment: base.line.taxTreatment,
       isService: base.line.isService,
@@ -288,4 +319,4 @@ function assertRateBetweenZeroAndOne(value: number, label: string): void {
   }
 }
 
-export type { ComputedDocument, ComputedLine, DocumentTaxInput, TaxableLineInput } from '../../contracts/tax-calculation/tax-calculation.contract';
+export type { ComputedDocument, ComputedExcise, ComputedLine, DocumentTaxInput, ExciseComponentInput, TaxableLineInput } from '../../contracts/tax-calculation/tax-calculation.contract';

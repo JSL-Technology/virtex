@@ -1,7 +1,7 @@
 
 
 import { Audited } from '../../audit/audited.decorator';
-import { Entity, PrimaryColumn, ManyToOne, JoinColumn, Column, Check } from 'typeorm';
+import { Entity, PrimaryColumn, ManyToOne, JoinColumn, Column, Check, Index } from 'typeorm';
 import type { Organization } from './organization.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 
@@ -11,6 +11,11 @@ import { numericTransformer, numericTransformerNotNull } from '../../common/data
  * balance sheet. Nothing enforced the range.
  */
 @Check('CHK_organization_subsidiaries_ownership', '"ownership" >= 0 AND "ownership" <= 100')
+/**
+ * A company has one parent at a time: two links in force would put it inside two groups' rows at
+ * once (`organization_in_current_tenant`). Migration `OrganizationSubsidiariesRowSecurity1790200100000`.
+ */
+@Index('UQ_organization_subsidiaries_one_active_parent', ['subsidiaryOrganizationId'], { unique: true, where: '"control_ended_on" IS NULL' })
 @Audited()
 @Entity({ name: 'organization_subsidiaries' })
 export class OrganizationSubsidiary {

@@ -1,0 +1,24 @@
+# xmllint using libxml version 20914 — 2026-12-12T13:47Z — commit 0d60aa59
+31-con-descuento-global.xml validates
+31-con-isc-especifico.xml validates
+31-con-propina-legal.xml validates
+31-con-retenciones-de-itbis-e-isr.xml validates
+31-contado.xml validates
+31-credito.xml validates
+31-en-dolares.xml validates
+31-reemplazo-de-un-b01-emitido-en-contingencia.xml validates
+31-tasas-mixtas-descuento-por-linea-cantidades-fraccionarias.xml validates
+32-con-comprador.xml validates
+32-consumidor-anonimo.xml validates
+32-reemplazo-de-un-b02-emitido-en-contingencia.xml validates
+33-nota-de-debito.xml validates
+34-nota-de-credito.xml validates
+41-compras-con-retencion.xml validates
+43-gastos-menores.xml validates
+44-regimenes-especiales.xml validates
+45-gubernamental.xml validates
+46-exportacion.xml validates
+47-pagos-al-exterior.xml validates
+rfce-con-comprador.xml validates
+rfce-consumidor-anonimo.xml validates
+rfce-tasas-mixtas-e-isc.xml validates

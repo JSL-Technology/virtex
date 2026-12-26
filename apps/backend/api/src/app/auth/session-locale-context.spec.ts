@@ -64,7 +64,8 @@ describe('LocaleInterceptor', () => {
     const dto = user({ id: 'org-1', legalName: 'A', slug: 'a' });
     await run({ user: dto }, failing);
 
-    expect(dto.localeContext?.currency).toBe('USD');
+    // No currency is stated rather than dollars: amounts show as the bare figure until it is known.
+    expect(dto.localeContext?.currency).toBeNull();
     expect(dto.localeContext?.companyFormat).toBeNull();
   });
 

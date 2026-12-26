@@ -42,7 +42,7 @@
   "intercompany.organizations_not_same_group_record_relationship": {
     "es": "Las organizaciones no pertenecen al mismo grupo. Registra la relación antes de operar entre ellas.",
     "en": "The organizations are not in the same group. Record the relationship before transacting between them.",
-    "pt": "As organizações não pertencem ao mesmo grupo. Registe a relação antes de transacionar entre elas."
+    "pt": "As organizações não pertencem ao mesmo grupo. Registre a relação antes de transacionar entre elas."
   },
   "intercompany.receiving_organization_has_no_default_ledger": {
     "es": "La organización de destino no tiene libro contable por defecto.",

@@ -44,8 +44,8 @@ describeWithDb('payroll concept lifecycle', () => {
       [employee, organizationId, `ana-${employee}@ejemplo.test`],
     );
     await db.admin.query(
-      `INSERT INTO payroll_runs (id, organization_id, name, country_code, period_year, period_month, period_start, period_end, pay_date)
-       VALUES ($1, $2, 'Septiembre', 'DO', 2026, 9, '2026-09-01', '2026-09-30', '2026-09-30')`,
+      `INSERT INTO payroll_runs (id, organization_id, name, country_code, period_year, period_month, period_start, period_end, pay_date, currency_code)
+       VALUES ($1, $2, 'Septiembre', 'DO', 2026, 9, '2026-09-01', '2026-09-30', '2026-09-30', 'DOP')`,
       [run, organizationId],
     );
     await db.admin.query(

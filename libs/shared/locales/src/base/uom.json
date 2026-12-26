@@ -11,7 +11,7 @@
   },
   "uom.cubic_metre": {
     "es": "Metro cúbico",
-    "en": "Cubic metre",
+    "en": "Cubic meter",
     "pt": "Metro cúbico"
   },
   "uom.day": {
@@ -86,7 +86,7 @@
   },
   "uom.metre": {
     "es": "Metro",
-    "en": "Metre",
+    "en": "Meter",
     "pt": "Metro"
   },
   "uom.millilitre": {
@@ -136,7 +136,7 @@
   },
   "uom.square_metre": {
     "es": "Metro cuadrado",
-    "en": "Square metre",
+    "en": "Square meter",
     "pt": "Metro quadrado"
   },
   "uom.tonne": {

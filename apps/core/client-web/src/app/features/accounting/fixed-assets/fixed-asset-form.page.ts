@@ -38,8 +38,8 @@ import {
   asRate,
   hasBeenDepreciated,
 } from '../data/fixed-assets.service';
+import { roundTyped } from '@virtex/shared/money';
 
-const round2 = (value: number): number => Math.round(value * 100) / 100;
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
 
@@ -203,7 +203,7 @@ export class FixedAssetFormPage implements OnInit {
 
   /** The currencies it may have been bought in: the company's, but not its books' own. */
   readonly currencies = signal<Currency[]>([]);
-  readonly foreignCurrencies = computed(() => this.currencies().filter((currency) => currency.code.toUpperCase() !== this.locale.currency().toUpperCase()));
+  readonly foreignCurrencies = computed(() => this.currencies().filter((currency) => currency.code.toUpperCase() !== this.locale.currency()?.toUpperCase()));
   private readonly foreign = toSignal(
     this.form.controls.boughtInForeign.valueChanges.pipe(startWith(this.form.controls.boughtInForeign.value)),
     { initialValue: false },
@@ -219,7 +219,7 @@ export class FixedAssetFormPage implements OnInit {
   /** What it will cost in the books' currency, when its amount and rate are both said; else the server takes the day's rate. */
   readonly costPreview = computed(() => {
     const { amount, rate } = this.purchase();
-    return Number(amount) > 0 && Number(rate) > 0 ? round2(Number(amount) * Number(rate)) : null;
+    return Number(amount) > 0 && Number(rate) > 0 ? roundTyped(Number(amount) * Number(rate)) : null;
   });
 
   /** Its tax book has charged a month: its basis, opening and convention are fixed. */
@@ -257,7 +257,7 @@ export class FixedAssetFormPage implements OnInit {
     { initialValue: 60 },
   );
   /** `60` months → 5 years, said beside the field. */
-  readonly lifeInYears = computed(() => round2((Number(this.life()) || 0) / 12));
+  readonly lifeInYears = computed(() => roundTyped((Number(this.life()) || 0) / 12));
 
   protected readonly searchCostAccounts = (query: string, limit: number): Observable<Account[]> =>
     this.accounts.searchAccounts(query, limit).pipe(map((list) => fixedAssetCostAccounts(list ?? [])));
@@ -289,7 +289,7 @@ export class FixedAssetFormPage implements OnInit {
     this.form.controls.cost.valueChanges.subscribe((cost) => {
       const category = this.categories().find((candidate) => candidate.id === this.form.controls.categoryId.value);
       const residual = this.form.controls.residualValue;
-      if (!this.current() && category?.residualRate && residual.pristine) residual.setValue(round2((Number(cost) || 0) * category.residualRate));
+      if (!this.current() && category?.residualRate && residual.pristine) residual.setValue(roundTyped((Number(cost) || 0) * category.residualRate));
     });
     // A purchase chosen as the source brings its amount, account and date to a form not yet filled.
     this.form.controls.capitalization.controls.source.valueChanges.subscribe((key) => this.applySource(key));
@@ -326,8 +326,8 @@ export class FixedAssetFormPage implements OnInit {
       acquisitionDate: raw.acquisitionDate as string,
       inServiceDate: raw.inServiceDate as string,
       ...this.purchaseOf(raw),
-      quantity: Math.round(Number(raw.quantity ?? 1) * 10_000) / 10_000,
-      residualValue: round2(Number(raw.residualValue) || 0),
+      quantity: roundTyped(raw.quantity ?? 1, 4),
+      residualValue: roundTyped(Number(raw.residualValue) || 0),
       usefulLifeMonths: Number(raw.usefulLifeMonths),
       depreciationMethod: raw.depreciationMethod as DepreciationMethod,
       decliningAnnualRate: raw.depreciationMethod === 'DECLINING_BALANCE' ? asRate(raw.decliningRatePercent) : null,
@@ -336,7 +336,7 @@ export class FixedAssetFormPage implements OnInit {
       accumulatedDepreciationAccountId: raw.accumulatedDepreciationAccountId as string,
       depreciationExpenseAccountId: raw.depreciationExpenseAccountId || null,
       impairmentAccountId: raw.impairmentAccountId || null,
-      openingAccumulatedDepreciation: raw.migrated ? round2(Number(raw.openingAccumulatedDepreciation) || 0) : 0,
+      openingAccumulatedDepreciation: raw.migrated ? roundTyped(Number(raw.openingAccumulatedDepreciation) || 0) : 0,
       ...(raw.migrated && raw.openingDepreciatedThrough ? { openingDepreciatedThrough: raw.openingDepreciatedThrough } : {}),
     };
     const existing = this.current();
@@ -387,7 +387,7 @@ export class FixedAssetFormPage implements OnInit {
     this.form.patchValue({
       ...(this.name() ? { name: this.name() } : {}),
       ...(this.sourceAccountId() ? { assetAccountId: this.sourceAccountId() } : {}),
-      ...(Number.isFinite(amount) && amount > 0 ? { cost: round2(amount) } : {}),
+      ...(Number.isFinite(amount) && amount > 0 ? { cost: roundTyped(amount) } : {}),
       ...(this.date() ? { acquisitionDate: this.date(), inServiceDate: this.date() } : {}),
     });
     this.form.controls.capitalization.patchValue({ mode: 'SOURCE', source: `${kind}|${id}|${this.sourceAccountId() ?? ''}` });
@@ -427,8 +427,8 @@ export class FixedAssetFormPage implements OnInit {
     return {
       ...book,
       ...(raw.taxConvention ? { convention: raw.taxConvention } : {}),
-      ...(raw.taxBasis !== null && raw.taxBasis !== undefined && String(raw.taxBasis) !== '' ? { cost: round2(Number(raw.taxBasis)) } : {}),
-      openingAccumulated: migrated ? round2(Number(raw.taxOpeningAccumulated)) : 0,
+      ...(raw.taxBasis !== null && raw.taxBasis !== undefined && String(raw.taxBasis) !== '' ? { cost: roundTyped(Number(raw.taxBasis)) } : {}),
+      openingAccumulated: migrated ? roundTyped(Number(raw.taxOpeningAccumulated)) : 0,
       openingThrough: migrated && raw.taxOpeningThrough ? raw.taxOpeningThrough : null,
     };
   }
@@ -441,7 +441,7 @@ export class FixedAssetFormPage implements OnInit {
       ...(category.depreciationMethod ? { depreciationMethod: category.depreciationMethod } : {}),
       ...(category.decliningAnnualRate !== null ? { decliningRatePercent: asPercent(category.decliningAnnualRate) } : {}),
       ...(category.depreciationConvention ? { depreciationConvention: category.depreciationConvention } : {}),
-      ...(category.residualRate ? { residualValue: round2(cost * category.residualRate) } : {}),
+      ...(category.residualRate ? { residualValue: roundTyped(cost * category.residualRate) } : {}),
       ...(category.assetAccountId ? { assetAccountId: category.assetAccountId } : {}),
       ...(category.accumulatedDepreciationAccountId ? { accumulatedDepreciationAccountId: category.accumulatedDepreciationAccountId } : {}),
       ...(category.depreciationExpenseAccountId ? { depreciationExpenseAccountId: category.depreciationExpenseAccountId } : {}),
@@ -551,12 +551,12 @@ export class FixedAssetFormPage implements OnInit {
   private purchaseOf(raw: ReturnType<typeof this.form.getRawValue>): Pick<FixedAssetInput, 'cost' | 'transactionCurrency' | 'transactionAmount' | 'transactionRate'> {
     if (!raw.boughtInForeign) {
       // An asset that was bought in another currency and no longer is: what it was bought in is cleared.
-      return { cost: round2(Number(raw.cost)), ...(this.current()?.transactionCurrency ? { transactionCurrency: null } : {}) };
+      return { cost: roundTyped(Number(raw.cost)), ...(this.current()?.transactionCurrency ? { transactionCurrency: null } : {}) };
     }
     const rate = raw.transactionRate !== null && raw.transactionRate !== undefined && String(raw.transactionRate) !== '' ? Number(raw.transactionRate) : null;
     return {
       transactionCurrency: (raw.transactionCurrency ?? '').trim().toUpperCase(),
-      transactionAmount: round2(Number(raw.transactionAmount)),
+      transactionAmount: roundTyped(Number(raw.transactionAmount)),
       ...(rate !== null ? { transactionRate: Math.round(rate * 1_000_000) / 1_000_000 } : {}),
     };
   }
@@ -573,7 +573,7 @@ export class FixedAssetFormPage implements OnInit {
     }
     if (raw.migrated && !this.locked()) {
       const opening = Number(raw.openingAccumulatedDepreciation) || 0;
-      if (opening > round2(cost - residual)) extra.push({ message: 'fixed_assets.form.opening_too_high' });
+      if (opening > roundTyped(cost - residual)) extra.push({ message: 'fixed_assets.form.opening_too_high' });
       if (opening > 0 && !raw.openingDepreciatedThrough) extra.push({ message: 'fixed_assets.opening_through_required' });
     }
     if (raw.depreciationMethod === 'DECLINING_BALANCE' && !raw.decliningRatePercent) extra.push({ message: 'fixed_assets.declining_rate_required' });

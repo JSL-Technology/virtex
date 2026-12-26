@@ -2,7 +2,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, distinctUntilChanged, of, switchMap } from 'rxjs';
-import type { CountryPackFiscalField, TenantCountryPackResponse } from '@virtex/shared/types';
+import type { CountryPackFiscalField, CountryPackSelfIssuedDocument, TenantCountryPackResponse } from '@virtex/shared/types';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../environments/environment';
 
@@ -49,6 +49,11 @@ export class CountryPackService {
 
   /** Withholding at source exists in the market (false while unknown). */
   readonly withholding = computed(() => this.pack()?.withholding.applies ?? false);
+  /**
+   * The tax regimes of their own a customer or a supplier may be under (the Dominican RST), each
+   * changing what is withheld. Empty while the pack loads and where the market has none.
+   */
+  readonly partyTaxRegimes = computed(() => this.pack()?.withholding.partyTaxRegimes ?? []);
   /** Sales documents carry an authority number (false while unknown). */
   readonly fiscalNumbering = computed(() => this.pack()?.documents.fiscalNumbering ?? false);
   /**
@@ -61,6 +66,22 @@ export class CountryPackService {
    */
   readonly purchaseFiscalFields = computed<readonly CountryPackFiscalField[]>(
     () => this.pack()?.purchases.fiscalAttributes ?? [],
+  );
+
+  /**
+   * The documents the company issues itself to back a purchase, where the supplier issues none: the
+   * Dominican E41, E43 and E47. Empty while the pack loads and where the authority has none.
+   */
+  readonly selfIssuedPurchaseDocuments = computed<readonly CountryPackSelfIssuedDocument[]>(
+    () => this.pack()?.purchases.selfIssuedDocuments ?? [],
+  );
+
+  /**
+   * What the market asks of a product about its excises (the Dominican ISC by its Table I code),
+   * stored in the product's `fiscalCodes`. Empty while the pack loads and where there is none.
+   */
+  readonly productFiscalFields = computed<readonly CountryPackFiscalField[]>(
+    () => this.pack()?.products?.fiscalAttributes ?? [],
   );
 
   /**

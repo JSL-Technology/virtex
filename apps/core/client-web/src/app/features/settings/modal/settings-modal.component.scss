@@ -115,12 +115,22 @@
 }
 
 .sm-nav {
+  // It holds what is positioned inside it (see `.sm-content`).
+  position: relative;
   flex: 1;
   overflow-y: auto;
   padding: 0 var(--space-3) var(--space-3);
 
   &__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   &__empty { margin: var(--space-3) var(--space-2); font-size: var(--text-sm); color: var(--content-secondary); }
+}
+
+.sm-version {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border-color);
+  font-size: var(--text-xs);
+  color: var(--content-secondary);
 }
 
 .nav-group {
@@ -190,6 +200,10 @@
 
 // ── Contenido: una plantilla para todas las secciones ─────────────────────────────────────────
 .sm-content {
+  // A visually hidden control is `position: absolute`: with the panel as its containing block, giving
+  // it the focus scrolled the panel itself — header out of sight, half the window blank, and no bar to
+  // come back with.
+  position: relative;
   flex: 1;
   overflow-y: auto;
   min-width: 0;

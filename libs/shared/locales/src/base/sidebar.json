@@ -70,8 +70,8 @@
     "pt": "Fechamento de período"
   },
   "sidebar.finance.gl_sub.periods": {
-    "es": "Periodos contables",
-    "en": "Period management",
+    "es": "Períodos contables",
+    "en": "Accounting periods",
     "pt": "Períodos contábeis"
   },
   "sidebar.finance.gl_sub.variance_analysis": {

@@ -23,13 +23,15 @@ import { ControlPlaneModule } from './control-plane/control-plane.module';
 import { OnboardingModule } from './control-plane/onboarding/onboarding.module';
 import { TenantCountryModule } from './organizations/tenant-country.module';
 import { JwtAuthGuard } from './auth/guards/jwt/jwt.guard';
+import { PublicApiGuard } from './security/guards/public-api.guard';
+import { IntegrationsModule } from './integrations/integrations.module';
 import { isDevLikeEnvironment } from './config/environment';
 import { CsrfGuard } from './auth/guards/csrf.guard';
 import { MfaEnrolmentGuard } from './auth/guards/mfa-enrolment.guard';
 import { GoogleRecaptchaModule } from '@nestlab/google-recaptcha';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
-import * as fs from 'fs';
+import { pemOf } from './shared/utils/pem-source';
 
 
 import { CacheModule } from './cache/cache.module';
@@ -110,6 +112,7 @@ import { DatasheetsModule } from './datasheets/datasheets.module';
 import { DataTransferModule } from './data-transfer/data-transfer.module';
 import { envValidation } from './config/env.validation';
 import { redisConnectionOptions } from './cache/redis.config';
+import { ClusterGaugesModule } from './shared/observability/cluster-gauges';
 import { SchedulerModule } from './shared/scheduler/scheduler.module';
 import { IdempotencyModule } from './shared/idempotency/idempotency.module';
 import { TenancyModule } from './shared/tenancy/tenancy.module';
@@ -130,6 +133,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     // en vez de escribir cada uno su copia de las mismas reglas.
     LifecycleModule,
     SchedulerModule,
+    ClusterGaugesModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env.local', '.env'],
@@ -160,7 +164,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
             // on the raw request, because the access line is written after the handler returns.
             customProps: (req) => {
               const context = (req as unknown as Record<symbol, RequestLogContext | undefined>)[REQUEST_LOG_CONTEXT];
-              return context ? { organizationId: context.organizationId ?? null, userId: context.userId ?? null } : {};
+              return context ? { organizationId: context.organizationId ?? null, userId: context.userId ?? null, ...(context.apiKeyId ? { apiKeyId: context.apiKeyId } : {}) } : {};
             },
             // Credentials and personal data stay out of the access log: headers and body fields by
             // path, and the query string — a signed link to a file, an OAuth code — by serializer.
@@ -199,10 +203,11 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
         // it is cut off in a minute instead of holding the whole service hostage.
         extra: {
           max: Number(config.get<number>('DB_POOL_SIZE', 20)),
-          // Bounded wait for a connection (AUDIT-002): pg-pool waits forever by default, and a
-          // request that waits forever while holding nothing to show for it is how a saturated pool
-          // turns into an API that answers nobody. Refused in time, it is a 503 DATABASE_SATURATED.
-          connectionTimeoutMillis: Number(config.get<number>('DB_POOL_ACQUIRE_TIMEOUT_MS', 10_000)),
+          // Bounded wait for a connection (AUDIT-002): pg-pool waits for ever by default, and a
+          // request that waits for ever while holding nothing to show for it is how a saturated pool
+          // turns into an API that answers nobody. Past this the request is refused with a 503 and
+          // gives back what it holds, so that a pool that ran out recovers by itself.
+          connectionTimeoutMillis: Number(config.get<number>('DB_POOL_WAIT_MS', 30_000)),
           idle_in_transaction_session_timeout: Number(
             config.get<number>('DB_IDLE_IN_TRANSACTION_TIMEOUT_MS', 60_000),
           ),
@@ -216,7 +221,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
           ? {
               rejectUnauthorized: config.get<boolean>('DB_SSL_REJECT_UNAUTHORIZED', true),
               ...(config.get<string>('DB_SSL_CA')
-                ? { ca: fs.readFileSync(config.get<string>('DB_SSL_CA') as string).toString() }
+                ? { ca: pemOf(config.get<string>('DB_SSL_CA') as string) }
                 : {}),
             }
           : false,
@@ -385,11 +390,19 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     PosModule,
     RelationshipMapModule,
     WorkflowEngineModule,
+    // API keys, webhooks and the public API's own routes (ADR-0017).
+    IntegrationsModule,
     AiModule,
   ],
   providers: [
     // The connection scheduled jobs take their one-replica-at-a-time lock on (`@ExclusiveJob`).
     ExclusiveJobsRegistrar,
+    {
+      // The public API, authenticated by API key and closed to sessions; and every other route closed
+      // to API keys. Before JwtAuthGuard, which has nothing to verify on a public API route.
+      provide: APP_GUARD,
+      useClass: PublicApiGuard,
+    },
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,

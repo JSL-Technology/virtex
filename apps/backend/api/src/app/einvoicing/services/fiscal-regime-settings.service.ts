@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Repository } from 'typeorm';
-import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
+import { FiscalEnvironment, FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 import { FiscalDocumentRange } from '../entities/fiscal-document-range.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { FiscalRangeService } from './fiscal-range.service';
@@ -8,7 +8,8 @@ import {
   RegisterFiscalRangeDto,
   UpsertFiscalRegimeSettingsDto,
 } from '../dto/fiscal-regime-settings.dto';
-import { BadRequestError } from '../../i18n/localized.exception';
+import { BadRequestError, ConflictError } from '../../i18n/localized.exception';
+import { knownMarket, marketEnvironmentLimitations, marketEnvironments } from '../../markets';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
@@ -80,8 +81,62 @@ export class FiscalRegimeSettingsService {
     const countryCode = await this.countryOf(organizationId);
     const existing = await this.settings.findOne({ where: { organizationId, countryCode } });
 
+    const { environment, ...rest } = dto;
+    // The environment decides whether documents have legal effect: it changes through its own,
+    // re-authenticated door (`setEnvironment`), never as one field among the establishment codes.
+    const current = existing?.environment ?? FiscalEnvironment.CERTIFICATION;
+    if (environment !== undefined && environment !== current) {
+      throw new ConflictError('einvoicing.environment_changes_through_its_own_control');
+    }
     const row = existing ?? this.settings.create({ organizationId, countryCode });
-    Object.assign(row, dto);
+    Object.assign(row, rest);
+    return this.settings.save(row);
+  }
+
+  /** The environments the company's market offers, from the safest (audit 2026-12-13, F-01). */
+  async environmentsFor(organizationId: string): Promise<readonly FiscalEnvironment[]> {
+    const countryCode = await this.countryOf(organizationId);
+    return marketEnvironments(knownMarket(countryCode)?.einvoicing) as readonly FiscalEnvironment[];
+  }
+
+  /**
+   * The environments the company's market offers, the one it is in, and what each does not
+   * exercise (audit 2026-12-13, A-04): the screen says it rather than leave a company certifying
+   * to find a step that silently never happens.
+   */
+  async environmentView(organizationId: string): Promise<{
+    environment: FiscalEnvironment;
+    offered: readonly FiscalEnvironment[];
+    limitations: Partial<Record<FiscalEnvironment, readonly string[]>>;
+  }> {
+    const countryCode = await this.countryOf(organizationId);
+    const einvoicing = knownMarket(countryCode)?.einvoicing;
+    const settings = await this.find(organizationId);
+    return {
+      environment: settings?.environment ?? FiscalEnvironment.CERTIFICATION,
+      offered: marketEnvironments(einvoicing) as readonly FiscalEnvironment[],
+      limitations: marketEnvironmentLimitations(einvoicing) as Partial<Record<FiscalEnvironment, readonly string[]>>,
+    };
+  }
+
+  /**
+   * Move the company to another authority environment (audit 2026-12-13, F-01).
+   *
+   * Only one its market offers: pre-certification exists where the authority runs one (the DGII's
+   * TesteCF), and a company of a market without it is refused rather than sent to certification
+   * under another name. Documents already transmitted keep the environment they were sent to
+   * (`fiscal_submissions.environment`), and a suspension for refused credentials belongs to the
+   * environment it was given in, so it does not follow the company to the new one.
+   */
+  async setEnvironment(organizationId: string, environment: FiscalEnvironment): Promise<FiscalRegimeSettings> {
+    const countryCode = await this.countryOf(organizationId);
+    const offered = marketEnvironments(knownMarket(countryCode)?.einvoicing);
+    if (!offered.includes(environment)) {
+      throw new BadRequestError('einvoicing.environment_not_offered_in_market', { environment, country: countryCode });
+    }
+    const existing = await this.settings.findOne({ where: { organizationId, countryCode } });
+    const row = existing ?? this.settings.create({ organizationId, countryCode });
+    row.environment = environment;
     return this.settings.save(row);
   }
 

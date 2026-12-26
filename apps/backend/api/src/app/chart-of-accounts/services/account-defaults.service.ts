@@ -22,6 +22,7 @@ export const DEFAULT_ACCOUNT_TYPES: Record<AccountField, ExpectedAccountType> = 
   defaultSalesRevenueId: 'REVENUE',
   defaultServiceRevenueId: 'REVENUE',
   defaultSalesDiscountsId: 'REVENUE',
+  defaultGiveawayExpenseAccountId: 'EXPENSE',
   defaultCashId: 'ASSET',
   defaultBankId: 'ASSET',
   defaultBankFeesAccountId: 'EXPENSE',
@@ -55,7 +56,7 @@ export const DEFAULT_ACCOUNT_TYPES: Record<AccountField, ExpectedAccountType> = 
 };
 
 /**
- * The company's default accounts as the chart of accounts owns them (ARQ-03, ADR-0038). Posting
+ * The company's default accounts as the chart of accounts owns them (ARQ-03, ADR-0040). Posting
  * modules never read this: they ask the account determination for a role. It is here for the
  * «Configuración» screen, through the settings registry, and for provisioning.
  */

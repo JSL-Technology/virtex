@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WithholdingResolution } from '../../contracts/withholding/withholding.contract';
 import { WithholdingResolverService } from './withholding-resolver.service';
 
 /**
@@ -11,9 +12,12 @@ import { WithholdingResolverService } from './withholding-resolver.service';
  * and took its withholding amounts straight off the request instead. The service injects nothing —
  * it works on the `EntityManager` its caller hands it — so a module that provides and exports it
  * costs nothing and removes the question of whether invoices and payables may import each other.
+ *
+ * Other modules reach it through its contract (`WithholdingResolution`), never by its class: the
+ * service is this module's to change.
  */
 @Module({
-  providers: [WithholdingResolverService],
-  exports: [WithholdingResolverService],
+  providers: [WithholdingResolverService, { provide: WithholdingResolution, useExisting: WithholdingResolverService }],
+  exports: [WithholdingResolution],
 })
 export class WithholdingModule {}

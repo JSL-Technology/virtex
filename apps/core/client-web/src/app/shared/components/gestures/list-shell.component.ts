@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Search, Inbox, AlertTriangle, RotateCw, X } from 'lucide-angular';
 import { refreshWhenStale } from '../../../core/data/data-version.service';
@@ -53,6 +53,12 @@ export class ListShellComponent {
    * page (it said «Extensiones» twice, one above the other) and so are the padding and the canvas.
    */
   readonly embedded = input(false);
+  /**
+   * The page is more than its list: other tables, panels, drafts. Then the page scrolls and each
+   * block keeps its height. Alone, the table scrolls in a body as tall as the window; beside other
+   * blocks, it was the one that shrank to make them room — down to a line (`gesture-conformance.spec`).
+   */
+  readonly stacked = input(false, { transform: booleanAttribute });
 
   /** Número de registros mostrados. `null` lo oculta — no todas las listas lo saben. */
   readonly count = input<number | null>(null);
@@ -64,8 +70,13 @@ export class ListShellComponent {
    * Acepta indistintamente una clave i18n (`accounting.periods.load_failed`) o un mensaje ya
    * localizado del servidor: se pasa por el pipe de traducción, que devuelve intacto lo que no
    * resuelve. Dos entradas para lo mismo obligarían a cada página a elegir, y la mitad elegiría mal.
+   *
+   * También `true`, de la página que solo sabe que falló: se dice con el mensaje común. Cuatro
+   * listas lo pasaban y el título del error decía «true».
    */
-  readonly error = input<string | null>(null);
+  readonly error = input<string | null, string | boolean | null>(null, {
+    transform: (value) => (value === true ? 'common.load_failed' : value || null),
+  });
   readonly empty = input(false);
 
   /**

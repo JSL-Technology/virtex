@@ -1,5 +1,5 @@
 import { Audited } from '../../audit/audited.decorator';
-import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn, Check } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { Payslip } from './payslip.entity';
@@ -57,6 +57,7 @@ export interface PayrollRunWarning {
 
 @Audited()
 
+@Check('CHK_payroll_runs_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity('payroll_runs')
 @Index('IDX_payroll_run_org_period', ['organizationId', 'periodYear', 'periodMonth', 'runType'])
 /*
@@ -132,7 +133,8 @@ export class PayrollRun extends BaseEntity {
   @Column({ name: 'total_employer_contributions', type: 'numeric', precision: 16, scale: 2, default: 0, transformer: numericTransformerNotNull })
   totalEmployerContributions: number;
 
-  @Column({ name: 'currency_code', length: 3, default: 'DOP' })
+  // Stated by every writer, never assumed (migration DocumentCurrencyWithoutDefault).
+  @Column({ name: 'currency_code', length: 3 })
   currencyCode: string;
 
   // ── Links and audit of the lifecycle ─────────────────────────────────────────

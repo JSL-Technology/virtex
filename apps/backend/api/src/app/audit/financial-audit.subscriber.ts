@@ -46,7 +46,7 @@ import { appendTrailEvents, companyOf } from './audit.service';
  * for a change made with no request behind it beyond the fact that the system made it, because
  * inventing an author is worse than admitting there is none.
  *
- * ## Beside the database's own capture (AUDIT-010, ADR-0042)
+ * ## Beside the database's own capture (AUDIT-010, ADR-0044)
  *
  * Entity events are all it sees. An update or a delete by criteria, the query builder and SQL
  * written by hand changed documents and left no row here. Every `@Audited()` table now also has a
@@ -108,7 +108,7 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
     // A bulk update through the query builder carries no entity. There is nothing to identify, and
     // a row saying "some rows in this table changed" is not an audit trail. Those paths write
     // their own rows through `ChangeAuditPort.recordChangesWithin`, and the table's trigger records
-    // every row they change (ADR-0042).
+    // every row they change (ADR-0044).
     if (typeof entityId !== 'string') return;
 
     // The request's actor, from the context the tenant interceptor opens around every request.
@@ -126,6 +126,7 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
       actingFor;
     const trail = {
       userId: actor?.userId ?? null,
+      apiKeyId: actor?.apiKeyId ?? null,
       organizationId,
       entity: tableName,
       entityId,

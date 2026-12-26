@@ -2,7 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { AccountType, AccountCategory } from '../chart-of-accounts/entities/account.entity';
-import { FinancialReportingService, ReportAccountLine } from '../financial-reporting/financial-reporting.service';
+import {
+  FinancialReportingService,
+  ReportAccountLine,
+  expenseAccounts,
+  revenueAccounts,
+} from '../financial-reporting/financial-reporting.service';
 import { roundAmount, sumAmounts, toCents } from '../common/money';
 import { addDaysIso, addMonthsIso, endOfMonthIso, IsoDate, startOfMonthIso, toIsoDate } from '../common/dates';
 import { splitSubsidiaryEquity, SubsidiaryEquityResult } from './group-eliminations';
@@ -10,7 +15,7 @@ import { ConsolidationMap } from './entities/consolidation-map.entity';
 import { ConsolidationRun } from './entities/consolidation-run.entity';
 import { AccountDefaults } from '../chart-of-accounts/entities/account-defaults.entity';
 import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
-import { organizationBooksCurrency } from '../organizations/contracts/base-currency.contract';
+import { findOrganizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { ExchangeRates, ExchangeRateType } from '../contracts/exchange-rates/exchange-rates.contract';
 import {
@@ -339,7 +344,7 @@ export class ConsolidationService {
       );
     }
 
-    const parentCurrency = await organizationBooksCurrency(this.accountDefaultsRepository.manager, parentOrganizationId);
+    const parentCurrency = await findOrganizationBaseCurrency(this.accountDefaultsRepository.manager, parentOrganizationId);
     if (!parentCurrency) {
       throw new NotFoundError(
         'consolidation.settings_parent_organization_parent_organization_id',
@@ -493,10 +498,7 @@ export class ConsolidationService {
       const presentedRevenue = incomeStatement
         ? this.accumulate(
             revenueLines,
-            [
-              ...incomeStatement.revenue.sections.flatMap((s) => s.accounts),
-              ...incomeStatement.nonOperating.accounts.filter((a) => a.type === AccountType.REVENUE),
-            ],
+            revenueAccounts(incomeStatement),
             rates.average,
             member,
             mapping,
@@ -506,11 +508,7 @@ export class ConsolidationService {
       const presentedExpenses = incomeStatement
         ? this.accumulate(
             expenseLines,
-            [
-              ...incomeStatement.costOfSales.accounts,
-              ...incomeStatement.operatingExpenses.accounts,
-              ...incomeStatement.nonOperating.accounts.filter((a) => a.type === AccountType.EXPENSE),
-            ],
+            expenseAccounts(incomeStatement),
             rates.average,
             member,
             mapping,
@@ -1132,6 +1130,9 @@ export class ConsolidationService {
                     FILTER (WHERE i."issueDate" <= $4 AND i.type <> 'CREDIT_NOTE' AND i.balance > 0), 0) AS receivable
              FROM invoices i JOIN customers c ON c.id = i.customer_id
             WHERE i.organization_id = $1 AND i.status NOT IN ('Draft', 'Void')
+              -- A delivery free of charge posts no revenue and no receivable (F-07): there is
+              -- nothing of it to eliminate.
+              AND i.consideration = 'ONEROUS'
               AND regexp_replace(upper(coalesce(c."taxId", '')), '[^A-Z0-9]', '', 'g') = $2`,
           [seller.organizationId, buyerTax, from, asOfDate],
         ));
@@ -1257,7 +1258,7 @@ export class ConsolidationService {
   private async memberDefaults(organizationId: string): Promise<{ currency: string | null; accounts: MemberAccounts }> {
     const manager = this.accountDefaultsRepository.manager;
     const [currency, defaults, roles] = await Promise.all([
-      organizationBooksCurrency(manager, organizationId),
+      findOrganizationBaseCurrency(manager, organizationId),
       manager.findOne(AccountDefaults, {
         where: { organizationId },
         select: ['organizationId', 'defaultIntercompanyReceivableAccountId', 'defaultIntercompanyPayableAccountId'],

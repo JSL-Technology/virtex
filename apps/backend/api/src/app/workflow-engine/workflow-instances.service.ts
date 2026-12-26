@@ -36,7 +36,7 @@ export interface WorkflowInstanceDetail {
   instance: WorkflowInstanceRow;
   tasks: WorkflowTask[];
   transitions: WorkflowTransition[];
-  definition: WorkflowDefinition | null;
+  definition: WorkflowDefinition;
   /** Display names for every user id that appears in the run (starter, actors, assignees). */
   people: Record<string, string>;
   /** Role names for the roles open tasks are assigned to. */
@@ -71,7 +71,8 @@ export class WorkflowInstancesService {
     const qb = this.instances
       .createQueryBuilder('i')
       .leftJoin(WorkflowDefinition, 'd', 'd.id = i.definition_id AND d.organization_id = i.organization_id')
-      .where('i.organization_id = :organizationId', { organizationId })
+      // A run another module manages is shown by its owner (an approval, in the approvals centre).
+      .where('i.organization_id = :organizationId AND d.managed_by IS NULL', { organizationId })
       // With skip/take TypeORM pages through entity ids, which needs the PROPERTY name here.
       .orderBy('i.createdAt', 'DESC')
       .skip((page - 1) * pageSize)
@@ -121,7 +122,8 @@ export class WorkflowInstancesService {
     const [tasks, transitions, definition, children] = await Promise.all([
       this.tasks.find({ where: { instanceId: id, organizationId }, order: { createdAt: 'ASC' } }),
       this.transitions.find({ where: { instanceId: id, organizationId }, order: { createdAt: 'ASC' } }),
-      this.definitions.get(instance.definitionId, organizationId).catch(() => null),
+      // Always there: an instance's definition cannot be deleted (FK_workflow_instances_definition).
+      this.definitions.get(instance.definitionId, organizationId),
       this.instances.find({ where: { parentInstanceId: id, organizationId }, order: { createdAt: 'ASC' } }),
     ]);
     const [row] = await this.decorate([instance], organizationId);

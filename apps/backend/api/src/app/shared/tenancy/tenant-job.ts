@@ -36,6 +36,8 @@ export async function runAsTenantJob<T>(
   try {
     return await runInTenantContext(store, work);
   } finally {
+    // Work the job set off without awaiting is refused from here on (`TenantStore.ended`).
+    store.ended = true;
     // The same cleanup a request ends with: RESET verified, a leaked transaction rolled back, the
     // connection destroyed rather than pooled if its state is unknown (AUDIT-007). The work was
     // awaited, so a transaction still open here gets no grace.
@@ -69,6 +71,7 @@ export async function runAsPerson<T>(
   try {
     return await runInTenantContext(store, work);
   } finally {
+    store.ended = true;
     await returnTenantConnection(runner, { organizationId: null, graceMs: 0 });
   }
 }
@@ -80,7 +83,7 @@ export async function runAsPerson<T>(
  */
 export function withPerson<T>(dataSource: DataSource, userId: string, work: () => Promise<T>): Promise<T> {
   const store = currentTenantStore();
-  const reusable = store && store.actor?.userId === userId && store.manager.connection === dataSource;
+  const reusable = store && !store.ended && store.actor?.userId === userId && store.manager.connection === dataSource;
   return reusable ? work() : runAsPerson(dataSource, userId, work);
 }
 
@@ -92,11 +95,12 @@ export function withPerson<T>(dataSource: DataSource, userId: string, work: () =
  * The current one is reused only if it is THIS company's, on THIS data source. It used to be reused
  * whatever company it carried: `withTenant(ds, B, work)` inside a request of company A ran `work`
  * as A. Row-level security kept B's rows out of reach, but `work` read A's rows believing them
- * B's — the members to notify, the settings to apply. Any other unit of work gets one of its own.
+ * B's — the members to notify, the settings to apply. Any other unit of work gets one of its own,
+ * and so does work that outlived its request (`TenantStore.ended`).
  */
 export function withTenant<T>(dataSource: DataSource, organizationId: string, work: () => Promise<T>): Promise<T> {
   const store = currentTenantStore();
-  const reusable = store && store.organizationId === organizationId && store.manager.connection === dataSource;
+  const reusable = store && !store.ended && store.organizationId === organizationId && store.manager.connection === dataSource;
   return reusable ? work() : runAsTenantJob(dataSource, organizationId, work);
 }
 
@@ -121,6 +125,9 @@ export function withTenant<T>(dataSource: DataSource, organizationId: string, wo
  *
  * @param only restricts the run to these tenants (tests, or a job retried for one company). They
  * are held to the same rule: a job retried for a suspended company does not run.
+ * @param options.concurrency how many companies are worked on at once (default 1, in order). Each
+ * runs on its own connection and tenant context, so a slow company — an authority taking seconds
+ * to answer — no longer holds every other company back. Keep it well under the connection pool.
  */
 export async function forEachTenant(
   dataSource: DataSource,
@@ -133,6 +140,7 @@ export async function forEachTenant(
       `Tenant job left out ${skipped.length} company(ies) the control plane does not let this cell serve: ` +
         skipped.map(({ organizationId, reason }) => `${organizationId} (${reason})`).join(', '),
     ),
+  options: { concurrency?: number } = {},
 ): Promise<void> {
   const placements = await readPlacements(dataSource, only?.length ? only : undefined);
   const servable: string[] = [];
@@ -153,17 +161,23 @@ export async function forEachTenant(
   }
   if (skipped.length) onSkip(skipped);
 
-  for (const organizationId of servable) {
-    // The application is shutting down and its connections are gone: every company left would fail
-    // the same way, one line each — thousands, on a database with thousands of companies — and keep
-    // the shutdown waiting. Stop; the next run starts from the first company again.
-    if (!dataSource.isInitialized) return;
-    try {
-      await runAsTenantJob(dataSource, organizationId, () => work(organizationId));
-    } catch (error) {
-      onError(organizationId, error);
+  const concurrency = Math.max(1, Math.floor(options.concurrency ?? 1));
+  let next = 0;
+  const lane = async (): Promise<void> => {
+    while (next < servable.length) {
+      // The application is shutting down and its connections are gone: every company left would
+      // fail the same way, one line each — thousands, on a database with thousands of companies —
+      // and keep the shutdown waiting. Stop; the next run starts from the first company again.
+      if (!dataSource.isInitialized) return;
+      const organizationId = servable[next++];
+      try {
+        await runAsTenantJob(dataSource, organizationId, () => work(organizationId));
+      } catch (error) {
+        onError(organizationId, error);
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, servable.length)) }, lane));
 }
 
 /**

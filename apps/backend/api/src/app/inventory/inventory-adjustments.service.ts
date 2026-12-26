@@ -24,7 +24,7 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 import { personDisplayNames } from '../users/contracts/person-names.contract';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
-const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
+const round6 = (value: number): number => roundAmount(value, 6);
 const EPSILON = 1e-9;
 
 /** Whether a document date can be posted to, and if not, why — for the draft, before posting. */
@@ -360,6 +360,7 @@ export class InventoryAdjustmentsService {
     // Read every balance under the ledger's locks first, so the decision about moved balances is
     // made on all of them at once and nothing has moved yet if the posting is refused.
     const balances = new Map<string, { product: Product; balance: number }>();
+    await this.ledger.hold(manager, organizationId, lines.map((line) => line.productId));
     for (const line of lines) {
       balances.set(line.id, await this.ledger.lockedBalance(manager, organizationId, line.productId, adjustment.warehouseId));
     }

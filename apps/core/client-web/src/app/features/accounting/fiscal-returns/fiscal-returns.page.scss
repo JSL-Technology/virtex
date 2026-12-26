@@ -33,6 +33,11 @@
   h2 { margin: 0; font-size: var(--text-lg); }
   h2::first-letter { text-transform: uppercase; }
 }
+.fr-detail__note {
+  margin: var(--space-3) 0 0;
+  color: var(--content-secondary);
+  font-size: var(--text-sm);
+}
 .fr-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));

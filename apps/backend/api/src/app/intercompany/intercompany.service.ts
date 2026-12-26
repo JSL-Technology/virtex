@@ -6,7 +6,7 @@ import { AccountingPostingPort } from '../journal-entries/accounting-posting.por
 import { CreateIntercompanyTransactionDto } from './dto/create-intercompany-transaction.dto';
 import { Organization } from '../organizations/entities/organization.entity';
 import { AccountDefaults } from '../chart-of-accounts/entities/account-defaults.entity';
-import { organizationBooksCurrency } from '../organizations/contracts/base-currency.contract';
+import { findOrganizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { inSameCorporateGroup } from '../organizations/contracts/corporate-group.contract';
 import {
   IntercompanyTransaction,
@@ -134,7 +134,7 @@ export class IntercompanyService {
       const fromSettings = await manager.findOneBy(AccountDefaults, { organizationId: fromOrganizationId });
       const [toSettings, toCurrency] = await actAsTenantWithin(manager, toOrganizationId, async () => [
         await manager.findOneBy(AccountDefaults, { organizationId: toOrganizationId }),
-        await organizationBooksCurrency(manager, toOrganizationId),
+        await findOrganizationBaseCurrency(manager, toOrganizationId),
       ] as const);
       if (
         !fromSettings?.defaultIntercompanyReceivableAccountId ||
@@ -291,7 +291,7 @@ export class IntercompanyService {
         manager.findOneBy(AccountDefaults, {
           organizationId: transaction.toOrganizationId,
         }),
-        organizationBooksCurrency(manager, transaction.toOrganizationId),
+        findOrganizationBaseCurrency(manager, transaction.toOrganizationId),
       ]);
       if (!toOrg || !fromOrg) {
         throw new NotFoundError('intercompany.one_organizations_not_found');

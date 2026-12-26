@@ -1,16 +1,14 @@
 import { Audited } from '../../audit/audited.decorator';
 import type { RegionalFormat } from '@virtex/shared/types';
-import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn, Index, RelationId } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn, Index, RelationId, Check } from 'typeorm';
 import { Organization } from './organization.entity';
 import { TaxpayerType } from '../../markets';
-
-const DEFAULT_BASE_CURRENCY = 'USD' as const;
 
 /**
  * What the organization IS, as every module reads it: the currency its books are kept in, its fiscal
  * classification, how it signs its mail, how it looks and how it writes dates and numbers.
  *
- * Only that (ARQ-03, ADR-0038). This row used to hold the configuration of almost every domain —
+ * Only that (ARQ-03, ADR-0040). This row used to hold the configuration of almost every domain —
  * forty default accounts, the purchasing tolerances, the budget control, the collection reminders,
  * the fiscal emission mode, the ledger's FX and closing policy and the MFA requirement — so every
  * one of those domains depended on Identity to read its own rules, a migration of any of them
@@ -21,6 +19,7 @@ const DEFAULT_BASE_CURRENCY = 'USD' as const;
  */
 @Index('ux_organization_settings_organization_id', ['organizationId'], { unique: true })
 @Audited()
+@Check('CHK_organization_settings_base_currency', `"base_currency" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'organization_settings' })
 export class OrganizationSettings {
   constructor(partial?: Partial<OrganizationSettings>) {
@@ -38,8 +37,12 @@ export class OrganizationSettings {
   @Column({ name: 'organization_id' })
   organizationId!: string;
 
-  /** The currency the books are kept in: fixed once there are entries (`organizationBaseCurrency`). */
-  @Column({ name: 'base_currency', length: 3, default: DEFAULT_BASE_CURRENCY })
+  /**
+   * The currency the books are kept in: fixed once there are entries (`organizationBaseCurrency`).
+   * No column default: provisioning writes the market's currency (`baseCurrencyOf`), and a row
+   * written without one is refused rather than kept in dollars.
+   */
+  @Column({ name: 'base_currency', length: 3 })
   baseCurrency!: string;
 
   /**

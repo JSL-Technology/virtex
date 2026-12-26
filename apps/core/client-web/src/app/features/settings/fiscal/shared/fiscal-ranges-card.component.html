@@ -21,7 +21,7 @@
             <select formControlName="documentType">
               <option value="" disabled>{{ 'settings.pages.einvoicing.choose_document_type' | translate }}</option>
               @for (type of rangeDocumentTypes(); track type.code) {
-                <option [value]="type.code">{{ type.code }} · {{ (type.labelKey ?? type.name) | translate }}</option>
+                <option [value]="type.code">{{ documentTypeLabel(type.code) | translate }}</option>
               }
             </select>
           </label>
@@ -96,7 +96,7 @@
             @for (range of table.rows(); track range.id) {
               <!-- A retired range stays in the table: past documents were issued under it. -->
               <tr [class.ranges__inactive]="!range.isActive">
-                <td>{{ range.documentType }} · {{ documentTypeLabel(range.documentType) | translate }}</td>
+                <td>{{ documentTypeLabel(range.documentType) | translate }}</td>
                 <td>{{ range.series || '—' }}</td>
                 <td class="num">{{ range.startsAt | vxNumber: '1.0-0' }}–{{ range.endsAt | vxNumber: '1.0-0' }}</td>
                 <td class="num">{{ range.currentSequence | vxNumber: '1.0-0' }}</td>

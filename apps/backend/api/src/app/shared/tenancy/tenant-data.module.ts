@@ -4,7 +4,7 @@ import type { EntityClassOrSchema } from '@nestjs/typeorm/dist/interfaces/entity
 import { TenantUnitOfWork, tenantRepositoryToken } from './tenant-unit-of-work';
 
 /**
- * A module's entities, and a `TenantRepository` for each (ADR-0039).
+ * A module's entities, and a `TenantRepository` for each (ADR-0041).
  *
  * The replacement for `TypeOrmModule.forFeature` in application modules. It still registers the
  * entities with TypeORM (`autoLoadEntities` finds them through it), and provides, under

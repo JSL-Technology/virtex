@@ -16,11 +16,14 @@ import { AuthenticatedUser } from '../security/principal';
 import { FiscalRegimeSettingsService } from './services/fiscal-regime-settings.service';
 import {
   RegisterFiscalRangeDto,
+  SetFiscalEnvironmentDto,
   SetFiscalRangeActiveDto,
   UpsertFiscalRegimeSettingsDto,
   UpsertTransmissionSettingsDto,
 } from './dto/fiscal-regime-settings.dto';
 import { TransmissionConfigService } from './services/transmission-config.service';
+import { ReconcileSubmissionDto } from './dto/reconcile-submission.dto';
+import { AuthorityStatusService } from './services/authority-status.service';
 import { FiscalSubmissionService, visibleSubmission } from './services/fiscal-submission.service';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
 import { InModule } from '../shared/product-scope/product-scope';
@@ -51,6 +54,7 @@ export class FiscalRegimeSettingsController {
     private readonly settings: FiscalRegimeSettingsService,
     private readonly transmission: TransmissionConfigService,
     private readonly submissions: FiscalSubmissionService,
+    private readonly authority: AuthorityStatusService,
   ) {}
 
   /** The tenant's transmission channel, without the credential (FAC-EINV-04). */
@@ -94,6 +98,51 @@ export class FiscalRegimeSettingsController {
     return visibleSubmission(await this.submissions.retryNow(id, user.organizationId));
   }
 
+  /**
+   * Every exchange with the authority and every change of state of one document: the evidence a
+   * person reconciling it, or an auditor, reads (audit 2026-12-13, H-02).
+   */
+  @Get('submissions/:id/history')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  @ApiOperation({ summary: 'Los intercambios con la autoridad y los cambios de estado de un documento.' })
+  async submissionHistory(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
+    return this.submissions.history(id, user.organizationId);
+  }
+
+  /**
+   * Authorize sending again a document whose fate at the authority could not be established, where
+   * the authority offers nothing to ask. Re-authentication is required, and who and why are kept.
+   */
+  @Post('submissions/:id/authorize-retransmission')
+  @HasPermission(PERMISSIONS.TAXES_EDIT)
+  @RequireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT)
+  @ApiOperation({ summary: 'Autorizar el reenvío de un documento cuyo resultado ante la autoridad es desconocido.' })
+  async authorizeRetransmission(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReconcileSubmissionDto,
+  ) {
+    return visibleSubmission(await this.submissions.authorizeRetransmission(id, user.organizationId, actorOf(user), dto.reason));
+  }
+
+  /**
+   * Record the handle the authority gave the document, as found at its portal. It is confirmed with
+   * the authority at once; a handle the authority does not know comes back for review.
+   */
+  @Post('submissions/:id/authority-handle')
+  @HasPermission(PERMISSIONS.TAXES_EDIT)
+  @RequireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT)
+  @ApiOperation({ summary: 'Registrar el Track ID que la autoridad dio al documento, consultado en su portal.' })
+  async recordAuthorityHandle(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReconcileSubmissionDto,
+  ) {
+    return visibleSubmission(
+      await this.submissions.recordAuthorityHandle(id, user.organizationId, actorOf(user), dto.trackingId ?? '', dto.reason),
+    );
+  }
+
   @Get('settings')
   @HasPermission(PERMISSIONS.TAXES_VIEW)
   @ApiOperation({ summary: 'La configuración del régimen del contribuyente.' })
@@ -109,6 +158,81 @@ export class FiscalRegimeSettingsController {
     @Body() dto: UpsertFiscalRegimeSettingsDto,
   ) {
     return this.settings.upsert(user.organizationId, dto);
+  }
+
+  /** The authority environments the company's market offers, and the one it is in (F-01). */
+  @Get('environment')
+  @HasPermission(PERMISSIONS.TAXES_VIEW)
+  @ApiOperation({ summary: 'Los ambientes de la autoridad que ofrece el mercado y el actual.' })
+  async environment(@CurrentUser() user: AuthenticatedUser) {
+    return this.settings.environmentView(user.organizationId);
+  }
+
+  /**
+   * Move the company to another environment. Re-authentication is required: production files
+   * documents with legal effect, and pre-certification or certification stops doing so.
+   */
+  @Put('environment')
+  @HasPermission(PERMISSIONS.TAXES_EDIT)
+  @RequireStepUp(StepUpScope.MANAGE_FISCAL_CREDENTIALS)
+  @ApiOperation({ summary: 'Cambiar el ambiente de la autoridad (pre-certificación, certificación o producción).' })
+  async setEnvironment(@CurrentUser() user: AuthenticatedUser, @Body() dto: SetFiscalEnvironmentDto) {
+    const saved = await this.settings.setEnvironment(user.organizationId, dto.environment);
+    // A suspension belongs to the environment it was given in; what waited on it is due now.
+    const country = await this.settings.countryOf(user.organizationId);
+    if ((await this.submissions.authoritySuspension(user.organizationId, country)) === null) {
+      await this.submissions.requeueNotConfigured(user.organizationId, country);
+    }
+    const view = await this.settings.environmentView(user.organizationId);
+    return { ...view, environment: saved.environment };
+  }
+
+  /**
+   * Whether the authority answers, what waits to be sent to it, and until when it may be sent
+   * (QA-18): the state of the exchange, apart from any one document.
+   */
+  @Get('authority/status')
+  @HasPermission(PERMISSIONS.TAXES_VIEW)
+  @ApiOperation({ summary: 'El estado del intercambio con la autoridad: caída, documentos en espera y plazo para enviarlos.' })
+  async authorityStatus(@CurrentUser() user: AuthenticatedUser) {
+    return this.authority.status(user.organizationId, await this.settings.countryOf(user.organizationId));
+  }
+
+  /**
+   * Whether the exchange with the authority is suspended because it refused the company's
+   * credentials, since when, in which environment and with the authority's words (F-02).
+   */
+  @Get('authority/suspension')
+  @HasPermission(PERMISSIONS.TAXES_VIEW)
+  @ApiOperation({ summary: 'Si el intercambio con la autoridad está suspendido por credenciales rechazadas.' })
+  async authoritySuspension(@CurrentUser() user: AuthenticatedUser) {
+    const country = await this.settings.countryOf(user.organizationId);
+    return { suspension: await this.submissions.authoritySuspension(user.organizationId, country) };
+  }
+
+  /**
+   * Resume it once the cause was fixed outside the product (the delegation at the DGII's portal,
+   * the RNC's authorisation). Re-authentication is required: it restarts transmissions with legal
+   * effect. What waited is due at once; if the authority refuses again, it is suspended again.
+   */
+  @Post('authority/resume')
+  @HasPermission(PERMISSIONS.TAXES_EDIT)
+  @RequireStepUp(StepUpScope.MANAGE_FISCAL_CREDENTIALS)
+  @ApiOperation({ summary: 'Reanudar el intercambio con la autoridad tras corregir las credenciales.' })
+  async resumeAuthority(@CurrentUser() user: AuthenticatedUser) {
+    const country = await this.settings.countryOf(user.organizationId);
+    return { requeued: await this.submissions.resumeAuthority(user.organizationId, country) };
+  }
+
+  /**
+   * Documents no longer retried or asked about automatically, and why (F-01, F-03): a verdict not
+   * given within the polling budget, an environment changed under a document, retries spent.
+   */
+  @Get('submissions/review')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  @ApiOperation({ summary: 'Documentos que requieren revisión manual.' })
+  async submissionsForReview(@CurrentUser() user: AuthenticatedUser) {
+    return (await this.submissions.findNeedingReview(user.organizationId)).map(visibleSubmission);
   }
 
   @Get('ranges')
@@ -146,4 +270,9 @@ export class FiscalRegimeSettingsController {
   ) {
     return this.settings.setRangeActive(user.organizationId, id, dto.isActive);
   }
+}
+
+/** Who decides, for the record: the operator behind an impersonated session, never the impersonated user. */
+function actorOf(user: AuthenticatedUser): string {
+  return user.isImpersonating && user.originalUserId ? user.originalUserId : user.id;
 }

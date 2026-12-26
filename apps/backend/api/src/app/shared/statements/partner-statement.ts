@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import { roundAmount } from '../../common/money';
 
 /** One line of a statement of account: a document, or the undoing of one, on its date. */
 export interface StatementMovement {
@@ -117,6 +118,7 @@ export function branchPredicate(allowed: string[] | null, paramIndex: number): {
   return { sql: ` AND branch_id = ANY($${paramIndex}::uuid[])`, params: [allowed] };
 }
 
+/** Half away from zero, on the exact decimal: the ledger's own rule (`common/money`). */
 function round(value: number): number {
-  return Math.round(value * 100) / 100;
+  return roundAmount(value);
 }

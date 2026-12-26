@@ -1,8 +1,9 @@
-import { DataSource } from 'typeorm';
-import { STAMP_TENANT_SQL } from '../../shared/tenancy/tenant-connection';
+import { STAMP_TENANT_SQL, stampParameters } from '../../shared/tenancy/tenant-connection';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { testDouble } from '../../common/testing/test-double';
 import { BudgetNotificationsListener } from './budget-notifications.listener';
-import { NotificationsService } from '../notifications.service';
+import type { NotificationsService } from '../notifications.service';
 import { BudgetExceededEvent } from '../../contracts/business-events/budget.events';
 
 /**
@@ -25,11 +26,10 @@ describe('BudgetNotificationsListener', () => {
   let query: jest.Mock;
   let create: jest.Mock;
   let listener: BudgetNotificationsListener;
-  let runner: { connect: jest.Mock; query: jest.Mock; release: jest.Mock };
+  let dataSource: ReturnType<typeof fakeTenantDataSource>;
 
   beforeEach(() => {
     create = jest.fn().mockResolvedValue({});
-    runner = { connect: jest.fn(), query: jest.fn(async () => undefined), release: jest.fn(async () => undefined) };
     query = jest.fn(async (sql: string) =>
       sql.includes('JOIN user_roles')
         ? [
@@ -38,14 +38,10 @@ describe('BudgetNotificationsListener', () => {
           ]
         : [{ id: 'poster-1', language: 'es' }],
     );
+    dataSource = fakeTenantDataSource({ query, findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) });
     listener = new BudgetNotificationsListener(
-      { createLocalizedNotification: create } as unknown as NotificationsService,
-      new TenantUnitOfWork({
-        query,
-        createQueryRunner: () => runner,
-        createEntityManager: () => ({}),
-        manager: { query, findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) },
-      } as unknown as DataSource),
+      testDouble<NotificationsService>('notifications', { createLocalizedNotification: create }),
+      new TenantUnitOfWork(dataSource),
     );
   });
 
@@ -63,7 +59,9 @@ describe('BudgetNotificationsListener', () => {
     });
     // In a tenant context of its own: the posting's request has given its connection back.
     // A job: the company, no person, and `job` as its origin.
-    expect(runner.query).toHaveBeenCalledWith(STAMP_TENANT_SQL, ['org-1', '', '', 'job']);
+    expect(dataSource.tenantCalls).toContainEqual([STAMP_TENANT_SQL, stampParameters({ organizationId: 'org-1', origin: 'job' })]);
+    // And gave its connection back clean: the cleanup verified it, nothing was discarded.
+    expect(dataSource.discarded).toEqual([]);
   });
 
   it('a failure to notify is logged, never thrown: the posting stands', async () => {

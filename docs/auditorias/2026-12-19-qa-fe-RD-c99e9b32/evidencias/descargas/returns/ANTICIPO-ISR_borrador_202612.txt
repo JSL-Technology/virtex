@@ -1,0 +1,35 @@
+BORRADOR ANTICIPO ISR — RNC 130456781 — período 202612
+No es un archivo de la DGII: el anticipo se declara y paga en la Oficina Virtual a más tardar el día 15 del mes siguiente.
+
+I. Datos de la declaración anterior (IR-2), según los indicas
+—|Ingresos brutos declarados|2500000.00
+—|Impuesto liquidado|60000.00
+—|Tasa efectiva de tributación (impuesto / ingresos)|2.4 %
+
+II. Régimen: ejercicio fiscal que cierra en 12/2026, mes 12 de 12
+—|Tasa efectiva mayor que 1.5 %: doceava parte del impuesto liquidado en la declaración anterior|CT art. 314 (texto anterior a la Ley 30-26; rige hasta el período 2026)
+
+III. Anticipo de este mes
+—|Cuota a pagar|5000.00
+
+IV. Calendario del ejercicio
+Mes del ejercicio|Cuota
+1|5000.00
+2|5000.00
+3|5000.00
+4|5000.00
+5|5000.00
+6|5000.00
+7|5000.00
+8|5000.00
+9|5000.00
+10|5000.00
+11|5000.00
+12|5000.00
+Total|60000.00
+
+AVISOS
+- El tamaño de la empresa es la clasificación MIPYMES por ingresos que publica el Ministerio de Industria, Comercio y MIPYMES (Ley 30-26, art. 314 párrafo VIII); quien la supera es empresa grande.
+- Si tus ingresos provienen de comisiones o márgenes regulados, la base es otra (art. 314 párrafo I); si tus rentas cayeron más de 30 %, puedes pedir a la DGII reducir el anticipo (párrafo VI). Ninguno de los dos se calcula aquí.
+- Tasa del ISR del ejercicio 2026: 27 % sobre la renta neta gravable; 30 % si los ingresos del ejercicio alcanzan RD$1,000 millones (Ley 30-26, art. 297 párrafo II).
+- Las reglas por tamaño (microempresa exenta; pequeña en tres cuotas) rigen desde el período fiscal 2027; para este período se calcula con el régimen anterior.

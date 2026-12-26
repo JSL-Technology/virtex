@@ -18,6 +18,8 @@ import { SupplierStatementsController } from './supplier-statement.controller';
 import { SupplierStatementService } from './supplier-statement.service';
 import { VendorPaymentsService } from './vendor-payments.service';
 import { AccountsPayableService } from './accounts-payable.service';
+import { SelfIssuedBillsService } from './self-issued-bills.service';
+import { VendorBillFiguresService } from './vendor-bill-figures.service';
 import { AccountsPayableController } from './accounts-payable.controller';
 import { VendorBill } from './entities/vendor-bill.entity';
 import { VendorBillLine } from './entities/vendor-bill-line.entity';
@@ -44,6 +46,8 @@ import { PayablesInboxProvider } from './inbox/payables-inbox.provider';
 import { AuthModule } from '../auth/auth.module';
 import { UploadsModule } from '../common/uploads/uploads.module';
 import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
+import { ReceivedBillsController } from './received-bills.controller';
+import { ReceivedBillsService } from './received-bills.service';
 
 @Module({
   imports: [
@@ -79,14 +83,21 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
     // Mailed supplier documents are judged as a `vendorBill` before they are read (`BillMailHandler`).
     UploadsModule,
   ],
-  controllers: [BillCaptureController, AccountsPayableController, VendorDebitNotesController, VendorPaymentsController, SupplierStatementsController],
+  controllers: [BillCaptureController, ReceivedBillsController, AccountsPayableController, VendorDebitNotesController, VendorPaymentsController, SupplierStatementsController],
   providers: [AccountsPayableCopilotTools,
     BillCaptureService,
+    // A supplier's e-CF the receptor accepted, read into a suggested bill.
+    ReceivedBillsService,
     PayablesInboxProvider,
     // Supplier bills received at the company's address (inbound-mail) become drafts or wait for review.
     BillMailHandler,
     VendorBillsDataTransferProvider,
     AccountsPayableService,
+    // Every figure of a bill, computed once for the bill, its correction and the form's preview.
+    VendorBillFiguresService,
+    // The documents the company issues itself for a purchase (E41, E43, E47): read out for electronic
+    // invoicing, which issues them, through the contract both register with (QA-01).
+    SelfIssuedBillsService,
     VendorDebitNotesService,
     VendorPaymentsService,
     SupplierStatementService,

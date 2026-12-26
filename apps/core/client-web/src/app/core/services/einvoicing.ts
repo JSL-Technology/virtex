@@ -2,6 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { FiscalRefusal } from './invoices';
+import type { ReceivedAnswerVerdict } from './accounts-payable';
+import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
 /**
  * Where a document stands with its authority. One vocabulary for every market: the Dominican e-CF
@@ -10,7 +13,10 @@ import { environment } from '../../../environments/environment';
  * `CONTINGENCY` is a document issued while the authority could not be reached — the sale happened
  * and the number is spent, so it is owed and retried. `ACCEPTED_WITH_OBSERVATIONS` is an
  * authority's own third verdict («Aceptado Condicional»): the document stands and the observations
- * are the taxpayer's to read.
+ * are the taxpayer's to read. `UNKNOWN` is a document that may be at the authority and whose fate
+ * nobody knows yet (a timeout, a lost answer): it is never resent blind — it is asked about, and
+ * where the authority offers nothing to ask, a person reconciles it (audit 2026-12-13, H-02).
+ * `WITHDRAWN` is a document the authority never received, annulled without being sent (QA-05).
  */
 export type FiscalSubmissionStatus =
   | 'PENDING'
@@ -20,7 +26,21 @@ export type FiscalSubmissionStatus =
   | 'ACCEPTED'
   | 'ACCEPTED_WITH_OBSERVATIONS'
   | 'REJECTED'
-  | 'ERROR';
+  | 'UNKNOWN'
+  | 'ERROR'
+  | 'WITHDRAWN';
+
+/**
+ * A notice of this application's about a document (QA-25): a catalogue key and its data, with how
+ * often the same cause was raised in a row. Never the authority's words, which are `messages`.
+ */
+export interface FiscalNoticeView {
+  messageKey: string;
+  params?: Record<string, unknown>;
+  since: string;
+  at: string;
+  occurrences: number;
+}
 
 /**
  * One document's transmission to its authority, in any market with a regime.
@@ -43,10 +63,19 @@ export interface FiscalSubmissionView {
   trackingId: string | null;
   verificationUrl: string | null;
   authorization: string | null;
+  /** What the authority said on its latest answer, verbatim: its words, and only its (QA-25). */
   messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
+  /** What this application has to say of where the document stands, one cause at a time (QA-25). */
+  notice?: FiscalNoticeView | null;
   attempts: number;
   nextAttemptAt: string | null;
   lastError: string | null;
+  /** When the outbox stopped and handed the document to a person; null while it is still retried. */
+  reviewRequiredAt?: string | null;
+  /** Why the regime refused to build the document, the last time it did (QA-05). */
+  refusal?: FiscalRefusal | null;
   sentAt: string | null;
   respondedAt: string | null;
 }
@@ -80,6 +109,38 @@ export interface FiscalCertificateView {
   isActive: boolean;
   expired: boolean;
   createdAt: string;
+}
+
+/** Where the delivery of a filed document to the buyer's electronic receptor stands (N-01). */
+export type CounterpartyDeliveryStatus = 'PENDING' | 'DELIVERED' | 'NOT_RECEIVED' | 'NOT_ELECTRONIC' | 'SKIPPED' | 'FAILED';
+
+export interface CounterpartyDeliveryView {
+  id: string;
+  submissionId: string;
+  fiscalNumber: string;
+  counterpartyTaxId: string | null;
+  counterpartyName: string | null;
+  status: CounterpartyDeliveryStatus;
+  endpointHost: string | null;
+  reasonCode: string | null;
+  acknowledgementVerified: boolean | null;
+  acknowledgedAt: string | null;
+  attempts: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
+  messages: string[];
+  deliveredAt: string | null;
+  hasAcknowledgement: boolean;
+}
+
+/** What the customer answered about a document the company issued to it (QA-16). */
+export interface CustomerAnswerView {
+  verdict: ReceivedAnswerVerdict;
+  reason: string | null;
+  customerTaxId: string | null;
+  /** Whether the customer itself signed it, rather than a person whose authority is not verified. */
+  verified: boolean;
+  receivedAt: string;
 }
 
 /**
@@ -127,6 +188,19 @@ export class EinvoicingService {
     return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/invoices/${invoiceId}/submit`, {});
   }
 
+  /**
+   * A person authorizes resending a document of unknown fate (H-02). Requires a fresh step-up
+   * (`RECONCILE_FISCAL_DOCUMENT`) and a reason, which is kept as evidence.
+   */
+  authorizeRetransmission(submissionId: string, reason: string): Observable<FiscalSubmissionView> {
+    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authorize-retransmission`, { reason });
+  }
+
+  /** A person records the handle the authority gave the document; it is confirmed with the authority at once. */
+  recordAuthorityHandle(submissionId: string, trackingId: string, reason: string): Observable<FiscalSubmissionView> {
+    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authority-handle`, { trackingId, reason });
+  }
+
   /** The same, from the fiscal-settings screen, where a submission is known by its own id. */
   retrySubmission(submissionId: string): Observable<FiscalSubmissionView> {
     return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/retry`, {});
@@ -134,5 +208,25 @@ export class EinvoicingService {
 
   downloadXml(invoiceId: string): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/invoices/${invoiceId}/xml`, { responseType: 'blob' });
+  }
+
+  // ── Delivery to the buyer's electronic receptor (audit 2026-12-12, N-01) ─────
+  /** `null` when the document has no delivery: a consumer, or not yet swept into the outbox. */
+  getDelivery(invoiceId: string): Observable<CounterpartyDeliveryView | null> {
+    return this.http.get<CounterpartyDeliveryView | null>(`${this.baseUrl}/invoices/${invoiceId}/delivery`);
+  }
+
+  /** Another attempt now. Safe to repeat: a delivered document is refused, a pending one is leased. */
+  retryDelivery(invoiceId: string): Observable<CounterpartyDeliveryView> {
+    return this.http.post<CounterpartyDeliveryView>(`${this.baseUrl}/invoices/${invoiceId}/delivery/retry`, {});
+  }
+
+  downloadAcknowledgement(invoiceId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/invoices/${invoiceId}/delivery/acknowledgement`, { responseType: 'blob' });
+  }
+
+  /** What the buyer answered about the document; `null` while it answered nothing. */
+  getCustomerAnswer(invoiceId: string): Observable<CustomerAnswerView | null> {
+    return this.http.get<CustomerAnswerView | null>(`${this.baseUrl}/invoices/${invoiceId}/customer-answer`);
   }
 }

@@ -1,5 +1,5 @@
 <vx-draft-shell
-  [title]="editingId() ? ('invoices.new.edit_draft_title' | translate: { number: editingNumber() ?? '' }) : ('invoices.new.create_sales_invoice' | translate)"
+  [title]="editingId ? ('invoices.new.edit_draft_title' | translate: { number: editingNumber() ?? '' }) : ('invoices.new.create_sales_invoice' | translate)"
   [subtitle]="'invoices.new.invoices' | translate"
   [dirty]="invoiceForm.dirty"
   [saving]="isSaving()"
@@ -233,7 +233,7 @@
                     </td>
                     <td>
                       <input [id]="'lineItems.' + i + '.discountRate'" type="number" appPercent formControlName="discountRate"
-                             class="form-control text-right" />
+                             class="form-control text-right" [readonly]="gratuitous()" />
                       <vx-field-error [control]="line.get('discountRate')" [fieldId]="'lineItems.' + i + '.discountRate'" labelKey="shell.field.discount_rate" compact />
                     </td>
                     <td>
@@ -358,6 +358,24 @@
           <div class="card-body">
             <h3 class="section-title">{{ 'invoices.new.fiscal_document' | translate }}</h3>
 
+            <!-- A delivery free of charge (F-07), only where the market offers one. Its value and
+                 tax are stated; nobody owes anything, so payment, discounts and withholding go. -->
+            @if (gratuitousOffer(); as offer) {
+              <div class="form-group">
+                <label class="form-check" for="gratuitous">
+                  <input id="gratuitous" type="checkbox" formControlName="gratuitous"
+                         [attr.aria-describedby]="'gratuitous-help'" />
+                  {{ 'invoices.new.gratuitous' | translate }}
+                </label>
+                <p class="hint" id="gratuitous-help">
+                  {{ 'invoices.new.gratuitous_help' | translate }}
+                  @if (!offer.accountConfigured) {
+                    <strong>{{ 'invoices.new.gratuitous_account_missing' | translate }}</strong>
+                  }
+                </p>
+              </div>
+            }
+
             @if (numberedInternally()) {
               <!--
                 Not «this market has no electronic invoicing implemented yet»: in the United
@@ -408,6 +426,16 @@
               </p>
             }
 
+            <!-- What the authority asks of this document (the Dominican «Tipo de ingreso»): empty
+                 declares the company's own answer, named in the option; a lease invoiced by a
+                 company whose income is otherwise operations states its own. -->
+            @if (documentFiscalFields().length) {
+              <vx-fiscal-fields [group]="fiscalAttributesGroup" [fields]="documentFiscalFields()"
+                                [optional]="true" emptyOption="fiscal.fields.as_company"
+                                [defaults]="documentFiscalDefaults()" idPrefix="document-fiscal-" />
+            }
+
+            @if (!gratuitous()) {
             <div class="form-group">
               <label class="form-label" for="paymentMethod">{{ 'invoices.new.payment_method' | translate }}</label>
               @if (usesOwnPaymentMethods()) {
@@ -431,9 +459,11 @@
               </select>
               }
             </div>
+            }
           </div>
         </div>
 
+        @if (!gratuitous()) {
         <div class="card">
           <div class="card-body">
             <h3 class="section-title">{{ 'invoices.new.discounts_charges' | translate }}</h3>
@@ -462,9 +492,10 @@
             }
           </div>
         </div>
+        }
 
         <!-- Only where the market withholds at source; a US invoice has no withholding (QA C-06). -->
-        @if (withholdingApplies()) {
+        @if (withholdingApplies() && !gratuitous()) {
         <div class="card">
           <div class="card-body">
             <h3 class="section-title">{{ 'invoices.new.withholding_source' | translate }}</h3>
@@ -483,6 +514,16 @@
                      formControlName="incomeTaxWithholdingRate" class="form-control" />
               <vx-field-error [control]="invoiceForm.get('incomeTaxWithholdingRate')" fieldId="incomeTaxWithholdingRate" labelKey="invoices.new.income_tax_withheld_fraction_base" />
             </div>
+            <!-- Solo se pide cuando se escribe una tasa: sin tasa, la retención es la del régimen. -->
+            @if (statesWithholding()) {
+            <div class="form-group">
+              <label class="form-label" for="withholdingOverrideReason">{{ 'invoices.new.withholding_override_reason' | translate }}</label>
+              <textarea id="withholdingOverrideReason" rows="2" maxlength="500"
+                        formControlName="withholdingOverrideReason" class="form-control"
+                        aria-describedby="withholdingOverrideReasonHint"></textarea>
+              <p class="hint" id="withholdingOverrideReasonHint">{{ 'invoices.new.withholding_override_reason_hint' | translate }}</p>
+            </div>
+            }
           </div>
         </div>
         }

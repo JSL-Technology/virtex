@@ -2,7 +2,7 @@ import { Check, Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { DomainSettingsEntity } from '../../shared/settings/domain-settings.entity';
 import type { BudgetControlMode } from '../../contracts/accounting/budget-control.contract';
 
-/** What the budget control does with a posting past its line (FINB-20; ARQ-03, ADR-0038). */
+/** What the budget control does with a posting past its line (FINB-20; ARQ-03, ADR-0040). */
 @Check('CHK_budget_settings_control_mode', `"budget_control_mode" IN ('block', 'warn', 'none')`)
 @Check('CHK_budget_settings_tolerance', '"budget_tolerance_bps" BETWEEN 0 AND 5000')
 @Entity({ name: 'budget_settings' })

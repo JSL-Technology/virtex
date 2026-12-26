@@ -21,7 +21,8 @@ describe('hiring with a starting salary', () => {
     save: jest.fn(async (row: Record<string, unknown>) => ({ id: 'emp-0', ...row })),
     manager: { transaction: jest.fn((work: (m: typeof manager) => unknown) => work(manager)) },
   };
-  const service = new HcmService(employeeRepository as never, {} as never, {} as never, {} as never, {} as never);
+  const tenantCountry = { resolve: jest.fn(async () => 'DO') };
+  const service = new HcmService(employeeRepository as never, {} as never, {} as never, {} as never, tenantCountry as never);
   // Identity and statutory checks have their own suites; here they pass.
   Object.assign(service as unknown as Record<string, unknown>, {
     resolveIdentityDocument: jest.fn(async () => ({ identityDocument: null })),
@@ -40,8 +41,18 @@ describe('hiring with a starting salary', () => {
 
     expect(employeeRepository.manager.transaction).toHaveBeenCalled();
     const compensation = saved.find((row) => (row as { __entity?: unknown }).__entity === EmployeeCompensation);
-    expect(compensation).toMatchObject({ baseSalary: 45_000, effectiveFrom: '2026-10-01', employeeId: 'emp-1', organizationId: 'org-1' });
+    expect(compensation).toMatchObject({ baseSalary: 45_000, effectiveFrom: '2026-10-01', employeeId: 'emp-1', organizationId: 'org-1', currencyCode: 'DOP' });
     expect(saved[0]).not.toHaveProperty('initialCompensation');
+  });
+
+  it('agrees the salary in the currency the company’s country pays, unless another is stated', async () => {
+    tenantCountry.resolve.mockResolvedValueOnce('MX');
+    await service.createEmployee({ ...hire, initialCompensation: { baseSalary: 20_000 } }, 'org-1');
+    expect(saved.find((row) => (row as { __entity?: unknown }).__entity === EmployeeCompensation)).toMatchObject({ currencyCode: 'MXN' });
+
+    saved.length = 0;
+    await service.createEmployee({ ...hire, initialCompensation: { baseSalary: 2_000, currencyCode: 'usd' } }, 'org-1');
+    expect(saved.find((row) => (row as { __entity?: unknown }).__entity === EmployeeCompensation)).toMatchObject({ currencyCode: 'USD' });
   });
 
   it('keeps the ordinary path when no salary is given', async () => {

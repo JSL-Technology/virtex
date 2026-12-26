@@ -1,0 +1,19 @@
+# xmllint using libxml version 20914 — 2026-12-10T08:43Z
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/31-con-descuento-global.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/31-con-isc-especifico.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/31-con-propina-legal.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/31-con-retenciones-de-itbis-e-isr.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/31-contado.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/31-credito.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/31-en-dolares.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/31-tasas-mixtas-descuento-por-linea-cantidades-fraccionarias.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/32-con-comprador.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/32-consumidor-anonimo.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/33-nota-de-debito.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/34-nota-de-credito.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/41-compras-con-retencion.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/43-gastos-menores.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/44-regimenes-especiales.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/45-gubernamental.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/46-exportacion.xml validates
+docs/auditorias/2026-12-10-auditoria-integral-RD/seguimiento/fase-1/xml/47-pagos-al-exterior.xml validates

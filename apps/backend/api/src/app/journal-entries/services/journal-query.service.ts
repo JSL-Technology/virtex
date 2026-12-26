@@ -5,6 +5,7 @@ import { JournalEntryLine } from '../entities/journal-entry-line.entity';
 import { JournalEntryLineValuation } from '../entities/journal-entry-line-valuation.entity';
 import { type IsoDate, toIsoDate } from '../../common/dates';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { toCents } from '../../common/money';
 
 // ── Row types returned to consumers — no JE entity classes cross the boundary ─────────────────
 
@@ -376,9 +377,10 @@ export class JournalQueryService {
    * Used when deactivating multiple accounts at once: tells the caller which ones have
    * transactions (and therefore cannot be deactivated) vs. which can proceed.
    */
-  async countMovementsByAccountIds(accountIds: string[]): Promise<AccountMovementCount[]> {
+  /** `manager`: the caller's transaction, when it has one (never a second pooled connection, P-02). */
+  async countMovementsByAccountIds(accountIds: string[], manager: EntityManager = this.db.manager): Promise<AccountMovementCount[]> {
     if (accountIds.length === 0) return [];
-    const rows = await this.db.manager
+    const rows = await manager
       .getRepository(JournalEntryLine)
       .createQueryBuilder('line')
       .select('line.accountId', 'accountId')
@@ -465,7 +467,7 @@ export class JournalQueryService {
 
     return rows
       .map((row) => ({ dimensions: row.dimensions ?? null, balance: Number(row.balance) }))
-      .filter((slice) => Math.round(slice.balance * 100) !== 0);
+      .filter((slice) => toCents(slice.balance) !== 0);
   }
 
   // ── Closing checklist ─────────────────────────────────────────────────────────────────────────

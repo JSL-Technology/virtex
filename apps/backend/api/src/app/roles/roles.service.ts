@@ -102,6 +102,7 @@ export class RolesService extends RoleDelegationPort {
 
         // The global wildcard is never delegated into a role: a role carrying '*' would be a
         // second, unaudited super-admin grant.
+        // permission-matcher-allow: inspects what the ROLE would contain, not what anybody holds.
         if (permissions.includes('*')) {
             throw new ForbiddenError('roles.full_permission_cannot_delegated_role');
         }
@@ -122,6 +123,7 @@ export class RolesService extends RoleDelegationPort {
             });
         }
 
+        // permission-matcher-allow: the super-admin shortcut; every other right goes through hasPermission below.
         if (actorPermissions.includes('*')) return;
 
         for (const permission of permissions) {
@@ -157,6 +159,7 @@ export class RolesService extends RoleDelegationPort {
     // (including themselves) to the ADMINISTRATOR role (which carries '*').
     assertCanAssignRole(actor: AuthenticatedUser, role: Role): void {
         const actorPermissions = actor?.permissions || [];
+        // permission-matcher-allow: whether the actor IS a super-admin, for the rule on wildcard roles.
         const actorIsWildcard = actorPermissions.includes('*');
         const rolePermissions = role?.permissions || [];
 
@@ -175,6 +178,7 @@ export class RolesService extends RoleDelegationPort {
         }
 
         // Assigning a role that grants the full wildcard requires the actor to be a super-admin.
+        // permission-matcher-allow: inspects what the ROLE carries, not what anybody holds.
         if (rolePermissions.includes('*')) {
             if (!actorIsWildcard) {
                 throw new ForbiddenError('roles.you_cannot_assign_role_with_full');

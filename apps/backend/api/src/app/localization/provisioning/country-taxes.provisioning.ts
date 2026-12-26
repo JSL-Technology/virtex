@@ -11,6 +11,7 @@ import { InternalServerError } from '../../i18n/localized.exception';
 import { taxSchemeFor } from '../../markets';
 import { TaxType } from '../../taxes/entities/tax.entity';
 import { TaxesService } from '../../taxes/taxes.service';
+import { countryToday } from '../../shared/fiscal-clock';
 
 /**
  * A new company's consumption taxes, the first step of its fiscal package (ARQ-01).
@@ -55,8 +56,9 @@ export class CountryTaxesProvisioning implements TenantProvisioningStep, OnModul
 
     // Each seeded rate is dated from the statutory period it mirrors (audit 2026-11-07, LOC-06), so
     // the tenant's catalogue never validates a document dated before the rate existed. The table
-    // and the scheme agree on the current rates — `statutory-tax-rates.spec.ts` asserts it.
-    const today = new Date().toISOString().slice(0, 10);
+    // and the scheme agree on the current rates — `statutory-tax-rates.spec.ts` asserts it. Today is
+    // the country's: a rate that changes on the 1st is the new one from that country's midnight.
+    const today = countryToday(countryCode);
     const statutory: Array<{ rate: string; effective_from: string; effective_to: string | null }> = await manager.query(
       `SELECT "rate", to_char("effective_from", 'YYYY-MM-DD') AS effective_from,
               to_char("effective_to", 'YYYY-MM-DD') AS effective_to

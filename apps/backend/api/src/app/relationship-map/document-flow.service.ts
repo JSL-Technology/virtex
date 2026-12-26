@@ -562,7 +562,7 @@ export class DocumentFlowService {
 
   /**
    * One read-only snapshot with a statement timeout. Inside a request `TenantUnitOfWork.transaction`
-   * opens it on the request's tenant-bound connection (ADR-0039).
+   * opens it on the request's tenant-bound connection (ADR-0041).
    */
   private async readOnly<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
     try {

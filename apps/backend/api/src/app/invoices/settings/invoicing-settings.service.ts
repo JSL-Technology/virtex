@@ -6,7 +6,7 @@ import { InvoicingSettings } from './invoicing-settings.entity';
 import { FISCAL_EMISSION_MODES } from './fiscal-emission-mode';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
-/** How the company issues its comprobantes, owned by invoicing (ARQ-03, ADR-0038). */
+/** How the company issues its comprobantes, owned by invoicing (ARQ-03, ADR-0040). */
 @Injectable()
 export class InvoicingSettingsService extends DomainSettingsProvider<InvoicingSettings> {
   constructor(db: TenantUnitOfWork, registry: DomainSettingsRegistry) {

@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
-import { Organization } from '../entities/organization.entity';
-import { organizationBaseCurrency } from './base-currency.contract';
+import { findOrganizationBaseCurrency } from './base-currency.contract';
+import { companyOf } from './company.contract';
 
 /**
  * The market a company works in, as text written for it must know it: its country, the language its
@@ -12,18 +12,15 @@ export interface OrganizationMarket {
   country: string | null;
   /** `es`, `en`, `pt`…, or null when not set. */
   booksLanguage: string | null;
-  /** ISO 4217. */
-  baseCurrency: string;
+  /** ISO 4217, or null while the company's settings are not written — said so, not guessed. */
+  baseCurrency: string | null;
 }
 
 export async function organizationMarket(manager: EntityManager, organizationId: string): Promise<OrganizationMarket> {
-  const organization = await manager.findOne(Organization, {
-    where: { id: organizationId },
-    select: ['id', 'country', 'booksLanguage'],
-  });
+  const organization = await companyOf(manager, organizationId);
   return {
     country: organization?.country ? organization.country.toUpperCase() : null,
     booksLanguage: organization?.booksLanguage ?? null,
-    baseCurrency: await organizationBaseCurrency(manager, organizationId),
+    baseCurrency: await findOrganizationBaseCurrency(manager, organizationId),
   };
 }

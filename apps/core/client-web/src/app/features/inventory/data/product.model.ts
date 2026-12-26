@@ -35,6 +35,11 @@ export interface Product {
   brand?: string | null;
   /** Size, colour, weight… free descriptive pairs. */
   attributes?: Record<string, string> | null;
+  /**
+   * The codes the market requires of the item on a fiscal document, by the keys its country pack
+   * declares (the Dominican ISC: Table I code, degrees of alcohol, reference quantities, PVP).
+   */
+  fiscalCodes?: Record<string, string> | null;
 
   organizationId: string;
   createdAt: Date;

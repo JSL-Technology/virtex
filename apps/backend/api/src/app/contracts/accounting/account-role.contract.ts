@@ -83,6 +83,14 @@ export enum AccountRole {
    * a cost of what was sold, and margin analysis that mixes the two is worthless.
    */
   INVENTORY_ADJUSTMENT = 'INVENTORY_ADJUSTMENT',
+  /**
+   * What a delivery free of charge costs the company: the goods given away and the consumption tax
+   * the law charges on a gratuitous transfer, which nobody else pays (audit 2026-12-13, F-07).
+   *
+   * Not revenue at zero and not cost of goods sold: nothing was sold, and a margin that counted
+   * samples and gifts as sales would understate every real one.
+   */
+  GIVEAWAY_EXPENSE = 'GIVEAWAY_EXPENSE',
   ACCUMULATED_DEPRECIATION = 'ACCUMULATED_DEPRECIATION',
   DEPRECIATION_EXPENSE = 'DEPRECIATION_EXPENSE',
   /** Exchange differences realised when a foreign-currency document is settled. */

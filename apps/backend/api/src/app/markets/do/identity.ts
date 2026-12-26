@@ -1,30 +1,26 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
 import type { ChecksumAlgorithm, MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { luhnCheckDigit, modulus11, numericOnly } from '../kit/check-digits';
+import { isValidDominicanTaxId } from '@virtex/shared/ecf';
+import { numericOnly } from '../kit/check-digits';
+import { TAX_REGIME_FIELD } from './taxes/simplified-regime';
 
 /**
  * Dominican Republic: the identity documents the market issues, and the arithmetic that checks them.
  */
 
-// Dominican Republic — RNC (9 digits) and Cédula (11 digits), DGII
-export function isValidDominicanTaxId(value: string): boolean {
+// The check digits are shared with the till, which verifies a buyer's identifier before it signs a
+// comprobante without the server.
+export { isValidDominicanTaxId };
+
+/**
+ * Whether a tax id is a PERSON's: a cédula, or the RNC the DGII gives a foreign person, which starts
+ * with 5. It is what the DGII's own 606 tool asks of the supplier of a comprobante de compras
+ * («Solo permite si es RNC persona física extranjera», «Debe ser Cédula para Tipo del NCF
+ * Proveedores Informales»), so both the E41 and the 606 ask it.
+ */
+export function isPersonalDominicanTaxId(value: string): boolean {
   const digits = numericOnly(value);
-  if (digits === null) return false;
-
-  if (digits.length === 9) {
-    const expected = modulus11(digits.slice(0, 8), [7, 9, 8, 6, 5, 4, 3, 2], (remainder) => {
-      if (remainder === 0) return '2';
-      if (remainder === 1) return '1';
-      return String(11 - remainder);
-    });
-    return expected !== null && expected === digits[8];
-  }
-
-  if (digits.length === 11) {
-    return luhnCheckDigit(digits.slice(0, 10)) === digits[10];
-  }
-
-  return false;
+  return digits !== null && isValidDominicanTaxId(digits) && (digits.length === 11 || digits.startsWith('5'));
 }
 
 /**
@@ -75,7 +71,25 @@ export const identity: MarketIdentity = {
       ],
       help: 'La DGII lo requiere en el e-CF y en el reporte 607.',
       helpKey: 'fiscal.help.do_income_type',
+      // `TipoIngresos` is an element of each e-CF's IdDoc and field 5 of each 607 record.
+      documentLevel: true,
     },
+    {
+      // `ActividadEconomica` of the e-CF's Emisor (Formato e-CF v1.0: alphanumeric, up to 100). It
+      // is the activity registered with the DGII in the RNC, not a marketing description: it used to
+      // be filled from `organizations.industry`, a product category (audit 2026-12-13, I-05).
+      // Optional, as in the format: absent, the element is not sent.
+      key: 'actividadEconomica',
+      label: 'Actividad económica',
+      labelKey: 'fiscal.labels.economic_activity',
+      required: false,
+      type: 'text',
+      pattern: '^.{3,100}$',
+      example: 'Venta al por menor en colmados',
+      help: 'La actividad registrada en el RNC. La DGII la recibe en cada e-CF.',
+      helpKey: 'fiscal.help.do_economic_activity',
+    },
+    TAX_REGIME_FIELD,
   ],
   supranationalRegimeCodes: {},
 };

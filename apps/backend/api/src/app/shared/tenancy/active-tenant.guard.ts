@@ -104,6 +104,11 @@ export class ActiveTenantGuard implements CanActivate {
         { event: 'impersonation_tenant_escape_denied', userId: user.id, requested },
         'Una sesión de suplantación intentó actuar fuera de la empresa para la que se autorizó',
       );
+    } else if (reason === 'api_key') {
+      this.logger.warn(
+        { event: 'api_key_tenant_escape_denied', userId: user.id, apiKeyId: user.apiKey?.id, requested },
+        'Una clave de API intentó actuar en una empresa que no es la suya',
+      );
     } else {
       this.logger.warn(
         { event: 'active_tenant_denied', userId: user.id, requested },

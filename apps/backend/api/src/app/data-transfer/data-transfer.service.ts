@@ -1,3 +1,4 @@
+import { csvLine, defuse } from '../common/files/csv';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { plainToInstance } from 'class-transformer';
@@ -588,14 +589,10 @@ export class DataTransferService {
     timeZone?: string,
   ): Buffer {
     const delimiter = currentLanguage() === 'en' ? ',' : ';';
-    const escape = (value: unknown): string => {
-      const text = defuse(formatCell(value, timeZone));
-      return text.includes(delimiter) || /["\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
     const lines = [
       `sep=${delimiter}`,
-      columns.map((column) => column.key).join(delimiter),
-      ...rows.map((row) => columns.map((column) => escape(row[column.property])).join(delimiter)),
+      csvLine(columns.map((column) => column.key), delimiter),
+      ...rows.map((row) => csvLine(columns.map((column) => formatCell(row[column.property], timeZone)), delimiter)),
     ];
     // BOM so Excel reads UTF-8 accents correctly; CRLF per RFC 4180.
     return Buffer.from(`\uFEFF${lines.join('\r\n')}\r\n`, 'utf-8');
@@ -639,15 +636,6 @@ function formatCell(value: unknown, timeZone?: string): string {
     return values.length ? String(values[0]) : JSON.stringify(value);
   }
   return String(value);
-}
-
-/**
- * CSV/formula injection: a leading formula character is neutralised with an apostrophe. A plain
- * number (`-500`, `-12.75`) is data, not a formula, and is left as it is.
- */
-function defuse(text: string): string {
-  if (/^-?\d+(\.\d+)?$/.test(text)) return text;
-  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 }
 
 function cellText(cell: ExcelJS.Cell): string {

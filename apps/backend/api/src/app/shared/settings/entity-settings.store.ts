@@ -7,6 +7,7 @@ import type {
   SettingsFieldRule,
 } from '../../contracts/settings/domain-settings.contract';
 import type { DomainSettingsEntity } from './domain-settings.entity';
+import { onceInTransaction } from '../database/once-in-transaction';
 
 type FieldOf<T> = Extract<Exclude<keyof T, keyof DomainSettingsEntity>, string>;
 
@@ -46,7 +47,7 @@ export class EntitySettingsStore<T extends DomainSettingsEntity> implements Doma
 
   /**
    * The manager of the unit of work in progress: inside a request or a tenant job, the tenant's own
-   * (`TenantUnitOfWork`, ADR-0039); outside one, the pool's,
+   * (`TenantUnitOfWork`, ADR-0041); outside one, the pool's,
    * where row-level security shows nothing — so a read outside a tenant reads the defaults rather
    * than another company's row.
    */
@@ -145,6 +146,19 @@ export async function loadDomainSettings<T extends DomainSettingsEntity>(
   const row = await manager.findOne(entity, { where: { organizationId } as never });
   if (row) return row;
   return Object.assign(new entity(), schemaDefaults(manager.connection.getMetadata(entity).columns), { organizationId });
+}
+
+/**
+ * `loadDomainSettings` read once for the whole transaction (`onceInTransaction`, R-15): for a posting
+ * path that consults the same settings several times while it holds a fiscal number or a lock.
+ * Outside a transaction it reads every time. What it returns is shared: read it, do not change it.
+ */
+export function readDomainSettings<T extends DomainSettingsEntity>(
+  manager: EntityManager,
+  entity: new () => T,
+  organizationId: string,
+): Promise<Readonly<T>> {
+  return onceInTransaction(manager, entity, organizationId, () => loadDomainSettings(manager, entity, organizationId));
 }
 
 function schemaDefaults(columns: readonly ColumnMetadata[]): Record<string, unknown> {

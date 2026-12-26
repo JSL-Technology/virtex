@@ -14,7 +14,7 @@ import {
   EyeOff,
   Building2,
 } from 'lucide-angular';
-import { TranslateModule, resolveErrorKey } from '@virtex/shared/ui-i18n';
+import { TranslateModule, VirtexTranslateStore, resolveErrorKey } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { environment } from '../../../environments/environment';
 import { AuthService, SignInOutcome } from '../../core/auth.service';
@@ -267,6 +267,7 @@ export class LoginComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
+  private readonly catalogue = inject(VirtexTranslateStore);
 
   protected readonly StoreIcon = Store;
   protected readonly EyeIcon = Eye;
@@ -362,7 +363,7 @@ export class LoginComponent {
     this.errorKey.set(
       resolveErrorKey(
         err as { status?: number; error?: unknown },
-        (key) => this.translate.instant(key) !== key,
+        (key) => this.catalogue.canWord(this.translate, key),
       ),
     );
   }

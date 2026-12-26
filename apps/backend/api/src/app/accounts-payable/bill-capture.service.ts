@@ -12,13 +12,16 @@ import {
   checkReceivedDocument,
   checkSupplierTaxId,
   purchaseCaptureProfile,
+  readReceivedDocument,
   type PurchaseCaptureProfile,
   type ReceivedDocumentCheck,
+  type ReceivedDocumentReading,
 } from '../markets';
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { SuppliersService } from '../suppliers/suppliers.service';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { roundAmount, toCents } from '../common/money';
 
 /**
  * A supplier's document, as `UploadInspector` judged it for the `vendorBill` purpose: a PDF, an
@@ -35,6 +38,10 @@ export interface ExtractedBill {
   documentKind: DocumentKind;
   supplierName: string | null;
   supplierTaxId: string | null;
+  /** How to reach the supplier, where a structured document states it. */
+  supplierContact?: ReceivedDocumentReading['supplierContact'];
+  /** Whom a structured document names as its buyer; a photo's reading leaves it out. */
+  buyerTaxId?: string | null;
   /** The supplier's document number as this market defines it (NCF, CFDI UUID, NF-e key, invoice number…). */
   supplierFiscalNumber: string | null;
   /** For a credit or debit note, the number of the document it modifies. */
@@ -46,11 +53,25 @@ export interface ExtractedBill {
   paymentMethodCode: string | null;
   /** What this market's authority asks about the purchase, by the keys the market declares. */
   fiscalAttributes: Record<string, string | null>;
-  lines: Array<{ description: string; code: string | null; quantity: number | null; unitPrice: number | null; amount: number | null }>;
+  /** The nature and the rate of a line are what a structured document says of it; a photo's reading leaves them out. */
+  lines: Array<{
+    description: string;
+    code: string | null;
+    quantity: number | null;
+    unitPrice: number | null;
+    amount: number | null;
+    nature?: 'GOODS' | 'SERVICES' | null;
+    taxRate?: number | null;
+  }>;
+  /** A discount (negative) or surcharge over the whole document, already in its lines' amounts. */
+  documentAdjustment?: number | null;
   subtotal: number | null;
   taxAmount: number | null;
   /** A legal service charge, where the market has one (the Dominican "10 % de ley"). */
   serviceCharge: number | null;
+  /** Excise and other taxes, where a structured document states them; a photo's reading leaves them out. */
+  exciseAmount?: number | null;
+  otherTaxes?: number | null;
   total: number | null;
   confidence: { supplier: number; document: number; dates: number; amounts: number; lines: number };
 }
@@ -58,8 +79,12 @@ export interface ExtractedBill {
 export interface CapturedLine {
   description: string;
   quantity: number;
+  /** What each unit cost: the line's amount is `quantity` of it, whatever discount the document applied. */
   unitPrice: number;
   total: number;
+  /** As the document states them; null where it does not. */
+  nature: 'GOODS' | 'SERVICES' | null;
+  taxRate: number | null;
   productId: string | null;
   expenseAccountId: string | null;
   /** How the product or account was chosen, so the form can say it. */
@@ -70,9 +95,17 @@ export type ArithmeticIssue =
   | { kind: 'lines_vs_subtotal'; lines: number; subtotal: number }
   | { kind: 'subtotal_tax_vs_total'; computed: number; total: number };
 
+/**
+ * How the document was read: by a model, which may misread and says how sure it is, or field by
+ * field from the supplier's electronic document, which states its own figures. The person is told
+ * which: «AI · 100 %» on what nobody inferred was not true (QA-17).
+ */
+export type BillReadingSource = 'AI_READING' | 'ELECTRONIC_DOCUMENT';
+
 /** A suggested bill. Nothing has been recorded: the person reviews the form and saves it. */
 export interface BillCaptureSuggestion {
   attachment: { id: string; fileName: string; mimeType: string };
+  source: BillReadingSource;
   documentKind: DocumentKind;
   /** The market whose rules the document was read and checked by; `generic` when none is modelled. */
   market: { countryCode: string | null; generic: boolean; documentKind: string };
@@ -85,6 +118,8 @@ export interface BillCaptureSuggestion {
     taxIdValid: boolean | null;
     /** What the tax registry says about an RNC the company has no supplier for. */
     registry: { legalName: string | null; status: string | null } | null;
+    /** What their record can start from, where the document states it. */
+    contact: ReceivedDocumentReading['supplierContact'] | null;
   };
   bill: {
     supplierFiscalNumber: string | null;
@@ -96,6 +131,9 @@ export interface BillCaptureSuggestion {
     fiscalAttributes: Record<string, string>;
     taxAmount: number | null;
     serviceCharge: number | null;
+    exciseAmount: number | null;
+    otherTaxes: number | null;
+    documentAdjustment: number | null;
     subtotal: number | null;
     total: number | null;
   };
@@ -114,6 +152,8 @@ export interface BillCaptureSuggestion {
     duplicateBillId: string | null;
     /** The same file is already the evidence of another bill. */
     sameFileBillId: string | null;
+    /** The company the document names as its buyer, when it is not this one: another's expense, and another's tax credit. */
+    otherBuyerTaxId: string | null;
   };
   confidence: ExtractedBill['confidence'];
 }
@@ -263,6 +303,9 @@ export class BillCaptureService {
     document: SupplierDocument,
     channel: { kind: 'upload' } | { kind: 'mail'; inboundMessageId: string } = { kind: 'upload' },
   ): Promise<BillCaptureSuggestion> {
+    // An electronic document this product knows how to read needs no model to say what it states.
+    const structured = await this.readElectronicDocument(organizationId, userId, document);
+    if (structured) return structured;
     if (!this.ai.available()) throw new ServiceUnavailableError('ai.not_configured');
     // The route holds no connection while the model reads (`ShortLivedConnections`): each piece of
     // database work opens one as the tenant and gives it back.
@@ -284,7 +327,7 @@ export class BillCaptureService {
     });
 
     return this.db.within(organizationId, async () => {
-      const suggestion = await this.review(organizationId, attachment, read, profile);
+      const suggestion = await this.review(organizationId, attachment, read, profile, 'AI_READING');
       // What the AI read, kept with the file: when a bill is saved with it, each field is compared
       // with what the person saved (kept as read, or corrected) and the bill records it (H-M7).
       await recordAiProvenance(this.db.manager, {
@@ -300,12 +343,61 @@ export class BillCaptureService {
     });
   }
 
+  /**
+   * Keep a supplier's document for the bill being entered, with what it states where it is an
+   * electronic one: that takes no model, so it is not left to the companies that have one.
+   */
+  keep(
+    organizationId: string,
+    userId: string,
+    document: SupplierDocument,
+  ): Promise<{ attachment: VendorBillAttachment; reading: BillCaptureSuggestion | null }> {
+    return this.db.within(organizationId, async () => ({
+      attachment: await this.stage(organizationId, userId, document),
+      reading: await this.readElectronicDocument(organizationId, userId, document),
+    }));
+  }
+
+  /** The supplier's electronic document, read by its market's own reader; null when there is none for it. */
+  async readElectronicDocument(
+    organizationId: string,
+    userId: string | null,
+    document: SupplierDocument,
+  ): Promise<BillCaptureSuggestion | null> {
+    if (document.kind !== 'xml') return null;
+    return this.db.within(organizationId, async () => {
+      const country = (await organizationFiscalIdentity(this.db.manager, organizationId))?.country;
+      const reading = readReceivedDocument(country, document.buffer.toString('utf8'));
+      if (!reading) return null;
+      const attachment = await this.stage(organizationId, userId, document);
+      return this.reviewReading(organizationId, attachment, reading, purchaseCaptureProfile(country));
+    });
+  }
+
+  /** The bill an electronic document states, through the same review as a read one. */
+  reviewReading(
+    organizationId: string,
+    attachment: VendorBillAttachment,
+    reading: ReceivedDocumentReading,
+    profile: PurchaseCaptureProfile,
+  ): Promise<BillCaptureSuggestion> {
+    const read: ExtractedBill = {
+      ...reading,
+      // What the authority asks beyond the document (the 606's kind of purchase) is the company's own
+      // classification: the supplier's document does not state it.
+      fiscalAttributes: Object.fromEntries(profile.fiscalAttributes.map((field) => [field.key, null])),
+      confidence: { supplier: 1, document: 1, dates: 1, amounts: 1, lines: 1 },
+    };
+    return this.review(organizationId, attachment, read, profile, 'ELECTRONIC_DOCUMENT');
+  }
+
   /** The deterministic half, by the company's market: identity, document number, arithmetic, duplicates, line matching. */
   async review(
     organizationId: string,
     attachment: VendorBillAttachment,
     read: ExtractedBill,
     profile: PurchaseCaptureProfile,
+    source: BillReadingSource,
   ): Promise<BillCaptureSuggestion> {
     const { canonical: taxId, valid: taxIdValid } = checkSupplierTaxId(profile.countryCode, read.supplierTaxId);
     // An identifier the market's rule rejects is not looked up — it would find the wrong supplier.
@@ -348,8 +440,10 @@ export class BillCaptureService {
     const sameFileBillId = sameFile?.vendorBillId && sameFile.id !== attachment.id ? sameFile.vendorBillId : null;
 
     const lines = await this.matchLines(organizationId, match?.id ?? null, read.lines);
+    const otherBuyerTaxId = await this.otherBuyer(organizationId, profile.countryCode, read.buyerTaxId ?? null);
     return {
       attachment: { id: attachment.id, fileName: attachment.fileName, mimeType: attachment.mimeType },
+      source,
       market: { countryCode: profile.countryCode, generic: profile.generic, documentKind: document.kind },
       documentKind: read.documentKind,
       supplier: {
@@ -358,6 +452,7 @@ export class BillCaptureService {
         taxId,
         taxIdValid,
         registry,
+        contact: read.supplierContact ?? null,
       },
       bill: {
         supplierFiscalNumber,
@@ -374,13 +469,29 @@ export class BillCaptureService {
         ),
         taxAmount: read.taxAmount,
         serviceCharge: read.serviceCharge,
+        exciseAmount: read.exciseAmount ?? null,
+        otherTaxes: read.otherTaxes ?? null,
+        documentAdjustment: read.documentAdjustment ?? null,
         subtotal: read.subtotal,
         total: read.total,
       },
       lines,
-      checks: { supplierDocument: documentCheck, arithmetic: arithmeticIssues(read, lines), duplicateBillId, sameFileBillId },
+      checks: { supplierDocument: documentCheck, arithmetic: arithmeticIssues(read, lines), duplicateBillId, sameFileBillId, otherBuyerTaxId },
       confidence: read.confidence,
     };
+  }
+
+  /**
+   * The buyer a document names when it is somebody else. One the receptor takes in is this company's
+   * by then — it refuses the rest — but an uploaded or mailed one came from anywhere: a supplier that
+   * sent the wrong file, or a group whose companies share a mailbox.
+   */
+  private async otherBuyer(organizationId: string, countryCode: string | null, buyerTaxId: string | null): Promise<string | null> {
+    const buyer = checkSupplierTaxId(countryCode, buyerTaxId).canonical;
+    if (!buyer) return null;
+    const own = checkSupplierTaxId(countryCode, (await organizationFiscalIdentity(this.db.manager, organizationId))?.taxId ?? null).canonical;
+    // A company that has not said its own identifier cannot tell whether this one is.
+    return own && own !== buyer ? buyer : null;
   }
 
   /** Put a staged file on a recorded bill (the same file twice is kept once). */
@@ -454,8 +565,8 @@ export class BillCaptureService {
 
     return lines.map((line) => {
       const quantity = line.quantity && line.quantity > 0 ? line.quantity : 1;
-      const total = round2(line.amount ?? (line.unitPrice ?? 0) * quantity);
-      const unitPrice = line.unitPrice ?? round2(total / quantity);
+      const amount = round2(line.amount ?? (line.unitPrice ?? 0) * quantity);
+      const unitPrice = unitCost(line.unitPrice, quantity, amount);
       const key = lineKey(line.description);
       const past = history.get(key);
       const codeMatch = line.code ? byCode.get(line.code.trim()) : undefined;
@@ -465,13 +576,26 @@ export class BillCaptureService {
         description: line.description.slice(0, 255),
         quantity,
         unitPrice,
-        total,
+        // What the bill will compute: where no unit price gives the amount to the cent, it is seen here.
+        total: round2(quantity * unitPrice),
+        nature: line.nature ?? null,
+        taxRate: line.taxRate ?? null,
         productId,
         expenseAccountId: productId ? null : (past?.expenseAccountId ?? usualAccount),
         matchedBy: past ? 'history' : codeMatch ? 'code' : nameMatch ? 'name' : null,
       };
     });
   }
+}
+
+/**
+ * What each unit cost: the price billed when it gives the line's amount, and otherwise the amount over
+ * the quantity. A line of two at 500 with 100 off cost 900: entered at the printed price it was a
+ * purchase of 1,000, with the tax and the cost of the goods that go with it.
+ */
+export function unitCost(printed: number | null, quantity: number, amount: number): number {
+  if (printed !== null && round2(printed * quantity) === amount) return printed;
+  return roundAmount(amount / quantity, 6);
 }
 
 /** The suggestion as the bill's own fields, for comparing with what was saved. */
@@ -519,7 +643,7 @@ function lineKey(text: string | null | undefined): string {
 }
 
 function round2(value: number): number {
-  return Math.round(value * 100) / 100;
+  return roundAmount(value);
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -588,9 +712,11 @@ export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfi
 }
 
 /** Where the printed figures do not add up — shown to the person, never silently corrected. */
-export function arithmeticIssues(read: Pick<ExtractedBill, 'subtotal' | 'taxAmount' | 'serviceCharge' | 'total'>, lines: Array<{ total: number }>): ArithmeticIssue[] {
+export function arithmeticIssues(
+  read: Pick<ExtractedBill, 'subtotal' | 'taxAmount' | 'serviceCharge' | 'exciseAmount' | 'otherTaxes' | 'total'>,
+  lines: Array<{ total: number }>): ArithmeticIssue[] {
   const issues: ArithmeticIssue[] = [];
-  const cents = (value: number) => Math.round(value * 100);
+  const cents = (value: number) => toCents(value);
   // A cent per line of tolerance: documents round each line, and the sum of rounded lines drifts.
   const tolerance = Math.max(1, lines.length);
   const linesTotal = round2(lines.reduce((sum, line) => sum + line.total, 0));
@@ -599,7 +725,7 @@ export function arithmeticIssues(read: Pick<ExtractedBill, 'subtotal' | 'taxAmou
   }
   const base = read.subtotal ?? (lines.length ? linesTotal : null);
   if (base !== null && read.total !== null) {
-    const computed = round2(base + (read.taxAmount ?? 0) + (read.serviceCharge ?? 0));
+    const computed = round2(base + (read.taxAmount ?? 0) + (read.serviceCharge ?? 0) + (read.exciseAmount ?? 0) + (read.otherTaxes ?? 0));
     if (Math.abs(cents(computed) - cents(read.total)) > tolerance) {
       issues.push({ kind: 'subtotal_tax_vs_total', computed, total: read.total });
     }

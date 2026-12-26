@@ -277,6 +277,7 @@ describeWithDb('overview', () => {
             ncf: 'B0100000001',
             date: new Date() as never,
             dueDate: inDays(4) as never,
+            currencyCode: 'DOP',
             subtotal: 500,
             total: 500,
             balance: 500,

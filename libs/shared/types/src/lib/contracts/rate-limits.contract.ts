@@ -1,3 +1,5 @@
+import { fromCents, toCents } from '../money/money';
+
 /**
  * The limits of the rates people type as percentages, in percent — one declaration read by the
  * API's validation and by the forms (QA-009).
@@ -21,7 +23,7 @@ export const RATE_LIMITS = {
   tax: { min: 0, max: 100 },
 } as const satisfies Record<string, RateLimit>;
 
-/** The bound as the fraction the API receives: 99.99 % → 0.9999. */
+/** The bound as the fraction the API receives: 99.99 % → 0.9999, exactly (ten-thousandths of a percent). */
 export function asFraction(percent: number): number {
-  return Math.round(percent * 1e4) / 1e6;
+  return fromCents(toCents(percent, 4), 6);
 }

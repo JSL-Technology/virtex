@@ -21,6 +21,7 @@ import { toIsoDate, type IsoDate } from '../common/dates';
 import { Page, Paging, toPage } from '../common/pagination';
 import { REGISTER_REASON, REGISTER_REASONS, TRACED_REASONS, reasonsSql, type RegisterReason } from './register-reasons';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** How an asset's cost entered the ledger, as a request states it. */
 export interface CapitalizationRequest {
@@ -201,11 +202,7 @@ export class FixedAssetCapitalizationService {
 
   /** The company's books' currency. */
   async baseCurrency(manager: EntityManager, organizationId: string): Promise<string> {
-    const [row] = await manager.query<Array<{ base_currency: string | null }>>(
-      `SELECT "base_currency" FROM "organization_settings" WHERE "organization_id" = $1`,
-      [organizationId],
-    );
-    return (row?.base_currency ?? 'USD').toUpperCase();
+    return organizationBaseCurrency(manager, organizationId);
   }
 
   /**

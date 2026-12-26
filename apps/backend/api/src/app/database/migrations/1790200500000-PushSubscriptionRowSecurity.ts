@@ -12,7 +12,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * ## The policies
  *
  *   - `push_subscription_owner_reads` and `push_subscription_owner_deletes`: the person's own
- *     subscriptions (`app.current_user_id`, ADR-0041), and nobody else's. There is no INSERT and
+ *     subscriptions (`app.current_user_id`, ADR-0043), and nobody else's. There is no INSERT and
  *     no UPDATE policy for the application: subscribing goes through `push_subscription_claim`.
  *
  * ## Two bounded functions
@@ -159,6 +159,9 @@ export class PushSubscriptionRowSecurity1790200500000 implements MigrationInterf
       CREATE POLICY push_subscription_claim_registers ON "push_subscription" FOR INSERT TO virtex_push_claims
         WITH CHECK ("userId" = ${PERSON})
     `);
+    // The schema's owner maintains every company's rows here too, as on every table under row-level
+    // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
+    await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
@@ -174,6 +177,7 @@ export class PushSubscriptionRowSecurity1790200500000 implements MigrationInterf
     }
     await queryRunner.query(`ALTER TABLE "push_subscription" NO FORCE ROW LEVEL SECURITY`);
     await queryRunner.query(`ALTER TABLE "push_subscription" DISABLE ROW LEVEL SECURITY`);
+    await queryRunner.query(`DROP POLICY IF EXISTS schema_owner ON "push_subscription"`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS public.push_subscription_claim(text, text, text)`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS public.push_endpoints_of(uuid)`);
     await queryRunner.query(`

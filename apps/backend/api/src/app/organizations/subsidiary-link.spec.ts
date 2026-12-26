@@ -1,6 +1,7 @@
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { OrganizationsService } from './organizations.service';
+import { organizationsServiceWith } from './testing/organizations-service';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 import { AppRoleHarness, describeWithDb, newId, openAppRoleHarness } from '../common/database/testing/integration-db';
@@ -76,17 +77,15 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
     // Who signed each company up is the fixture's: recorded by the administrator.
     founders = new ControlPlaneService(new TenantUnitOfWork(db.admin), subscriptions);
     const controlPlane = new ControlPlaneService(db.uow, subscriptions);
-    const organizations = new OrganizationsService(
-      db.uow.getRepository(Organization),
-      db.uow.getRepository(OrganizationSubsidiary),
-      saas as never,
-      {} as never, // TenantProvisioningRegistry — linking creates no company
-      {} as never, // FiscalRegionDirectory
-      membership as never,
-      {} as never,
+    // Linking creates no company: no provisioning step and no fiscal region is reached.
+    const organizations = organizationsServiceWith({
+      organizationRepository: db.uow.getRepository(Organization),
+      subsidiaryRepository: db.uow.getRepository(OrganizationSubsidiary),
+      saasService: saas,
+      membershipService: membership,
       controlPlane,
       subscriptions,
-    );
+    });
     service = {
       // As the request that links it: the parent's company AND the person, whose authority over
       // the company linked is read from their own memberships (AUDIT-008).

@@ -27,7 +27,7 @@
   "desktop.menu.open_logs": {
     "es": "Abrir la carpeta de registros",
     "en": "Open the logs folder",
-    "pt": "Abrir a pasta de registos"
+    "pt": "Abrir a pasta de registros"
   },
   "desktop.menu.point_of_sale": {
     "es": "Punto de venta",
@@ -55,7 +55,7 @@
   "desktop.update.mandatory_message": {
     "es": "La versión {{version}} corrige un problema importante y es obligatoria. Guarda tu trabajo y reinicia para instalarla.",
     "en": "Version {{version}} fixes an important problem and is required. Save your work and restart to install it.",
-    "pt": "A versão {{version}} corrige um problema importante e é obrigatória. Guarde o seu trabalho e reinicie para a instalar."
+    "pt": "A versão {{version}} corrige um problema importante e é obrigatória. Salve o seu trabalho e reinicie para a instalar."
   },
   "desktop.update.ready_message": {
     "es": "La versión {{version}} está descargada y verificada.",
@@ -95,6 +95,6 @@
   "desktop.update.verification_failed": {
     "es": "Se encontró una actualización, pero no superó la verificación de firma y no se instalará. El incidente quedó en el registro.",
     "en": "An update was found, but it failed signature verification and will not be installed. The incident has been logged.",
-    "pt": "Foi encontrada uma atualização, mas não passou na verificação de assinatura e não será instalada. O incidente ficou registado."
+    "pt": "Foi encontrada uma atualização, mas não passou na verificação de assinatura e não será instalada. O incidente ficou registrado."
   }
 }

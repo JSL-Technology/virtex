@@ -23,21 +23,13 @@
       (changed)="loadInvoicingState()"
     />
 
+    <!-- The authority's environment, a suspended exchange and documents to review (audit 2026-12-13). -->
+    <vx-authority-conduct-card [context]="invoicing()" />
+
     <section class="card e-settings">
       <h2>{{ 'settings.pages.einvoicing.settings_title' | translate }}</h2>
       <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
         <div class="e-grid">
-          <label class="form-field">
-            <span>{{ 'settings.pages.einvoicing.environment' | translate }}</span>
-            <select formControlName="environment">
-              @for (option of environments; track option.value) {
-                <option [value]="option.value">{{ option.labelKey | translate }}</option>
-              }
-            </select>
-            <small class="field-hint">
-              {{ 'settings.pages.einvoicing.document_sent_test_environment_has_no' | translate }}
-            </small>
-          </label>
 
           @if (needs('establishment')) {
             <label class="form-field">

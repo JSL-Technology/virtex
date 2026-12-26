@@ -20,6 +20,7 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ValidationPipe } from '@nestjs/common';
 import fastifyCookie from '@fastify/cookie';
+import type { InjectOptions } from 'fastify';
 import { DataSource } from 'typeorm';
 import * as argon2 from 'argon2';
 
@@ -120,8 +121,8 @@ async function main() {
   const probeAddress = `127.${(Date.now() >> 16) & 0xff}.${(Date.now() >> 8) & 0xff}.${
     (Date.now() % 254) + 1
   }`;
-  const inject = (options: Parameters<typeof server.inject>[0]) =>
-    server.inject({ remoteAddress: probeAddress, ...(options as object) } as never);
+  // `inject` is overloaded; its last signature takes nothing, so `Parameters<>` cannot name the options.
+  const inject = (options: InjectOptions) => server.inject({ remoteAddress: probeAddress, ...options });
   const ds = app.get(DataSource);
   const localization = app.get(LocalizationService);
   const registration = app.get(TenantOnboardingService);
@@ -165,7 +166,7 @@ async function main() {
       planSlug: plan.slug,
       status: PendingRegistrationStatus.PENDING,
       expiresAt: new Date(Date.now() + 3_600_000),
-    } as never),
+    }),
   );
   // Unique per run: a provider subscription bills one subscription of ours.
   const providerRun = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -184,15 +185,15 @@ async function main() {
   check('every supported market is offered', countries.json<unknown[]>().length >= 19);
 
   const usConfig = await inject({ method: 'GET', url: '/api/v1/localization/config/US' });
-  const us = usConfig.json<Record<string, never>>();
+  const us = usConfig.json<{ individualDocument?: unknown; address: { divisions?: unknown[] } }>();
   check('a country publishes its own fiscal specification', usConfig.statusCode === 200);
   check(
     'the United States publishes the SSN/ITIN alternative to an EIN',
-    Boolean((us as { individualDocument?: unknown }).individualDocument),
+    Boolean(us.individualDocument),
   );
   check(
     'the United States publishes its states as coded divisions',
-    ((us as { address: { divisions?: unknown[] } }).address.divisions ?? []).length === 52,
+    (us.address.divisions ?? []).length === 52,
   );
 
   // ---------------------------------------------------------------------------------------
@@ -252,7 +253,7 @@ async function main() {
       organizationName: 'Probe',
       countryCode: 'DO',
       taxpayerKind: 'company',
-      taxId: '131190317',
+      taxId: '131190316',
       firstName: 'A',
       lastName: 'B',
       email: 'do-probe@example.test',

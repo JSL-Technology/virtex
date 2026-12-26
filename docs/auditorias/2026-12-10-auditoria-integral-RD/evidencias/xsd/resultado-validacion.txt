@@ -1,0 +1,105 @@
+# Validación con xmllint (libxml2) contra los XSD oficiales DGII en docs/fiscal/do-republica-dominicana/05-xsd
+# Nota: 'e-CF 31 v.1.0.xsd' y 'ACECF v.1.0.xsd' oficiales no compilan en libxml2 (espacio inicial en un nombre de tipo; grupo no capturante (?:) en un patrón). Se validaron con copias corregidas solo en esos dos defectos.
+
+== ecf-31-credito.xml
+Element 'IndicadorEnvioDiferido': [facet 'enumeration'] The value '0' is not an element of the set {'1'}.
+Element 'CorreoEmisor': This element is not expected. Expected is one of ( FechaEmbarque, NumeroEmbarque, NumeroContenedor, NumeroReferencia, PesoBruto, PesoNeto, UnidadPesoBruto, UnidadPesoNeto, CantidadBulto, UnidadBulto ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-31-credito.xml fails to validate
+
+== ecf-31-desc.xml
+Element 'IndicadorEnvioDiferido': [facet 'enumeration'] The value '0' is not an element of the set {'1'}.
+Element 'CorreoEmisor': This element is not expected. Expected is one of ( FechaEmbarque, NumeroEmbarque, NumeroContenedor, NumeroReferencia, PesoBruto, PesoNeto, UnidadPesoBruto, UnidadPesoNeto, CantidadBulto, UnidadBulto ).
+Element 'SubDescuentoPorcentaje': '' is not a valid value of the atomic type 'Decimal5D1or2ValidationTypeMayorCero'.
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-31-desc.xml fails to validate
+
+== ecf-31-usd.xml
+Element 'IndicadorEnvioDiferido': [facet 'enumeration'] The value '0' is not an element of the set {'1'}.
+Element 'CorreoEmisor': This element is not expected. Expected is one of ( FechaEmbarque, NumeroEmbarque, NumeroContenedor, NumeroReferencia, PesoBruto, PesoNeto, UnidadPesoBruto, UnidadPesoNeto, CantidadBulto, UnidadBulto ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-31-usd.xml fails to validate
+
+== ecf-31.xml
+Element 'IndicadorEnvioDiferido': [facet 'enumeration'] The value '0' is not an element of the set {'1'}.
+Element 'CorreoEmisor': This element is not expected. Expected is one of ( FechaEmbarque, NumeroEmbarque, NumeroContenedor, NumeroReferencia, PesoBruto, PesoNeto, UnidadPesoBruto, UnidadPesoNeto, CantidadBulto, UnidadBulto ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-31.xml fails to validate
+
+== ecf-32.xml
+Element 'FechaVencimientoSecuencia': This element is not expected. Expected is one of ( IndicadorEnvioDiferido, IndicadorMontoGravado, IndicadorServicioTodoIncluido, TipoIngresos ).
+Element 'InformacionesAdicionales': This element is not expected. Expected is ( Comprador ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-32.xml fails to validate
+
+== ecf-33.xml
+Element 'IndicadorEnvioDiferido': [facet 'enumeration'] The value '0' is not an element of the set {'1'}.
+Element 'CorreoEmisor': This element is not expected. Expected is one of ( FechaEmbarque, NumeroEmbarque, NumeroContenedor, NumeroReferencia, PesoBruto, PesoNeto, UnidadPesoBruto, UnidadPesoNeto, CantidadBulto, UnidadBulto ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-33.xml fails to validate
+
+== ecf-34.xml
+Element 'FechaVencimientoSecuencia': This element is not expected. Expected is ( IndicadorNotaCredito ).
+Element 'CorreoEmisor': This element is not expected. Expected is one of ( FechaEmbarque, NumeroEmbarque, NumeroContenedor, NumeroReferencia, PesoBruto, PesoNeto, UnidadPesoBruto, UnidadPesoNeto, CantidadBulto, UnidadBulto ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-34.xml fails to validate
+
+== ecf-41.xml
+Element 'IndicadorEnvioDiferido': This element is not expected. Expected is one of ( IndicadorMontoGravado, TipoPago, FechaLimitePago, TerminoPago, TablaFormasPago, TipoCuentaPago, NumeroCuentaPago, BancoPago, TotalPaginas ).
+Element 'InformacionesAdicionales': This element is not expected. Expected is ( Totales ).
+Element 'NombreItem': This element is not expected. Expected is ( Retencion ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-41.xml fails to validate
+
+== ecf-43.xml
+Element 'IndicadorEnvioDiferido': This element is not expected. Expected is one of ( TipoPago, TotalPaginas ).
+Element 'InformacionesAdicionales': This element is not expected. Expected is ( Totales ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-43.xml fails to validate
+
+== ecf-44.xml
+Element 'IndicadorEnvioDiferido': [facet 'enumeration'] The value '0' is not an element of the set {'1'}.
+Element 'IndicadorMontoGravado': This element is not expected. Expected is one of ( IndicadorServicioTodoIncluido, TipoIngresos ).
+Element 'CorreoEmisor': This element is not expected. Expected is one of ( FechaEmbarque, NumeroEmbarque, NumeroContenedor, NumeroReferencia, PesoBruto, PesoNeto, UnidadPesoBruto, UnidadPesoNeto, CantidadBulto, UnidadBulto ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-44.xml fails to validate
+
+== ecf-45.xml
+Element 'IndicadorEnvioDiferido': [facet 'enumeration'] The value '0' is not an element of the set {'1'}.
+Element 'CorreoEmisor': This element is not expected. Expected is one of ( FechaEmbarque, NumeroEmbarque, NumeroContenedor, NumeroReferencia, PesoBruto, PesoNeto, UnidadPesoBruto, UnidadPesoNeto, CantidadBulto, UnidadBulto ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-45.xml fails to validate
+
+== ecf-46.xml
+Element 'IndicadorEnvioDiferido': [facet 'enumeration'] The value '0' is not an element of the set {'1'}.
+Element 'IndicadorMontoGravado': This element is not expected. Expected is ( TipoIngresos ).
+Element 'CorreoEmisor': This element is not expected. Expected is one of ( FechaEmbarque, NumeroEmbarque, NumeroContenedor, NumeroReferencia, NombrePuertoEmbarque, CondicionesEntrega, TotalFob, Seguro, Flete, OtrosGastos ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-46.xml fails to validate
+
+== ecf-47.xml
+Element 'IndicadorEnvioDiferido': This element is not expected. Expected is one of ( TipoPago, FechaLimitePago, TerminoPago, TablaFormasPago, TipoCuentaPago, NumeroCuentaPago, BancoPago, FechaDesde, FechaHasta, TotalPaginas ).
+Element 'InformacionesAdicionales': This element is not expected. Expected is one of ( Transporte, Totales ).
+Element 'NombreItem': This element is not expected. Expected is ( Retencion ).
+Element 'PaginaNo': This element is not expected. Expected is ( Pagina ).
+Element 'ECF': Missing child element(s). Expected is one of ( {*}*, * ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/ecf-47.xml fails to validate
+
+== acecf.xml
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/acecf.xml validates
+
+== anecf.xml
+Element 'Anulacion': This element is not expected. Expected is ( Encabezado ).
+docs/auditorias/2026-12-10-auditoria-integral-RD/evidencias/xsd/xml/anecf.xml fails to validate

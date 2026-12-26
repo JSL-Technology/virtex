@@ -357,6 +357,47 @@ export const envValidation = Joi.object({
     then: Joi.string().min(16).default(devSecret('SIGNING_CERT_ENCRYPTION_KEY')),
     otherwise: Joi.string().min(16).optional(),
   }),
+  // The signing keyring (audit 2026-12-13, A-06; `einvoicing/services/signing-keyring.ts`). Each
+  // stored envelope names the key that sealed it, so these ids must stay stable once used. The ring
+  // as a whole (unique ids, an active key behind the retired ones) is checked when the vault starts:
+  // a misconfigured ring stops the boot.
+  // The id of SIGNING_CERT_ENCRYPTION_KEY; `local-1` when unset.
+  SIGNING_CERT_ENCRYPTION_KEY_ID: Joi.string().pattern(/^[A-Za-z0-9_-]{1,40}$/).optional(),
+  // An AWS KMS key (ARN or alias). When set it seals everything new — one data key per record — and
+  // SIGNING_CERT_ENCRYPTION_KEY only opens what it sealed before.
+  SIGNING_CERT_KMS_KEY: Joi.string().min(1).optional(),
+  // The id of SIGNING_CERT_KMS_KEY; `kms-1` when unset.
+  SIGNING_CERT_KMS_KEY_ID: Joi.string().pattern(/^[A-Za-z0-9_-]{1,40}$/).optional(),
+  // The KMS key's region, when it is not AWS_REGION.
+  SIGNING_CERT_KMS_REGION: Joi.string().optional(),
+  // Retired keys, decrypt-only, until the nightly rotation has re-sealed what they sealed: a JSON
+  // object from key id to its secret, or to {"kms": "<arn>"}.
+  SIGNING_CERT_RETIRED_KEYS: Joi.string()
+    .optional()
+    .custom((value: string) => {
+      const parsed: unknown = JSON.parse(value);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('must be a JSON object');
+      return value;
+    })
+    .messages({ 'any.custom': 'SIGNING_CERT_RETIRED_KEYS must be a JSON object from key id to its secret, or to an object with a "kms" key ARN.' }),
+  // Companies the fiscal outbox reconciler and the counterparty delivery work on at once, each on
+  // its own connection (audit 2026-12-13, A-03). Keep it well under the database pool.
+  FISCAL_RECONCILE_CONCURRENCY: Joi.number().integer().min(1).max(16).default(4),
+  // Documents owed from an outage sent per company and market in one pass once the authority is
+  // back: a sustained pace, not the backlog in a burst (R-09; services/contingency-recovery.ts).
+  FISCAL_RECOVERY_PER_PASS: Joi.number().integer().min(1).max(2000).default(200),
+  // Bearer token the metrics scraper presents at GET /metrics. Unset: the route answers 404.
+  METRICS_TOKEN: Joi.string().min(24).optional(),
+  // What this process is, published as `virtex_build_info`. The release bakes both into the image
+  // (.github/workflows/release.yml, apps/backend/api/Dockerfile): a deployment does not set them.
+  APP_VERSION: Joi.string().max(64).allow('').default(''),
+  GIT_COMMIT: Joi.string().max(64).allow('').default(''),
+  // How long a decrypted signing certificate stays in memory (certificate-vault.service.ts). 0 turns
+  // the cache off; at most a day, so a key rotation is never waited on for longer.
+  SIGNING_CERT_CACHE_TTL_SECONDS: Joi.number().integer().min(0).max(86400).default(900),
+  // Receptor endpoints: requests per minute across ALL companies, per process, on top of the
+  // per-route limits. The public receptor is unauthenticated by default (DGII makes it optional).
+  RECEPTOR_GLOBAL_LIMIT_PER_MINUTE: Joi.number().integer().min(10).max(100000).default(600),
   // Accept a SELF-SIGNED signing certificate (the fixtures in tools/fixtures/signing-certificates)
   // so the electronic-document flow can be exercised locally. Only a development or test process
   // may set it: in any other environment a deployment that carried it would sign documents no
@@ -366,6 +407,14 @@ export const envValidation = Joi.object({
     then: Joi.boolean().truthy('true').falsy('false').default(false),
     otherwise: Joi.boolean().truthy('true').falsy('false').valid(false).default(false),
   }),
+  // Markets whose signing trust store (`SIGNING_TRUSTED_CA_BUNDLE_<CC>`) a production process must
+  // have before it starts (audit 2026-12-12, N-05): a comma-separated list of country codes, or
+  // `none` for a cell that serves none of them. Unset: `DO` in production, nothing elsewhere. Built
+  // with tools/trust/build-ca-bundle.mjs from the authority's Trusted List.
+  SIGNING_TRUST_STORES_REQUIRED: Joi.string()
+    .uppercase()
+    .pattern(/^(NONE|[A-Z]{2}(,[A-Z]{2})*)$/)
+    .optional(),
   // Which outbound effects this process may cause (config/external-effects.ts): `all`, `none`, or a
   // comma-separated list of kinds. Unset: `all` in a real deployment, `none` when development-like.
   // A real deployment may NOT be configured with `none`: one that silently stops transmitting fiscal
@@ -388,6 +437,10 @@ export const envValidation = Joi.object({
   // Deprecated: the unbound switch. Still read for one release, with a warning, and only where the
   // database holds exactly one company — the boot fails if it holds more.
   EINVOICE_PROCESS_CREDENTIALS: Joi.string().valid('allow').optional(),
+  // API key of the DGII's «FE Estatus Servicios API» (statusecf.dgii.gov.do), granted by the DGII on
+  // request. With it, the outbox does not retry while the DGII reports its services down (L-11).
+  // A secret: set it in the deployment's secret store, never in a committed file.
+  EINVOICE_DO_STATUS_API_KEY: Joi.string().min(8).optional(),
   // How long a regime's transport waits for its authority, in milliseconds. Not a channel: it
   // applies in every process.
   EINVOICE_TIMEOUT_MS: Joi.number().integer().positive().optional(),
@@ -433,6 +486,23 @@ export const envValidation = Joi.object({
     otherwise: Joi.boolean().truthy('true').falsy('false').valid(false).default(false),
   }),
 
+  // ── The process itself ────────────────────────────────────────────────────
+  PORT: Joi.number().port().default(3000),
+  // The proxies in front, whose word on the client's address is taken (`shared/http/trust-proxy.ts`):
+  // how many, or which. No default here: without it, it depends on the environment.
+  TRUST_PROXY: Joi.string().allow('').optional(),
+  // What the product is called in its emails, authenticator apps and passkeys.
+  APP_NAME: Joi.string().empty('').default('Virtex'),
+  CACHE_TTL: Joi.number().integer().min(0).default(600_000),
+  // Who may read the API's documentation outside production. Without a password, nobody.
+  SWAGGER_USER: Joi.string().empty('').default('admin'),
+  SWAGGER_PASSWORD: Joi.string().allow('').default(''),
+  // The plan of the companies the development seed creates.
+  DEV_SEED_PLAN: Joi.string().optional(),
+  // The directory of Microsoft accounts that may sign in: `common`, `organizations`, or one company's.
+  MICROSOFT_TENANT: Joi.string().empty('').default('common'),
+  PAC_TIMEOUT_MS: Joi.number().integer().positive().default(30_000),
+
   // ── Operational doors ─────────────────────────────────────────────────────
   //
   // Start with NO row-level isolation policies in the database. The first deployment, before the
@@ -450,11 +520,28 @@ export const envValidation = Joi.object({
   RS_PRIVATE_KEY: Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: Joi.string().optional() }),
   RS_PUBLIC_KEY: Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: Joi.string().optional() }),
   RS_KEY_ID: Joi.string().optional().default('key-1'),
+  // The public halves of the keys before this one, as JSON by key id, while tokens they signed last.
+  RS_RETIRED_PUBLIC_KEYS: Joi.string().allow('').optional(),
+  // With its unit: a bare number would be milliseconds, and nobody would stay signed in.
+  JWT_EXPIRATION_TIME: Joi.string().pattern(/^\d+[smhd]$/, 'a number and s, m, h or d').default('1h'),
 
   // Database. The development defaults match the `docker run postgres:16` command in the README
   // exactly, so a checkout plus that one container is a working environment with no .env at all.
   DB_HOST: devDefault('localhost'),
+  // How long a process that was asked to end may take to finish what it has in hand. Below the time
+  // the platform waits before it kills it.
+  SHUTDOWN_WAIT_MS: Joi.number().integer().min(0).max(600_000).default(100_000),
   DB_PORT: Joi.number().port().default(5432),
+  // Connections of each replica, how long a request waits for one, and how long a statement and an
+  // idle transaction may hold it. All the replicas together must fit in PostgreSQL's `max_connections`.
+  // Every request pins one connection for its life, so the pool size is the concurrency limit of the
+  // API, and none of the waits may be "for ever" (AUDIT-002): pg-pool and PostgreSQL both read 0 as
+  // no limit, which is how a saturated pool used to become an API that answered nobody. Past
+  // DB_POOL_WAIT_MS a request is refused with a 503 and `Retry-After`.
+  DB_POOL_SIZE: Joi.number().integer().min(2).max(500).default(20),
+  DB_POOL_WAIT_MS: Joi.number().integer().min(100).max(120_000).default(30_000),
+  DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(1_000).default(120_000),
+  DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: Joi.number().integer().min(1_000).default(60_000),
   DB_USERNAME: devDefault('postgres'),
   DB_PASSWORD: devDefault('postgres', Joi.string().allow('')),
   DB_NAME: devDefault('erp'),
@@ -482,17 +569,10 @@ export const envValidation = Joi.object({
   // application reads is declared here for that reason.
   DB_SSL: Joi.boolean().default(false),
   DB_SSL_REJECT_UNAUTHORIZED: Joi.boolean().default(true),
+  // The path of a PEM file, or the PEM itself (`shared/utils/pem-source.ts`).
   DB_SSL_CA: Joi.string().optional(),
   DB_LOGGING: Joi.boolean().default(false),
 
-  // The pool (AUDIT-002). Every tenant request pins one connection for its life, so the pool size is
-  // the concurrency limit of the API — and a request waiting for a connection used to wait forever:
-  // pg-pool's default acquisition timeout is none. Bounded, a saturated pool answers 503
-  // DATABASE_SATURATED within this time, and `db_pool_acquire_timeouts_total` says so.
-  DB_POOL_SIZE: Joi.number().integer().min(2).max(500).default(20),
-  DB_POOL_ACQUIRE_TIMEOUT_MS: Joi.number().integer().min(100).max(120_000).default(10_000),
-  DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: Joi.number().integer().min(1_000).default(60_000),
-  DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(1_000).default(120_000),
 
   /**
    * Redis. Not optional: the shared cache carries the revoked-session denylist, the pending-2FA

@@ -5,6 +5,7 @@ import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { StorageService } from '../storage/storage.service';
+import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 import { StorageLinks } from '../storage/storage-links';
 import { UsersService } from './users.service';
 import { InviteUserDto } from './entities/user.entity/invite-user.dto';
@@ -39,14 +40,15 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly storageService: StorageService,
+    private readonly reclaimer: StorageReclaimer,
     private readonly storageLinks: StorageLinks,
     private readonly auditTrailService: AuditTrailService
   ) {}
 
   @Get('job-titles')
   @AuthenticatedOnly(
-    'Acts on the caller\'s own profile. Editing SOMEBODY ELSE\'s user record is PATCH /users/:id,\n' +
-    'which declares USERS_EDIT.',
+    'Returns the fixed list of job titles the product defines (an enum in code): no tenant data and ' +
+    'no other user is read, so any signed-in user filling in a profile may see it.',
   )
   @ApiOperation({ summary: 'Get list of available job titles' })
   getJobTitles() {
@@ -204,12 +206,23 @@ export class UsersController {
       ({ previousKey } = await this.usersService.replaceAvatar(user.id, stored.storageKey));
     } catch (error) {
       // Not recorded anywhere: nothing would ever delete it.
-      await this.storageService.delete(stored.storageKey);
+      await this.reclaimer.release([stored.storageKey], 'users.avatar_not_recorded');
       throw error;
     }
     // The photo it replaces is nobody's any more.
-    if (previousKey) await this.storageService.delete(previousKey);
+    if (previousKey) await this.reclaimer.release([previousKey], 'users.avatar_replaced');
     return { avatarUrl: this.storageLinks.objectUrl(stored.storageKey) };
+  }
+
+  @Delete('profile/avatar')
+  @AuthenticatedOnly(
+    'Acts on the caller\'s own profile only: it clears the avatar of the authenticated user and ' +
+    'never of anyone else, exactly like uploading it above. Another user\'s record is PATCH /users/:id.',
+  )
+  @ApiOperation({ summary: 'Remove the current user\'s avatar' })
+  async removeAvatar(@CurrentUser() user: AuthenticatedUser) {
+    const updatedUser = await this.usersService.removeAvatar(user.id, user.organizationId);
+    return { avatarUrl: updatedUser.avatarUrl ?? null };
   }
 
   @Get(':id')

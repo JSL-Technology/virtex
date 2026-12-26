@@ -1,0 +1,90 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+	<xs:element name="rProtFe">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element name="dVerForm" minOccurs="1" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation>Versión del formato</xs:documentation>
+					</xs:annotation>
+					<xs:simpleType>
+						<xs:restriction base="xs:decimal">
+							<xs:totalDigits value="4"/>
+							<xs:fractionDigits value="2"/>
+						</xs:restriction>
+					</xs:simpleType>
+				</xs:element>
+				<xs:element name="gInfFE">
+					<xs:annotation>
+						<xs:documentation>KSch05: Debe corresponder al RUC del certificado digital utilizado para la conexión </xs:documentation>
+					</xs:annotation>
+					<xs:complexType>
+						<xs:sequence>
+							<xs:element name="iAmb">
+								<xs:annotation>
+									<xs:documentation>1: Producción 2: Pruebas </xs:documentation>
+								</xs:annotation>
+								<xs:simpleType>
+									<xs:restriction base="xs:integer">
+										<xs:enumeration value="1">
+											<xs:annotation>
+												<xs:documentation>
+                              Producción
+                            </xs:documentation>
+											</xs:annotation>
+										</xs:enumeration>
+										<xs:enumeration value="2">
+											<xs:annotation>
+												<xs:documentation>
+                              Pruebas
+                            </xs:documentation>
+											</xs:annotation>
+										</xs:enumeration>
+									</xs:restriction>
+								</xs:simpleType>
+							</xs:element>
+							<xs:element name="dVerApl">
+								<xs:simpleType>
+									<xs:restriction base="xs:integer">
+										<xs:totalDigits value="40"/>
+									</xs:restriction>
+								</xs:simpleType>
+							</xs:element>
+							<xs:element name="dCufe">
+								<xs:simpleType>
+									<xs:restriction base="xs:string">
+										<xs:length value="66"/>
+										<xs:pattern value="[F][E](([A|V|T|E|P|N|I]|[-]|[a-zA-Z0-9]){64})?"/>
+									</xs:restriction>
+								</xs:simpleType>
+							</xs:element>
+							<xs:element name="dFecAuto">
+								<xs:annotation>
+									<xs:documentation>Fecha y hora de Autorización PAC</xs:documentation>
+								</xs:annotation>
+								<xs:simpleType>
+									<xs:restriction base="xs:dateTime">
+										<xs:pattern value="\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+|-]\d\d:\d\d"/>
+									</xs:restriction>
+								</xs:simpleType>
+							</xs:element>
+							<xs:element name="dProtAut">
+								<xs:simpleType>
+									<xs:restriction base="xs:string">
+										<xs:length value="40"/>
+									</xs:restriction>
+								</xs:simpleType>
+							</xs:element>
+						</xs:sequence>
+					</xs:complexType>
+				</xs:element>
+				<xs:element name="gResProc" type="gResProc" minOccurs="1" maxOccurs="unbounded"/>
+			</xs:sequence>
+		</xs:complexType>
+	</xs:element>
+	<xs:complexType name="gResProc">
+		<xs:sequence>
+			<xs:element name="dCodRes" type="xs:string" minOccurs="1" maxOccurs="1"/>
+			<xs:element name="dMsgRes" type="xs:string" minOccurs="1" maxOccurs="1"/>
+		</xs:sequence>
+	</xs:complexType>
+</xs:schema>

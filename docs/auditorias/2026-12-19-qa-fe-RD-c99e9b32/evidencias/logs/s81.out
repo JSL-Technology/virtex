@@ -1,0 +1,90 @@
+URL http://localhost:4200/e/virtex-dev/invoices/9578b6d6-f66e-48d0-abeb-e211d0617e98
+Inicio
+Factura de venta #FAC-00000001
+Tickets de punto de venta
+Facturas de proveedor
+PAY-2026-000001
+Factura de proveedor B0100000123
+Factura de proveedor B0100000045
+Factura de proveedor Sin NCF
+Factura de proveedor Sin NCF
+Declaraciones fiscales
+Factura de proveedor B1700000001
+Factura de venta #FAC-00000010
+7
+Factura de venta #FAC-00000010
+POR COBRAR
+
+Comercial Alfa SRL
+
+Registrar cobro
+Imprimir
+Enviar
+PDF
+Copiar a
+Más
+Mapa de relaciones
+Contenido
+Logística
+Finanzas
+Virtex Dev
+
+RNC: 130456781
+
+Fecha
+18/12/2026
+Vencimiento
+18/12/2026
+e-NCF:
+E310000000004
+Moneda
+DOP
+FACTURADO A
+
+Comercial Alfa SRL
+RNC: 101010632
+Calle El Conde 101
+
+Descripción	Cant.	Precio	Impuesto	Total
+Servicio de consultoría (hora)	4	2,500.00	1,800.00	11,800.00
+Subtotal:
+10,000.00
+Impuestos
+1,800.00
+TOTAL:
+RD$11,800.00
+Un comprobante emitido no se edita ni se borra: se corrige con una nota de crédito o se anula.
+Nota de crédito
+Nota de débito
+Anular
+Documento electrónico (DGII e-CF)
+e-NCF:
+
+E310000000004
+
+Estado ante DGII
+Rechazado
+
+Corrige la causa indicada por la autoridad y emite una nota de crédito o un documento nuevo, según tu normativa (verificar con tu contador).
+
+Identificador de la autoridad
+
+511f5311-2af8-42c1-aeb7-8b529da1ae5e
+
+Clave del documento
+
+aD88yF
+
+Mensajes de DGII
+La autoridad fiscal rechazó la sesión de autenticación. Se renueva y el documento se reintenta automáticamente.
+Simulador QA: rechazo forzado (código 613: el RNC del comprador no está activo)
+Verificación DGII
+Abrir la consulta del timbre
+DGII rechazó este comprobante: no es válido.
+
+La autoridad no consumió el número E310000000004: el comprobante corregido puede llevarlo. Reemítalo corregido o, si los montos estaban mal, anúlelo y emita uno nuevo.
+
+Reemitir corregidoAnular por rechazo
+Descargar XML firmado
+BTNS ["Registrar cobro","Imprimir","Enviar","PDF","Copiar a","Más","Mapa de relaciones","Nota de crédito","Nota de débito","Anular","Reemitir corregido","Anular por rechazo","Descargar XML firmado"]
+console=0 pageerror=0 failed=0 http>=400=0

@@ -441,7 +441,9 @@ export class AccountBalancesService {
   ): Promise<SignedBalances> {
     const query = this.baseQuery(this.manager(manager), scope)
       .andWhere('entry.date <= :asOf', { asOf: toIsoDate(scope.asOf) })
-      .andWhere('line.foreignCurrencyDebit IS NOT NULL OR line.foreignCurrencyCredit IS NOT NULL');
+      // Parenthesised: TypeORM joins conditions with AND as they come, and an OR left bare ends the
+      // company, ledger, status, account and date filters above it.
+      .andWhere('(line.foreignCurrencyDebit IS NOT NULL OR line.foreignCurrencyCredit IS NOT NULL)');
 
     // Without this, a control account shared by a dollar and a euro bank account returns the two
     // added together — a number in no currency at all. The revaluation does not pass it because a

@@ -1,12 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
-import { TranslateService } from '@ngx-translate/core';
-import { resolveErrorKey } from '@virtex/shared/ui-i18n';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   Observable,
   catchError,
   finalize,
   forkJoin,
+  from,
   map,
   of,
   tap,
@@ -19,10 +18,15 @@ import {
   PosApiService,
   PosContext,
   PosSale,
+  PosSaleReturn,
   PosShift,
   ShiftReport,
+  TenderMethod,
 } from '../core/pos-api.service';
 import { TerminalConfigService } from '../core/terminal-config.service';
+import { ConnectivityService } from '../core/connectivity.service';
+import { ErrorWordsService } from '../core/error-words.service';
+import { TillScopeService } from '../core/till-scope.service';
 import { ToastService } from '../core/toast.service';
 import {
   CartLine,
@@ -34,13 +38,19 @@ import {
   setQuantity,
 } from '../domain/cart';
 import { newIdempotencyKey } from '../domain/idempotency';
-import { TenderDraft, tenders } from '../domain/payment';
+import { TenderDraft, changeDue, tenders } from '../domain/payment';
+import { DocumentRefused } from '../domain/document-refused';
+import { isUnreachable } from '../domain/offline-sale';
+import { sumAmounts } from '@virtex/shared/money';
+import { OfflineTillStore } from './offline-till.store';
 
 /** A ticket set aside while the customer fetches something, to be recalled later. */
 export interface ParkedTicket {
   id: string;
   lines: CartLine[];
   customer: string;
+  /** The buyer's tax ID, kept with the ticket (absent on a ticket parked by an older till). */
+  customerTaxId?: string;
   parkedAt: string;
 }
 
@@ -61,7 +71,10 @@ export class TillStore {
   private readonly auth = inject(AuthService);
   private readonly config = inject(TerminalConfigService);
   private readonly toast = inject(ToastService);
-  private readonly translate = inject(TranslateService);
+  private readonly words = inject(ErrorWordsService);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly scopes = inject(TillScopeService);
+  private readonly offline = inject(OfflineTillStore);
 
   readonly terminalId = this.config.terminalId;
 
@@ -121,6 +134,9 @@ export class TillStore {
   readonly lines = signal<CartLine[]>([]);
   /** Empty means the walk-in customer. */
   readonly customer = signal('');
+  /** The buyer's tax ID; empty for a consumer sale. Offered where the market takes it at the till. */
+  readonly customerTaxId = signal('');
+  readonly buyerTaxIdAccepted = computed(() => this.context()?.buyerTaxIdAccepted === true);
   /** The line the keyboard acts on (+, −, Delete). */
   readonly selectedId = signal<string | null>(null);
   readonly totals = computed(() =>
@@ -137,12 +153,48 @@ export class TillStore {
    */
   private saleKey = newIdempotencyKey();
 
+  /**
+   * The key of an online request that was never answered. It may have been carried out all the same,
+   * so the sale that ends up ringing it offline says which one it stood in for.
+   */
+  private lostAttempt: string | null = null;
+  /** Whose till this page last was. */
+  private servedScope: string | null = null;
+
+  constructor() {
+    // The server has what was rung offline: the shift's takings and the stock are its own again.
+    this.offline.delivered.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.loadCatalogue();
+      this.loadShift();
+    });
+  }
+
   /** Everything the till needs before the first sale, in parallel. */
   init(): void {
+    this.startAs(this.scopes.scope());
     this.loadContext();
     this.loadCatalogue();
     this.loadBranches();
     this.loadShift();
+    void this.offline.restore();
+  }
+
+  /**
+   * The ticket being rung and the shift survive a cashier signing in again on the same page; never
+   * a sign-in to another company, whose products and drawer they are not.
+   */
+  private startAs(scope: string): void {
+    if (this.servedScope !== null && this.servedScope !== scope) {
+      this.clearTicket();
+      this.lostAttempt = null;
+      this.shift.set(null);
+      this.lastSale.set(null);
+      this.catalogue.set([]);
+      this.branches.set([]);
+      this.branchId.set(null);
+    }
+    this.servedScope = scope;
+    this.parked.set(this.readParked());
   }
 
   // ── Loading ──────────────────────────────────────────────────────────────────
@@ -164,7 +216,7 @@ export class TillStore {
         next: (items) => {
           this.catalogue.set(items);
           // Keep the open ticket's prices and stock limits current with what was just read.
-          this.lines.update((lines) => repriceCart(lines, items));
+          this.lines.update((lines) => repriceCart(lines, items, this.roundingCurrency()));
         },
         error: () => {
           this.catalogueError.set(true);
@@ -176,8 +228,10 @@ export class TillStore {
   /** This device becomes another till: its shift and its parked tickets are that till's. */
   switchTerminal(id: string): boolean {
     if (!this.config.setTerminalId(id)) return false;
+    this.servedScope = this.scopes.scope();
     this.parked.set(this.readParked());
     this.loadShift();
+    void this.offline.restore();
     return true;
   }
 
@@ -203,10 +257,15 @@ export class TillStore {
     this.shiftError.set(null);
     this.api
       .activeShift(this.terminalId())
-      .pipe(finalize(() => this.shiftLoading.set(false)))
+      .pipe(this.connectivity.watch(), finalize(() => this.shiftLoading.set(false)))
       .subscribe({
-        next: (shift) => this.shift.set(shift),
+        next: (shift) => {
+          this.shift.set(shift);
+          if (shift?.status === 'OPEN') void this.offline.prepare(true);
+        },
         error: (err) => {
+          // Unreachable, the till keeps the shift it knew: offline it can still sell into it.
+          if (isUnreachable(err) && this.shift()) return;
           this.shift.set(null);
           this.shiftError.set(this.errorKey(err, 'pos.shift_error'));
         },
@@ -224,6 +283,7 @@ export class TillStore {
         tap((shift) => {
           this.shift.set(shift);
           this.toast.success('pos.shift_opened');
+          void this.offline.prepare(true);
         }),
         catchError((err) => {
           const key = this.errorKey(err, 'pos.open_shift_error');
@@ -247,6 +307,7 @@ export class TillStore {
     return this.api.closeShift(shift.id, countedCash, notes).pipe(
       tap((closed) => {
         this.shift.set(null);
+        this.offline.shiftClosed();
         const variance = Number(closed?.closingVariance ?? 0);
         if (variance === 0) this.toast.success('pos.shift_closed');
         else this.toast.warning('pos.shift_closed_with_variance');
@@ -269,7 +330,7 @@ export class TillStore {
       this.toast.warning('pos.out_of_stock_named', { name: item.name });
       return false;
     }
-    const change = addToCart(this.lines(), item, quantity);
+    const change = addToCart(this.lines(), item, quantity, this.roundingCurrency());
     if (change.refused) {
       this.toast.warning('pos.not_enough_stock', {
         name: item.name,
@@ -291,7 +352,7 @@ export class TillStore {
   }
 
   setQuantity(productId: string, quantity: number): void {
-    const change = setQuantity(this.lines(), productId, quantity);
+    const change = setQuantity(this.lines(), productId, quantity, this.roundingCurrency());
     if (change.refused) {
       const line = this.lines().find((l) => l.productId === productId);
       this.toast.warning('pos.not_enough_stock', {
@@ -319,6 +380,7 @@ export class TillStore {
   clearTicket(): void {
     this.lines.set([]);
     this.customer.set('');
+    this.customerTaxId.set('');
     this.selectedId.set(null);
     this.cartChanged();
   }
@@ -335,6 +397,7 @@ export class TillStore {
       id: newIdempotencyKey(),
       lines: this.lines(),
       customer: this.customer(),
+      customerTaxId: this.customerTaxId(),
       parkedAt: new Date().toISOString(),
     };
     this.parked.update((list) => [...list, ticket]);
@@ -353,6 +416,7 @@ export class TillStore {
           id: newIdempotencyKey(),
           lines: this.lines(),
           customer: this.customer(),
+          customerTaxId: this.customerTaxId(),
           parkedAt: new Date().toISOString(),
         }
       : null;
@@ -362,8 +426,9 @@ export class TillStore {
     ]);
     this.writeParked();
     // Re-priced against today's catalogue: a parked ticket may be hours old.
-    this.lines.set(repriceCart(ticket.lines, this.catalogue()));
+    this.lines.set(repriceCart(ticket.lines, this.catalogue(), this.roundingCurrency()));
     this.customer.set(ticket.customer);
+    this.customerTaxId.set(ticket.customerTaxId ?? '');
     this.selectedId.set(ticket.lines.at(-1)?.productId ?? null);
     this.cartChanged();
   }
@@ -385,6 +450,12 @@ export class TillStore {
     const totals = this.totals();
     this.charging.set(true);
     const customer = this.customer().trim();
+    const customerTaxId = this.buyerTaxIdAccepted() ? this.customerTaxId().trim() : '';
+    // Known to be offline: straight to the reserved comprobantes, without waiting out a timeout.
+    if (!this.connectivity.online()) {
+      return from(this.ringOffline(draft, customer, customerTaxId)).pipe(finalize(() => this.charging.set(false)));
+    }
+    const key = this.saleKey;
     return this.api
       .processSale(
         {
@@ -399,12 +470,15 @@ export class TillStore {
           tax: totals.tax,
           total: totals.total,
           ...(customer ? { customerName: customer } : {}),
+          ...(customerTaxId ? { customerTaxId } : {}),
           payments: tenders(draft, totals.total, this.roundingCurrency()),
         },
-        this.saleKey,
+        key,
       )
       .pipe(
+        this.connectivity.watch(),
         tap((sale) => {
+          this.answeredFor(key);
           this.lastSale.set(sale);
           this.shift.update((shift) =>
             shift
@@ -420,24 +494,33 @@ export class TillStore {
           );
           this.lines.set([]);
           this.customer.set('');
+          this.customerTaxId.set('');
           this.selectedId.set(null);
           this.saleKey = newIdempotencyKey();
           this.toast.success('pos.sale_completed');
           // Reflect the stock the sale consumed.
           this.loadCatalogue();
+          if (this.offline.pending()) void this.offline.sync();
         }),
         catchError((err) => {
-          const key = this.errorKey(err, 'pos.sale_error');
+          // The server could not be reached — not that it refused: the sale is rung offline, and
+          // says which request it stands in for, because that one may have arrived after all.
+          if (isUnreachable(err)) {
+            this.lostAttempt = key;
+            return from(this.ringOffline(draft, customer, customerTaxId));
+          }
+          this.answeredFor(key);
+          const reason = this.errorKey(err, 'pos.sale_error');
           if (
-            key === 'pos.prices_changed' ||
-            key === 'pos.totals_changed' ||
-            key === 'pos.product_not_available'
+            reason === 'pos.prices_changed' ||
+            reason === 'pos.totals_changed' ||
+            reason === 'pos.product_not_available'
           ) {
             this.loadCatalogue();
             this.cartChanged();
           }
-          if (key === 'pos.no_open_shift') this.loadShift();
-          this.toast.error(key);
+          if (reason === 'pos.no_open_shift') this.loadShift();
+          this.toast.error(reason, this.errorParams(err));
           return throwError(() => err);
         }),
         finalize(() => this.charging.set(false)),
@@ -445,11 +528,65 @@ export class TillStore {
       );
   }
 
+  /**
+   * Ring the ticket without the server (`OfflineTillStore.ring`), and take it off this till's own
+   * copy of the shift and the stock until it can read the server's. Refused — the cashier sees why —
+   * when nothing valid can be issued.
+   */
+  private async ringOffline(draft: TenderDraft, customerName: string, customerTaxId: string): Promise<PosSale> {
+    const shift = this.shift();
+    const lines = this.lines();
+    const totals = this.totals();
+    try {
+      if (shift?.status !== 'OPEN') throw new DocumentRefused('pos.no_open_shift');
+      if (customerTaxId && !customerName) throw new DocumentRefused('pos.buyer_name_required');
+      const { sale, route } = await this.offline.ring({
+        shift,
+        lines,
+        totals,
+        payments: tenders(draft, totals.total, this.roundingCurrency()),
+        changeDue: changeDue(draft, totals.total, this.roundingCurrency()),
+        customerName,
+        customerTaxId,
+        attemptKey: this.lostAttempt,
+      });
+      this.lostAttempt = null;
+      this.lastSale.set(sale);
+      this.shift.update((current) =>
+        current
+          ? { ...current, salesCount: current.salesCount + 1, salesTotal: sumAmounts([Number(current.salesTotal), Number(sale.total)]) }
+          : current,
+      );
+      const sold = new Map(lines.filter((line) => line.kind === 'GOOD').map((line) => [line.productId, line.quantity]));
+      this.catalogue.update((items) =>
+        items.map((item) => (sold.has(item.id) ? { ...item, stock: Number(item.stock ?? 0) - (sold.get(item.id) ?? 0) } : item)),
+      );
+      this.clearTicket();
+      if (route === 'ELECTRONIC') this.toast.success('pos.offline_sale.sold_electronic');
+      else this.toast.warning(this.offline.holding()?.contingencyRequired ? 'pos.offline_sale.sold_contingency' : 'pos.offline_sale.sold');
+      return sale;
+    } catch (error) {
+      if (error instanceof DocumentRefused) this.toast.error(error.messageKey, this.words.cited(error.params));
+      else this.toast.error('pos.offline_sale.not_kept');
+      throw error;
+    }
+  }
+
+  /** The server said what became of a request: it is no longer one that may have gone through unseen. */
+  private answeredFor(key: string): void {
+    if (this.lostAttempt === key) this.lostAttempt = null;
+  }
+
   // ── Journal ──────────────────────────────────────────────────────────────────
 
   sales(): Observable<PosSale[]> {
     const shift = this.shift();
     return shift ? this.api.listSales(shift.id) : of([]);
+  }
+
+  /** Send a ticket the authority rejected again, corrected (audit 2026-12-12, N-02). */
+  reissueRejectedSale(sale: PosSale, reason: string): Observable<PosSale> {
+    return this.api.reissueRejectedSale(sale.id, { reason }, newIdempotencyKey());
   }
 
   voidSale(sale: PosSale, reason: string): Observable<PosSale> {
@@ -472,10 +609,61 @@ export class TillStore {
         this.loadCatalogue();
       }),
       catchError((err) => {
-        this.toast.error(this.errorKey(err, 'pos.void.error'));
+        this.toast.error(this.errorKey(err, 'pos.void.error'), this.errorParams(err));
         return throwError(() => err);
       }),
     );
+  }
+
+  /** A sale of any shift, by the comprobante on its ticket; null when none carries it. */
+  findSaleByFiscalNumber(fiscalNumber: string): Observable<PosSale | null> {
+    return this.api.findSaleByFiscalNumber(fiscalNumber).pipe(map((sales) => sales[0] ?? null));
+  }
+
+  saleReturns(saleId: string): Observable<PosSaleReturn[]> {
+    return this.api.saleReturns(saleId);
+  }
+
+  /**
+   * Return goods of a sale. One idempotency key per return the supervisor confirms: a retry after
+   * a lost response gets the return already recorded, not a second refund. The drawer's expected
+   * cash drops by what was refunded in cash.
+   */
+  returnSale(
+    sale: PosSale,
+    lines: Array<{ lineIndex: number; quantity: number }>,
+    refundMethod: TenderMethod,
+    reason: string,
+    idempotencyKey: string,
+  ): Observable<PosSaleReturn> {
+    return this.api
+      .returnSale(sale.id, { terminalId: this.terminalId(), lines, refundMethod, reason }, idempotencyKey)
+      .pipe(
+        tap((saleReturn) => {
+          const total = Number(saleReturn.total);
+          this.shift.update((shift) =>
+            shift
+              ? {
+                  ...shift,
+                  refundsCount: (shift.refundsCount ?? 0) + 1,
+                  refundsTotal: sumAmounts([Number(shift.refundsTotal ?? 0), total]),
+                  cashRefundsTotal:
+                    saleReturn.refundMethod === 'cash'
+                      ? sumAmounts([Number(shift.cashRefundsTotal ?? 0), total])
+                      : shift.cashRefundsTotal,
+                }
+              : shift,
+          );
+          this.toast.success('pos.return.done');
+          this.loadCatalogue();
+        }),
+        catchError((err) => {
+          const key = this.errorKey(err, 'pos.return.error');
+          if (key === 'pos.return_needs_open_shift') this.loadShift();
+          this.toast.error(key, this.errorParams(err));
+          return throwError(() => err);
+        }),
+      );
   }
 
   /** Load both the report and the sales of the open shift (the X report screen). */
@@ -497,14 +685,12 @@ export class TillStore {
    * is how an English string reached a Spanish till.
    */
   errorKey(err: unknown, fallback: string): string {
-    const key = resolveErrorKey(
-      err as HttpErrorResponse,
-      (candidate) => this.translate.instant(candidate) !== candidate,
-    );
-    return key === 'errors.unexpected' ||
-      /^errors\.http_(400|409|422)$/.test(key)
-      ? fallback
-      : key;
+    return this.words.key(err, fallback);
+  }
+
+  /** What that key is worded with, in the till's language. */
+  errorParams(err: unknown): Record<string, unknown> {
+    return this.words.params(err);
   }
 
   private cartChanged(): void {
@@ -513,9 +699,14 @@ export class TillStore {
 
   private readParked(): ParkedTicket[] {
     try {
-      const raw = localStorage.getItem(
-        `${PARKED_KEY}.${this.config.terminalId()}`,
-      );
+      const own = this.parkedKey(this.scopes.scope());
+      // Parked by a version that kept them under the till's name alone: the company's that signs in.
+      const earlier = this.parkedKey(this.config.terminalId());
+      const raw = localStorage.getItem(own) ?? localStorage.getItem(earlier);
+      if (own !== earlier && localStorage.getItem(earlier) !== null) {
+        if (raw !== null) localStorage.setItem(own, raw);
+        localStorage.removeItem(earlier);
+      }
       const list = raw ? (JSON.parse(raw) as ParkedTicket[]) : [];
       return Array.isArray(list)
         ? list.filter((t) => t && Array.isArray(t.lines)).slice(0, MAX_PARKED)
@@ -527,12 +718,13 @@ export class TillStore {
 
   private writeParked(): void {
     try {
-      localStorage.setItem(
-        `${PARKED_KEY}.${this.config.terminalId()}`,
-        JSON.stringify(this.parked()),
-      );
+      localStorage.setItem(this.parkedKey(this.scopes.scope()), JSON.stringify(this.parked()));
     } catch {
       // Blocked storage: parked tickets last for this page load only.
     }
+  }
+
+  private parkedKey(scope: string): string {
+    return `${PARKED_KEY}.${scope}`;
   }
 }

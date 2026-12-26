@@ -1,0 +1,103 @@
+# Prometheus alert rules for the fiscal pipeline. Scrape /api/v1/metrics with
+# `Authorization: Bearer $METRICS_TOKEN` (the endpoint answers 404 without it), every replica of it.
+# The gauges of the queue and of the deliveries are the same on every replica, so a rule takes their
+# `max` before adding anything up: adding the replicas would count each document once per replica.
+groups:
+  - name: virtex-fiscal
+    rules:
+      - alert: FiscalSubmissionsStuck
+        # The DGII grants 72 h to transmit a contingency; page well before it runs out.
+        expr: max by (country) (fiscal_submissions_oldest_pending_seconds) > 6 * 3600
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "e-CF sin confirmar desde hace más de 6 h ({{ $labels.country }})"
+      - alert: FiscalSubmissionsNearDeadline
+        expr: max by (country) (fiscal_submissions_oldest_pending_seconds) > 48 * 3600
+        labels: { severity: critical }
+        annotations:
+          summary: "e-CF pendiente > 48 h: quedan < 24 h del plazo de 72 h ({{ $labels.country }})"
+      - alert: FiscalBacklogGrowing
+        expr: sum by (country) (max by (country, status) (fiscal_submissions_backlog)) > 500
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "Cola fiscal con más de 500 envíos ({{ $labels.country }})"
+      - alert: FiscalSubmissionErrors
+        expr: sum by (country) (max by (country, status) (fiscal_submissions_backlog{status="ERROR"})) > 0
+        for: 5m
+        labels: { severity: warn }
+        annotations:
+          summary: "Envíos fiscales en ERROR que requieren intervención ({{ $labels.country }})"
+      - alert: FiscalNotConfigured
+        expr: sum by (country) (max by (country, status) (fiscal_submissions_backlog{status="NOT_CONFIGURED"})) > 0
+        for: 30m
+        labels: { severity: warn }
+        annotations:
+          summary: "Comprobantes emitidos por un inquilino sin certificado o credenciales fiscales"
+      - alert: FiscalAuthoritySuspended
+        # The authority refused a company's credentials and the exchange stopped (audit 2026-12-13,
+        # F-02): nothing of that company is transmitted until its delegation or certificate is fixed.
+        expr: max by (country, environment) (fiscal_authority_suspended_companies{environment="PRODUCTION"}) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "Intercambio con la autoridad suspendido por credenciales rechazadas ({{ $labels.country }}, {{ $labels.environment }})"
+      - alert: FiscalSubmissionsNeedReview
+        # No verdict within the polling budget, an environment changed under a document, or retries
+        # spent (F-01, F-03): no longer retried automatically, a person must look at them.
+        expr: max by (country) (fiscal_submissions_review_required) > 0
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "Comprobantes que requieren revisión manual ({{ $labels.country }})"
+      - alert: FiscalOutcomeUnknown
+        # Documents that may be at the authority and whose fate is unknown (audit 2026-12-13, H-02):
+        # never resent blind; asked about on a backoff, and surfaced for review after 24 h. Sustained,
+        # it means the authority is not answering lookups either.
+        expr: sum by (country) (max by (country, status) (fiscal_submissions_backlog{status="UNKNOWN"})) > 0
+        for: 30m
+        labels: { severity: warn }
+        annotations:
+          summary: "Comprobantes con resultado desconocido ante la autoridad ({{ $labels.country }})"
+          runbook: "docs/operacion/conciliacion-fiscal-unknown.md"
+      - alert: FiscalOutcomeUnknownBacklog
+        expr: sum by (country) (max by (country, status) (fiscal_submissions_backlog{status="UNKNOWN"})) > 20
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: "Más de 20 comprobantes con resultado desconocido ({{ $labels.country }}): la autoridad no responde"
+          runbook: "docs/operacion/conciliacion-fiscal-unknown.md"
+      - alert: FiscalAttemptsLeftOpen
+        # An exchange opened and never closed: a worker died or its write failed after sending (H-02).
+        expr: max by (country) (fiscal_submission_attempts_stale_open) > 0
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "Intercambios con la autoridad sin cerrar tras una caída ({{ $labels.country }})"
+          runbook: "docs/operacion/conciliacion-fiscal-unknown.md"
+      - alert: CounterpartyDeliveryFailed
+        # The e-CF was filed but the buyer's receptor never acknowledged it (N-01): someone has to look.
+        expr: sum by (country) (max by (country, status) (fiscal_counterparty_deliveries_open{status=~"FAILED|NOT_RECEIVED"})) > 0
+        for: 30m
+        labels: { severity: warn }
+        annotations:
+          summary: "e-CF aceptados sin acuse de recibo del comprador ({{ $labels.country }})"
+      - alert: SigningTrustStoreExpiring
+        # Regenerate the store from the authority's Trusted List (tools/trust/build-ca-bundle.mjs).
+        expr: min by (country) (signing_trust_store_nearest_expiry_seconds) < 60 * 86400
+        labels: { severity: warn }
+        annotations:
+          summary: "Una CA del almacén de firma vence en menos de 60 días ({{ $labels.country }})"
+      - alert: FiscalReconciliationStopped
+        # The pass that transmits runs every 5 minutes. If it stops, or nobody answers the scraper, no
+        # other rule here can fire: their gauges go away instead of growing.
+        expr: absent(fiscal_reconciliation_last_finished_timestamp_seconds) or (time() - max(fiscal_reconciliation_last_finished_timestamp_seconds) > 30 * 60)
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "Ninguna pasada de envío a la autoridad ha terminado en los últimos 30 minutos"
+      - alert: ExciseCatalogueExpiring
+        expr: min by (country) (excise_specific_catalogue_days_left) < 21
+        labels: { severity: warn }
+        annotations:
+          summary: "El catálogo oficial de montos específicos del impuesto selectivo termina en menos de 21 días ({{ $labels.country }})"

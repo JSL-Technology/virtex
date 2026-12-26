@@ -40,7 +40,7 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
     // JournalQueryService (from JournalEntriesModule) replaces the direct JournalEntryLine
     // repository that used to live here. JournalEntries imports ChartOfAccounts back for
     // account-id resolution during posting: the one cycle inside Accounting, so this side keeps
-    // the `forwardRef` (checked against `verify:boot`; ADR-0035).
+    // the `forwardRef` (checked against `verify:boot`; ADR-0037).
     forwardRef(() => JournalEntriesModule),
     WebsocketsModule,
   ],

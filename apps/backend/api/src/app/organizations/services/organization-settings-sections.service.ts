@@ -48,7 +48,7 @@ export interface SettingsSectionPatch {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Read and change one section of «Configuración» (QA M-09; ARQ-03, ADR-0038).
+ * Read and change one section of «Configuración» (QA M-09; ARQ-03, ADR-0040).
  *
  * The screen groups fields by what a person looks for; each field is stored by the domain that
  * owns it. This service holds no field of its own: it asks the {@link DomainSettingsRegistry} which

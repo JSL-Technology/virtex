@@ -2,7 +2,7 @@ import { Check, Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import type { DepreciationConvention } from '@virtex/shared/types';
 import { DomainSettingsEntity } from '../../shared/settings/domain-settings.entity';
 
-/** What a new fixed asset follows unless it says otherwise (ARQ-03, ADR-0038). */
+/** What a new fixed asset follows unless it says otherwise (ARQ-03, ADR-0040). */
 @Check('CHK_fixed_asset_settings_depreciation_convention', `"default_depreciation_convention" IN ('FULL_MONTH', 'NEXT_MONTH', 'MID_MONTH', 'DAILY')`)
 @Entity({ name: 'fixed_asset_settings' })
 export class FixedAssetSettings extends DomainSettingsEntity {

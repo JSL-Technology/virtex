@@ -1,0 +1,515 @@
+cbe21a67273acd5c096903e77757aeeaeaa1935e12e8a2a03bde0b60033f4a55  ar-argentina/01-manuales-desarrollador/Manual-Desarrollador-ARCA-COMPG-v4.0.pdf
+07c1866f67f3e95524464674de6d754fc1e75cfc9f9e915313ba2730f5cd1bf8  ar-argentina/01-manuales-desarrollador/Manual-Desarrollador-WSFEv1-RG4291.pdf
+66523890925d5db2381afd6a18d6f8c59c2dba856f17ad235cfaed316136e328  ar-argentina/01-manuales-desarrollador/WSFEv1-COMPG-especificacion.pdf
+d967f61f238a3b48cca0cf739dc741afdba2e28cdb373ef22c1a63dce9d4aa2f  ar-argentina/05-referencia/00-como-funciona-la-facturacion-electronica-en-argentina.md
+59429e27879824e9eecb0942cee733f7cf93cb61f8b80d5f5a34bcd22b6c5bee  cl-chile/02-xsd/schema_dte.zip
+85518401b7dddac1bc0b7b99646a1ce353a4afa645344ea5f10af3a2e6676b37  cl-chile/02-xsd/schema_dte_extraido/DTE_v10.xsd
+33ea8dd38c895c359dddbcd21feb5acf8a4717f7f67524a6b0dd9a83d76920eb  cl-chile/02-xsd/schema_dte_extraido/EnvioDTE_v10.xsd
+ce9a84bde70aa9d0f9269d99acd3b0ea81d868022517ac31064b6cdfa0c45bdf  cl-chile/02-xsd/schema_dte_extraido/SiiTypes_v10.xsd
+427e3225cd379ae92bae464b892dbf964665af92d453ac61774cffab38b95edb  cl-chile/02-xsd/schema_dte_extraido/xmldsignature_v10.xsd
+d8f6da7de906830d23ace311e72c37298ed5c1b518f541814d75811b0c57a5c7  cl-chile/03-instructivos/Instructivo_Tecnico_Factura_Electronica.pdf
+3a3ba6a95e7ff85d2e293e808602b5d53b19f365fd84f60de571eaccd33c5e74  cl-chile/05-referencia/00-como-funciona-la-facturacion-electronica-en-chile.md
+127058a6c3ef94d74de9b5c3773891941fdc3f96f028eee28f9a07827dd1d13d  co-colombia/01-anexos-tecnicos/Anexo-Tecnico-Documento-Equivalente-Electronico-v1.0.pdf
+1b4022ac112232cd525a455432b2bdfc977d2edcf14c1c7aa26f8ba93fe47ded  co-colombia/01-anexos-tecnicos/Anexo-Tecnico-Factura-Electronica-Venta-v1.9.pdf
+0250d2833d5a38b03f2fde193e9276e2b18e3422742cd29a32581529485e99e1  co-colombia/01-anexos-tecnicos/Anexo-Tecnico-Resolucion-000012-2021.pdf
+868bc7ac184f646b47a61e2b3a978c0c195fc958e8ec7b54e95010717aa477e5  co-colombia/02-xsd/Caja-de-herramientas-FE_V19_v2026.zip
+1b4022ac112232cd525a455432b2bdfc977d2edcf14c1c7aa26f8ba93fe47ded  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Anexo técnico de factura electrónica de venta - Versión 1.9 - Resolución n.° 000165.pdf
+f72ed860a4574da70a3d632ecd5951cc8c75249a56ab0866e00ad79a45b30bae  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Clasificador de Bienes y Servicios.xls
+a154e1d2d3bac21011a00dc4605b9783e00d40407ccd0b25c72db214a4b2c073  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Comunicado impuestos saludables F.E - Actualizado.pdf
+738f8cd659a08194ccd3c7082ec91964ade3ce898cc554799d71cfb7df658e18  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/ControlVersiones Tablas.txt
+29d7cb73fd8bfd4cf4b88c7e1b059e04839595dc42f87a6b8bcf1ff9e687b19f  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Códigos de asignación proveedores.xlsx
+86fc721e9311516ccf07192c721c48294a9e17ec47b3bbe7e1f599ff066cf60c  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/1.1 ControlDeCambios.xlsx
+201558b5ae8710e85cef6618c2aaf6b20a55ce869786e63850cd61bb4498e163  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/12.2.1 Mensaje de  Error.xlsx
+eea987869bfd6c2372e412cf13b27a4b8b9fc491a52f8485003fdcb2dc52687d  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.1. Ambiente de Destino del Documento cbc ProfileExecutionID y cbc UUID @schemeID.xlsx
+931322bb8cd8c69882f57f6fb69646b77ca448976b4b336411f348b5bcf28cff  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.3 Tipo de Documento.xlsx
+ee20dae21787029b8d97245821971ca10045c74a982b076ba21d3a103e782b05  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.5.1 Tipos de operación.xlsx
+f850a76264cf59e608c3e119c70d41d80c13fecc79817dbe84ae5b2735f2b38b  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.5.1.1 Tipos de operación Salud.xlsx
+2949c604857cb832163e09c36bff5df7c778053271b2ad51393d178294f12cc4  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.5.2. Documento CreditNote _ Nota Crédito.xlsx
+83028076597e9fe8693a5bc2477b2ae475410afa5b54993a7041abb7c9a268c3  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.5.3. Documento DebitNote _ Nota Débito.xlsx
+7b0ea2cc4bcdd29496fcf3c2356946126c7f7144b8b69fd398aa924333995721  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.6 Tipos Eventos.xlsx
+cddf3b2f221487925377c70650ed928d39fdfcf16e4ceb0f8122b34ea7e70fa2  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.1 Documento de identificación (Tipo de Identificador Fiscal).xlsx
+85047b3429ed57b6a7937d8c8787e2129883b3bb7649f15b8ad92ed93ef86cea  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.2 Tributos.xlsx
+9656a0689aa5516aecac1131f6f841c5305f579a76df379ca916d41bb80b295c  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.3. Tipo de organización jurídica (Personas Natural y Juridica) cbc AdditionalAccountID.xlsx
+0ca878628a9358c9d30a621e71b57aafefc3a45c33db85e424f09037266a39b8  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.4 Concepto de Corrección para Notas crédito cac DiscrepancyResponse cbc ResponseCode.xlsx
+801d4b7cbab860ce9f6c809c3ac6ccf0f09f175c0fda61d80c14649cc3096f38  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.5. Concepto de Corrección para Notas débito cac DiscrepancyResponsecbc ResponseCode.xlsx
+a74350a98f4400189044ab6fc0781075bb89145e0bacbe9589c801a3f4e3c755  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.6.1 Responsabilidades fiscales.xlsx
+17180fc5142ced3f3342050b7cbbc4524b2c0502d1b08b6e93f2fd05dcb88d9f  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.6.2. Para el grupo PartyTaxScheme.xlsx
+fa36d281c4321e599cecc00a870970fb98b9bf1e6dc592ea1746b3d0979eeb36  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.1 Eventos de un Documento Electrónico.xlsx
+90e361d14835a8449046278846ae138623281324bb5afa2696612065f0ebe397  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.10. Lista de códigos para precios de referencia.xlsx
+3f36e14573a2fce3590df14c1711821e071b81c7040fccbb05180eb4701e0445  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.11 Tablas de tarifas por Impuesto.xlsx
+b7ea212c447752ba0a156f2ef03f9f88e90bbeb4bc1a4112bcb9b1dde32b34a3  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.12. Concepto de Reclamo @listID.xlsx
+f75c286c76bab2577d09bd387a93dd56ef667b77c188a4dc344bf0af463f01c5  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.13 Mandatos @schemeID.xlsx
+021c4ac6f65fc799c5f9f0698ffbd19e738afc29a862e34d3e54f52b3a32f56b  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.2 Lenguaje (ISO 639) @languageID.xlsx
+daeb0017dbda8a3d4e1d0e38a8d80e862226063e13878f60c5d026cd80a561fd  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.3 Moneda (ISO 4217) @currencyID1.xlsx
+c21d2095f77defade00d98bf730e0e9b695111bc38fa303e5cf749cb45e89da8  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.4.1. Formas de Pago cbc PaymentMeans ID.xlsx
+c085486ff9b939d97e72276a4323126f8c462f74f6f7b3aca1ea3fc1b9f291e1  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.4.2 Medios de Pago PaymentMeansCode.xlsx
+2a064950e897b89ee4b19c8359ce149f78e3c3e07d6dbc4ea9c8cd68925ecab0  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.5 Productos @schemeID, @schemeName, @schemeAgencyID.xlsx
+64600b5f43e79b80e41f1b23f2f906e316b47e2aa8325a24f0fcbfc962656770  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.6 Unidades de Cantidad @unitCode.xlsx
+46898bfc438ab25f290f56c780dea79fcd28a363eb72410850deaeef3c2076fe  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.7 Condiciones de entrega (INCOTERMS)-LossRiskResponsibilityCode.xlsx
+7066711cafe9c6431398f38e5c3e2d1397e4872b4b6abab8f3f4ecf5f298a66a  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.8. Códigos de descuento y recargos.xlsx
+0447c2863369f9067547606df8bfe62a44096e0f8e7ba0338662d61a0dc79e39  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.4.1 Países (ISO 3166-1) IdentificationCode.xlsx
+87b665bf5c727e6d5ef461ef98a6ced36702d861184c5421f3401ef63159eabf  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.4.2 Departamentos ISO 3166-2CO CountrySubentity, CountrySubentityCode.xlsx
+8ec83735c37dd89f45b1797f3e75c721683bac85038aa08569c5b61f98314e3b  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.4.3 Municipios-CityName.xlsx
+e85c0fddecccf8ba3e56907ea74b7cc486625cc5fa468ac027df04abc0d5aa18  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.4.4 Códigos_Postales.xlsx
+cc175e7373639a41ed3c1b3c75e1b3b6fb955524a2a45357f6ada794168e14b6  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.5.1 Registro Transporte @schemeID.xlsx
+01408c5dc96616c4acef764a23be7abb6db703f90b14a4eaf1300f5d9a56c88b  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.5.2 Remesa Transporte.xlsx
+ea1b61263e63621ce84db6f913bef951bff145576291dc546ca93c6e616e0fd9  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.5.3 Mandatos Profesional de cambios .xlsx
+05a8157417d5248bb270e81ca3fbb85c4aaf09f14f045c3fdbd0be1823572ff5  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/18.3 Control Cambiario - Debida Diligencia.xlsx
+cc89472d4b6fb06fcaf6cf75c0ae49b2e6556f2681f4d8d9ca7f0e0583b28b96  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/unspsc_spanish_v14_0801.pdf
+406e84ddedae9cf6d16c54244e2830668a3b1c8dd7798512d925e6b91f75b946  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/An Introduction to Schematron.pdf
+02166186b776b130acaf684a7a43b03ce2e8d715ecd69f8b99e7dbee5cf30309  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/Schematron implementation of OASIS context_value association files for validation.pdf
+b60cd3d00205d3f2687f0bbe8b70ee52217f040fe61905da4afa52998bba7871  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/schematron-Philly-2.pdf
+2be6f0616476eb9a594a3ab5cf83b66de5aa9cd125e66f8e8394a462a9ee888a  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/CatalogManager.properties
+ab9adf5cbf7b97e471f9031640cec9f35a5f2c9ec87ebb12d3f0b469a88e29a1  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/ContextValueAssociation.xsd
+d889b10601f42002636c11e4181a7128d02a45ccc8fb89892cbef2bc29b523a6  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/Crane-Constraints2SchematronXSLT.xsl
+dcdd980dd91b3262618cf93be991a8bc6addb627fc3fcf6af93e346b45458323  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/Crane-cva2schXSLT.xsl
+4345e9acc4b686521229ff6f28e963cf4a4645e7017f80b89f77d9e0710a1a1b  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/Crane-genericode-CodeList.xsl
+40eeb35ef1fbed7cf6e16679f86bec9eb7fdfeb6733be72ab1746fecfabe6680  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/Message-Schematron-terminator.xsl
+fe84c48c7cb8d0c4fde2b5260e7ea6efabf9eb2791e4eb777f4573839f1b80c8  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/UBL-DefaultDTQ-2.1.xsl
+0602373594dc700774a86335eae134806f10ac436573c68399790b12225c8c5a  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/catalog.xml
+7fbb45ceb5138a363cf341e65b3380de5c6de909d9ad33022e62b7056a4e6a11  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/genericode.xsd
+272e7ba7a42b1054571db46a0a6e030c278f5c03b4bc6b6185e6032de4c6592d  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/iso_schematron_assembly.xsl
+1324f11cf1d18f0a1efcbfdfe69a6c174068e569ea16befe70f0eb853099dd79  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/iso_schematron_skeleton_for_xslt1.xsl
+fa36341d9f92e10318e1c9efa6568014b4d62ae475294b06ba46e8430fc1dac3  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/readme-Crane-cva2schXSLT.html
+47dcde8986019314ef78ae7280a94973a21d2ed95075a40a000b42da956429e1  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/resolver.jar
+3b1cbaacea4c6d27f45fca6d9109ddbc4a20d1bae2dbddfcc6a39a7b1d761023  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/saxon.jar
+872e0204474137352e9be3a8d1ccd24408711a3ce1f8920210ff5ce2e5f7ae30  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/w3cschema.bat
+848d5990be48d03604a8d43bbc035b52b65f1f1a1a0cc348e420713083c4693f  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/w3cschema.sh
+500288988d9da0a2479c7314f07e4684142874645b883b386880e7aa8b8f2482  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/xercesImpl.jar
+c764c2a3e4b582612003d356ef8b11a38593ad976b96124b43dde5a61b24f7e1  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/xjparse.jar
+f3ab8215c66ea674cc2b99d040fdf6431ff02a00ee408b48f9a007e5d9bbfe5e  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/xml.xsd
+7bb9ca9ddd3366ba6b1273ef028242d2e9670c9b7437a58bd5a023d2cd5a6822  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/xslt.bat
+0942af165da34fd0b33c035e2c964eb31b1eae421d4e4f455415f4ecd6accf9d  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/xslt.sh
+db765ea45eef4b36216d4ce708f0f902a449d896f7ce007b53e204b35d43e1db  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/Excel/Ejemplo de factura-20190219.xlsx
+a5a18adb4e171af721b4d123b5ca9ad12f2d80dc779fbe2226a77c1777a00b93  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Combustible.xml
+9056b49ba2871163d0a77f00909fd9ef16ce399a4f2cbb062a81506943029e03  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Compra o Venta de Divisas.xml
+3843e998516f1034573d1b2df6954ff3467a0f1883e3f7ee03e4c1687ca514b5  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Consumidor Final.xml
+0bd2cf32a21c26b94ae23ec7734768ef37a0d688c32fca90cffd419e83d379cb  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/CreditNote impuestos salidables.xml
+479374b5f626453480fbf5fde226cabeb3d88e6ccb0f1c133ce7b90ac6111b06  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/CreditNote.xml
+5fefc015afbb81d798c5863a82244f0d5c4de0889702e6a3ee0e7618fdad4574  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/DebitNote impuestos salidables.xml
+e8617ce3964d497d8aae47f68fd9ece5ccc6187c1ea558da0f2a21542276de04  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/DebitNote.xml
+3067be19c60e02cc40b87bbffcc821ade44ea1b918813f31602ad7a6fa9e280a  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplicacion Impuestos Saludables.xml
+1ff8b52f62f9af1c9c94a9b0e09a93d07771c43bc7e22380dd53d768371e59eb  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Licores-ICL-1.xml
+62d7e368be0b9a3d27995beca5f054ea482d72e6ebee754b2f76651939c25140  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Licores-ICL-2.xml
+ef72adbc8473d3b121bd38a4a2a193d78e260cc9c4f12d0b9f40f5c32eb8c9af  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Licores-ICL.xml
+b567c888a3a53a5e406fc7118d5f986e064c0aee36ca799b881dda419b337109  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Licores.xml
+4437fdb952fa403bad7738fca8241be8d636d92769bb0d1c49958a60a932160d  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Muestras Gratis.xml
+d55445158d7fd99450cdab9698cd622c961dbad5ed40a66fffc15f1b2470d6c8  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Propina.xml
+ec60986975555a60d32efda6eea62d0d254279a9799130e4c4dab491096777d7  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion cambio otra Moneda.xml
+690f99af36765f4d882fd3d604953727b2ddc238190a8c7d0ffd51a04b4ff0ec  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion nota credito sin referencia a factura.xml
+c31e30a6a66b39d4671d7e62f7fba063d89e780dd2ba79ebf8f22b07e40f6fe2  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion nota debito sin referencia a factura.xml
+9977bd20cc6ae45c20c49d02c1bff7c5fc27ca21c5a6b46a5b7d733026938782  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion otra Moneda  UBLExtension-CustomTagGneral-InvoiceLine.xml
+bb65bf05f77dca034c01e5d371e1890704c242febf61f769f361f7e0cb8c19c1  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificación Impuesto especial para la estabilidad fiscal.xml
+d91b4b83b2f02bcde03549c28860563dd8182b8365504f82789eb59221aa8707  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/EmisorAutoretenedor.xml
+d18a5fa5445f1317c10e6c75453d5488558bb2ad2f96cad935bbab35a7b03729  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Eventos RADIAN/030 - Acuse_ReciboFEV.xml
+cd2b35ce1007a53e60e4cc672b8d90b13732957264a4dce0ed824e338b66c4c0  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Eventos RADIAN/031 - Reclamo de la factura Electronica de Venta.xml
+b02f936d972bb55705f334d208d7b41b840879f402248c29fb0eacada7806e83  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Eventos RADIAN/032 - Recibo_B&S.xml
+1acbf2f5c9699225c78092a453567304175b7358257ca7f92f557afe65a149f7  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Eventos RADIAN/033 - Aceptacion Expresa.xml
+e1bcee93a9ecc6da66b28d5c528f2643663a62c4bd3492e8c450d28c8bdbfe7f  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Eventos RADIAN/034 - Aceptacion_Tacita_FEV.xml
+cf6d0266b419414ea851ca7b12b971e49697593f21890848b635445e248fd431  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Excluido de IVA.xml
+9b36193fcfe3336cdc4ac4ea3322de040563e645162245781ad5dfbc7280ea5b  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ExcluidosExentos.xml
+fbf49404537ba39a99ba37b83d4fb6aab86b3c00e6fb0e3ca5da5b4d93d44aee  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Exento de IVA.xml
+14730fa97423772048984b3fe9ef9c451717b4a9fd96bad3163f5d2891f07b73  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Exportacion.xml
+df3ac68b94cf2fa4c111203d478cc451c560241c6b3d5b4f854a5ad4c65d3b2a  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Factura otra Moneda.xml
+afbc1748638700b0b9639ab4daa20e6fc2d5de402c78f224c51dda5bbf40b1b4  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Generica ingresos terceros.xml
+b8973b27748d417f3e4a0fca9beb50ce435a041e2d096301d3c259898b94d408  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Generica.xml
+909585ddc86268927457acea0f5c9a3543b01b586a3422088de588aa7c7dafb0  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/GenericaPagoAnticipado.xml
+48efa27b7364ab720233f3561bfbf7f5bdf08ed3fc40a161c22e1a8ee68dd5d2  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Mandatos.xml
+8173f8cdc2852cc10aae44fb3084230ae311299fe5b5b4f30b5ad71a5759ce02  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Multiples Adquirientes.xml
+4cbe037515d173f83fb01341d11230092d7db38d506aacd08c566e69ce9c3d8f  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Servicios.xml
+db7d14dc83fe48cc9e0d56ab67c8ba6280ed04cbc946bf5f74143b83b7139e1f  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Transporte de Carga.xml
+9d8b8ac28af04f08e5499f9120f74e83061213114d5db08cb939ae767452ac90  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionIBUA-1.xml
+7886485f3e0c4cdf52619e8f22d487b6909b1c7b208ead0bdd65b938eed4ae54  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionIBUA-2.xml
+8fc6fd66544b8c34df24009e57622d8dbe287e2baa5d86a291f5395acc90b113  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionIBUA-3.xml
+20f91e4e7a8f7a3787042a021f6ef0346450a70411fbedd55ebf4c08c81a50e5  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionIBUA.xml
+35836a69f03d95362738f64204f229c9c5fd12eef0dee90ef41da4611c6c80a2  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionICUI-1.xml
+7d70d5c5c2aa6f3af1e9488de7d1641ee0cdc5be3915c13642b14e9c6a18fb9a  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionICUI.xml
+e61c1afad9ac785c62c2e8b6250e4f2ec3516a55611ab143cf2799447f94b19a  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionINPP.xml
+fdc6527e7d7da27ce171ef0e477c6131330acd14ce44252501fec5c19670e5af  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/AlgoritmoCUDE-2.1.gc
+2c03a6c8c088dfb6b7f0c4c54ea393b9322f0a3c783670b3db062b3f117a6bce  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/AlgoritmoCUFE-2.1.gc
+2944b0d9730ed326979af2b19ba1ae562a42f2a74cdfcb3b1bf61ae508130593  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/CodigoDescuento-2.1.gc
+6008df2a9dc8fc6340ada5d5395ed4ff355eeb311935d1e57f559cf6ec1b338b  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/CodigoPostal1.gc
+614110b3670df3ddc467c658aa114ea235546015150ae75e8845399af8de41ff  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/CodigoPrecioReferencia-2.1.gc
+5d0b1ebb44a156e007f7bb6e18e58644ec4dd67962f7cad054d4f8def8111202  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/Concepto de Reclamo.gc
+5a562ad60dd2a74c3a68cb922ce16dfd845bceb4c9d9edcb8f7caadb9ffd0e96  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/ConceptoNotaCredito-2.1.gc
+2791c142dcc1a9819398bd73b351ff3eb2b6984d7a81f5a91161576168bc712c  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/ConceptoNotaDebito-2.1.gc
+7a1834ee58640adeaa37f2c06e718374b81adece9fc2d925d1638f3ffc16df98  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/Departamentos-2.1.gc
+a76e09905d730d80d9f84dae525045fefcf5bdbb7fe5947e2804f0b1ba081d51  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/EventoDocumento-2.1.gc
+1260f0447d19c73808fa9ccef1ede4e2f8b0c24bcced935e37edca13456dd2a6  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/FormasPago-2.1.gc
+7c0b18aab5803e12625e8c0f81b2b0ca4351df62f56dc2775ba85bb444a8950d  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/LanguageCode-2.1.gc
+3ece6014d07c863c69da47065d62dd3b10c62fb8bfd8bbba8e9743bd8966373a  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/MediosPago-2.1.gc
+4df65e4e6775acc687fa94e7d9498d04fe613d41da8b98c87f36e1604d702c20  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/Municipio-2.1.gc
+ab5928e3b42c9ec05ab00eb2c3aa18b6cb6d756ba03c87a3ccf860fa1b694b42  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/Paises-2.1.gc
+eec5a383171ec91215300749f696e27207da58311abac0604eabafa2d7e24536  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/RegistroTransporte-2.1.gc
+72a305e30c763b6458bcf5593c95d052d7a65cccf6b0542498987e54b991d4f4  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/RemesaTransporte-2.1.gc
+c17db02f046169705157bf36648ea58eecd4accf557f64ffa3fd933bf8619640  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TarifaImpuestoINC-2.1.gc
+7d02e7181897410e5ed435b720966fd9ee7f5384156331980acb4b9b8acb239e  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TarifaImpuestoIVA-2.1.gc
+bb2a5ef0c32e427d76157cef852e3b052806f8d9f5d3643e30a8c60ac836d445  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TarifaImpuestoReteFuente-2.1.gc
+620407b3d98a3cbd26a73ce2ae5485c75cb39ac52e91f5507d9cdef09787de8e  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TarifaImpuestoReteIVA-2.1.gc
+fca7486488690bb7dfea5a4fb245c4447fc1bdc24b41a01fd418649623253cb2  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoAmbiente-2.1.gc
+ffbd2f56cb2e6d7a522f5bc37ec3f9aaa907bb72592f97ad340bf3a00d14d772  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoCodigoProducto-2.1.gc
+fff211ac73d9d72dd29745efa5c02eb5cd19c0595ec8668f581f29ccc397aac6  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoDocumento-2.1.gc
+e7295b44d45f77b2996aad9e535e4827afbdfdc225b24da9d0c9f4412c24bb77  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoEntrega-2.1.gc
+844e2f5868127a1cbd33486d0f08963c3bcc7da61428b8ed8987b060a887445d  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoIdFiscal-2.1.gc
+fee2b47fa9255c4a283fb89f82747cc7a66c09a69fe315712c1b0affa493d25a  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoImpuesto-2.1.gc
+7739b13fd0962ff544b81e00f01865c0a1e228e4c6bbb60c2c70a62f683050bd  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoMoneda-2.1.gc
+a08ebc2ef87d650ffa3321cb6e16a866a5f197b91573180960d39f2cb8a12ebc  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoOperacionF-2.1.gc
+f0ce6988e9993fbb8ed971be41c7872ad1c7b6b53c1f08625bf078136f95a4a1  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoOperacionNC-2.1.gc
+649ea0c7ff051bc08045984d3594009411da701b968cfc59b9f215d8d9b15f3d  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoOperacionND-2.1 - copia.gc
+6e9c0f832359604421fa2888d0f825999f3763c0203a72f545aa6609904d1772  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoOperacionSalud-2.1.gc
+ffdaa4c59500c432560abc21c7c75bbf6397024f4bee0a3f1abbaf0d60b1154e  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoOrganizacion-2.1.gc
+97147c5b422409afbaeff1b1614956bfd5f262902f5613025c1a17b02a0351a8  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoResponsabilidad-2.1.gc
+f6b1ff6ace9f63b5374d90022ee6ff9917e14429104f0dd0d98f141fabb6d6d0  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TiposEventos.gc
+1eaddf034a906ef137793e97414fdd953730e4f541cc862d1d63505c2df7acbe  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/UnidadesMedida-2.1.gc
+2c108e803af022a16fe6febf2205e7b9f99b1616a0b69920653ed7bd50ba2947  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/DIAN-UBL21-model.sch
+8253639ecbe1b7041a87089a327070b3130d024ef57d60cb2cbf4596dedac6a7  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/UBL21/DIAN-UBL21-model.sch
+82cd74788c2ee71e4d85c821034346ededcf7fe22e5169661583fd013ff26d2b  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/UBL21/UBL21-Structure1.sch
+21c445e9349fec3dc5b231d08c22e2e7aef0ea8687303604e4860a1a066542b9  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/UBL21/UBL21-Structure2.sch
+6e776a136df4f15d4c4a2457cb7123d05920f3137f68b5442f3bb07a74bb131c  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/UBL21/UBL21-Structure3.sch
+d94b11b1af361e6a37fefa7458b3d77c53e1a25dc08302b0a00f8eda941b5385  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/listacodigos/DIAN_UBL21-listacodigos_v1.5.sch
+71fd531380f90cad541092e6b4e86d5e945a615f36fab096c42c9e5cc562e90d  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/listacodigos/DIAN_UBL21-listacodigos_v1.6.sch
+dd546e4809df86b6445589f69f0d6c9df162840ae386574ddfc1da7638103e15  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/CCTS_CCT_SchemaModule-2.1.xsd
+939172ad8dd057cd403e7f763f6532184dd5ed4b9de24c42ebb35db4792ba613  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-CommonAggregateComponents-2.1.xsd
+bd4ad043ee1d9da1c7f8018dabf739cfafdfb59143d0d16b9ef769e6b7c408a7  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-CommonBasicComponents-2.1.xsd
+ad7a4e490978adfbcfc5ec0bb20941cf11ac960ccf0c4de8791a7c731a8dbe87  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-CommonExtensionComponents-2.1.xsd
+3db472305f029bba5c1ae157bfd0178f715c3f9b94bd8e6c557dbce5e88da874  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-CommonSignatureComponents-2.1.xsd
+8be3379dbdcbcc7802fafdd16bac72c48fff1c0bb364213a31a17911dd06100b  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-CoreComponentParameters-2.1.xsd
+fcee77a11870208e6377ea6311b9f2a050bca24bdad8606ea02d71e9f9e72f8d  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-ExtensionContentDataType-2.1.xsd
+7dcb156e610239c97ae70940cf4653b88e48c3595bf5f56a2204a32e2893e6cf  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-QualifiedDataTypes-2.1.xsd
+17bb6b62d709b4fd81449a37655af36aa6a1276ad4fdb1b2e249a5ed4b7c2172  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-SignatureAggregateComponents-2.1.xsd
+cef924d7ba3d1d8ade14469325cde1364f8c174e46f0198ec02da8e9e748a489  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-SignatureBasicComponents-2.1.xsd
+09052d406b4293e2a5f9c2bfee6df10ad4d8d5f0b36e24a6349d7f7936d89eb6  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-UnqualifiedDataTypes-2.1.xsd
+a4f726bcf8cc3f7d9ffa4dab99e005535a8e8b60dced1e5d94578d2e05afa96e  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-XAdESv132-2.1.xsd
+1fa4625e9cefcb7a9abb5ac1b64315547450031eece8a55bd584e4ba4b79dbc1  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-XAdESv141-2.1.xsd
+101909c9f06456d61ddcc4fb982f1d40dc357b439f393b1a2eb46e42acd60809  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-xmldsig-core-schema-2.1.xsd
+41ead5af3ea44f1014be098061c62f8d1bfd7f7b8726997836b66e8955036a2c  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/DIAN_UBL_Structures.xsd
+9420edfe126e86eb3aa051a872940935a4badef12e56322c1a76d2cbcb07ad18  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/UBL-ApplicationResponse-2.1.xsd
+58c44a11e5ec58f287128d9e10e1314a04c3fc643fc6d6f3bd5c32503437ad1f  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/UBL-AttachedDocument-2.1.xsd
+21eee9df7418a4ec2a26d92ad80c9b41d5e884959a698793311d2c5c6754c4b0  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/UBL-CreditNote-2.1.xsd
+ea5303c2191dfb579d6d53a66e41094020f33dca0531086da1bd62f722202da0  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/UBL-DebitNote-2.1.xsd
+40fae8cb436f3a9506d7acce65ba162caef3b0bed4d5cbc0992b2153ded4edf4  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/UBL-Invoice-2.1.xsd
+6c7c5ca0111b1d893e013c26394dc8f17629f6ab4a5c0b52208bb49a5cfbbb08  co-colombia/02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSL/DIAN-UBL21-model-compiled.xsl
+778ba92bbf207edd3d63dc2ecd581a5fcee4ba9e740319aab22e91496be352bf  co-colombia/03-marco-legal/Circular-000001-2019.pdf
+f7dc38f40bb5d58d783376dccd43af48725a05733d0733a7f62ce3279491abfc  co-colombia/03-marco-legal/Resolucion-000042-2020.pdf
+cbb4242dba1a1bb38c164406fe221de9d69bdceed77d3125f3a6e7d816513c02  co-colombia/03-marco-legal/Resolucion-000165-2023.pdf
+54111169913ec6c80d133b37c96bcb9ea9fa30008dcc260c13ac440da02e7c96  co-colombia/04-catalogos/Listado-Correos-recepcion-documentos.zip
+40c5b905d6ecf61beb5853e55a0c52007e7e039df08e2657c74e5cc0e3bca438  co-colombia/05-referencia/00-como-funciona-la-facturacion-electronica-en-colombia.md
+0492451523c8d81c6280bac666564571199b3d56e93db1c9379f5113365a18c7  co-colombia/05-referencia/Abece-sistema-de-factura-electronica.pdf
+507457c05f2d4449eb5cfc7236769d2d1db83a59efe78cca038918a7eeb8ea5d  co-colombia/05-referencia/Consulta-Eventos-RADIAN-FE.pdf
+0f78626fbba95700e178178369b187e39660878d5313859324e0f83a09471df7  co-colombia/05-referencia/Guia-Consumo-Web-Services.pdf
+e6a1d955e384cfb044f54e2c7365bfcb2d5bb86d75a58763dee4dfb246ae5940  co-colombia/05-referencia/Instructivo-RADIAN.pdf
+d532598461fc65bb731d37b32d57af83763649921a91aeb9d5c93359834e41a1  do-republica-dominicana/01-tecnica/Descripcion Tecnica Emisores Electronicos.pdf
+85a601ffe4af67ad2220e52d669bc673fc8affe02feb464bf04dabd4fe2f67ce  do-republica-dominicana/01-tecnica/Descripcion Tecnica Servicios DGII.pdf
+d5f71b83f028ef138730c3bbaa505fc8b00ff818c418c683b9420ec9136a1260  do-republica-dominicana/01-tecnica/Estandares de Comportamiento Esperado en la Integracion.pdf
+76d9d8c7d3c0988cbfe7891479fed490682f2761ecda7931a1c34cecd408129e  do-republica-dominicana/01-tecnica/Informe Técnico e-CF v1.0.pdf
+3f8da8532607d691c1930ccbac097a2ab92743788bd8543ab9d712606748ccb1  do-republica-dominicana/01-tecnica/Representación Impresa (Modelos ilustrativos).pdf
+bb32bb04c170ac3e954166414dae583b28c4e3314578acdd532d15119d04b98e  do-republica-dominicana/02-instructivos/Firmado de e-CF.pdf
+9ad6e0162b230cad718d94a256b44d497d0a70d865cc818add84fc62374e5d18  do-republica-dominicana/02-instructivos/Instructivo App Firma Digital.pdf
+bd730c9678bcacdfc66f46a21d7b62570f3a1d7d9c68f6e79ba5a210af11d029  do-republica-dominicana/02-instructivos/Instructivo Delegaciones de Roles de Facturación Electrónica.pdf
+f8cc0113c710245560b17c757d07dd2031086e82bc6ff127425599e8ac9ccd98  do-republica-dominicana/02-instructivos/Instructivo de Contingencia de FE.pdf
+692520bf207eb7869e958d75bc70bb8d7de858fc65fdb3723f8a8e9be02cf28a  do-republica-dominicana/02-instructivos/Instructivo-Facturador-Gratuito-de-FE.pdf
+9e0c746772507f4ee9d921fe54b37c9183dfab4fed16ff366f9c3ae41b180aa4  do-republica-dominicana/02-instructivos/Solicitud Usuario Administrador de e-CF.pdf
+1e4e53bde9f87dc9f0852e36b2e8819379e5444ed9a31501c9a8c7c321cbe6c1  do-republica-dominicana/03-certificacion-emisores/Proceso de Certificacion para ser Emisor Electronico.pdf
+74f2a6542d6a1ec9183d67dba9765d8d6d688206d64f3b0ad9192ef6982a7c3c  do-republica-dominicana/03-certificacion-emisores/Proceso-Certificacion-EmisorElectronico-Proveedor-Servicios-FECertificado.pdf
+d48713b803461b4bceca22a52c7c62b5ecbf5ff861457fed9bd2666ebd93d2b0  do-republica-dominicana/04-formatos-xml/Formato Acuse de Recibo v 1.0.pdf
+a4f58709c05c3d149d45f7ef90e8a4e646af10a048ac590bc20038182547567f  do-republica-dominicana/04-formatos-xml/Formato Anulación de e-NCF v1.0.pdf
+2fede306878c730a234210cac3192b92a02aa0841cb979d08f9c36fc273b0d22  do-republica-dominicana/04-formatos-xml/Formato Aprobación Comercial v1.0.pdf
+c811c91a9e6a61a65d0637920cea51ef474160d7cd7bc7087fbf895597e17d5a  do-republica-dominicana/04-formatos-xml/Formato Comprobante Fiscal Electrónico (e-CF) V1.0.pdf
+24f650b527a37fb6a8deb2d985c14dade1db6be62113fa47d2bd0c066565e0e8  do-republica-dominicana/04-formatos-xml/Formato Resumen Factura Consumo Electrónica v1.0.pdf
+072f65de202df8ec136a8d4493e0592172690a4e181047245401cc2e7b23c095  do-republica-dominicana/05-xsd/ACECF v.1.0.xsd
+af2e6a16c2900dfa55264d6ebec58ccbbbb25c1eb9821ee18ccc44fc142d0e78  do-republica-dominicana/05-xsd/ANECF v.1.0.xsd
+c6d186167159110959eb3f54706ecc7462ad9128fc2c3e03440c8352b1c66f10  do-republica-dominicana/05-xsd/ARECF v1.0.xsd
+6aad535875661b05eef072963295202fc94b3b320b257791feb8d3c39a5f8ee6  do-republica-dominicana/05-xsd/RFCE 32 v.1.0.xsd
+bebef2033c930a30c8cef45b513db00403423125a7f3f48e100a73e3e355f67e  do-republica-dominicana/05-xsd/Semilla v.1.0.xsd
+6f2909a93d84919518d2ae3c77fead4b35c3e8c95996b8af67b0040c2e2be298  do-republica-dominicana/05-xsd/e-CF 31 v.1.0.xsd
+151676df03c61335b4ac1eca97f99395488d57ea92793b49353602871e651f3c  do-republica-dominicana/05-xsd/e-CF 32 v.1.0.xsd
+087cd71beba11c19cf548e22b96363cb4aa210dc6f5c3c8a62122a42c88d2866  do-republica-dominicana/05-xsd/e-CF 33 v.1.0.xsd
+6c62ebabdea9a6f6d62ae85d9e1c2eb788f44f3f0b61945fe116700c4eaac2da  do-republica-dominicana/05-xsd/e-CF 34 v.1.0.xsd
+eae1993c637375bc1cbe80932411d87f5680cd54e77e4d1b2752d72a6c8b2ab3  do-republica-dominicana/05-xsd/e-CF 41 v.1.0.xsd
+776f030980c2c50cf0221e9263c55f367c8631727adff00ab45e2c7c1abafc52  do-republica-dominicana/05-xsd/e-CF 43 v.1.0.xsd
+19834f37a9f0e2db40f00c80d07c2bf92f9019f23474480f32cef1ba06af4e67  do-republica-dominicana/05-xsd/e-CF 44 v.1.0.xsd
+030492cc8ef7d1a09a89b16b241f8e5c4920dfd09c0b629b1db8e68406ecd6ca  do-republica-dominicana/05-xsd/e-CF 45 v.1.0.xsd
+e7f8613ade25c7efb88e84d34d7c0ad330d1b22238ad9ef90c80aed01911d67b  do-republica-dominicana/05-xsd/e-CF 46 v.1.0.xsd
+14daf18f52f63dd80e439a18fb60a102d74e71243ee90ee253367f61ce8e1994  do-republica-dominicana/05-xsd/e-CF 47 v.1.0.xsd
+188f053ff8395584879458c78556d4233e469d49637b6d35aa1e43797f32a732  do-republica-dominicana/06-proveedores/TRA-Facturacion-Proveedor-Servicios-FE.pdf
+c306a3013249198f8e12f2bc4fc438ecdb6c70a4589f31796507b45cb70c8eed  do-republica-dominicana/07-marco-legal/Aviso05-25.pdf
+ecaea4a1cb7d253e479ec718c28190789cd51fe98bbeaf9c9ec9a71b5b1bf2c5  do-republica-dominicana/07-marco-legal/Aviso06-26.pdf
+fc4a350934be75df119110ce38690e1957b9be7dbbabe0523a134cca289ea85a  do-republica-dominicana/07-marco-legal/Aviso07-23.pdf
+07433ec47f1e9236a52eb91cf4033c4ffb1a20e7825949c53bd9395ff232bfe8  do-republica-dominicana/07-marco-legal/Aviso08-23.pdf
+c2f6ffb80d183bb2b9d36cd43805ca2652ceca00b628a1e5873fcf0423b3ed2d  do-republica-dominicana/07-marco-legal/Aviso08-24.pdf
+eb97914164093e3641c2999d4fdad348e23167da29f47b2c2450e542131c96ba  do-republica-dominicana/07-marco-legal/Aviso12-25.pdf
+d83bb1fc75732c90e22cd355caa73237692cdc293e74ba823f98e509b004d2cd  do-republica-dominicana/07-marco-legal/Aviso14-25.pdf
+41047619c425e5906a9d8362f205ff8660180de803512077a6de877f3326d159  do-republica-dominicana/07-marco-legal/Aviso14-26.pdf
+0756a9f855945f04bf4739b532176d905deddc04d17a7584d61b57f9be378356  do-republica-dominicana/07-marco-legal/Aviso15-25.pdf
+46aa1a15ed85755fdacb1cfb1cedde89f833e76098a3986ce211ef75b08761ba  do-republica-dominicana/07-marco-legal/Aviso16-23.pdf
+6b0e129a3774d036dede583ae9040f90f14c84d4ac3b6add218b66e1cafcdde9  do-republica-dominicana/07-marco-legal/Aviso19-25.pdf
+dd372e3deb9abaccd7b5487901e5337bff9207fccd6f33a6632082272c798063  do-republica-dominicana/07-marco-legal/Aviso20-24.pdf
+3424501ee0b8b89541f2209056527429534b21c8918f0af01af4efc812e6984f  do-republica-dominicana/07-marco-legal/Aviso24-19.pdf
+354b124a879f7ee3354ae0248dd6689be385ae1cfabc242b2f3a664d1c1a6cee  do-republica-dominicana/07-marco-legal/Aviso25-25.pdf
+9c2f73f767cae2503de67a24660268849e1969893bda3c31f9e39d69cedbda86  do-republica-dominicana/07-marco-legal/Decreto254-06.pdf
+7ba06d99b8161df768ac437bfdb211d6070d0ac4806b78ce5be1953b8eae23fc  do-republica-dominicana/07-marco-legal/Decreto587-24.pdf
+51f64d91125afa59614deea934955b5a25588008eac7fdf767cdf6dc067acbf1  do-republica-dominicana/07-marco-legal/Ley126-02_comercio-electronico-firma-digital.pdf
+05b0772fc6f5bb83d594a02361d7dc34950af4d0c76354527c3d2ba0b1448729  do-republica-dominicana/07-marco-legal/Ley32-23_facturacion-electronica.pdf
+2aba0b3ab1ad94f4c04640238b297ac03d4af8dfcb10695aa11e98c786753e7a  do-republica-dominicana/07-marco-legal/NormaGeneral01-20_emision-uso-eCF.pdf
+524fe97e9126dd54903c3c583ec4404ead46ea18fedc5939ba38b6d4c25e6fdb  do-republica-dominicana/07-marco-legal/NormaGeneral05-14_medios-telematicos.pdf
+a5707ff809adacc6c94d07d92914ab329b15d6473cc677e9a8034402699e9fac  do-republica-dominicana/07-marco-legal/NormaGeneral05-19.pdf
+3f99bb6ce35dd263b4dc200cf496643ce5621b188d59691e6a2bd64f9460bc1c  do-republica-dominicana/07-marco-legal/NormaGeneral06-18.pdf
+6aa77cde2f292e2b37e14c0ab8f67855d572e7e92ff819837c11542e41db5d72  do-republica-dominicana/07-marco-legal/NormaGeneral10-21_certificacion-proveedores.pdf
+d68be07a3e329f03753e948dd47d377c341052d4d7567426d6eebb04e6205ed4  do-republica-dominicana/07-marco-legal/Resolucion035-2020.pdf
+b28e7cbc02ce0aca65885de1b977eee1b70bdd0ae6832f6dc5488cf3384f53f7  do-republica-dominicana/08-formularios/FI-GCF-009_autorizar-NCF.zip
+8f5c2bf6560f01a0b0671e03797c7f522249533f63679191efc480f66ed2eca3  do-republica-dominicana/08-formularios/FI-GCF-009_autorizar-NCF_extraido/FI-GCF-009_autorizar-NCF.xlsx
+df0d01c61088d1cb48740a6e780752f446ae58d9f86485c7d08d19a08557d400  do-republica-dominicana/08-formularios/FI-GDF-014_anulacion-comprobantes.zip
+5c779eb2d99b87e799372bb72e64be7c383b879e0ae1f82dff4d7a92759ed85a  do-republica-dominicana/08-formularios/FI-GDF-014_anulacion-comprobantes_extraido/FI-GDF-014_anulacion-comprobantes.xlsx
+a7fce20b95993aa787a44d7be1c2eaa6849c0999196be2fa96451b74e8b0344c  do-republica-dominicana/08-formularios/FI-GDF-015_asignacion-NCF.zip
+53fec475e929bc833b2dae3a0b4f6542e365ebf1f648014db369b11f6aaffad4  do-republica-dominicana/08-formularios/FI-GDF-015_asignacion-NCF_extraido/FI-GDF-015_asignacion-NCF.xlsx
+e1624269524ebdec0777db155cbe957fcc52ae3514a72f8a6a5b90593cb57130  do-republica-dominicana/08-formularios/FI-GDF-016_emisor-electronico.zip
+c387ef6d71c0f30ef5223947011a638068aeafc3332694acb0083e2cf020f71c  do-republica-dominicana/08-formularios/FI-GDF-016_emisor-electronico_extraido/FI-GDF-016_emisor-electronico.xlsm
+12b47b9db732266d38001e0d49106f478d0688e6401f880e979b50f5a91555be  do-republica-dominicana/08-formularios/FI-GDF-017_proveedor-FE.zip
+08e506a2039c19f6122374cf5836aab218c14298b9868da819b921c2fbcd2ef1  do-republica-dominicana/08-formularios/FI-GDF-017_proveedor-FE_extraido/FI-GDF-017_proveedor-FE.xlsx
+2cb2fbc9c56854e21c98fa8fca094ee26d9c222cc522711e39943a1891265d80  do-republica-dominicana/08-formularios/FI-GDF-018_facturador-gratuito.zip
+8b1b37e22505a52ad0afc1f2f1552724e3bf77555e7ef203a6524d0ea9a0a11b  do-republica-dominicana/08-formularios/FI-GDF-018_facturador-gratuito_extraido/FI-GDF-018_facturador-gratuito.xlsx
+c3d6f05b0a2448005bf91d508ab28786a5083062d31c9181b89b195dc4554a8b  do-republica-dominicana/08-formularios/FI-GDF-019_metodo-impresion.zip
+a0d2c6dcd56e6af43581296f053af5248d7344ed40d747f723502016f9684c74  do-republica-dominicana/08-formularios/FI-GDF-019_metodo-impresion_extraido/FI-GDF-019_metodo-impresion.xlsx
+09af908f6b9507015985ccc7cc83c79485767f3a534efc1886a26f5dd0aabb26  do-republica-dominicana/08-formularios/FI-GDF-020_autorizacion-imprentas.zip
+b8b85a8eb3b7945f65833d4166d63af344bf01f50ba4b2db3dd9700b234ef2e9  do-republica-dominicana/08-formularios/FI-GDF-020_autorizacion-imprentas_extraido/FI-GDF-020_autorizacion-imprentas.xlsx
+6f8ad483da5a46eb4421739758a7790221bfbf45bed0c3b7e09bdbd7bfd2c11e  do-republica-dominicana/09-normativa-complementaria/Ley11-92_codigo-tributario.pdf
+07d03aa491aa395aca5ccc6cfe165784226ede170825540942cfc8ea083069fa  do-republica-dominicana/09-normativa-complementaria/NormaGeneral02-05_retenciones-ITBIS.pdf
+4fbfda2645960e939f34157cab756126932f9cdd2a98d78f5d863ccadeee6f19  do-republica-dominicana/09-normativa-complementaria/NormaGeneral02-26_retenciones-ITBIS-emisores.pdf
+d89833ac2f184b7bc5f3462fe78291eb7d401f87374cb9f8cb3fc6549c38e2a3  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-606-(NG-07-2018-y-05-2019).zip
+e1fb8e167294598d13487263dad682d6994c2ff86bf457a7dae15f28cebe2fd6  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-606-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-606-(NG-07-2018-y-05-2019).pdf
+8464966488a3d7d5e8cfd465950c092062fa87be4b59660f1f5332924b97b3f8  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-606-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-606-(NG-07-2018-y-05-2019).xls
+184d381f1a84f7e4c34806698a9cad7e8f40256845db48f507f0418dfb52bbe7  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-607-(NG-07-2018-y-05-2019).zip
+8dd69d0cfe14b594adc9ae47cdfeb61b90831477a329950976818a64a35a9d2b  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-607-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-607-(NG-07-2018-y-05-2019).pdf
+488166f5505f2f2a6cda4d92ba75e82aeb79b7b1671f1ed37769131f6f40c56a  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-607-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-607-(NG-07-2018-y-05-2019).xls
+b21f1b305338bdbdea2624978c07d78ec45a87d0de2b95209368974aabb8a1ca  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-608-(NG-07-2018-y-05-2019).zip
+f5118aaf57ae63200351909b577542d8295c9aa4da132aef8de81b512701747d  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-608-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-608-(NG-07-2018-y-05-2019).pdf
+36c5babdf7c46036b9daf0d7cf22b2a9f792e62a43d891ab4a8c8297e47c62ef  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-608-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-608-(NG-07-2018-y-05-2019).xls
+87490e60f624d86e0bbd41833a9a64c5c4402aebc0a5d7c417b34cf663be1307  do-republica-dominicana/10-formatos-envio/core/Formato606.zip
+e6ab14081f9f4935118ad9f8269ab81abbc8097d0317098d18477f31dcfc96d4  do-republica-dominicana/10-formatos-envio/core/Formato606Gubernamental.zip
+177057909bf6f50e3bb662d35c55da3cad87542fcb832e6502a2726899056f82  do-republica-dominicana/10-formatos-envio/core/Formato606Gubernamental_extraido/Formato606Gubernamental.pdf
+42dad468e94dadb359ed7ada2ffa620f611b49069a15f9f4f3bd7fa87b3fd7eb  do-republica-dominicana/10-formatos-envio/core/Formato606Gubernamental_extraido/Formato606Gubernamental.xls
+ea63467f0f62f1d547dc4c670c75a42ffaed635360739e426f932265640b04bf  do-republica-dominicana/10-formatos-envio/core/Formato606_extraido/Formato606.pdf
+e3301b0bf08526c65c68cd54430cb97fa574e465b45d4661f11dbce3b359e057  do-republica-dominicana/10-formatos-envio/core/Formato606_extraido/Formato606.xls
+81954890399b70b48801edfdc106a5ed58a4c43bd9927d95ef3ae089e6f18847  do-republica-dominicana/10-formatos-envio/core/Formato607.zip
+cd1a04be481ce67dc89c3ee203995c06dfccd3e155354c847fb45fd8cd911e9f  do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.pdf
+bba222b4e2b913b07dd0d0482dcf27cfef7392e5fc8036bca5048dc554a411b3  do-republica-dominicana/10-formatos-envio/core/Formato607_extraido/Formato607.xls
+2871ddd748bb7d08697a7161e49d468c22283afa595294e7494d6da51bac5ab9  do-republica-dominicana/10-formatos-envio/core/Formato608.zip
+6b156abdb7290c9a2c0c6c5ffd537e7e9c5c9ced66ac859a41ef1365732a44ad  do-republica-dominicana/10-formatos-envio/core/Formato608_extraido/Formato608.pdf
+5be142e1ff26e6a799f6b851fe1fbe58af1872ae18bb81b4640b3c86d5db7f99  do-republica-dominicana/10-formatos-envio/core/Formato608_extraido/Formato608.xls
+1413e10e69386ec6fc358108691b1caf7bfd23e95f81b4e091df2b57f389958e  do-republica-dominicana/10-formatos-envio/core/Formato609-NG-7-18.zip
+275b31d02be03447329b98e45b267c4650dae7be0e3e37671367e24c2b6e329b  do-republica-dominicana/10-formatos-envio/core/Formato609-NG-7-18_extraido/Formato609-NG-7-18.pdf
+17838dffca5e06cdcb449bdef85630a3761c2c506da717d6649ebb04d024cca0  do-republica-dominicana/10-formatos-envio/core/Formato609-NG-7-18_extraido/Formato609-NG-7-18.xlsm
+942bd8cffb7e0850d9b388d9324ed1f0b2c43adbb17976e4125c9a527cae2f64  do-republica-dominicana/10-formatos-envio/core/FormatoExcelEnvioDatosITBIS.zip
+0d97523d60864c7c27f937e9a8b13345fd4d07839a7a0d956f6a6c5d1005760c  do-republica-dominicana/10-formatos-envio/core/FormatoExcelEnvioDatosITBIS_extraido/FormatoExcelEnvioDatosITBIS.pdf
+64a2eaaa4f655ecd11515a9f122a87220b75e4f17d594a6f171a117fdbe8e2ef  do-republica-dominicana/10-formatos-envio/core/FormatoExcelEnvioDatosITBIS_extraido/FormatoExcelEnvioDatosITBIS.xls
+cebb58de1fce947995550b1571bc895efa23c56d284465ffddb00e31376880ff  do-republica-dominicana/10-formatos-envio/core/FormatoExcelNORMA2-05RetencionesTerceros.zip
+0d97523d60864c7c27f937e9a8b13345fd4d07839a7a0d956f6a6c5d1005760c  do-republica-dominicana/10-formatos-envio/core/FormatoExcelNORMA2-05RetencionesTerceros_extraido/FormatoExcelNORMA2-05RetencionesTerceros.pdf
+859067241e2a0475346244e433702e306276decc71289cc754c6c8fa29b2dd46  do-republica-dominicana/10-formatos-envio/core/FormatoExcelNORMA2-05RetencionesTerceros_extraido/FormatoExcelNORMA2-05RetencionesTerceros.xls
+d06006b4da4e96d530afb8d7738e6b2e4c75ebd13cb00c9deee0ae5ef22694c0  do-republica-dominicana/10-formatos-envio/core/FormatoenvioRetencionesEstado623.zip
+0d97523d60864c7c27f937e9a8b13345fd4d07839a7a0d956f6a6c5d1005760c  do-republica-dominicana/10-formatos-envio/core/FormatoenvioRetencionesEstado623_extraido/FormatoenvioRetencionesEstado623.pdf
+57f025a0811c96374ea9309dae0cc65a3058f0a78c46f1a57a80d2152e70d7c0  do-republica-dominicana/10-formatos-envio/core/FormatoenvioRetencionesEstado623_extraido/FormatoenvioRetencionesEstado623.xls
+a68560dc2e3b1b3de48d4145a1e4cb3d713b0113d3d376b6200090896b31e506  do-republica-dominicana/10-formatos-envio/core/InstructivoFormatoExcelEnvioDatosITBIS.zip
+0c4b05283f369264bb5bc90bed7b8ec4eeeb02c972aa0765b0a27a55e604be95  do-republica-dominicana/10-formatos-envio/core/InstructivoFormatoExcelEnvioDatosITBIS_extraido/InstructivoFormatoExcelEnvioDatosITBIS.pdf
+02d7a20c5847781e5c2df7ff55b6b4775bfeb1aa26dd8dc942d2596610f091d6  do-republica-dominicana/10-formatos-envio/core/ManualenviodatosITBIS.zip
+a6d9aac3c12c6ccdd89c2eeeb90b1c37830cac4ba3ba48299a3dac69cfc57050  do-republica-dominicana/10-formatos-envio/core/ManualenviodatosITBIS_extraido/ManualenviodatosITBIS.pdf
+a59b7ba70037c55d0b0137f5784bf1239870baddc2d68cecd86b570fab810437  do-republica-dominicana/10-formatos-envio/core/PagosalExterior609.zip
+0d97523d60864c7c27f937e9a8b13345fd4d07839a7a0d956f6a6c5d1005760c  do-republica-dominicana/10-formatos-envio/core/PagosalExterior609_extraido/PagosalExterior609.pdf
+0b3bbce779fda8cc92ffc4ecb4e230becf3c036cca6af0508c6c57bef6bef367  do-republica-dominicana/10-formatos-envio/core/PagosalExterior609_extraido/PagosalExterior609.xls
+eacb5a70b21bee9343d0cba90c3db8c03af7be3e15aec69cc38df37fed4c494c  do-republica-dominicana/10-formatos-envio/sectoriales/ComprasDivisas(Formato612).zip
+2ac9e127d5e9b7c51b2b5026c5b17a346ccce6f1a168f11840b1dca0cffba7a8  do-republica-dominicana/10-formatos-envio/sectoriales/ComprasDivisas(Formato612)_extraido/ComprasDivisas(Formato612).pdf
+9dcd0611ebc576ccf426a52533e3e6d1b1cb4e2b7ef2cc3d1c51a601dd240a69  do-republica-dominicana/10-formatos-envio/sectoriales/ComprasDivisas(Formato612)_extraido/ComprasDivisas(Formato612).xls
+88c2b29b692b31e349e3fb112850ab6e2107a43189e05f2a74165e9af795bf6f  do-republica-dominicana/10-formatos-envio/sectoriales/DIOR_Instalacion.zip
+d1a322747280139e0cfbff5cb765f608485b8011f0a3e0e6463dadec020b771e  do-republica-dominicana/10-formatos-envio/sectoriales/DIOR_Instalacion_extraido/DIOR_Instalacion.xlsm
+9ac6d16f5c02264777ee1e182bfca7663128070727c1432c583b4c0e0e18f498  do-republica-dominicana/10-formatos-envio/sectoriales/EnvioReporteSiniestrosVehiculos(629).zip
+0d97523d60864c7c27f937e9a8b13345fd4d07839a7a0d956f6a6c5d1005760c  do-republica-dominicana/10-formatos-envio/sectoriales/EnvioReporteSiniestrosVehiculos(629)_extraido/EnvioReporteSiniestrosVehiculos(629).pdf
+265af32682aa201e8149fd4f86210330c53788988bbe311176365401bc1489c8  do-republica-dominicana/10-formatos-envio/sectoriales/EnvioReporteSiniestrosVehiculos(629)_extraido/EnvioReporteSiniestrosVehiculos(629).xls
+8633adc0b8c7538d4e0fb9c4ae898eab6205f9a2d394f4a1fd63fce7f21aa6a4  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-650.zip
+88b4b9b3220859519a9e38782e12c82212aebf5b9f888c376ca9b397a07ab5d9  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-650_extraido/Formato-650.xls
+953cda8bd52bc0bc635eeab537917e8671da3451a3d9e2058d7d2e2d37e8843a  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-651.zip
+2fcecaabe6876a5c3133b771d4d57869e0dd3f3d214fda153a024d61aa402d3e  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-651_extraido/Formato-651.xls
+b21fd9d68bbccc0261fe2e32d17174ba5567c2699f497ebea509e77a038fc73a  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-De-Compra-De-Combustible-644.zip
+69dc1b6b5fa7e01e0a71779c9f4a52398724e11ca855c7f2ad7174fe627a04d5  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-De-Compra-De-Combustible-644_extraido/Formato-De-Compra-De-Combustible-644.xls
+b29f25452d1c5460b368d7f5b48aaab5dbdb5b0f889686da7e1bf67f33c53ab5  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-De-Envio-647.zip
+9206e22a4183703981d9a396cbe2341d46835b1e356b58bf95465bead6c2523c  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-De-Envio-647_extraido/Formato-De-Envio-647.pdf
+05f569239e49b026372074193970d6d5e2cb861f7c08813471f67bcebd3a99fc  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-De-Envio-647_extraido/Formato-De-Envio-647.xls
+e0ebfa85d9c328baea67bbbc4672f47dc5123170974cc25d775a839a22607575  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-De-Venta-De-Combustible-645.zip
+957b31c0798ac1be90e00fb7939704c9dc3aec3d637ecdda70b16fab0fb6f019  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-De-Venta-De-Combustible-645_extraido/Formato-De-Venta-De-Combustible-645.xls
+befed380a271343f867cd18a665bee9c634405bb0765d9fd10833fb456c6d0b6  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-IC1.zip
+5812769ff6917b11a52ff87baae2f91a0521456d3dc5f3e9e164298c94bd4e4e  do-republica-dominicana/10-formatos-envio/sectoriales/Formato-IC1_extraido/Formato-IC1.xls
+7c8818f989380d073538b664d26f47d759c93bedf79fe806987836445488454d  do-republica-dominicana/10-formatos-envio/sectoriales/Formato616.zip
+e4bb5fe25fb0282fbe4624e2fe716584d42a039add19fb9afd4e043b9d8a8a23  do-republica-dominicana/10-formatos-envio/sectoriales/Formato616_extraido/Formato616.xls
+099bd6eefbbfb5988ef3a657f3b5b623635d9a101224e9ae68eac2536dfeaa37  do-republica-dominicana/10-formatos-envio/sectoriales/Formato641.zip
+0d97523d60864c7c27f937e9a8b13345fd4d07839a7a0d956f6a6c5d1005760c  do-republica-dominicana/10-formatos-envio/sectoriales/Formato641_extraido/Formato641.pdf
+152ebdab047bc5f5d6d64afcb84e959d394c6aa51793ebad1eac4e6926d7a111  do-republica-dominicana/10-formatos-envio/sectoriales/Formato641_extraido/Formato641.xls
+eadc44e5c60fde9bfb15fda16177ccf6f09af1f3f09598303e171dc19e83eb1f  do-republica-dominicana/10-formatos-envio/sectoriales/Formato642.zip
+0d97523d60864c7c27f937e9a8b13345fd4d07839a7a0d956f6a6c5d1005760c  do-republica-dominicana/10-formatos-envio/sectoriales/Formato642_extraido/Formato642.pdf
+afb0087d2b9f6a6e873ccae6167a5e3be19bb622b399c9198dcd1615da129638  do-republica-dominicana/10-formatos-envio/sectoriales/Formato642_extraido/Formato642.xls
+03b2b0e9be41db4543da4b5c4c334d70d35cce2a52b60a91cbfc3bdc8d1c95e3  do-republica-dominicana/10-formatos-envio/sectoriales/Formato_656.zip
+0bdbae4cdca9edcc63b875fde250ddd6b88b5c4163c7f3bb4bb2a6015409327b  do-republica-dominicana/10-formatos-envio/sectoriales/Formato_656_extraido/Formato_656.xlsm
+6d6a3fe2cf9e64ca8f49514f14c84a0bc06e0a2a9178894335731ac174a8655f  do-republica-dominicana/10-formatos-envio/sectoriales/Herramienta-Envio-Formato-648.zip
+706b81b6245ee4b2375f77979b6b473033e48f68196b871fbb498bcc36830b2f  do-republica-dominicana/10-formatos-envio/sectoriales/Herramienta-Envio-Formato-648_extraido/Herramienta-Envio-Formato-648.xls
+812452ac4a4ae7cdcbfbc00331768f7d2d685ab710ce3b65ea29f8e5219123c8  do-republica-dominicana/10-formatos-envio/sectoriales/Herramienta-Envio-Formato-649.zip
+91becdbc8db4df070d8ecb34b1295f10d48175b543d9883009ea29f136c52dc4  do-republica-dominicana/10-formatos-envio/sectoriales/Herramienta-Envio-Formato-649_extraido/Herramienta-Envio-Formato-649.xls
+30e8e09175d19c266e33bdc54ab06270ced7e999da460336e041160645752201  do-republica-dominicana/10-formatos-envio/sectoriales/HerramientaDeEnvioFormato643.zip
+1454f37f75826d107b976eba3dbfcba66d8a0d958bbbb1053b7466cb69c99ae9  do-republica-dominicana/10-formatos-envio/sectoriales/HerramientaDeEnvioFormato643_extraido/HerramientaDeEnvioFormato643.xlsm
+7728438f2223d08af6eeb9dae91b82862054fbcb61ef5a2c3116add48cd26f57  do-republica-dominicana/10-formatos-envio/sectoriales/Instalacion_ValidadorEntidadadFinanciera.zip
+752d753f67e824a406cc32aa1893af2caa39109c289cf86e96d8749424adc009  do-republica-dominicana/10-formatos-envio/sectoriales/Instalacion_ValidadorEntidadadFinanciera_extraido/Instalacion_ValidadorEntidadadFinanciera.exe
+67ebc57845b3f9dfd617f4f23cf675a7176725eff99b2408ae7f9dcd1925af50  do-republica-dominicana/10-formatos-envio/sectoriales/Instalacion_ValidadorEntidadadFinanciera_extraido/Instalacion_ValidadorEntidadadFinanciera.msi
+d60196ab8615fedfd68d7ff6df003e09149cb1fc5f65481f89a221d953b06661  do-republica-dominicana/10-formatos-envio/sectoriales/InstructivoEnvioSiniestrosVehiculos(629).zip
+cc300f54964d94bb5d2f1db31b67f7fef77c49b894774d0cac1f677b9ea9f8b6  do-republica-dominicana/10-formatos-envio/sectoriales/InstructivoEnvioSiniestrosVehiculos(629)_extraido/InstructivoEnvioSiniestrosVehiculos(629).pdf
+cd06026243ef33216bfae395f54a490ec1b0a8ba6c97d336c1595e3a6a31bdbd  do-republica-dominicana/10-formatos-envio/sectoriales/ReembolsosPagosReclamaciones615.zip
+7008381f71f8f1afc30f90fabcd23e2448dfb935fe8504b11822f0c1974b053c  do-republica-dominicana/10-formatos-envio/sectoriales/ReembolsosPagosReclamaciones615_extraido/ReembolsosPagosReclamaciones615.PNG
+0d97523d60864c7c27f937e9a8b13345fd4d07839a7a0d956f6a6c5d1005760c  do-republica-dominicana/10-formatos-envio/sectoriales/ReembolsosPagosReclamaciones615_extraido/ReembolsosPagosReclamaciones615.pdf
+826c7a29bf474e17d13679968d12e96b3f3e9f80b794a366bfdfa23a42329e69  do-republica-dominicana/10-formatos-envio/sectoriales/ReembolsosPagosReclamaciones615_extraido/ReembolsosPagosReclamaciones615.xls
+5f161e265467dd1a812c8e17dce594d03a06c9cd1d1a6e5701ea526c0bd58460  do-republica-dominicana/10-formatos-envio/sectoriales/VentasDivisas613.zip
+d60aa0ee6114bfe10e3e8def7ba5a43346cdaff6708354692f25d7ac2a6e4a92  do-republica-dominicana/10-formatos-envio/sectoriales/VentasDivisas613_extraido/VentasDivisas613.xls
+f49608119c4972f22da043b4e3c0f85f62a9f6be452e816567ff33bd239734be  do-republica-dominicana/11-referencia/00-como-funciona-la-fiscalidad-y-facturacion-en-RD.md
+978078adfec9bc5414721976db1852aa7cf60a09630785ae72f4f22ed440cf2d  do-republica-dominicana/INDICE-CONTROL-DOCUMENTAL.csv
+4e44b3312d9ceb4217fd5a68539e4a0419570d2415961715e31cf63752942549  do-republica-dominicana/README.md
+5a02ae698a3efccc8a0bfb292a92238127f174d08ab33884628b9cbad59c1d2b  do-republica-dominicana/SHA256SUMS.txt
+7333aebfbdf2cb3ba83f9fc67a7a7f0346ca59506480a260cc42f96dbdfc13c9  ec-ecuador/01-ficha-tecnica/FICHA TÉCNICA COMPROBANTES ELECTRÓNICOS ESQUEMA OFFLINE Versión 2.34.pdf
+d365dec7ffe15199ddb1eefa8b91c12e4bdc884cbc40b4177410466148c255f8  ec-ecuador/02-xsd/XML y XSD Comprobante de Retención.zip
+1b27105de6e0d8f253005cac65ed04b762c1aa85ec42f63e804b9ac714339192  ec-ecuador/02-xsd/XML y XSD Comprobante de Retención_extraido/XML y XSD Comprobante de Retención/ComprobanteRetencion_V1.0.0.xml
+79547cecfad14ffe7c3fa5ef7a5ca9d2b9b245fc82873fac8f8b27fcec8ad162  ec-ecuador/02-xsd/XML y XSD Comprobante de Retención_extraido/XML y XSD Comprobante de Retención/ComprobanteRetencion_V1.0.0.xsd
+5f10f7ef47992904b8d119b08467662b649798f3ce0e0d32e7c991bfd1fc995e  ec-ecuador/02-xsd/XML y XSD Comprobante de Retención_extraido/XML y XSD Comprobante de Retención/ComprobanteRetencion_V2.0.0.xml
+1e006d6d16c791c8f5b23d1f3e006cd066ccba2bfb797a3cb9098bd09c793cb7  ec-ecuador/02-xsd/XML y XSD Comprobante de Retención_extraido/XML y XSD Comprobante de Retención/ComprobanteRetencion_V2.0.0.xsd
+ba1ff0c4e329fe759c3f88dc75f2975780b315b6eb3d0069071b77c1f26fec03  ec-ecuador/02-xsd/XML y XSD Factura.zip
+1c4dc567581af0554476602a7ea69e16f2605a6ae7a14f72f4a36e60b67597c9  ec-ecuador/02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V1.0.0.xml
+0c2d62f15c9ed03f5e5d3559dc556dd254396396247f3ea919e63473b4299442  ec-ecuador/02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V1.0.0.xsd
+3a74fd9c446cb12736cedfa2c8228349b31f94c07607c1699d331d8b03bf7970  ec-ecuador/02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V1.1.0.xml
+62db9bf0ecceb00ef2b7ed136e59224815e5e5e33c77efc6a0552001e052eb8b  ec-ecuador/02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V1.1.0.xsd
+841c7fd4dddbcb6bf30d9b35de0beccb4e5e9e036435484bf0a39739c00ff17d  ec-ecuador/02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V2.0.0.xml
+cf1bbd68f43d594f51f9983e8ca2d756e7dfc745ae63ec8ea6301c22d05a1479  ec-ecuador/02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V2.0.0.xsd
+c329f927b71044a6582b58bcabe7de80e7f4b2417375b77fec2fe9cde21dc39d  ec-ecuador/02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V2.1.0.xml
+5f2c37bc1a58bb40e8bbbc366cabe05d5dc199598aeea1561137370f8bd4eace  ec-ecuador/02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V2.1.0.xsd
+2830d06822b7110f0dd29364320071f5389b8c4471b2c842fe965e38d6c59ba2  ec-ecuador/02-xsd/XML y XSD Guía de Remisión.zip
+dc09f4287c88fb1533b0c7ec2e6949f64c9bd30a5b75f445050cd284e8ae2f57  ec-ecuador/02-xsd/XML y XSD Guía de Remisión_extraido/XML y XSD Guía de Remisión/GuiaRemision_V1.0.0.xml
+09532c4c1b459633fc92b8fdb37ebc5da1d0dc66a284825a6e73077fb946663c  ec-ecuador/02-xsd/XML y XSD Guía de Remisión_extraido/XML y XSD Guía de Remisión/GuiaRemision_V1.0.0.xsd
+2cfa408c266addaa1ba91c8d11b531a0c32ffc96937746f7ca3b18c85256d099  ec-ecuador/02-xsd/XML y XSD Guía de Remisión_extraido/XML y XSD Guía de Remisión/GuiaRemision_V1.1.0.xml
+4777fd94b5f7b108da3db0dd3d2c71d1539ced221cba246ebeaa40fb17f3dee1  ec-ecuador/02-xsd/XML y XSD Guía de Remisión_extraido/XML y XSD Guía de Remisión/GuiaRemision_V1.1.0.xsd
+4ecd62bb9be31469a4fa80d16b891ed8e1ee1afd8b4f9a799e3818e9d96dc329  ec-ecuador/02-xsd/XML y XSD Liquidación.zip
+993d6a221faa9c399e19245d40916635dbf4b4e1a3ac94cf2c45ec7fd902ce5a  ec-ecuador/02-xsd/XML y XSD Liquidación_extraido/XML y XSD Liquidación/LiquidacionCompra_V1.0.0.xml
+88794b18cf556cc127fd69c95df6d5f7a2da02e55b07f4c9680011a003c514e7  ec-ecuador/02-xsd/XML y XSD Liquidación_extraido/XML y XSD Liquidación/LiquidacionCompra_V1.0.0.xsd
+49ec49669301f8cbafd91e1d569f0b7b4665956890564f8695d5a2012ba5c1eb  ec-ecuador/02-xsd/XML y XSD Liquidación_extraido/XML y XSD Liquidación/LiquidacionCompra_V1.1.0.xml
+58c9cd96edf93d92ef6692cd028e689080257c9ba2941fe04fe1d426ebc4b5b6  ec-ecuador/02-xsd/XML y XSD Liquidación_extraido/XML y XSD Liquidación/LiquidacionCompra_V1.1.0.xsd
+9b7e9c1a240ae39a858aa8fbaf91c41c761417e7bd763ccb20ffc0b81ad1bd43  ec-ecuador/02-xsd/XML y XSD Nota de Crédito.zip
+8a2b579340d754adb813e96c122b105f0c3f26b20ddcfb4bab89f518769f1723  ec-ecuador/02-xsd/XML y XSD Nota de Crédito_extraido/XML y XSD Nota de Crédito/NotaCredito_V1.0.0.xml
+8a4c3ec4e0b0dace9316d9cb5825b14f4e60b1d8c8189a0ac994dce2863d9e07  ec-ecuador/02-xsd/XML y XSD Nota de Crédito_extraido/XML y XSD Nota de Crédito/NotaCredito_V1.0.0.xsd
+4baca13d7f3f1d241cb01dc68ce8f5dc9e6052ec41e08ef5eba88550d9d00f72  ec-ecuador/02-xsd/XML y XSD Nota de Crédito_extraido/XML y XSD Nota de Crédito/NotaCredito_V1.1.0.xml
+379e9f270d71ab4578f130a736c9abe5eb1d7969375ecdef55d2973583ec5ab0  ec-ecuador/02-xsd/XML y XSD Nota de Crédito_extraido/XML y XSD Nota de Crédito/NotaCredito_V1.1.0.xsd
+068a70165bf76974fb64ea435d66d927863569083b1a5ce5d017b4f50d21ab14  ec-ecuador/02-xsd/XML y XSD Nota de Débito.zip
+701186e003b3f8fb8dd787819778def1832c4b63da703a34ebed77db976f0d22  ec-ecuador/02-xsd/XML y XSD Nota de Débito_extraido/XML y XSD Nota de Débito/NotaDebito_V1.0.0.xml
+f40323adef667a2d95de75a611272a78b73a7f82711201bd7a7a52d3bb353fd6  ec-ecuador/02-xsd/XML y XSD Nota de Débito_extraido/XML y XSD Nota de Débito/NotaDebito_V1.0.0.xsd
+29cf04c7848c27a2f98200582d5595a57b3d7767206cfb04188e373653c55702  ec-ecuador/02-xsd/XSD.zip
+12ec9edcf4d2434053cedaad8eab1c27d0aa0cb9e2d7045f0ae0794adaf1cda6  ec-ecuador/02-xsd/XSD_extraido/NOTA_CREDITO-1.0.0.xsd
+4b4c7099ba2950b043a1e690b47db3f1d4452a035407efa28cf42538590595f1  ec-ecuador/02-xsd/XSD_extraido/NOTA_CREDITO-1.1.0.xsd
+f9a596a86a4078f18688b16279d19d6fb2548f84b28b889cb958da47b2d7a4a1  ec-ecuador/02-xsd/XSD_extraido/NOTA_DEBITO-1.0.0.xsd
+c9f733ce0c39d558d71ff962ed96779e4f4a1317bff030f5d5f52fc015842b5b  ec-ecuador/03-marco-legal/LeyComercioElectronico.doc
+05492172a428e1458316bd2bb6842d6b5ad3fe4c2b1ab4e011d940c00afe2d6f  ec-ecuador/03-marco-legal/NAC-+DGECCGC17-00000012.pdf
+99825e92c45edc0ddbed5cd3f5db73563f5612018f7d7bb6d8d424ff2e5c20ad  ec-ecuador/03-marco-legal/NAC-DGECCGC15-00000007.pdf
+a49144bdfbaba3beae0bf74e1f2d75e01653a8664cb11849d54846527e4b24c1  ec-ecuador/03-marco-legal/NAC-DGERCGC14-00788.pdf
+57b04866bd222aafa8054b1493e19878d232b78bf015d8d21419a561e080120d  ec-ecuador/03-marco-legal/NAC-DGERCGC15-00000004.pdf
+eb931bdb616cc943b4c2577bdee068b0d5f6e60d4fe88fe641a68444803bb2ca  ec-ecuador/03-marco-legal/NAC-DGERCGC15-00003184.pdf
+209efef6fe9b0a0128a6b8250474a59585d77d0e973a91bbae0b40a1024116c7  ec-ecuador/03-marco-legal/NAC-DGERCGC16-00000092.pdf
+c8842007359e611080452c5dc3174b584f64d1d94f763b8d5eedfaee47566296  ec-ecuador/03-marco-legal/NAC-DGERCGC16-00000247.pdf
+25571eb24896d54a9b109cad6fbed1c7f38c5e950f02a8cf923fa41d12373c01  ec-ecuador/03-marco-legal/NAC-DGERCGC16-00000287.pdf
+36fa1bf6f211ae65a147ed921dd46cde91f80b7a8c9fe79e01c8fdb2388c09e7  ec-ecuador/03-marco-legal/NAC-DGERCGC16-00000385.pdf
+f489203acfda1ee943cfcce476edbca605200aa80a5e659965cbca71446f5266  ec-ecuador/03-marco-legal/NAC-DGERCGC17-00000309+2S+R.O.+8+de+6-06-2017.pdf
+a844901de5c5aaa63b6bb3bfaa21406a10f95674c6064975ebfef7907e3f9c8e  ec-ecuador/03-marco-legal/NAC-DGERCGC17-00000430+S.R.O.+59++de+17-08-2017.pdf
+e977368b5636e31f29c0d3aa45d4852433d74de8c77ff38be47f1b7e597fcac2  ec-ecuador/03-marco-legal/NAC-DGERCGC17-00000460+SRO++72+de+05-09-2017.pdf
+4af9894fe89e508863d4fa5c2e912a3279d66dbe12bac1709c987c98eef399cd  ec-ecuador/03-marco-legal/NAC-DGERCGC18-00000191.pdf
+76d4c102170cbc9d066cefa6b872e0947550c7e6a53a957fb438fafec1459eb7  ec-ecuador/03-marco-legal/NAC-DGERCGC18-00000214.pdf
+03813b55c4c38d084975d3216c1b20d266a78b264ef52bcf53ff897c59e3ef2f  ec-ecuador/03-marco-legal/NAC-DGERCGC18-00000233.pdf
+783a3d37006ec8dadf493ef265f66c5ddf47474903c0df8ceac51f448c4fe540  ec-ecuador/03-marco-legal/NAC-DGERCGC18-00000431.pdf
+6da0caf40737153668e1887449898d8e43b34ce82afdcff34a1d53e202a220dd  ec-ecuador/03-marco-legal/NAC-DGERCGC19-00000023.pdf
+004225ab216c563f208290cf68e859c36fd10da7417dc41a7772afd85285f548  ec-ecuador/03-marco-legal/NAC-DGERCGC20-00000027.pdf
+331f27bdfed15d7887750ab31cb794af77160907f3e3f608fafd7c87e1262242  ec-ecuador/03-marco-legal/NAC-SGERCGC14-00366.pdf
+37a04143e3a204372e86ad5b214ddbde94cdc84a5e5643f2cdcff22fb3b59ee0  ec-ecuador/03-marco-legal/ReglamentoComercioElectronico.doc
+98575312ea337596eeeb3c937c1403ef4678606a541941c29269b579d89e8360  ec-ecuador/03-marco-legal/Resoluci_n+No.+NAC-DGERCGC13-00236,+publicada+en+R.O.+956+de+17-05-2013.pdf
+41bba7fced7a7fb2e61be760020dd23e0ec39007218f838d4be542e1d0f0b28f  ec-ecuador/03-marco-legal/Resolucin+NAC-DGERCGC14-00157,+Registro+Oficial+215+de+31-03-2014.pdf
+a5de9f41fa5b0aad117c40365e363372005d16a516e29c7dc77b7a34530a9474  ec-ecuador/05-referencia/00-como-funciona-la-facturacion-electronica-en-ecuador.md
+7a99c0267e2bc70b8e3e668d42d9bf15fff4a5d985520be040d0b6210ee8b25b  ec-ecuador/05-referencia/Guia para contribuyentes de anulación de comprobantes electrónicos.pdf
+6c5a15d30d4e07eb75dd9fcd6b3195fb49b50fbe3c374c1b867aeaf55895d9f5  ec-ecuador/05-referencia/Guia para contribuyentes factura comercial negociable.pdf
+c28bfd6eb22ffc0ca29131eca87976ad2d98f959c79c702676b2f9a79a80dc6c  ec-ecuador/05-referencia/Guía comprobantes electrónicos  - Internet.pdf
+7d5607fb25c35695c87c9b531dba7fe4622dfd87355ff2e9c7c6d3c00eef73af  ec-ecuador/05-referencia/Guía para emisión de comprobantes electrónicos.pdf
+7d5607fb25c35695c87c9b531dba7fe4622dfd87355ff2e9c7c6d3c00eef73af  ec-ecuador/05-referencia/Guía para solicitar autorización de emisión de comprobantes electrónicos 25042020[3052] (1)-1.pdf
+cf24d5f4ed63ecbede452aab55704a2da36c9d710f62919f4577b042da6b04ac  ec-ecuador/05-referencia/LISTADO RESPONSABLES AUTORIZACIÓN TRANSACCIONES NACIONAL.pdf
+8ac2d7771c8ee2bba8aea18983a7d3c27ff5716b39786f32f61b974e83e527b2  ec-ecuador/05-referencia/Preguntas+frecuentes+facturaci�n+electr�nica.pdf
+b3b6d63a97c859a31d7aacf0fe17b2d58207280df6f06caff3ceaf79954cf4bd  mx-mexico/01-estandar-anexo20/Anexo20_2022_estandar.pdf
+fb3d061fe9914500bef8beb3ea2e8722ee8a8224fa3af63643877a64c0ea05f7  mx-mexico/02-xsd/TimbreFiscalDigitalv11.xsd
+6c58936cb77576f839a4d7915953ceaf252b9eb9319f9458fe5bb67ae2bb0bb1  mx-mexico/02-xsd/catCFDI.xsd
+2489b5b535f5cbc6a6c2db6132620de1833f85372512d01deea62880e700e276  mx-mexico/02-xsd/cfdv40.xsd
+f37dd303a490ecd1b53eff3b6498aa1be9c084afaf903908ca30e8d55c23d14a  mx-mexico/02-xsd/complementos/Pagos20.xsd
+31d40c4d96aea02b038b9a91db3b3a032310a037922ca663645177a6ab76a168  mx-mexico/02-xsd/complementos/carta-porte/CartaPorte31.xsd
+aa61857538c96f5f4b45b50f78327b89f05eae5c8278aee0bb473f545643499e  mx-mexico/02-xsd/complementos/carta-porte/catCartaPorte31.xsd
+ac5db22ceee35c2224aad8745a3ab968c9c3d04d36adb50d056c83c4c1a29083  mx-mexico/02-xsd/complementos/nomina12.xsd
+b3b81fe4017b95d5477f23a32f47e8b0571683cfddfff1330508c75e02b504cd  mx-mexico/02-xsd/tdCFDI.xsd
+f3a5a8c2758890414ab71720957f433f5619c3029b3ba6907535916bda02bf76  mx-mexico/03-catalogos/catCFDI_V_4_20261204.xls
+70e0c92df44b4f36975e4a0a5b1f0609f83c62deb029eda440fe4df6e2265a25  mx-mexico/04-guias/Anexo_20_Guia_de_llenado_CFDI.pdf
+7e5d16aaf3c101fef6c0b3b818c47522d9e0adb237bd5694036fb03ba461b8f5  mx-mexico/04-guias/Guia_llenado_CFDI_DPA.pdf
+9a85b87d1416f7e61e5726d8103b3b467092033de3b86b3c99fd009441f75042  mx-mexico/04-guias/Guia_llenado_CFDI_global.pdf
+7ded79c0e86b0e4fc71bc236c5eea3042d3700c1cbc53ed6f4c9aef383be3a5f  mx-mexico/04-guias/carta-porte/CatalogosCartaPorte31.xls
+6c35f136351ed75901908adbd42cb2cb586f0ff430d6fb437c7174b71ad1cd11  mx-mexico/04-guias/carta-porte/Estandar_Carta_Porte_31.pdf
+60c85561939623f78a862c859183cc696e555d43bd6611da82e597725a184316  mx-mexico/04-guias/carta-porte/Instructivo_llenado_CFDI_carta_porte.pdf
+5435ed272510461ff24f22ab675a7dd86013894fdb9cb98e4ae0655b6246c5c3  mx-mexico/04-guias/carta-porte/Matriz_Errores_CCP_V31.xls
+7164066cdb04408c6a651caaa63f671c4271f6d8f96fd053bff31a45567cc596  mx-mexico/05-referencia/00-como-funciona-la-facturacion-electronica-en-mexico.md
+bdc350035c7ed720af5be15509e01d0bda7c12cec4ad9797b0c34f889c1140a7  mx-mexico/05-referencia/MatrizDeErrores_CFDI_v40_20260325.xls
+44267da00068c89cd3e8bc31a08b0f87862821b75f47ac05b08823e9fcdc4bcd  mx-mexico/05-referencia/PreguntasFrecuentes_CFDI_v4.0.pdf
+fce68f7aafbe5707dbe0009df4ea37ce1bfd6b81584e66987a4c7f23255b345f  pa-panama/01-ficha-tecnica/Ficha-Tecnica-FE-PAC-V1.00-Abril2025.pdf
+616a5b19d9694a739c8ad01e13730a477aa2f329eef9bea9daa83f94aa762997  pa-panama/01-ficha-tecnica/Ficha-Tecnica-FE-PAC-V1.00-Noviembre-24.pdf
+c8a7c2e7ce4fd50b105583817d253c5f5236e3eaf6d298c4fac4e4e11074161e  pa-panama/02-xsd/Eventos.rar
+903ddc4fa9fd7c2a9ad2d9b82e3a1cfb2a2ec127e0004d893a29e33c30269986  pa-panama/02-xsd/Eventos_extraido/evAnulaFE_v1.00.xsd
+9e0c16088a8779f1746c2021a796ef01b3dc814a3be5763e67eac02b0fea7839  pa-panama/02-xsd/Eventos_extraido/evManifRecep_v1.00.xsd
+541ed1d2cd7e52ece4c8e91b8d1c0935423fd8d9e0a7760914e8f4dd3bba51f2  pa-panama/02-xsd/Eventos_extraido/feRecepEventoFeDGI_v1.00.pdf
+7b1ee17b08cf4e035fa080383cc89103ca3d837ea7f9d1871c624722758364bc  pa-panama/02-xsd/Eventos_extraido/feRecepEventoFeDGI_v1.00.xsd
+d13cf16e14abebba90fd1e35be0e4718b21e1771564f4c0df3ef93a2fa4697d2  pa-panama/02-xsd/Eventos_extraido/img/Cycle12.png
+4b5b890463a2bfd7b2bd12a6fef50c21633eb1dd90171c847ad5b3f91f0e30a9  pa-panama/02-xsd/Eventos_extraido/img/HierarchyArrow12.jpg
+39e96f2504355e793e0375bc1f118cad028f2829d720ac3e70207f901bdc323e  pa-panama/02-xsd/Eventos_extraido/img/Import12.gif
+616d49d1bff32aadb1a3bfc66cb741fae5bb0efcc85954b8269e87c5a08153d0  pa-panama/02-xsd/Eventos_extraido/img/Include12.gif
+d3cd3ad1541b29ba10e18ecd22e62650f168d11314cc3e68c635bc86de039c92  pa-panama/02-xsd/Eventos_extraido/img/Override12.gif
+0a46f25be98bce6ed1c84c1ed23e3c7bac159307616520feb33116ad0adb8d46  pa-panama/02-xsd/Eventos_extraido/img/Redefine12.gif
+e49ec6d17bba854c013afe386b3f851d4c40d48cfa5c1598718d27bd98ca0eb5  pa-panama/02-xsd/Individual.rar
+1400e974e0849d55c2b9256abf83e20bc18ba7c739d7ee2a6b4ae593ee8d171f  pa-panama/02-xsd/Individual_extraido/Individual/Documentacion Esquemas FE.pdf
+dc3b5c5ce648ca771c2fa26949d2498f96af4179b80219fa0ec2563787cf2602  pa-panama/02-xsd/Individual_extraido/Individual/FE_BienesServicios_v1.00.xsd
+05e9dfeaaa1d2e8d2bcb3f7f8a33ce5ff88ae3354780699bb13d610575cbeea2  pa-panama/02-xsd/Individual_extraido/Individual/FE_UnidadesMedida_v1.00.xsd
+6851e6e05aa23c92af03a9b7c486c643482f66a9b77c8d438b3c4384280efef0  pa-panama/02-xsd/Individual_extraido/Individual/FE_incoterms_v1.00.xsd
+c264af55c5db90896deeb51acb0dd0af2c6d2afcbcdd2dcfd652db032cac60bd  pa-panama/02-xsd/Individual_extraido/Individual/FE_monedas_v1.00.xsd
+8de5309aa137a633a28ff140dd66df4423e6a0f74120a20b104caa27c2c85d13  pa-panama/02-xsd/Individual_extraido/Individual/FE_paises_v1.00.xsd
+d076b22a6fe6ba12301b37c0f8d9baeff23aa72b8b61972bab956e5c861b00a2  pa-panama/02-xsd/Individual_extraido/Individual/FE_ubicaciones_v1.00.xsd
+b2ff04191ac1ec79758ad5d4048eb9d2430396876f1ce2d3e1199c7bc0c531fe  pa-panama/02-xsd/Individual_extraido/Individual/FE_v1.00.xsd
+ec1470bcda6f59492bcedce7f69734a8e75a459b113b2dcee3ab43a59284f0a9  pa-panama/02-xsd/Individual_extraido/Individual/ProtAutoFE_v1.00.xsd
+0df80d2a85d1f292484a6b85961dd2e08aca1eb7a8ca0a74647aa893f18baf5d  pa-panama/02-xsd/Individual_extraido/Individual/feRecepDGI_v1.00-2.xsd
+d7947e999a6e6f3de18f6bbf92fa2ea885c0e96c8c629498e7e65873b08fe77b  pa-panama/03-marco-legal/Gaceta-28460-A-2018-FE.pdf
+3837f314b0b7989b3ac196030576f67a22f5a0a17503650bb096d893b07946ab  pa-panama/03-marco-legal/Gaceta-29205-A-2021-SFEP.pdf
+55522327b28db249fcc0e2e96fe4da0c287847d7c11062ddf2fffeca2ef25848  pa-panama/03-marco-legal/Resolucion-201-0295-2021.pdf
+5fe440aa778f846e2dc77df1ad2448ff0ca84e2b1e93ea8fb9b3db7825d4017c  pa-panama/05-referencia/00-como-funciona-la-facturacion-electronica-en-panama.md
+9b6ad6ee3ca1608739b6565f0a5dba0037b5d6c400483bd8eafa0c49db34a2b6  pe-peru/01-guias-ubl/Guia-XML-Boleta-UBL2.1.pdf
+5cd43c9168e4f9700c162db2183e06875e143bce8998eb6af474448b07b2286d  pe-peru/01-guias-ubl/Guia-XML-Factura-UBL2.1.pdf
+6ebba82492449ec492e37c990f7b118a52720ddd4014c618976aafed6b518458  pe-peru/01-guias-ubl/Guia-XML-NotaCredito-UBL2.1.pdf
+d10dfd115325d9be8eec272b80bf4c1cf61dc37980025e5328a15a8706245571  pe-peru/01-guias-ubl/Guia-XML-NotaDebito-UBL2.1.pdf
+7ea4dc729d41949ef014282085e50b5bba5a291c7f619557ce009b78917f62c3  pe-peru/01-guias-ubl/Manual-del-Programador.pdf
+dd546e4809df86b6445589f69f0d6c9df162840ae386574ddfc1da7638103e15  pe-peru/02-xsd/ubl-2.1-oasis/common/CCTS_CCT_SchemaModule-2.1.xsd
+580b5af6f68f7f556bd15945ba0e819cbf561442c81694f9b9468036ebedec4d  pe-peru/02-xsd/ubl-2.1-oasis/common/UBL-CommonAggregateComponents-2.1.xsd
+a3b349bf92e5cff26e303d2f05b7e00c884dcafcfd9e12755fb80289abf5e22e  pe-peru/02-xsd/ubl-2.1-oasis/common/UBL-CommonBasicComponents-2.1.xsd
+ad7a4e490978adfbcfc5ec0bb20941cf11ac960ccf0c4de8791a7c731a8dbe87  pe-peru/02-xsd/ubl-2.1-oasis/common/UBL-CommonExtensionComponents-2.1.xsd
+4fa9e2370100040fe14c43e135ef77e2eb66b21cb8dbfc2ffb8d82ae991fe92e  pe-peru/02-xsd/ubl-2.1-oasis/common/UBL-CommonSignatureComponents-2.1.xsd
+8be3379dbdcbcc7802fafdd16bac72c48fff1c0bb364213a31a17911dd06100b  pe-peru/02-xsd/ubl-2.1-oasis/common/UBL-CoreComponentParameters-2.1.xsd
+fcee77a11870208e6377ea6311b9f2a050bca24bdad8606ea02d71e9f9e72f8d  pe-peru/02-xsd/ubl-2.1-oasis/common/UBL-ExtensionContentDataType-2.1.xsd
+7dcb156e610239c97ae70940cf4653b88e48c3595bf5f56a2204a32e2893e6cf  pe-peru/02-xsd/ubl-2.1-oasis/common/UBL-QualifiedDataTypes-2.1.xsd
+09052d406b4293e2a5f9c2bfee6df10ad4d8d5f0b36e24a6349d7f7936d89eb6  pe-peru/02-xsd/ubl-2.1-oasis/common/UBL-UnqualifiedDataTypes-2.1.xsd
+a4f726bcf8cc3f7d9ffa4dab99e005535a8e8b60dced1e5d94578d2e05afa96e  pe-peru/02-xsd/ubl-2.1-oasis/common/UBL-XAdESv132-2.1.xsd
+101909c9f06456d61ddcc4fb982f1d40dc357b439f393b1a2eb46e42acd60809  pe-peru/02-xsd/ubl-2.1-oasis/common/UBL-xmldsig-core-schema-2.1.xsd
+1e117b6c1ab713604b29b0d685442a81a0c78a82575445ee8c43e6050cda7454  pe-peru/02-xsd/ubl-2.1-oasis/maindoc/UBL-CreditNote-2.1.xsd
+ad08761c0ac3c1343577105a71d8bbdcc7a020d47e35c8183a756a0a222fdb7f  pe-peru/02-xsd/ubl-2.1-oasis/maindoc/UBL-DebitNote-2.1.xsd
+3a5aacd823f0e5b8f25ae7b5191c2002d5333ba351d87de9371ed62dca2b2b0c  pe-peru/02-xsd/ubl-2.1-oasis/maindoc/UBL-Invoice-2.1.xsd
+7733fc5fffd083ee2b10c305b00f3bff3fd5a476dd3870ac39daf61f197669e0  pe-peru/04-catalogos/Anexo1-Factura-RS117-2017.pdf
+fa986f5ccfd178c53132fbbe08860b4b195e1b4f5500fb5733a653ca898d4680  pe-peru/04-catalogos/Anexo8-Catalogos-SUNAT_RS117-2017.pdf
+e69ae20a09651325411165bb34c5ddaea051990f5a1f9047b22357308073d3b6  pe-peru/04-catalogos/Anexo8-Catalogos-SUNAT_RS318-2017.pdf
+03d0f9c288041892965fffe86e8a28924f5a1bad0fe5af14575487e388bd9630  pe-peru/05-referencia/00-como-funciona-la-facturacion-electronica-en-peru.md
+b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef  us-estados-unidos/01-irs-forms/f1040_US-Individual-Income-Tax.pdf
+fa3a2b659f7ee13d59ea6c66ad992a5ab55afa0060db275ad1ee122478189b89  us-estados-unidos/01-irs-forms/f1099k_Payment-Card.pdf
+68a8f00078be6dd6a4912cc4209df317b31840d5fe19560222d39df9f2f7ff49  us-estados-unidos/01-irs-forms/f1099nec_Nonemployee-Compensation.pdf
+b821dc1172c91b348a65675529cc792782f11fc1ae8579df92d627113203f918  us-estados-unidos/01-irs-forms/fw8ben_Foreign-Status.pdf
+2d420cbb4123dcf1fb82595b2359cfbb5d81f00b9df9d359fcc7af361d093f53  us-estados-unidos/01-irs-forms/fw9_Request-for-Taxpayer-ID.pdf
+883fb800e5100ff74a37fb0427d0c16c14031a2421a058254f71c66f8c03087e  us-estados-unidos/01-irs-forms/i1099nec_instructions.pdf
+661c53fbfede28b14b64fc9ab1b1ecc1495df2d87144e00e911aa2f1d901dfd6  us-estados-unidos/03-referencia/00-como-funciona-la-fiscalidad-en-estados-unidos.md

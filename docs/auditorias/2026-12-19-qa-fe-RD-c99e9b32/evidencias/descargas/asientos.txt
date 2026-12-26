@@ -1,0 +1,33 @@
+Asientos generados por la aplicación (consulta de journal_entry_lines en la base virtex_qa). Débito | Crédito en RD$; entre corchetes, el monto en divisa
+
+FAC-00000001 · E310000000001 (DOP)
+  1130 Cuentas por Cobrar Comerciales        115,050.00 |
+  4100 Ingresos por Ventas                               |  90,000.00
+  4200 Ingresos por Servicios                            |   7,500.00
+  2130 ITBIS por Pagar (Débito Fiscal)                   |  17,550.00
+
+FAC-00000006 · E460000000001 (USD, tasa 63.50)
+  1130 Cuentas por Cobrar Comerciales        168,592.50 |              [USD 2,655.00]
+  4100 Ingresos por Ventas                               | 142,875.00   [USD 2,250.00]
+  2130 ITBIS por Pagar (Débito Fiscal)                   |  25,717.50   [USD 405.00]
+
+FAC-00000010 · E310000000004 — RECHAZADO por la autoridad (simulador), sigue en libros
+  1130 Cuentas por Cobrar Comerciales         11,800.00 |
+  4200 Ingresos por Servicios                            |  10,000.00
+  2130 ITBIS por Pagar (Débito Fiscal)                   |   1,800.00
+
+NC-00000002 · E340000000002 — nota de crédito sobre el e-CF rechazado
+  4200 Ingresos por Servicios                  2,500.00 |
+  2130 ITBIS por Pagar (Débito Fiscal)           450.00 |
+  1130 Cuentas por Cobrar Comerciales                    |   2,950.00
+
+Compra B0100000045 · Pedro Martínez (honorarios, persona física)
+  5600 Honorarios Profesionales               50,000.00 |
+  1150 ITBIS por Cobrar (Crédito Fiscal)       9,000.00 |
+  2110 Cuentas por Pagar Comerciales                     |  42,500.00
+  2135 Retenciones por Pagar (ITBIS 9,000 + ISR 7,500)   |  16,500.00
+
+Compra B1700000001 · Cloud Services Inc. (USD 100, tasa 63.50)
+  5900 Otros Gastos                            6,350.00 |              [USD 100.00]
+  2110 Cuentas por Pagar Comerciales                     |   5,397.50   [USD 85.00]
+  2135 Retenciones por Pagar (ISR 15 %)                  |     952.50   [USD 15.00]

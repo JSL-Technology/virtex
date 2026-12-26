@@ -275,9 +275,9 @@
     "pt": "Fica registrado no histórico da conta junto com o valor anterior e o novo."
   },
   "accounting.account_form.required_dimensions_elsewhere": {
-    "es": "Las dimensiones obligatorias de la cuenta se definen en Contabilidad › Dimensiones.",
-    "en": "The account's required dimensions are set in Accounting › Dimensions.",
-    "pt": "As dimensões obrigatórias da conta são definidas em Contabilidade › Dimensões."
+    "es": "Las dimensiones obligatorias de la cuenta se definen en Contabilidad › Dimensiones analíticas.",
+    "en": "The account's required dimensions are set in Accounting › Analytic dimensions.",
+    "pt": "As dimensões obrigatórias da conta são definidas em Contabilidade › Dimensões analíticas."
   },
   "accounting.account_form.save_account": {
     "es": "Guardar cuenta",
@@ -606,6 +606,11 @@
     "es": "Pasivos corrientes",
     "en": "Current liabilities",
     "pt": "Passivo circulante"
+  },
+  "accounting.categories.income_tax_expense": {
+    "es": "Impuesto sobre la renta",
+    "en": "Income tax",
+    "pt": "IRPJ e CSLL"
   },
   "accounting.categories.non_current_asset": {
     "es": "Activos no corrientes",
@@ -1001,7 +1006,7 @@
     "pt": "O exercício não pode ser encerrado. Estes períodos ainda estão abertos: {{p1}}"
   },
   "accounting.fiscal_year_cannot_reopened_because_year": {
-    "es": "No se puede reabrir este año fiscal porque el año que comienza el {{from}} ya está cerrado. Reábralo primero.",
+    "es": "No se puede reabrir este año fiscal porque el año que comienza el {{from}} ya está cerrado. Reábrelo primero.",
     "en": "This fiscal year cannot be reopened because the year starting {{from}} is already closed. Reopen that one first.",
     "pt": "Este exercício fiscal não pode ser reaberto porque o exercício que começa em {{from}} já está encerrado. Reabra-o primeiro."
   },
@@ -1016,7 +1021,7 @@
     "pt": "O exercício fiscal encerrado em {{to}} foi reaberto e o seu lançamento de encerramento revertido."
   },
   "accounting.fiscal_year_from_closed_reopen_before": {
-    "es": "El año fiscal {{from}} – {{to}} está cerrado. Reábralo antes de modificar sus períodos.",
+    "es": "El año fiscal {{from}} – {{to}} está cerrado. Reábrelo antes de modificar sus períodos.",
     "en": "The fiscal year {{from}} – {{to}} is closed. Reopen it before changing its periods.",
     "pt": "O exercício fiscal {{from}} – {{to}} está encerrado. Reabra-o antes de alterar os seus períodos."
   },
@@ -1147,7 +1152,7 @@
   },
   "accounting.import.analysing_file": {
     "es": "Analizando el fichero...",
-    "en": "Analysing the file...",
+    "en": "Analyzing the file...",
     "pt": "Analisando o arquivo..."
   },
   "accounting.import.click_here_choose_file_csv_excel": {
@@ -2163,7 +2168,7 @@
   "accounting.period_has_not_ended_yet": {
     "es": "{{name}} termina el {{endDate}} y todavía no ha terminado. Cerrarlo ahora impide registrar cualquier operación del resto del período; confirma el cierre anticipado si es lo que quieres.",
     "en": "{{name}} ends on {{endDate}} and has not ended yet. Closing it now stops every operation in the rest of the period from being recorded; confirm the early close if that is what you want.",
-    "pt": "{{name}} termina em {{endDate}} e ainda não terminou. Fechá-lo agora impede registar qualquer operação no resto do período; confirme o fecho antecipado se é isso que pretende."
+    "pt": "{{name}} termina em {{endDate}} e ainda não terminou. Fechá-lo agora impede registrar qualquer operação no resto do período; confirme o fechamento antecipado se é isso que pretende."
   },
   "accounting.period_not_closed": {
     "es": "El período no está cerrado.",
@@ -2213,7 +2218,7 @@
   "accounting.periods.close_early_confirm_message": {
     "es": "{{period}} termina el {{endDate}}. Si lo cierras ahora, no vas a poder registrar ninguna operación del resto del período: ni ventas, ni pagos, ni nómina. Reabrirlo queda auditado.",
     "en": "{{period}} ends on {{endDate}}. If you close it now, no operation in the rest of the period can be recorded: no sales, no payments, no payroll. Reopening it is audited.",
-    "pt": "{{period}} termina em {{endDate}}. Se o fechar agora, nenhuma operação do resto do período poderá ser registada: nem vendas, nem pagamentos, nem folha. Reabri-lo fica auditado."
+    "pt": "{{period}} termina em {{endDate}}. Se o fechar agora, nenhuma operação do resto do período poderá ser registrada: nem vendas, nem pagamentos, nem folha. Reabri-lo fica auditado."
   },
   "accounting.periods.close_early_confirm_title": {
     "es": "¿Cerrar un período que no ha terminado?",
@@ -2301,9 +2306,9 @@
     "pt": "Aberto"
   },
   "accounting.posting_date_beyond_horizon": {
-    "es": "La fecha {{date}} queda más allá de lo que la empresa admite contabilizar por adelantado: hasta el {{limit}} ({{days}} días desde hoy, o el fin del período en curso). Si la fecha es correcta, amplía el plazo en Configuración › Cierre.",
-    "en": "The date {{date}} is further ahead than the company allows postings to be dated: up to {{limit}} ({{days}} days from today, or the end of the current period). If the date is right, extend the limit in Settings › Closing.",
-    "pt": "A data {{date}} está além do que a empresa admite lançar antecipadamente: até {{limit}} ({{days}} dias a partir de hoje, ou o fim do período em curso). Se a data estiver certa, amplie o prazo em Configurações › Fechamento."
+    "es": "La fecha {{date}} queda más allá de lo que la empresa admite contabilizar por adelantado: hasta el {{limit}} ({{days}} días desde hoy, o el fin del período en curso). Si la fecha es correcta, amplía el plazo en Configuración › Políticas contables.",
+    "en": "The date {{date}} is further ahead than the company allows postings to be dated: up to {{limit}} ({{days}} days from today, or the end of the current period). If the date is right, extend the limit in Settings › Accounting policies.",
+    "pt": "A data {{date}} está além do que a empresa admite lançar antecipadamente: até {{limit}} ({{days}} dias a partir de hoje, ou o fim do período em curso). Se a data estiver certa, amplie o prazo em Configurações › Políticas contábeis."
   },
   "accounting.reconciliation.account_auto_confirm": {
     "es": "Confirmar sin una persona en esta cuenta",
@@ -2788,7 +2793,7 @@
   "accounting.revaluation.closing_rate_missing": {
     "es": "No hay tasa de cierre de {{currencies}} a {{ledgerCurrency}} al {{date}}. Regístrala antes de cerrar: hay saldos en esa moneda que revaluar.",
     "en": "There is no closing rate from {{currencies}} to {{ledgerCurrency}} on {{date}}. Record it before closing: there are balances in that currency to revalue.",
-    "pt": "Não há taxa de fecho de {{currencies}} para {{ledgerCurrency}} em {{date}}. Registe-a antes de fechar: há saldos nessa moeda a reavaliar."
+    "pt": "Não há taxa de fechamento de {{currencies}} para {{ledgerCurrency}} em {{date}}. Registre-a antes de fechar: há saldos nessa moeda a reavaliar."
   },
   "accounting.revaluation.forex_account_missing": {
     "es": "Configura la cuenta de diferencia cambiaria antes de cerrar: hay saldos en moneda extranjera que revaluar en {{ledger}}.",

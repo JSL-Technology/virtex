@@ -3,6 +3,8 @@ import { PurchaseFiscalRecordsProvider, splitLikeBill } from './purchase-fiscal-
 import { PurchaseFiscalRecordsRegistry } from '../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import type { SelfIssuedBillsService } from './self-issued-bills.service';
+import type { SelfIssuedStanding } from '../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
  * What Purchasing tells the purchases return: its bills and the supplier credit notes against them.
@@ -50,19 +52,57 @@ describe('PurchaseFiscalRecordsProvider', () => {
   /** The company's payment methods, with the authority's code for each where its market has one. */
   const PAYMENT_METHODS = [{ code: 'TRANSFER', fiscal_code: '04' }, { code: 'CASH', fiscal_code: null }];
 
-  function provider(bills: VendorBill[], notes: VendorDebitNote[]) {
+  /** A query builder that answers `getMany` with the given rows, whatever it was asked. */
+  function queryBuilder(rows: VendorBill[]) {
+    const builder: Record<string, jest.Mock> = {};
+    for (const method of ['leftJoinAndSelect', 'innerJoinAndSelect', 'where', 'andWhere', 'orderBy', 'addOrderBy']) {
+      builder[method] = jest.fn().mockReturnValue(builder);
+    }
+    builder['getMany'] = jest.fn().mockResolvedValue(rows);
+    return builder;
+  }
+
+  function provider(
+    bills: VendorBill[],
+    notes: VendorDebitNote[],
+    paidLater: VendorBill[] = [],
+    standings: ReadonlyMap<string, Pick<SelfIssuedStanding, 'status'>> = new Map(),
+  ) {
     const registry = new PurchaseFiscalRecordsRegistry();
     const instance = new PurchaseFiscalRecordsProvider(
       {
         find: jest.fn().mockResolvedValue(bills),
+        createQueryBuilder: jest.fn(() => queryBuilder(paidLater)),
         manager: { query: jest.fn().mockResolvedValue(PAYMENT_METHODS) },
       } as unknown as Repository<VendorBill>,
       { find: jest.fn().mockResolvedValue(notes) } as unknown as Repository<VendorDebitNote>,
       registry,
+      { standings: jest.fn().mockResolvedValue(standings) } as unknown as SelfIssuedBillsService,
     );
     instance.onModuleInit();
     return { instance, registry };
   }
+
+  it('sends again a bill of an earlier month paid in this one with a withholding, on its own date', async () => {
+    const earlier = bill({ id: 'bill-0', supplierFiscalNumber: 'B0100000000', date: '2026-07-28', paidAt: '2026-08-05', taxWithheld: 54 } as Partial<VendorBill>);
+    const { instance } = provider([bill()], [], [earlier]);
+    const records = await instance.fiscalDocuments({ organizationId: 'org-1', from: '2026-08-01', to: '2026-08-31' });
+    expect(records.map((record) => [record.fiscalNumber, record.date, record.paidOn, record.taxWithheld])).toEqual([
+      ['B0100000000', '2026-07-28', '2026-08-05', 54],
+      ['B0100000001', '2026-08-10', null, 0],
+    ]);
+  });
+
+  it('tells the return which regimes withheld on the bill, and none on a credit note against it', async () => {
+    const withheld = bill({ withholdingRegimeCodes: ['DO-ITBIS-100-RST'], taxWithheld: 180 });
+    const { instance } = provider([withheld, bill({ id: 'bill-2', date: '2026-08-20', withholdingRegimeCodes: null } as unknown as Partial<VendorBill>)], [note({ vendorBill: withheld })]);
+    const records = await instance.fiscalDocuments({ organizationId: 'org-1', from: '2026-08-01', to: '2026-08-31' });
+    expect(records.map((record) => [record.kind, record.withholdingRegimeCodes])).toEqual([
+      ['bill', ['DO-ITBIS-100-RST']],
+      ['credit_note', []],
+      ['bill', []],
+    ]);
+  });
 
   it('registers itself as the source of purchase records', () => {
     const { instance, registry } = provider([], []);

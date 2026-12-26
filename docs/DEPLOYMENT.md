@@ -200,7 +200,7 @@ the API signs as it answers:
   keep the query strings of `/storage/objects` out of the load balancer's and the CDN's logs too.
 
 Nothing serves a folder of uploaded files any more. Files uploaded by a development build before
-this change, under `apps/backend/api/public/uploads`, are not moved: the API logs at start where
+this change, in the API's old `public/uploads` folder, are not moved: the API logs at start where
 they are and how to keep them, and migration `StoredPicturesByKey1789930000000` turns the picture
 URLs saved in the database into keys, clearing — and listing by id — any it cannot attribute.
 

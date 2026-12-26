@@ -2,7 +2,7 @@ import { Check, Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { DomainSettingsEntity } from '../../shared/settings/domain-settings.entity';
 import type { FiscalEmissionMode } from './fiscal-emission-mode';
 
-/** How the company issues its comprobantes (ARQ-03, ADR-0038). */
+/** How the company issues its comprobantes (ARQ-03, ADR-0040). */
 @Check('CHK_invoicing_settings_fiscal_emission_mode', `"fiscal_emission_mode" IN ('BOTH', 'ELECTRONIC', 'TRADITIONAL')`)
 @Entity({ name: 'invoicing_settings' })
 export class InvoicingSettings extends DomainSettingsEntity {

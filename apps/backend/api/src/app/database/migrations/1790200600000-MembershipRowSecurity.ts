@@ -13,7 +13,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * ## The policies
  *
  *   - `memberships_own_reads` (SELECT): the person's own memberships, in every company
- *     (`app.current_user_id`, ADR-0041). Authentication lists them to know where they may act, and
+ *     (`app.current_user_id`, ADR-0043). Authentication lists them to know where they may act, and
  *     does so in the person's unit of work.
  *   - `memberships_company_reads` (SELECT): the company's members (`app.current_organization`).
  *   - `memberships_company_grants`, `_updates`, `_revokes` (INSERT, UPDATE, DELETE): a company
@@ -137,6 +137,9 @@ export class MembershipRowSecurity1790200600000 implements MigrationInterface {
     // The function finds where else the person belongs (it reads no other column) and deletes only
     // in the claimed company.
     await queryRunner.query(`CREATE POLICY memberships_leave_finds ON "user_organizations" FOR SELECT TO virtex_memberships USING (true)`);
+    // The schema's owner maintains every company's rows here too, as on every table under row-level
+    // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
+    await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
@@ -152,6 +155,7 @@ export class MembershipRowSecurity1790200600000 implements MigrationInterface {
     }
     await queryRunner.query(`ALTER TABLE "user_organizations" NO FORCE ROW LEVEL SECURITY`);
     await queryRunner.query(`ALTER TABLE "user_organizations" DISABLE ROW LEVEL SECURITY`);
+    await queryRunner.query(`DROP POLICY IF EXISTS schema_owner ON "user_organizations"`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS public.membership_leave(uuid)`);
     await queryRunner.query(`
       DO $$

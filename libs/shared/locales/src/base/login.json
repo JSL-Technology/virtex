@@ -109,6 +109,21 @@
     "en": "Other ways to sign in",
     "pt": "Outras formas de entrar"
   },
+  "login.desktop_passkey_waiting": {
+    "es": "Abrimos tu navegador para iniciar sesión con tu llave de acceso. Completa los pasos ahí y vuelve.",
+    "en": "We opened your browser to sign in with your passkey. Complete the steps there and come back.",
+    "pt": "Abrimos seu navegador para entrar com sua chave de acesso. Conclua as etapas lá e volte."
+  },
+  "login.desktop_passkey_code": {
+    "es": "Confirma que este código coincide con el del navegador:",
+    "en": "Confirm this code matches the one in your browser:",
+    "pt": "Confirme que este código corresponde ao do navegador:"
+  },
+  "login.desktop_passkey_failed": {
+    "es": "No se completó el inicio de sesión. Inténtalo de nuevo.",
+    "en": "Sign-in wasn't completed. Please try again.",
+    "pt": "O login não foi concluído. Tente novamente."
+  },
   "login.passkey_button_short": {
     "es": "Continuar con llave de acceso",
     "en": "Continue with passkey",

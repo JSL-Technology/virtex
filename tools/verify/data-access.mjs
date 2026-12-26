@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Application code reaches the database through `TenantUnitOfWork` — or is on the list of
- * exceptions, which can only shrink (AUDIT-006, ADR-0039).
+ * exceptions, which can only shrink (AUDIT-006, ADR-0041).
  *
  * What is refused, in `apps/backend/api/src/app` outside specs and the platform files below:
  *
@@ -96,7 +96,7 @@ const problems = [];
 for (const [file, counts] of Object.entries(found)) {
   for (const [rule, n] of Object.entries(counts)) {
     const allowed = baseline[file]?.[rule] ?? 0;
-    if (n > allowed) problems.push(`${file}: ${rule} ×${n} (allowed ${allowed}) — use TenantUnitOfWork (ADR-0039)`);
+    if (n > allowed) problems.push(`${file}: ${rule} ×${n} (allowed ${allowed}) — use TenantUnitOfWork (ADR-0041)`);
   }
 }
 for (const [file, counts] of Object.entries(baseline)) {

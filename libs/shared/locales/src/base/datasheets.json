@@ -232,7 +232,7 @@
   "datasheets.save": {
     "es": "Guardar",
     "en": "Save",
-    "pt": "Guardar"
+    "pt": "Salvar"
   },
   "datasheets.save_failed": {
     "en": "The workbook could not be saved.",

@@ -72,6 +72,7 @@ export class ReplenishmentAgentService {
   @Cron('13 7 * * *')
   @ExclusiveJob()
   async daily(): Promise<void> {
+    // server-calendar-allow: a once-a-day key for the cross-tenant job's lock, not a date of any company.
     const runKey = new Date().toISOString().slice(0, 10);
     await this.lock.runOnce('replenishment-agent', runKey, async () => {
       await this.db.forEachTenant(async (organizationId) => {

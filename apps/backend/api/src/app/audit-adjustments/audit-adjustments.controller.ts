@@ -48,7 +48,7 @@ import { InModule } from '../shared/product-scope/product-scope';
  */
 @ApiTags('Audit adjustments')
 @ApiBearerAuth()
-@InModule('configuracion')
+@InModule('contabilidad')
 @Controller('audit/adjustments')
 export class AuditAdjustmentsController {
   constructor(private readonly adjustments: AuditAdjustmentsService) {}

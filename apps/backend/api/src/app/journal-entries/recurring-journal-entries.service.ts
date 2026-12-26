@@ -11,7 +11,7 @@ import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { toIsoDate, todayIso, type IsoDate } from '../common/dates';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { roundAmount } from '../common/money';
+import { roundAmount, sumAmounts } from '../common/money';
 import { assertBalancedLines, assertJournal, assertStoredLines, StoredLine } from './stored-lines';
 import { beforeStart, nextOccurrence, occurrencesBetween } from './recurring-schedule';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
@@ -245,9 +245,7 @@ export class RecurringJournalEntriesService {
 
   private view(entry: RecurringJournalEntry, today: IsoDate): RecurringJournalEntryView {
     const after = entry.lastRunDate ? toIsoDate(entry.lastRunDate) : beforeStart(entry);
-    const amount = roundAmount(
-      (entry.lines ?? []).reduce((sum, line) => sum + Math.round(Number(line.debit ?? 0) * 100), 0) / 100,
-    );
+    const amount = sumAmounts((entry.lines ?? []).map((line) => Number(line.debit ?? 0)));
     return {
       ...entry,
       // The first occurrence after the last one posted — in the past when the entry is behind.

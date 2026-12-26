@@ -28,8 +28,18 @@ export interface ReportAccountLine {
   name: Record<string, string> | string;
   type: AccountType;
   category: AccountCategory;
-  /** Presented in the account's natural sense: revenue and liabilities read positive. */
+  /**
+   * Presented in the account's natural sense: assets and expenses read positive when they hold a
+   * debit, the rest when they hold a credit. In EVERY block of every statement: an expense is never
+   * handed over already subtracted, because the next reader adds the expenses up.
+   */
   amount: number;
+}
+
+/** The accounts of one block of the income statement and what they add up to. */
+export interface StatementBlock {
+  accounts: ReportAccountLine[];
+  total: number;
 }
 
 export interface ReportSection {
@@ -75,11 +85,19 @@ export interface IncomeStatementReport {
   filters: DimensionFilters;
   ledger: LedgerRef;
   revenue: { sections: ReportSection[]; total: number };
-  costOfSales: { accounts: ReportAccountLine[]; total: number };
+  costOfSales: StatementBlock;
+  /** `revenue.total − costOfSales.total`. */
   grossProfit: number;
-  operatingExpenses: { accounts: ReportAccountLine[]; total: number };
+  operatingExpenses: StatementBlock;
+  /** `grossProfit − operatingExpenses.total`. */
   operatingIncome: number;
-  nonOperating: { accounts: ReportAccountLine[]; total: number };
+  /** Outside the operation. Each block in its own sense; `total` is income less expenses. */
+  nonOperating: { income: StatementBlock; expenses: StatementBlock; total: number };
+  /** `operatingIncome + nonOperating.total`: the figure an income tax is computed on. */
+  incomeBeforeTax: number;
+  /** The tax on that result, on its own line (IAS 1.82(d), IAS 12.77). */
+  incomeTax: StatementBlock;
+  /** `incomeBeforeTax − incomeTax.total`. */
   netIncome: number;
 }
 
@@ -199,7 +217,7 @@ export interface CashFlowStatementReport {
  * Every account line in a set of sections, flattened.
  *
  * The statements are grouped into classified sections because that is how a balance sheet is read.
- * Callers that want the raw account list — consolidation, the report builder, the dashboard — take
+ * Callers that want the raw account list — the consolidation, the group's eliminations — take
  * it from here rather than each re-deriving the grouping.
  */
 export function flattenSections(sections: ReportSection[]): ReportAccountLine[] {
@@ -215,15 +233,23 @@ export function balanceSheetAccounts(report: BalanceSheetReport): ReportAccountL
   ];
 }
 
-/** Every profit-and-loss account line in an income statement, in presentation order. */
-export function incomeStatementAccounts(
-  report: IncomeStatementReport,
-): ReportAccountLine[] {
+/** Every income account of an income statement, in presentation order. */
+export function revenueAccounts(report: IncomeStatementReport): ReportAccountLine[] {
+  return [...flattenSections(report.revenue.sections), ...report.nonOperating.income.accounts];
+}
+
+/**
+ * Every expense account of an income statement, the income tax included, in presentation order.
+ *
+ * `revenueAccounts` less this is the net income: a consumer that needs «the expenses» takes them
+ * from here instead of choosing blocks, which is how the consolidation left one out of its sign.
+ */
+export function expenseAccounts(report: IncomeStatementReport): ReportAccountLine[] {
   return [
-    ...flattenSections(report.revenue.sections),
     ...report.costOfSales.accounts,
     ...report.operatingExpenses.accounts,
-    ...report.nonOperating.accounts,
+    ...report.nonOperating.expenses.accounts,
+    ...report.incomeTax.accounts,
   ];
 }
 
@@ -312,6 +338,13 @@ export class FinancialReportingService {
       type: account.type,
       category: account.category,
       amount: toNaturalAmount(account.type, signedBalance),
+    };
+  }
+
+  private block(lines: ReportAccountLine[]): StatementBlock {
+    return {
+      accounts: [...lines].sort((a, b) => a.code.localeCompare(b.code)),
+      total: sumAmounts(lines.map((line) => line.amount)),
     };
   }
 
@@ -490,7 +523,9 @@ export class FinancialReportingService {
     const revenueLines: ReportAccountLine[] = [];
     const costOfSales: ReportAccountLine[] = [];
     const operatingExpenses: ReportAccountLine[] = [];
-    const nonOperating: ReportAccountLine[] = [];
+    const otherIncome: ReportAccountLine[] = [];
+    const otherExpenses: ReportAccountLine[] = [];
+    const incomeTaxLines: ReportAccountLine[] = [];
 
     for (const movement of movements) {
       const account = accounts.get(movement.accountId);
@@ -500,7 +535,7 @@ export class FinancialReportingService {
       const line = this.line(account, signed);
 
       if (account.type === AccountType.REVENUE) {
-        if (account.category === AccountCategory.NON_OPERATING_REVENUE) nonOperating.push(line);
+        if (account.category === AccountCategory.NON_OPERATING_REVENUE) otherIncome.push(line);
         else revenueLines.push(line);
         continue;
       }
@@ -509,9 +544,10 @@ export class FinancialReportingService {
           costOfSales.push(line);
           break;
         case AccountCategory.NON_OPERATING_EXPENSE:
-          // Negated so a non-operating expense reduces the non-operating subtotal, which is
-          // presented as a net figure alongside non-operating income.
-          nonOperating.push({ ...line, amount: roundAmount(-line.amount) });
+          otherExpenses.push(line);
+          break;
+        case AccountCategory.INCOME_TAX_EXPENSE:
+          incomeTaxLines.push(line);
           break;
         default:
           operatingExpenses.push(line);
@@ -519,33 +555,30 @@ export class FinancialReportingService {
     }
 
     const revenue = this.sectionsFor(revenueLines, [AccountCategory.OPERATING_REVENUE]);
-    const costTotal = sumAmounts(costOfSales.map((line) => line.amount));
-    const operatingExpenseTotal = sumAmounts(operatingExpenses.map((line) => line.amount));
-    const nonOperatingTotal = sumAmounts(nonOperating.map((line) => line.amount));
+    const cost = this.block(costOfSales);
+    const operating = this.block(operatingExpenses);
+    const income = this.block(otherIncome);
+    const expenses = this.block(otherExpenses);
+    const incomeTax = this.block(incomeTaxLines);
 
-    const grossProfit = roundAmount(revenue.total - costTotal);
-    const operatingIncome = roundAmount(grossProfit - operatingExpenseTotal);
+    const grossProfit = roundAmount(revenue.total - cost.total);
+    const operatingIncome = roundAmount(grossProfit - operating.total);
+    const nonOperatingTotal = roundAmount(income.total - expenses.total);
+    const incomeBeforeTax = roundAmount(operatingIncome + nonOperatingTotal);
 
     return {
       period: { startDate: from, endDate: to },
       filters,
       ledger: this.ledgerRef(ledger),
       revenue,
-      costOfSales: {
-        accounts: costOfSales.sort((a, b) => a.code.localeCompare(b.code)),
-        total: costTotal,
-      },
+      costOfSales: cost,
       grossProfit,
-      operatingExpenses: {
-        accounts: operatingExpenses.sort((a, b) => a.code.localeCompare(b.code)),
-        total: operatingExpenseTotal,
-      },
+      operatingExpenses: operating,
       operatingIncome,
-      nonOperating: {
-        accounts: nonOperating.sort((a, b) => a.code.localeCompare(b.code)),
-        total: nonOperatingTotal,
-      },
-      netIncome: roundAmount(operatingIncome + nonOperatingTotal),
+      nonOperating: { income, expenses, total: nonOperatingTotal },
+      incomeBeforeTax,
+      incomeTax,
+      netIncome: roundAmount(incomeBeforeTax - incomeTax.total),
     };
   }
 

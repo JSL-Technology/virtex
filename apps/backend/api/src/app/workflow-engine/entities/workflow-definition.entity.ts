@@ -73,6 +73,16 @@ export class WorkflowDefinition {
   @Column({ name: 'created_by_user_id', type: 'uuid', nullable: true })
   createdByUserId: string | null;
 
+  /**
+   * The module that owns this process, or null for one drawn in the designer.
+   *
+   * An approval policy runs on this engine, and what its outcome does (post the bill, reject the
+   * entry) belongs to the module that owns the policy. So an owned process is written and driven by
+   * its owner alone: the designer, the task inbox and the run list do not see it.
+   */
+  @Column({ name: 'managed_by', type: 'varchar', length: 40, nullable: true })
+  managedBy: string | null;
+
   /** When this version went live, and who published it — the audit trail of a process change. */
   @Column({ name: 'published_at', type: 'timestamptz', nullable: true })
   publishedAt: Date | null;

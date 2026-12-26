@@ -19,7 +19,7 @@ import { blindIndex } from '../common/database/encrypted-column.transformer';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { IdentityDocumentType } from '../localization/entities/identity-document-type.entity';
 import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
-import { payrollEngineFor } from '../markets';
+import { marketFor, payrollEngineFor } from '../markets';
 import { StatutoryIdentifierSpec } from '../markets/contracts';
 
 /**
@@ -94,6 +94,7 @@ export class HcmService {
     // at is a payroll run that skips them.
     const effectiveFrom = initialCompensation.effectiveFrom ?? dto.hireDate;
     if (!effectiveFrom) throw new BadRequestError('hcm.initial_compensation_needs_date');
+    const currencyCode = await this.compensationCurrency(organizationId, initialCompensation.currencyCode);
     return this.employeeRepository.manager.transaction(async (manager) => {
       let saved: Employee;
       try {
@@ -107,6 +108,7 @@ export class HcmService {
       await manager.save(
         manager.create(EmployeeCompensation, {
           ...initialCompensation,
+          currencyCode,
           effectiveFrom,
           employeeId: saved.id,
           organizationId,
@@ -344,6 +346,19 @@ export class HcmService {
 
   // ── Compensation (versioned salary) ───────────────────────────────────────────
 
+  /**
+   * The currency a salary is agreed in: the one stated, else the one the company's country pays
+   * its payroll in. The column used to default to `DOP`, so a salary recorded without one by a
+   * Mexican or Guatemalan company was stored in pesos dominicanos.
+   */
+  private async compensationCurrency(organizationId: string, stated: string | undefined): Promise<string> {
+    if (stated?.trim()) return stated.trim().toUpperCase();
+    const country = await this.tenantCountry.resolve(organizationId);
+    const currency = marketFor(country).profile?.currency;
+    if (!currency) throw new BadRequestError('hcm.compensation_currency_unknown', { country });
+    return currency;
+  }
+
   /** Record a salary effective from a date — a new row, never an overwrite of the prior one. */
   async addCompensation(
     employeeId: string,
@@ -353,6 +368,7 @@ export class HcmService {
     await this.findOneEmployee(employeeId, organizationId);
     const compensation = this.compensationRepository.create({
       ...dto,
+      currencyCode: await this.compensationCurrency(organizationId, dto.currencyCode),
       employeeId,
       organizationId,
     });

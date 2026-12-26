@@ -58,6 +58,29 @@ describe('I18nService', () => {
     });
   });
 
+  describe('a message cited inside another (QA-05)', () => {
+    // What the regime's rules refuse arrives as keys and parameters, so that each reader gets the
+    // reasons in their own language; the server words them where it writes the sentence itself.
+    const issues = [
+      { messageKey: 'einvoicing.do.document_type_cannot_carry_itbis', params: { line: 1, type: '44' } },
+      { messageKey: 'einvoicing.do.document_type_cannot_carry_retention', params: { type: '44' } },
+    ];
+
+    it('words a list of cited messages, each in the reader’s language, joined', () => {
+      const message = i18n.translate('einvoicing.document_refused_before_numbering', 'es', { type: 'E44', authority: 'DGII', issues });
+      expect(message).toContain('la línea 1 lleva ITBIS, y el e-CF tipo 44 es exento o de tasa cero por definición; el e-CF tipo 44 no admite retenciones');
+      expect(message).not.toContain('[object Object]');
+      expect(message).not.toContain('einvoicing.do.');
+      const english = i18n.translate('einvoicing.document_refused_before_numbering', 'en', { type: 'E44', authority: 'DGII', issues });
+      expect(english).toContain('line 1 carries ITBIS');
+    });
+
+    it('a single cited message keeps its own full stop', () => {
+      const message = i18n.translate('einvoicing.document_refused_before_numbering', 'es', { type: 'E44', authority: 'DGII', issues: issues[1] });
+      expect(message).toContain('el e-CF tipo 44 no admite retenciones');
+    });
+  });
+
   describe('a name kept in several languages, as a value', () => {
     const name = { es: 'Gastos bancarios', en: 'Bank charges', pt: 'Despesas bancárias' };
 

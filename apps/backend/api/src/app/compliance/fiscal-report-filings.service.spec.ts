@@ -47,7 +47,7 @@ describe('FiscalReportFilingsService', () => {
     const { repository } = inMemoryRepository();
     const service = new FiscalReportFilingsService(repository);
 
-    const view = await service.recordGeneration(period, '606|131190317|202608|2\na\nb', 2, 'user-1');
+    const view = await service.recordGeneration(period, '606|131190316|202608|2\na\nb', 2, 'user-1');
 
     expect(view.status).toBe(FiscalReportFilingStatus.GENERATED);
     expect(view.recordCount).toBe(2);
@@ -58,7 +58,7 @@ describe('FiscalReportFilingsService', () => {
   it('declares a filing with its acknowledgement, and flags a later generation that differs', async () => {
     const { repository } = inMemoryRepository();
     const service = new FiscalReportFilingsService(repository);
-    await service.recordGeneration(period, '606|131190317|202608|1\na', 1, 'user-1');
+    await service.recordGeneration(period, '606|131190316|202608|1\na', 1, 'user-1');
 
     const filed = await service.markSubmitted(period, '  ACUSE-123  ', 'user-1');
     expect(filed.status).toBe(FiscalReportFilingStatus.SUBMITTED);
@@ -67,10 +67,10 @@ describe('FiscalReportFilingsService', () => {
     expect(filed.changedSinceSubmission).toBe(false);
 
     // The same data again: still what was filed.
-    expect((await service.recordGeneration(period, '606|131190317|202608|1\na', 1, 'user-1')).changedSinceSubmission).toBe(false);
+    expect((await service.recordGeneration(period, '606|131190316|202608|1\na', 1, 'user-1')).changedSinceSubmission).toBe(false);
 
     // A bill posted into the filed month after filing: a rectifying return is due.
-    const changed = await service.recordGeneration(period, '606|131190317|202608|2\na\nb', 2, 'user-2');
+    const changed = await service.recordGeneration(period, '606|131190316|202608|2\na\nb', 2, 'user-2');
     expect(changed.status).toBe(FiscalReportFilingStatus.SUBMITTED);
     expect(changed.changedSinceSubmission).toBe(true);
     expect(changed.submittedRecordCount).toBe(1);
@@ -80,7 +80,7 @@ describe('FiscalReportFilingsService', () => {
   it('undoes a filing declared by mistake', async () => {
     const { repository } = inMemoryRepository();
     const service = new FiscalReportFilingsService(repository);
-    await service.recordGeneration(period, '606|131190317|202608|0', 0, 'user-1');
+    await service.recordGeneration(period, '606|131190316|202608|0', 0, 'user-1');
     await service.markSubmitted(period, 'ACUSE-1', 'user-1');
 
     const cleared = await service.clearSubmission(period);

@@ -11,7 +11,7 @@ import { LedgerSettings } from './ledger-settings.entity';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
- * How the company keeps its books, owned by accounting (ARQ-03, ADR-0038). The bounds here are the
+ * How the company keeps its books, owned by accounting (ARQ-03, ADR-0040). The bounds here are the
  * same the table's CHECKs hold, so the screen refuses with a reason what the database would refuse
  * with an error.
  */

@@ -18,7 +18,7 @@ export interface AnalyticalFactDrift {
  *
  * ## Where the data comes from
  *
- * `analytical_ledger_facts` (migration `1790100000000-AnalyticalLedgerFacts`): one row per ledger
+ * `analytical_ledger_facts` (migration `1790140800000-AnalyticalLedgerFacts`): one row per ledger
  * valuation of a posted line. It is a TABLE with `tenant_isolation`, FORCE included — not the
  * materialized view it replaces, which PostgreSQL cannot put a policy on — and the database keeps
  * it current in the same transaction that changes the ledger. The application role may only read

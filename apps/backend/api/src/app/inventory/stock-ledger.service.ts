@@ -6,11 +6,21 @@ import { StockLevel } from '../supply-chain/entities/stock-level.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { branchDefaultWarehouseId } from '../organizations/contracts/branch.contract';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
+import { roundAmount } from '../common/money';
+import { firstComeFirstServed } from '../shared/database/first-come-first-served';
+import { updateInPlace } from '../shared/database/update-in-place';
 
 /** Quantities are stored to six decimals; anything smaller is rounding, not stock. */
 const QUANTITY_EPSILON = 1e-9;
 
-const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
+/**
+ * Up to how many goods a document waits its turn for, one by one. A ticket's; not those of a count of
+ * the whole warehouse, whose thousands of turns PostgreSQL would have to remember all at once — there
+ * the rows alone decide, as they do for everyone.
+ */
+const QUEUED_GOODS = 64;
+
+const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** One movement of one product in one warehouse. */
 export interface StockMove {
@@ -34,6 +44,12 @@ export interface StockMove {
    * kardex and the journal entry show the same figure.
    */
   value?: number;
+  /**
+   * The goods left before this was recorded: a sale a till rang without connection. The shelf had
+   * them, whatever the books said, so the movement is written and the balance may end below zero —
+   * which is what says the books were wrong and a count is due — instead of the sale being refused.
+   */
+  alreadyLeft?: boolean;
 }
 
 /** Where a document's stock moves, as far as the document knows. */
@@ -55,9 +71,10 @@ export interface StockPlace {
  * of them now calls `move()`, which in one locked step:
  *
  *   1. locks the product, then the product's row for that warehouse (always in that order, so two
- *      movements of the same product cannot deadlock);
+ *      movements of the same product cannot deadlock; a document that moves several says so first,
+ *      with `hold()`);
  *   2. refuses to take out more than the warehouse holds — per warehouse, not per company: twelve
- *      units in Santiago do not let Santo Domingo sell one;
+ *      units in Santiago do not let Santo Domingo sell one — unless they already left (`alreadyLeft`);
  *   3. writes the warehouse balance, the company total on the product, and the ledger line.
  *
  * The three therefore agree by construction: the warehouse balances add up to `products.stock`,
@@ -81,7 +98,7 @@ export class StockLedgerService {
     const level = await this.lockLevel(manager, organizationId, product.id, move.warehouseId);
     const before = Number(level.quantityOnHand);
     const after = roundQuantity(before + quantity);
-    if (quantity < 0 && after < -QUANTITY_EPSILON) {
+    if (quantity < 0 && after < -QUANTITY_EPSILON && !move.alreadyLeft) {
       const warehouse = await manager.findOne(Warehouse, { where: { id: move.warehouseId, organizationId } });
       throw new BadRequestError('inventory.not_enough_stock_in_warehouse', {
         name: product.name,
@@ -91,8 +108,7 @@ export class StockLedgerService {
       });
     }
 
-    level.quantityOnHand = after;
-    await manager.save(StockLevel, level);
+    await updateInPlace(manager, StockLevel, level, { quantityOnHand: after });
 
     product.stock = roundQuantity(Number(product.stock) + quantity);
     await manager.save(Product, product);
@@ -114,6 +130,30 @@ export class StockLedgerService {
     );
 
     return { product, balanceAfter: after };
+  }
+
+  /**
+   * Holds the goods a document moves until its transaction ends, before it moves the first one.
+   *
+   * Two documents that take the same things in different orders wait for each other for ever, and
+   * PostgreSQL ends one of the two: with two products on the ticket, two tills lost sales (R-15). So
+   * everything a document takes, it takes in one order, the same for all of them:
+   *
+   *   1. its goods, all at once and by identifier — here;
+   *   2. its fiscal numbers;
+   *   3. its places in the journals.
+   *
+   * A document that moves one product, and nothing before it, need not call this: `move()` holds it.
+   */
+  async hold(manager: EntityManager, organizationId: string, productIds: Iterable<string | null | undefined>): Promise<void> {
+    const ids = [...new Set([...productIds].filter((id): id is string => Boolean(id)))];
+    if (ids.length === 0) return;
+    if (ids.length <= QUEUED_GOODS) await firstComeFirstServed(manager, ids.map((id) => `goods:${id}`));
+    // Sorted by the database, which is who takes the locks. A service has no stock to hold.
+    await manager.query(
+      `SELECT "id" FROM "products" WHERE "organization_id" = $1 AND "id" = ANY($2::uuid[]) AND "kind" <> $3 ORDER BY "id" FOR NO KEY UPDATE`,
+      [organizationId, ids, ProductKind.SERVICE],
+    );
   }
 
   /**
@@ -253,12 +293,16 @@ export class StockLedgerService {
     }
   }
 
+  /**
+   * `NO KEY`: a document's line refers to its product, and by that alone holds the product's key. Two
+   * invoices of one product, saved and then issued, would each wait for the other to let go of it.
+   */
   private async lockProduct(manager: EntityManager, organizationId: string, productId: string): Promise<Product> {
     const product = await manager
       .createQueryBuilder(Product, 'product')
       .where('product.id = :productId', { productId })
       .andWhere('product.organizationId = :organizationId', { organizationId })
-      .setLock('pessimistic_write')
+      .setLock('for_no_key_update')
       .getOne();
     if (!product) {
       throw new NotFoundError('inventory.product_product_id_not_found_organization', { productId });

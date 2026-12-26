@@ -5,7 +5,6 @@ import { EntityManager, Repository } from 'typeorm';
 import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import {
   CreatePurchaseOrderDto,
   PurchaseOrderLineDto,
@@ -25,7 +24,7 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 import { ProcurementService } from './procurement.service';
 import { toCents } from '../common/money';
 import { toIsoDate } from '../common/dates';
-import { canTransition, isEditable } from '@virtex/shared/types';
+import { canTransition, isEditable, roundAmount } from '@virtex/shared/types';
 import { PURCHASE_ORDER_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
@@ -35,10 +34,11 @@ import { assertExpectedVersion } from '../shared/concurrency/expected-version';
 import { lockRow } from '../shared/concurrency/row-lock';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
 const QUANTITY_EPSILON = 0.000001;
-const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
+const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 
 /**
@@ -536,7 +536,7 @@ export class PurchaseOrdersService {
         arriving.push({
           line,
           quantity: received.quantity,
-          unitCost: Math.round(line.unitPrice * rate * 1e6) / 1e6,
+          unitCost: roundAmount(line.unitPrice * rate, 6),
         });
       }
       if (arriving.length === 0) {
@@ -776,8 +776,7 @@ export class PurchaseOrdersService {
   }
 
   private async baseCurrency(manager: EntityManager, organizationId: string): Promise<string> {
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    return settings?.baseCurrency ?? 'USD';
+    return organizationBaseCurrency(manager, organizationId);
   }
 
   private nextNumber(

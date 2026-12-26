@@ -13,8 +13,8 @@ Estados:
 
 Ningún commit de esta fase está verificado todavía en CI.
 
-Decisión: [ADR-0039](../adr/0039-unidad-de-trabajo-explicita.md), que reemplaza a
-[ADR-0037](../adr/0037-parche-de-tenancy-acotado.md). Documentos de apoyo:
+Decisión: [ADR-0041](../adr/0041-unidad-de-trabajo-explicita.md), que reemplaza a
+[ADR-0039](../adr/0039-parche-de-tenancy-acotado.md). Documentos de apoyo:
 [contrato de `TenantUnitOfWork`](contrato-tenant-unit-of-work.md) y
 [guía de acceso a datos](guia-acceso-a-datos.md).
 
@@ -25,7 +25,7 @@ Decisión: [ADR-0039](../adr/0039-unidad-de-trabajo-explicita.md), que reemplaza
 | `TenantUnitOfWork`, `TenantRepository`, `TenantDataModule.forFeature` e `@InjectTenantRepository` | I · PG | `tenant-unit-of-work.integration.spec.ts`: 10 pruebas como `virtex_app` sobre TypeORM sin modificar |
 | 344 ficheros de servicios, módulos y pruebas migrados por agrupación (identidad, contabilidad, finanzas, ventas, compras, inventario, configuración, RRHH, inteligencia, reportes, plataforma) | I · P · PG | `tsc` de la app y de las pruebas sin errores; `verify:boot` resuelve el grafo; regresión completa en verde |
 | Casos que se migraron a mano: alta JIT por SSO (una transacción en la empresa del IdP), limpieza de refresh tokens (`@ExclusiveJob`), listener de facturación y moneda funcional (`db.run`), ajustes por dominio (`getMetadata`) | I · PG | `rls-runtime` (SSO); `sso-domain-claims.spec.ts`; regresión |
-| Parche retirado: `tenant-repository.patch.ts`, su spec de contrato, su llamada en `tenancy.module.ts`, la opción `withoutTenancyPatch` del arnés, `TYPEORM_VERIFIED_RANGE` y `TENANCY_NESTED_CONNECTIONS` | I · PG | prueba «runs with TypeORM untouched»: `Repository.prototype` no define `manager` |
+| Parche retirado (último estado: `git show 46540038^:apps/backend/api/src/app/shared/tenancy/tenant-repository.patch.ts`), su spec de contrato, su llamada en `tenancy.module.ts`, la opción `withoutTenancyPatch` del arnés, `TYPEORM_VERIFIED_RANGE` y `TENANCY_NESTED_CONNECTIONS` | I · PG | prueba «runs with TypeORM untouched»: `Repository.prototype` no define `manager` |
 | Gate `verify:data-access` en CI, con una lista de excepciones que solo baja | I | lista: de 362 ficheros a **0**; sin usos nuevos |
 | `db_nested_connections_total` sin parche, a partir del evento `acquire` de pg-pool | I · PG | «counts a connection taken while holding one, and not the unit of work's own» |
 | `verify:rls-runtime` prueba el camino real: los repositorios inyectados y la unidad de trabajo. Además comprueba que el `DataSource` sin parchear no ve filas de ninguna empresa | I · PG | 17 de 17 comprobaciones como `virtex_app` |
@@ -71,7 +71,7 @@ las pruebas.
 
 ## Limitaciones
 
-Están descritas en ADR-0039, sección «Limitaciones que no se eliminan»:
+Están descritas en ADR-0041, sección «Limitaciones que no se eliminan»:
 
 - no hay modo `throw` en ejecución para las conexiones anidadas;
 - las primitivas de plataforma siguen usando `DataSource`, pero están enumeradas y justificadas;

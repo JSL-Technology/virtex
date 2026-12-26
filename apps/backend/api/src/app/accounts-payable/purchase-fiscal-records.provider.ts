@@ -8,9 +8,14 @@ import {
 import { PurchaseFiscalRecordsRegistry } from '../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
+import { vendorBillName } from './vendor-bill-name';
+import { SelfIssuedBillsService } from './self-issued-bills.service';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
 import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
+
+/** The states of a document of the company's own under which the authority holds nothing valid. */
+const NEVER_FILED: ReadonlySet<string> = new Set(['REJECTED', 'WITHDRAWN']);
 
 const NOT_ISSUED = [VendorBillStatus.DRAFT, VendorBillStatus.VOID, VendorBillStatus.REJECTED];
 
@@ -28,6 +33,7 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
     @InjectTenantRepository(VendorDebitNote)
     private readonly debitNotes: Repository<VendorDebitNote>,
     private readonly registry: PurchaseFiscalRecordsRegistry,
+    private readonly selfIssued: SelfIssuedBillsService,
   ) {}
 
   onModuleInit(): void {
@@ -60,8 +66,27 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
       this.paymentFiscalCodes(query.organizationId),
     ]);
 
+    // A bill issued in an earlier month and paid in this one with a withholding is sent again: the
+    // DGII's 606 instructivo («Remisión de facturas por segunda vez para reportar retenciones») has
+    // the withholding reported in the month it was made, on the bill's NCF and original date. The
+    // first remission carried the bill without it (see `purchases606`).
+    const paidLater = await this.bills
+      .createQueryBuilder('bill')
+      .leftJoinAndSelect('bill.vendor', 'vendor')
+      .where('bill.organizationId = :organizationId', { organizationId: query.organizationId })
+      .andWhere('bill.date < :fromDate', { fromDate: query.from })
+      .andWhere('bill.paidAt BETWEEN :fromDate AND :toDate', { fromDate: query.from, toDate: query.to })
+      .andWhere('bill.supplierFiscalNumber IS NOT NULL')
+      .andWhere('bill.status NOT IN (:...excluded)', { excluded: NOT_ISSUED })
+      .andWhere('(bill.taxWithheld > 0 OR bill.incomeTaxWithheld > 0)')
+      .orderBy('bill.date', 'ASC')
+      .addOrderBy('bill.supplierFiscalNumber', 'ASC')
+      .getMany();
+    bills.push(...paidLater);
+    const invalid = await this.withoutValidDocument(query.organizationId, bills);
+
     // One chronology: a note sits after the bills of its own day, as it was received after them.
-    return [...bills.map((bill) => fromBill(bill, paymentCodes)), ...notes.map(fromCreditNote)]
+    return [...bills.map((bill) => fromBill(bill, paymentCodes, invalid)), ...notes.map(fromCreditNote)]
       .map((document, index) => ({ document, index }))
       .sort((a, b) => a.document.date.localeCompare(b.document.date) || a.index - b.index)
       .map(({ document }) => document);
@@ -79,7 +104,14 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
       .addOrderBy('bill.id', 'ASC')
       .getMany();
     const paymentCodes = await this.paymentFiscalCodes(query.organizationId);
-    return bills.map((bill) => fromBill(bill, paymentCodes));
+    const invalid = await this.withoutValidDocument(query.organizationId, bills);
+    return bills.map((bill) => fromBill(bill, paymentCodes, invalid));
+  }
+
+  /** The bills whose own document its authority rejected, or that was withdrawn before it had one. */
+  private async withoutValidDocument(organizationId: string, bills: readonly VendorBill[]): Promise<ReadonlySet<string>> {
+    const standings = await this.selfIssued.standings(organizationId, bills);
+    return new Set([...standings].filter(([, standing]) => NEVER_FILED.has(standing.status)).map(([id]) => id));
   }
 
   /**
@@ -99,19 +131,21 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
   }
 }
 
-function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>): PurchaseFiscalDocument {
+function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>, invalid: ReadonlySet<string>): PurchaseFiscalDocument {
   return {
     kind: 'bill',
-    // A bill carries no number of the product's own: the supplier's document names it, or its id.
-    reference: bill.supplierFiscalNumber ?? bill.id,
+    reference: vendorBillName(bill),
     supplierName: bill.vendor?.name ?? null,
     supplierTaxId: bill.vendor?.taxId ?? null,
     supplierCountry: bill.vendor?.country ?? null,
     fiscalNumber: bill.supplierFiscalNumber ?? null,
+    withoutValidDocument: invalid.has(bill.id),
+    supplierDocumentNumber: bill.supplierInvoiceNumber?.trim() || null,
     modifiedFiscalNumber: bill.modifiedSupplierFiscalNumber ?? null,
     date: toIsoDate(bill.date),
     paidOn: bill.paidAt ? toIsoDate(bill.paidAt) : null,
     fiscalAttributes: bill.fiscalAttributes ?? {},
+    withholdingRegimeCodes: bill.withholdingRegimeCodes ?? [],
     paymentFiscalCode: (bill.paymentMethodCode && paymentCodes.get(bill.paymentMethodCode)) || null,
     servicesAmount: num(bill.servicesAmount),
     goodsAmount: num(bill.goodsAmount),
@@ -124,6 +158,8 @@ function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>): 
     otherTaxes: num(bill.otherTaxes),
     serviceCharge: num(bill.serviceCharge),
     total: num(bill.total),
+    currencyCode: bill.currencyCode,
+    exchangeRate: rateOf(bill.exchangeRate),
   };
 }
 
@@ -142,12 +178,15 @@ function fromCreditNote(note: VendorDebitNote): PurchaseFiscalDocument {
     supplierTaxId: bill?.vendor?.taxId ?? null,
     supplierCountry: bill?.vendor?.country ?? null,
     fiscalNumber: note.supplierFiscalNumber,
+    withoutValidDocument: false,
+    supplierDocumentNumber: null,
     modifiedFiscalNumber: bill?.supplierFiscalNumber ?? null,
     date: toIsoDate(note.date),
     paidOn: null,
     // The note is classified as the purchase it corrects, and how that purchase was paid is not
     // what a note says: a return that codes a note on that column codes it itself.
     fiscalAttributes: bill?.fiscalAttributes ?? {},
+    withholdingRegimeCodes: [],
     paymentFiscalCode: null,
     servicesAmount: services,
     goodsAmount: goods,
@@ -160,6 +199,9 @@ function fromCreditNote(note: VendorDebitNote): PurchaseFiscalDocument {
     otherTaxes: 0,
     serviceCharge: 0,
     total: num(note.amount),
+    // A supplier's note is in the bill's currency, booked at the bill's rate (`VendorDebitNotesService`).
+    currencyCode: bill?.currencyCode ?? '',
+    exchangeRate: rateOf(bill?.exchangeRate),
   };
 }
 
@@ -183,4 +225,10 @@ export function splitLikeBill(
 
 function num(value: number | string | null | undefined): number {
   return Number(value ?? 0);
+}
+
+/** A booked rate, or 1 where none was stored: a document in the books' own currency. */
+function rateOf(rate: number | string | null | undefined): number {
+  const value = Number(rate);
+  return Number.isFinite(value) && value > 0 ? value : 1;
 }

@@ -13,10 +13,11 @@ import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { roundAmount } from '../common/money';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
 const QUANTITY_EPSILON = 0.000001;
-const roundQuantity = (value: number): number => Math.round(value * 1e6) / 1e6;
+const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 export interface Paged<T> {
   items: T[];
@@ -179,7 +180,7 @@ export class GoodsReceiptsService {
       ...row,
       receivedAt: new Date(row.receivedAt).toISOString(),
       lineCount: Number(row.lineCount),
-      value: Math.round(Number(row.value) * 100) / 100,
+      value: roundAmount(Number(row.value)),
     }));
     return { items, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
   }
@@ -198,7 +199,7 @@ export class GoodsReceiptsService {
       const ordered = orderLines.get(line.lineId);
       return {
         ...line,
-        value: Math.round(line.quantity * line.unitCost * 100) / 100,
+        value: roundAmount(line.quantity * line.unitCost),
         ordered: ordered ? Number(ordered.quantity) : null,
         receivedOnOrder: ordered ? Number(ordered.receivedQuantity) : null,
         billedOnOrder: ordered ? Number(ordered.billedQuantity) : null,
@@ -222,7 +223,7 @@ export class GoodsReceiptsService {
       reversalJournalEntryId: receipt.reversalJournalEntryId,
       voidReason: receipt.voidReason,
       voidedAt: receipt.voidedAt,
-      value: Math.round(lines.reduce((sum, line) => sum + line.value, 0) * 100) / 100,
+      value: roundAmount(lines.reduce((sum, line) => sum + line.value, 0)),
       lines,
     };
   }

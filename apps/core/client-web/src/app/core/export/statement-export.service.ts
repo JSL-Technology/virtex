@@ -7,6 +7,7 @@ import {
   IncomeStatementReport,
   ReportAccountLine,
   ReportSection,
+  StatementBlock,
   TrialBalanceReport,
 } from '../../features/reports/data/financial-reporting.service';
 import { ProfitabilityReport } from '../api/profitability.service';
@@ -122,6 +123,12 @@ export class StatementExportService {
     ]);
   }
 
+  /** One block of the income statement under its category's name; nothing when it has no accounts. */
+  private blockRows(r: Reading, category: string, block: StatementBlock): CsvValue[][] {
+    if (block.accounts.length === 0) return [];
+    return [[r.category(category)], ...this.lineRows(r, block.accounts), ['', r.t('reports.export.subtotal'), '', block.total], []];
+  }
+
   private accountHeader(r: Reading): CsvValue[] {
     return [r.t('reports.export.code'), r.t('reports.export.account'), r.t('reports.export.category'), r.t('reports.export.amount')];
   }
@@ -184,10 +191,12 @@ export class StatementExportService {
       ['', r.t('reports.export.total_operating_expenses'), '', report.operatingExpenses.total],
       ['', r.t('reports.export.operating_income'), '', report.operatingIncome],
       [],
-      [r.t('reports.export.non_operating')],
-      ...this.lineRows(r, report.nonOperating.accounts),
+      ...this.blockRows(r, 'NON_OPERATING_REVENUE', report.nonOperating.income),
+      ...this.blockRows(r, 'NON_OPERATING_EXPENSE', report.nonOperating.expenses),
       ['', r.t('reports.export.total_non_operating'), '', report.nonOperating.total],
+      ['', r.t('reports.income_statement.income_before_tax'), '', report.incomeBeforeTax],
       [],
+      ...this.blockRows(r, 'INCOME_TAX_EXPENSE', report.incomeTax),
       ['', r.t('reports.export.net_income'), '', report.netIncome],
     ];
 

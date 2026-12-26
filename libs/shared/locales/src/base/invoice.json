@@ -14,6 +14,9 @@
     "en": "Buyer",
     "pt": "Comprador"
   },
+  "invoice.pdf.contingency_legend_do": {
+    "literal": "e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado para su validez fiscal, a partir de las setenta y dos (72) horas."
+  },
   "invoice.pdf.currency_currency_code": {
     "es": "Moneda: {{currencyCode}}",
     "en": "Currency: {{currencyCode}}",
@@ -101,7 +104,7 @@
   },
   "invoice.pdf.legal_issued_traditional": {
     "es": "Comprobante fiscal numerado de un rango autorizado por la autoridad fiscal ({{authority}}). Válido hasta la fecha indicada arriba, si la tiene.",
-    "en": "Fiscal document numbered from a range authorised by the tax authority ({{authority}}). Valid until the date shown above, if any.",
+    "en": "Fiscal document numbered from a range authorized by the tax authority ({{authority}}). Valid until the date shown above, if any.",
     "pt": "Documento fiscal numerado de uma faixa autorizada pela autoridade fiscal ({{authority}}). Válido até a data indicada acima, se houver."
   },
   "invoice.pdf.line_total": {
@@ -228,5 +231,40 @@
     "es": "Válido hasta: {{date}}",
     "en": "Valid until: {{date}}",
     "pt": "Válido até: {{date}}"
+  },
+  "invoice.pdf.reference_title": {
+    "es": "Documento modificado",
+    "en": "Modified document",
+    "pt": "Documento modificado"
+  },
+  "invoice.pdf.reference_document": {
+    "es": "Comprobante que modifica:",
+    "en": "Document it modifies:",
+    "pt": "Documento que modifica:"
+  },
+  "invoice.pdf.reference_issue_date": {
+    "es": "Fecha del comprobante modificado:",
+    "en": "Date of the modified document:",
+    "pt": "Data do documento modificado:"
+  },
+  "invoice.pdf.reference_reason": {
+    "es": "Motivo:",
+    "en": "Reason:",
+    "pt": "Motivo:"
+  },
+  "invoice.pdf.excise_total": {
+    "es": "Impuestos selectivos",
+    "en": "Excise taxes",
+    "pt": "Impostos seletivos"
+  },
+  "invoice.pdf.excise_detail": {
+    "es": "Detalle de impuestos selectivos por código",
+    "en": "Excise taxes by code",
+    "pt": "Impostos seletivos por código"
+  },
+  "invoice.pdf.gratuitous_legend": {
+    "es": "ENTREGA GRATUITA — sin cargo para el cliente. Los impuestos indicados los asume el emisor.",
+    "en": "FREE-OF-CHARGE DELIVERY — no charge to the customer. The taxes shown are borne by the issuer.",
+    "pt": "ENTREGA GRATUITA — sem custo para o cliente. Os impostos indicados são assumidos pelo emitente."
   }
 }

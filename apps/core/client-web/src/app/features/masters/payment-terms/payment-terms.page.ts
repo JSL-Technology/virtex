@@ -7,6 +7,8 @@ import { TranslateModule, VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 import {
   MAX_PAYMENT_TERM_DAYS,
   MAX_PAYMENT_TERM_INSTALLMENTS,
+  installmentsPercentageLeft,
+  installmentsPercentageTotal,
   paymentTermProblem,
   type LocalizedName,
   type PaymentTermDefinition,
@@ -137,7 +139,7 @@ export class PaymentTermsPage implements OnInit {
   /** The percentages typed so far, so the person sees how far from 100 % they are. */
   readonly percentageTotal = computed(() => {
     this.formValue();
-    return Math.round(this.definitionInForm().installments.reduce((sum, part) => sum + part.percentage, 0) * 100) / 100;
+    return installmentsPercentageTotal(this.definitionInForm().installments);
   });
 
   ngOnInit(): void {
@@ -199,7 +201,7 @@ export class PaymentTermsPage implements OnInit {
     const typed = this.definitionInForm().installments;
     const last = typed[parts - 1];
     // The new installment starts on what is left to reach 100 %, thirty days after the last one.
-    const left = Math.max(0, Math.round((100 - this.percentageTotal()) * 100) / 100);
+    const left = installmentsPercentageLeft(typed);
     this.installments.push(this.installmentGroup(left, Math.min((last?.dueDays ?? 0) + 30, this.maxDays)));
   }
 

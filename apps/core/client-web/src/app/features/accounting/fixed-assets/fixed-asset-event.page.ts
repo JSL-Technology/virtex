@@ -19,6 +19,7 @@ import { CurrenciesService, Currency } from '../../../core/api/currencies.servic
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { CapitalizationInput, FixedAsset, FixedAssetEventAssessment, FixedAssetEventInput, FixedAssetEventType, FixedAssetsService } from '../data/fixed-assets.service';
 import { CapitalizationFieldsComponent, capitalizationGroup, capitalizationOf } from './capitalization-fields.component';
+import { roundTyped, toCents } from '@virtex/shared/money';
 
 const TYPES: readonly FixedAssetEventType[] = ['ADDITION', 'IMPAIRMENT', 'IMPAIRMENT_REVERSAL', 'REVALUATION', 'PARTIAL_DISPOSAL', 'TRANSFER'];
 
@@ -160,7 +161,7 @@ export class FixedAssetEventPage implements OnInit {
   readonly revalued = computed(() => !!this.asset()?.revaluedOn);
   /** The currencies an addition may have been bought in: the company's, but not its books' own. */
   readonly currencies = signal<Currency[]>([]);
-  readonly foreignCurrencies = computed(() => this.currencies().filter((currency) => currency.code.toUpperCase() !== this.locale.currency().toUpperCase()));
+  readonly foreignCurrencies = computed(() => this.currencies().filter((currency) => currency.code.toUpperCase() !== this.locale.currency()?.toUpperCase()));
   /** Whether the addition was bought in another currency: its fields take the amount's place. */
   boughtInForeign(): boolean {
     return this.form.controls.boughtInForeign.value === true;
@@ -176,7 +177,7 @@ export class FixedAssetEventPage implements OnInit {
   /** The carrying amount now: cost less depreciation and impairment. */
   readonly carrying = computed(() => {
     const asset = this.asset();
-    return asset ? Math.round((asset.cost - asset.accumulatedDepreciation - (asset.accumulatedImpairment ?? 0)) * 100) / 100 : 0;
+    return asset ? roundTyped(asset.cost - asset.accumulatedDepreciation - (asset.accumulatedImpairment ?? 0)) : 0;
   });
   /** Whether the result's account is asked: always at cost; for a revalued asset, when the preview says it takes a part. */
   readonly counterShown = computed(() => {
@@ -260,7 +261,7 @@ export class FixedAssetEventPage implements OnInit {
         input: {
           ...base,
           ...(foreign
-            ? { transactionCurrency: currency, transactionAmount: Math.round(Number(value.transactionAmount) * 100) / 100, ...(rate !== null ? { transactionRate: rate } : {}) }
+            ? { transactionCurrency: currency, transactionAmount: roundTyped(value.transactionAmount), ...(rate !== null ? { transactionRate: rate } : {}) }
             : { amount: Number(value.amount) }),
           lifeExtensionMonths: Math.max(0, Math.trunc(Number(value.lifeExtensionMonths ?? 0))),
           ...(this.hasTaxBook() ? { addToTaxBasis: value.addToTaxBasis !== false } : {}),
@@ -322,7 +323,7 @@ export class FixedAssetEventPage implements OnInit {
       measure = { units };
     } else if (value.partMeasure === 'cost') {
       const cost = Number(value.costPortion);
-      if (!given(value.costPortion) || !(cost > 0) || (asset && !(Math.round(cost * 100) < Math.round(asset.cost * 100)))) {
+      if (!given(value.costPortion) || !(cost > 0) || (asset && !(toCents(cost) < toCents(asset.cost)))) {
         return { problem: 'fixed_assets.partial_disposal_cost_invalid', params: { cost: this.format.number(asset?.cost ?? 0, '1.2-2') } };
       }
       measure = { costPortion: cost };
@@ -417,7 +418,7 @@ export class FixedAssetEventPage implements OnInit {
 export function partAccountsMissing(input: FixedAssetEventInput, assessment: FixedAssetEventAssessment): string[] {
   const missing: string[] = [];
   if ((input.proceeds ?? 0) > 0 && !input.cashAccountId) missing.push('fixed_assets.proceeds_account_required');
-  const cents = Math.round(assessment.resultChange * 100);
+  const cents = toCents(assessment.resultChange);
   if (cents > 0 && !input.gainAccountId) missing.push('fixed_assets.gain_account_required');
   if (cents < 0 && !input.lossAccountId) missing.push('fixed_assets.loss_account_required');
   return missing;

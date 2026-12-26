@@ -32,7 +32,9 @@ import { BASE_TABLES_SQL, BaseTableRow, coverageGaps } from './tenant-table-clas
  * ESTA CONEXIÓN, que es falsa en tres casos distintos:
  *
  *  1. el rol es superusuario, o tiene `BYPASSRLS` — las salta siempre, por definición;
- *  2. el rol posee tablas con política donde el `FORCE` no está puesto — el dueño está exento;
+ *  2. el rol posee tablas con política — el dueño está exento si el `FORCE` no está puesto, y lo
+ *     está también donde lleva la política propia con la que mantiene el esquema sin ser
+ *     superusuario (`virtex_let_owner_maintain`);
  *  3. no hay políticas.
  *
  * Los tres se informan por separado, porque el remedio de cada uno es distinto.
@@ -136,14 +138,17 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
           ) AS "bypasses",
           (SELECT count(*)::int FROM pg_policies
             WHERE schemaname = 'public' AND policyname = 'tenant_isolation') AS "policies",
-          -- Tablas con política que este rol POSEE y en las que el FORCE no está puesto: ahí el
-          -- dueño sigue exento y la política no le aplica.
+          -- Tablas con política que este rol POSEE y en las que está exento: sin el FORCE, o con
+          -- la política que lo deja verlo todo para mantener el esquema.
           (SELECT count(*)::int
              FROM pg_class c
              JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
              JOIN pg_policies p ON p.tablename = c.relname AND p.policyname = 'tenant_isolation'
             WHERE pg_get_userbyid(c.relowner) = current_user
-              AND NOT c.relforcerowsecurity) AS "exempt"
+              AND (NOT c.relforcerowsecurity
+                   OR EXISTS (SELECT 1 FROM pg_policy o
+                               WHERE o.polrelid = c.oid AND o.polname = 'schema_owner' AND c.relowner = ANY (o.polroles)))
+          ) AS "exempt"
       `)) as [typeof row];
     } catch (error) {
       // No poder comprobarlo no es lo mismo que comprobar que está mal, pero tampoco es comprobar
@@ -222,8 +227,7 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
     }
     if (row.exempt > 0) {
       problems.push(
-        `el rol "${row.user}" posee ${row.exempt} tabla(s) con política donde FORCE ROW LEVEL ` +
-          'SECURITY no está puesto, así que ahí está exento',
+        `el rol "${row.user}" posee ${row.exempt} tabla(s) con política, y como dueño está exento de ella`,
       );
     }
 

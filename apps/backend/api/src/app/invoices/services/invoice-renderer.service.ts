@@ -1,14 +1,15 @@
+import { fiscalQrDataUri } from '@virtex/shared/fiscal-qr';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { nextDueDateOf } from '../../shared/statements/open-installments';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as handlebars from 'handlebars';
 import * as puppeteer from 'puppeteer';
-import * as QRCode from 'qrcode';
 import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { FiscalSubmission } from '../../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../../einvoicing/entities/fiscal-submission.entity';
 import { minorUnitsFor } from '../../currencies/currency-catalogue';
+import { fromMinorUnits, toMinorUnits } from '../../common/money';
 import { InternalServerError } from '../../i18n/localized.exception';
 import {
   DEFAULT_LANGUAGE,
@@ -29,6 +30,7 @@ import { displayTypeOf } from '../../storage/display-types';
 import {
   divisionName,
   findIdentityDocumentSpec,
+  type FiscalDocumentTypeSpec,
   fiscalDocumentTypesFor,
   fiscalIdentifierLabel,
   knownMarket,
@@ -58,6 +60,27 @@ export interface InvoiceRenderContext {
    * it is how they read their screen, not how the company writes to its customers.
    */
   regionalFormat?: RegionalFormat | null;
+  /**
+   * The document a note modifies, as the note must print it (audit 2026-12-13, A-01): a Dominican
+   * E33/E34 shows the e-NCF it modifies, that document's date and why (*Informe Técnico e-CF*,
+   * representación impresa; Formato e-CF, sección InformacionReferencia). Null on an invoice.
+   */
+  modifies?: PrintedReference | null;
+}
+
+/** The document a note modifies, as printed on the note. */
+export interface PrintedReference {
+  /** The fiscal number of the modified document (the e-NCF), or its internal number without one. */
+  fiscalNumber: string | null;
+  documentNumber: string;
+  /** `YYYY-MM-DD`. */
+  issueDate: string;
+  /** The product's reason (`AdjustmentReason`), translated when printed. */
+  reason: string | null;
+  /** What the issuer wrote on the note. */
+  reasonText: string | null;
+  /** The authority's code for the reason (the DGII's `CodigoModificacion`). */
+  reasonCode: string | null;
 }
 
 /** The printed invoice. Named apart from the e-mail's `invoice.hbs` so the two can never collide. */
@@ -210,11 +233,15 @@ export class InvoiceRendererService implements OnModuleDestroy {
   /** The same document as HTML — used by the PDF path and served directly for on-screen printing. */
   async renderHtml(context: InvoiceRenderContext): Promise<string> {
     const template = this.compiledTemplate();
-    const { invoice, organization, submission } = context;
+    const { invoice, organization } = context;
+    // The e-CF that replaced a pre-printed document went to the authority only (Decreto 587-24,
+    // art. 41): the buyer's document is still the paper one, and its print shows none of the
+    // replacement's verification, number or signature.
+    const submission = context.submission?.replacesFiscalNumber ? null : context.submission;
     const house = normaliseRegionalFormat(context.regionalFormat);
 
     const [qrDataUri, logoDataUri] = await Promise.all([
-      submission?.verificationUrl ? this.qrDataUri(submission.verificationUrl) : Promise.resolve(null),
+      submission?.verificationUrl ? this.qrDataUri(submission.verificationUrl, organization.country) : Promise.resolve(null),
       this.logoDataUri(organization),
     ]);
     const decimals = minorUnitsFor(invoice.currencyCode);
@@ -235,6 +262,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
     const documentKind = this.documentKind(issuerCountry, invoice);
     const electronic = documentKind?.isElectronic === true;
     const issued = invoice.status !== InvoiceStatus.DRAFT && Boolean(invoice.issuedAt ?? invoice.fiscalNumber);
+    const typeTitle = issued && documentKind && knownMarket(issuerCountry)?.documents.printedTitle === 'TYPE_NAME' ? documentKind.name : null;
     const authority = knownMarket(issuerCountry)?.profile.fiscalAuthority ?? null;
     // The issuer's market names its own consumption tax; the column used to read whatever the
     // reader's regional patch said, so a Honduran invoice printed «Impuesto» for its ISV.
@@ -245,12 +273,14 @@ export class InvoiceRendererService implements OnModuleDestroy {
     // not from the issuer's profile — a Dominican tenant invoicing a Colombian customer must print
     // "NIT", not "Cédula" (M-07). A customer with no recorded type falls back to a neutral,
     // translated label rather than the English literal `'ID'` the template used to embed.
-    const customerDoc = invoice.customer?.identityDocumentTypeCode
-      ? findIdentityDocumentSpec(
-          invoice.customer.identityDocumentCountry ?? issuerCountry,
-          invoice.customer.identityDocumentTypeCode,
-        )
-      : null;
+    // The kind is the one the document froze with the number it prints (QA-04); the customer's only
+    // for a document drafted before it was, and only while the customer still holds that number.
+    const frozenKind = invoice.customerTaxIdType
+      ? { code: invoice.customerTaxIdType, country: invoice.customerTaxIdCountry ?? issuerCountry }
+      : invoice.customer?.identityDocumentTypeCode && (!invoice.customerTaxId || invoice.customerTaxId === invoice.customer.taxId)
+        ? { code: invoice.customer.identityDocumentTypeCode, country: invoice.customer.identityDocumentCountry ?? issuerCountry }
+        : null;
+    const customerDoc = frozenKind ? findIdentityDocumentSpec(frozenKind.country, frozenKind.code) : null;
 
     const format = (value: number): string =>
       withNumberSymbols(
@@ -292,7 +322,9 @@ export class InvoiceRendererService implements OnModuleDestroy {
         (customerDoc
           ? this.i18n.translate(customerDoc.labelKey, language)
           : this.i18n.translate('invoices.detail.tax_id_generic', language)),
-      title: this.i18n.translate(this.documentTitleKey(invoice), language),
+      // The DGII's denomination of the type where the market prescribes it (QA-21), else the generic name.
+      title: typeTitle ?? this.i18n.translate(this.documentTitleKey(invoice), language),
+      titleIsTypeName: typeTitle !== null,
       taxColumnHeader,
       currencyCode: invoice.currencyCode,
       issueDate: formatDate(invoice.issueDate, locale, house),
@@ -313,12 +345,28 @@ export class InvoiceRendererService implements OnModuleDestroy {
             until: formatDate(invoice.earlyPaymentDiscount.until, locale, house),
           }
         : null,
+      // The note's reference to what it modifies (A-01): printed, not only declared in the XML.
+      reference: context.modifies
+        ? {
+            fiscalNumber: context.modifies.fiscalNumber ?? context.modifies.documentNumber,
+            issueDate: formatDate(context.modifies.issueDate, locale, house),
+            reason: context.modifies.reason
+              ? this.i18n.translate(`invoices.adjustment_reason.${context.modifies.reason.toLowerCase()}`, language)
+              : null,
+            reasonText: context.modifies.reasonText,
+            reasonCode: context.modifies.reasonCode,
+          }
+        : null,
+      // The excise the total contains, by the authority's code (A-02; RI model 1.4). It was part of
+      // the total and printed nowhere, so a buyer could not reconcile the figures.
+      excises: this.excisesOf(invoice, issuerCountry, format),
       totals: {
         subtotal: format(invoice.subtotal),
         discount: invoice.discountTotal > 0 ? format(invoice.discountTotal) : null,
         taxed: format(invoice.taxedTotal),
         exempt: invoice.exemptTotal > 0 ? format(invoice.exemptTotal) : null,
         tax: format(invoice.tax),
+        excise: Number(invoice.excise) > 0 ? format(invoice.excise) : null,
         serviceCharge: invoice.serviceCharge > 0 ? format(invoice.serviceCharge) : null,
         taxWithheld: invoice.taxWithheld > 0 ? format(invoice.taxWithheld) : null,
         incomeTaxWithheld:
@@ -327,12 +375,18 @@ export class InvoiceRendererService implements OnModuleDestroy {
         netReceivable:
           invoice.netReceivable !== invoice.total ? format(invoice.netReceivable) : null,
       },
+      // A delivery free of charge says so on its face (F-07): the figures are its value and the
+      // tax on it, and none of it is charged to the customer.
+      gratuitous: invoice.consideration === 'GRATUITOUS',
       fiscal: {
         number: invoice.fiscalNumber,
         documentType: invoice.fiscalDocumentType,
         validUntil: invoice.fiscalNumberExpiresAt ? formatDate(invoice.fiscalNumberExpiresAt, locale, house) : null,
         securityCode: submission?.documentKey ?? null,
-        signedAt: submission?.sentAt ? formatDateTime(submission.sentAt, locale, house) : null,
+        // The signing time the signed document states, verbatim: it is also the QR's `FechaFirma`, and
+        // the DGII requires the printed one to be it (*Informe Técnico e-CF* §18.2.3). The time it
+        // was sent only where a regime records no signing time of its own.
+        signedAt: submission?.signatureTime ?? (submission?.sentAt ? formatDateTime(submission.sentAt, locale, house) : null),
         status: submission?.status ?? null,
         qrDataUri,
         qrUrl: submission?.verificationUrl ?? null,
@@ -347,11 +401,63 @@ export class InvoiceRendererService implements OnModuleDestroy {
         electronic: issued && electronic,
         traditional: issued && Boolean(invoice.fiscalNumber) && documentKind !== null && !electronic,
         authority,
+        // Issued while the authority could not be reached and not received by it yet: the market's
+        // own legend says so on the document handed to the buyer (DO: Decreto 587-24, art. 40.1).
+        contingencyLegend: this.contingencyLegend(issuerCountry, issued && electronic, submission, language),
       },
     });
   }
 
   // ── Internals ──────────────────────────────────────────────────────────────
+
+  /**
+   * The document's excises summed by code and rate, with the market's own name for each, from the
+   * lines' snapshot (`exciseDetails`). A line whose excise is the tenant's own carries no detail;
+   * the total still prints, under the market's generic heading.
+   */
+  private excisesOf(
+    invoice: Invoice,
+    country: string,
+    format: (value: number) => string,
+  ): Array<{ code: string; label: string; rate: string; amount: string }> {
+    const catalogue = new Map((knownMarket(country)?.taxes.excise?.taxes ?? []).map((tax) => [tax.code, tax]));
+    // Summed in the currency's minor units, so the printed total is the sum of the lines' amounts.
+    const sums = new Map<string, { code: string; rate: number; minor: number }>();
+    for (const line of invoice.lineItems ?? []) {
+      for (const excise of line.exciseDetails?.excises ?? []) {
+        const key = `${excise.code}|${excise.printedRate}`;
+        const sum = sums.get(key) ?? { code: excise.code, rate: Number(excise.printedRate) || 0, minor: 0 };
+        sum.minor += toMinorUnits(Number(excise.amount) || 0, invoice.currencyCode);
+        sums.set(key, sum);
+      }
+    }
+    return [...sums.values()]
+      .filter((sum) => sum.minor > 0)
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((sum) => {
+        const tax = catalogue.get(sum.code);
+        // A percentage prints as one; a specific excise prints the amount in force per unit.
+        const percent = tax ? tax.kind !== 'SPECIFIC' : sum.rate <= 100;
+        return {
+          code: sum.code,
+          label: tax?.label ?? sum.code,
+          rate: percent ? `${trimTrailingZeros(sum.rate)}%` : format(sum.rate),
+          amount: format(fromMinorUnits(sum.minor, invoice.currencyCode)),
+        };
+      });
+  }
+
+  private contingencyLegend(
+    country: string,
+    electronic: boolean,
+    submission: Pick<FiscalSubmission, 'status' | 'contingencySince'> | null | undefined,
+    language: Parameters<I18nService['translate']>[1],
+  ): string | null {
+    const legendKey = knownMarket(country)?.documents.contingency?.offlineLegendKey;
+    if (!legendKey || !electronic || !submission?.contingencySince) return null;
+    if (receivedByAuthority(submission.status)) return null;
+    return this.i18n.translate(legendKey, language);
+  }
 
   private compiledTemplate(): HandlebarsTemplateDelegate {
     if (this.template) return this.template;
@@ -410,9 +516,9 @@ export class InvoiceRendererService implements OnModuleDestroy {
     }
   }
 
-  private async qrDataUri(url: string): Promise<string | null> {
+  private async qrDataUri(url: string, countryCode: string | null | undefined): Promise<string | null> {
     try {
-      return await QRCode.toDataURL(url, { margin: 0, width: 240, errorCorrectionLevel: 'M' });
+      return await fiscalQrDataUri(url, { width: 240, errorCorrectionLevel: 'M', version: knownMarket(countryCode)?.einvoicing.printedQrVersion });
     } catch (error) {
       // A missing QR must not stop the document from printing; the URL is still shown as text.
       this.logger.warn(`No se pudo generar el código QR del comprobante: ${(error as Error).message}`);
@@ -420,15 +526,8 @@ export class InvoiceRendererService implements OnModuleDestroy {
     }
   }
 
-  /**
-   * The document's own name, as a catalogue key.
-   *
-   * `NOTA DE CRÉDITO` printed on a document sent to a reader who does not read Spanish is not a
-   * fiscal requirement, it is an untranslated string: the Dominican norm prescribes the e-NCF and
-   * the document-type code, both of which are printed separately and unchanged.
-   */
   /** The catalogue entry of the document's type in the issuer's market, or null when it has none. */
-  private documentKind(country: string, invoice: Invoice): { isElectronic: boolean } | null {
+  private documentKind(country: string, invoice: Invoice): FiscalDocumentTypeSpec | null {
     const catalogue = fiscalDocumentTypesFor(country);
     const type = (invoice.fiscalDocumentType ?? '').toUpperCase();
     if (type) {
@@ -446,6 +545,10 @@ export class InvoiceRendererService implements OnModuleDestroy {
     );
   }
 
+  /**
+   * The document's generic name, as a catalogue key, for a market that prescribes no denomination
+   * (`MarketDocuments.printedTitle`): translated, because there it is a description, not a legal name.
+   */
   private documentTitleKey(invoice: Invoice): string {
     switch (invoice.type) {
       case InvoiceType.CREDIT_NOTE:

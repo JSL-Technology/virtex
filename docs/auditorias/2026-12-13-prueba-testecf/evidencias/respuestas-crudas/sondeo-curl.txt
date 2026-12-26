@@ -1,0 +1,27 @@
+Sondeo directo (curl) de los servicios de TesteCF — 13-dic-2026, 22:24 UTC (18:24 hora de RD)
+Base: https://ecf.dgii.gov.do/testecf  ·  Consumo: https://fc.dgii.gov.do/testecf
+Token «abc» o «token-invalido»: un Bearer que la DGII no emitió.
+
+Servicio                                                      Petición                   Respuesta
+-----------------------------------------------------------------------------------------------------------------
+autenticacion/api/autenticacion/semilla                       GET                        200 application/xml, SemillaModel indentado (valor, fecha -04:00), 0,4-1,3 s
+autenticacion/api/autenticacion/validarsemilla                POST sin cuerpo            411 HTML (IIS: Length Required)
+autenticacion/api/autenticacion/validarsemilla                POST semilla firmada (*)   400 application/json: "Tipo de certificado no admitido" (cadena JSON sin objeto)
+recepcion/api/facturaselectronicas                            POST sin token             401 sin cuerpo
+recepcion/api/facturaselectronicas                            POST token inválido        401 sin cuerpo, WWW-Authenticate: Bearer error="invalid_token" (10/10)
+consultaresultado/api/consultas/estado                        GET token inválido         401 sin cuerpo
+consultatrackids/api/trackids/consulta                        GET token inválido         401 sin cuerpo
+consultaestado/api/consultas/estado                           GET token inválido         401 sin cuerpo
+aprobacioncomercial/api/aprobacioncomercial                   POST token inválido        401 sin cuerpo
+anulacionrangos/api/operaciones/anularrango                   POST token inválido        401 sin cuerpo
+consultadirectorio/api/consultas/obtenerdirectorioporrnc      GET token inválido         401 sin cuerpo
+fc: recepcionfc/api/recepcion/ecf                             POST sin token             401
+fc: recepcionfc/api/recepcion/ecf                             POST token inválido        401 en 8/10 y 500 text/html vacío (pasarela Citrix) en 2/10; antes, 2 de 5 más
+fc: consultarfce/api/Consultas/Consulta                       GET token inválido         401 sin cuerpo
+certecf: consultatrackids/api/trackids/consulta               GET                        404 HTML de IIS (el servicio no existe en CerteCF)
+certecf: autenticacion/api/autenticacion/semilla              GET                        200 application/xml
+consultatimbre (QR del E31 generado)                          GET                        200 HTML «No fue encontrada la factura (e-CF).»
+consultatimbre con solo 2 parámetros, o con «+» en FechaFirma GET                        200 HTML, el mismo texto: la página no valida parámetros
+fc: consultatimbrefc (QR de consumo)                          GET                        200 HTML «No fue encontrada la factura (e-CF)»
+
+(*) firmada por EcfSignerService con el certificado de prueba autofirmado; ver servicios-producto-testecf.txt.

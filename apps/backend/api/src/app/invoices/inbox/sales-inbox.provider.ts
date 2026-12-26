@@ -7,6 +7,7 @@ import {
   ModuleInbox,
   ModuleInboxPort,
 } from '../../shared/inbox/module-inbox.port';
+import { toIsoDate } from '../../common/dates';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { Invoice, InvoiceStatus } from '../entities/invoice.entity';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
@@ -62,14 +63,14 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
       ...overdue.map((invoice) => ({
         id: invoice.id,
         titleKey: 'inbox.sales.overdue_invoice',
-        titleParams: { number: invoice.invoiceNumber ?? invoice.id.slice(0, 8) },
+        titleParams: { number: nameOf(invoice) },
         route: `/invoices/${invoice.id}`,
         blockedSince: new Date(invoice.dueDate).toISOString(),
       })),
       ...drafts.map((invoice) => ({
         id: invoice.id,
         titleKey: 'inbox.sales.draft_invoice',
-        titleParams: { number: invoice.invoiceNumber ?? invoice.id.slice(0, 8) },
+        titleParams: { number: nameOf(invoice) },
         route: `/invoices/${invoice.id}`,
         blockedSince: new Date(invoice.issueDate).toISOString(),
       })),
@@ -79,4 +80,9 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
 
     return { moduleId: this.moduleId, count: draftCount + overdueCount, items };
   }
+}
+
+/** A draft has no number yet: whose it is and from when tell it apart, not eight characters of its id. */
+function nameOf(invoice: Pick<Invoice, 'invoiceNumber' | 'customerName' | 'issueDate'>): string {
+  return invoice.invoiceNumber || [invoice.customerName, toIsoDate(invoice.issueDate)].filter(Boolean).join(' · ');
 }

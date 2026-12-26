@@ -24,6 +24,7 @@ export enum StepUpScope {
   IMPERSONATE = 'impersonate',
   MANAGE_ROLES = 'manage_roles',
   REGISTER_PASSKEY = 'register_passkey',
+  REMOVE_PASSKEY = 'remove_passkey',
   MANAGE_USERS = 'manage_users',
   MANAGE_USER_STATUS = 'manage_user_status',
   MANAGE_USER_CREDENTIALS = 'manage_user_credentials',
@@ -37,6 +38,8 @@ export enum StepUpScope {
   MOVE_FUNDS = 'move_funds',
   MANAGE_BANK_ACCOUNTS = 'manage_bank_accounts',
   MANAGE_FISCAL_CREDENTIALS = 'manage_fiscal_credentials',
+  RECONCILE_FISCAL_DOCUMENT = 'reconcile_fiscal_document',
+  MANAGE_INTEGRATIONS = 'manage_integrations',
 }
 
 /**
@@ -53,6 +56,7 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.IMPERSONATE,
   StepUpScope.REVOKE_SESSION,
   StepUpScope.REGISTER_PASSKEY,
+  StepUpScope.REMOVE_PASSKEY,
   StepUpScope.ENABLE_2FA,
   StepUpScope.MANAGE_ROLES,
   StepUpScope.REVEAL_SESSION_ORIGIN,
@@ -63,6 +67,8 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.MOVE_FUNDS,
   StepUpScope.MANAGE_BANK_ACCOUNTS,
   StepUpScope.MANAGE_FISCAL_CREDENTIALS,
+  StepUpScope.RECONCILE_FISCAL_DOCUMENT,
+  StepUpScope.MANAGE_INTEGRATIONS,
 ]);
 
 /**

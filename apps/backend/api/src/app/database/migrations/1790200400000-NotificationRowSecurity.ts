@@ -14,7 +14,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * ## The policies
  *
  *   - `notification_recipient_reads` (SELECT) and `notification_recipient_updates` (UPDATE): the
- *     person's own notices (`app.current_user_id`, ADR-0041), those of the company they are acting
+ *     person's own notices (`app.current_user_id`, ADR-0043), those of the company they are acting
  *     in and those of no company. Another company's notices of the same person stay hidden while
  *     they act elsewhere, as the bell already showed them; another person's, always.
  *   - `notification_company_sends` (INSERT): a notice about the company the connection acts for,
@@ -162,6 +162,9 @@ export class NotificationRowSecurity1790200400000 implements MigrationInterface 
       CREATE POLICY notification_company_settles ON "notification" FOR UPDATE TO virtex_company_notices
         USING ("organization_id" = ${COMPANY}) WITH CHECK ("organization_id" = ${COMPANY})
     `);
+    // The schema's owner maintains every company's rows here too, as on every table under row-level
+    // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
+    await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
@@ -177,6 +180,7 @@ export class NotificationRowSecurity1790200400000 implements MigrationInterface 
     }
     await queryRunner.query(`ALTER TABLE "notification" NO FORCE ROW LEVEL SECURITY`);
     await queryRunner.query(`ALTER TABLE "notification" DISABLE ROW LEVEL SECURITY`);
+    await queryRunner.query(`DROP POLICY IF EXISTS schema_owner ON "notification"`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS public.notification_last_sent(text)`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS public.notification_settle_link(text, text, text)`);
     await queryRunner.query(`

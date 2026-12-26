@@ -1,0 +1,19 @@
+NO DOWNLOAD /^Anticipo/ []
+SAVED /^IR-2/ dl/returns/IR-2_borrador_202612.txt IR-2_borrador_202612.txt []
+SAVED /^IR-1/ dl/returns/IR-17_borrador_202612.txt IR-17_borrador_202612.txt []
+NO DOWNLOAD /^623/ []
+NO DOWNLOAD /^Novedades TSS/ []
+RESPS [
+ "400 GET /compliance/returns/ANTICIPO-ISR?year=2026&month=12 {\"statusCode\":400,\"code\":\"compliance.return_option_required\",\"messageKey\":\"compliance.return_option_required\",\"params\":{\"option\":\"ingresosBrutosAnterior\",\"code\":\"ANTICIPO-ISR\"},\"timestamp\":\"2026-12-19T07:06:36.839Z\",\"path\":\"/api/v1/compliance/returns/ANTICIPO-ISR?year=2026&month=12\"}",
+ "200 GET /compliance/returns/IR-2?year=2026&month=12 [text/plain; charset=utf-8]",
+ "200 GET /compliance/returns/IR-17?year=2026&month=12 [text/plain; charset=utf-8]",
+ "422 GET /compliance/returns/623?year=2026&month=12 {\"statusCode\":422,\"code\":\"compliance.report_623_nothing_withheld\",\"messageKey\":\"compliance.report_623_nothing_withheld\",\"params\":{},\"timestamp\":\"2026-12-19T07:07:04.404Z\",\"path\":\"/api/v1/compliance/returns/623?year=2026&month=12\"}",
+ "403 GET /compliance/returns/novedades?year=2026&month=12 {\"statusCode\":403,\"code\":\"compliance.return_needs_permission\",\"messageKey\":\"compliance.return_needs_permission\",\"params\":{\"code\":\"novedades\",\"permission\":\"payroll:view\"},\"timestamp\":\"2026-12-19T07:07:30.229Z\",\"path\":\"/api/v1/compliance/returns/novedades?year=2026&month=12\"}"
+]
+console=3 pageerror=0 failed=0 http>=400=3
+   [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+   [error] Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)
+   [error] Failed to load resource: the server responded with a status of 403 (Forbidden)
+   400 GET /api/v1/compliance/returns/ANTICIPO-ISR?year=2026&month=12 {"statusCode":400,"code":"compliance.return_option_required","messageKey":"compliance.return_option_required","params":{"option":"ingresosBrutosAnterior","code":"ANTICIPO-ISR"},"timestamp":"2026-12-19T07:06:36.839Z","path":"/api/v1/compliance/returns/ANTICIPO-ISR?year=2026&month=12"}
+   422 GET /api/v1/compliance/returns/623?year=2026&month=12 {"statusCode":422,"code":"compliance.report_623_nothing_withheld","messageKey":"compliance.report_623_nothing_withheld","params":{},"timestamp":"2026-12-19T07:07:04.404Z","path":"/api/v1/compliance/returns/623?year=2026&month=12"}
+   403 GET /api/v1/compliance/returns/novedades?year=2026&month=12 {"statusCode":403,"code":"compliance.return_needs_permission","messageKey":"compliance.return_needs_permission","params":{"code":"novedades","permission":"payroll:view"},"timestamp":"2026-12-19T07:07:30.229Z","path":"/api/v1/compliance/returns/novedades?year=2026&month=12"}

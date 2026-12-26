@@ -27,7 +27,7 @@ const EXEMPT: Record<string, string> = {
 
 /**
  * A unit of work of the job's own company: `TenantUnitOfWork.run(job.data.organizationId, ...)`
- * (ADR-0039), or the primitive underneath it.
+ * (ADR-0041), or the primitive underneath it.
  */
 const TENANT_SCOPE = /\bdb\.run\(\s*job\.data\.organizationId\b|\brunAsTenantJob\(/;
 

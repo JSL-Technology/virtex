@@ -37,7 +37,7 @@ import { SYSTEM_JOURNALS } from '../../apps/backend/api/src/app/contracts/ledger
 
 /** A tax id that passes each country's real check-digit algorithm. */
 const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; taxId: string; kind: string }> = [
-  { country: 'DO', taxId: '131190317', kind: 'company' },
+  { country: 'DO', taxId: '131190316', kind: 'company' },
   { country: 'US', taxId: '12-3456789', kind: 'company' },
   { country: 'MX', taxId: 'DEM010203AB5', kind: 'company' },
   { country: 'CL', taxId: '76086428-5', kind: 'company' },
@@ -111,7 +111,7 @@ async function main() {
         planSlug: plan.slug,
         status: PendingRegistrationStatus.PENDING,
         expiresAt: new Date(Date.now() + 3_600_000),
-      } as never),
+      }),
     );
 
     let user: User;
@@ -204,6 +204,18 @@ async function main() {
     );
     check(`${identity.country}: final consumer seeded`, finalConsumers === 1, `${finalConsumers} rows`);
     check(`${identity.country}: default product category`, (await countOf('product_categories')) >= 1);
+    // In the signup's own transaction (ARQ-11): a listener of the company's creation used to seed
+    // them on another connection before the signup committed, and found no company to seed.
+    const terms: Array<{ code: string; isDefault: boolean }> = await ds.query(
+      `SELECT code, is_default AS "isDefault" FROM payment_terms WHERE organization_id = $1 AND is_active ORDER BY code`,
+      [orgId],
+    );
+    check(
+      `${identity.country}: standard payment terms, due on receipt by default`,
+      terms.map((term) => term.code).join(',') === 'NET00,NET15,NET30,NET60' &&
+        terms.filter((term) => term.isDefault).map((term) => term.code).join(',') === 'NET00',
+      JSON.stringify(terms),
+    );
     const tills = Number(
       (
         await ds.query(

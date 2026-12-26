@@ -76,6 +76,7 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
       db.uow.getRepository(JournalEntryAttachment),
       db.uow,
       {} as never,
+      {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
@@ -171,7 +172,10 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
   const linesOf = async (entryId: string) =>
     (
       await db.admin.query<Array<{ account_id: string; debit: string; credit: string }>>(
-        `SELECT "account_id", "debit"::text AS debit, "credit"::text AS credit FROM "journal_entry_lines" WHERE "journal_entry_id" = $1`,
+        // By account code, so that two lines of one amount always come in the same order.
+        `SELECT line."account_id", line."debit"::text AS debit, line."credit"::text AS credit
+           FROM "journal_entry_lines" line JOIN "accounts" account ON account."id" = line."account_id"
+          WHERE line."journal_entry_id" = $1 ORDER BY account."code"`,
         [entryId],
       )
     )

@@ -1,5 +1,6 @@
 import { Audited } from '../../audit/audited.decorator';
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -11,6 +12,7 @@ import {
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
+import { PosSigningLease } from './pos-signing-lease.entity';
 
 export enum PosSaleStatus {
   PAID = 'PAID',
@@ -54,16 +56,24 @@ export interface PosPayment {
 @Index('IDX_pos_sales_org_branch', ['organizationId', 'branchId'])
 @Audited()
 @Entity({ name: 'pos_sales' })
+@Check('CHK_pos_sales_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
+@Check('CHK_pos_sales_buyer_named', `"customer_tax_id" IS NULL OR "customerName" IS NOT NULL`)
 @Index('IDX_pos_sales_org_created', ['organizationId', 'createdAt'])
+@Index('UQ_pos_sales_org_idempotency_key', ['organizationId', 'idempotencyKey'], { unique: true, where: '"idempotency_key" IS NOT NULL' })
 @Index('IDX_pos_sales_org_shift', ['organizationId', 'shiftId'])
+@Index('IDX_pos_sales_offline_lease', ['offlineLeaseId'], { where: '"offline_lease_id" IS NOT NULL' })
+@Index('IDX_pos_sales_offline_attempt', ['organizationId', 'offlineAttemptKey'], { where: '"offline_attempt_key" IS NOT NULL' })
 // A comprobante is issued once per company, whichever document carries it (PosSaleAccounting).
 // The receipts already drawn from a range, for registering a new range that must not overlap them.
 @Index('IDX_pos_sales_fiscal_sequence', ['organizationId', 'fiscalDocumentType', 'fiscalSeries', 'fiscalSequence'], {
   where: '"fiscal_sequence" IS NOT NULL',
 })
+// A ticket voided because the authority holds no valid e-CF for it — rejected, or never received —
+// never existed fiscally: the number it carried, where the authority did not spend it, goes to the
+// next ticket (audit 2026-12-12, N-02; QA-05).
 @Index('UQ_pos_sales_org_fiscal_number', ['organizationId', 'fiscalNumber'], {
   unique: true,
-  where: '"fiscal_number" IS NOT NULL',
+  where: '"fiscal_number" IS NOT NULL AND "fiscal_rejected_at" IS NULL',
 })
 export class PosSale {
   @PrimaryGeneratedColumn('uuid')
@@ -116,6 +126,13 @@ export class PosSale {
   @Column({ type: 'varchar', length: 255, nullable: true })
   customerName: string | null;
 
+  /**
+   * The buyer's tax identifier, when they gave one for their tax credit: the sale is then the
+   * market's taxpayer document (DO: crédito fiscal, E31 / B01) instead of the consumer's receipt.
+   */
+  @Column({ name: 'customer_tax_id', type: 'varchar', length: 20, nullable: true })
+  customerTaxId: string | null;
+
   /** Each tender of the sale — one for a plain payment, several for a mixed one (QA C-04). */
   @Column({ type: 'jsonb', default: () => "'[]'" })
   payments: PosPayment[];
@@ -146,6 +163,16 @@ export class PosSale {
   @Column({ name: 'void_reason', type: 'varchar', length: 255, nullable: true })
   voidReason: string | null;
 
+  /**
+   * When the ticket was voided because the authority holds no valid e-CF for it: one it rejected
+   * (audit 2026-12-12, N-02), or one it never received (QA-05). It never existed fiscally, its
+   * number leaves the unique index and, where the authority did not spend it, is handed to the next
+   * ticket. Null for every other ticket, voided or not. The column is named after the first of the
+   * two causes, and stays so: the previous version of the product reads it.
+   */
+  @Column({ name: 'fiscal_rejected_at', type: 'timestamptz', nullable: true })
+  fiscallyVoidAt?: Date | null;
+
   /** The revenue entry: cash/bank against revenue and output tax (QA R3-C02). */
   @Column({ name: 'journal_entry_id', type: 'uuid', nullable: true })
   journalEntryId: string | null;
@@ -175,6 +202,73 @@ export class PosSale {
   @Column({ name: 'fiscal_series', type: 'varchar', length: 16, nullable: true })
   fiscalSeries: string | null;
 
+  /**
+   * Expiry of the authorisation that covers `fiscalNumber`, stamped when it was drawn — see
+   * `Invoice.fiscalNumberExpiresAt`. The Dominican e-CF declares it (`FechaVencimientoSecuencia`)
+   * on every type but the 32 and the 34; the till's E31 went without it and never left (QA-06).
+   */
+  @Column({
+    name: 'fiscal_number_expires_at',
+    type: 'date',
+    nullable: true,
+    comment: 'Expiry of the authorisation that covers fiscal_number, stamped when it was drawn (FechaVencimientoSecuencia of the e-CF).',
+  })
+  fiscalNumberExpiresAt?: string | null;
+
+  /** What the authority asks of this receipt, frozen when it was rung — see `Invoice.fiscalAttributes`. */
+  @Column({ name: 'fiscal_attributes', type: 'jsonb', default: () => `'{}'` })
+  fiscalAttributes!: Record<string, string>;
+
+  /** When the till rang it: for a sale rung offline, the till's moment, not the server's. */
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
+
+  /**
+   * When the server received a sale the till rang while it could not reach it; null for every sale
+   * rung online. Migration `PosOfflineNumbers1790060000000`.
+   */
+  @Column({ name: 'offline_synced_at', type: 'timestamptz', nullable: true })
+  offlineSyncedAt?: Date | null;
+
+  /** The authorisation its till signed its electronic document under (R-05); null for every other sale. */
+  @Column({ name: 'offline_lease_id', type: 'uuid', nullable: true })
+  offlineLeaseId?: string | null;
+
+  /** RESTRICT: the lease is part of the evidence of a document the customer holds. */
+  @ManyToOne(() => PosSigningLease, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'offline_lease_id', foreignKeyConstraintName: 'FK_pos_sales_offline_lease' })
+  offlineLease?: PosSigningLease | null;
+
+  /**
+   * The key of the online request this offline sale stood in for, if the till had sent one. A sale
+   * recorded under it (`idempotencyKey`) is the same purchase twice; one that arrives later is refused.
+   */
+  @Column({ name: 'offline_attempt_key', type: 'varchar', length: 255, nullable: true })
+  offlineAttemptKey?: string | null;
+
+  /**
+   * The till's `Idempotency-Key` for the request that rang it, written in the sale's own
+   * transaction: the proof that a retried request already produced this sale (audit 2026-12-14,
+   * P-01). Migration `PosSaleIdempotencyKey1790131600000`.
+   */
+  @Column({ name: 'idempotency_key', type: 'varchar', length: 255, nullable: true })
+  idempotencyKey?: string | null;
+
+  /**
+   * The transaction that wrote the document. Written only by the database (its snapshot trigger):
+   * once it commits, what the document charged or refunded is frozen there, whatever code path
+   * writes (PosDocumentsSnapshotImmutable1790131300000, ADR-0030). Never read or written by the
+   * application; mapped so the schema and the entities describe one table.
+   */
+  @Column({
+    type: 'bigint',
+    name: 'sealed_by_transaction',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+    comment:
+      'Transaction that wrote the document (pg_current_xact_id). Written only by its snapshot trigger; NULL on documents written before the guard existed.',
+  })
+  readonly sealedByTransaction?: string | null;
 }

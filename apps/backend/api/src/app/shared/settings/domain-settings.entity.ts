@@ -2,7 +2,7 @@ import { Column, PrimaryColumn } from 'typeorm';
 import { Audited } from '../../audit/audited.decorator';
 
 /**
- * The shape every domain's settings table shares (ARQ-03, ADR-0038): one row per company, keyed by
+ * The shape every domain's settings table shares (ARQ-03, ADR-0040): one row per company, keyed by
  * the company itself, so "the settings of this company for this domain" can only ever be one row.
  *
  * Columns of the domain go on the subclass. The row is optional: a company that never changed a

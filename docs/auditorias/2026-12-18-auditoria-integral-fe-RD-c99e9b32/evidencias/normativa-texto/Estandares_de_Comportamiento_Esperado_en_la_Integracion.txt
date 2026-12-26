@@ -1,0 +1,531 @@
+         Estándares de Comportamiento Esperado en la Integración
+                            con el Sistema
+                  Ventanas de Mantenimiento y Procesos de Contingencia
+
+
+
+
+                                                                         1
+Guía de Referencia para Contribuyentes Emisores
+Electrónicos y Proveedores Tecnológicos
+
+Gerencia de Facturación
+Tabla de Contenido
+1.     PROPÓSITO ...................................................................................................................................... 3
+2.     ALCANCE ......................................................................................................................................... 3
+3.     MARCO LEGAL ................................................................................................................................. 3
+4.     DIRETRICES OPERATIVAS POR ÁREA DE INTEGRACIÓN .............................................................. 4
+5.     VENTANAS DE MANTENIMIENTO................................................................................................... 10
+     5.1      CANAL OFICIAL DE MONITOREO DE DISPONIBILIDAD ............................................................................. 10
+     5.2      COMPORTAMIENTO ANTE INDISPONIBILIDAD ........................................................................................ 10
+     5.3      REANUDACIÓN CONTROLADA TRAS LA RESTAURACIÓN ........................................................................ 11
+6.     PROCESOS DE CONTINGENCIA DEL CONTRIBUYENTE ............................................................... 11
+     6.1      TIPOS DE CONTINGENCIA RECONOCIDOS POR LA DGII.......................................................................... 11
+     6.2      CONSIDERACIONES NORMATIVAS CLAVE ............................................................................................. 12
+7.     CANALES DE VERIFICACIÓN Y REFERENCIAS ............................................................................. 12
+
+
+
+
+                                                                                                                                                        2
+1. Propósito
+Esta guía establece los patrones de comportamiento, principios operativos y lineamientos técnicos
+que deben observar los contribuyentes, proveedores de servicios, desarrolladores e integradores en
+el uso de la solución tributaria de Facturación Electrónica de la Dirección General de Impuestos
+Internos (DGII) de la República Dominicana. Su propósito es promover una interacción consistente,
+segura, eficiente y alineada con los objetivos de la administración tributaria, garantizando la correcta
+emisión, recepción, validación, consulta e intercambio de documentos fiscales electrónicos. Para ello,
+organiza sus recomendaciones en cinco dimensiones fundamentales para una integración correcta,
+segura y sostenible:
+
+  ●   Cumplimiento y autorización
+  ●   Seguridad e identidad técnica
+  ●   Uso correcto de los servicios
+  ●   Manejo de errores y continuidad
+  ●   Mantenimiento y contingencia
+
+Asimismo, esta guía busca orientar a los equipos técnicos de los contribuyentes emisores electrónicos
+y proveedores tecnológicos en la implementación de integraciones alineadas con las mejores prácticas
+de consumo de servicios, fomentando un uso responsable de los recursos compartidos y
+contribuyendo a mantener la disponibilidad, estabilidad y calidad del servicio para todo el ecosistema
+de Facturación Electrónica.
+
+2. Alcance
+
+  ●   Contribuyentes Electrónicos que integran directamente sus sistemas de facturación con los
+      servicios de Factura Electrónica de la DGII.
+
+  ●   Proveedores Tecnológicos que desarrollan, mantienen o distribuyen software de Facturación
+      Electrónica utilizado por contribuyentes en la República Dominicana.
+
+  ●   Equipos Técnicos responsables del diseño, implementación y mantenimiento de integraciones
+      con los diferentes servicios de Facturación Electrónica.
+
+3. Marco Legal
+
+Las buenas prácticas descritas en esta guía no son sugerencias opcionales - son directrices
+de comportamiento que la Dirección General de Impuestos Internos emite en ejercicio de sus
+facultades normativas y de administración tributaria, con fundamento en el ordenamiento
+jurídico vigente.
+
+
+  Base normativa:
+
+  Ley 11-92 - Código Tributario de la República Dominicana. Faculta a la DGII para
+  establecer obligaciones, procedimientos y medidas correctivas en el ejercicio de sus
+  funciones de administración y fiscalización tributaria.
+
+
+
+                                                                                                      3
+  Ley 32-23 - Ley de Facturación Electrónica. Establece el marco legal del sistema eCF, las
+  obligaciones de los contribuyentes emisores y los proveedores tecnológicos certificados,
+  y habilita a la DGII para dictar las normas técnicas y operativas necesarias para el
+  funcionamiento del sistema.
+
+  Decreto 587-24 - Reglamento de aplicación de la Ley 32-23. Define los procedimientos,
+  requisitos técnicos y condiciones operativas bajo las cuales deben integrarse y operar los
+  contribuyentes y proveedores en el sistema de facturación electrónica.
+
+  Norma General 01-2020 - Norma técnica de comprobantes fiscales electrónicos emitida
+  por la DGII. Establece las especificaciones de integración, los esquemas de validación y
+  los estándares que deben cumplir los sistemas de los contribuyentes y sus proveedores
+  tecnológicos.
+
+  Ley 53-07 - Ley sobre Crímenes y Delitos de Alta Tecnología. Tipifica las conductas que
+  afectan la integridad y disponibilidad de los sistemas de información, y fundamenta las
+  responsabilidades que pueden derivarse del comportamiento anómalo sobre plataformas
+  tecnológicas del Estado.
+
+
+
+
+  Principio de responsabilidad compartida
+  El sistema atiende de forma simultánea a miles de contribuyentes electrónicos, por lo que los
+  recursos de la plataforma deben considerarse compartidos. En consecuencia, el tráfico generado
+  por una integración, las conexiones abiertas, los envíos concentrados o las consultas frecuentes
+  pueden afectar o reducir la capacidad disponible para los demás contribuyentes. Por ello, la DGII
+  se reserva el derecho de aplicar las medidas de seguridad preventivas o de limitación que resulten
+  necesarias según el escenario.
+
+  Nota de aplicación
+  Las directrices de esta guía aplican a ambos modelos de operación tributaria: el modelo B2B
+  (emisor a receptor electrónico, asíncrono) y el modelo B2C (emisor a consumidor final, en línea).
+  Donde aplique exclusivamente a uno de los modelos, se indicará expresamente.
+
+4. Directrices Operativas por Área de Integración
+
+La siguiente sección consolida las directrices de comportamiento aplicables a los contribuyentes
+electrónicos que interactúan con los servicios de Facturación Electrónica en el entorno de producción.
+Estructurada por áreas funcionales y conforme al flujo operativo de los procesos, establece los
+comportamientos esperados para un consumo adecuado de los servicios, así como las prácticas no
+autorizadas que constituyen un uso indebido o exceden los límites de la autorización concedida por la
+DGII.
+
+      Área                          Requerido                                 Prohibido
+
+                    • Reconocer que Facturación Electrónica        • Asumir que el servicio puede
+                      constituye una plataforma compartida y         utilizarse sin límites ni
+                      que toda integración tiene
+
+                                                                                                       4
+Plataforma     responsabilidad sobre el uso adecuado          considerar su naturaleza
+compartida     de los servicios y la preservación de su       compartida.
+               estabilidad y disponibilidad para los        • Generar tráfico
+               demás contribuyentes.                          desproporcionado que afecte
+             • Mantener patrones de consumo                   la disponibilidad del servicio
+               controlados. Los comportamientos de alto       para otros contribuyentes.
+               impacto, tales como ráfagas de               • Ignorar las medidas de control
+               conexiones, envíos masivos                     o limitación aplicadas por la
+               concentrados en períodos reducidos y           DGII ante comportamientos
+               consultas de estado de alta frecuencia         anómalos o de alto impacto.
+               (polling agresivo), son monitoreados por     • Generar tráfico automatizado
+               la DGII y cuando estos patrones puedan         que no pueda atribuirse a un
+               comprometer la estabilidad o                   proceso legítimo, autorizado y
+               disponibilidad de los servicios, podrán        trazable.
+               derivar en medidas de control, incluyendo
+               limitaciones de acceso, con el objetivo de
+               preservar la continuidad del ecosistema.
+             • Asegurar que toda automatización, robot
+               o proceso asistido por inteligencia
+               artificial opere con límites de consumo
+               proporcionales al volumen real de
+               operaciones del contribuyente,
+               incorporando los controles necesarios de
+               concurrencia, frecuencia y reintentos.
+
+
+             • Conocer y cumplir: Ley 32-23, Decreto        • Implementar o modificar
+               587-24 (Arts. 40-43), Norma General 01-        integraciones sin revisar
+               2020.                                          previamente la normativa y
+  Marco      • Consultar la documentación técnica             documentación técnica oficial
+normativo      oficial publicada en el portal dgii.gov.do     vigente.
+               antes de implementar cualquier               • Basar la integración en
+               integración.                                   interpretaciones informales,
+                                                              documentación desactualizada
+                                                              o fuentes no oficiales.
+                                                            • Alegar desconocimiento
+                                                              normativo como justificación
+                                                              de incumplimientos operativos
+                                                              o técnicos.
+
+
+             • Pre-certificación: pruebas de                • Cruzar propósitos entre
+               adecuación, integración de desarrollos,        ambientes.
+               carga y estrés.                              • Ejecutar pruebas en
+             • Certificación: proceso formal de               producción.
+Ambientes      habilitación como emisor electrónico ante    • Cruzar credenciales entre
+  FE           la DGII.                                       ambientes.
+             • Producción: envíos con validez fiscal.       • Desplegar automatizaciones
+               Solo para integraciones certificadas.          de emisión, consulta o
+             • Validar el comportamiento de                   reintento en producción sin
+               automatizaciones, robots o agentes             validación previa en el
+               inteligentes en el ambiente                    ambiente correspondiente.
+               correspondiente antes de su uso en           • Permitir que un mismo agente
+               producción.                                    o automatización reutilice
+
+                                                                                               5
+                • Mantener separadas las configuraciones,         credenciales, configuraciones
+                  credenciales y reglas de decisión por           o lógicas entre ambientes sin
+                  ambiente, también para procesos                 control explícito.
+                  automáticos.
+
+
+                • Distinguir explícitamente ambos modelos        • Aplicar patrones B2B al
+                  en la integración: B2B asíncrono                 modelo B2C ni viceversa.
+                  (requiere consulta posterior), B2C             • Permitir que una
+  Modelo          síncrono (respuesta en el mismo envío).          automatización aplique la
+ B2B vs B2C     • Parametrizar las automatizaciones para           misma lógica de envío,
+                  que distingan correctamente entre flujos         validación, consulta o reintento
+                  B2B y B2C.                                       a modelos B2B y B2C sin
+                • Asegurar que cualquier proceso                   diferenciación.
+                  automático respete la naturaleza               • Diseñar agentes automáticos
+                  asíncrona de B2B y la respuesta en línea         que asuman respuesta
+                  de B2C.                                          definitiva en operaciones B2B
+                                                                   o que introduzcan consultas
+                                                                   innecesarias en B2C.
+
+                • Usar exclusivamente HTTPS (TLS) para           • Transmitir tokens, certificados
+                  todas las comunicaciones con los                 ni comprobantes por canales
+ Transporte       servicios de Facturación Electrónica.            HTTP sin cifrado.
+   seguro       • Debe protegerse la transmisión de              • Exponer datos de
+                  credenciales, tokens, certificados y datos       autenticación usados por
+                  operativos usados por procesos                   robots, scripts o agentes
+                  automáticos.                                     inteligentes fuera de un canal
+                                                                   cifrado.
+
+                • Flujo: Obtener la semilla (GET) →              • Solicitar un nuevo token por
+                  firmarla con un certificado que utilice          cada operación individual.
+  Token de        SHA-256 o un algoritmo superior →              • Reintentar la autenticación en
+  acceso y        enviar la semilla firmada (POST) →               bucle sin condición de parada.
+autenticación     recibir el token de autenticación,             • Realizar operaciones con
+                  incluyendo los campos expedido y                 token expirado que se
+                  expira.                                          traducen en código de
+                • Reutilizar el token durante su vigencia (1       respuesta (401).
+                  hora), renovándolo proactivamente              • Permitir que agentes
+                  mediante el campo expira antes de su             automáticos ejecuten
+                  vencimiento.                                     autenticaciones repetitivas sin
+                                                                   control, supervisión ni
+                                                                   condición de parada.
+
+                • Utilizar certificados digitales emitidos por   • Compartir certificados digitales
+                  una de las entidades certificadoras              con terceros.
+                  autorizadas por INDOTEL y la DGII para         • Obtener token con certificados
+ Certificado      los procesos tributarios.                        expirados o revocados.
+   digital      • Monitorear la vigencia del certificado         • Emitir comprobantes con
+                  proactivamente,no esperar errores en             certificados expirados o
+                  producción como señal de vencimiento.            revocados.
+                • Validar el nuevo certificado en pre-           • Utilizar certificados digitales
+                  certificación antes de activarlo en              que no hayan sido emitido por
+                  producción.                                      una de las entidades
+                                                                   certificadoras autorizadas.
+
+                                                                                                      6
+               • Verificar correspondencia RNC-
+                 certificado en cada sustitución.
+
+               • Proporcionalidad: el volumen de              • Generar ráfagas de
+                 conexiones y solicitudes debe ser              conexiones simultáneas sin
+                 siempre proporcional al volumen real de        justificación operativa.
+Conexiones,      operaciones del negocio del                  • Concentrar envíos masivos en
+concurrencia     contribuyente.                                 ventanas horarias cortas.
+ y volumen     • Implementar el uso de conexiones             • Establecer múltiples
+                 persistentes (Keep-Alive), configurando        conexiones y dejarlas abiertas,
+                 tiempos de espera (timeouts) y límites         pero sin trazabilidad de
+                 máximos de conexiones en el pool, así          operaciones legítimas.
+                 como mecanismos para liberar y cerrar        • Dimensionar la integración
+                 adecuadamente las conexiones que ya            para operar permanentemente
+                 no sean necesarias, garantizando una           al límite sin controles de
+                 gestión eficiente de los recursos.             proporcionalidad.
+               • Distribuir el envío de forma sostenida       • Escalar concurrencia o
+                 para evitar picos abruptos e implementar       volumen artificialmente para
+                 colas internas.                                compensar deficiencias
+               • Proveedores (B2C) con múltiples POS:           internas de diseño.
+                 contemplar el efecto agregado de             • Generar tráfico sostenido que
+                 implementar throttling a nivel de              no guarde relación con el
+                 proveedor.                                     volumen real de operaciones
+               • Aplicar límites de concurrencia, tasa y        del contribuyente.
+                 volumen también a automatizaciones,
+                 agentes y procesos no interactivos.
+
+
+               • Ante timeout: verificar estado del           • Reenviar de forma inmediata
+                 comprobante antes de cualquier reenvío.        ante timeout sin verificar
+                 Nunca reenviar de forma inmediata.             estado previo del envío
+  Envío de     • Usar identificador único de idempotencia       original.
+comprobantes     por comprobante en todos los reintentos.     • Reenviar comprobantes
+               • Al consultar el estado de un e-CF, validar     repetidos.
+                 si el e-NCF fue consumido mediante la        • Reutilizar la misma secuencia
+                 propiedad secuenciaUtilizada en los            o reenviar comprobantes sin
+                 rechazos, cuando su valor sea false, la        validar si ya fue consumida.
+                 secuencia puede reutilizarse, y cuando       • Omitir el identificador de
+                 sea true, se debe utilizar la siguiente        idempotencia en reintentos del
+                 secuencia disponible.                          mismo comprobante.
+               • B2B: registrar el TrackId al enviar. No      • Reenviar una operación B2B
+                 reenviar mientras la operación original        mientras el envío original aún
+                 esté pendiente.                                se encuentra pendiente de
+                                                                procesamiento.
+
+
+               • Aplicar backoff progresivo: incrementar el   • Consultar a alta frecuencia sin
+                 intervalo entre consultas sucesivas sin        espera progresiva (polling
+                 estado definitivo.                             agresivo).
+Consultas de   • Definir una condición de parada explícita,   • Mantener ciclos de consulta
+estado (B2B)     ya sea por estado definitivo, cantidad         indefinidos sin condición de
+                 máxima de intentos alcanzado o tiempo          parada.
+                 total acumulado.                             • Consultar reiteradamente el
+                                                                mismo TrackId sin variación de
+
+                                                                                                  7
+                 • Ante el mismo estado repetido                   intervalo ante ausencia de
+                   consecutivamente: incrementar el                estado definitivo.
+                   intervalo significativamente y marcar para    • Usar el servicio de consulta
+                   revisión manual.                                como sustituto del control
+                                                                   interno de estados del
+                                                                   contribuyente.
+                                                                 • Mantener consultas
+                                                                   automáticas aun cuando el
+                                                                   caso ya ha sido procesado,
+                                                                   requiere revisión manual o
+                                                                   escalamiento técnico.
+
+
+                 • No reintentar sin corregir la causa, el       • Reintentar automáticamente
+                   mismo comprobante con los mismos                comprobantes rechazados por
+                   datos producirá el mismo rechazo.               errores definitivos sin corregir
+   Errores       • Registrar el error con todos sus detalles       la causa del rechazo.
+definitivos de     (código, eNCF, timestamp) y notificar al      • Modificar o reenviar datos de
+  negocio          operador para corrección.                       forma improvisada sin
+                                                                   trazabilidad ni validación
+                                                                   previa.
+                                                                 • Descartar, ocultar o no
+                                                                   registrar errores definitivos de
+                                                                   negocio detectados por la
+                                                                   DGII.
+
+
+                 • Ante error de configuración (certificado      • Reintentar errores de
+                   vencido, endpoint incorrecto, headers           configuración sin corrección
+ Errores de        faltantes): detener operaciones y escalar       previa.
+configuración      al equipo técnico.                            • Confundir certificado vencido
+  y versión      • Incluir correctamente el header de              con token expirado - son
+                   versión de API en todas las solicitudes         errores de naturaleza distinta.
+                   según especificaciones de la DGII.            • Operar con endpoints, headers
+                 • Ante error de versión no soportada:             o versiones distintas a las
+                   notificar al equipo técnico y actualizar la     oficialmente soportadas por la
+                   integración antes de reintentar.                DGII.
+                                                                 • Ignorar errores de versión no
+                                                                   soportada y continuar
+                                                                   enviando solicitudes sin
+                                                                   actualización previa.
+                                                                 • Mantener en producción
+                                                                   configuraciones no validadas
+                                                                   previamente en el ambiente
+                                                                   correspondiente.
+
+
+                 • Aplicar reintentos con backoff progresivo     • Reintentar en bucle o a alta
+                   ante errores o tiempos de espera                frecuencia sin backoff
+                   agotados, estableciendo intervalos de           progresivo ni límite de
+   Errores         espera y un límite máximo de intentos,          intentos.
+ transitorios      evitando incrementar la concurrencia y        • Reenviar comprobantes sin
+                   sobrecargar los servicios.                      verificar primero si el error fue
+
+
+                                                                                                       8
+               • Verificar el estado del comprobante antes        de comunicación o de
+                 de reenviar - distinguir error de                procesamiento.
+                 comunicación de error de procesamiento.        • Mantener reintentos
+               • Si el error transitorio persiste tras agotar     automáticos aun cuando el
+                 los reintentos: suspender y escalar a            error persista, sin suspender ni
+                 revisión manual.                                 escalar a revisión manual.
+
+
+               • Consultar el DirectorioFE como paso            • Enviar comprobantes B2B a
+                 previo al envío de un e-CF (B2B) a un            servicios de receptores que en
+DirectorioFE     comprador electrónico, implementando             el directorio electrónico no se
+    (B2B)        caché local con un tiempo de vida                encuentran registrados.
+                 definido para reducir consultas                • Consultar el directorio por
+                 innecesarias al servicio.                        cada comprobante individual
+               • Refrescar el caché ante cambio de                cuando se procesa una
+                 estado detectado o al inicio de nueva            secuencia al mismo receptor.
+                 sesión de trabajo.                             • Cambiar servicios propios sin
+                                                                  actualizar oportunamente su
+                                                                  registro oficial ante la DGII.
+
+
+
+
+                                                                                                     9
+5. Ventanas de Mantenimiento
+La DGII publica en tiempo real el estado de disponibilidad de los servicios a través de su canal oficial
+de monitoreo de estatus. Ante cualquier indisponibilidad, intermitencia o degradación relevante, los
+contribuyentes deben verificar primero dicho canal antes de ejecutar reintentos o activar
+procedimientos de contingencia. Cuando los sistemas de la DGII no estén disponibles, los XML o
+comprobantes generados deberán almacenarse localmente y transmitirse una vez restablecida la
+comunicación, conforme al Instructivo de Contingencia de Facturación Electrónica.
+
+   5.1 Canal oficial de monitoreo de disponibilidad
+  Portal Estado de Servicios
+  La publicación del estado en tiempo real de los servicios se realiza en el url:
+  https://statusecf.dgii.gov.do/help/index.html
+  Este portal - FE Estatus Servicios API - refleja la disponibilidad por servicio y ambiente. Debe ser
+  la primera consulta ante cualquier error de conectividad con el sistema.
+
+
+   5.2 Comportamiento ante indisponibilidad
+
+Cuando los sistemas de la DGII no están disponibles, el contribuyente debe seguir el siguiente
+procedimiento, conforme al Art. 40 del Decreto 587-24:
+
+  ●   Generar y firmar los e-CF normalmente - la emisión no se interrumpe, solo la transmisión.
+  ●   Almacenar los e-CF firmados en cola local persistente con timestamp, identificador de
+      idempotencia y datos completos.
+  ●   Entregar al cliente la Representación Impresa (RI) del e-CF con la leyenda: "e-CF emitido en
+      modalidad de Contingencia, el cual podrá ser consultado para su validez fiscal, a partir de las
+      setenta y dos (72) horas."
+  ●   No saturar el sistema en el momento en que comience a responder, el envío de la cola debe ser
+      sostenido, no en ráfaga.
+
+
+
+  Indisponibilidad prolongada de la DGII
+  Si la contingencia de la DGII se extiende por más de 15 días hábiles, la Oficina Virtual habilitará la
+  opción para enviar reportes de libros de ventas, compras, gastos, costos y retenciones, operando
+  de manera ordinaria con comprobantes no electrónicos. Mantenga monitoreo del portal de estatus
+  y de las comunicaciones oficiales de la DGII.
+
+
+
+
+                                                                                                      10
+   5.3 Reanudación controlada tras la restauración
+
+
+   ●   Verificar disponibilidad en el portal statusecf.dgii.gov.do antes de iniciar el envío de la cola
+       acumulada.
+   ●   Transmitir en orden cronológico y de forma sostenida, no despachar el acumulado en
+       ráfaga. El principio de proporcionalidad aplica también en la fase de recuperación.
+   ●   Verificar el estado de los primeros comprobantes enviados antes de continuar, para confirmar
+       que el sistema está procesando correctamente.
+   ●   El plazo máximo para transmitir los e-CF generados durante la contingencia por falta de
+       conectividad es de 72 horas desde el restablecimiento de la comunicación.
+
+6. Procesos de Contingencia del Contribuyente
+La contingencia es la situación excepcional o imprevista que impide al contribuyente emitir, transmitir
+o validar comprobantes fiscales electrónicos (e-CF). El régimen de contingencia está regulado por el
+Arts. 40 al 43 del Decreto 587-24, así como el Art. 21 de la Ley 32-23 y el Art. 10 de la Norma General
+01-2020. La DGII ha publicado el Instructivo de Contingencia de Facturación Electrónica como guía
+oficial de aplicación.
+
+
+   6.1 Tipos de contingencia reconocidos por la DGII
+
+        Tipo                         Situación                         Acciones requeridas
+                                                               • Generar e-CF offline y transmitir al
+                                                               restablecerse la conexión, en un
+      Falta de          El contribuyente no puede              plazo máximo de 72 horas.
+    conectividad        transmitir e-CF por falta de           • Entregar RI al cliente con la leyenda
+                        conectividad o intermitencia.          de contingencia.
+                                                               • No requiere declaración formal en
+                                                               OFV.
+                                                               • Emitir comprobantes no electrónicos
+                        El contribuyente no está en            (Serie B) autorizados.
+    Imposibilidad       capacidad técnica de emitir e-CF       • Declarar entrada en contingencia
+  técnica de emitir     (falla del sistema de facturación,     vía Oficina Virtual (OFV).
+        e-CF            del servidor de firma u otro           • Declarar salida en OFV al superar la
+                        componente crítico).                   causa.
+
+
+
+
+                                                                                                    11
+   6.2 Consideraciones normativas clave
+
+       Norma / Plazo                                      Disposición
+                               Plazo máximo para transmitir a la DGII los e-CF generados offline
+  72 horas (conectividad)
+                               por falta de conectividad, una vez restablecida la comunicación.
+    15 días calendario         Duración máxima permitida para la contingencia por imposibilidad
+     (imposibilidad)           técnica de emitir e-CF. (Art. 40, Decreto 587-24)
+                               Los e-CF que reemplazan comprobantes no electrónicos se envían
+ e-CF sustitutos - solo a la   únicamente a la DGII, no al receptor. El receptor sustenta costos
+            DGII               con el comprobante ordinario recibido.
+                               Solo los comprobantes no electrónicos emitidos en contingencia y
+       Validez fiscal          correctamente notificados a la DGII son válidos para sustentar
+                               costos, gastos y crédito fiscal.
+        Base legal             Ley 32-23 Art. 21 · Norma 01-2020 Arts. 3(i) y 10 · Decreto 587-
+                               24 Arts. 40, 41, 42 y 43
+
+7. Canales de Verificación y Referencias
+
+          Nombre                                             Información
+                               https://statusecf.dgii.gov.do/help/index.html
+                               Estado en tiempo real de los servicios eCF, por servicio y ambiente.
+     Portal de Estatus         Debe constituir el primer punto de consulta ante errores de
+                               conectividad o indisponibilidad, previo a realizar reintentos o
+                               escalamientos. Para su utilización, se requiere gestionar
+                               previamente la autorización de acceso correspondiente.
+  Documentación técnica        dgii.gov.do → Facturación → Comprobantes Fiscales
+    oficial y normativa        Electrónicos (e-CF)
+ vigente del ecosistema e-     Documentación técnica oficial y normativa vigente del ecosistema e-
+             CF                CF.
+                               Oficina Virtual DGII → Facturación Electrónica → Contingencia
+                               FE
+  Contingencia FE - OFV
+                               Declaración de entrada y salida de contingencia e histórico de
+                               eventos.
+                               Canal de atención Telefónica (809) 689-3444
+    Asistencia digital y
+        Telefónica             Correo: informacion@dgii.gov.do
+
+                               Portal web DGII → Comunidad de Ayuda → categoría
+                               ‘Facturación Electrónica’
+   Comunidad de Ayuda
+                               Base de conocimiento institucional con artículos de ayuda sobre el
+                               servicio.
+                               dgii.gov.do → Documentación e-CF → Instructivos →
+ Instructivo Contingencia      Instructivo-Contingencia-FE.
+
+
+                                                                                                    12
+          Facturación Electrónica
+Centro de Contacto: (809) 689-3444, opción 4
+            Correo: informacion@dgii.gov.do
+
+
+En el portal web DGII - Comunidad de Ayuda,
+
+          categoría “Facturación Electrónica”
+
+
+                         IMPUESTOS INTERNOS
+                                Octubre 2026
+
+        Publicación informativa sin validez legal
+
+
+
+
+                                          13
+

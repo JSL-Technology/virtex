@@ -89,6 +89,21 @@ describeWithDb('account determination: the settings column, else the chart role'
       });
     }));
 
+  // A delivery free of charge (F-07) asks for the giveaway expense the same way: the chart's role
+  // until a person points the settings column elsewhere, and nothing when the company has neither.
+  it('resolves the giveaway expense of a free delivery: the column, else the role, else none', () =>
+    db.asTenant(organizationId, async () => {
+      const ask = () => accounts.accountFor(db.manager(), organizationId, AccountRole.GIVEAWAY_EXPENSE);
+      await expect(ask()).resolves.toBeNull();
+
+      const chart = await account(organizationId, '6150', AccountRole.GIVEAWAY_EXPENSE);
+      await expect(ask()).resolves.toBe(chart);
+
+      const chosen = await account(organizationId, '6151', null);
+      await repoint(db.manager(), 'default_giveaway_expense_account_id', chosen);
+      await expect(ask()).resolves.toBe(chosen);
+    }));
+
   it('reads on the caller transaction, and never another company', () =>
     db.asTenant(organizationId, async () => {
       await db.uow.transaction(async (manager) => {

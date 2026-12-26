@@ -60,6 +60,8 @@ import { endOfLastEndedMonth } from '../../apps/backend/api/src/app/common/dates
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { ensureFiscalYearWithPeriods } from '../../apps/backend/api/src/app/accounting/provisioning/fiscal-calendar';
 import { LEDGER_STATUSES_SQL } from '../../apps/backend/api/src/app/contracts/accounting/ledger-statuses.contract';
+import type { DepreciationRunResult } from '../../apps/backend/api/src/app/fixed-assets/depreciation.service';
+import type { ReconciliationReport } from '../../apps/backend/api/src/app/fixed-assets/capitalization.service';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -79,14 +81,8 @@ interface Schedule {
   posted: Array<{ periodEnd: string; amount: number; runId: string | null }>;
   projected: Array<{ periodEnd: string; amount: number }>;
 }
-interface RunResult {
-  runId: string | null;
-  journalEntryId: string | null;
-  total: number;
-  assets: Array<{ id: string; months: number; amount: number }>;
-  postable: boolean;
-  notPostable: { key: string; params: Record<string, unknown> } | null;
-}
+/** What the run endpoints answer: the service's own type, so a field it adds or renames is a compile error here. */
+type RunResult = DepreciationRunResult;
 interface RunSummary {
   id: string;
   periodEnd: string;
@@ -441,7 +437,13 @@ async function main() {
     `${categoryTwo?.name} / ${categoryTwo?.nameTranslations['en']}`,
   );
   const catalogue = (await company.call('GET', '/api/v1/fixed-assets/tax-categories')).json<{ authority: string; categories: Array<{ code: string }> } | null>();
-  check('the market\'s catalogue is the DGII\'s', catalogue?.authority === 'DGII' && catalogue.categories.length === 3, catalogue?.authority);
+  // CT art. 287: the three categories, and the accelerated ones Ley 30-26 (art. 24) added to 2 and 3.
+  const dgiiCodes = ['DO-1', 'DO-2', 'DO-3', 'DO-2-ACC', 'DO-3-ACC'];
+  check(
+    'the market\'s catalogue is the DGII\'s',
+    catalogue?.authority === 'DGII' && JSON.stringify(catalogue.categories.map((c) => c.code)) === JSON.stringify(dgiiCodes),
+    `${catalogue?.authority} ${catalogue?.categories.map((c) => c.code).join(', ')}`,
+  );
 
   const createdCategory = await company.call(
     'POST',
@@ -472,7 +474,7 @@ async function main() {
   const unknown = await company.call('POST', '/api/v1/fixed-assets/categories', { code: 'QA-X', name: 'X', taxCategoryCode: 'DO-9' }, freshKey());
   check(
     'a tax category the DGII does not have is refused, naming the ones it has',
-    unknown.statusCode === 400 && unknown.json<Refusal>().messageKey === 'fixed_assets.tax_category_unknown' && unknown.json<Refusal>().params?.['known'] === 'DO-1, DO-2, DO-3',
+    unknown.statusCode === 400 && unknown.json<Refusal>().messageKey === 'fixed_assets.tax_category_unknown' && unknown.json<Refusal>().params?.['known'] === dgiiCodes.join(', '),
     `HTTP ${unknown.statusCode} ${JSON.stringify(unknown.json<Refusal>().params)}`,
   );
 
@@ -603,12 +605,8 @@ async function main() {
     vendorBillId: string | null;
   }
   interface Source { kind: string; id: string; journalEntryId: string; accountId: string; debited: number; registered: number; available: number }
-  interface ReconciliationRow { accountId: string; role: string; assets: number; register: number; ledger: number; difference: number; untraced: number; unlinked: number }
-  interface Reconciliation {
-    accounts: ReconciliationRow[];
-    totals: { register: number; ledger: number; difference: number; untraced: number; unlinked: number };
-    counts: { unlinkedAssets: number; untracedPostings: number };
-  }
+  /** The reconciliation as the service types it: the verifier reads the same fields the screen does. */
+  type Reconciliation = Pick<ReconciliationReport, 'accounts' | 'totals' | 'counts'>;
   interface Listed<T> { rows: T[]; total: number }
   interface UnlinkedRow { id: string; reason: string; cost: number; entryId: string | null }
   interface UntracedRow { entryId: string; accountId: string; amount: number }
@@ -1151,7 +1149,7 @@ async function main() {
 
   // The month still running, previewed: 28 000 over the 21 months left; the surplus of 7 000 over
   // them, 333.33 a month, to retained earnings in that month's entry (IAS 16.41).
-  const revaluedMonthPreview = (await company.call('GET', `/api/v1/fixed-assets/depreciation-runs/preview?period=${running}`)).json<RunResult & { assets: Array<{ id: string; amount: number; surplusTransfer: number }> }>();
+  const revaluedMonthPreview = (await company.call('GET', `/api/v1/fixed-assets/depreciation-runs/preview?period=${running}`)).json<RunResult>();
   const officeMonth = revaluedMonthPreview.assets.find((row) => row.id === office.id);
   check(
     'each month realizes its share of the surplus, to retained earnings, never through the result (IAS 16.41)',

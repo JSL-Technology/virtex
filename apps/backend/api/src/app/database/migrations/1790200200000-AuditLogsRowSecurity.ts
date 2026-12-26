@@ -20,7 +20,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *   - `audit_logs_company_trail` (SELECT): the rows of the current company.
  *   - `audit_logs_company_appends` (INSERT): a row of the current company, and of no other.
  *   - `audit_logs_own_events` (SELECT): a row that belongs to no company, for the person who did it
- *     (`app.current_user_id`, ADR-0041): one's own sign-ins, refused attempts, sessions.
+ *     (`app.current_user_id`, ADR-0043): one's own sign-ins, refused attempts, sessions.
  *   - `audit_logs_events_without_company` (INSERT, only for `virtex_audit_writer`): a row with no
  *     company. Nobody else appends one: an event that belongs to no company is written through
  *     `audit_append_without_company(events jsonb)`, a SECURITY DEFINER function owned by that role,
@@ -81,11 +81,11 @@ export class AuditLogsRowSecurity1790200200000 implements MigrationInterface {
             USING ERRCODE = 'invalid_parameter_value';
         END IF;
         INSERT INTO public.audit_logs
-               (user_id, organization_id, entity, entity_id, "actionType", ip_address, previous_value, new_value)
-        SELECT e.user_id, NULL, e.entity, e.entity_id, e.action::public.audit_logs_actiontype_enum,
+               (user_id, api_key_id, organization_id, entity, entity_id, "actionType", ip_address, previous_value, new_value)
+        SELECT e.user_id, e.api_key_id, NULL, e.entity, e.entity_id, e.action::public.audit_logs_actiontype_enum,
                e.ip_address, e.previous_value, e.new_value
           FROM jsonb_to_recordset(events) AS e(
-                 user_id uuid, entity text, entity_id text, action text,
+                 user_id uuid, api_key_id uuid, entity text, entity_id text, action text,
                  ip_address text, previous_value jsonb, new_value jsonb);
         GET DIAGNOSTICS appended = ROW_COUNT;
         RETURN appended;
@@ -122,6 +122,9 @@ export class AuditLogsRowSecurity1790200200000 implements MigrationInterface {
       CREATE POLICY audit_logs_events_without_company ON "audit_logs" FOR INSERT TO virtex_audit_writer
         WITH CHECK ("organization_id" IS NULL)
     `);
+    // The schema's owner maintains every company's rows here too, as on every table under row-level
+    // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
+    await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
@@ -135,6 +138,7 @@ export class AuditLogsRowSecurity1790200200000 implements MigrationInterface {
     }
     await queryRunner.query(`ALTER TABLE "audit_logs" NO FORCE ROW LEVEL SECURITY`);
     await queryRunner.query(`ALTER TABLE "audit_logs" DISABLE ROW LEVEL SECURITY`);
+    await queryRunner.query(`DROP POLICY IF EXISTS schema_owner ON "audit_logs"`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS public.audit_append_without_company(jsonb)`);
     await queryRunner.query(`
       DO $$

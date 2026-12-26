@@ -533,4 +533,75 @@ describe('NewInvoicePage', () => {
     expect(payload).not.toHaveProperty('total');
     expect(payload.lineItems[0]).not.toHaveProperty('taxAmount');
   });
+  /** A delivery free of charge (F-07), offered only where the market has one. */
+  describe('la entrega gratuita', () => {
+    const offering = () => context({ gratuitousTransfer: { documentTypes: ['E32'], accountConfigured: true } });
+    const checkbox = () => fixture.nativeElement.querySelector('#gratuitous') as HTMLInputElement | null;
+
+    it('no se ofrece donde el mercado no la tiene', () => {
+      expect(component.gratuitousOffer()).toBeNull();
+      expect(checkbox()).toBeNull();
+    });
+
+    it('se ofrece donde el mercado la tiene', async () => {
+      await build(offering());
+      expect(checkbox()).not.toBeNull();
+    });
+
+    it('deja solo los comprobantes que la admiten y suelta uno que no', async () => {
+      await build(offering());
+      component.invoiceForm.patchValue({ fiscalDocumentType: 'E31' });
+      component.invoiceForm.get('gratuitous')!.setValue(true);
+      expect(component.fiscalTypes().map((t) => t.code)).toEqual(['E32']);
+      expect(component.invoiceForm.get('fiscalDocumentType')?.value).toBe('');
+    });
+
+    it('envía la contraprestación gratuita sin forma de pago, descuentos, cargos ni retenciones', async () => {
+      await build(offering());
+      component.invoiceForm.patchValue({
+        customerId: 'c-1', documentDiscountRate: 0.05, serviceChargeRate: 0.1,
+        taxWithholdingRate: 0.3, incomeTaxWithholdingRate: 0.1, paymentMethod: 'CASH',
+      });
+      component.lineItems.at(0).patchValue({ quantity: 1, unitPrice: 100, discountRate: 0.1 });
+      component.invoiceForm.get('gratuitous')!.setValue(true);
+
+      component.saveDraft();
+
+      const payload = invoicesService.createInvoice.mock.calls[0][0];
+      expect(payload.consideration).toBe('GRATUITOUS');
+      expect(payload.paymentMethod).toBeUndefined();
+      expect(payload.paymentMethodCode).toBeUndefined();
+      expect(payload.documentDiscountRate).toBeUndefined();
+      expect(payload.serviceChargeRate).toBeUndefined();
+      expect(payload.taxWithholdingRate).toBeUndefined();
+      expect(payload.incomeTaxWithholdingRate).toBeUndefined();
+      expect(payload.lineItems[0].discountRate).toBeUndefined();
+    });
+
+    it('una venta no declara contraprestación', () => {
+      component.invoiceForm.patchValue({ customerId: 'c-1' });
+      component.lineItems.at(0).patchValue({ quantity: 1, unitPrice: 100 });
+      component.saveDraft();
+      expect(invoicesService.createInvoice.mock.calls[0][0].consideration).toBeUndefined();
+    });
+  });
+
+  /**
+   * Con las filas seguidas por su posición, quitar la primera línea dejaba en pantalla la quitada
+   * mientras se emitía la otra (hallado en el navegador, 2026-12-22).
+   */
+  it('al quitar una línea, cada fila sigue mostrando la línea que se va a emitir', () => {
+    component.addLineItem();
+    component.addLineItem();
+    ['Uno', 'Dos', 'Tres'].forEach((description, index) => component.lineItems.at(index).patchValue({ description, quantity: 1, unitPrice: (index + 1) * 100 }));
+    fixture.detectChanges();
+    component.removeLineItem(0);
+    fixture.detectChanges();
+
+    const shown = (name: string) =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(`tbody [formcontrolname=${name}]`)].map((input) => input.value);
+    expect(shown('description')).toEqual(['Dos', 'Tres']);
+    expect(shown('unitPrice')).toEqual(['200', '300']);
+    expect(component.lineItems.value.map((line: { description: string }) => line.description)).toEqual(['Dos', 'Tres']);
+  });
 });

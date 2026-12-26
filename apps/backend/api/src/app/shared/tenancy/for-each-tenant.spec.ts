@@ -1,5 +1,5 @@
-import { DataSource } from 'typeorm';
 import { forEachTenant } from './tenant-job';
+import { fakeTenantDataSource } from './testing';
 import { CellStatus, SubscriberOrganizationStatus, TenantStatus, type CompanyPlacement } from './placement';
 
 /** Where the control plane places a fake company: in service unless told otherwise. */
@@ -14,23 +14,21 @@ const placed = (legalEntityId: string, overrides: Partial<CompanyPlacement> = {}
   ...overrides,
 });
 
+/**
+ * The data source the job is given: the application's tenant-connection double, whose listing
+ * answers the placements the control plane reads (`readPlacements`). Its cleanup is the real one,
+ * so a connection that came back dirty shows in `discarded` — the hand-made runner this replaced
+ * answered `undefined` to the read-back, and every unit of work was discarded unseen.
+ */
 function fakeDataSource(placements: CompanyPlacement[], state = { initialized: true }) {
-  const runner = {
-    connect: jest.fn(async () => undefined),
-    query: jest.fn(async () => undefined),
-    release: jest.fn(async () => undefined),
-  };
-  const dataSource = {
-    get isInitialized() {
-      return state.initialized;
-    },
-    createQueryRunner: () => runner,
-    createEntityManager: () => ({}),
-    // The listing: the placements the control plane reads, as `readPlacements` returns them.
-    query: jest.fn(async () => placements),
-  } as unknown as DataSource;
+  const dataSource = fakeTenantDataSource({ query: async () => placements }, state);
+  sources.push(dataSource);
   return { dataSource, state };
 }
+const sources: Array<ReturnType<typeof fakeTenantDataSource>> = [];
+afterEach(() => {
+  for (const source of sources.splice(0)) expect(source.discarded).toEqual([]);
+});
 
 /** A job over every company visits only the ones the control plane lets this cell serve. */
 describe('forEachTenant', () => {
@@ -51,6 +49,30 @@ describe('forEachTenant', () => {
 
     expect(seen).toEqual(['a', 'b']);
     expect(errors).toEqual([]);
+  });
+
+  it('works on several companies at once when asked, never more than the bound, each exactly once', async () => {
+    const ids = Array.from({ length: 9 }, (_, i) => `c${i}`);
+    const { dataSource } = fakeDataSource(ids.map((id) => placed(id)));
+    const seen: string[] = [];
+    let running = 0;
+    let peak = 0;
+    await forEachTenant(
+      dataSource,
+      async (organizationId) => {
+        running += 1;
+        peak = Math.max(peak, running);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        seen.push(organizationId);
+        running -= 1;
+      },
+      undefined,
+      undefined,
+      () => undefined,
+      { concurrency: 3 },
+    );
+    expect([...seen].sort()).toEqual([...ids].sort());
+    expect(peak).toBe(3);
   });
 
   it('leaves out a suspended, closed or moving tenant and a suspended customer, and says so once', async () => {

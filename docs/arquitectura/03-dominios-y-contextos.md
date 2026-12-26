@@ -13,10 +13,10 @@ puerta falla.
 
 | Dominio | Módulo de la puerta | Contextos y carpetas |
 |---|---|---|
-| **Platform** | `identidad` | Identity (`auth`, `users`, `roles`), Tenancy (`organizations` y `control-plane`, dueño del esquema `control_plane` y del alta de empresas en `control-plane/onboarding`, ADR-0034), Subscriptions y Licensing (`saas`, `payment`), `geo`, `legal` |
-| | `configuracion` | Marketplace (`extensions`), Workflow (`workflows`, `workflow-engine`), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `projects` |
+| **Platform** | `identidad` | Identity (`auth`, `users`, `roles`), Tenancy (`organizations` y `control-plane`, dueño del esquema `control_plane` y del alta de empresas en `control-plane/onboarding`, ADR-0036), Subscriptions y Licensing (`saas`, `payment`), `geo`, `legal` |
+| | `configuracion` | Marketplace (`extensions`), Workflow (`workflow-engine`, el único motor de procesos, y `workflows`, las políticas de aprobación que corren sobre él: [ADR-0031](adr/0031-un-solo-motor-de-procesos.md)), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `integrations` (claves de API y webhooks: [ADR-0017](adr/0017-api-publica-y-marketplace.md)), `projects` |
 | **Finance** | `contabilidad` | Accounting (`accounting`, `journal-entries`, `chart-of-accounts`, `financial-reporting`, `dimensions`, `audit-adjustments` —ajustes propuestos por una auditoría—; la revaluación cambiaria en `accounting/services/currency-revaluation.service.ts`), Fixed Assets (`fixed-assets`), Group (`consolidation`, `intercompany`) |
-| | `finanzas` | Treasury (`treasury`, `reconciliation`), Budgets (`budgets`), Payment terms (`payment-terms`, ADR-0033) |
+| | `finanzas` | Treasury (`treasury`, `reconciliation`), Budgets (`budgets`), Payment terms (`payment-terms`, ADR-0035) |
 | **Sales** | `ventas` | `invoices`, `sales`, `customers`, `collections`, `price-lists`, `customer-service`, `einvoicing` (motor de transmisión), `compliance` (conjuntos de datos de declaraciones) |
 | **Retail** (vertical) | `ventas` hoy; `retail` en la fase 3 | `pos` hoy; en la fase 3, cajas, sesiones de caja, promociones, perecederos y operación sin conexión |
 | **Procurement** | `compras` | `procurement`, `accounts-payable`, `suppliers` |
@@ -98,21 +98,21 @@ La tabla se genera desde `module-boundaries.baseline.json` y las metas desde
 `--update` la regenera al fijar un avance y `--write-doc` la reescribe sin tocar el baseline.
 
 <!-- verify:boundaries:estado — generado por tools/verify/module-boundaries.mjs --write-doc; no editar a mano -->
-Baseline de `verify:boundaries`: 723 violaciones en total, 462 en código de producción. Metas en `tools/verify/module-boundaries.goals.json`.
+Baseline de `verify:boundaries`: 705 violaciones en total, 445 en código de producción. Metas en `tools/verify/module-boundaries.goals.json`.
 
 | Regla | Hoy (producción) | Fin de fase 1 — Fundación de la plataforma (exigible: sin fecha) | Fin de fase 3 — primer vertical (exigible: sin fecha) |
 |---|---|---|---|
-| `forbidden-dependency` | 81 (+82 en pruebas) | 60 | 0 |
+| `forbidden-dependency` | 79 (+82 en pruebas) | 60 | 0 |
 | `module-cycle` | 0 | 0 | 0 |
-| `private-import` | 276 (+176 en pruebas) | 200 | 0 |
+| `private-import` | 268 (+175 en pruebas) | 200 | 0 |
 | `foreign-entity-registration` | 29 | 0 | 0 |
-| `cross-module-transaction` | 38 | 40 | 0 |
+| `cross-module-transaction` | 31 | 40 | 0 |
 | `forward-ref` | 5 | 0 | 0 |
 | `foreign-raw-write` | 10 (+3 en pruebas) | 0 | 0 |
 | `foreign-entity-in-controller` | 23 | 0 | 0 |
 | `vendor-sdk-outside-adapter` | 0 | 0 | 0 |
 | `testing-helper-in-production` | 0 | — | — |
-| **Total** | **462** | **400** | **0** |
+| **Total** | **445** | **400** | **0** |
 <!-- /verify:boundaries:estado -->
 
 La puerta tiene tres capas:

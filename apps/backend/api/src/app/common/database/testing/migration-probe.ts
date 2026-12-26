@@ -14,7 +14,16 @@ export interface MigrationProbe {
   drop(): Promise<void>;
 }
 
-export async function openMigrationProbe(label: string, before: number): Promise<MigrationProbe> {
+/**
+ * The database as it stands just before `underTest`: every migration older than it, in order.
+ *
+ * The suite names the migration, not a timestamp. A timestamp written by hand stayed behind when
+ * migrations were renumbered on integrating another branch, and the probe then skipped every
+ * migration in between — the one under test ran on a schema it was never written for, and failed
+ * for a reason that was not its own (`function virtex_let_owner_maintain() does not exist`).
+ */
+export async function openMigrationProbe(label: string, underTest: MigrationInterface): Promise<MigrationProbe> {
+  const before = stampOf(underTest);
   const name = `virtex_probe_${label}_${process.pid}_${Date.now()}`.toLowerCase().replace(/[^a-z0-9_]/g, '_');
   await withAdmin((admin) => admin.query(`CREATE DATABASE "${name}"`));
 

@@ -5,7 +5,7 @@ import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.
 import { numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 
 /**
- * How the company keeps its books (ARQ-03, ADR-0038): the rate its foreign currency is valued at,
+ * How the company keeps its books (ARQ-03, ADR-0040): the rate its foreign currency is valued at,
  * how far ahead an entry may be dated, how long closed years stay before they are archived, and
  * whether the close restates for inflation. Moved out of `organization_settings`, where the ledger
  * depended on Identity to learn its own rules.

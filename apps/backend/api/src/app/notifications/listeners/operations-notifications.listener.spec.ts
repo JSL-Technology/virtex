@@ -1,8 +1,9 @@
-import { DataSource } from 'typeorm';
-import { STAMP_TENANT_SQL } from '../../shared/tenancy/tenant-connection';
+import { STAMP_TENANT_SQL, stampParameters } from '../../shared/tenancy/tenant-connection';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { testDouble } from '../../common/testing/test-double';
 import { OperationsNotificationsListener } from './operations-notifications.listener';
-import { NotificationsService } from '../notifications.service';
+import type { NotificationsService } from '../notifications.service';
 import { PayrollRunEvent } from '../../contracts/business-events/payroll-run.events';
 
 describe('OperationsNotificationsListener (QA R3-M09)', () => {
@@ -19,15 +20,15 @@ describe('OperationsNotificationsListener (QA R3-M09)', () => {
   let query: jest.Mock;
   let create: jest.Mock;
   let listener: OperationsNotificationsListener;
-  let runner: { connect: jest.Mock; query: jest.Mock; release: jest.Mock };
+  let dataSource: ReturnType<typeof fakeTenantDataSource>;
 
   beforeEach(() => {
     query = jest.fn();
     create = jest.fn().mockResolvedValue({});
-    runner = { connect: jest.fn(), query: jest.fn(async () => undefined), release: jest.fn(async () => undefined) };
+    dataSource = fakeTenantDataSource({ query, findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) });
     listener = new OperationsNotificationsListener(
-      { createLocalizedNotification: create } as unknown as NotificationsService,
-      new TenantUnitOfWork({ query, createQueryRunner: () => runner, createEntityManager: () => ({}), manager: { query, findOne: jest.fn(async () => ({ country: 'DO', baseCurrency: 'DOP' })) } } as unknown as DataSource),
+      testDouble<NotificationsService>('notifications', { createLocalizedNotification: create }),
+      new TenantUnitOfWork(dataSource),
     );
   });
 
@@ -46,8 +47,9 @@ describe('OperationsNotificationsListener (QA R3-M09)', () => {
     // In a tenant context of its own, released afterwards: the request's connection is gone by the
     // time the event is handled («Query runner already released», found re-verifying R3-M09).
     // A job: the company, no person, and `job` as its origin.
-    expect(runner.query).toHaveBeenCalledWith(STAMP_TENANT_SQL, ['org-1', '', '', 'job']);
-    expect(runner.release).toHaveBeenCalled();
+    expect(dataSource.tenantCalls).toContainEqual([STAMP_TENANT_SQL, stampParameters({ organizationId: 'org-1', origin: 'job' })]);
+    // And gave its connection back clean: the cleanup verified it, nothing was discarded.
+    expect(dataSource.discarded).toEqual([]);
     expect(create.mock.calls.find((call) => call[0] === 'approver-1')?.[2]).toMatchObject({
       titleKey: 'notifications.payroll.calculated.title',
       // As the company's screens write it: the reader's language, the company's country.

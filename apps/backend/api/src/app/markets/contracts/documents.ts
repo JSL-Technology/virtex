@@ -86,6 +86,11 @@ export interface DocumentToNumber {
     taxId: string | null;
     /** The identity document recorded for the buyer (`RNC`, `RUC`, `CUIT`), when recorded. */
     documentCode: string | null;
+    /**
+     * The country that issued that document, `XX` for a passport, when recorded (QA-04). A
+     * passport whose number happens to have an RNC's shape is still not an RNC.
+     */
+    documentCountry: string | null;
     countryCode: string | null;
     taxpayerKind: TaxpayerKindValue | null;
     /** The buyer's market-specific fiscal data (a VAT condition), where it is recorded. */
@@ -170,6 +175,20 @@ export interface MarketNumbering {
    * from the till (the Dominican consumo, B02). Absent: a till sale carries its commercial number.
    */
   tillReceiptType?: string;
+  /**
+   * The electronic counterpart a till draws first, where the company has a range in force for it
+   * (the Dominican E32, audit 2026-12-10 C-06). It is then transmitted like any electronic document;
+   * `tillReceiptType` remains for a company with no electronic range (contingency, transition).
+   */
+  electronicTillReceiptType?: string;
+  /**
+   * The type a till draws when the buyer gives their tax identifier and wants the document that
+   * credits them the tax (the Dominican crédito fiscal, B01), and its electronic counterpart, drawn
+   * first (E31). Absent: a till issues only the consumer's receipt, and refuses a buyer's identifier
+   * rather than ignore it.
+   */
+  taxpayerTillReceiptType?: string;
+  electronicTaxpayerTillReceiptType?: string;
 }
 
 /**
@@ -270,9 +289,72 @@ export type CancellationRoute =
 export interface MarketCancellationPolicy {
   electronic: CancellationRoute;
   traditional: CancellationRoute;
+  /** Both, said to a person of the market in its own words, for what the product states it covers. */
+  howItIsDone?: string;
+}
+
+/**
+ * What the market's authority prescribes when its electronic documents cannot be issued or sent as
+ * usual. Modelled on the Dominican regime (Decreto 587-24, arts. 40–43, and the DGII's «Instructivo
+ * de Contingencia de Facturación Electrónica»), and stated as data so another market's terms are a
+ * different value, not different code.
+ */
+export interface MarketContingencyPolicy {
+  /** The rule the terms come from, as a reader would cite it. */
+  legalBasis: string;
+  /**
+   * Issued offline, transmitted later: the legend the printed representation must carry while the
+   * document has not reached the authority, as a message key.
+   */
+  offlineLegendKey: string;
+  /** Hours the issuer has to transmit what it issued offline, once the connection is back. */
+  offlineTransmissionHours: number;
+  /**
+   * Declared contingency (technical inability to issue electronically). An issuer that issues
+   * electronic documents may issue the traditional ones only while a contingency it declared to the
+   * authority covers the issuing point, and never longer than this many calendar days.
+   */
+  declaredMaxDays: number;
+  /** Calendar days after the contingency ends to send the electronic documents that replace them. */
+  replacementDays: number;
+  /** The reference code the replacing electronic document carries (`CodigoModificacion`). */
+  replacementReferenceCode: string;
+  /**
+   * The electronic type that replaces each traditional one. The replacing document must be of the
+   * type equivalent to the one it replaces.
+   */
+  electronicEquivalent: Readonly<Record<string, string>>;
+}
+
+/**
+ * A delivery free of charge — a sample, a gift to a customer — as the market's law treats it.
+ *
+ * Not a sale with its price at zero: the goods leave at a stated value, the consumption tax is owed
+ * on it where the law makes a gratuitous transfer a taxable one, and nobody owes the company
+ * anything. Which documents may carry one is the authority's: the DGII's Formato e-CF says that an
+ * invoice for a free delivery (TipoPago 3) is not valid for crédito fiscal.
+ */
+export interface MarketGratuitousTransfer {
+  /** The fiscal document types that may carry one. */
+  documentTypes: readonly string[];
+  /** Whether the consumption tax is owed on its stated value. */
+  taxable: boolean;
+  /**
+   * The least value the goods may be stated at: `COST` where the law puts the base of a gratuitous
+   * transfer at no less than what the goods cost (Dominican Código Tributario, art. 340.a); null
+   * where it sets none.
+   */
+  valueFloor: 'COST' | null;
+  /** The rule, by its official name. */
+  legalBasis: string;
 }
 
 export interface MarketDocuments {
+  /**
+   * Deliveries free of charge, where the product has examined how the market treats them; absent:
+   * not offered, rather than issued as something the authority would read as a sale.
+   */
+  gratuitousTransfer?: MarketGratuitousTransfer | null;
   /**
    * The authority numbers sales documents, so the invoice shows the fiscal-document section.
    * False where invoices are numbered internally and nothing else.
@@ -306,5 +388,15 @@ export interface MarketDocuments {
   debitNotes: boolean;
   /** The customer a sale names when it names nobody: «Consumidor final», «Público en general». */
   defaultCustomer: { nameKey: string };
+  /**
+   * What heads the printed document. `TYPE_NAME`: the authority prescribes that it state, in
+   * words, the denomination of its document type — the DGII's «Tipo de Comprobante Fiscal
+   * Electrónico […] en palabras» (*Informe Técnico e-CF* §18.2.1) —, printed verbatim from the
+   * type's `name` as the legal name it is, in every reading language, like the RNC. Absent: the
+   * document's generic name (invoice, credit note, debit note) in the reader's language.
+   */
+  printedTitle?: 'TYPE_NAME';
   numbering: MarketNumbering;
+  /** What the authority prescribes when its electronic documents cannot be issued or sent; null where none is modelled. */
+  contingency?: MarketContingencyPolicy | null;
 }

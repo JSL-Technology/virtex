@@ -20,6 +20,11 @@ export interface OrganizationProfile {
   industry?: string | null;
   companySize?: string | null;
   taxpayerKind?: string | null;
+  /**
+   * The company's answers to what its tax authority requires, by field key. Read as stored
+   * (a multi-valued answer comma-separated); sent as answered, a list where the field takes several.
+   */
+  fiscalProfile?: Record<string, string | string[]>;
   logoUrl?: string | null;
   /** The country is fixed once the tenant is provisioned (its fiscal pack depends on it). */
   countryLocked?: boolean;

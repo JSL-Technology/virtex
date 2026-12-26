@@ -14,7 +14,7 @@ const reminderDaysField = (): SettingsFieldRule<number[]> => ({
   },
 });
 
-/** The reminders the company sends on its own (TES-13), owned by collections (ARQ-03, ADR-0038). */
+/** The reminders the company sends on its own (TES-13), owned by collections (ARQ-03, ADR-0040). */
 @Injectable()
 export class CollectionsSettingsService extends DomainSettingsProvider<CollectionsSettings> {
   constructor(db: TenantUnitOfWork, registry: DomainSettingsRegistry) {

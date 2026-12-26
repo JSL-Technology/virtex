@@ -1,0 +1,18 @@
+BOX {"x":525.78125,"y":1005.515625,"width":102,"height":34} VIEWPORT {"width":1440,"height":900}
+TOP none
+DETAIL 606 · Compras · diciembre de 2026
+Sin generar
+
+Este período no se ha generado todavía.
+
+Descargar
+Comprobar
+console=34 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)

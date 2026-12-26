@@ -22,21 +22,23 @@ export interface CartLine {
 
 /**
  * The unit price of a line at a quantity — the server's rule (`PriceResolver` + `pickBreak`): the
- * break with the largest minimum the quantity reaches, else the catalogue price. A
+ * break with the largest minimum the quantity reaches, else the catalogue price, in the currency's
+ * minor units (`currency`; two decimals when it is not known yet) — as the server rounds it. A
  * till that kept the one-unit price for twelve units would show one total and be refused with
- * `pos.prices_changed` at the counter.
+ * `pos.prices_changed` at the counter; one that multiplied a catalogue price of RD$10.3333 before
+ * rounding it would show RD$1,033.33 for a hundred the server charges at RD$1,033.00.
  */
 export function unitPriceAt(
   pricing: Pick<CartLine, 'price' | 'cataloguePrice' | 'priceBreaks'>,
   quantity: number,
+  currency = '',
 ): number {
   const breaks = pricing.priceBreaks ?? [];
   let best: { minQuantity: number; price: number } | null = null;
   for (const candidate of breaks) {
     if (candidate.minQuantity <= quantity + 1e-9 && (!best || candidate.minQuantity > best.minQuantity)) best = candidate;
   }
-  if (best) return Number(best.price);
-  return Number(pricing.cataloguePrice ?? pricing.price);
+  return roundMoney(Number(best?.price ?? pricing.cataloguePrice ?? pricing.price), currency);
 }
 
 function pricingOf(item: CatalogueItem): Pick<CartLine, 'price' | 'cataloguePrice' | 'priceBreaks'> {
@@ -65,21 +67,21 @@ export interface CartTotals {
  */
 export function lineSubtotal(
   line: Pick<CartLine, 'price' | 'quantity'>,
-  currency: string,
+  currency = '',
 ): number {
   return roundMoney(line.price * line.quantity, currency);
 }
 
 export function lineTax(
   line: Pick<CartLine, 'price' | 'quantity' | 'taxRate'>,
-  currency: string,
+  currency = '',
 ): number {
   return roundMoney(lineSubtotal(line, currency) * line.taxRate, currency);
 }
 
 export function lineTotal(
   line: Pick<CartLine, 'price' | 'quantity' | 'taxRate'>,
-  currency: string,
+  currency = '',
 ): number {
   return sumMoney([lineSubtotal(line, currency), lineTax(line, currency)], currency);
 }
@@ -125,6 +127,7 @@ export function addToCart(
   lines: readonly CartLine[],
   item: CatalogueItem,
   quantity = 1,
+  currency = '',
 ): CartChange {
   const existing = lines.find((line) => line.productId === item.id);
   const wanted = (existing?.quantity ?? 0) + quantity;
@@ -140,7 +143,7 @@ export function addToCart(
   if (existing) {
     return {
       lines: lines.map((line) =>
-        line.productId === item.id ? { ...line, quantity: wanted, price: unitPriceAt(line, wanted) } : line,
+        line.productId === item.id ? { ...line, quantity: wanted, price: unitPriceAt(line, wanted, currency) } : line,
       ),
     };
   }
@@ -153,7 +156,7 @@ export function addToCart(
         name: item.name,
         sku: item.sku,
         ...pricing,
-        price: unitPriceAt(pricing, quantity),
+        price: unitPriceAt(pricing, quantity, currency),
         quantity,
         taxRate: Number(item.taxRate) || 0,
         kind: item.kind,
@@ -168,6 +171,7 @@ export function setQuantity(
   lines: readonly CartLine[],
   productId: string,
   quantity: number,
+  currency = '',
 ): CartChange {
   const line = lines.find((l) => l.productId === productId);
   if (!line) return { lines: [...lines] };
@@ -182,7 +186,7 @@ export function setQuantity(
   }
   return {
     lines: lines.map((l) =>
-      l.productId === productId ? { ...l, quantity: qty, price: unitPriceAt(l, qty) } : l,
+      l.productId === productId ? { ...l, quantity: qty, price: unitPriceAt(l, qty, currency) } : l,
     ),
   };
 }
@@ -194,6 +198,7 @@ export function setQuantity(
 export function repriceCart(
   lines: readonly CartLine[],
   catalogue: readonly CatalogueItem[],
+  currency = '',
 ): CartLine[] {
   const byId = new Map(catalogue.map((item) => [item.id, item]));
   return lines.flatMap((line) => {
@@ -205,7 +210,7 @@ export function repriceCart(
         ...line,
         name: item.name,
         ...pricing,
-        price: unitPriceAt(pricing, line.quantity),
+        price: unitPriceAt(pricing, line.quantity, currency),
         taxRate: Number(item.taxRate) || 0,
         stock: Number(item.stock ?? 0),
       },

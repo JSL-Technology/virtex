@@ -29,6 +29,7 @@ import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { SuppliersService } from '../../../../core/api/suppliers.service';
 import { Supplier } from '../../../../core/models/supplier.model';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * Raising and deciding a purchase requisition.
@@ -235,7 +236,7 @@ export class RequisitionFormPage implements OnInit {
   }
 
   lineTotal(line: { quantity: number; estimatedUnitPrice: number }): number {
-    return round(Number(line.quantity || 0) * Number(line.estimatedUnitPrice || 0));
+    return roundTyped(Number(line.quantity || 0) * Number(line.estimatedUnitPrice || 0));
   }
 
   save(): void {
@@ -426,13 +427,9 @@ export class RequisitionFormPage implements OnInit {
 
   private recomputeTotal(): void {
     this.total.set(
-      round(
+      roundTyped(
         this.lines.controls.reduce((sum, line) => sum + this.lineTotal(line.value), 0),
       ),
     );
   }
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
 }

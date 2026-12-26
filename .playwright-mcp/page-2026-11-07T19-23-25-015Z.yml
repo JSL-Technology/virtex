@@ -1,0 +1,37 @@
+- generic [ref=f17e2]:
+  - heading "Light" [level=3] [ref=f17e3]
+  - generic [ref=f17e4]:
+    - generic [ref=f17e5]: virtex
+    - generic [ref=f17e10]: chrome
+    - generic [ref=f17e15]: safari
+    - generic [ref=f17e21]: firefox
+    - generic [ref=f17e26]: edge
+    - generic [ref=f17e32]: opera
+    - generic [ref=f17e37]: apple
+    - generic [ref=f17e42]: windows
+    - generic [ref=f17e47]: android
+    - generic [ref=f17e52]: linux
+  - heading "Dark" [level=3] [ref=f17e57]
+  - generic [ref=f17e58]:
+    - generic [ref=f17e59]: virtex
+    - generic [ref=f17e64]: chrome
+    - generic [ref=f17e69]: safari
+    - generic [ref=f17e75]: firefox
+    - generic [ref=f17e80]: edge
+    - generic [ref=f17e86]: opera
+    - generic [ref=f17e91]: apple
+    - generic [ref=f17e96]: windows
+    - generic [ref=f17e101]: android
+    - generic [ref=f17e106]: linux
+  - heading "Light · grande" [level=3] [ref=f17e111]
+  - generic [ref=f17e112]:
+    - generic [ref=f17e113]: virtex
+    - generic [ref=f17e118]: chrome
+    - generic [ref=f17e123]: safari
+    - generic [ref=f17e129]: firefox
+    - generic [ref=f17e134]: edge
+    - generic [ref=f17e140]: opera
+    - generic [ref=f17e145]: apple
+    - generic [ref=f17e150]: windows
+    - generic [ref=f17e155]: android
+    - generic [ref=f17e160]: linux

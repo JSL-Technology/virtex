@@ -1,5 +1,5 @@
 import * as forge from 'node-forge';
-import { readFileSync } from 'fs';
+import { pemOf } from '../../shared/utils/pem-source';
 
 /**
  * Whether a signing certificate was issued by an authority the tax administration accepts
@@ -11,7 +11,7 @@ import { readFileSync } from 'fs';
  * with valid signatures and dates, to one of the trust anchors configured for the market.
  *
  * The anchors are data, not code: the certification providers the DGII authorises change, and each
- * market has its own. `SIGNING_TRUSTED_CA_BUNDLE_<CC>` names a PEM file with the roots (and, if they are
+ * market has its own. `SIGNING_TRUSTED_CA_BUNDLE_<CC>` names a PEM file, or holds the PEM, with the roots (and, if they are
  * not shipped inside the customers' files, the intermediates) for country CC.
  */
 export type TrustVerdict =
@@ -28,11 +28,11 @@ export function parsePemBundle(pem: string): forge.pki.Certificate[] {
 export function loadTrustAnchors(
   country: string,
   read: (key: string) => string | undefined,
-  readFile: (path: string) => string = (path) => readFileSync(path, 'utf8'),
+  readFile?: (path: string) => string,
 ): forge.pki.Certificate[] {
-  const path = read(`SIGNING_TRUSTED_CA_BUNDLE_${country.toUpperCase()}`)?.trim();
-  if (!path) return [];
-  return parsePemBundle(readFile(path));
+  const source = read(`SIGNING_TRUSTED_CA_BUNDLE_${country.toUpperCase()}`)?.trim();
+  if (!source) return [];
+  return parsePemBundle(pemOf(source, readFile));
 }
 
 /**

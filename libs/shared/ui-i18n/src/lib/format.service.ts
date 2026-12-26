@@ -124,7 +124,10 @@ export class FormatService {
   ): string {
     const parsed = this.toNumber(value);
     if (parsed === null) return '';
-    const currency = (currencyCode || this.store.currency()).toUpperCase();
+    const code = currencyCode || this.store.currency();
+    // No currency to state — the figure, with the locale's marks, rather than one guessed.
+    if (!code) return this.formatNumber(this.numberFormatter(this.digitOptions(options.digits ?? '1.2-2')), parsed);
+    const currency = code.toUpperCase();
     return this.formatNumber(
       this.numberFormatter({
         style: 'currency',
@@ -550,7 +553,7 @@ export function isDatePreset(value: unknown): value is DatePreset {
 }
 
 /** Parameters that carry a quantity or an amount, by the end of their name. */
-const MEASURED_PARAM = /(quantity|available|amount|total|difference|balance|value|cost|price|limit|remaining|required|expected|counted)$/i;
+const MEASURED_PARAM = /(quantity|available|amount|total|difference|balance|value|cost|price|limit|remaining|required|expected|counted|stated|computed|ceiling|withheld)$/i;
 
 /** The group and decimal marks a locale writes, read from CLDR. */
 export function localeNumberSymbols(locale: string): { group: string; decimal: string } {

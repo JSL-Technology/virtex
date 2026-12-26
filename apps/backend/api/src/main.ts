@@ -7,6 +7,7 @@ import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { useContainer } from 'class-validator';
 import fastifyCookie from '@fastify/cookie';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import fastifyHelmet from '@fastify/helmet';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
@@ -14,6 +15,8 @@ import { I18nService } from './app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from './app/i18n/validation-messages';
 import { DevTenantSeeder } from './app/control-plane/onboarding/dev-tenant.seeder';
 import { isDevLikeEnvironment } from './app/config/environment';
+import { parseTrustProxy } from './app/shared/http/trust-proxy';
+import { countRequests, endGracefully } from './app/shared/process/ending';
 import { httpCorsOptions, parseCorsOrigins } from './app/shared/http/cors-origins';
 import { ConfiguredIoAdapter } from './app/websockets/configured-io.adapter';
 import { REQUEST_RECEIVE_TIMEOUT_MS, registerMultipart } from './app/common/uploads/multipart-plugin';
@@ -22,12 +25,8 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
-
-/**
- * Mirrors Fastify's own (internal, unexported) `TrustProxyFunction` shape structurally, since
- * `fastify` does not export it for consumers to name directly.
- */
-type TrustProxyFunction = (address: string, hop: number) => boolean;
+import { PublicApiContract } from './app/integrations/public-api/openapi.controller';
+import { caseInsensitiveRoutePaths } from './app/shared/http/case-insensitive-paths';
 
 /**
  * Compare two strings without leaking their common prefix through timing.
@@ -39,49 +38,6 @@ export function timingSafeEquals(a: string, b: string): boolean {
   // codeql[js/insufficient-password-hash] Not storage: the digests only give timingSafeEqual equal-length inputs.
   const digest = (value: string) => createHash('sha256').update(value, 'utf8').digest();
   return timingSafeEqual(digest(a), digest(b));
-}
-
-/**
- * A-1 FIX: Resolve the Fastify `trustProxy` setting from the environment.
- *
- * Without trustProxy, `request.ip` behind a reverse proxy (Render/Cloudflare/nginx) is the
- * proxy's address for EVERY request. That silently defeats: ThrottlerGuard (one shared bucket
- * for the whole platform => self-DoS and zero brute-force protection), lockout attribution,
- * impossible-travel detection, geo-location, per-session IP display, and the IP binding of the
- * pending-2FA session.
- *
- * Accepted values, mirroring Fastify's own contract:
- *   - unset  => `false` in development/test (direct socket), `1` everywhere else (one proxy hop).
- *   - "true" => trust every hop. ONLY safe when the app is unreachable except through the proxy;
- *               otherwise a client can spoof its IP by injecting X-Forwarded-For entries.
- *   - "2"    => trust N hops (use when chaining CDN + LB).
- *   - CIDR/IP list ("10.0.0.0/8,192.168.1.1") => trust only these proxies. Most precise option.
- */
-export function parseTrustProxy(raw?: string): boolean | string[] | TrustProxyFunction {
-  const value = raw?.trim();
-  if (!value) {
-    // Allow-list. Getting this wrong is not cosmetic: with `trustProxy: false` behind a proxy,
-    // `request.ip` is the proxy's address for every request, which collapses the login rate limit
-    // into one shared bucket, misattributes lockouts, and defeats impossible-travel detection and
-    // the IP binding of the pending-2FA session. A deployment that has not set NODE_ENV correctly
-    // must get the deployment default (one hop), not the development one.
-    return isDevLikeEnvironment() ? false : trustHops(1);
-  }
-  if (value.toLowerCase() === 'true') return true;
-  if (value.toLowerCase() === 'false') return false;
-  if (/^\d+$/.test(value)) return trustHops(Number(value));
-  return value.split(',').map((entry) => entry.trim()).filter(Boolean);
-}
-
-/**
- * "Trust N hops" as Fastify's own contract expects it: a function, not a number.
- *
- * Fastify's `trustProxy` type dropped the bare-number shorthand this codebase relied on; `hop`
- * counts outward from the immediate connecting peer (1), which is exactly what the numeric form
- * meant, so this reproduces it rather than changing the accepted `TRUST_PROXY` values.
- */
-function trustHops(hops: number): TrustProxyFunction {
-  return (_address, hop) => hop <= hops;
 }
 
 /**
@@ -124,6 +80,8 @@ async function bootstrap() {
       trustProxy: parseTrustProxy(process.env['TRUST_PROXY']),
       // One id per request across replicas, taken from the caller only when it is an id (OBS-01).
       requestIdHeader: false,
+      // The electronic receptor's standard paths are matched without regard to case (DGII).
+      rewriteUrl: (req: { url?: string }) => caseInsensitiveRoutePaths(req.url ?? '/'),
       genReqId: (req: { headers: Record<string, string | string[] | undefined> }) => requestIdFrom(req.headers),
     }),
     {
@@ -133,6 +91,7 @@ async function bootstrap() {
   );
 
   app.useLogger(app.get(Logger));
+  const openRequests = countRequests(app);
   // And returned, so the person reporting a failure can quote it and support can find it.
   app
     .getHttpAdapter()
@@ -248,6 +207,9 @@ async function bootstrap() {
   // OAuth discovery (RFC 8414, RFC 9728) lives at the origin's root, where MCP agents look for it.
   app.setGlobalPrefix(apiPrefix, { exclude: [{ path: '.well-known/{*rest}', method: RequestMethod.GET }] });
 
+  // The public API's contract, for integrators, in every environment (ADR-0017).
+  app.get(PublicApiContract).serve(app);
+
   // Same allow-list as everything else that is "development only". `NODE_ENV !== 'production'`
   // published the whole API surface — every route, DTO and example — to any value that was not
   // exactly `production`.
@@ -266,10 +228,10 @@ async function bootstrap() {
     // Set SWAGGER_USER and SWAGGER_PASSWORD env vars; if password is unset, docs are inaccessible.
     const swaggerUser = configService.get<string>('SWAGGER_USER', 'admin');
     const swaggerPassword = configService.get<string>('SWAGGER_PASSWORD', '');
-    const fastifyInstance = app.getHttpAdapter().getInstance() as any;
-    fastifyInstance.addHook('onRequest', async (request: any, reply: any) => {
+    const fastifyInstance = app.getHttpAdapter().getInstance();
+    fastifyInstance.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
       if (!request.url?.startsWith('/api/docs')) return;
-      const authHeader: string | undefined = request.headers['authorization'];
+      const authHeader = request.headers.authorization;
       if (!authHeader?.startsWith('Basic ') || !swaggerPassword) {
         reply
           .header('WWW-Authenticate', 'Basic realm="Swagger Docs"')
@@ -321,6 +283,12 @@ async function bootstrap() {
   await assertPortAvailable(port, '0.0.0.0');
 
   await app.init();
+
+  endGracefully(app, {
+    openRequests,
+    limitMs: configService.get<number>('SHUTDOWN_WAIT_MS', 100_000),
+    log: (message) => app.get(Logger).log(message),
+  });
 
   // Development convenience: seed a ready-to-use administrator so a login exists on a fresh
   // database, without registering one by hand each time.

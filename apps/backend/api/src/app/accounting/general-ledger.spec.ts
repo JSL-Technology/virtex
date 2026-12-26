@@ -29,6 +29,7 @@ import { LedgersService } from './ledgers.service';
 import { JournalReportDto } from '../journal-entries/dto/journal-report.dto';
 import {
   AppRoleHarness,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -70,6 +71,7 @@ describeWithDb('general ledger and daybook', () => {
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),
       db.uow,
+      {} as never,
       {} as never,
       // An entry created through this route either posts or goes to approval; there is no draft
       // flag. Routing one through approval is how the suite obtains an unposted entry, which is
@@ -384,8 +386,9 @@ describeWithDb('general ledger and daybook', () => {
 
   it('refuses an account belonging to another tenant', () =>
     db.asTenant(organizationId, async () => {
-      const other = await db.uow.getRepository(Organization).save(
-        db.uow.getRepository(Organization).create({
+      // Another company is made and dropped as provisioning does, not by the application role.
+      const other = await db.admin.getRepository(Organization).save(
+        db.admin.getRepository(Organization).create({
           legalName: `Otra ${Date.now()}`,
           timezone: 'America/Santo_Domingo',
         }),
@@ -399,7 +402,7 @@ describeWithDb('general ledger and daybook', () => {
           }),
         ).rejects.toThrow();
       } finally {
-        await db.uow.getRepository(Organization).delete({ id: other.id });
+        await deleteTestOrganizations(db.admin, other.id);
       }
     }));
 

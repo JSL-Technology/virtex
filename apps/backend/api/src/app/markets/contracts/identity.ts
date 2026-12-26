@@ -129,14 +129,29 @@ export interface FiscalFieldSpec {
   type: 'select' | 'text';
   /** True when the authority admits several answers at once (Colombia's responsibilities). */
   multiple?: boolean;
-  /** For `select`. Codes are the authority's own. */
+  /** For `select`. Codes are the authority's own, unless `hideCodes`. */
   options?: readonly FiscalFieldOption[];
+  /**
+   * The codes say nothing to whoever answers: they are the product's (`MOVABLE_RENTAL`), or repeat
+   * the answer (`SI`). They are stored and sent as any other, and no screen shows them; an
+   * authority's published code is shown beside its label, because people know it by that code.
+   */
+  hideCodes?: boolean;
   /** For `text`. Anchored on both ends by the validator. */
   pattern?: string;
   /** Placeholder, and the shape a support agent will recognise. */
   example?: string;
   /** Restrict the whole field to one kind of taxpayer. */
   appliesTo?: readonly TaxpayerKindValue[];
+  /**
+   * The authority asks it of every DOCUMENT, not once of the taxpayer: the Dominican
+   * `TipoIngresos` is a field of each e-CF and of each line of the 607, and one company can issue
+   * operations income and a lease in the same month (audit 2026-12-13, F-06). The taxpayer's answer
+   * is then the default a document starts with; each document may state its own, and the value it
+   * was issued with is frozen on it (`fiscal_attributes`), so the document transmitted and the
+   * returns that list it later read the same answer whatever the profile says by then.
+   */
+  documentLevel?: boolean;
 }
 
 export interface MarketIdentity {

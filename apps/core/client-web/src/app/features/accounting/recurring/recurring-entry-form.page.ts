@@ -29,10 +29,11 @@ import {
   RecurringPostedEntry,
   StoredEntryLine,
 } from '../data/recurring-entries.service';
+import { roundTyped, toCents } from '@virtex/shared/money';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
-const cents = (value: unknown): number => Math.round((Number(value) || 0) * 100);
+const cents = (value: unknown): number => toCents(roundTyped(value));
 const blankLine = (): StoredEntryLine => ({ accountId: '', description: '', debit: 0, credit: 0, dimensions: {} });
 
 /** Debit and credit totals of the lines, and whether they balance — to the cent. */

@@ -158,7 +158,7 @@ async function main(): Promise<void> {
   const [created] = await ds.query(`SELECT to_char(effective_from, 'YYYY-MM-DD') AS d FROM accounts WHERE id = $1`, [source.id]);
   check('una cuenta creada hoy también vale desde el inicio del ejercicio', created.d === fiscalYear.start, created.d);
 
-  // The guard takes the application's data access since ADR-0039: given the bare DataSource it had
+  // The guard takes the application's data access since ADR-0041: given the bare DataSource it had
   // no `run`, and every check through it answered «this.db.run is not a function».
   const guard = new TemporalValidityGuard(app.get(TenantUnitOfWork));
   const asRequest = (body: unknown) =>

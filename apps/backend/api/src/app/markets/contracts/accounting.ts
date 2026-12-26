@@ -81,6 +81,11 @@ export interface MarketTaxDepreciationCategory {
   annualRate: number;
   /** The provision it comes from. */
   legalBasis: string;
+  /**
+   * Only for assets that meet conditions the authority sets (a list it publishes, a kind of use):
+   * offered for a company to choose, never created in its books on its own.
+   */
+  conditional?: boolean;
 }
 
 /** A market's tax depreciation: its authority, its categories, and what the product does not model. */

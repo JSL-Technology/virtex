@@ -81,7 +81,7 @@
   },
   "treasury.counterpart_account_does_not_exist_organisation": {
     "es": "La cuenta de contrapartida no existe en el catálogo de esta organización.",
-    "en": "The counterpart account does not exist in this organisation's chart of accounts.",
+    "en": "The counterpart account does not exist in this organization's chart of accounts.",
     "pt": "A conta de contrapartida não existe no plano de contas desta organização."
   },
   "treasury.currency": {
