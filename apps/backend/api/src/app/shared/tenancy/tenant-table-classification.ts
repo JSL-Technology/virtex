@@ -279,6 +279,10 @@ export const TENANT_ISOLATION_POLICY = 'tenant_isolation';
 /** The policy every table under row-level security carries for the schema's owner (R-14). */
 export const SCHEMA_OWNER_POLICY = 'schema_owner';
 
+/** Whom `previous_version_sessions` admits, on each of the four person tables. */
+const PREVIOUS_VERSION_SESSIONS =
+  'Las conexiones de la versión anterior, que no declaran a su persona (session-declarations.ts): lo que su propio esquema les dejaba en esta tabla, que no tenía RLS. Ninguna conexión de esta versión, que siempre la declara y no arranca sin ella.';
+
 /** Tables with policies of their own, one migration each (AUDIT-008). */
 export const SCOPED_TABLES: readonly ScopedTable[] = [
   {
@@ -304,6 +308,10 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'El rastro de la empresa para la empresa; un evento sin empresa (un inicio de sesión, un cambio de plataforma) solo para la persona que lo hizo, y solo lo anexa `audit_append_without_company`. Nadie lo modifica ni lo borra.',
     migration: '1790200200000-AuditLogsRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
   },
   {
     table: 'audit_row_changes',
@@ -326,6 +334,10 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'Su destinatario (`userId`), en la empresa de la que trata o en cualquiera si no trata de ninguna: solo él la lee y la marca. Una empresa escribe avisos de los suyos para quien sea y no los lee; una persona, solo avisos sin empresa para sí misma. Lo que la empresa hace con sus avisos en conjunto —darlos por resueltos por enlace, la fecha de su último resumen— pasa por `notification_settle_link` y `notification_last_sent`, acotadas a ella. Nadie la borra.',
     migration: '1790200400000-NotificationRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
   },
   {
     table: 'push_subscription',
@@ -340,6 +352,10 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'Su persona: solo ella ve y retira sus navegadores. Se registran solo por `push_subscription_claim`, para la persona de la conexión, que mueve a ella un navegador que estaba a nombre de otra sin leer las claves de nadie. Una empresa alcanza los navegadores de sus miembros sin suspender, y de nadie más, por `push_endpoints_of`. Esa función lee `user_organizations` como `virtex_push_delivery`, así que si esa tabla recibe políticas propias necesita una para este rol.',
     migration: '1790200500000-PushSubscriptionRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
   },
   {
     table: 'user_organizations',
@@ -354,6 +370,10 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'Su persona la ve en todas sus empresas (la autenticación las lista en la unidad de trabajo de la persona), y la empresa en la que está ve a sus miembros. Solo esa empresa concede, suspende o retira la pertenencia: aceptar una invitación escribe como la empresa que invita, y crear o vincular una empresa escribe como ella. Al retirar a alguien, `membership_leave` le dice a la empresa si la identidad sigue en otra, y nada más sobre dónde.',
     migration: '1790200600000-MembershipRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
   },
 ];
 

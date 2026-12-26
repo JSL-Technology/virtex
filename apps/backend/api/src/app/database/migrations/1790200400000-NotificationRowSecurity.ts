@@ -43,10 +43,14 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  *   - `up` changes no data: it creates the role if it does not exist, the functions and the
  *     policies, and enables and FORCES row-level security, in the migration's transaction.
- *   - Order: this migration WITH the application version that inserts notices without reading them
- *     back (`INSERT` with no `RETURNING`: the company sending a notice may not read the recipient's
- *     row) and calls the two functions. The previous version against this schema fails to send any
- *     notice from a job (its `RETURNING` is refused) and settles only the caller's own notices.
+ *   - This version inserts notices without reading them back (`INSERT` with no `RETURNING`: the
+ *     company sending a notice may not read the recipient's row) and calls the two functions.
+ *   - The previous version over this schema (a rollback, docs/operacion/releases-y-reversion.md):
+ *     its connections do not declare their person (`session-declarations.ts`), so
+ *     `previous_version_sessions` gives them what their own schema did on this table, which had no
+ *     row-level security. Without it its inbox was empty, its jobs could not send a notice (their `RETURNING` was refused) and it settled only the caller's own. This version's connections always declare it, and
+ *     `TenantIsolationCheck` refuses to start without the declaration: the policy opens nothing to
+ *     them. The next version drops it (tools/db/awaiting-removal.json).
  *   - `down` drops the policies and the functions, revokes the role's grants and disables row-level
  *     security: the table is exactly as before and no row is lost. The role stays, as the other
  *     function owners do. Revert the application first, then this migration.
@@ -162,12 +166,27 @@ export class NotificationRowSecurity1790200400000 implements MigrationInterface 
       CREATE POLICY notification_company_settles ON "notification" FOR UPDATE TO virtex_company_notices
         USING ("organization_id" = ${COMPANY}) WITH CHECK ("organization_id" = ${COMPANY})
     `);
+    // The previous version, while it may still run over this schema: what its own schema let it do
+    // on this table, which had no row-level security. Only to its connections, which do not declare
+    // their person; this version's always do, and none of its rows open to them by this.
+    await queryRunner.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'virtex_app') THEN
+          CREATE POLICY previous_version_sessions ON "notification" TO virtex_app
+            USING (NOT public.virtex_session_declares_person())
+            WITH CHECK (NOT public.virtex_session_declares_person());
+        END IF;
+      END
+      $$
+    `);
     // The schema's owner maintains every company's rows here too, as on every table under row-level
     // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
     await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP POLICY IF EXISTS previous_version_sessions ON "notification"`);
     for (const policy of [
       'notification_company_settles',
       'notification_company_reads',

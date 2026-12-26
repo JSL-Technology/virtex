@@ -1,0 +1,203 @@
+import { randomUUID } from 'node:crypto';
+import { DataSource, QueryRunner } from 'typeorm';
+import { DECLARES_PERSON_SQL } from '../../common/database/session-declarations';
+import {
+  APPLICATION_ROLE,
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+  openTestDataSource,
+} from '../../common/database/testing/integration-db';
+import { SCOPED_TABLES } from './tenant-table-classification';
+
+/**
+ * What a rollback leaves working on the person tables (AUDIT-008), in PostgreSQL, as the application
+ * role.
+ *
+ * A rollback starts the previous image over this schema (docs/operacion/releases-y-reversion.md).
+ * The previous version never declares the person of its unit of work: its sign-in was refused its
+ * trail, its inbox was empty, a person saw one company and could not switch, and registering a
+ * browser failed with a 500 — measured over HTTP with its own code (de0f62de), as `virtex_app`, and
+ * each of them working over its own schema. The person policies now tell its connections from this
+ * version's by the declaration this version makes when it opens one (`session-declarations.ts`).
+ *
+ * The statements below are the previous version's, as it sends them (de0f62de):
+ *   - audit/audit.service.ts:91 — the sign-in's row, with no company (auth-audit.listener.ts:26);
+ *   - organizations/services/membership.service.ts:149 — the person's companies, at sign-in;
+ *   - notifications/notifications.service.ts:172 — the inbox: the company's notices and the person's;
+ *   - push-notifications/push-notifications.controller.ts:34 — registering a browser.
+ * It stamps only `app.current_organization`, at session level, on the connection a request pins
+ * (tenant-connection.interceptor.ts:164).
+ */
+describeWithDb('the previous version over the person tables', () => {
+  jest.setTimeout(120_000);
+
+  let db: AppRoleHarness;
+  let previous: DataSource;
+  let companyA: string;
+  let companyB: string;
+  let person: string;
+  let stranger: string;
+
+  /** A connection as the previous version pins one for a request: its company, no person. */
+  const asPreviousVersion = async <T>(organizationId: string | null, work: (runner: QueryRunner) => Promise<T>): Promise<T> => {
+    const runner = previous.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.query(`SELECT set_config('app.current_organization', $1, false)`, [organizationId ?? '']);
+      return await work(runner);
+    } finally {
+      await runner.query(`RESET app.current_organization`);
+      await runner.release();
+    }
+  };
+
+  const refusal = (error: Error & { code?: string }) => (error.code === '42501' ? 'refused' : error.message);
+
+  beforeAll(async () => {
+    db = await openAppRoleHarness();
+    previous = await openTestDataSource({ asRole: APPLICATION_ROLE, asPreviousVersion: true });
+    companyA = await createTestOrganization(db.admin, 'previous sessions A');
+    companyB = await createTestOrganization(db.admin, 'previous sessions B');
+    [person, stranger] = await Promise.all(
+      ['Persona', 'Ajena'].map(async (name) => {
+        const [{ id }] = await db.admin.query<{ id: string }[]>(
+          `INSERT INTO users ("firstName", "lastName", email, organization_id) VALUES ($1, 'QA', $2, $3) RETURNING id`,
+          [name, `previous-sessions-${randomUUID()}@example.test`, companyA],
+        );
+        return id;
+      }),
+    );
+    await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($1, $3), ($4, $2)`, [
+      person,
+      companyA,
+      companyB,
+      stranger,
+    ]);
+    await db.admin.query(
+      `INSERT INTO notification (title, body, "userId", organization_id) VALUES ('De A', 'x', $1, $2), ('Personal', 'x', $1, NULL)`,
+      [person, companyA],
+    );
+  });
+
+  afterAll(async () => {
+    if (db) {
+      await db.admin.query(`DELETE FROM push_subscription WHERE "userId" = ANY($1)`, [[person, stranger]]);
+      await db.admin.query(`DELETE FROM notification WHERE "userId" = ANY($1)`, [[person, stranger]]);
+      await db.admin.query(`DELETE FROM user_organizations WHERE user_id = ANY($1)`, [[person, stranger]]);
+      await db.admin.query(`DELETE FROM users WHERE id = ANY($1)`, [[person, stranger]]);
+      await deleteTestOrganizations(db.admin, companyA, companyB);
+    }
+    if (previous?.isInitialized) await previous.destroy();
+    await db?.close();
+  });
+
+  it("tells this version's connections from the previous version's, and keeps telling after RESET and DISCARD ALL", async () => {
+    expect(await db.app.query(DECLARES_PERSON_SQL)).toEqual([{ declares: true }]);
+    expect(await previous.query(DECLARES_PERSON_SQL)).toEqual([{ declares: false }]);
+    // A startup parameter is what RESET and DISCARD ALL go back to: a pooled connection keeps it.
+    const runner = db.app.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.query(`RESET app.declares_person`);
+      expect(await runner.query(DECLARES_PERSON_SQL)).toEqual([{ declares: true }]);
+      await runner.query(`DISCARD ALL`);
+      expect(await runner.query(DECLARES_PERSON_SQL)).toEqual([{ declares: true }]);
+    } finally {
+      await runner.release();
+    }
+  });
+
+  it("records the previous version's sign-in, and still refuses this version's company-less writes", async () => {
+    const signIn = randomUUID();
+    await asPreviousVersion(null, (runner) =>
+      runner.query(
+        `INSERT INTO audit_logs (user_id, organization_id, entity, entity_id, "actionType") VALUES ($1, NULL, 'User', $2, 'LOGIN')`,
+        [person, signIn],
+      ),
+    );
+    expect(await db.admin.query(`SELECT user_id AS "userId" FROM audit_logs WHERE entity_id = $1`, [signIn])).toEqual([{ userId: person }]);
+    // This version writes an event of no company only through audit_append_without_company.
+    await expect(
+      db.asTenant(companyA, (m) =>
+        m.query(`INSERT INTO audit_logs (organization_id, entity, entity_id, "actionType") VALUES (NULL, 'User', $1, 'LOGIN')`, [randomUUID()]),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it("lists the person's companies at the previous version's sign-in, and no one else's to this version", async () => {
+    // membership.service.ts:149, run in the guard with the person's home company stamped.
+    const listFor = (runner: QueryRunner, userId: string) =>
+      runner.query(
+        `SELECT o.id FROM organizations o INNER JOIN user_organizations uo ON uo.organization_id = o.id
+          WHERE uo.user_id = $1 AND uo.suspended_at IS NULL ORDER BY o.id`,
+        [userId],
+      );
+    const both = [companyA, companyB].sort().map((id) => ({ id }));
+    expect(await asPreviousVersion(companyA, (runner) => listFor(runner, person))).toEqual(both);
+    // This version reads them in the person's unit of work, and without one sees only the company's.
+    expect(await db.asPerson(person, (m) => m.query(`SELECT organization_id AS id FROM user_organizations WHERE user_id = $1 ORDER BY 1`, [person]))).toEqual(both);
+    expect(await db.asTenant(companyB, (m) => m.query(`SELECT organization_id AS id FROM user_organizations WHERE user_id = $1`, [person]))).toEqual([{ id: companyB }]);
+  });
+
+  it("serves the previous version's inbox, and this version's only to the person", async () => {
+    // notifications.service.ts:172: the active company's notices and the person's own.
+    const inbox = (runner: QueryRunner | { query: QueryRunner['query'] }) =>
+      runner.query(
+        `SELECT title FROM notification WHERE ("userId" = $1 AND organization_id = $2) OR ("userId" = $1 AND organization_id IS NULL) ORDER BY title`,
+        [person, companyA],
+      );
+    expect(await asPreviousVersion(companyA, inbox)).toEqual([{ title: 'De A' }, { title: 'Personal' }]);
+    expect(await db.asRequest(companyA, person, (m) => inbox(m))).toEqual([{ title: 'De A' }, { title: 'Personal' }]);
+    expect(await db.asTenant(companyA, (m) => inbox(m))).toEqual([]);
+    expect(await db.asRequest(companyA, stranger, (m) => inbox(m))).toEqual([]);
+  });
+
+  it("registers the previous version's browser, and this version's only through its function", async () => {
+    const endpoint = `https://fcm.googleapis.com/fcm/send/previous-${randomUUID()}`;
+    // push-notifications.controller.ts:34: delete the endpoint, then insert it for the person.
+    await asPreviousVersion(companyA, async (runner) => {
+      await runner.startTransaction();
+      await runner.query(`DELETE FROM push_subscription WHERE endpoint = $1`, [endpoint]);
+      await runner.query(`INSERT INTO push_subscription (endpoint, p256dh, auth, "userId") VALUES ($1, 'p', 'a', $2)`, [endpoint, person]);
+      await runner.commitTransaction();
+    });
+    expect(await db.admin.query(`SELECT "userId" FROM push_subscription WHERE endpoint = $1`, [endpoint])).toEqual([{ userId: person }]);
+    const plainInsert = await db
+      .asRequest(companyA, person, (m) =>
+        m.query(`INSERT INTO push_subscription (endpoint, p256dh, auth, "userId") VALUES ($1, 'p', 'a', $2)`, [`${endpoint}-2`, person]),
+      )
+      .then(() => 'accepted', refusal);
+    expect(plainInsert).toBe('refused');
+  });
+
+  it('holds the previous version to company isolation everywhere else', async () => {
+    const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
+      `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
+      [companyB],
+    );
+    try {
+      expect(await asPreviousVersion(companyA, (runner) => runner.query(`SELECT id FROM customers WHERE id = $1`, [customerOfB]))).toEqual([]);
+      const written = await asPreviousVersion(companyA, (runner) =>
+        runner.query(`UPDATE customers SET "companyName" = 'reescrito' WHERE id = $1 RETURNING id`, [customerOfB]),
+      );
+      expect(written).toEqual([[], 0]);
+    } finally {
+      await db.admin.query(`DELETE FROM customers WHERE id = $1`, [customerOfB]);
+    }
+  });
+
+  it('admits undeclared connections on the four person tables and nowhere else', async () => {
+    const admitting = await db.admin.query<{ name: string }[]>(
+      `SELECT DISTINCT CASE WHEN schemaname = 'public' THEN tablename ELSE schemaname || '.' || tablename END AS name
+         FROM pg_policies
+        WHERE coalesce(qual, '') || coalesce(with_check, '') LIKE '%virtex_session_declares_person%'
+        ORDER BY 1`,
+    );
+    const declared = SCOPED_TABLES.filter((entry) => entry.previousVersion).map((entry) => entry.table).sort();
+    expect(admitting.map((row) => row.name)).toEqual(declared);
+    expect(declared).toEqual(['audit_logs', 'notification', 'push_subscription', 'user_organizations']);
+  });
+});

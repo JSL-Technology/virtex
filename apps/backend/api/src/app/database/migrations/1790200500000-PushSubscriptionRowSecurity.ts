@@ -41,9 +41,14 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  *   - `up` changes no data: roles (if missing), grants, functions and policies, and RLS enabled
  *     and FORCED, in the migration's transaction.
- *   - Order: with the application version that subscribes through `push_subscription_claim` and
- *     finds endpoints through `push_endpoints_of`. The previous version against this schema cannot
- *     subscribe (no INSERT policy) and pushes only to the person acting.
+ *   - This version subscribes through `push_subscription_claim` and finds endpoints through
+ *     `push_endpoints_of`.
+ *   - The previous version over this schema (a rollback, docs/operacion/releases-y-reversion.md):
+ *     its connections do not declare their person (`session-declarations.ts`), so
+ *     `previous_version_sessions` gives them what their own schema did on this table, which had no
+ *     row-level security. Without it registering a browser failed with a 500 (no INSERT policy) and it pushed to nobody. This version's connections always declare it, and
+ *     `TenantIsolationCheck` refuses to start without the declaration: the policy opens nothing to
+ *     them. The next version drops it (tools/db/awaiting-removal.json).
  *   - `down` drops the policies and the functions, revokes the roles' grants and disables RLS: the
  *     table is exactly as before, no row lost. The roles stay, as the other function owners do.
  *     Revert the application first, then this migration.
@@ -159,12 +164,27 @@ export class PushSubscriptionRowSecurity1790200500000 implements MigrationInterf
       CREATE POLICY push_subscription_claim_registers ON "push_subscription" FOR INSERT TO virtex_push_claims
         WITH CHECK ("userId" = ${PERSON})
     `);
+    // The previous version, while it may still run over this schema: what its own schema let it do
+    // on this table, which had no row-level security. Only to its connections, which do not declare
+    // their person; this version's always do, and none of its rows open to them by this.
+    await queryRunner.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'virtex_app') THEN
+          CREATE POLICY previous_version_sessions ON "push_subscription" TO virtex_app
+            USING (NOT public.virtex_session_declares_person())
+            WITH CHECK (NOT public.virtex_session_declares_person());
+        END IF;
+      END
+      $$
+    `);
     // The schema's owner maintains every company's rows here too, as on every table under row-level
     // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
     await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP POLICY IF EXISTS previous_version_sessions ON "push_subscription"`);
     for (const policy of [
       'push_subscription_claim_registers',
       'push_subscription_claim_releases',

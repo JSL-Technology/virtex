@@ -41,6 +41,11 @@
       "why": "The previous version's analytical reports query it by name, its dimensions as columns."
     },
     {
+      "what": "the policy previous_version_sessions on audit_logs, notification, push_subscription and user_organizations, and virtex_session_declares_person()",
+      "leftUnusedBy": "1790200200000-AuditLogsRowSecurity",
+      "why": "The previous version never declares the person of its unit of work (app.declares_person, session-declarations.ts): these give its connections what its own schema did on the four person tables, which had no row-level security. This version's connections always declare it, and TenantIsolationCheck refuses to start without the declaration. The next version drops the four policies, then the function, and removes the previous-version entries from SCOPED_TABLES."
+    },
+    {
       "what": "the table audit_row_changes in public, with its read policy named tenant_isolation",
       "leftUnusedBy": "1790200300000-RowChangeAudit",
       "why": "Not unused: kept where the previous version looks. Its TenantIsolationCheck refuses to start with a table in a schema it does not declare, and this version declares audit. The next version may move it with ALTER TABLE ... SET SCHEMA audit (metadata only) and rename its policy."

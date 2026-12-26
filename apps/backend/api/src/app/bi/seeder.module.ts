@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { BiModule } from './bi.module';
+import { sessionStartupOptions } from '../common/database/session-declarations';
 
 
 
@@ -28,6 +29,8 @@ import { BiModule } from './bi.module';
         // truthy: `DB_SYNCHRONIZE=false` used to synchronize the schema (AUDIT-011).
         synchronize: false,
         logging: false,
+        // As every connection of this version (session-declarations.ts).
+        extra: { options: sessionStartupOptions() },
       }),
     }),
     BiModule,

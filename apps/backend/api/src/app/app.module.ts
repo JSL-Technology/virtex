@@ -1,5 +1,6 @@
 
 import { schemaSynchronization } from './database/schema-synchronization';
+import { sessionStartupOptions } from './common/database/session-declarations';
 import { ExclusiveJobsRegistrar } from './shared/scheduling/exclusive-job';
 import { REQUEST_LOG_CONTEXT, RequestLogContext, requestIdFrom } from './shared/observability/request-id';
 import { accessLogRedaction } from './shared/observability/access-log';
@@ -212,6 +213,8 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
             config.get<number>('DB_IDLE_IN_TRANSACTION_TIMEOUT_MS', 60_000),
           ),
           statement_timeout: Number(config.get<number>('DB_STATEMENT_TIMEOUT_MS', 120_000)),
+          // This version declares the person of each unit of work: an empty one is nobody's.
+          options: sessionStartupOptions(),
         },
         // M-04 FIX: When TLS is enabled, validate the server certificate (rejectUnauthorized:true)
         // to prevent MITM of credentials/tokens/2FA secrets in transit. An optional CA bundle

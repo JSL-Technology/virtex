@@ -38,6 +38,7 @@
  */
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
+import { sessionStartupOptions } from '../../apps/backend/api/src/app/common/database/session-declarations';
 import { bootApplication, qaCompanySession, type QaCall } from './support/qa-company-session';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 
@@ -72,6 +73,7 @@ async function operatorConnection(app: DataSource): Promise<{ db: DataSource; ow
     database: options.database,
     username,
     password: process.env['CONTROL_PLANE_OPERATOR_PASSWORD'] || undefined,
+    extra: { options: sessionStartupOptions() },
   });
   return { db: await db.initialize(), own: true };
 }

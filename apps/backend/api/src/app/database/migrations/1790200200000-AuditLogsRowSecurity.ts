@@ -35,10 +35,16 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *   - `up` changes no data. It creates the writer role if it does not exist, the function, and the
  *     policies, and enables and FORCES row-level security, in the migration's transaction.
  *   - Order: this migration BEFORE the application version that calls the function (that version
- *     writes events without a company only through it). The previous version keeps working against
- *     the migrated schema for everything it writes inside a company; its events without a company
- *     (sign-ins, platform changes) are refused by the policy and logged as audit failures, so the
- *     migration and the deploy go together.
+ *     writes events without a company only through it).
+ *   - The previous version over this schema (a rollback, docs/operacion/releases-y-reversion.md):
+ *     its connections do not declare their person (`session-declarations.ts`), so
+ *     `previous_version_sessions` gives them what their own schema did on this table, which had no
+ *     row-level security. Without it, its events without a company (sign-ins, refused attempts,
+ *     refreshes) were refused by the policy and only logged as audit failures: a rollback would have
+ *     run without a trail of who signed in. This version's connections always declare it, and
+ *     `TenantIsolationCheck` refuses to start without the declaration: the policy opens nothing to
+ *     them. `virtex_session_declares_person()`, created here, is what the four person tables ask;
+ *     the next version drops it with their policies (tools/db/awaiting-removal.json).
  *   - `down` drops the policies and the function, revokes the writer's grant and disables row-level
  *     security: the table returns exactly to its previous state, and no row is lost. The role stays,
  *     as `virtex_inbound_lookup` does: it may hold grants elsewhere, and alone it can do nothing.
@@ -122,12 +128,39 @@ export class AuditLogsRowSecurity1790200200000 implements MigrationInterface {
       CREATE POLICY audit_logs_events_without_company ON "audit_logs" FOR INSERT TO virtex_audit_writer
         WITH CHECK ("organization_id" IS NULL)
     `);
+    // Whether the connection is this version's, which declares its person when it opens
+    // (session-declarations.ts): from it an empty `app.current_user_id` is nobody. From one that
+    // does not declare it — the previous version's — it is «not said», and the policies of the person
+    // tables hold it to the previous version's own guarantees (`previous_version_sessions`). The
+    // next version drops both. Inlined by the planner: SQL, STABLE, no SET clause, every name pinned.
+    await queryRunner.query(`
+      CREATE FUNCTION public.virtex_session_declares_person() RETURNS boolean
+        LANGUAGE sql STABLE PARALLEL SAFE
+      AS $$
+        SELECT COALESCE(pg_catalog.current_setting('app.declares_person', true), '') OPERATOR(pg_catalog.=) 'on'
+      $$
+    `);
+    // The previous version, while it may still run over this schema: what its own schema let it do
+    // on this table, which had no row-level security. Only to its connections, which do not declare
+    // their person; this version's always do, and none of its rows open to them by this.
+    await queryRunner.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'virtex_app') THEN
+          CREATE POLICY previous_version_sessions ON "audit_logs" TO virtex_app
+            USING (NOT public.virtex_session_declares_person())
+            WITH CHECK (NOT public.virtex_session_declares_person());
+        END IF;
+      END
+      $$
+    `);
     // The schema's owner maintains every company's rows here too, as on every table under row-level
     // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
     await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP POLICY IF EXISTS previous_version_sessions ON "audit_logs"`);
     for (const policy of [
       'audit_logs_events_without_company',
       'audit_logs_own_events',
@@ -148,6 +181,7 @@ export class AuditLogsRowSecurity1790200200000 implements MigrationInterface {
         END IF;
       END
       $$
-    `);
+    `);    // After the policies of the other person tables, which their own migrations drop first.
+    await queryRunner.query(`DROP FUNCTION IF EXISTS public.virtex_session_declares_person()`);
   }
 }

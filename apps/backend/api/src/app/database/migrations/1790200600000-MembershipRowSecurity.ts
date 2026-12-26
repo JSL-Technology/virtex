@@ -46,11 +46,14 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  *   - `up` changes no data: role (if missing), grants, the function and the policies, and RLS
  *     enabled and FORCED, in the migration's transaction.
- *   - Order: with the application version that lists memberships in the person's unit of work,
- *     removes members through `membership_leave`, and grants a linked company's membership as that
- *     company. The previous version against this schema signs people in with no companies (they
- *     can act in none until their session is rebuilt by the new version) and would delete a
- *     removed person's identity even if they belong elsewhere: DEPLOY TOGETHER.
+ *   - This version lists memberships in the person's unit of work, removes members through
+ *     `membership_leave`, and grants a linked company's membership as that company.
+ *   - The previous version over this schema (a rollback, docs/operacion/releases-y-reversion.md):
+ *     its connections do not declare their person (`session-declarations.ts`), so
+ *     `previous_version_sessions` gives them what their own schema did on this table, which had no
+ *     row-level security. Without it a person saw only the company they signed in to and switching to another was refused (403). This version's connections always declare it, and
+ *     `TenantIsolationCheck` refuses to start without the declaration: the policy opens nothing to
+ *     them. The next version drops it (tools/db/awaiting-removal.json).
  *   - `down` drops the policies and the function, revokes the role's grants and disables RLS: the
  *     table is exactly as before, no row lost. The role stays, as the other function owners do.
  *     Revert the application first, then this migration.
@@ -137,12 +140,27 @@ export class MembershipRowSecurity1790200600000 implements MigrationInterface {
     // The function finds where else the person belongs (it reads no other column) and deletes only
     // in the claimed company.
     await queryRunner.query(`CREATE POLICY memberships_leave_finds ON "user_organizations" FOR SELECT TO virtex_memberships USING (true)`);
+    // The previous version, while it may still run over this schema: what its own schema let it do
+    // on this table, which had no row-level security. Only to its connections, which do not declare
+    // their person; this version's always do, and none of its rows open to them by this.
+    await queryRunner.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'virtex_app') THEN
+          CREATE POLICY previous_version_sessions ON "user_organizations" TO virtex_app
+            USING (NOT public.virtex_session_declares_person())
+            WITH CHECK (NOT public.virtex_session_declares_person());
+        END IF;
+      END
+      $$
+    `);
     // The schema's owner maintains every company's rows here too, as on every table under row-level
     // security (SchemaOwnerMaintainsEveryRow1790134400000); verify:rls refuses a table without it.
     await queryRunner.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP POLICY IF EXISTS previous_version_sessions ON "user_organizations"`);
     for (const policy of [
       'memberships_leave_finds',
       'memberships_company_revokes',

@@ -419,6 +419,63 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 - **5e:** `membership_leave` actualiza `users.organization_id`. Cuando `users` reciba políticas, la
   migración que las añada tiene que dar a `virtex_memberships` su lectura y esa actualización.
 
+## Reversión: la versión anterior sobre estas políticas
+
+Un release malo se deshace arrancando la imagen anterior sobre el esquema que dejó este
+(docs/operacion/releases-y-reversion.md). `verify:previous-version` arranca la versión anterior en
+modo desarrollo y como superusuario, así que no veía ni la seguridad por fila ni lo que su arranque
+hace en producción. Se midió con el código de la versión anterior (de0f62de), conectado como
+`virtex_app`. Primero sobre su propio esquema, como control; después sobre el de esta versión.
+
+| Qué hace la versión anterior | Su esquema | Este esquema, antes | Ahora |
+|---|---|---|---|
+| Arrancar en producción (`TenantIsolationCheck`, `NODE_ENV=production`) | arranca | **aborta**: «tabla en un esquema que la aplicación no declara: audit.row_changes» | arranca |
+| Registrar LOGIN, LOGIN_FAILED y REFRESH (sin empresa) | 3 filas | 0: `new row violates row-level security policy for table "audit_logs"` | 3 filas |
+| Listar las empresas de una persona con dos | 2 | 1 | 2 |
+| Cambiar a la segunda empresa | 200 | 403 `organizations.you_do_not_have_access_organization` | 200 |
+| Bandeja: aviso de la empresa y aviso personal | los 2 | `[]` | los 2 |
+| Registrar un navegador para push | 200, 1 fila | 500 (42501) | 200, 1 fila |
+| Alta de empresa: términos de pago | — | solo NET00 y sin término por defecto | NET00 (por defecto), NET15, NET30, NET60 |
+
+### La causa, y por qué la corrección no abre nada a esta versión
+
+- **El arranque.** La versión anterior aborta en producción ante una tabla en un esquema que no
+  declara. `audit.row_changes` pasa a `public.audit_row_changes` (ver 5c-2). Su lectura se llama
+  `tenant_isolation`, solo `FOR SELECT`, que es como la versión anterior reconoce una tabla de
+  empresa. Los privilegios que `public` da por defecto se revocan en la misma migración.
+- **Las cuatro tablas de persona.** La versión anterior nunca estampa `app.current_user_id`. Para
+  las políticas de 5c y 5d, una persona vacía es «nadie», así que le cerraban todo. Ahora cada
+  conexión de esta versión declara al abrirse que siempre declara a su persona: `app.declares_person=on`,
+  como parámetro de arranque, que `RESET` y `DISCARD ALL` conservan (`session-declarations.ts`). La
+  política `previous_version_sessions`, solo para `virtex_app` y solo en esas cuatro tablas, da a
+  una conexión que no lo declara lo que le daba su propio esquema, en el que no tenían RLS.
+  - Una conexión de esta versión siempre lo declara, así que la política no le abre nada.
+  - Si la declaración se perdiera (un intermediario que descarte los parámetros de arranque), esta
+    versión no arranca: `TenantIsolationCheck` lo comprueba en todos los entornos, sin tolerancia
+    de desarrollo.
+  - En el resto de tablas la versión anterior sigue bajo el aislamiento por empresa.
+- **La clasificación.** Una tabla con políticas propias ya no admite ninguna política que no
+  declare, `tenant_isolation` incluida. Las de la versión anterior se declaran aparte
+  (`previousVersion`), con a quién admiten.
+- **Términos de pago.** El alta de la versión anterior pone a «Consumidor final» en el término de
+  contado antes de confirmar. El trigger diferido tomaba «tiene términos» por «está aprovisionada».
+  Ahora mira lo que el aprovisionamiento deja siempre, un término por defecto.
+
+### Evidencia
+
+| Comprobación | Estado | Evidencia |
+|---|---|---|
+| La versión anterior arranca en producción como `virtex_app` | PG | `tools/verify/previous-version/boot-gate.ts`, que `verify:previous-version` ejecuta dentro del árbol de la versión anterior |
+| Su contrato de autenticación como `virtex_app` | PG | `verify:auth-contract` de la versión anterior, en `verify:previous-version` |
+| Sus sentencias sobre las cuatro tablas, y que esta versión sigue estricta | PG | `shared/tenancy/previous-version-sessions.spec.ts` (7). Sin las cuatro políticas fallan 5 de 7 |
+| La declaración llega y sobrevive a `RESET` y `DISCARD ALL` | PG | «tells this version's connections from the previous version's…» |
+| Sin la declaración, esta versión no arranca | I | `tenant-isolation.check.spec.ts`, en producción y en desarrollo |
+| Alta de empresa de la versión anterior | PG | `previous-version-terms.spec.ts`: «still gives them when the previous version's signup has already put a customer on a term» |
+| La medición HTTP de la tabla de arriba | PG | Contrato de autenticación de la versión anterior ampliado con la segunda empresa, la bandeja y el push, contra su esquema y contra este |
+
+La versión siguiente retira `previous_version_sessions` y `virtex_session_declares_person()`
+(tools/db/awaiting-removal.json), y con ellas las entradas `previousVersion` de la clasificación.
+
 ## Fronteras entre módulos: las regresiones de las fases 2 a 5, corregidas
 
 `verify:boundaries` fallaba: 779 violaciones frente a una línea base de 761, con 14 pares peor que
