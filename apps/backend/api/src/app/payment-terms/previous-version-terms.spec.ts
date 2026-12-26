@@ -108,6 +108,29 @@ describeWithDb('payment terms beside the previous version', () => {
     ]);
   });
 
+  it("still gives them when the previous version's signup has already put a customer on a term", async () => {
+    // Its signup writes «Consumidor final» at 0 days in the company's own transaction: the cash term
+    // exists before the commit, and the company must still get the others and its default.
+    const repo = db.admin.getRepository(Organization);
+    const org = (await repo.save(repo.create({ legalName: `Signup ${Date.now()}`, timezone: 'America/Santo_Domingo' } as Partial<Organization>))).id;
+    organizations.push(org);
+    await db.asTenant(org, (manager) =>
+      manager.transaction(async (m) => {
+        await m.query(`INSERT INTO "organization_settings" ("organization_id", "base_currency") VALUES ($1, 'DOP')`, [org]);
+        await m.query(`INSERT INTO "customers" ("organization_id", "companyName", "payment_term_days") VALUES ($1, 'Consumidor final', 0)`, [org]);
+      }),
+    );
+    const terms = await db.asTenant(org, (m) =>
+      m.query<{ code: string; isDefault: boolean }[]>(`SELECT "code", "is_default" AS "isDefault" FROM "payment_terms" ORDER BY "code"`),
+    );
+    expect(terms).toEqual([
+      { code: 'NET00', isDefault: true },
+      { code: 'NET15', isDefault: false },
+      { code: 'NET30', isDefault: false },
+      { code: 'NET60', isDefault: false },
+    ]);
+  });
+
   it('leaves alone a company whose transaction gave it its own terms', async () => {
     const repo = db.admin.getRepository(Organization);
     const org = (await repo.save(repo.create({ legalName: `Own terms ${Date.now()}`, timezone: 'America/Santo_Domingo' } as Partial<Organization>))).id;

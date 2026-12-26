@@ -448,8 +448,9 @@ async function dropTermRules(q: QueryRunner): Promise<void> {
  *  - The company's default days, written by the previous version, make the term for those days the
  *    default.
  *  - A company the previous version creates gets the standard terms when its transaction commits,
- *    named as this version names them; one this version creates already has them by then (the
- *    provisioning step, on the same transaction), and is left alone.
+ *    named as this version names them, and its default from its days. One this version creates
+ *    already has a default term by then (the provisioning step, on the same transaction), and
+ *    nothing changes.
  *
  * A write made from these triggers (`pg_trigger_depth() > 1`) is already the terms', and is not read
  * back as the previous version's. What the old model cannot hold — a split — reaches it as its last
@@ -627,10 +628,16 @@ async function previousVersionKeepsTerms(q: QueryRunner): Promise<void> {
     DECLARE
       days integer; term uuid;
     BEGIN
-      IF EXISTS (SELECT 1 FROM "payment_terms" WHERE "organization_id" = NEW."organization_id") THEN RETURN NULL; END IF;
+      -- A default term is what the provisioning step leaves (seedStandardTerms gives one to every
+      -- company): a company that has one was provisioned, here or by hand. Having terms is not the
+      -- same thing: the previous version's signup has put «Consumidor final» on the cash term by now.
+      IF EXISTS (SELECT 1 FROM "payment_terms" WHERE "organization_id" = NEW."organization_id" AND "is_default") THEN
+        RETURN NULL;
+      END IF;
       -- Gone with its company before the commit: nothing to give.
       SELECT "default_payment_term_days" INTO days FROM "organization_settings" WHERE "organization_id" = NEW."organization_id";
       IF NOT FOUND THEN RETURN NULL; END IF;
+      -- Each standard term the company has already is the one for_days finds, and is left as it is.
       PERFORM virtex_payment_term_for_days(NEW."organization_id", d) FROM unnest(ARRAY[${STANDARD_DAYS.join(', ')}]) d;
       term := virtex_payment_term_for_days(NEW."organization_id", days);
       UPDATE "payment_terms" SET "is_default" = true WHERE "id" = term;
