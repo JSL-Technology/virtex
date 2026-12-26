@@ -31,6 +31,8 @@ import { McpOAuthService } from '../../apps/backend/api/src/app/ai/mcp/mcp-oauth
 import { CredentialStore } from '../../apps/backend/api/src/app/users/persistence/credential-store';
 import { SecurityAnalysisService } from '../../apps/backend/api/src/app/auth/services/security-analysis.service';
 import { LegalService } from '../../apps/backend/api/src/app/legal/legal.service';
+import { PendingRegistrationStore } from '../../apps/backend/api/src/app/control-plane/onboarding/persistence/pending-registration-store';
+import { PendingRegistrationCleanupService } from '../../apps/backend/api/src/app/control-plane/onboarding/pending-registration-cleanup.service';
 import { createHash } from 'node:crypto';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
@@ -856,6 +858,66 @@ async function main() {
     'lista de espera: nadie la borra',
     await uow.query(`DELETE FROM market_waitlist`).then(() => 'borrada', waitlistRefusal),
     'rechazado',
+  );
+
+  // 28. Las altas en curso (AUDIT-008, `PendingRegistrationRowSecurity1790202100000`). El almacén
+  // real abre un alta sin nadie autenticado, anota su checkout y la completa dentro de una
+  // transacción; nadie la lee, la escribe ni la borra directamente, y el barrido horario real corre
+  // por su función.
+  const signups = app.get(PendingRegistrationStore);
+  const signupRefusal = (error: Error & { code?: string }) => (error.code === '42501' ? 'rechazado' : error.message);
+  const opened = await signups.open(
+    {
+      email: 'rls-runtime-signup@example.test', firstName: 'Alta', lastName: 'Runtime', phone: null, phoneVerified: false,
+      passwordHash: 'rls-runtime', organizationName: 'Alta Runtime', taxId: null, taxpayerKind: null, fiscalProfile: null,
+      fiscalRegionId: null, industry: null, companySize: null, address: null, city: null, state: null, postalCode: null,
+      countryCode: null, planSlug: 'starter', termsVersion: null, privacyVersion: null, termsAcceptedAt: null,
+      termsAcceptedIp: null, termsAcceptedUserAgent: null,
+    },
+    3_600_000,
+  );
+  check('altas: el almacén real abre un alta sin nadie autenticado', typeof opened.id, 'string');
+  check(
+    'altas: anota el checkout del alta que espera su pago',
+    await signups.attachCheckout(opened.id, 'cs_rls_runtime').then(() => 'anotado', signupRefusal),
+    'anotado',
+  );
+  const signupRows = () => uow.query(`SELECT count(*)::int AS n FROM pending_registrations`).then((r: Array<{ n: number }>) => r[0].n);
+  check('altas: sin nadie autenticado no se lee ninguna', await signupRows(), 0);
+  check('altas: una empresa no lee ninguna', await asTenant(ORG_A, signupRows), 0);
+  check(
+    'altas: nadie la escribe directamente',
+    await uow
+      .query(
+        `INSERT INTO pending_registrations (email, "firstName", "lastName", password_hash, organization_name, plan_slug, expires_at)
+         VALUES ('rls-runtime-intrusa@example.test', 'I', 'I', 'h', 'I', 'starter', now() + interval '1 hour')`,
+      )
+      .then(() => 'escrita', signupRefusal),
+    'rechazado',
+  );
+  check(
+    'altas: nadie la borra directamente',
+    await uow.query(`DELETE FROM pending_registrations WHERE id = $1`, [opened.id]).then((r: [unknown, number]) => r[1], signupRefusal),
+    0,
+  );
+  check(
+    'altas: se completa dentro de la transacción que la reclama, una sola vez',
+    await uow.transaction(async (manager) => {
+      const claimed = await signups.claim(manager, opened.id);
+      await signups.complete(manager, opened.id, ORG_A);
+      return claimed?.status;
+    }),
+    'pending',
+  );
+  check(
+    'altas: reclamarla fuera de una transacción se rechaza',
+    await signups.claim(uow.manager, opened.id).then(() => 'reclamada', (error: Error) => error.message),
+    'A pending registration is claimed inside the transaction that materialises it.',
+  );
+  check(
+    'altas: el barrido horario real corre por su función',
+    await app.get(PendingRegistrationCleanupService).purgeExpired().then(() => 'barrido', signupRefusal),
+    'barrido',
   );
 
     // Clean up under each tenant's own policy.

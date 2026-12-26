@@ -33,10 +33,7 @@ import { AuthConfig } from '../../apps/backend/api/src/app/auth/auth.config';
 import { I18nService } from '../../apps/backend/api/src/app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from '../../apps/backend/api/src/app/i18n/validation-messages';
 import { purgeProbeAccounts } from './probe-cleanup';
-import {
-  PendingRegistration,
-  PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
+import { openProbeSignup } from './support/probe-signup';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -142,9 +139,7 @@ async function main() {
   const region = await localization.findRegionByCountryCode('DO');
   const plan = (await saas.getPlans())[0];
 
-  const pendingRepo = ds.getRepository(PendingRegistration);
-  const pending = await pendingRepo.save(
-    pendingRepo.create({
+  const pending = await openProbeSignup(app, {
       email,
       firstName: 'Contract',
       lastName: 'Probe',
@@ -164,10 +159,7 @@ async function main() {
       postalCode: '10101',
       countryCode: 'DO',
       planSlug: plan.slug,
-      status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + 3_600_000),
-    }),
-  );
+  });
   // Unique per run: a provider subscription bills one subscription of ours.
   const providerRun = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await registration.completePendingRegistration(pending.id, {

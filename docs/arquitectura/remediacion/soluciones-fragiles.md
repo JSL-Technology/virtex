@@ -594,3 +594,99 @@ La fecha de actualización la pone la base de datos y vuelve al objeto de quien 
 - una fila que la empresa no ve no se escribe.
 
 Estado: I · P · PG.
+
+## F-16 · La carrera entre el webhook y la confirmación reembolsaba un alta pagada que sí se completó
+
+**Evidencia.** `control-plane/onboarding/tenant-onboarding.service.ts:785-822` y `:748-767`, en
+`f08b0f9b`:
+
+```ts
+private async materializePaidRegistration(pendingId, subscription) {
+  return this.db.transaction(async (manager) => {
+    const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId } });
+    …
+    if (pending.organizationId) { … return already; }
+    const { user, organization } = await this.materializeAccount(…);
+```
+
+```ts
+await this.pendingRegistrationRepository.update(
+  { id: pendingId, status: PendingRegistrationStatus.PENDING }, { status: FAILED, … });
+…
+if (subscription.subscriptionId) {
+  await this.paymentService.voidOrphanedSubscription(subscription.subscriptionId, …);
+}
+```
+
+El webhook de Stripe y la confirmación del navegador completan la misma alta a la vez, por diseño.
+Las dos leían la fila sin bloquearla, las dos veían que aún no había empresa y las dos la creaban.
+La perdedora fallaba en la identidad fiscal única. Su compensación no miraba si la otra había
+terminado:
+
+- el `UPDATE … WHERE status = 'pending'` no cambiaba nada (ya estaba `completed`), sin error;
+- a continuación cancelaba y reembolsaba la suscripción, que era la que la ganadora acababa de
+  ligar a la empresa nueva;
+- y escribía al cliente que su registro había fallado.
+
+El comentario del método prometía «Idempotent: … (e.g. webhook + redirect race)», y eso solo es
+verdad si las dos llamadas no se solapan.
+
+Medido en PostgreSQL real como `virtex_app`, con la aplicación entera (`AppModule`) y dos
+`completePendingRegistration` simultáneas sobre la misma alta, 3 veces de 3:
+
+```text
+{"trial":1,"webhook":"duplicate key value violates unique constraint \"IDX_60302f0898f68a820446bedd7d\"","confirm":"account",
+ "voidedThePaidSubscription":true,"toldTheCustomerItFailed":1,"row":{"status":"completed","hasCompany":true,"orphaned":null},"companies":1}
+```
+
+Había dos huecos más en la misma compensación:
+
+- **Un alta ya reembolsada se volvía a materializar.** La materialización no miraba el estado
+  `failed`: un reintento del webhook creaba la cuenta de una suscripción ya cancelada.
+- **Una fila ausente se reembolsaba siempre.** Una vez barrida la fila completada (a las 24 h), un
+  reintento tardío del proveedor no la encontraba, y el pago se trataba como huérfano aunque la
+  suscripción ya tuviera empresa.
+
+**Corrección** (`PendingRegistrationRowSecurity1790202100000`, 5e-9).
+
+- **Reclamar con bloqueo.** `pending_registration_claim` toma el alta con `FOR UPDATE` dentro de la
+  transacción de la materialización. La segunda llamada espera a que la primera confirme y encuentra
+  la empresa hecha. `PendingRegistrationStore.claim` se niega a correr fuera de una transacción.
+- **Completar una sola vez.** `pending_registration_complete` solo pasa a `completed` un alta que
+  espera su pago, y se niega a todo lo demás.
+- **Qué queda por deshacer lo decide quien tiene la fila.** `pending_registration_fail` devuelve:
+  - `recorded`, con la dirección y el nombre: el alta esperaba su pago y ahora está fallida. Se
+    reembolsa y se avisa.
+  - `settled`: el alta se completó, o ya no está y su suscripción pertenece a una empresa. No se
+    deshace nada, y la llamada responde «ya está completo».
+  - `already_failed`: su fallo ya se registró y se deshizo. No se deshace dos veces.
+  - `absent`: no hay alta y ninguna empresa tiene la suscripción. Es un cobro sin nada detrás: se
+    reembolsa, sin aviso, porque no hay dirección.
+- **Un alta fallida no se vuelve a materializar.** Responde `auth.registration_already_failed`.
+- **Si el fallo no se puede registrar, no se reembolsa.** No se puede saber si la otra llamada
+  completó el alta. Un reembolso a una cuenta viva no tiene vuelta atrás, y el registro de error
+  deja el caso para resolverlo a mano.
+- **El webhook confirma un alta ya resuelta** (`RegistrationAlreadySettledError`) en vez de pedir
+  reintentos.
+
+**Pruebas.**
+
+- `pending-registration-row-security.integration.spec.ts`, como `virtex_app`:
+  - con el alta reclamada y sin confirmar, la segunda reclamación espera (`55P03` con
+    `lock_timeout`);
+  - tras confirmar, la segunda ve `completed` con la empresa;
+  - completarla otra vez se rechaza;
+  - los cuatro desenlaces de `pending_registration_fail`, incluido el de una suscripción que ya
+    tiene empresa.
+- `tenant-onboarding.service.spec.ts`: 6 casos nuevos, uno por desenlace, más el alta fallida que no
+  se rematerializa y el error que confirma el webhook.
+- `verify:provisioning` (CI): dos finalizaciones simultáneas devuelven la misma persona y producen
+  una empresa.
+- La misma medición de arriba con la corrección, 3 veces de 3:
+
+```text
+{"trial":1,"webhook":"account","confirm":"account","voidedThePaidSubscription":false,
+ "toldTheCustomerItFailed":0,"row":{"status":"completed","hasCompany":true,"orphaned":null},"companies":1}
+```
+
+Estado: I · P · PG. Pendiente: CI.

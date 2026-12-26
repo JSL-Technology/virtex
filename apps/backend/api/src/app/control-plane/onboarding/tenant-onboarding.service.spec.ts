@@ -1,5 +1,7 @@
 import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { tenantRepositoryToken, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { PendingRegistrationStore } from './persistence/pending-registration-store';
+import { RegistrationAlreadySettledError } from './registration-settled.error';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { RegisterCheckoutDto } from './dto/register-checkout.dto';
@@ -18,7 +20,6 @@ import { HumanVerifier } from '../../auth/captcha/human-verification';
 import { RegistrationStrategyFactory } from './fiscal/registration-strategy.factory';
 import { FiscalRegionDirectory } from '../../contracts/tenant-provisioning/tenant-provisioning.contract';
 import { MfaOrchestratorService } from '../../auth/services/mfa-orchestrator.service';
-import { PendingRegistration } from './entities/pending-registration.entity';
 import { PasswordService } from '../../auth/services/password.service';
 import { JwtService } from '@nestjs/jwt';
 import { MembershipService } from '../../organizations/services/membership.service';
@@ -81,11 +82,16 @@ describe('TenantOnboardingService', () => {
     sendRegistrationFailedEmail: jest.fn(),
   };
 
-  const mockPendingRepo = {
-    create: jest.fn(),
-    save: jest.fn(),
-    findOne: jest.fn(),
-    update: jest.fn(),
+  // The signup's table is reached only through its functions, proven in PostgreSQL
+  // (`pending-registration-row-security.integration.spec.ts`); here, what the service does with
+  // what they answer.
+  const mockPendingStore = {
+    open: jest.fn(async () => ({ id: 'pending-1', expiresAt: new Date() })),
+    attachCheckout: jest.fn(),
+    claim: jest.fn(),
+    complete: jest.fn(),
+    fail: jest.fn(),
+    purge: jest.fn(),
   };
 
   const mockEventEmitter = {
@@ -140,7 +146,7 @@ describe('TenantOnboardingService', () => {
         { provide: FiscalRegionDirectory, useValue: mockFiscalRegions },
         { provide: MfaOrchestratorService, useValue: { verifyPublicCode: jest.fn().mockResolvedValue(true) } },
         { provide: JwtService, useValue: { sign: jest.fn(), verify: jest.fn() } },
-        { provide: tenantRepositoryToken(PendingRegistration), useValue: mockPendingRepo },
+        { provide: PendingRegistrationStore, useValue: mockPendingStore },
         // Password hashing routes through PasswordService so the configured Argon2id
         // parameters and the breach check are applied consistently everywhere.
         { provide: PasswordService, useValue: { hash: jest.fn().mockResolvedValue('hashed'), assertNotBreached: jest.fn().mockResolvedValue(undefined) } },
@@ -230,9 +236,9 @@ describe('TenantOnboardingService', () => {
 
     it('refuses a tax id already registered in the same fiscal region', async () => {
       runInTransaction();
-      (mockQueryRunner.manager.findOne as jest.Mock)
-        .mockResolvedValueOnce(pending) // the pending registration
-        .mockResolvedValueOnce({ id: 'existing-org' }); // an organization already holds the tax id
+      mockPendingStore.claim.mockResolvedValueOnce(pending);
+      (mockQueryRunner.manager.findOne as jest.Mock).mockResolvedValueOnce({ id: 'existing-org' }); // an organization already holds the tax id
+      mockPendingStore.fail.mockResolvedValueOnce({ outcome: 'recorded', addressee: { email: pending.email, firstName: pending.firstName } });
 
       await expect(
         service.completePendingRegistration('pending-1', subscription),
@@ -245,8 +251,8 @@ describe('TenantOnboardingService', () => {
 
     it('allows the same tax id in a different fiscal region', async () => {
       runInTransaction();
+      mockPendingStore.claim.mockResolvedValueOnce(pending);
       (mockQueryRunner.manager.findOne as jest.Mock)
-        .mockResolvedValueOnce(pending)
         .mockResolvedValueOnce(null) // nothing in THIS region holds the tax id
         .mockResolvedValueOnce({ id: 'plan-1', slug: 'pro' }); // the plan exists
       mockOrganizationsService.create.mockResolvedValue({ id: 'new-org', legalName: 'Test Org' });
@@ -260,6 +266,9 @@ describe('TenantOnboardingService', () => {
       expect(mockQueryRunner.manager.findOne).toHaveBeenCalledWith(Organization, {
         where: { taxId: '123456789', fiscalRegionId: 'uuid-region' },
       });
+      // Claimed in the materialisation's own transaction, and completed there by the company it made.
+      expect(mockPendingStore.claim).toHaveBeenCalledWith(mockQueryRunner.manager, 'pending-1');
+      expect(mockPendingStore.complete).toHaveBeenCalledWith(mockQueryRunner.manager, 'pending-1', 'new-org');
     });
 
     /**
@@ -269,8 +278,9 @@ describe('TenantOnboardingService', () => {
      */
     it('refuses to provision an organization whose plan does not exist', async () => {
       runInTransaction();
+      mockPendingStore.claim.mockResolvedValueOnce(pending);
+      mockPendingStore.fail.mockResolvedValueOnce({ outcome: 'recorded', addressee: { email: pending.email, firstName: pending.firstName } });
       (mockQueryRunner.manager.findOne as jest.Mock)
-        .mockResolvedValueOnce(pending)
         .mockResolvedValueOnce(null) // nothing holds the tax id
         .mockResolvedValueOnce(null); // the plan slug resolves to nothing
       mockOrganizationsService.create.mockResolvedValue({ id: 'new-org', legalName: 'Test Org' });
@@ -293,14 +303,14 @@ describe('TenantOnboardingService', () => {
     describe('when a paid registration cannot be materialised', () => {
       beforeEach(() => {
         runInTransaction();
-        // The pending row is found, then the plan lookup returns nothing.
-        (mockQueryRunner.manager.findOne as jest.Mock)
-          .mockResolvedValueOnce(pending)
-          .mockResolvedValue(null);
+        // The pending row is claimed, then the plan lookup returns nothing.
+        mockPendingStore.claim.mockResolvedValue(pending);
+        (mockQueryRunner.manager.findOne as jest.Mock).mockResolvedValue(null);
         mockOrganizationsService.create.mockResolvedValue({ id: 'new-org', legalName: 'Test Org' });
         (mockQueryRunner.manager.create as jest.Mock).mockImplementation((_e, dto) => dto);
         (mockQueryRunner.manager.save as jest.Mock).mockResolvedValue([]);
-        (mockPendingRepo.findOne as jest.Mock).mockResolvedValue(pending);
+        // It was awaiting payment: the failure is recorded and the applicant is to be told.
+        mockPendingStore.fail.mockResolvedValue({ outcome: 'recorded', addressee: { email: pending.email, firstName: pending.firstName } });
       });
 
       it('records the failure against the pending registration', async () => {
@@ -308,14 +318,8 @@ describe('TenantOnboardingService', () => {
           service.completePendingRegistration('pending-1', subscription),
         ).rejects.toThrow(InternalServerErrorException);
 
-        expect(mockPendingRepo.update).toHaveBeenCalledWith(
-          expect.objectContaining({ id: 'pending-1' }),
-          expect.objectContaining({
-            status: 'failed',
-            orphanedSubscriptionId: 'sub_1',
-            failureReason: expect.any(String),
-          }),
-        );
+        expect(mockPendingStore.fail).toHaveBeenCalledWith('pending-1', expect.any(String), 'sub_1');
+        expect(mockPendingStore.complete).not.toHaveBeenCalled();
       });
 
       it('cancels and refunds the subscription the customer paid for', async () => {
@@ -350,6 +354,59 @@ describe('TenantOnboardingService', () => {
           { pendingId: 'pending-1' },
         );
       });
+
+      /**
+       * F-16: the webhook and the browser complete the same signup at once. The loser used to treat
+       * its own failure as the signup's and refund the subscription the winner had bound.
+       */
+      it('undoes nothing when the other completion settled the signup, and says it is settled', async () => {
+        mockPendingStore.fail.mockResolvedValue({ outcome: 'settled' });
+
+        await expectLocalizedError(service.completePendingRegistration('pending-1', subscription), 'auth.registration_already_completed');
+        expect(mockPaymentService.voidOrphanedSubscription).not.toHaveBeenCalled();
+        expect(mockMailService.sendRegistrationFailedEmail).not.toHaveBeenCalled();
+      });
+
+      it('undoes nothing twice: a failure recorded before was already undone', async () => {
+        mockPendingStore.fail.mockResolvedValue({ outcome: 'already_failed' });
+
+        await expect(service.completePendingRegistration('pending-1', subscription)).rejects.toThrow(InternalServerErrorException);
+        expect(mockPaymentService.voidOrphanedSubscription).not.toHaveBeenCalled();
+        expect(mockMailService.sendRegistrationFailedEmail).not.toHaveBeenCalled();
+      });
+
+      it('undoes a charge with no signup behind it, and tells nobody it has no address for', async () => {
+        mockPendingStore.fail.mockResolvedValue({ outcome: 'absent' });
+
+        await expect(service.completePendingRegistration('pending-1', subscription)).rejects.toThrow(InternalServerErrorException);
+        expect(mockPaymentService.voidOrphanedSubscription).toHaveBeenCalledWith('sub_1', expect.stringContaining('pending-1'));
+        expect(mockMailService.sendRegistrationFailedEmail).not.toHaveBeenCalled();
+      });
+
+      it('undoes nothing when the failure cannot be recorded: a refund of a live account cannot be taken back', async () => {
+        mockPendingStore.fail.mockRejectedValue(new Error('connection lost'));
+
+        await expect(service.completePendingRegistration('pending-1', subscription)).rejects.toThrow(InternalServerErrorException);
+        expect(mockPaymentService.voidOrphanedSubscription).not.toHaveBeenCalled();
+        expect(mockMailService.sendRegistrationFailedEmail).not.toHaveBeenCalled();
+      });
+    });
+
+    it('does not materialise again a signup whose failure was recorded and refunded', async () => {
+      runInTransaction();
+      mockPendingStore.claim.mockResolvedValueOnce({ ...pending, status: 'failed' });
+
+      await expectLocalizedError(service.completePendingRegistration('pending-1', subscription), 'auth.registration_already_failed');
+      expect(mockOrganizationsService.create).not.toHaveBeenCalled();
+      expect(mockPendingStore.fail).not.toHaveBeenCalled();
+      expect(mockPaymentService.voidOrphanedSubscription).not.toHaveBeenCalled();
+    });
+
+    it('answers a settled signup as settled, so the payment webhook acknowledges it', async () => {
+      runInTransaction();
+      mockPendingStore.claim.mockResolvedValueOnce({ ...pending, status: 'failed' });
+
+      await expect(service.completePendingRegistration('pending-1', subscription)).rejects.toBeInstanceOf(RegistrationAlreadySettledError);
     });
   });
 
@@ -419,27 +476,29 @@ describe('TenantOnboardingService', () => {
 
     beforeEach(() => {
       mockFiscalRegions.regionIdFor = jest.fn().mockResolvedValue('region-do');
-      mockPendingRepo.create.mockImplementation((row: unknown) => row);
-      mockPendingRepo.save.mockImplementation(async (row: unknown) => row);
     });
 
     it('stores which editions were accepted, when, and from which address', async () => {
       const pending = await service.createPendingRegistration(dto, 'pro', consent);
 
-      expect(pending).toMatchObject({
-        termsVersion: LEGAL_DOCUMENTS.terms.version,
-        privacyVersion: LEGAL_DOCUMENTS.privacy.version,
-        termsAcceptedAt: consent.acceptedAt,
-        termsAcceptedIp: '203.0.113.7',
-        termsAcceptedUserAgent: 'jest',
-      });
+      expect(pending).toEqual({ id: 'pending-1', expiresAt: expect.any(Date) });
+      expect(mockPendingStore.open).toHaveBeenCalledWith(
+        expect.objectContaining({
+          termsVersion: LEGAL_DOCUMENTS.terms.version,
+          privacyVersion: LEGAL_DOCUMENTS.privacy.version,
+          termsAcceptedAt: consent.acceptedAt,
+          termsAcceptedIp: '203.0.113.7',
+          termsAcceptedUserAgent: 'jest',
+        }),
+        expect.any(Number),
+      );
     });
 
     it('refuses a signup that did not accept, before anything is stored', async () => {
       await expect(
         service.createPendingRegistration({ ...dto, acceptTerms: false } as unknown as RegisterUserDto, 'pro', consent),
       ).rejects.toMatchObject({ messageKey: 'validation.register_checkout.terms_must_be_accepted' });
-      expect(mockPendingRepo.save).not.toHaveBeenCalled();
+      expect(mockPendingStore.open).not.toHaveBeenCalled();
     });
 
     it('refuses an edition that is no longer in force', async () => {
@@ -506,26 +565,27 @@ describe('TenantOnboardingService', () => {
 
     beforeEach(() => {
       mockFiscalRegions.regionIdFor = jest.fn().mockResolvedValue('region-do');
-      mockPendingRepo.create.mockImplementation((row: unknown) => row);
-      mockPendingRepo.save.mockImplementation(async (row: unknown) => ({ id: 'pending-2', ...(row as object) }));
     });
 
     it('builds the pending company from the session identity, with an unusable password', async () => {
       mockOrganizationRepo.findOne.mockResolvedValue(null);
 
-      const pending = await service.createPendingAdditionalCompany(identity, company, 'pro');
+      await service.createPendingAdditionalCompany(identity, company, 'pro');
 
       expect(mockStrategy.validate).toHaveBeenCalled();
-      expect(pending).toMatchObject({
-        email: 'ana@example.com',
-        firstName: 'Ana',
-        lastName: 'Pérez',
-        organizationName: 'Segunda Empresa SRL',
-        countryCode: 'DO',
-        fiscalRegionId: 'region-do',
-        planSlug: 'pro',
-      });
-      expect((pending as unknown as { passwordHash: string }).passwordHash).toBe('!unusable');
+      expect(mockPendingStore.open).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'ana@example.com',
+          firstName: 'Ana',
+          lastName: 'Pérez',
+          organizationName: 'Segunda Empresa SRL',
+          countryCode: 'DO',
+          fiscalRegionId: 'region-do',
+          planSlug: 'pro',
+          passwordHash: '!unusable',
+        }),
+        expect.any(Number),
+      );
     });
 
     it('refuses a company whose tax id is already on the platform, before any payment', async () => {
@@ -535,7 +595,7 @@ describe('TenantOnboardingService', () => {
       await expect(service.createPendingAdditionalCompany(identity, company, 'pro')).rejects.toMatchObject({
         messageKey: 'auth.organization_tax_id_already_registered',
       });
-      expect(mockPendingRepo.save).not.toHaveBeenCalled();
+      expect(mockPendingStore.open).not.toHaveBeenCalled();
     });
   });
 });

@@ -35,7 +35,10 @@ import { SCOPED_TABLES } from './tenant-table-classification';
  *   - auth/services/mfa-orchestrator.service.ts:240-255 and :322-349 — the sign-up's code: issuing it
  *     and checking it, with nobody signed in;
  *   - legal/legal.service.ts:59-72 — joining the waitlist of a market not served yet, with nobody
- *     signed in.
+ *     signed in;
+ *   - control-plane/onboarding/tenant-onboarding.service.ts and pending-registration-cleanup.service.ts
+ *     — opening a signup, recording its checkout, reading and completing it once paid, and sweeping
+ *     what expired, with its repository and nobody signed in.
  * It stamps only `app.current_organization`, at session level, on the connection a request pins
  * (tenant-connection.interceptor.ts:164).
  */
@@ -559,6 +562,47 @@ describeWithDb('the previous version over the person tables', () => {
     }
   });
 
+  it("opens, pays and sweeps the previous version's signups, which this version reaches only through their functions", async () => {
+    const email = `previous-signup-${randomUUID()}@example.test`;
+    try {
+      const id = await asPreviousVersion(null, async (runner) => {
+        // Its repository, as it opens a signup, records the checkout and completes it once paid.
+        const signups = runner.manager.getRepository('PendingRegistration');
+        const opened = await signups.save(
+          signups.create({
+            email,
+            firstName: 'Ana',
+            lastName: 'Anterior',
+            passwordHash: 'hash',
+            organizationName: 'Anterior SRL',
+            planSlug: 'starter',
+            status: 'pending',
+            expiresAt: new Date(Date.now() + 3_600_000),
+          }),
+        );
+        await signups.update({ id: opened.id }, { stripeSessionId: 'cs_previous' });
+        const paid = (await signups.findOne({ where: { id: opened.id } })) as { status: string; organizationId: string | null };
+        paid.status = 'completed';
+        paid.organizationId = companyA;
+        await signups.save(paid);
+        return opened.id as string;
+      });
+      expect(await db.admin.query(`SELECT status, stripe_session_id, organization_id FROM pending_registrations WHERE id = $1`, [id])).toEqual([
+        { status: 'completed', stripe_session_id: 'cs_previous', organization_id: companyA },
+      ]);
+      // This version's connections see none of it.
+      expect(await db.app.query(`SELECT count(*)::int AS n FROM pending_registrations WHERE id = $1`, [id])).toEqual([{ n: 0 }]);
+      // And the previous version's sweep removes what expired, as it did.
+      await db.admin.query(`UPDATE pending_registrations SET status = 'pending', organization_id = NULL, expires_at = now() - interval '1 minute' WHERE id = $1`, [id]);
+      const swept = await asPreviousVersion(null, (runner) =>
+        runner.manager.getRepository('PendingRegistration').delete({ id, status: 'pending' }),
+      );
+      expect(swept.affected).toBe(1);
+    } finally {
+      await db.admin.query(`DELETE FROM pending_registrations WHERE email = $1`, [email]);
+    }
+  });
+
   it('holds the previous version to company isolation everywhere else', async () => {
     const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
       `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
@@ -592,6 +636,7 @@ describeWithDb('the previous version over the person tables', () => {
       'notification',
       'organization_invitations',
       'passkeys',
+      'pending_registrations',
       'push_subscription',
       'refresh_tokens',
       'roles',

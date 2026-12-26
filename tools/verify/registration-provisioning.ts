@@ -24,16 +24,13 @@ import { DataSource } from 'typeorm';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
-import {
-  PendingRegistration,
-  PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { User } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
 import { taxSchemeFor } from '../../apps/backend/api/src/app/markets';
 import { purgeProbeAccounts } from './probe-cleanup';
 import { SYSTEM_JOURNALS } from '../../apps/backend/api/src/app/contracts/ledger-posting/system-journals';
+import { openProbeSignup } from './support/probe-signup';
 
 /** A tax id that passes each country's real check-digit algorithm. */
 const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; taxId: string; kind: string }> = [
@@ -85,9 +82,7 @@ async function main() {
     }
 
     const email = `provisioning-probe-${identity.country.toLowerCase()}-${Date.now()}@example.test`;
-    const repo = ds.getRepository(PendingRegistration);
-    const pending = await repo.save(
-      repo.create({
+    const pending = await openProbeSignup(app, {
         email,
         firstName: 'Provisioning',
         lastName: 'Probe',
@@ -95,7 +90,7 @@ async function main() {
         phoneVerified: false,
         // A real Argon2id hash; this path never verifies it, but the column is NOT NULL.
         passwordHash:
-          '$argon2id$v=19$m=65536,t=3,p=4$nQX58JdpAHj04FlImXHVGg$KqRBXlHTOlTtTorAd6friuDAvPPmpa+0E7cDUf/5p9I',
+        '$argon2id$v=19$m=65536,t=3,p=4$nQX58JdpAHj04FlImXHVGg$KqRBXlHTOlTtTorAd6friuDAvPPmpa+0E7cDUf/5p9I',
         organizationName: `Probe ${identity.country}`,
         taxId: identity.taxId,
         taxpayerKind: identity.kind,
@@ -109,10 +104,7 @@ async function main() {
         postalCode: '10101',
         countryCode: identity.country,
         planSlug: plan.slug,
-        status: PendingRegistrationStatus.PENDING,
-        expiresAt: new Date(Date.now() + 3_600_000),
-      }),
-    );
+    });
 
     let user: User;
     try {
@@ -247,6 +239,57 @@ async function main() {
       `${identity.country}: no duplicate final consumer`,
       Number((await ds.query(`SELECT COUNT(*)::int AS n FROM customers WHERE organization_id = $1`, [orgId]))[0].n) === 1,
     );
+  }
+
+  // The race itself (F-16): the webhook and the browser complete the same signup AT ONCE, not one
+  // after the other. Both must return the same person, and the signup must produce one company.
+  // Before the registration was claimed with a lock, the loser failed on the fiscal identity, and
+  // its failure cancelled and refunded the subscription the winner had just bound.
+  await purgeProbeAccounts(ds);
+  {
+    const [identity] = FISCAL_IDENTITIES;
+    const region = await localization.findRegionByCountryCode(identity.country);
+    const pending = await openProbeSignup(app, {
+      email: `provisioning-probe-race-${Date.now()}@example.test`,
+      firstName: 'Provisioning',
+      lastName: 'Race',
+      passwordHash:
+        '$argon2id$v=19$m=65536,t=3,p=4$nQX58JdpAHj04FlImXHVGg$KqRBXlHTOlTtTorAd6friuDAvPPmpa+0E7cDUf/5p9I',
+      organizationName: `Probe race ${identity.country}`,
+      taxId: identity.taxId,
+      taxpayerKind: identity.kind,
+      fiscalProfile: {},
+      fiscalRegionId: region?.id ?? null,
+      address: 'Calle Probe 1',
+      city: 'Ciudad Probe',
+      state: '32',
+      postalCode: '10101',
+      countryCode: identity.country,
+      planSlug: plan.slug,
+    });
+    const paid = {
+      customerId: `cus_probe_race_${probeRun}`,
+      subscriptionId: `sub_probe_race_${probeRun}`,
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
+    };
+    const [webhook, confirm] = await Promise.allSettled([
+      registration.completePendingRegistration(pending.id, paid),
+      registration.completePendingRegistration(pending.id, paid),
+    ]);
+    const outcome = (settled: PromiseSettledResult<User>) =>
+      settled.status === 'fulfilled' ? `person ${settled.value.id}` : `refused: ${(settled.reason as Error).message}`;
+    check(
+      'concurrent completions of one signup both return its person',
+      webhook.status === 'fulfilled' && confirm.status === 'fulfilled' && webhook.value.id === confirm.value.id,
+      `webhook ${outcome(webhook)}; confirm ${outcome(confirm)}`,
+    );
+    // Counted across every company: this verifier runs as the schema's owner (ci.yml).
+    const [{ n: companies }] = await ds.query(
+      `SELECT count(*)::int AS n FROM organizations WHERE tax_id = $1 AND fiscal_region_id = $2`,
+      [identity.taxId, region?.id],
+    );
+    check('concurrent completions of one signup produce one company', companies === 1, `${companies} companies`);
   }
 
   console.log(

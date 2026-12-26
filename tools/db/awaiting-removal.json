@@ -114,6 +114,16 @@
       "what": "SELECT, INSERT and UPDATE on market_waitlist granted to virtex_app",
       "leftUnusedBy": "1790202000000-MarketWaitlistRowSecurity",
       "why": "What the previous version's upsert needs: INSERT, UPDATE for ON CONFLICT DO UPDATE, and SELECT for its RETURNING (legal.service.ts:59-72 of de0f62de). This version reaches the table only through market_waitlist_join, whose owner writes it. Revoked with the previous_version_sessions policy on market_waitlist."
+    },
+    {
+      "what": "the policy previous_version_sessions on pending_registrations",
+      "leftUnusedBy": "1790202100000-PendingRegistrationRowSecurity",
+      "why": "The previous version reads and writes signups with its repository and nobody stamped (tenant-onboarding.service.ts of de0f62de: the save of createPendingRegistration and createPendingAdditionalCompany, the update of attachSessionToPending and recordMaterializationFailure, the findOne and save of materializePaidRegistration) and sweeps them by status and age (pending-registration-cleanup.service.ts). Without the policy no signup could be opened, paid or swept. Dropped with the other person tables' policies, before virtex_session_declares_person()."
+    },
+    {
+      "what": "SELECT, INSERT, UPDATE and DELETE on pending_registrations granted to virtex_app",
+      "leftUnusedBy": "1790202100000-PendingRegistrationRowSecurity",
+      "why": "What the previous version's repository needs on the table. This version reaches it only through the pending_registration_* functions, whose owner writes it. Revoked with the previous_version_sessions policy on pending_registrations."
     }
   ]
 }

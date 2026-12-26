@@ -213,7 +213,6 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
 export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'organizations', why: 'El registro de inquilinos. Acotarlo por inquilino es circular.' },
 
-  { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
 
   // El plano de control (ADR-0005): POR ENCIMA de las empresas, así que una política por empresa no
   // puede describirlo. `virtex_app` lee clientes y tenants y no los escribe: lo hacen las funciones
@@ -525,6 +524,17 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'De nadie de dentro: visitantes de países donde aún no hay producto, sin empresa ni persona. La aplicación la escribe y nunca la lee: `market_waitlist_join` apunta al visitante para su país, o renueva su idioma y su dirección si vuelve a pedirlo, y no devuelve nada. Su dueño, `virtex_market_waitlist`, inserta las cuatro columnas que da el visitante, actualiza las tres que renueva, lee solo las dos con las que se decide el conflicto y no borra. Las conexiones de esta versión no alcanzan la tabla; la lee el operador, fuera del producto.',
     migration: '1790202000000-MarketWaitlistRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
+  },
+  {
+    table: 'pending_registrations',
+    policies: ['pending_registrations_steward'],
+    scope:
+      'Un alta en curso, aún sin empresa ni persona del producto: se alcanza por su id, un uuid que solo tienen quien se registra (la cookie de la transacción) y el proveedor de pago (los metadatos del checkout). Seis funciones de `virtex_pending_registrations`: abrirla con los campos del solicitante y ningún otro, anotar su checkout, reclamarla con bloqueo dentro de la transacción que la materializa (la segunda finalización espera a la primera, F-16), completarla con la empresa que produjo, registrar su fallo diciendo qué queda por deshacer, y purgar lo que ya no sirve. Las conexiones de esta versión no tienen política propia aquí. El dueño lee `external_subscription_id` de `control_plane.subscriptions` para no deshacer el cobro de una suscripción que ya tiene empresa.',
+    migration: '1790202100000-PendingRegistrationRowSecurity',
     previousVersion: {
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,

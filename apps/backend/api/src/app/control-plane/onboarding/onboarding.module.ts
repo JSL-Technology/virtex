@@ -7,7 +7,7 @@ import { PaymentModule } from '../../payment/payment.module';
 import { SaasModule } from '../../saas/saas.module';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ControlPlaneModule } from '../control-plane.module';
-import { PendingRegistration } from './entities/pending-registration.entity';
+import { PendingRegistrationStore } from './persistence/pending-registration-store';
 import { LegalAcceptance } from './entities/legal-acceptance.entity';
 import { TenantOnboardingService } from './tenant-onboarding.service';
 import { SignupController } from './signup.controller';
@@ -41,12 +41,14 @@ import { TenantDataModule } from '../../shared/tenancy/tenant-data.module';
     SaasModule,
     // The person who signs up is the owner of the organization their company creates (ADR-0005).
     ControlPlaneModule,
-    // The tax-id check reads `organizations`; the pending signup and its consent are this module's.
-    TenantDataModule.forFeature([PendingRegistration, LegalAcceptance, Organization]),
+    // The tax-id check reads `organizations`; the signup's consent is this module's. The pending
+    // signup itself is reached only through its functions (`PendingRegistrationStore`).
+    TenantDataModule.forFeature([LegalAcceptance, Organization]),
   ],
   controllers: [SignupController],
   providers: [
     TenantOnboardingService,
+    PendingRegistrationStore,
     RegistrationStrategyFactory,
     ProfileRegistrationStrategy,
     // Payment confirmed by the processor's webhook → the account is materialised.

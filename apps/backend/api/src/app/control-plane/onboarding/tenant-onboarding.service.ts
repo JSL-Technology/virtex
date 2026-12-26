@@ -17,7 +17,14 @@ import { UserRegisteredEvent } from './events/user-registered.event';
 import { createDefaultTenantRoles } from '../../roles/tenant-roles.provisioning';
 import { rolesHeldIn } from '../../roles/contracts/roles-held';
 import { AuthConfig } from '../../auth/auth.config';
-import { PendingRegistration, PendingRegistrationStatus } from './entities/pending-registration.entity';
+import { PendingRegistrationStatus } from './entities/pending-registration.entity';
+import {
+  ClaimedRegistration,
+  OpenedRegistration,
+  PendingRegistrationStore,
+  RegistrationFailure,
+} from './persistence/pending-registration-store';
+import { RegistrationAlreadySettledError } from './registration-settled.error';
 import { recordSignupConsent } from './signup-consent';
 import type { RegisterCheckoutDto } from './dto/register-checkout.dto';
 import { Plan } from '../../saas/entities/plan.entity';
@@ -110,8 +117,7 @@ export class TenantOnboardingService {
     private readonly fiscalRegions: FiscalRegionDirectory,
     @InjectTenantRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
-    @InjectTenantRepository(PendingRegistration)
-    private readonly pendingRegistrationRepository: Repository<PendingRegistration>,
+    private readonly pendingRegistrations: PendingRegistrationStore,
     private readonly signupIdentity: SignupIdentityService,
     private readonly membershipService: MembershipService,
     private readonly configService: ConfigService,
@@ -501,7 +507,7 @@ export class TenantOnboardingService {
     dto: RegisterUserDto,
     planSlug: string,
     consent: SignupConsent,
-  ): Promise<PendingRegistration | null> {
+  ): Promise<OpenedRegistration | null> {
     await this.validateRegistration(dto);
     // The DTO refuses a payload without acceptance; this is the net under any caller that reaches
     // the service without the HTTP pipe. No consent, no pending registration — and so no account.
@@ -533,7 +539,8 @@ export class TenantOnboardingService {
 
     const passwordHash = await this.signupIdentity.credentialFor(dto.password);
 
-    const pending = this.pendingRegistrationRepository.create({
+    return this.pendingRegistrations.open(
+      {
       email: dto.email,
       firstName: dto.firstName,
       lastName: dto.lastName,
@@ -565,11 +572,9 @@ export class TenantOnboardingService {
       termsAcceptedAt: consent.acceptedAt,
       termsAcceptedIp: consent.ipAddress?.slice(0, 64) ?? null,
       termsAcceptedUserAgent: consent.userAgent?.slice(0, 255) ?? null,
-      status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + PENDING_REGISTRATION_TTL_MS),
-    });
-
-    return this.pendingRegistrationRepository.save(pending);
+      },
+      PENDING_REGISTRATION_TTL_MS,
+    );
   }
 
   /**
@@ -658,14 +663,15 @@ export class TenantOnboardingService {
     identity: { email: string; firstName: string; lastName: string },
     dto: AdditionalCompanyFields,
     planSlug: string,
-  ): Promise<PendingRegistration> {
+  ): Promise<OpenedRegistration> {
     const strategy = this.registrationStrategyFactory.getStrategy(dto.countryCode);
     await strategy.validate(dto as RegisterUserDto);
 
     const fiscalRegionId = await this.resolveFiscalRegionId(dto.countryCode);
     await this.assertTaxIdFree(dto.countryCode, dto.taxId, fiscalRegionId, identity.email);
 
-    const pending = this.pendingRegistrationRepository.create({
+    return this.pendingRegistrations.open(
+      {
       email: identity.email,
       firstName: identity.firstName,
       lastName: identity.lastName,
@@ -689,26 +695,38 @@ export class TenantOnboardingService {
       postalCode: dto.postalCode ?? null,
       countryCode: dto.countryCode.toUpperCase(),
       planSlug,
-      status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + PENDING_REGISTRATION_TTL_MS),
-    });
-    return this.pendingRegistrationRepository.save(pending);
+      // Adding a company asks for no acceptance (`AddCompanyCheckoutDto`), so this signup records none.
+      termsVersion: null,
+      privacyVersion: null,
+      termsAcceptedAt: null,
+      termsAcceptedIp: null,
+      termsAcceptedUserAgent: null,
+      },
+      PENDING_REGISTRATION_TTL_MS,
+    );
   }
 
   async attachSessionToPending(pendingId: string, sessionId: string): Promise<void> {
-    await this.pendingRegistrationRepository.update({ id: pendingId }, { stripeSessionId: sessionId });
+    await this.pendingRegistrations.attachCheckout(pendingId, sessionId);
   }
 
   /**
-   * Payment-first signup step 2: materializes the account from a pending
-   * registration once payment is confirmed, assigns the plan + subscription
-   * facts, and marks the pending row completed. Idempotent: if the account was
-   * already created (e.g. webhook + redirect race), returns the existing user.
+   * Payment-first signup step 2: materializes the account from a pending registration once payment
+   * is confirmed, assigns the plan and subscription facts, and marks the registration completed.
+   *
+   * Idempotent under concurrency. The Stripe webhook and the browser's confirm call complete the
+   * same registration at once, by design. The registration is claimed with a row lock inside the
+   * materialisation's transaction (`PendingRegistrationStore.claim`), so the second call waits for
+   * the first to commit and then finds the company it made, and returns the same person. Reading
+   * the row and then deciding, as this did before, let both create the company: the loser failed
+   * on the fiscal identity and refunded the subscription the winner had bound (F-16).
    */
   async completePendingRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
     try {
       return await this.materializePaidRegistration(pendingId, subscription);
     } catch (error) {
+      // A registration already settled has nothing to undo: it is not this call's failure.
+      if (error instanceof RegistrationAlreadySettledError) throw error;
       // The customer has ALREADY been charged at this point. A failure here used to roll the
       // transaction back and stop: no account, a live subscription that would renew next month,
       // no record that any of it happened, and a screen telling the customer to "sign in in a
@@ -717,62 +735,73 @@ export class TenantOnboardingService {
       // Recording the failure and undoing the charge is the compensating action. It is done
       // outside the transaction that just rolled back, and its own failure is contained, because
       // a compensation that can throw turns one bad outcome into two.
-      await this.recordMaterializationFailure(pendingId, subscription, error as Error);
+      const settled = await this.recordMaterializationFailure(pendingId, subscription, error as Error);
+      if (settled) throw new RegistrationAlreadySettledError('auth.registration_already_completed');
       throw error;
     }
   }
 
   /**
-   * Mark a paid signup as unrecoverable and undo its charge.
+   * Record that a paid signup could not be materialised, and undo what is left to undo.
    *
-   * Leaves the row in `FAILED` with the reason and the subscription id on it, so the charge is a
-   * work item somebody can resolve rather than an invisible loss. The row is deliberately NOT
-   * deleted: it is the only record that this person paid.
+   * What is undone is decided where the registration is held (`pending_registration_fail`), not
+   * here: only a registration that was awaiting payment is marked failed, and only then is the
+   * applicant told; a charge is undone for it, or for a payment with no registration behind it and
+   * no company holding its subscription. A registration completed by the other call, or one whose
+   * failure was already recorded, is left alone. The failed row is never deleted: it is the only
+   * record that this person paid.
+   *
+   * Returns whether the registration turned out to be settled: then there was nothing to undo.
    */
   private async recordMaterializationFailure(
     pendingId: string,
     subscription: CompletedSubscriptionInfo,
     error: Error,
-  ): Promise<void> {
+  ): Promise<boolean> {
+    let failure: RegistrationFailure;
+    try {
+      failure = await this.pendingRegistrations.fail(pendingId, error.message, subscription.subscriptionId ?? null);
+    } catch (recordError) {
+      // Without the record there is no telling whether the registration was completed by the other
+      // call, so its charge is NOT undone: a refund of a live account cannot be taken back, and a
+      // charge without its account is what this log line and the failed registration's absence
+      // surface for somebody to resolve.
+      this.logger.error(
+        { event: 'registration_failure_not_recorded', pendingId, subscriptionId: subscription.subscriptionId, reason: error.message },
+        `[BILLING] A paid registration could not be materialised and its failure could not be recorded: ${(recordError as Error).message}. Resolve it by hand.`,
+      );
+      return false;
+    }
+
+    if (failure.outcome === 'settled' || failure.outcome === 'already_failed') {
+      this.logger.warn(
+        { event: 'registration_materialization_superseded', pendingId, outcome: failure.outcome, reason: error.message },
+        failure.outcome === 'settled'
+          ? 'A completion of a registration that is already settled failed; nothing was undone.'
+          : 'A completion of a registration whose failure was already recorded failed; nothing was undone again.',
+      );
+      return failure.outcome === 'settled';
+    }
+
     this.logger.error(
       {
         event: 'registration_materialization_failed',
         pendingId,
+        outcome: failure.outcome,
         subscriptionId: subscription.subscriptionId,
         reason: error.message,
       },
       '[BILLING] A paid registration could not be materialised. The customer has been charged.',
     );
-
-    try {
-      await this.pendingRegistrationRepository.update(
-        { id: pendingId, status: PendingRegistrationStatus.PENDING },
-        {
-          status: PendingRegistrationStatus.FAILED,
-          failureReason: error.message.slice(0, 500),
-          orphanedSubscriptionId: subscription.subscriptionId,
-        },
-      );
-    } catch (updateError) {
-      this.logger.error(
-        { event: 'registration_failure_not_recorded', pendingId },
-        `Could not record the failure: ${(updateError as Error).message}`,
-      );
-    }
-
     if (subscription.subscriptionId) {
       await this.paymentService.voidOrphanedSubscription(
         subscription.subscriptionId,
         `registration ${pendingId} could not be materialised: ${error.message}`,
       );
     }
-
-    // tenant-scope-guard-allow: `pending_registrations` es del plano de control, anterior a toda
-    // empresa: el registro que acaba de fallar, por su propio id.
-    const pending = await this.pendingRegistrationRepository.findOne({ where: { id: pendingId } });
-    if (pending) {
+    if (failure.outcome === 'recorded') {
       try {
-        await this.mailService.sendRegistrationFailedEmail(pending.email, pending.firstName, pendingId);
+        await this.mailService.sendRegistrationFailedEmail(failure.addressee.email, failure.addressee.firstName, pendingId);
       } catch (mailError) {
         this.logger.error(
           { event: 'registration_failure_email_not_sent', pendingId },
@@ -780,43 +809,26 @@ export class TenantOnboardingService {
         );
       }
     }
+    return false;
   }
 
   private async materializePaidRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
     return this.db.transaction(async (manager) => {
-      const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId } });
+      // Held until this transaction ends: a second completion waits here for this one.
+      const pending = await this.pendingRegistrations.claim(manager, pendingId);
       if (!pending) {
         throw new BadRequestError('auth.pending_registration_not_found_has_expired');
       }
+      // Its charge was undone when the failure was recorded: an account now would be one nobody pays for.
+      if (pending.status === PendingRegistrationStatus.FAILED) {
+        throw new RegistrationAlreadySettledError('auth.registration_already_failed');
+      }
 
-      // Idempotency: the Stripe webhook and the browser's confirm call race each other, and both
-      // land here. The question is whether THIS signup has already produced its organization —
-      // not whether a user with this email exists anywhere, which is what it used to ask and
-      // which now has a legitimate "yes" for every customer registering a second company.
+      // Idempotency: whether THIS signup has already produced its organization — not whether a
+      // user with this email exists anywhere, which has a legitimate "yes" for every customer
+      // registering a second company.
       if (pending.organizationId) {
-        const createdId = pending.organizationId;
-        // The founder and their roles, read as the company this signup created, whose member they
-        // are: this transaction acts as none yet, and the policies would show nothing. Whom the
-        // address names comes from its bounded function (`user_mail_recipient`).
-        const already = await actAsTenantWithin(manager, createdId, async () => {
-          const [person] = (await manager.query(`SELECT id FROM public.user_mail_recipient($1)`, [pending.email])) as Array<{ id: string }>;
-          const founder = person ? await manager.findOne(User, { where: { id: person.id } }) : null;
-          if (founder) founder.roles = await rolesHeldIn(manager, founder.id, createdId);
-          return founder;
-        });
-        if (already) {
-          if (pending.status !== PendingRegistrationStatus.COMPLETED) {
-            pending.status = PendingRegistrationStatus.COMPLETED;
-            await manager.save(pending);
-          }
-          // Report the tenant THIS signup created, not the user's home organization: for an
-          // existing identity registering a second company they are different rows.
-          already.organization =
-            (await manager.findOne(Organization, { where: { id: pending.organizationId } })) ??
-            undefined;
-          already.organizationId = pending.organizationId;
-          return already;
-        }
+        return this.materializedBy(manager, pending, pending.organizationId);
       }
 
       const { user, organization, isNewIdentity } = await this.materializeAccount(
@@ -872,10 +884,7 @@ export class TenantOnboardingService {
       );
 
       await recordSignupConsent(manager, pending, user.id, organization.id);
-
-      pending.status = PendingRegistrationStatus.COMPLETED;
-      pending.organizationId = organization.id;
-      await manager.save(pending);
+      await this.pendingRegistrations.complete(manager, pending.id, organization.id);
 
       this.logger.log(
         {
@@ -893,5 +902,29 @@ export class TenantOnboardingService {
       user.organizationId = organization.id;
       return user;
     });
+  }
+
+  /**
+   * The person a completed signup made, in the company it made: what the second completion of the
+   * same signup returns. Read as that company, whose member they are: this transaction acts as none
+   * yet, and the policies would show nothing. Whom the address names comes from its bounded
+   * function (`user_mail_recipient`).
+   *
+   * Their company is reported, not their home organization: for an existing identity registering
+   * a second company they are different rows.
+   */
+  private async materializedBy(manager: EntityManager, pending: ClaimedRegistration, organizationId: string): Promise<User> {
+    const founder = await actAsTenantWithin(manager, organizationId, async () => {
+      const [person] = (await manager.query(`SELECT id FROM public.user_mail_recipient($1)`, [pending.email])) as Array<{ id: string }>;
+      const found = person ? await manager.findOne(User, { where: { id: person.id } }) : null;
+      if (found) found.roles = await rolesHeldIn(manager, found.id, organizationId);
+      return found;
+    });
+    // The company is there and its founder is not one of its people any more: the signup is
+    // settled, and they sign in as anybody else does.
+    if (!founder) throw new RegistrationAlreadySettledError('auth.registration_already_completed');
+    founder.organization = (await manager.findOne(Organization, { where: { id: organizationId } })) ?? undefined;
+    founder.organizationId = organizationId;
+    return founder;
   }
 }

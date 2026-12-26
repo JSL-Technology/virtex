@@ -30,14 +30,11 @@ import { LocalizationService } from '../../apps/backend/api/src/app/localization
 import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
 import { I18nService } from '../../apps/backend/api/src/app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from '../../apps/backend/api/src/app/i18n/validation-messages';
-import {
-  PendingRegistration,
-  PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
 import { AutomaticRemindersService } from '../../apps/backend/api/src/app/collections/automatic-reminders.service';
 import { asCompany } from './support/as-company';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
 import { purgeProbeAccounts } from './probe-cleanup';
+import { openProbeSignup } from './support/probe-signup';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -101,9 +98,7 @@ async function main() {
   const password = 'QaCobranza!2026';
   const region = await app.get(LocalizationService).findRegionByCountryCode('DO');
   if (!region) throw new Error('No hay región fiscal DO sembrada.');
-  const pendingRepo = ds.getRepository(PendingRegistration);
-  const pending = await pendingRepo.save(
-    pendingRepo.create({
+  const pending = await openProbeSignup(app, {
       email,
       firstName: 'QA',
       lastName: 'Cobranza',
@@ -123,10 +118,7 @@ async function main() {
       postalCode: '10101',
       countryCode: 'DO',
       planSlug: 'starter',
-      status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + 3_600_000),
-    }),
-  );
+  });
   const owner = await app.get(TenantOnboardingService).completePendingRegistration(pending.id, {
     customerId: `cus_qa_${stamp}`,
     subscriptionId: `sub_qa_${stamp}`,

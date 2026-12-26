@@ -591,9 +591,9 @@ jobs:
 
       # Proves that a PAID signup materialises a working tenant, end to end, for a representative
       # spread of fiscal regimes — ledger, roles, owner membership, plan, subscription, verified
-      # fiscal identity — and that completing it twice yields one account rather than two. The
-      # webhook and the browser redirect race each other on every real signup, so idempotency
-      # here is not a nicety.
+      # fiscal identity — and that completing it twice, one after the other and at once, yields
+      # one account rather than two. The webhook and the browser redirect race each other on
+      # every real signup, so idempotency here is not a nicety (F-16).
       - name: npm run verify:provisioning
         if: ${{ !cancelled() }}
         run: npm run verify:provisioning

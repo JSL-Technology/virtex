@@ -21,14 +21,11 @@ import { LocalizationService } from '../../../apps/backend/api/src/app/localizat
 import { TenantOnboardingService } from '../../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
 import { I18nService } from '../../../apps/backend/api/src/app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from '../../../apps/backend/api/src/app/i18n/validation-messages';
-import {
-  PendingRegistration,
-  PendingRegistrationStatus,
-} from '../../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
 import { asCompany, asPerson } from './as-company';
 import { operatorConnection } from './operator-connection';
 import { purgeProbeAccounts } from '../probe-cleanup';
 import { Test } from '@nestjs/testing';
+import { openProbeSignup } from './probe-signup';
 
 /** A Dominican RNC with its DGII check digit (the probe needs a valid, unused one). */
 function dominicanRnc(prefix: string): string {
@@ -159,9 +156,7 @@ export async function qaCompanySession(
   const region = await app.get(LocalizationService).findRegionByCountryCode(country);
   if (!region) throw new Error(`No hay región fiscal ${country} sembrada.`);
   const market = MARKET_FIXTURES[country](stamp);
-  const pendingRepo = ds.getRepository(PendingRegistration);
-  const pending = await pendingRepo.save(
-    pendingRepo.create({
+  const pending = await openProbeSignup(app, {
       email,
       firstName: 'QA',
       lastName: label,
@@ -181,10 +176,7 @@ export async function qaCompanySession(
       postalCode: market.postalCode,
       countryCode: country,
       planSlug,
-      status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + 3_600_000),
-    }),
-  );
+  });
   const owner = await app.get(TenantOnboardingService).completePendingRegistration(pending.id, {
     customerId: `cus_qa_${stamp}`,
     subscriptionId: `sub_qa_${stamp}`,

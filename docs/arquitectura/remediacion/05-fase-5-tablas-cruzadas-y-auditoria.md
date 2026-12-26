@@ -1529,6 +1529,127 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
   - retira los permisos de `virtex_market_waitlist`. El rol se queda, como los demás roles de
     función: es de todo el clúster.
 
+## 5e-9 · Las altas en curso (`pending_registrations`)
+
+Migración `1790202100000-PendingRegistrationRowSecurity`.
+
+### El problema, con evidencia
+
+Una fila es un alta que espera su pago. Guarda:
+
+- el nombre, el correo y el teléfono de quien se registra;
+- el hash argon2 de la contraseña que eligió;
+- la identidad fiscal y la dirección de su empresa;
+- lo que aceptó.
+
+Todavía no es de ninguna empresa ni de ninguna persona del producto. La tabla no tenía RLS y
+`virtex_app` tenía `SELECT`, `INSERT`, `UPDATE` y `DELETE`. Medido contra el esquema anterior como
+`virtex_app`:
+
+```
+-   "read": 0,          +   "read": 22,
+-   "removed": 0,       +   "removed": 1,
+-   "rewritten": 0,     +   "rewritten": 1,
+-   "written": "refused", +   "written": "written",
+```
+
+Cualquier conexión de cualquier empresa leía las 22 altas de la base de pruebas, con sus hashes,
+las reescribía o las borraba.
+
+Al estudiarla apareció un defecto de dinero, **F-16** (`soluciones-fragiles.md`):
+
+- el webhook y la confirmación del navegador completan la misma alta a la vez;
+- la que perdía la carrera cancelaba y reembolsaba la suscripción que la otra acababa de ligar a la
+  empresa nueva;
+- 3 veces de 3, medido con la aplicación entera.
+
+### La solución
+
+La tabla pasa a `SCOPED_TABLES`, con `ENABLE` y `FORCE ROW LEVEL SECURITY`. Un alta se alcanza por
+su id, un uuid que solo tienen quien se registra (la cookie de la transacción) y el proveedor de pago
+(los metadatos del checkout). Hay seis funciones, de `virtex_pending_registrations`, que es
+`NOLOGIN` y `NOBYPASSRLS`:
+
+| Función | Qué hace |
+|---|---|
+| `pending_registration_open(applicant, ttl_seconds)` | Abre un alta con los campos del solicitante y ningún otro. El estado es siempre `pending` y la vigencia va de un minuto a una semana. Devuelve el id y cuándo caduca. |
+| `pending_registration_attach_checkout(registration, checkout_session)` | Anota el checkout de un alta que espera su pago. Cualquier otra se rechaza (`P0002`). |
+| `pending_registration_claim(registration)` | El alta, bloqueada hasta que termina la transacción que la pide. |
+| `pending_registration_complete(registration, organization)` | Pasa a `completed`, con la empresa que produjo, un alta que espera su pago. Solo una vez. |
+| `pending_registration_fail(registration, reason, subscription)` | Registra el fallo de un alta pagada y dice qué queda por deshacer: `recorded`, `settled`, `already_failed` o `absent`. |
+| `pending_registrations_purge()` | Borra lo que ya no sirve (pendientes caducadas; completadas hace más de un día) y cuenta las fallidas, que nunca se borran. |
+
+- **Permisos del dueño, exactos:**
+  - `INSERT` de los 24 campos del solicitante y de `expires_at`; nunca el id, el estado ni la empresa;
+  - `UPDATE` de las cinco columnas que cambian con el estado;
+  - `SELECT` y `DELETE` sobre la tabla;
+  - `SELECT` de `external_subscription_id` en `control_plane.subscriptions`, para no reembolsar una
+    suscripción que ya tiene empresa.
+- **Su política** (`pending_registrations_steward`) admite solo los tres estados por los que pasa
+  un alta.
+- **La aplicación.** `PendingRegistrationStore` es la única puerta a la tabla.
+  - `TenantOnboardingService`, el barrido horario y las herramientas de verificación pasan por él.
+  - El módulo ya no registra el repositorio.
+  - `claim` se niega a correr fuera de una transacción, porque fuera no bloquearía nada.
+- **F-16, corregido de raíz:**
+  - la materialización reclama el alta con bloqueo, así que la segunda llamada espera y devuelve la
+    misma persona;
+  - la compensación solo reembolsa y avisa cuando la función dice que hay algo que deshacer;
+  - un alta fallida no se vuelve a materializar;
+  - si el fallo no se puede registrar, no se reembolsa;
+  - el webhook confirma un alta ya resuelta (`RegistrationAlreadySettledError`) en vez de reintentar.
+- **Dos mensajes nuevos**, en los tres idiomas: `auth.registration_already_completed` y
+  `auth.registration_already_failed`.
+- **`probe-cleanup`** ya no lee las altas: encuentra las empresas de sondeo por sus miembros, sean o
+  no su casa.
+- Las conexiones de esta versión no tienen política propia en la tabla.
+
+### La versión anterior
+
+La versión anterior (`de0f62de`) abre, paga y barre altas con su repositorio, sin nadie estampado.
+`previous_version_sessions` la admite solo a ella, y `virtex_app` conserva sus cuatro permisos sobre
+la tabla. Conserva también su propia carrera (F-16): lee el alta sin bloquearla. Mientras convivan
+las dos versiones, dos finalizaciones de la misma alta pueden competir si una es de la versión
+anterior; esta versión sola no compite. La versión siguiente retira la política y los permisos
+(`tools/db/awaiting-removal.json`).
+
+### Evidencia
+
+- `pending-registration-row-security`, 7 pruebas en PostgreSQL real como `virtex_app`:
+  - sin camino directo: no lee, no reescribe, no borra, no inserta;
+  - abrir con los campos del solicitante y rechazar cualquier otro, la vigencia, un objeto que no lo
+    es, un campo obligatorio que falta;
+  - anotar el checkout solo de un alta que espera su pago;
+  - el bloqueo: la segunda reclamación espera (`55P03` con `lock_timeout`) y, tras confirmar la
+    primera, ve la empresa; completarla otra vez se rechaza;
+  - los cuatro desenlaces de un fallo;
+  - la purga;
+  - los permisos exactos del dueño.
+
+  Contra el esquema anterior fallan las 7.
+- `tenant-onboarding.service.spec`: 25 pruebas, 6 de ellas nuevas sobre F-16.
+- `previous-version-sessions`: el repositorio de la versión anterior abre un alta, anota su
+  checkout, la completa y barre una caducada sobre este esquema. Las conexiones de esta versión no la
+  ven.
+- `verify:rls-runtime`, sección 28: 9 comprobaciones con el almacén y el barrido reales.
+- `verify:provisioning` (CI): dos finalizaciones simultáneas devuelven la misma persona y producen
+  una empresa.
+- La carrera, medida con la aplicación entera antes y después: 3 de 3 reembolsaban, y ahora 3 de 3
+  devuelven la cuenta sin reembolsar ni avisar.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos.** La migración no cambia ni borra ninguna fila.
+- **Versión anterior.** Sigue abriendo, pagando y barriendo altas con su repositorio
+  (`previous_version_sessions`) y conserva sus cuatro permisos sobre la tabla.
+- **Recuperación.** Se revierte la imagen, no el esquema. El `down`:
+  - quita las tres políticas y las seis funciones;
+  - desactiva RLS;
+  - retira los permisos de `virtex_pending_registrations` en las dos tablas y en los dos esquemas.
+    El rol se queda, como los demás roles de función: es de todo el clúster.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -1695,12 +1816,12 @@ de código de producción. Se corrigieron sin tocar la línea base:
 
 ## Tablas que siguen sin política propia
 
-Las 7 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 6 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
 | D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), ~~`roles`~~, ~~`user_roles`~~ (5d-6) | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
-| E | ~~`users`~~ (5e-7), ~~`user_security`~~ (5e-6), ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), ~~`mcp_oauth_tokens`~~ (5e-5), `pending_registrations`, ~~`market_waitlist`~~ (5e-8) | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
+| E | ~~`users`~~ (5e-7), ~~`user_security`~~ (5e-6), ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), ~~`mcp_oauth_tokens`~~ (5e-5), ~~`pending_registrations`~~ (5e-9), ~~`market_waitlist`~~ (5e-8) | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

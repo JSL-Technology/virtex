@@ -20,13 +20,10 @@ import * as argon2 from 'argon2';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
-import {
-  PendingRegistration,
-  PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/control-plane/onboarding/entities/pending-registration.entity';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { isDevLikeEnvironment } from '../../apps/backend/api/src/app/config/environment';
+import { openProbeSignup } from './support/probe-signup';
 
 const EMAIL = process.env.DEMO_EMAIL ?? 'demo@virtex.test';
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo1234!';
@@ -70,9 +67,7 @@ async function main() {
   const [plan] = await saas.getPlans();
   if (!plan) throw new Error('No hay planes sembrados.');
 
-  const repo = ds.getRepository(PendingRegistration);
-  const pending = await repo.save(
-    repo.create({
+  const pending = await openProbeSignup(app, {
       email: EMAIL,
       firstName: 'Ana',
       lastName: 'Demostración',
@@ -92,10 +87,7 @@ async function main() {
       postalCode: '10101',
       countryCode: 'DO',
       planSlug: plan.slug,
-      status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + 3_600_000),
-    }),
-  );
+  });
 
   // Unique per demo: a provider subscription bills one subscription of ours, so a second demo
   // tenant reusing the first one's references would be refused, correctly.

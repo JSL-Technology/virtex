@@ -1,12 +1,7 @@
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { LessThan, Repository } from 'typeorm';
-import {
-  PendingRegistration,
-  PendingRegistrationStatus,
-} from './entities/pending-registration.entity';
-import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { PendingRegistrationStore } from './persistence/pending-registration-store';
 
 /**
  * Enforce the retention limit on abandoned signups.
@@ -34,19 +29,7 @@ import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work
 export class PendingRegistrationCleanupService {
   private readonly logger = new Logger(PendingRegistrationCleanupService.name);
 
-  /**
-   * How long a completed row survives after the account exists.
-   *
-   * Not zero: `completePendingRegistration` is reached from both the Stripe webhook and the
-   * browser redirect, and they race. Deleting the row the instant the account is created would
-   * make the loser of that race fail to find it and report a signup that in fact succeeded.
-   */
-  private static readonly COMPLETED_GRACE_MS = 24 * 60 * 60 * 1000;
-
-  constructor(
-    @InjectTenantRepository(PendingRegistration)
-    private readonly repository: Repository<PendingRegistration>,
-  ) {}
+  constructor(private readonly pendingRegistrations: PendingRegistrationStore) {}
 
   /**
    * Hourly rather than nightly. The window a pending registration is redeemable for is measured
@@ -56,31 +39,21 @@ export class PendingRegistrationCleanupService {
   @Cron(CronExpression.EVERY_HOUR)
   @ExclusiveJob()
   async purgeExpired(): Promise<void> {
-    const now = new Date();
+    // The rules (expired and awaiting payment; completed more than a day ago, which leaves the
+    // webhook/redirect race and the provider's retries a row to find) are the database's
+    // (`pending_registrations_purge`), the one place that removes these rows.
+    const { abandoned, settled, stranded } = await this.pendingRegistrations.purge();
 
-    const abandoned = await this.repository.delete({
-      status: PendingRegistrationStatus.PENDING,
-      expiresAt: LessThan(now),
-    });
-
-    const settled = await this.repository.delete({
-      status: PendingRegistrationStatus.COMPLETED,
-      createdAt: LessThan(new Date(now.getTime() - PendingRegistrationCleanupService.COMPLETED_GRACE_MS)),
-    });
-
-    const removed = (abandoned.affected ?? 0) + (settled.affected ?? 0);
+    const removed = abandoned + settled;
     if (removed > 0) {
       this.logger.log(
-        { event: 'pending_registrations_purged', abandoned: abandoned.affected ?? 0, settled: settled.affected ?? 0 },
+        { event: 'pending_registrations_purged', abandoned, settled },
         `Purged ${removed} pending registration(s) whose personal data no longer serves a purpose.`,
       );
     }
 
     // Paid signups that could not be materialised are never swept — they are somebody's money.
     // Surfacing the backlog is how it stops being invisible.
-    const stranded = await this.repository.count({
-      where: { status: PendingRegistrationStatus.FAILED },
-    });
     if (stranded > 0) {
       this.logger.warn(
         { event: 'registrations_awaiting_resolution', count: stranded },
