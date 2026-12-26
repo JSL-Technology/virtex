@@ -73,6 +73,19 @@ export class EntitySettingsStore<T extends DomainSettingsEntity> implements Doma
     return schemaDefaults(this.db.getMetadata(this.entity).columns);
   }
 
+  async open(manager: EntityManager, organizationId: string): Promise<void> {
+    // Every column but the company's takes its schema default. Arbitrated by the table's key, the
+    // company: beside a person's first edit or another provisioning, one row stays and this changes
+    // nothing.
+    await manager
+      .createQueryBuilder()
+      .insert()
+      .into(this.entity)
+      .values({ organizationId } as never)
+      .orIgnore()
+      .execute();
+  }
+
   /**
    * Change the fields named: the first change creates the row (the other columns take their schema
    * default), later ones change only what was named.

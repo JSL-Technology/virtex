@@ -3,6 +3,7 @@ import { OrganizationSettings } from './entities/organization-settings.entity';
 import { OrgSettingsService } from './services/org-settings.service';
 import { TenantCurrencyPort } from '../i18n/ports/tenant-currency.port';
 import { TenantCurrencyService } from './services/tenant-currency.service';
+import { DomainSettingsProvisioning } from './provisioning/domain-settings.provisioning';
 import { OrganizationProfileSettingsStore } from './services/organization-profile-settings.store';
 import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
@@ -20,6 +21,8 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
     { provide: TenantCurrencyPort, useClass: TenantCurrencyService },
     // The organization's share of «Configuración»: its fiscal classification (ARQ-03).
     OrganizationProfileSettingsStore,
+    // A new company's row in every domain's settings, as a step of its fiscal package.
+    DomainSettingsProvisioning,
   ],
   exports: [OrgSettingsService, TenantCurrencyPort],
 })

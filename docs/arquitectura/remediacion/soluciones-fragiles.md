@@ -844,3 +844,77 @@ bloquean las mismas filas las toman en el mismo orden.
 - Las 16 pruebas del servicio, con la capa de la versión anterior y sin ella.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-19 · Una empresa nueva tenía su configuración de dominio solo porque un disparador de compatibilidad la creaba
+
+**Evidencia.** La lectura del modo de emisión distingue «no escrito» de «el valor por defecto»
+(`apps/backend/api/src/app/invoices/settings/fiscal-emission-mode.ts`, líneas 11-24, en `4ca3f743`):
+
+```ts
+/**
+ * The company's emission mode as its settings state it, or null when the settings are not written —
+ * a reader that must not guess one (the returns engine, deciding whether a filing is owed).
+ */
+...
+  return row?.mode ?? null;
+```
+
+Que una empresa aprovisionada tuviera su fila de `invoicing_settings` no lo garantizaba ningún paso de
+aprovisionamiento. Lo garantizaba la rama `INSERT` del disparador que mantenía la copia de la versión
+anterior (`1790140600000-DomainOwnedSettings.ts`, líneas 455-493, en `4ca3f743`): insertar
+`organization_settings` creaba la fila de cada dominio. Lo decía el propio aprovisionamiento
+(`tenant-bookkeeping.provisioner.ts`, líneas 213-216, en `4ca3f743`):
+
+```ts
+    // Whether this is the company's first provisioning: its settings are created here. Its ledger
+    // settings cannot tell. Inserting `organization_settings` creates them with every default
+    // (`virtex_organization_settings_to_domains`, which keeps the previous version's columns in
+    // step), so "no ledger settings yet" was never true once the settings below were ensured.
+```
+
+Retirar la copia (`1790202600000-SettingsOnlyInTheirDomains`) lo destapa. Una empresa aprovisionada
+después no tiene fila de facturación, `organizationEmissionMode` devuelve `null` y el motor de
+declaraciones trata como desconocido lo que emite. La prueba nueva lo muestra antes del paso:
+`expect(await … organizationEmissionMode(manager, org)).toBeNull()`.
+
+Lo vio primero `financial-audit.spec.ts`. El primer cambio de la política de seguridad dejó de ser
+«UPDATE» y pasó a «CREATE»: la fila ya no existía antes.
+
+**Alcance.** Toda empresa aprovisionada después de retirar la copia. Las que ya existían conservan sus
+filas. Ninguna se desplegó.
+
+**Corrección.** La fila de cada dominio la abre el aprovisionamiento, no un disparador de la tabla de
+Identidad. Volver a crearla desde `organization_settings` devolvería a Identidad la dependencia que
+ARQ-03 invirtió.
+
+- `DomainSettingsStore.open()` (`contracts/settings/domain-settings.contract.ts`): da a la empresa su
+  fila con los valores por defecto del esquema, si no la tiene. `EntitySettingsStore` la inserta con
+  `INSERT … ON CONFLICT DO NOTHING`, con la clave primaria (la empresa) como árbitro. La fila propia de
+  la organización no tiene valores por defecto, porque su moneda se declara. Su `open()` la exige y
+  rechaza la empresa que llega sin ella.
+- `DomainSettingsRegistry.openAll()` abre todas, todo o nada: en una transacción propia sobre la
+  conexión, o dentro de la del llamador, como un SAVEPOINT. Un almacén que rechaza no deja filas de
+  otros dominios, en cualquier orden de registro.
+- Un paso propio del paquete fiscal, `settings.domains`
+  (`organizations/provisioning/domain-settings.provisioning.ts`), después del de los libros, que
+  escribe la fila de la organización con su moneda. Identidad no conoce las tablas: el registro le
+  pide a cada dominio que abra la suya.
+- La política de seguridad queda fuera a propósito. Solo la decide el dueño, el registro no la tiene,
+  y su fila nace con su primera decisión. La auditoría registra esa decisión como la creación de la
+  política, y lo dice.
+
+**Regla general.** Si un lector distingue «sin fila» de «valor por defecto», la fila la crea un paso
+nombrado del ciclo de vida, con su prueba. No un efecto lateral de otra tabla.
+
+**Pruebas.**
+
+- `domain-settings-provisioning.composition.spec.ts`, con los almacenes reales como `virtex_app`:
+  - la empresa recibe la fila de los ocho dominios del registro, cada una con sus valores por defecto,
+    y el modo de emisión pasa de `null` a `BOTH`;
+  - lo que la empresa eligió se conserva, y nada se abre dos veces;
+  - una empresa sin su fila propia se rechaza y no queda ninguna fila de dominio. Sin la transacción,
+    la prueba fallaba con las ocho filas abiertas.
+- `financial-audit.spec.ts`: la empresa empieza como la deja el aprovisionamiento. El primer cambio
+  de la política es su creación, y los siguientes son cambios.
+
+Estado: I · P · PG. Pendiente: CI.

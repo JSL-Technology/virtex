@@ -211,9 +211,8 @@ export class TenantBookkeepingProvisioner {
     country: string | null = null,
   ): Promise<{ baseCurrency: string; cashAccountId: string | null }> {
     // Whether this is the company's first provisioning: its settings are created here. Its ledger
-    // settings cannot tell. Inserting `organization_settings` creates them with every default
-    // (`virtex_organization_settings_to_domains`, which keeps the previous version's columns in
-    // step), so "no ledger settings yet" was never true once the settings below were ensured.
+    // settings cannot tell: their row exists once anything writes one of them (a person's edit, an
+    // import), which says nothing about whether the company was provisioned.
     const firstProvisioning = (await findOrganizationBaseCurrency(manager, organizationId)) === null;
     const booksCurrency = await ensureOrganizationSettings(manager, organizationId, baseCurrency);
     const defaults = await provisionAccountDefaults(manager, organizationId);

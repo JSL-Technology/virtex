@@ -66,11 +66,14 @@ impuesto selectivo, así que podían apuntar a una cuenta borrada o de otra empr
   escribirse a mano; la migración lo lleva al límite más cercano y lo informa con `RAISE NOTICE`.
 - Las pruebas escriben la configuración donde vive. `setCompanySettings()` enruta cada campo a la
   entidad que lo posee según los metadatos de TypeORM y rechaza un campo que ninguna tiene.
-- Una tabla de dominio no dice si la empresa ya eligió. Mientras la versión anterior lea
-  `organization_settings`, insertar esa fila crea la de cada dominio con sus valores por defecto
-  (`virtex_organization_settings_to_domains`, `1790140600000` y la compatibilidad de la reversión).
-  Por eso la existencia de la fila no distingue «la empresa eligió el valor por defecto» de «nadie
-  eligió todavía». El aprovisionamiento distingue la primera vez porque crea él la configuración de
+- Una tabla de dominio no dice si la empresa ya eligió. Su fila existe en cuanto algo escribe una
+  de sus reglas (una edición, una importación); mientras la versión anterior leía
+  `organization_settings`, insertar esa fila la creaba además con los valores por defecto
+  (`1790140600000`, retirado por `1790202600000-SettingsOnlyInTheirDomains`). En ningún caso la
+  existencia de la fila distingue «la empresa eligió el valor por defecto» de «nadie eligió
+  todavía»: sin fila, cada dominio lee los valores por defecto del esquema. El aprovisionamiento abre
+  la fila de cada dominio del registro con esos valores (el paso `settings.domains`,
+  `DomainSettingsRegistry.openAll`), porque hay un lector que no adivina: el modo de emisión (F-19). El aprovisionamiento distingue la primera vez porque crea él la configuración de
   la empresa (`TenantBookkeepingProvisioner.provisionSettings`). Antes lo deducía de que no hubiera
   `ledger_settings`. Tras la sincronización eso no se cumplía nunca, y ninguna empresa argentina
   recibía la reexpresión de su mercado (RT 6, NIC 29).

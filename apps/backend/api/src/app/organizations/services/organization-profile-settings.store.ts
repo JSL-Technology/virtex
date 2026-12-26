@@ -7,6 +7,7 @@ import {
 } from '../../contracts/settings/domain-settings.contract';
 import { enumField } from '../../contracts/settings/settings-field-rules';
 import { OrganizationSettings } from '../entities/organization-settings.entity';
+import { findOrganizationBaseCurrency } from '../contracts/base-currency.contract';
 import { OrgSettingsService } from './org-settings.service';
 
 /**
@@ -47,6 +48,19 @@ export class OrganizationProfileSettingsStore implements DomainSettingsStore, On
   defaults(): Record<string, unknown> {
     // Unstated: the resolver treats the tenant as a company.
     return { taxpayerType: null };
+  }
+
+  /**
+   * The organization's own row has no default to start from: its books' currency is stated, and the
+   * books step writes the row with it (`ensureOrganizationSettings`) before the domains' rows are
+   * opened. A company without it reached this step out of order, and is not provisioned half-way.
+   */
+  async open(manager: EntityManager, organizationId: string): Promise<void> {
+    if ((await findOrganizationBaseCurrency(manager, organizationId)) === null) {
+      throw new Error(
+        `Organization ${organizationId} has no settings of its own: its books' currency is written before its domains' settings are opened.`,
+      );
+    }
   }
 
   async write(manager: EntityManager, organizationId: string, changes: Record<string, unknown>): Promise<void> {

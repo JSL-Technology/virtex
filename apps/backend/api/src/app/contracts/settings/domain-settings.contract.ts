@@ -47,6 +47,14 @@ export interface DomainSettingsStore {
   read(manager: EntityManager, organizationId: string): Promise<Record<string, unknown>>;
   /** What a new company starts with: the column defaults the schema declares. */
   defaults(): Record<string, unknown>;
+  /**
+   * Give the company its row, with those defaults, unless it has one; a row already on file is left
+   * as it is. Provisioning calls it once for every store ({@link DomainSettingsRegistry.openAll}),
+   * so a provisioned company has each domain's row: a reader that tells «not written» from «the
+   * default» (the returns engine, reading the fiscal emission mode) reads the default, and the trail
+   * of a person's first change records a change, not a creation.
+   */
+  open(manager: EntityManager, organizationId: string): Promise<void>;
   /** Write these fields (already validated) and leave the others as they are. */
   write(manager: EntityManager, organizationId: string, changes: Record<string, unknown>): Promise<void>;
 }
@@ -85,5 +93,16 @@ export class DomainSettingsRegistry {
 
   all(): readonly DomainSettingsStore[] {
     return this.stores;
+  }
+
+  /**
+   * Every store's row for the company, on `manager`: the provisioning step, idempotent. All or
+   * none, whatever order the stores registered in: one that refuses leaves no other domain's row
+   * behind — in a transaction of its own on `manager`'s connection, or within the caller's.
+   */
+  async openAll(manager: EntityManager, organizationId: string): Promise<void> {
+    await manager.transaction(async (inside) => {
+      for (const store of this.stores) await store.open(inside, organizationId);
+    });
   }
 }

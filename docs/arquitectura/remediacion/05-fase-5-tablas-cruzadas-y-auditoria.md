@@ -1789,6 +1789,49 @@ serie y numerar tomaban los bloqueos en orden contrario. Ahora la serie se bloqu
 
 Estado: I · P · PG. Pendiente: CI.
 
+### La configuración
+
+**`1790202600000-SettingsOnlyInTheirDomains`** deja cada regla solo en la tabla del dominio que la
+posee (ARQ-03, ADR-0040). Se retiran de `organization_settings`:
+
+- las 53 columnas que `1790140600000-DomainOwnedSettings` conservaba para la versión anterior;
+- sus restricciones y la clave foránea de la cuenta de impuestos selectivos, con su guardia de
+  misma empresa;
+- `organization_settings_exchange_rate_type_enum`;
+- los disparadores que mantenían iguales los dos lados, y sus funciones.
+
+Ninguna configuración cambia: los disparadores mantenían cada valor igual al de su dominio, y esta
+versión solo lee los dominios.
+
+**F-19**, encontrado al retirarla. Una empresa nueva tenía la fila de cada dominio solo porque la rama
+`INSERT` de esos disparadores la creaba. Sin ella, el modo de emisión de una empresa aprovisionada
+después leía `null`. Ahora la abre un paso propio del paquete fiscal, `settings.domains`, a través del
+registro de configuración: todo o nada, con los valores por defecto del esquema
+(`soluciones-fragiles.md`).
+
+El down vuelve a poner las columnas con su tipo, su valor por defecto, su NOT NULL, sus restricciones
+y la clave foránea. Después, la misma función que instaló la copia copia cada valor desde su dominio
+y vuelve a poner los disparadores (`migrations/support/previous-version-settings-1790140600000.ts`).
+Cada CHECK se escribe como lo escribió la migración que lo creó: PostgreSQL guarda el análisis de ese
+texto, y volver a analizar lo que imprime para una lista `IN` guarda otro, igual en significado y
+distinto en el catálogo. Las columnas vuelven al final de la tabla.
+
+La prueba de que borrar una cuenta limpia los valores por defecto que la nombraban, y de que una
+empresa se va con los suyos, era parte de la prueba de la copia. Pasa a su dominio, contra
+`account_defaults` (`account-defaults.references.spec.ts`).
+
+**Evidencia.**
+
+- `settings-only-in-their-domains.migration.spec.ts`, 3 pruebas en una base propia, cada paso en una
+  transacción confirmada, como en un despliegue:
+  - el up conserva cada fila de los nueve dominios y no deja nada de la copia;
+  - el down devuelve las columnas con el valor de su dominio, sus restricciones y los disparadores;
+  - un segundo up deja lo mismo.
+- `domain-settings-provisioning.composition.spec.ts`, 3 pruebas de F-19, y `financial-audit.spec.ts`.
+- La ida y vuelta en `virtex_probe` deja el mismo esquema, ordenado, que antes del up.
+
+Estado: I · P · PG. Pendiente: CI.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -1952,7 +1995,7 @@ de código de producción. Se corrigieron sin tocar la línea base:
 
 | Spec | Qué importaba | Corrección |
 |---|---|---|
-| `previous-version-settings` | Las entidades de configuración de identidad, contabilidad, plan de cuentas y cobros | Prueba la sincronización con todos los dominios a la vez: es una prueba de la aplicación compuesta y pasa a la raíz (`previous-version-settings.composition.spec.ts`). |
+| `previous-version-settings` | Las entidades de configuración de identidad, contabilidad, plan de cuentas y cobros | Prueba la sincronización con todos los dominios a la vez: es una prueba de la aplicación compuesta y pasa a la raíz (previous-version-settings.composition.spec.ts, retirada en 5f con la copia que probaba). |
 | `previous-version-numbering`, `previous-version-terms` | `Organization` y `Customer` | La empresa sale de la fábrica del arnés (`createTestOrganization`). El término que elige esta versión se escribe con SQL, que produce la misma sentencia. |
 | `split-procurement-manage.migration`, `permission-aliases` | `Role` y `stored-permissions`, desde plataforma | Prueban datos y contratos de roles, así que pasan al módulo de roles. |
 

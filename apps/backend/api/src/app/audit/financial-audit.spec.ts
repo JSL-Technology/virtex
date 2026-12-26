@@ -156,10 +156,12 @@ describeWithDb('the financial audit trail', () => {
    * on the subscriber's list — turning MFA off left no trace. Every domain's settings entity is
    * now audited by construction, under the row's own key (the company), with its author.
    *
-   * The domains' rows are created by the database, with the general row: the previous version
-   * writes only `organization_settings` (migration 1790140600000). The subscriber sees only what
-   * TypeORM writes, so it records each change and not that creation; the row trail, which a trigger
-   * writes for every row (AUDIT-010), records both.
+   * The company starts as provisioning leaves it: its default accounts have their row, which the
+   * books step opens with its defaults (`provisionAccountDefaults`); its security policy has none —
+   * only the owner decides it, the settings registry does not hold it, and its row is created by the
+   * owner's first decision. So the trail records that decision as the policy's creation, and every
+   * later change as a change. The row trail, which a trigger writes for every row (AUDIT-010),
+   * records the same.
    */
   it('records who changed the security policy and the default accounts, in the domains\' own tables', () =>
     db.asTenant(organizationId, async () => {
@@ -168,6 +170,8 @@ describeWithDb('the financial audit trail', () => {
       // The settings row signup writes, before anyone changes the policy: the books' currency has no
       // default (migration 1790130300000), so a company that has its settings has stated it.
       await setCompanySettings(db.uow.manager, organizationId, { baseCurrency: 'DOP' });
+      // The default accounts' row, as the books step opens it: every column at its default.
+      await db.uow.manager.query(`INSERT INTO "account_defaults" ("organization_id") VALUES ($1)`, [organizationId]);
       const glAccount = await db.uow.getRepository(ACCOUNTS).save(
         db.uow.getRepository(ACCOUNTS).create({
           organizationId, code: '1103', name: { es: 'Cuentas por cobrar' }, type: 'ASSET',
@@ -182,7 +186,7 @@ describeWithDb('the financial audit trail', () => {
       });
 
       const mfa = await rowsFor('security_policies', organizationId);
-      expect(mfa.map((r) => r.actionType)).toEqual([ActionType.UPDATE, ActionType.UPDATE]);
+      expect(mfa.map((r) => r.actionType)).toEqual([ActionType.CREATE, ActionType.UPDATE]);
       for (const change of mfa) expect(change).toMatchObject({ userId: actor.userId, ipAddress: actor.ipAddress, organizationId });
       expect([mfa[0].newValue, mfa[1].newValue]).toMatchObject([{ requireMfa: true }, { requireMfa: false }]);
       expect(mfa[1].previousValue).toMatchObject({ requireMfa: true });
@@ -194,8 +198,7 @@ describeWithDb('the financial audit trail', () => {
         [organizationId],
       );
       expect(rowTrail).toEqual([
-        { operation: 'INSERT', requireMfa: 'false' },
-        { operation: 'UPDATE', requireMfa: 'true' },
+        { operation: 'INSERT', requireMfa: 'true' },
         { operation: 'UPDATE', requireMfa: 'false' },
       ]);
 

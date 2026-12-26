@@ -142,9 +142,8 @@ describeWithDb('tenant bookkeeping provisioning', () => {
     const policyOf = async (organizationId: string) =>
       (
         await db.admin.query(
-          `SELECT ls.inflation_adjustment_policy AS ledger, ls.inflation_index_series_code AS series,
-                  os.inflation_adjustment_policy AS "previousVersionColumn"
-             FROM ledger_settings ls JOIN organization_settings os USING (organization_id) WHERE ls.organization_id = $1`,
+          `SELECT ls.inflation_adjustment_policy AS ledger, ls.inflation_index_series_code AS series
+             FROM ledger_settings ls WHERE ls.organization_id = $1`,
           [organizationId],
         )
       )[0];
@@ -159,15 +158,14 @@ describeWithDb('tenant bookkeeping provisioning', () => {
     const provisionIt = () =>
       db.asTenant(organization.id, (unit) => unit.transaction((manager) => provisioner.provision(organization, 'ARS', manager)));
     await provisionIt();
-    // Both copies: the domain table, and the column the previous version still reads.
-    expect(await policyOf(organization.id)).toEqual({ ledger: 'YEAR_END', series: 'AR-FACPCE', previousVersionColumn: 'YEAR_END' });
+    expect(await policyOf(organization.id)).toEqual({ ledger: 'YEAR_END', series: 'AR-FACPCE' });
 
     // A company that chose not to restate keeps its choice when it is provisioned again.
     await db.asTenant(organization.id, (unit) =>
       unit.query(`UPDATE ledger_settings SET inflation_adjustment_policy = 'NONE' WHERE organization_id = $1`, [organization.id]),
     );
     await provisionIt();
-    expect(await policyOf(organization.id)).toEqual({ ledger: 'NONE', series: 'AR-FACPCE', previousVersionColumn: 'NONE' });
+    expect(await policyOf(organization.id)).toEqual({ ledger: 'NONE', series: 'AR-FACPCE' });
   });
 
   it('starts a company with its tax authority\'s depreciation categories, in its books language and translated — once', async () => {
