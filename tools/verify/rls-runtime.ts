@@ -17,6 +17,7 @@ import { NotificationsService } from '../../apps/backend/api/src/app/notificatio
 import { PushNotificationsController } from '../../apps/backend/api/src/app/push-notifications/push-notifications.controller';
 import { UsersService } from '../../apps/backend/api/src/app/users/users.service';
 import { OrganizationInvitationsService } from '../../apps/backend/api/src/app/users/invitations/organization-invitations.service';
+import { recordSignupConsent } from '../../apps/backend/api/src/app/control-plane/onboarding/signup-consent';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -153,7 +154,11 @@ async function main() {
   //    Las comprobaciones 1-5 no lo detectaban porque `asTenant` es una copia del interceptor, no
   //    el interceptor. Esta corre el real.
   // A handler and a class with no metadata: the route is an ordinary one, not ShortLivedConnections.
-  class RutaDePrueba { manejar(): void {} }
+  class RutaDePrueba {
+    manejar(): void {
+      // Never called: the interceptor reads only the handler's metadata, and this one has none.
+    }
+  }
   const contextoHttp = {
     getType: () => 'http',
     switchToHttp: () => ({ getRequest: () => ({ user: { organizationId: ORG_A } }) }),
@@ -491,6 +496,33 @@ async function main() {
     uow.query(`SELECT status FROM organization_invitations WHERE id = $1`, [invitationId]),
   )) as Array<{ status: string }>;
   check('invitaciones: su rechazo llega a la empresa que invitó', answered, 'DECLINED');
+
+  // 19. Las aceptaciones legales (AUDIT-008): el alta las escribe, con la función real, en una
+  // transacción que actúa como la empresa creada. Su persona las ve desde otra empresa; esa otra
+  // empresa no; y nadie de la aplicación las reescribe. Una edición propia de esta ejecución las
+  // distingue de las de ejecuciones anteriores, que la aplicación no puede borrar.
+  const edition = `rls-${Date.now()}`;
+  await asTenant(ORG_A, () =>
+    uow.transaction((manager) =>
+      recordSignupConsent(
+        manager,
+        { termsVersion: edition, privacyVersion: edition, termsAcceptedAt: new Date(), termsAcceptedIp: null, termsAcceptedUserAgent: 'verify:rls-runtime' },
+        PERSON_A,
+        ORG_A,
+      ),
+    ),
+  );
+  const countAcceptances = async () =>
+    ((await uow.query(`SELECT count(*)::int AS n FROM legal_acceptances WHERE user_id = $1 AND version = $2`, [PERSON_A, edition])) as Array<{ n: number }>)[0].n;
+  check('aceptaciones legales: su persona las ve desde otra empresa', await asRequest(ORG_B, PERSON_A, countAcceptances), 2);
+  check('aceptaciones legales: otra empresa no las ve', await asTenant(ORG_B, countAcceptances), 0);
+  const rewrite = await asRequest(ORG_A, PERSON_A, () =>
+    uow.query(`UPDATE legal_acceptances SET ip_address = '198.51.100.1' WHERE user_id = $1`, [PERSON_A]).then(
+      () => 'reescrita',
+      (error: { code?: string }) => error.code,
+    ),
+  );
+  check('aceptaciones legales: nadie de la aplicación las reescribe', rewrite, '42501');
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {

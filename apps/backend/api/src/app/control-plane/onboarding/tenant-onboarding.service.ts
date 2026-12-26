@@ -17,7 +17,7 @@ import { UserRegisteredEvent } from './events/user-registered.event';
 import { createDefaultTenantRoles } from '../../roles/tenant-roles.provisioning';
 import { AuthConfig } from '../../auth/auth.config';
 import { PendingRegistration, PendingRegistrationStatus } from './entities/pending-registration.entity';
-import { LegalAcceptance } from './entities/legal-acceptance.entity';
+import { recordSignupConsent } from './signup-consent';
 import type { RegisterCheckoutDto } from './dto/register-checkout.dto';
 import { Plan } from '../../saas/entities/plan.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
@@ -581,42 +581,6 @@ export class TenantOnboardingService {
   }
 
   /**
-   * Copy the acceptance from the pending signup onto the person it produced.
-   *
-   * In the materialisation transaction, so an account never exists without the consent it was
-   * created under. A pending row from before consent was recorded carries none, and none is
-   * invented for it.
-   */
-  private async recordConsent(
-    pending: PendingRegistration,
-    userId: string,
-    organizationId: string,
-    manager: EntityManager,
-  ): Promise<void> {
-    if (!pending.termsAcceptedAt) return;
-    const rows = (
-      [
-        ['terms', pending.termsVersion],
-        ['privacy', pending.privacyVersion],
-      ] as const
-    )
-      .filter(([, version]) => !!version)
-      .map(([document, version]) =>
-        manager.create(LegalAcceptance, {
-          userId,
-          organizationId,
-          document,
-          version: version as string,
-          acceptedAt: pending.termsAcceptedAt as Date,
-          ipAddress: pending.termsAcceptedIp,
-          userAgent: pending.termsAcceptedUserAgent,
-          source: 'signup',
-        }),
-      );
-    if (rows.length) await manager.save(LegalAcceptance, rows);
-  }
-
-  /**
    * Refuses a fiscal identity already on the platform, BEFORE anybody is sent to pay.
    *
    * See the note in `createPendingRegistration` for why the specific message is safe to return:
@@ -889,7 +853,7 @@ export class TenantOnboardingService {
         { reason: PlanChangeReason.REGISTRATION, changedBy: user.id },
       );
 
-      await this.recordConsent(pending, user.id, organization.id, manager);
+      await recordSignupConsent(manager, pending, user.id, organization.id);
 
       pending.status = PendingRegistrationStatus.COMPLETED;
       pending.organizationId = organization.id;

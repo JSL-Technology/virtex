@@ -85,6 +85,8 @@ async function main() {
   await owner.query(`DELETE FROM push_subscription WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
   // A role of B for the invitations `verify:rls-runtime` sends, and none of theirs left from before.
   await owner.query(`DELETE FROM organization_invitations WHERE user_id IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  // The acceptances `verify:rls-runtime` records: the application may not delete them.
+  await owner.query(`DELETE FROM legal_acceptances WHERE user_id IN ($1, $2)`, [PERSON_A, PERSON_B]);
   await owner.query(`
     INSERT INTO roles (id, name, permissions, organization_id) VALUES ($1, 'Lector RLS', 'invoices:read', $2)
     ON CONFLICT (id) DO NOTHING`, [ROLE_OF_B, ORG_B]);

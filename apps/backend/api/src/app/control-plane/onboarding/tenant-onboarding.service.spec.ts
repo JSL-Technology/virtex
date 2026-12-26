@@ -6,7 +6,8 @@ import { RegisterCheckoutDto } from './dto/register-checkout.dto';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantOnboardingService } from './tenant-onboarding.service';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
+import { recordSignupConsent } from './signup-consent';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { MailService } from '../../mail/mail.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -441,11 +442,9 @@ describe('TenantOnboardingService', () => {
 
     it('copies the acceptance onto the person when the account is materialised', async () => {
       const manager = { create: jest.fn((_e: unknown, row: unknown) => row), save: jest.fn() };
-      const record = (service as unknown as {
-        recordConsent(p: unknown, u: string, o: string, m: unknown): Promise<void>;
-      }).recordConsent.bind(service);
 
-      await record(
+      await recordSignupConsent(
+        manager as unknown as EntityManager,
         {
           termsVersion: LEGAL_DOCUMENTS.terms.version,
           privacyVersion: LEGAL_DOCUMENTS.privacy.version,
@@ -455,7 +454,6 @@ describe('TenantOnboardingService', () => {
         },
         'user-1',
         'org-1',
-        manager,
       );
 
       const rows = manager.save.mock.calls[0][1];
@@ -467,8 +465,12 @@ describe('TenantOnboardingService', () => {
 
     it('invents no acceptance for a signup that predates consent being recorded', async () => {
       const manager = { create: jest.fn(), save: jest.fn() };
-      await (service as unknown as { recordConsent(p: unknown, u: string, o: string, m: unknown): Promise<void> })
-        .recordConsent({ termsAcceptedAt: null }, 'user-1', 'org-1', manager);
+      await recordSignupConsent(
+        manager as unknown as EntityManager,
+        { termsVersion: null, privacyVersion: null, termsAcceptedAt: null, termsAcceptedIp: null, termsAcceptedUserAgent: null },
+        'user-1',
+        'org-1',
+      );
       expect(manager.save).not.toHaveBeenCalled();
     });
   });

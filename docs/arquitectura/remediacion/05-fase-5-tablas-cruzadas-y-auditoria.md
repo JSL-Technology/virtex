@@ -476,6 +476,68 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 - **Recuperación:** se revierte la imagen, no el esquema. `down` deja la tabla como estaba y no
   pierde filas. El rol se queda, como los demás dueños de funciones.
 
+## 5d-5 · Las aceptaciones legales (`legal_acceptances`)
+
+Una fila es la prueba de que una persona aceptó una edición de los Términos o de la Privacidad al
+dar de alta una empresa, con la dirección y el navegador desde los que lo hizo. La tabla no tenía
+política, y la aplicación tenía todos los privilegios. Cualquier petición de cualquier empresa
+podía:
+
+- leer las aceptaciones de todas las personas, con su IP y su navegador;
+- reescribir o borrar la prueba del consentimiento de cualquiera.
+
+Migración `1790201000000-LegalAcceptanceRowSecurity`:
+
+| Política | Quién | Qué |
+|---|---|---|
+| `legal_acceptances_own_reads` | La persona (`app.current_user_id`) | Ve las suyas desde cualquier empresa: su consentimiento es suyo, se diera para la empresa que se diera. |
+| `legal_acceptances_company_reads` / `_company_records` | La empresa para la que se dio | La lee y la registra. El alta escribe como la empresa que acaba de crear: `OrganizationsService.create` la estampa en la transacción. |
+
+No hay política de UPDATE ni de DELETE, y la aplicación ya no tiene esos privilegios: solo SELECT e
+INSERT. Una prueba no se edita, y una sentencia que lo intente falla con 42501 en vez de no tocar
+ninguna fila sin avisar. Las claves foráneas siguen actuando, porque las acciones referenciales
+no pasan por RLS:
+
+- al borrar una persona se van sus aceptaciones;
+- al borrar una empresa, la aceptación pierde el enlace y se queda con su persona.
+
+### Cambios en la aplicación
+
+La copia de la aceptación al materializar el alta pasa a `recordSignupConsent`
+(`control-plane/onboarding/signup-consent.ts`). Antes era un método privado que las pruebas
+llamaban con un `as unknown as`. Ahora la prueba unitaria la llama por su nombre, y la de
+integración y `verify:rls-runtime` ejercitan la misma función contra PostgreSQL.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `legal-acceptance-row-security.integration.spec.ts`, como `virtex_app`: 6 pruebas.
+  - El alta registra el consentimiento como la empresa creada.
+  - Se rechaza para otra empresa, y sin empresa.
+  - Lo leen la persona (desde otra empresa y sin empresa) y la empresa para la que se dio; no lo
+    leen otra empresa, otra persona ni una conexión sin contexto.
+  - Nadie lo reescribe, lo borra ni vacía la tabla (42501).
+  - Se va con su persona y pierde la empresa cuando un operador la borra. La aplicación no puede
+    borrar empresas (42501), lo que también queda comprobado.
+  - Las sentencias de la versión anterior (`organizations.service.ts:462` y
+    `registration.service.ts:702-713` de de0f62de) lo registran igual.
+- Discriminación: sobre una copia de la base con la tabla como estaba (sin RLS, con UPDATE y
+  DELETE), fallan 3 de las 6.
+- `verify:rls-runtime`, 3 comprobaciones nuevas: la persona las ve desde otra empresa, esa empresa
+  no, y nadie de la aplicación las reescribe. Son 54 en total.
+- `verify:rls`: 9 tablas con políticas propias, cada una con las suyas y ninguna más.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos.
+- **Orden:** no depende del orden. Las dos versiones escriben como la empresa del alta, y ninguna
+  modifica ni borra una aceptación. La versión anterior no lee la tabla.
+- **Recuperación:** se revierte la imagen, no el esquema. `down` quita las políticas y la RLS, y
+  devuelve UPDATE y DELETE a la aplicación: la tabla queda como estaba y no pierde filas.
+
 ## Reversión: la versión anterior sobre estas políticas
 
 Un release malo se deshace arrancando la imagen anterior sobre el esquema que dejó este
@@ -568,6 +630,6 @@ avanza la fase.
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
-| D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), `legal_acceptances`, `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
+| D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
 | E | `users`, `user_security`, `refresh_tokens`, `passkeys`, `verification_codes`, `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

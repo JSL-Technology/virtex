@@ -223,7 +223,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'passkeys', why: 'Credencial WebAuthn de una persona, no de una empresa.' },
   { table: 'verification_codes', why: 'Códigos de un solo uso emitidos durante la autenticación.' },
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
-  { table: 'legal_acceptances', why: 'Aceptación de los Términos y la Privacidad por una PERSONA; se escribe al materializar el alta, cuando la empresa aún no da contexto, y sigue siendo de la persona aunque la empresa desaparezca.' },
   { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
 
   // El plano de control (ADR-0005): POR ENCIMA de las empresas, así que una política por empresa no
@@ -390,6 +389,13 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,
     },
+  },
+  {
+    table: 'legal_acceptances',
+    policies: ['legal_acceptances_own_reads', 'legal_acceptances_company_reads', 'legal_acceptances_company_records'],
+    scope:
+      'La persona ve sus aceptaciones desde cualquier empresa. La empresa para la que se dio la lee y la registra: el alta escribe como la empresa que acaba de crear. Nadie la modifica ni la borra (la aplicación solo tiene SELECT e INSERT); se va con su persona y pierde la empresa cuando esta se borra.',
+    migration: '1790201000000-LegalAcceptanceRowSecurity',
   },
 ];
 
