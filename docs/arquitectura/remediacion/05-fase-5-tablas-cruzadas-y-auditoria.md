@@ -653,6 +653,101 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
   devuelve los privilegios y, en `roles`, borra las funciones y retira los permisos del rol
   dueño. Las tablas quedan como estaban y no pierden filas.
 
+## 5e-1 · Las passkeys (`passkeys`)
+
+Una passkey es la credencial de inicio de sesión de una persona: su id, su clave pública y el
+contador que delata un autenticador clonado. La tabla no tenía política, y la aplicación tenía
+todos los privilegios. Cualquier petición de cualquier empresa podía:
+
+- listar las credenciales de todas las personas;
+- renombrarlas o retirarlas;
+- registrar una a nombre de otra persona.
+
+Las separaba un `WHERE "userId" = …` en `WebAuthnService`.
+
+Migración `1790201300000-PasskeyRowSecurity`:
+
+| Política | Quién | Qué |
+|---|---|---|
+| `passkeys_own` | La persona | Registra, lee, renombra y retira sus credenciales, y anota cada inicio de sesión. No puede pasar una a otra persona. |
+| `passkeys_sign_in_reads` | `virtex_passkey_sign_in` | Solo para la función de abajo. |
+
+### Antes de que haya persona: `passkey_for_sign_in`
+
+El inicio de sesión con passkey parte sin nadie. El autenticador presenta el id de una credencial,
+y el servidor necesita su clave pública para comprobar la firma. `passkey_for_sign_in(credential)`
+responde solo por ese id: el id de la fila, su persona, el id de la credencial, la clave pública, el
+contador y los transportes. No devuelve el nombre que le puso su dueño, el modelo del autenticador
+ni las fechas.
+
+- Es `SECURITY DEFINER` con `search_path` fijo, y solo puede ejecutarla `virtex_app`.
+- Su dueño, `virtex_passkey_sign_in`, no inicia sesión, no salta RLS y solo lee esas seis columnas.
+- Una clave pública no es secreta, y el id lo presentó quien llama: la función no le revela nada
+  que pueda usar.
+
+Nada en el esquema hace único el id de una credencial. La función devuelve todas las filas con ese
+id, y el servicio se niega a iniciar sesión si hay más de una, en vez de elegir una. Lo registra como
+error (`webauthn_credential_ambiguous`) y responde lo mismo que a un id desconocido.
+
+### Cambios en la aplicación
+
+`WebAuthnService`:
+
+- el inicio de sesión lee la credencial por `passkey_for_sign_in`;
+- probada la firma, carga el principal y anota el inicio de sesión en la unidad de trabajo de la
+  persona (`asPerson`): el contador, la última vez y el estado de sincronización, con un `update`
+  acotado a la fila y a su persona;
+- registrar, listar, renombrar y retirar corren como la persona (`withinPerson`). En una petición
+  autenticada eso es la unidad que ya está abierta.
+
+Si la persona probada no puede iniciar sesión (bloqueada, inactiva), no se anota nada.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `passkey-row-security.integration.spec.ts`, como `virtex_app`: 7 pruebas.
+  - Cada persona ve solo sus credenciales. Una empresa, sin persona, no ve ninguna, aunque las dos
+    personas sean miembros suyos. Sin nadie, ninguna.
+  - Nadie renombra, retira ni registra la credencial de otra persona, ni pasa la suya a otra.
+  - La función responde, sin nadie, por el id que se le pide y con las seis columnas. Un id
+    desconocido no devuelve nada, y uno vacío se rechaza.
+  - Su dueño no lee el nombre, no puede escribir, no inicia sesión y no salta RLS.
+  - El servicio real inicia sesión y anota el inicio de sesión de esa credencial y de ninguna otra.
+  - Si la persona está bloqueada, no anota nada.
+  - El servicio real registra, lista, renombra y retira como la persona. El id de una credencial
+    ajena responde «no encontrada».
+- `webauthn.service.spec.ts`: 5 pruebas, 2 nuevas. Un id que nombra dos credenciales se rechaza
+  sin comprobar la firma, y la gestión corre como la persona.
+- `previous-version-sessions.spec.ts`: 11 pruebas, 1 nueva. El inicio de sesión de la versión
+  anterior (`webauthn.service.ts:177` y `:234` de de0f62de) y su pantalla de seguridad (`:247`,
+  `:263`, `:273`), y esta versión estricta.
+- Discriminación:
+  - sobre una copia de la base sin RLS en `passkeys`, fallan 6 de las 7 pruebas; la que pasa
+    comprueba los permisos del rol dueño, que no dependen de RLS;
+  - sin `previous_version_sessions` en `passkeys`, fallan 2 de las 11 de la versión anterior.
+- `verify:rls-runtime`, 7 comprobaciones nuevas, 65 en total. Con el servicio real:
+  - la persona lista las suyas;
+  - otra persona no ve ninguna, ni la renombra ni la retira por su id;
+  - antes de iniciar sesión, la función encuentra la credencial presentada y ninguna lectura directa
+    ve alguna;
+  - su persona la renombra.
+- `verify:rls`: 12 tablas con políticas propias, cada una con las suyas y ninguna más. 14 siguen
+  siendo de identidad o tenencia.
+- Ida y vuelta de la migración, sobre una copia de `virtex_compat`:
+  - `down` deja la tabla sin RLS, sin políticas, sin la función y sin permisos del rol dueño, que
+    sigue existiendo;
+  - `up` de nuevo deja las mismas políticas, con huella idéntica, la función y las seis columnas.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos.
+- **Versión anterior:** conserva lo suyo (`previous_version_sessions`, ver «Reversión»).
+- **Recuperación:** se revierte la imagen, no el esquema. El `down` quita las políticas, la función
+  y la RLS, y retira los permisos del rol dueño. La tabla queda como estaba y no pierde filas.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -819,12 +914,12 @@ de código de producción. Se corrigieron sin tocar la línea base:
 
 ## Tablas que siguen sin política propia
 
-Las 19 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 14 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
 | D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), ~~`roles`~~, ~~`user_roles`~~ (5d-6) | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
-| E | `users`, `user_security`, `refresh_tokens`, `passkeys`, `verification_codes`, `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
+| E | `users`, `user_security`, `refresh_tokens`, ~~`passkeys`~~ (5e-1), `verification_codes`, `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

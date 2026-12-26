@@ -15,7 +15,7 @@ import { UsersService } from '../../users/users.service';
 import { Passkey } from '../../users/entities/passkey.entity';
 import * as crypto from 'crypto';
 import { UserIdentity } from '../interfaces/authenticated-user.interface';
-import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../i18n/localized.exception';
 
 /** One passkey as the account-security screen lists it. No key material — only what the owner reads. */
@@ -31,6 +31,17 @@ export interface PasskeySummary {
   transports: string[] | null;
   lastUsedAt: string | null;
   createdAt: string;
+}
+
+/** What `passkey_for_sign_in` answers about the credential an authenticator presents. */
+interface SignInCredential {
+  id: string;
+  user_id: string;
+  credential_id: string;
+  public_key: string;
+  counter: number;
+  /** The stored `simple-array`: comma-separated transport hints, or null. */
+  transports: string | null;
 }
 
 /** Map a stored credential to what the owner is allowed to see — never the public key or counter. */
@@ -63,7 +74,11 @@ export class WebAuthnService {
     // other auth services that depend on it.)
     private readonly usersService: UsersService,
     private readonly configService: ConfigService,
-    @Inject(CACHE_MANAGER) private cacheManager: Cache
+    @Inject(CACHE_MANAGER) private cacheManager: Cache,
+    // A passkey is its person's (`PasskeyRowSecurity1790201300000`): every read and write runs as
+    // the person, and the sign-in, which starts with nobody, reads one credential through
+    // `passkey_for_sign_in`.
+    private readonly db: TenantUnitOfWork,
   ) {
     this.rpID = this.configService.get<string>('WEBAUTHN_RP_ID') || 'localhost';
     this.origin = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4200';
@@ -71,7 +86,7 @@ export class WebAuthnService {
   }
 
   async generateRegistrationOptions(user: UserIdentity) {
-    const userPasskeys = await this.passkeyRepository.find({ where: { userId: user.id } });
+    const userPasskeys = await this.db.withinPerson(user.id, () => this.passkeyRepository.find({ where: { userId: user.id } }));
 
     const options = await generateRegistrationOptions({
       rpName: this.rpName,
@@ -144,7 +159,7 @@ export class WebAuthnService {
         backedUp: Boolean(credentialBackedUp),
       });
 
-      await this.passkeyRepository.save(newPasskey);
+      await this.db.withinPerson(user.id, () => this.passkeyRepository.save(newPasskey));
       await this.cacheManager.del(`webauthn_challenge_${user.id}`);
 
       return { verified: true };
@@ -174,16 +189,24 @@ export class WebAuthnService {
       throw new BadRequestError('auth.challenge_expired_or_invalid');
     }
 
-    const passkey = await this.passkeyRepository.findOne({
-        where: { credentialID: credential.id },
-        relations: ['user']
-    });
+    // Nobody is signed in yet: the one credential the authenticator presented, through the function
+    // that answers for exactly that id.
+    const matches: SignInCredential[] = credential?.id
+      ? await this.db.query(`SELECT * FROM passkey_for_sign_in($1)`, [credential.id])
+      : [];
+    if (matches.length > 1) {
+      // An id names one credential. Two rows with the same one is a broken invariant, not a choice
+      // to make on the user's behalf: refuse, and say so where it is seen.
+      this.logger.error({ event: 'webauthn_credential_ambiguous', count: matches.length }, 'Two passkeys share one credential id; sign-in refused');
+      throw new UnauthorizedError('auth.passkey_not_found');
+    }
+    const [passkey] = matches;
 
     if (!passkey) {
       throw new UnauthorizedError('auth.passkey_not_found');
     }
 
-    if (storedData.userId && storedData.userId !== passkey.userId) {
+    if (storedData.userId && storedData.userId !== passkey.user_id) {
         throw new UnauthorizedError('auth.invalid_user_for_this_passkey');
     }
 
@@ -197,12 +220,14 @@ export class WebAuthnService {
         // v13 renamed this parameter from `authenticator` to `credential` and renamed its fields.
         // Passing the old shape means the library receives no credential at all.
         credential: {
-          id: passkey.credentialID,
-          publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64')),
+          id: passkey.credential_id,
+          publicKey: new Uint8Array(Buffer.from(passkey.public_key, 'base64')),
           counter: passkey.counter,
           // The stored strings are WebAuthn transport hints ('usb', 'nfc', 'internal', …); the
           // library types them as a closed union it does not export from this entry point.
-          transports: passkey.transports as Parameters<typeof verifyAuthenticationResponse>[0]['credential']['transports'],
+          transports: (passkey.transports ? passkey.transports.split(',') : []) as Parameters<
+            typeof verifyAuthenticationResponse
+          >[0]['credential']['transports'],
         },
       });
     } catch (error) {
@@ -214,27 +239,35 @@ export class WebAuthnService {
       const { authenticationInfo } = verification;
       const { newCounter, credentialDeviceType, credentialBackedUp } = authenticationInfo;
 
-      // Loaded exactly as the password sign-in loads it (`findUserByIdForAuth`): roles + security
-      // for the token, and — crucially — `organization` and the accessible-`organizations` list.
-      // The previous bare `findOne({ relations: ['roles','security'] })` left both empty, so the
-      // passkey sign-in returned `organizations: []` and no tenant context; the app then denied
-      // access to every screen with «No tienes los permisos necesarios».
-      const freshUser = await this.usersService.findUserByIdForAuth(passkey.userId);
+      // The credential is proven: from here the work is its person's, in a unit of work of theirs.
+      const user = await this.db.asPerson(passkey.user_id, async () => {
+        // Loaded exactly as the password sign-in loads it (`findUserByIdForAuth`): roles + security
+        // for the token, and — crucially — `organization` and the accessible-`organizations` list.
+        // The previous bare `findOne({ relations: ['roles','security'] })` left both empty, so the
+        // passkey sign-in returned `organizations: []` and no tenant context; the app then denied
+        // access to every screen with «No tienes los permisos necesarios».
+        const freshUser = await this.usersService.findUserByIdForAuth(passkey.user_id);
 
-      if (!freshUser || freshUser.status !== UserStatus.ACTIVE) {
-        throw new UnauthorizedError('auth.user_inactive_blocked');
-      }
+        if (!freshUser || freshUser.status !== UserStatus.ACTIVE) {
+          throw new UnauthorizedError('auth.user_inactive_blocked');
+        }
 
-      passkey.counter = newCounter;
-      // The clone-detection counter aside, record what the owner sees: when it was last used, and
-      // the current sync/backup state (a passkey can become backed up after the fact).
-      passkey.lastUsedAt = new Date();
-      if (credentialDeviceType) passkey.deviceType = credentialDeviceType;
-      passkey.backedUp = Boolean(credentialBackedUp);
-      await this.passkeyRepository.save(passkey);
+        // The clone-detection counter aside, record what the owner sees: when it was last used, and
+        // the current sync/backup state (a passkey can become backed up after the fact).
+        await this.passkeyRepository.update(
+          { id: passkey.id, userId: passkey.user_id },
+          {
+            counter: newCounter,
+            lastUsedAt: new Date(),
+            ...(credentialDeviceType ? { deviceType: credentialDeviceType } : {}),
+            backedUp: Boolean(credentialBackedUp),
+          },
+        );
+        return freshUser;
+      });
       await this.cacheManager.del(challengeId);
 
-      return { verified: true, user: freshUser };
+      return { verified: true, user };
     }
 
     throw new UnauthorizedError('auth.verification_failed');
@@ -244,10 +277,12 @@ export class WebAuthnService {
 
   /** The caller's own passkeys, newest first, as the account-security screen shows them. */
   async listCredentials(userId: string): Promise<PasskeySummary[]> {
-    const passkeys = await this.passkeyRepository.find({
-      where: { userId },
-      order: { createdAt: 'DESC' },
-    });
+    const passkeys = await this.db.withinPerson(userId, () =>
+      this.passkeyRepository.find({
+        where: { userId },
+        order: { createdAt: 'DESC' },
+      }),
+    );
     return passkeys.map(toPasskeySummary);
   }
 
@@ -256,12 +291,14 @@ export class WebAuthnService {
    * account's credential — the query matches nothing and answers 404, never somebody else's row.
    */
   async renameCredential(userId: string, id: string, name: string): Promise<PasskeySummary> {
-    const passkey = await this.passkeyRepository.findOne({ where: { id, userId } });
-    if (!passkey) throw new NotFoundError('auth.passkey_not_found');
-    const trimmed = name.trim().slice(0, 100);
-    passkey.name = trimmed.length > 0 ? trimmed : null;
-    await this.passkeyRepository.save(passkey);
-    return toPasskeySummary(passkey);
+    return this.db.withinPerson(userId, async () => {
+      const passkey = await this.passkeyRepository.findOne({ where: { id, userId } });
+      if (!passkey) throw new NotFoundError('auth.passkey_not_found');
+      const trimmed = name.trim().slice(0, 100);
+      passkey.name = trimmed.length > 0 ? trimmed : null;
+      await this.passkeyRepository.save(passkey);
+      return toPasskeySummary(passkey);
+    });
   }
 
   /**
@@ -270,7 +307,7 @@ export class WebAuthnService {
    * 2FA. The account keeps its password, so the last passkey may be removed.
    */
   async deleteCredential(userId: string, id: string): Promise<void> {
-    const result = await this.passkeyRepository.delete({ id, userId });
+    const result = await this.db.withinPerson(userId, () => this.passkeyRepository.delete({ id, userId }));
     if (!result.affected) throw new NotFoundError('auth.passkey_not_found');
   }
 }

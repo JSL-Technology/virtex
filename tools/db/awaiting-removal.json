@@ -64,6 +64,11 @@
       "what": "the policy previous_version_sessions on user_roles",
       "leftUnusedBy": "1790201200000-UserRoleRowSecurity",
       "why": "The same principal reads the assignments through user_roles, and the previous version gives and takes them with the plain repository of a company's role administration. Dropped with the other person tables' policies, before virtex_session_declares_person()."
+    },
+    {
+      "what": "the policy previous_version_sessions on passkeys",
+      "leftUnusedBy": "1790201300000-PasskeyRowSecurity",
+      "why": "The previous version signs in with a passkey by finding the credential with the plain repository, with nobody stamped (webauthn.service.ts:177 of de0f62de), and lists, renames and revokes them with the person in a WHERE. Without the policy no passkey signed in and the account screen listed none. Dropped with the other person tables' policies, before virtex_session_declares_person()."
     }
   ]
 }

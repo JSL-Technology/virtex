@@ -29,7 +29,9 @@ import { SCOPED_TABLES } from './tenant-table-classification';
  *   - notifications/notifications.service.ts:172 — the inbox: the company's notices and the person's;
  *   - push-notifications/push-notifications.controller.ts:34 — registering a browser;
  *   - users/invitations/organization-invitations.service.ts:136, :322 and :297 — the addressee's
- *     invitations: listing them, reading one and declining it.
+ *     invitations: listing them, reading one and declining it;
+ *   - auth/services/webauthn.service.ts:177 and :234 — the passkey sign-in, with nobody signed in,
+ *     and the sign-in it records; :247, :263 and :273 — listing, renaming and revoking them.
  * It stamps only `app.current_organization`, at session level, on the connection a request pins
  * (tenant-connection.interceptor.ts:164).
  */
@@ -307,6 +309,48 @@ describeWithDb('the previous version over the person tables', () => {
     }
   });
 
+  it("signs in with the previous version's passkeys, and this version's only through its function", async () => {
+    const credential = `previous-sessions-${randomUUID()}`;
+    const [{ id: key }] = await db.admin.query<{ id: string }[]>(
+      `INSERT INTO passkeys ("credentialID", "publicKey", counter, "userId", name) VALUES ($1, 'a2V5', 0, $2, 'Llave') RETURNING id`,
+      [credential, person],
+    );
+    try {
+      // webauthn.service.ts:177 and :234 of de0f62de: a public route, with no company and no person.
+      const signedIn = await asPreviousVersion(null, async (runner) => {
+        const found = await runner.query(
+          `SELECT p.id, p."userId" FROM passkeys p LEFT JOIN users u ON u.id = p."userId" WHERE p."credentialID" = $1`,
+          [credential],
+        );
+        const [, recorded] = await runner.query(`UPDATE passkeys SET counter = 1, "lastUsedAt" = now() WHERE id = $1`, [key]);
+        return { found, recorded };
+      });
+      expect(signedIn).toEqual({ found: [{ id: key, userId: person }], recorded: 1 });
+      // :247, :263 and :273: the account screen, as the company of the request, the person in a WHERE.
+      const managed = await asPreviousVersion(companyA, async (runner) => {
+        const listed = await runner.query(`SELECT id FROM passkeys WHERE "userId" = $1`, [person]);
+        const [, renamed] = await runner.query(`UPDATE passkeys SET name = 'Portátil' WHERE id = $1 AND "userId" = $2`, [key, person]);
+        return { listed, renamed };
+      });
+      expect(managed).toEqual({ listed: [{ id: key }], renamed: 1 });
+
+      // This version: nothing outside a unit of work or in a company's; the person sees theirs; and
+      // the sign-in finds the credential only through `passkey_for_sign_in`.
+      const visible = (runner: { query: (sql: string, parameters: unknown[]) => Promise<unknown> }) =>
+        runner.query(`SELECT count(*)::int AS count FROM passkeys WHERE id = $1`, [key]);
+      expect(await visible(db.app)).toEqual([{ count: 0 }]);
+      expect(await db.asTenant(companyA, visible)).toEqual([{ count: 0 }]);
+      expect(await db.asPerson(person, visible)).toEqual([{ count: 1 }]);
+      expect(await db.app.query(`SELECT id, user_id FROM passkey_for_sign_in($1)`, [credential])).toEqual([{ id: key, user_id: person }]);
+      const [, revoked] = await asPreviousVersion(companyA, (runner) =>
+        runner.query(`DELETE FROM passkeys WHERE id = $1 AND "userId" = $2`, [key, person]),
+      );
+      expect(revoked).toBe(1);
+    } finally {
+      await db.admin.query(`DELETE FROM passkeys WHERE id = $1`, [key]);
+    }
+  });
+
   it('holds the previous version to company isolation everywhere else', async () => {
     const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
       `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
@@ -336,6 +380,7 @@ describeWithDb('the previous version over the person tables', () => {
       'audit_logs',
       'notification',
       'organization_invitations',
+      'passkeys',
       'push_subscription',
       'roles',
       'user_organizations',

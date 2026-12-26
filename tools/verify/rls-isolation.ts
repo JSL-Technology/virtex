@@ -84,6 +84,12 @@ async function main() {
     INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($3, $4)
     ON CONFLICT (user_id, organization_id) DO NOTHING`, [PERSON_A, ORG_A, PERSON_B, ORG_B]);
   await owner.query(`DELETE FROM push_subscription WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  // The passkey `verify:rls-runtime` signs in with and manages: `PERSON_A`'s, and nobody else's.
+  await owner.query(`DELETE FROM passkeys WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  await owner.query(
+    `INSERT INTO passkeys ("credentialID", "publicKey", counter, transports, "userId", name) VALUES ('cred-rls-a', 'a2V5', 0, 'internal', $1, 'Llave de A')`,
+    [PERSON_A],
+  );
   // A role of B for the invitations `verify:rls-runtime` sends, and none of theirs left from before.
   await owner.query(`DELETE FROM organization_invitations WHERE user_id IN ($1, $2)`, [PERSON_A, PERSON_B]);
   // The acceptances `verify:rls-runtime` records: the application may not delete them.

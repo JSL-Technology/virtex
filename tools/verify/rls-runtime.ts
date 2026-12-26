@@ -19,6 +19,7 @@ import { UsersService } from '../../apps/backend/api/src/app/users/users.service
 import { OrganizationInvitationsService } from '../../apps/backend/api/src/app/users/invitations/organization-invitations.service';
 import { recordSignupConsent } from '../../apps/backend/api/src/app/control-plane/onboarding/signup-consent';
 import { RolesService } from '../../apps/backend/api/src/app/roles/roles.service';
+import { WebAuthnService } from '../../apps/backend/api/src/app/auth/services/webauthn.service';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -549,6 +550,43 @@ async function main() {
       ),
   );
   check('roles: una empresa no da un rol de otra', givenElsewhere, 'rechazada');
+
+  // 21. Las passkeys (AUDIT-008): son de su persona. El servicio real las lista, renombra y retira
+  // solo para ella; otra persona, aun de la misma plataforma, no las alcanza ni por su id. Antes del
+  // inicio de sesión, sin nadie, solo `passkey_for_sign_in` encuentra la credencial que presentó el
+  // autenticador, y ninguna lectura directa ve alguna.
+  const webauthn = app.get(WebAuthnService);
+  const keysOf = (acting: string, person: string) =>
+    asRequest(acting, person, async () => (await webauthn.listCredentials(person)).map((key) => key.name));
+  check('passkeys: su persona las lista', await keysOf(ORG_A, PERSON_A), ['Llave de A']);
+  check('passkeys: otra persona no ve ninguna', await keysOf(ORG_B, PERSON_B), []);
+  const [{ id: keyOfA }] = (await asRequest(ORG_A, PERSON_A, async () => webauthn.listCredentials(PERSON_A))) as Array<{ id: string }>;
+  const notFound = (error: { messageKey?: string }) => error.messageKey ?? String(error);
+  check(
+    'passkeys: otra persona no la renombra por su id',
+    await asRequest(ORG_B, PERSON_B, () => webauthn.renameCredential(PERSON_B, keyOfA, 'mía').then(() => 'renombrada', notFound)),
+    'auth.passkey_not_found',
+  );
+  check(
+    'passkeys: otra persona no la retira por su id',
+    await asRequest(ORG_B, PERSON_B, () => webauthn.deleteCredential(PERSON_B, keyOfA).then(() => 'retirada', notFound)),
+    'auth.passkey_not_found',
+  );
+  const signIn = (await uow.query(`SELECT user_id, counter FROM passkey_for_sign_in($1)`, ['cred-rls-a'])) as Array<{
+    user_id: string;
+    counter: number;
+  }>;
+  check('passkeys: antes de iniciar sesión, la función encuentra la credencial presentada', signIn, [{ user_id: PERSON_A, counter: 0 }]);
+  check(
+    'passkeys: antes de iniciar sesión, ninguna lectura directa ve alguna',
+    ((await uow.query(`SELECT count(*)::int AS n FROM passkeys`)) as Array<{ n: number }>)[0].n,
+    0,
+  );
+  check(
+    'passkeys: su persona la renombra',
+    (await asRequest(ORG_A, PERSON_A, () => webauthn.renameCredential(PERSON_A, keyOfA, 'Llave de A'))).name,
+    'Llave de A',
+  );
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {

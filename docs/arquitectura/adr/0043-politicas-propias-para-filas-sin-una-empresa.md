@@ -86,6 +86,12 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
    `roles.organization_id`, por una política suya. Las demás políticas de `roles` son
    `TO virtex_app`, así que leer `roles` desde la política de `user_roles` no vuelve a evaluar
    `roles_held_reads`, que lee `user_roles`: no hay recursión.
+
+   También sirve a lo que se lee antes de que haya persona. Un inicio de sesión con passkey parte
+   sin nadie: el autenticador presenta el id de una credencial y hace falta su clave pública.
+   `passkey_for_sign_in(credential)` responde solo por ese id. Su dueño,
+   `virtex_passkey_sign_in`, solo lee las seis columnas que la comprobación necesita. Probada la
+   firma, el inicio de sesión se anota como la persona (`asPerson`), por su política.
 7. **Dentro de `actAsTenantWithin`, el código ve la empresa con la que actúa la conexión.** La
    función cambiaba la empresa de la conexión y dejaba la del contexto de la petición. Lo que el
    código preguntaba (`organizationId()`, un `TenantRepository`, `withTenant`) respondía otra

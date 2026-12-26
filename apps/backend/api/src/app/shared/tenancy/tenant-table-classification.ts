@@ -218,7 +218,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'refresh_tokens', why: 'Sesiones. El refresco ocurre sin contexto de inquilino.' },
   { table: 'mcp_oauth_codes', why: 'Códigos OAuth de un solo uso de agentes MCP: se canjean por su hash antes de que haya contexto de inquilino. Toda consulta nombra el hash.' },
   { table: 'mcp_oauth_tokens', why: 'Tokens OAuth de agentes MCP (solo el hash): se resuelven en cada llamada antes del contexto de inquilino, como refresh_tokens. Toda consulta nombra el hash, la persona o la empresa.' },
-  { table: 'passkeys', why: 'Credencial WebAuthn de una persona, no de una empresa.' },
   { table: 'verification_codes', why: 'Códigos de un solo uso emitidos durante la autenticación.' },
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
   { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
@@ -412,6 +411,17 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'Una asignación es de la empresa cuyo rol es: ella la da y la quita, y no puede dar un rol de otra ni uno de plataforma. La persona ve las suyas en todas sus empresas. La empresa ve qué miembros suyos tienen un rol de plataforma, que vale en ella. Ninguna se edita (la aplicación no tiene UPDATE).',
     migration: '1790201200000-UserRoleRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
+  },
+  {
+    table: 'passkeys',
+    policies: ['passkeys_own', 'passkeys_sign_in_reads'],
+    scope:
+      'Su persona: solo ella registra, ve, renombra y retira sus credenciales, y anota cada inicio de sesión una vez probada la credencial. Antes de que haya persona, el inicio de sesión lee una sola credencial por el id que presentó el autenticador, con `passkey_for_sign_in`: su dueño, `virtex_passkey_sign_in`, solo lee el id, la persona, la clave pública, el contador y los transportes.',
+    migration: '1790201300000-PasskeyRowSecurity',
     previousVersion: {
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,

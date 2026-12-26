@@ -119,6 +119,7 @@ Todas las migraciones de esta rama admiten la versión anterior encima. Las que 
 | `1790200900000-OrganizationInvitationRowSecurity` | Lista, lee y rechaza las invitaciones de su destinatario como antes (`previous_version_sessions`): no estampa a la persona y la nombra en un WHERE. Su aceptación escribe como la empresa que invita. Sin la política, la lista del destinatario salía vacía. |
 | `1790201000000-LegalAcceptanceRowSecurity` | Registra el consentimiento del alta como antes: escribe como la empresa que acaba de crear, y nunca lo modifica ni lo borra. No lee la tabla. |
 | `1790201100000-RoleRowSecurity`, `1790201200000-UserRoleRowSecurity` | Construye el principal como antes (`previous_version_sessions`): une todos los roles de la persona sin estampar empresa ni persona. Administra los roles de una empresa como esa empresa. Sin la política, sus usuarios iniciaban sesión sin ningún rol. |
+| `1790201300000-PasskeyRowSecurity` | Inicia sesión con passkey como antes (`previous_version_sessions`): busca la credencial sin nadie estampado y anota el inicio de sesión. Lista, renombra y retira las de la persona como la empresa de la petición, con la persona en un WHERE. Sin la política, ninguna passkey iniciaba sesión y la pantalla de seguridad no listaba ninguna. |
 
 ## Pendiente (requiere administración del repositorio)
 
