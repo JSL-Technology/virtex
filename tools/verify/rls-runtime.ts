@@ -749,7 +749,10 @@ async function main() {
   check('credenciales: otra persona, en su empresa, no las ve', await asRequest(ORG_B, PERSON_B, credentialRows), 0);
   check('credenciales: la empresa de la persona, sin persona, no las ve', await asTenant(ORG_A, credentialRows), 0);
   check('credenciales: sin nadie autenticado, no se ven', await credentialRows(), 0);
-  const [{ email: emailOfA }] = (await dataSource.query(`SELECT email FROM users WHERE id = $1`, [PERSON_A])) as Array<{ email: string }>;
+  // Su dirección, leída como ella: su fila es suya (sección 26).
+  const [{ email: emailOfA }] = (await asRequest(ORG_A, PERSON_A, () => uow.query(`SELECT email FROM users WHERE id = $1`, [PERSON_A]))) as Array<{
+    email: string;
+  }>;
   const candidate = await users.findCredentialsForSignIn(emailOfA);
   check('credenciales: el login real encuentra a la persona y su credencial, sin nadie autenticado', [candidate?.id, candidate !== null && 'credential' in candidate], [PERSON_A, true]);
   const attempts = () =>
@@ -776,6 +779,57 @@ async function main() {
   check('credenciales: el enlace se reconoce sin nadie autenticado', await credentialStore.passwordResetHolder(resetLink), PERSON_A);
   await asRequest(ORG_A, PERSON_A, () =>
     uow.query(`UPDATE user_security SET password_reset_token = NULL, password_reset_expires = NULL WHERE user_id = $1`, [PERSON_A]),
+  );
+
+  // 26. Las personas (AUDIT-008, `UserRowSecurity1790201900000`). Sin nadie autenticado no se ve a
+  // nadie, y la dirección se resuelve por su función; la persona ve su fila; una empresa ve a su
+  // gente y a nadie más, y no cambia a quien no es de su casa; la empresa de origen solo cambia
+  // cuando la persona se va; los nombres de su gente, pasada y presente, por su función.
+  const personRows = (id: string) =>
+    () => uow.query(`SELECT count(*)::int AS n FROM users WHERE id = $1`, [id]).then((r: Array<{ n: number }>) => r[0].n);
+  check('personas: sin nadie autenticado, no se ve a nadie', await uow.query(`SELECT count(*)::int AS n FROM users`).then((r: Array<{ n: number }>) => r[0].n), 0);
+  check('personas: la persona ve su fila', await asRequest(ORG_B, PERSON_A, personRows(PERSON_A)), 1);
+  check('personas: su empresa la ve', await asTenant(ORG_A, personRows(PERSON_A)), 1);
+  check('personas: otra empresa no la ve', await asTenant(ORG_B, personRows(PERSON_A)), 0);
+  check(
+    'personas: otra empresa no la renombra',
+    await asTenant(ORG_B, () =>
+      uow.transaction(async (manager) => {
+        const [, changed] = (await manager.query(`UPDATE users SET "lastName" = "lastName" WHERE id = $1`, [PERSON_A])) as [unknown, number];
+        return changed;
+      }),
+    ),
+    0,
+  );
+  check(
+    'personas: nadie cambia su empresa de origen escribiendo la fila',
+    await asRequest(ORG_A, PERSON_A, () =>
+      uow.query(`UPDATE users SET organization_id = $2 WHERE id = $1`, [PERSON_A, ORG_B]).then(
+        () => 'cambiada',
+        (error: Error & { code?: string }) => (error.code === '42501' && /moves only when they leave it/.test(error.message) ? 'rechazado' : error.message),
+      ),
+    ),
+    'rechazado',
+  );
+  check(
+    'personas: la dirección se resuelve sin nadie autenticado, y solo lo que un correo necesita',
+    Object.keys((await uow.query(`SELECT * FROM public.user_mail_recipient($1)`, [emailOfA]))[0] ?? {}).sort(),
+    ['email', 'first_name', 'id', 'preferred_language'],
+  );
+  const namesSeen = (org: string) =>
+    asTenant(org, () =>
+      uow
+        .query(`SELECT id FROM public.organization_people_names($1::uuid[])`, [[PERSON_A, PERSON_B]])
+        .then((rows: Array<{ id: string }>) => rows.map((row) => row.id).sort()),
+    );
+  check('personas: una empresa nombra a su gente y a nadie más', await namesSeen(ORG_A), [PERSON_A]);
+  check(
+    'personas: sin empresa no se nombra a nadie',
+    await uow.query(`SELECT * FROM public.organization_people_names($1::uuid[])`, [[PERSON_A]]).then(
+      () => 'nombrados',
+      (error: Error & { code?: string }) => (error.code === '42501' && /none is claimed/.test(error.message) ? 'rechazado' : error.message),
+    ),
+    'rechazado',
   );
 
     // Clean up under each tenant's own policy.

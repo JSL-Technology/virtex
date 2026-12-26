@@ -20,6 +20,8 @@ describeWithDb('roles and user_roles row-level security', () => {
   let db: AppRoleHarness;
   let companyA: string;
   let companyB: string;
+  /** The home of `outsider`, who is neither of A nor of B. */
+  let elsewhere: string;
   let member: string;
   let outsider: string;
   let roleOfA: string;
@@ -38,17 +40,22 @@ describeWithDb('roles and user_roles row-level security', () => {
     db = await openAppRoleHarness();
     companyA = await createTestOrganization(db.admin, 'Roles A');
     companyB = await createTestOrganization(db.admin, 'Roles B');
+    elsewhere = await createTestOrganization(db.admin, 'Roles C');
     const stamp = randomUUID().slice(0, 8);
+    // Each a member of their home, which the database writes with them (`users_join_home`): A for
+    // `member`, and a third company for `outsider`, who is a member of neither A nor B.
     [member, outsider] = await Promise.all(
-      ['Miembro', 'Ajeno'].map(async (name) => {
+      [
+        ['Miembro', companyA],
+        ['Ajeno', elsewhere],
+      ].map(async ([name, home]) => {
         const [{ id }] = await db.admin.query(
           `INSERT INTO users ("firstName", "lastName", email, organization_id) VALUES ($1, 'QA', $2, $3) RETURNING id`,
-          [name, `qa-roles-rls-${name}-${stamp}@virtex.test`, companyA],
+          [name, `qa-roles-rls-${name}-${stamp}@virtex.test`, home],
         );
         return id as string;
       }),
     );
-    await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [member, companyA]);
     [{ id: roleOfA }] = await db.asTenant(companyA, (m) =>
       m.query(`INSERT INTO roles (name, permissions, organization_id) VALUES ($1, 'invoices:read', $2) RETURNING id`, [`Lector ${stamp}`, companyA]),
     );
@@ -61,7 +68,7 @@ describeWithDb('roles and user_roles row-level security', () => {
   afterAll(async () => {
     if (db) {
       await db.admin.query(`DELETE FROM users WHERE id = ANY($1)`, [[member, outsider].filter(Boolean)]);
-      await deleteTestOrganizations(db.admin, companyA, companyB);
+      await deleteTestOrganizations(db.admin, companyA, companyB, elsewhere);
     }
     await db?.close();
   });

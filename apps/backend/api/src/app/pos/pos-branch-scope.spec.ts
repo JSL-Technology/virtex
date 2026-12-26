@@ -49,7 +49,7 @@ describeWithDb('Branch scope on actions over one document', () => {
         status: 'ACTIVE',
       })
     ).id;
-    await db.admin.getRepository('UserOrganization').insert({ userId, organizationId });
+    // A member of the company, their home: the database writes that membership with them (`users_join_home`).
     const branches = db.admin.getRepository('Branch');
     store = (await branches.save({ organizationId, code: 'S1', name: 'Tienda', isHeadquarters: true, isActive: true })).id;
     other = (await branches.save({ organizationId, code: 'S2', name: 'Otra', isHeadquarters: false, isActive: true })).id;

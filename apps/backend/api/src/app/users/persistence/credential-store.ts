@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
-import type { User } from '../entities/user.entity/user.entity';
+import type { AddressedPerson } from './people-directory';
 
 /** What a password sign-in compares, before anything is proven. */
 export interface SignInCredential {
@@ -9,11 +9,12 @@ export interface SignInCredential {
 }
 
 /**
- * The identity an address names, and what its sign-in compares — not its credentials row. It is
- * not a `User`: nothing may save it, and its second factor, token version and links are read only
- * once the password is proven, as the person (`UsersService.findUserByIdForAuth`).
+ * Whom an address names, and what its sign-in compares — not their row, nor their credentials row.
+ * Their id, address, first name and language (what the lockout email needs) and nothing else: their
+ * status, second factor, token version, roles and companies are read only once the password is
+ * proven, as the person (`UsersService.findUserByIdForAuth`).
  */
-export type SignInCandidate = Omit<User, 'security'> & { readonly credential: SignInCredential | null };
+export type SignInCandidate = AddressedPerson & { readonly credential: SignInCredential | null };
 
 /** The failed-attempt budget a caller spends: its size and how long the lockout lasts. */
 export interface AttemptBudget {

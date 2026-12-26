@@ -4,7 +4,6 @@ import { Role } from './entities/role.entity';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { UserCacheService } from '../auth/modules/user-cache.service';
-import { User } from '../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../security/principal';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { isPlatformPermission } from '../security/platform-permissions';
@@ -265,15 +264,16 @@ export class RolesService extends RoleDelegationPort {
                 Object.assign(role, updateRoleDto);
                 const saved = await transactionalEntityManager.save(role);
 
-                const users = await transactionalEntityManager.getRepository(User)
-                    // tenant-scope-guard-allow: members holding THIS role, which belongs to the tenant (findOne above).
-                    .createQueryBuilder('user')
-                    .innerJoin('user.roles', 'role')
-                    .where('role.id = :roleId', { roleId: role.id })
-                    .select(['user.id'])
-                    .getMany();
+                // Who holds THIS role, which belongs to the tenant (findOne above): its assignments,
+                // not the people's rows — a holder need not be one this company still sees
+                // (`UserRowSecurity1790201900000`), and their session must drop the old rights all
+                // the same.
+                const holders: Array<{ user_id: string }> = await transactionalEntityManager.query(
+                    `SELECT user_id FROM user_roles WHERE role_id = $1`,
+                    [role.id],
+                );
 
-                return { updatedRole: saved, userIds: users.map((u) => u.id) };
+                return { updatedRole: saved, userIds: holders.map((holder) => holder.user_id) };
             },
         );
 
@@ -304,13 +304,14 @@ export class RolesService extends RoleDelegationPort {
         // check + delete atomically so a concurrent role assignment cannot slip through the gap.
         // (OWASP ASVS V4; CWE-613/CWE-863.)
         await this.roleRepository.manager.transaction(async (manager) => {
-            const assignedCount = await manager.getRepository(User)
-                // tenant-scope-guard-allow: usuarios que tienen asignado un rol, acotado por `roleId`. El rol
-                // ya fue resuelto dentro de la empresa del llamante.
-                .createQueryBuilder('user')
-                .innerJoin('user.roles', 'role')
-                .where('role.id = :roleId', { roleId: role.id })
-                .getCount();
+            // Its assignments, counted on the assignments: a holder need not be one this company
+            // still sees (`UserRowSecurity1790201900000`), and counting the people's rows would
+            // count them as none and delete a role that is still held. The role was resolved within
+            // the caller's company above.
+            const [{ assigned: assignedCount }]: Array<{ assigned: number }> = await manager.query(
+                `SELECT count(*)::int AS assigned FROM user_roles WHERE role_id = $1`,
+                [role.id],
+            );
 
             if (assignedCount > 0) {
                 throw new ForbiddenError('roles.role_assigned_assigned_count_user_cannot', { assignedCount });

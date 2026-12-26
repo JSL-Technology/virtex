@@ -117,9 +117,12 @@ describeWithDb('legal_acceptances row-level security', () => {
     const [eva, fede] = [await person(), await person()];
     await signUp(eva, short, short);
     await signUp(fede, company, company);
-    // A person deleted by the application (UsersService.remove, when they belong nowhere else): the
-    // cascade deletes their acceptances, though the application itself may not delete one.
-    await db.app.query(`DELETE FROM users WHERE id = $1`, [fede]);
+    // A person deleted by the application: removed from the company that is their home and their
+    // only one, `membership_leave` deletes them (UsersService.remove), and the cascade deletes their
+    // acceptances, though the application itself may not delete one.
+    await expect(
+      db.asTenant(company, (m) => m.query(`SELECT public.membership_leave($1) AS outcome`, [fede]).then(([row]) => row.outcome)),
+    ).resolves.toBe('gone');
     expect(await acceptancesOf(fede)).toEqual([]);
     // A company is erased by an operator, never by the application: the link is cleared and the
     // evidence stays with its person.

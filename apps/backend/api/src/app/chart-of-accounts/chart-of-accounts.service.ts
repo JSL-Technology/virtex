@@ -43,6 +43,7 @@ import {
 import { findCurrency } from '../currencies/currency-catalogue';
 import { defaultFxTreatment } from '../contracts/accounting/fx-treatment.contract';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { namedCompanyPeople, NamedPerson } from '../shared/tenancy/company-people';
 
 export interface MergePreviewAccount {
   id: string;
@@ -72,6 +73,9 @@ export interface MergePreview {
   /** Translation keys of consequences the person should accept knowingly. */
   warnings: string[];
 }
+
+/** A change to an account as it is read: its author reduced to who they are called. */
+export type AccountHistoryView = Omit<AccountHistory, 'changedByUser'> & { changedByUser: NamedPerson | null };
 
 @Injectable()
 export class ChartOfAccountsService {
@@ -1034,13 +1038,19 @@ export class ChartOfAccountsService {
   async getAccountHistory(
     accountId: string,
     organizationId: string,
-  ): Promise<AccountHistory[]> {
+  ): Promise<AccountHistoryView[]> {
     await this.findOne(accountId, organizationId);
-    return this.accountHistoryRepository.find({
+    const entries = await this.accountHistoryRepository.find({
       where: { accountId },
       order: { changedAt: 'DESC' },
-      relations: ['changedByUser'],
     });
+    // Who made each change, by name and nothing else of their account — also once they have left
+    // the company, whose chart the history stays (`organization_people_names`).
+    const authors = await namedCompanyPeople(this.accountHistoryRepository.manager, entries.map((entry) => entry.changedByUserId));
+    return entries.map((entry) => ({
+      ...entry,
+      changedByUser: entry.changedByUserId ? authors.get(entry.changedByUserId) ?? null : null,
+    }));
   }
 }
 

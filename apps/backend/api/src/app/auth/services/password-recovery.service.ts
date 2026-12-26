@@ -1,8 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Repository, MoreThan } from 'typeorm';
+import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
 import ms from 'ms';
-import { saveIdentity } from '../../users/persistence/identity-writes';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { MailService } from '../../mail/mail.service';
 import { UserCacheService } from '../modules/user-cache.service';
@@ -10,13 +9,13 @@ import { ForgotPasswordDto } from '../dto/forgot-password.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
 import { SetPasswordFromInvitationDto } from '../dto/set-password-from-invitation.dto';
 import { AuthConfig } from '../auth.config';
-import { UserStatus } from '../../users/entities/user.entity/user.entity';
 import { PasswordService } from './password.service';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../i18n/localized.exception';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { CredentialStore } from '../../users/persistence/credential-store';
+import { PeopleDirectory, type AddressedPerson } from '../../users/persistence/people-directory';
 
 /**
  * The stored form of a reset or invitation token.
@@ -50,6 +49,9 @@ export class PasswordRecoveryService {
     // (`UserSecurityRowSecurity1790201800000`). What a link or an invitation then proves is done as
     // that person.
     private readonly credentials: CredentialStore,
+    // Whom an address or an invitation link names, before anyone is signed in
+    // (`UserRowSecurity1790201900000`).
+    private readonly people: PeopleDirectory,
   ) {}
 
   public async sendPasswordResetLink(forgotPasswordDto: ForgotPasswordDto): Promise<{ message: string }> {
@@ -57,7 +59,9 @@ export class PasswordRecoveryService {
     const genericMessage = 'Si existe una cuenta con ese correo, se ha enviado un enlace para restablecer la contraseña.';
 
     const normalizedEmail = email.trim().toLowerCase();
-    const user = await this.userRepository.findOne({ where: { email: normalizedEmail } });
+    // Nobody is signed in: whom the address names and what the email needs of them, and nothing
+    // else (`user_mail_recipient`, `UserRowSecurity1790201900000`).
+    const user = await this.people.addressedBy(normalizedEmail);
     if (!user) {
       await this.simulateDelay();
       return { message: genericMessage };
@@ -77,7 +81,7 @@ export class PasswordRecoveryService {
     return { message: genericMessage };
   }
 
-  private async issueResetToken(user: User): Promise<void> {
+  private async issueResetToken(user: AddressedPerson): Promise<void> {
     const rawToken = crypto.randomBytes(32).toString('base64url');
     const expirationTime = AuthConfig.JWT_RESET_PASSWORD_EXPIRATION;
     const issued = await this.credentials.issuePasswordReset(
@@ -187,38 +191,33 @@ export class PasswordRecoveryService {
 
   async getInvitationDetails(token: string) {
     // M-03 FIX: invitation tokens are stored hashed; look up by the SHA-256 of the raw token.
-    const tokenHash = hashOpaqueToken(token);
-    const user = await this.userRepository.findOne({
-      where: {
-        invitationToken: tokenHash,
-        status: UserStatus.PENDING,
-        invitationTokenExpires: MoreThan(new Date()),
-      },
-    });
-
-    if (!user) {
+    // Nobody is signed in: whose pending, unexpired invitation this is and their first name, and
+    // nothing else of them (`user_invitation_holder`, `UserRowSecurity1790201900000`).
+    const holder = await this.people.invitationHolder(hashOpaqueToken(token));
+    if (!holder) {
         throw new NotFoundError('auth.token_invalid_has_expired');
     }
-
-    return { firstName: user.firstName };
+    return { firstName: holder.firstName };
   }
 
-  async setPasswordFromInvitation(setPasswordDto: SetPasswordFromInvitationDto): Promise<User> {
+  /**
+   * The invitation redeemed with the password its holder chose; the id of the person it activated.
+   *
+   * Nobody is signed in to find whose link it is: `user_invitation_holder`. From there the link is
+   * the proof, and the rest is done as the person it names, in ONE transaction: the invitation spent
+   * (`user_invitation_redeem`: the account ACTIVE, the address verified — arriving here IS the proof
+   * that it works, since only who reads it could present the token — the token cleared) and the
+   * password written (their credentials are theirs, `UserSecurityRowSecurity1790201800000`). Of two
+   * concurrent redemptions of the same link exactly one spends it, and a failure after that gives
+   * the link back.
+   */
+  async setPasswordFromInvitation(setPasswordDto: SetPasswordFromInvitationDto): Promise<string> {
     const { token, password } = setPasswordDto;
 
     // M-03 FIX: match against the stored SHA-256 hash of the invitation token.
     const tokenHash = hashOpaqueToken(token);
-    const user = await this.userRepository.findOne({
-      where: {
-        invitationToken: tokenHash,
-        status: UserStatus.PENDING,
-        invitationTokenExpires: MoreThan(new Date()),
-      },
-      // No roles and no credentials: nothing here reads them, and nobody is signed in to read them
-      // as. The session that follows loads the principal through the sign-in path (`AuthFacade`).
-    });
-
-    if (!user) {
+    const holder = await this.people.invitationHolder(tokenHash);
+    if (!holder) {
       throw new UnauthorizedError('auth.invitation_token_invalid_has_expired');
     }
 
@@ -227,40 +226,17 @@ export class PasswordRecoveryService {
     // dead-configuration bug that was already fixed inside PasswordService.
     await this.passwordService.assertNotBreached(password);
     const passwordHash = await this.passwordService.hash(password);
-    user.status = UserStatus.ACTIVE;
-    //  Llegar aquí ES la prueba de que la dirección funciona: el token de invitación se envió por
-    //  correo a esa dirección y sólo quien la lee ha podido presentarlo. La cuenta quedaba con
-    //  `is_email_verified = false`, de modo que el producto le pedía verificar un correo que
-    //  acababa de demostrar que controla, y cualquier regla que dependiera de la verificación
-    //  —avisos, recuperación— la trataba como no confirmada para siempre.
-    user.isEmailVerified = true;
-    // `null`, not `undefined`: TypeORM leaves an undefined property out of the UPDATE, so the
-    // token hash used to stay in the row after the invitation was redeemed.
-    user.invitationToken = null;
-    user.invitationTokenExpires = null;
 
-    // The invitation proves the address it was sent to: from here, as that person, in ONE
-    // transaction — the token consumed, the account activated, the password they chose written
-    // (their credentials are theirs, `UserSecurityRowSecurity1790201800000`). Of two concurrent
-    // redemptions of the same link exactly one consumes it, and a failure after that gives the
-    // link back.
-    await this.db.withinPerson(user.id, () =>
+    await this.db.withinPerson(holder.id, () =>
       this.db.transaction(async () => {
-        // tenant-scope-guard-allow: one identity row, found above by the secret its invitation carried.
-        const consumed = await this.userRepository
-          .createQueryBuilder()
-          .update(User)
-          .set({ invitationToken: null, invitationTokenExpires: null })
-          .where('id = :id AND "invitationToken" = :tokenHash', { id: user.id, tokenHash })
-          .execute();
-        if (!consumed.affected) {
+        if (!(await this.people.redeemInvitation(tokenHash))) {
           throw new UnauthorizedError('auth.invitation_token_invalid_has_expired');
         }
-        await saveIdentity(this.userRepository.manager, user);
-        await this.credentials.setPassword(user.id, passwordHash);
+        await this.credentials.setPassword(holder.id, passwordHash);
       }),
     );
-    return user;
+    await this.userCacheService.invalidate(holder.id);
+    return holder.id;
   }
 
   private async simulateDelay() {

@@ -10,6 +10,7 @@ import { User } from '../../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../../security/principal';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { namedCompanyPeople, NamedPerson } from '../../shared/tenancy/company-people';
 
 /** What each access role may do. Ordered from most to least. */
 const CAN_EDIT = new Set([DatasheetAccessRole.OWNER, DatasheetAccessRole.EDITOR]);
@@ -36,6 +37,11 @@ const CAN_EDIT = new Set([DatasheetAccessRole.OWNER, DatasheetAccessRole.EDITOR]
  * with you never appeared in your own list — the sharing feature had a table, an enum, a foreign
  * key to `roles`, and no behaviour.
  */
+/** A book as the list shows it: the owner reduced to who they are called. */
+export type DatasheetBookListItem = Omit<DatasheetBook, 'owner'> & {
+  owner: NamedPerson | null;
+};
+
 @Injectable()
 export class DatasheetsService {
   constructor(
@@ -49,8 +55,13 @@ export class DatasheetsService {
     private permissionRepo: Repository<DatasheetPermission>
   ) {}
 
-  /** Books this user owns, plus the ones actually shared with them. */
-  async findAll(user: AuthenticatedUser): Promise<DatasheetBook[]> {
+  /**
+   * Books this user owns, plus the ones actually shared with them, each with its owner's NAME for
+   * the list's «Propietario» column, and nothing else of the person: no e-mail, no status, nothing a
+   * colleague browsing shared books has reason to see. An owner who has since left the company is
+   * still named (`organization_people_names`); joining `users` would have hidden them.
+   */
+  async findAll(user: AuthenticatedUser): Promise<DatasheetBookListItem[]> {
     const shared = await this.sharedBookIds(user);
     const query = this.bookRepo
       .createQueryBuilder('book')
@@ -61,12 +72,10 @@ export class DatasheetsService {
           : 'book.ownerId = :userId',
         { userId: user.id, shared },
       )
-      .orderBy('book.modifiedAt', 'DESC')
-      // The owner's NAME for the list's «Propietario» column, and nothing else of the user row: no
-      // e-mail, no status, nothing a colleague browsing shared books has reason to see.
-      .leftJoin('book.owner', 'owner')
-      .addSelect(['owner.id', 'owner.firstName', 'owner.lastName']);
-    return query.getMany();
+      .orderBy('book.modifiedAt', 'DESC');
+    const books = await query.getMany();
+    const owners = await namedCompanyPeople(this.bookRepo.manager, books.map((book) => book.ownerId));
+    return books.map((book) => ({ ...book, owner: owners.get(book.ownerId) ?? null }));
   }
 
   async findOne(id: string, user: AuthenticatedUser): Promise<DatasheetBook> {

@@ -94,6 +94,16 @@
       "what": "the policy previous_version_sessions on user_security",
       "leftUnusedBy": "1790201800000-UserSecurityRowSecurity",
       "why": "The previous version reads a person's credentials at sign-in, counts and clears failed attempts, and writes and finds reset links with the plain repository and nobody stamped (users.service.ts:1166-1170, security-analysis.service.ts:229-240 and :289-296, password-recovery.service.ts:78 and :90-98 of de0f62de), and writes the row with its person by cascade. Without the policy nobody could sign in. Dropped with the other person tables' policies, before virtex_session_declares_person()."
+    },
+    {
+      "what": "the policy previous_version_sessions on users",
+      "leftUnusedBy": "1790201900000-UserRowSecurity",
+      "why": "The previous version finds people by their address and writes them with the plain repository and nobody stamped: the sign-in (users.service.ts:1168 of de0f62de), a reset request (password-recovery.service.ts:53), an invitation (users.service.ts:926) and an address change (:742, :1070), and, removing a member, deletes the person or moves their home itself (users.service.ts:467 and :474). Without the policy nobody could sign in. Dropped with the other person tables' policies, before virtex_session_declares_person()."
+    },
+    {
+      "what": "DELETE on users granted to virtex_app",
+      "leftUnusedBy": "1790201900000-UserRowSecurity",
+      "why": "The previous version deletes a person who leaves their last company with the plain repository (users.service.ts:467 of de0f62de); this one leaves that to membership_leave, which deletes as virtex_memberships, and no policy of users lets this version's sessions delete. Revoked with the previous_version_sessions policy on users."
     }
   ]
 }

@@ -13,6 +13,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AuthEvents, AuthImpersonateEvent } from './events/auth.events';
 import { AuthenticatedUser } from '../security/principal';
 import { UsersService } from '../users/users.service';
+import { NotFoundError, UnauthorizedError } from '../i18n/localized.exception';
 
 @Injectable()
 export class AuthFacade {
@@ -43,7 +44,9 @@ export class AuthFacade {
     // Loaded exactly as a sign-in loads it — with the companies the person may act in. The invited
     // user came back with `organizations: []`, so the company guard had nowhere to take them and
     // every new member's first screen was «Access denied» (QA R3-A09, M-02).
-    const user = (await this.usersService.findUserForAuth(activated.email)) ?? activated;
+    const user = await this.usersService.findUserByIdForAuth(activated);
+    // Deleted between the redemption and this read: there is nobody to open a session for.
+    if (!user) throw new UnauthorizedError('auth.invitation_token_invalid_has_expired');
     // Whoever manages the company's people hears that the invitation was taken up (QA R3-M09).
     const companies = user.organizations?.map((o) => o.id) ?? (user.organizationId ? [user.organizationId] : []);
     for (const organizationId of companies) {
@@ -92,7 +95,13 @@ export class AuthFacade {
     // The impersonated session is ended on the server, not just replaced in the browser: its
     // refresh token would otherwise stay valid until the window closed.
     await this.endSessionQuietly(impersonatingUser.id, impersonatingUser.sessionId);
-    return await this.tokenService.generateAuthResponse(adminUser);
+    // The operator's principal, read as them, as every sign-in reads it: the impersonated request
+    // reads their row as its company, without their credentials, and so without the token
+    // version — a resumed session of version 0 for an operator whose version was higher was
+    // refused on its first request.
+    const principal = await this.usersService.findUserByIdForAuth(adminUser.id);
+    if (!principal) throw new NotFoundError('auth.original_administrator_account_not_found');
+    return await this.tokenService.generateAuthResponse(principal);
   }
 
   /**
@@ -110,5 +119,23 @@ export class AuthFacade {
 
   async generateTokens(user: User, ip?: string, userAgent?: string) {
       return this.tokenService.generateAuthResponse(user, {}, ip, userAgent);
+  }
+
+  /**
+   * The founder of a company just created, signed in to it.
+   *
+   * Their principal is read as them, as every sign-in reads it (`findUserByIdForAuth`): the
+   * onboarding's transaction acted for the new company, which may read the person's row but not
+   * their credentials, and so came back without the token version. An existing identity founding
+   * a second company was then given a token of version 0 while theirs was higher, and the first
+   * request it made was refused. What the onboarding decided stays: the company is the one active
+   * in the session, with the roles held there.
+   */
+  async signInFounder(founder: User, ip?: string, userAgent?: string) {
+    const principal = await this.usersService.findUserByIdForAuth(founder.id);
+    if (!principal) throw new UnauthorizedError('auth.newly_created_user_could_not_loaded');
+    principal.organization = founder.organization;
+    principal.organizationId = founder.organizationId;
+    return this.tokenService.generateAuthResponse(principal, {}, ip, userAgent);
   }
 }

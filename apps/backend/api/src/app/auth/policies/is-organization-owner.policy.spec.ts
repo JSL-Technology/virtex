@@ -8,7 +8,7 @@ import { IsOrganizationOwnerPolicy } from './is-organization-owner.policy';
  * `settings:*` passed the guard and was then refused here.
  */
 describe('IsOrganizationOwnerPolicy on a self-scoped route', () => {
-  const policy = new IsOrganizationOwnerPolicy({} as never, {} as never, {} as never);
+  const policy = new IsOrganizationOwnerPolicy({} as never, {} as never);
   const request = { params: {} } as never;
   const member = (permissions: string[]) => ({ id: 'u-1', organizationId: 'org-1', roles: [{ name: 'Contador' }], permissions });
 

@@ -16,18 +16,13 @@ import { PasswordRecoveryService } from './password-recovery.service';
  */
 describe('PasswordRecoveryService.sendPasswordResetLink', () => {
   function build(overrides: { user?: unknown; sendMail?: jest.Mock } = {}) {
-    const save = jest.fn().mockImplementation(async (entity: unknown) => entity);
-    const manager = { save, getRepository: jest.fn() };
-    const userRepository = {
-      findOne: jest.fn().mockResolvedValue(overrides.user ?? null),
-      manager,
-    };
     const mailService = {
       sendPasswordResetEmail: overrides.sendMail ?? jest.fn().mockResolvedValue(undefined),
     };
     const credentials = { issuePasswordReset: jest.fn().mockResolvedValue(true) };
+    const people = { addressedBy: jest.fn().mockResolvedValue(overrides.user ?? null) };
     const service = new PasswordRecoveryService(
-      userRepository as never,
+      {} as never,
       mailService as never,
       {} as never,
       {} as never,
@@ -35,10 +30,11 @@ describe('PasswordRecoveryService.sendPasswordResetLink', () => {
       {} as never,
       {} as never,
       credentials as never,
+      people as never,
     );
     // The simulated delay protects timing parity in production; it only slows the suite here.
     (service as unknown as { simulateDelay: () => Promise<void> }).simulateDelay = async () => undefined;
-    return { service, userRepository, mailService, credentials };
+    return { service, people, mailService, credentials };
   }
 
   it('issues a token with a real expiry for an existing account, and stores the hash of the one it mails', async () => {
@@ -69,11 +65,9 @@ describe('PasswordRecoveryService.sendPasswordResetLink', () => {
   });
 
   it('looks the address up normalised', async () => {
-    const { service, userRepository } = build();
+    const { service, people } = build();
     await service.sendPasswordResetLink({ email: '  Ana@Example.COM ' } as never);
-    expect(userRepository.findOne).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { email: 'ana@example.com' } }),
-    );
+    expect(people.addressedBy).toHaveBeenCalledWith('ana@example.com');
   });
 
   it('answers an existing and an unknown address identically, even when issuing fails', async () => {

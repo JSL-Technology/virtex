@@ -75,14 +75,9 @@ describeWithDb('refresh_tokens row-level security', () => {
     stranger = await createTestOrganization(db.admin, 'Sesiones C');
     alice = await person('alicia', home);
     bob = await person('bernardo', stranger);
-    // Alice works for her home company and for another one; Bob for neither.
-    await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($1, $3), ($4, $5)`, [
-      alice,
-      home,
-      other,
-      bob,
-      stranger,
-    ]);
+    // Alice works for her home company and for another one; Bob for neither. Each one's home
+    // membership is the database's to write with them (`users_join_home`).
+    await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [alice, other]);
   });
 
   afterAll(async () => {

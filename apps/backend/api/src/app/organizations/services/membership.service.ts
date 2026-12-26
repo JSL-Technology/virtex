@@ -1,10 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EntityManager, IsNull, Repository } from 'typeorm';
 import { UserOrganization } from '../entities/user-organization.entity';
 import { Organization } from '../entities/organization.entity';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
 import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
-import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 import { actAsTenantWithin } from '../../shared/tenancy/tenant-job';
 import { NotFoundError } from '../../i18n/localized.exception';
 
@@ -26,20 +26,20 @@ export interface MembershipSummary {
  * it ran, and the multi-tenancy the table exists for could not actually happen: registering an
  * owner did not create a membership, and inviting a colleague did not either.
  *
- * This service is the only place memberships are written, so "which tenants may this person act
- * in" has exactly one answer and one implementation.
+ * This service is the only place the application writes memberships, so "which tenants may this
+ * person act in" has exactly one answer and one implementation. The database writes one more: the
+ * membership of a person's home company, whenever the person is created or their home changes
+ * (`users_join_home`, `UserRowSecurity1790201900000`), so that no path can leave a person without
+ * the company they belong to.
  */
 @Injectable()
 export class MembershipService {
-  private readonly logger = new Logger(MembershipService.name);
-
   constructor(
     @InjectTenantRepository(UserOrganization)
     private readonly membershipRepository: Repository<UserOrganization>,
     @InjectTenantRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
     private readonly userCacheService: UserCacheService,
-    private readonly db: TenantUnitOfWork,
     private readonly afterCommit: AfterCommit,
   ) {}
 
@@ -153,10 +153,11 @@ export class MembershipService {
   /**
    * Every tenant a person may act in, with the one they are currently in marked.
    *
-   * The active organization is always included even when no membership row exists for it, and the
-   * row is written when that happens. Without that, deploying this change would lock every user
-   * created before memberships were written out of their own tenant. The backfill migration closes
-   * the gap wholesale; this keeps the window safe and self-heals anything it missed.
+   * Only what the memberships say. The home company is one of them by construction: the database
+   * writes the membership of a person's home when the person is created or their home changes
+   * (`users_join_home`, `UserRowSecurity1790201900000`), whichever path or version writes the row.
+   * This used to write a missing one here, during the sign-in — a write on the authentication path
+   * that called itself a «remiendo», and the only place enterprise SSO's people ever got theirs.
    */
   async listFor(userId: string, activeOrganizationId?: string | null): Promise<MembershipSummary[]> {
     const rows = await this.organizationRepository
@@ -169,33 +170,6 @@ export class MembershipService {
       .select(['o.id AS id', 'o.legal_name AS "legalName"', 'o.slug AS slug'])
       .orderBy('o.legal_name', 'ASC')
       .getRawMany<{ id: string; legalName: string; slug: string }>();
-
-    if (
-      activeOrganizationId &&
-      !rows.some((row) => row.id === activeOrganizationId) &&
-      // Self-heal only a MISSING row. A row that exists but is suspended is a decision, and
-      // re-adding it here would silently undo it.
-      !(await this.hasMembershipRow(userId, activeOrganizationId))
-    ) {
-      const active = await this.organizationRepository.findOneBy({ id: activeOrganizationId });
-      if (active) {
-        this.logger.warn(
-          { event: 'membership_row_missing', userId, organizationId: activeOrganizationId },
-          'Active organization has no user_organizations row; including it and self-healing.',
-        );
-        // Con el contexto de la empresa a la que pertenece la fila.
-        //
-        // `user_organizations` tiene política de aislamiento, y este remiendo se ejecuta durante
-        // el INICIO DE SESIÓN, que por definición no tiene inquilino todavía: la autenticación
-        // ocurre antes de que haya una empresa a la que pertenecer. Sin contexto, `WITH CHECK`
-        // rechaza el INSERT y —como esto está en el camino del login— tumbaba el login entero con
-        // un 500. La fila es de esta empresa, así que se escribe como ella.
-        await this.db.run(activeOrganizationId, () =>
-          this.grant(userId, activeOrganizationId),
-        );
-        rows.push({ id: active.id, legalName: active.legalName, slug: active.slug });
-      }
-    }
 
     return rows.map((row) => ({
       ...row,

@@ -67,16 +67,23 @@ describeWithDb('identity writes', () => {
     await db?.close();
   });
 
-  /** A person with a role in each company, each given by its company. */
+  /**
+   * A person homed in A and a member of B, with a role in each company, each given by its company.
+   * A writes their membership with them (`users_join_home`); B grants its own.
+   */
   async function personInBothTenants(): Promise<User> {
     const email = `iw-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
-    const person = await ds.getRepository(User).save({
-      firstName: 'Ana',
-      lastName: 'Pérez',
-      email,
-      organizationId: orgA.id,
-      status: UserStatus.ACTIVE,
-    } as unknown as User);
+    // Created by A, the company that is their home: only it creates its people (`users_company_arrivals`).
+    const person = await db.asTenant(orgA.id, (m) =>
+      m.getRepository(User).save({
+        firstName: 'Ana',
+        lastName: 'Pérez',
+        email,
+        organizationId: orgA.id,
+        status: UserStatus.ACTIVE,
+      } as unknown as User),
+    );
+    await db.asTenant(orgB.id, (m) => m.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [person.id, orgB.id]));
     await db.asTenant(orgA.id, (m) => replaceRolesInOrganization(m, person.id, orgA.id, [roleA.id]));
     await db.asTenant(orgB.id, (m) => replaceRolesInOrganization(m, person.id, orgB.id, [roleB.id]));
     return person;
@@ -108,16 +115,49 @@ describeWithDb('identity writes', () => {
 
   it('saveIdentity changes the attributes and leaves every role where it was', async () => {
     const person = await personInBothTenants();
-    const scoped = await db.asTenant(orgB.id, async (m) => {
-      const loaded = await loadScoped(m, person.id, orgB.id);
+    // From A, their home: the only company that changes the person (`users_company_home_changes`).
+    const scoped = await db.asTenant(orgA.id, async (m) => {
+      const loaded = await loadScoped(m, person.id, orgA.id);
       loaded.firstName = 'Changed';
+      loaded.regionalFormat = { dateOrder: 'DMY', numberFormat: null };
       return saveIdentity(m, loaded);
     });
 
     expect(await roleIdsOf(person.id)).toEqual([roleA.id, roleB.id].sort());
-    const reloaded = await ds.getRepository(User).findOneByOrFail({ id: person.id });
-    expect(reloaded.firstName).toBe('Changed');
-    expect(scoped.roles.map((r) => r.id)).toEqual([roleB.id]);
+    const [reloaded] = await db.admin.query(`SELECT "firstName", regional_format, updated_at FROM users WHERE id = $1`, [person.id]);
+    expect(reloaded).toMatchObject({ firstName: 'Changed', regional_format: { dateOrder: 'DMY', numberFormat: null } });
+    // The caller's object holds what the database wrote, and its roles as it loaded them.
+    expect(scoped.updatedAt.getTime()).toBe(reloaded.updated_at.getTime());
+    expect(scoped.roles.map((r) => r.id)).toEqual([roleA.id]);
+  });
+
+  it('saveIdentity says so when the database does not let the company change the person, and changes nothing', async () => {
+    const person = await personInBothTenants();
+    // B sees its member, homed in A, and governs their membership, not them: a plain `save` of
+    // theirs ends without error and changes nothing (the mechanism, above). The writer refuses.
+    await expect(
+      db.asTenant(orgB.id, async (m) => {
+        const loaded = await loadScoped(m, person.id, orgB.id);
+        loaded.firstName = 'Changed';
+        return saveIdentity(m, loaded);
+      }),
+    ).rejects.toThrow(/was read but not changed \(firstName\)/);
+    expect((await db.admin.query(`SELECT "firstName" FROM users WHERE id = $1`, [person.id]))[0].firstName).toBe('Ana');
+    expect(await roleIdsOf(person.id)).toEqual([roleA.id, roleB.id].sort());
+  });
+
+  it('saveIdentity writes nothing when nothing changed, and nothing of a row the company does not see', async () => {
+    const person = await personInBothTenants();
+    const [{ xmin: before }] = await db.admin.query(`SELECT xmin::text FROM users WHERE id = $1`, [person.id]);
+    await db.asTenant(orgA.id, async (m) => saveIdentity(m, await loadScoped(m, person.id, orgA.id)));
+    const [{ xmin: after }] = await db.admin.query(`SELECT xmin::text FROM users WHERE id = $1`, [person.id]);
+    expect(after).toBe(before);
+
+    const stranger = await db.admin.manager.findOneByOrFail(User, { id: person.id });
+    stranger.firstName = 'Changed';
+    const other = await db.admin.getRepository(Organization).save({ legalName: `IW C ${Date.now()}` } as Organization);
+    await expect(db.asTenant(other.id, (m) => saveIdentity(m, stranger))).rejects.toThrow(/is not one this unit of work reads/);
+    expect((await db.admin.query(`SELECT "firstName" FROM users WHERE id = $1`, [person.id]))[0].firstName).toBe('Ana');
   });
 
   it('replaceRolesInOrganization swaps the role in one tenant and never touches the other', async () => {

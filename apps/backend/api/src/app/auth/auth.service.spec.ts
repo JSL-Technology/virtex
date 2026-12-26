@@ -71,7 +71,6 @@ describe('AuthService', () => {
   const mockUsersService = {
       findUserForAuth: jest.fn(),
       findUserByIdForAuth: jest.fn(),
-      findOneByEmail: jest.fn(),
       save: jest.fn(),
       update: jest.fn(),
   }

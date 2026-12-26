@@ -56,7 +56,7 @@ describeWithDb('SignupIdentityService', () => {
       const founder = await identity.prepareFounder(tx, data);
       await stampTenantOnTransaction(tx, id);
       const { administrator } = await createDefaultTenantRoles(tx, id);
-      const user = await founder.enrol(organization, administrator);
+      const user = { id: await founder.enrol(organization, administrator) };
       return { founder, user, organization, administrator };
     });
   };
@@ -97,7 +97,8 @@ describeWithDb('SignupIdentityService', () => {
     });
     expect(founder.isNewIdentity).toBe(true);
 
-    const stored = await ds.getRepository(User).findOneOrFail({ where: { id: user.id } });
+    // Read by the administrator: the transaction above no longer acts for anyone.
+    const stored = await admin.getRepository(User).findOneOrFail({ where: { id: user.id } });
     expect(stored).toMatchObject({ email, organizationId: first.organization.id, isEmailVerified: true, status: UserStatus.ACTIVE });
     // Written as the person the signup created, in its transaction: one row, with their hash.
     expect(await passwordOf(user.id)).toBe('argon-hash-of-the-first-signup');
@@ -106,7 +107,7 @@ describeWithDb('SignupIdentityService', () => {
   });
 
   it('somebody who already uses the product: the same identity, the new company’s administrator role, nothing else touched', async () => {
-    const [before] = await ds.getRepository(User).find({ where: { email } });
+    const [before] = await admin.getRepository(User).find({ where: { email } });
     const passwordBefore = await passwordOf(before.id);
     const rolesBefore = await rolesOf(before.id);
 
@@ -121,7 +122,7 @@ describeWithDb('SignupIdentityService', () => {
     expect(founder.isNewIdentity).toBe(false);
     expect(user.id).toBe(before.id);
 
-    const after = await ds.getRepository(User).findOneOrFail({ where: { id: before.id } });
+    const after = await admin.getRepository(User).findOneOrFail({ where: { id: before.id } });
     // Their password, name, phone and home company are theirs; founding a company changes none of it.
     expect(passwordBefore).toBe('argon-hash-of-the-first-signup');
     expect(await passwordOf(before.id)).toBe(passwordBefore);

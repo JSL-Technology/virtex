@@ -1224,6 +1224,215 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
   `timestamp`. Las filas creadas se quedan: una fila con sus valores por defecto es lo que creaba el
   camino perezoso.
 
+## 5e-7 · Las personas (`users`)
+
+Una fila es una persona en toda la plataforma:
+
+- su nombre, su correo, su teléfono y su foto;
+- su empresa de casa y el estado que la bloquea;
+- el hash de una invitación pendiente.
+
+La tabla no tenía política. Medido con el código de `01b6b1c9`, como `virtex_app`:
+
+- Una conexión sin nadie leía a todas. En la base de pruebas eran 273 personas de 88 empresas, con
+  los 3 hashes de las invitaciones pendientes. En `virtex_probe`, 67 personas de 14 empresas.
+- Una petición de una empresa renombraba a 272 personas que no eran de su casa ni miembros suyos
+  (66 de 67 en `virtex_probe`).
+
+Al revisar los caminos aparecieron cuatro defectos más, con evidencia en `soluciones-fragiles.md`:
+
+- F-12: la pertenencia de la empresa de casa la escribía el inicio de sesión, como remiendo.
+- F-13: una empresa de la que la persona era miembro la borraba de toda la plataforma.
+- F-14: quien terminaba una suplantación, y el fundador de una segunda empresa, recibían un token
+  de versión 0, rechazado en su primera petición.
+- F-15: `saveIdentity` no comprobaba que la fila hubiera cambiado.
+
+Migración `1790201900000-UserRowSecurity`:
+
+- **Políticas.**
+  - `users_own` (lectura): la fila de la persona de la conexión.
+  - `users_own_changes` (cambio): la persona cambia su fila mientras está ACTIVE, y la deja ACTIVE.
+    Nadie levanta ni pone su propio bloqueo. Canjear una invitación es una función.
+  - `users_company_people` (lectura): una empresa ve a las personas de su casa y a sus miembros,
+    también los suspendidos.
+  - `users_company_home_changes` (cambio) y `users_company_arrivals` (alta): solo la empresa de casa
+    cambia o crea a una persona, y la fila sigue en esa casa. Las demás empresas gobiernan su
+    pertenencia, no a la persona.
+  - Nadie borra a una persona directamente: lo hace `membership_leave`.
+  - `users_memberships`, `users_credentials`, `users_session_registry` y `users_people_directory`:
+    las funciones acotadas de sus dueños, cada una con sus permisos y su propio WHERE.
+- **Invariantes que ahora tiene la base de datos.**
+  - La casa de una persona es una de sus empresas. `users_join_home` escribe la pertenencia de la
+    casa al crear a la persona o al cambiarle la casa, si falta. La migración escribe las que
+    faltaban. El inicio de sesión ya no escribe nada (F-12).
+  - Una casa cambia solo cuando la persona la deja. `users_home_moves_by_leaving` rechaza, en una
+    sesión de esta versión, cualquier cambio de `organization_id` hacia una empresa que no haga
+    `membership_leave`. Se admite el cambio a ninguna (`ON DELETE SET NULL`).
+  - Una persona se va solo cuando nadie la tiene. `membership_leave` bloquea a la persona y quita la
+    pertenencia de la empresa de la conexión. Después:
+    - si le queda otra, mueve allí la casa cuando era esta empresa y responde `stays`;
+    - si no le queda ninguna y la casa era esta empresa o ninguna, la borra y responde `gone`;
+    - si no le queda ninguna pero la casa es otra empresa, responde `stays` (F-13).
+
+    Dos empresas que la dejan a la vez deciden una detrás de otra, cada una sobre lo que confirmó la
+    otra.
+- **`organization_people`, las personas que una empresa ha tenido.** Una fila por empresa y persona
+  que alguna vez perteneció a ella.
+  - La escribe `organization_people_record` al crearse una pertenencia.
+  - Se borra solo con la persona o la empresa.
+  - La aplicación solo la lee, y solo la parte de su empresa.
+  - La migración la llena desde las pertenencias, las casas, el rastro de auditoría y las columnas
+    de autor de las tablas de cada empresa.
+
+  Una política de «miembros actuales» habría borrado los nombres de los autores que ya se fueron: en
+  el rastro de auditoría de la base de pruebas, 10 de los 20 pares empresa–autor.
+- **Funciones de `virtex_people_directory`:**
+
+| Función | Qué hace |
+|---|---|
+| `user_mail_recipient(dirección)` | A quién nombra una dirección y lo que necesita un correo para ella: id, dirección, nombre y idioma. Para los pasos que empiezan por una dirección sin probar (inicio de sesión, petición de restablecimiento, invitación a una cuenta existente) y para comprobar que una dirección está libre. |
+| `user_invitation_holder(hash)` | De quién es una invitación pendiente y viva, y su nombre. |
+| `user_invitation_redeem(hash)` | Gasta la invitación de la persona de la conexión: la cuenta pasa a ACTIVE, su dirección queda verificada y el token se borra. Solo para la persona que nombra, una vez, antes de caducar. |
+| `organization_people_names(personas)` | Los nombres de las personas de la empresa de la conexión, pasadas y presentes. Nada más de ellas. |
+| `invitation_invitees(invitaciones)` | La dirección y el nombre de quien la empresa ha invitado y aún no ha respondido. |
+| `invitation_inviters(invitaciones)` | El nombre de quien invitó a la persona de la conexión, en las invitaciones que no ha respondido. |
+
+- El dueño no inicia sesión ni salta RLS. Lee solo las columnas que esas funciones devuelven o
+  comparan, y actualiza solo lo que cambia al canjear una invitación.
+- La migración amplía dos políticas ya instaladas:
+  - `user_organizations` gana `memberships_home_joins`;
+  - `organization_invitations` gana `invitations_people_directory`.
+
+  La clasificación lo declara en `extendedBy`, y su prueba comprueba cada `CREATE POLICY` en el
+  conjunto de migraciones que la declaran.
+- **Límite que no se elimina.** Como en 5e-6, las funciones acotan lo que alcanza una conexión sin
+  nadie o de otro contexto. No acotan el código de la aplicación: como `virtex_app` puede encontrar
+  el id de una persona por su dirección y actuar como ella. Lo acotan la revisión,
+  `verify:security` y el rastro de auditoría.
+
+### Cambios en la aplicación
+
+- **`PeopleDirectory`** (`users/persistence/people-directory.ts`) envuelve las funciones:
+  `addressedBy`, `invitationHolder`, `redeemInvitation`, `inviteesOf`, `invitersOf`. Las búsquedas
+  por dirección del inicio de sesión, la recuperación de contraseña, el segundo factor, el inicio
+  con redes sociales, las invitaciones y el cambio de correo pasan por ella.
+- **Los nombres de los autores** salen de `namesOfCompanyPeople` (`shared/tenancy/company-people.ts`):
+  - el rastro de auditoría y el resumen;
+  - compras, cobros, integraciones, hojas de datos;
+  - ajustes de auditoría y plan de cuentas.
+- **Quitar a una persona** (`UsersService.remove`) es `MembershipService.leave`: la base de datos
+  decide si se queda o se va, y la borra ella. La aplicación ya no borra la fila.
+- **`MembershipService.listFor`** ya no escribe la pertenencia que falta (F-12).
+- **Su propio teléfono y su identidad federada** se escriben como la persona
+  (`recordVerifiedPhone`, `linkFederatedIdentity`), no con el `update` genérico.
+- **El alta.**
+  - `SignupIdentityService.prepareFounder` pregunta a `user_mail_recipient` si la dirección ya es
+    de alguien.
+  - `enrol` devuelve el id, y el onboarding lee al fundador cuando ya es miembro de la empresa nueva.
+  - La finalización repetida lee al fundador como la empresa que creó.
+- **El principal** de quien termina una suplantación y el del fundador se leen como cualquier inicio
+  de sesión, con `findUserByIdForAuth` (F-14).
+- **`saveIdentity`** escribe solo las columnas que cambiaron, con un UPDATE por fila, y falla si no
+  cambió exactamente esa fila (F-15). Nunca escribe una relación.
+- **Los titulares de un rol** se cuentan sobre `user_roles`, no sobre las filas de las personas:
+  - `IsOrganizationOwnerPolicy` y `RolesService` lo hacen así;
+  - quien tiene un rol puede no ser alguien que esta empresa vea todavía;
+  - contarlo como nadie habría borrado un rol en uso.
+- **Herramientas:**
+  - `probe-cleanup`, `demo-tenant`, `qa-company-session` y `cross-tenant-membership` crean y buscan
+    a las personas como su empresa o por el directorio;
+  - `verify:rls-runtime` lee como la petición.
+
+### Pruebas que se corrigieron, y por qué no se debilitan
+
+Desde esta migración, crear a una persona con casa escribe esa pertenencia. Las specs que la
+insertaban a mano chocaban con `PK_user_organizations`. Cada una quita solo esa inserción y lo dice
+en un comentario. Lo que comprueban no cambia:
+
+- `refresh-token-row-security`, `roles-held`, `previous-version-sessions`, `branches.service`,
+  `pos-branch-scope`;
+- `membership-row-security`, que además exige que la pertenencia de casa exista.
+
+Otros cambios:
+
+- `role-row-security`: el «ajeno» tiene ahora casa en una empresa propia. Antes no tenía ninguna, y
+  eso ya no es una persona que la base de datos admita.
+- `identity-writes.spec`:
+  - la persona la crea su empresa de casa y la cambia su empresa de casa;
+  - una prueba nueva exige que otra empresa no pueda cambiarla, y que el escritor lo diga.
+- `legal-acceptance-row-security` y `user-security-row-security` borran a la persona con
+  `membership_leave` y exigen `gone`.
+- `users.service.spec` observa la escritura en `saveIdentity`, no en un `save` del doble; lo que
+  escribe se prueba en PostgreSQL.
+- `tenant-onboarding.service.spec` contesta la pregunta por la dirección según el SQL que se hace,
+  en lugar de una cola de `findOne`.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `users-row-security.integration.spec.ts`, como `virtex_app`, 11 pruebas.
+  - Visibilidad: nadie ve a nadie; la persona ve su fila; su empresa la ve; otra empresa no.
+  - Solo la empresa de casa cambia o crea a la persona, y nadie la borra directamente. La persona
+    cambia su fila mientras está activa, y nunca su propio estado.
+  - La pertenencia de casa se escribe con la persona, y el libro registra cada empresa en la que
+    entra. La aplicación no escribe el libro.
+  - La casa cambia solo al dejarla. Una persona con casa en otra empresa y sin pertenencia se queda
+    (F-13).
+  - Dos bajas simultáneas de la misma persona, en tres rondas: una espera a la otra
+    (`pg_blocking_pids`) y responden `['stays', 'gone']`.
+  - `user_mail_recipient` devuelve solo `[email, first_name, id, preferred_language]`. El rol dueño
+    no lee teléfono ni casa, ni cambia el correo, ni borra, ni salta RLS.
+  - Una invitación se canjea una vez, como la persona que nombra, y antes de caducar.
+  - Los nombres de las personas pasadas y presentes, y de nadie que la empresa no tuviera.
+  - Invitados e invitadores, y nadie más.
+- `identity-writes.spec.ts`: 9 pruebas, 2 nuevas (F-15).
+- `principal-token-version.integration.spec.ts`: 2 pruebas nuevas (F-14), con los servicios reales.
+- `previous-version-sessions.spec.ts`: 16 pruebas. La baja emula también el cambio de casa de la
+  versión anterior (`users.service.ts:468-474` de de0f62de), y `users` entra en la lista de tablas
+  que lo declaran.
+- Discriminación:
+  - con el esquema anterior fallan las 11 de `users-row-security`, cada una por lo que prueba (por
+    ejemplo «Expected: "stays" / Received: "gone"» en F-13, o el bloqueo que no espera);
+  - con el cuerpo anterior de `saveIdentity`, el `save` desde la otra empresa termina sin error y
+    el nombre guardado no cambia;
+  - con el código de `01b6b1c9`, el principal sale con versión 0 sobre una guardada de 2.
+- `verify:rls-runtime`: 9 comprobaciones nuevas, 102 en total, con los servicios reales.
+  - Sin nadie no se ve a nadie. La persona ve su fila y su empresa la ve; otra empresa ni la ve ni
+    la renombra.
+  - Nadie cambia la casa escribiendo la fila.
+  - La dirección se resuelve sin nadie, y solo con lo que un correo necesita.
+  - Una empresa nombra a su gente y a nadie más; sin empresa, a nadie.
+- `verify:rls`: 19 tablas con políticas propias. Quedan 8 de identidad o tenencia.
+- `verify:previous-version` con de0f62de sobre este esquema: los 10 pasos pasan (arranque, cobros,
+  facturación, compras, asientos, libro mayor, aprobaciones, el contrato de autenticación como
+  `virtex_app` y la carga).
+- La suite completa del backend: 588 suites y 7300 pruebas.
+- Ida y vuelta de la migración, sin la clave aleatoria `\restrict` de `pg_dump`:
+  - antes `5f3c2eb59fba7001`, `down` `5f3c2eb59fba7001`;
+  - `up` `7ce4d5ead038d2da`, `up` otra vez `7ce4d5ead038d2da`.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos.** La migración escribe las pertenencias de casa que faltaban y llena
+  `organization_people`. No cambia ni borra ninguna fila de `users`.
+- **Versión anterior.** Conserva lo suyo en `users` (`previous_version_sessions`), que no tenía RLS
+  en su esquema, y la regla del cambio de casa no le aplica.
+  - Da de alta por SSO sin pertenencia, y `users_join_home` la escribe por ella.
+  - Al quitar a un miembro cambia ella la casa, y el disparador encuentra la pertenencia ya escrita.
+  - No llama a `membership_leave`, y conserva su `DELETE`.
+  - El libro lo escribe la base de datos, sea cual sea la versión que crea la pertenencia.
+  - La versión siguiente retira la política y el `DELETE` (`tools/db/awaiting-removal.json`).
+- **Recuperación.** Se revierte la imagen, no el esquema. El `down`:
+  - quita políticas, disparadores y funciones;
+  - devuelve el `membership_leave` anterior;
+  - retira los permisos de los roles, desactiva RLS y borra `organization_people`.
+
+  Las pertenencias de casa que escribió se quedan: cada una es lo que habría escrito el inicio de
+  sesión.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -1390,12 +1599,12 @@ de código de producción. Se corrigieron sin tocar la línea base:
 
 ## Tablas que siguen sin política propia
 
-Las 9 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 8 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
 | D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), ~~`roles`~~, ~~`user_roles`~~ (5d-6) | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
-| E | `users`, ~~`user_security`~~ (5e-6), ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), ~~`mcp_oauth_tokens`~~ (5e-5), `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
+| E | ~~`users`~~ (5e-7), ~~`user_security`~~ (5e-6), ~~`refresh_tokens`~~ (5e-3), ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), ~~`mcp_oauth_codes`~~ (5e-4), ~~`mcp_oauth_tokens`~~ (5e-5), `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |

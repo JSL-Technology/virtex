@@ -213,7 +213,6 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
 export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'organizations', why: 'El registro de inquilinos. Acotarlo por inquilino es circular.' },
 
-  { table: 'users', why: 'Se lee para autenticar, antes de que exista contexto de inquilino. `organization_id` es nullable: una persona puede no pertenecer aún a ninguna empresa.' },
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
   { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
 
@@ -247,6 +246,11 @@ export interface ScopedTable {
   readonly scope: string;
   /** The migration that installs the policies. */
   readonly migration: string;
+  /**
+   * Later migrations that add policies of their own to the table, oldest first. Each of
+   * `policies` is created, by name, by `migration` or by one of these.
+   */
+  readonly extendedBy?: readonly string[];
   /**
    * The policies kept for the previous version until the next one drops them, by name, with whom
    * they admit (docs/operacion/releases-y-reversion.md). Only these, `policies` and the schema
@@ -356,10 +360,12 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
       'memberships_company_updates',
       'memberships_company_revokes',
       'memberships_leave_finds',
+      'memberships_home_joins',
     ],
     scope:
-      'Su persona la ve en todas sus empresas (la autenticación las lista en la unidad de trabajo de la persona), y la empresa en la que está ve a sus miembros. Solo esa empresa concede, suspende o retira la pertenencia: aceptar una invitación escribe como la empresa que invita, y crear o vincular una empresa escribe como ella. Al retirar a alguien, `membership_leave` le dice a la empresa si la identidad sigue en otra, y nada más sobre dónde.',
+      'Su persona la ve en todas sus empresas (la autenticación las lista en la unidad de trabajo de la persona), y la empresa en la que está ve a sus miembros. Solo esa empresa concede, suspende o retira la pertenencia: aceptar una invitación escribe como la empresa que invita, y crear o vincular una empresa escribe como ella. Al retirar a alguien, `membership_leave` le dice a la empresa si la identidad sigue en otra, y nada más sobre dónde. La de la empresa de origen de cada persona la escribe la base de datos al crearla o al cambiar su casa (`users_join_home`, por `memberships_home_joins`).',
     migration: '1790200600000-MembershipRowSecurity',
+    extendedBy: ['1790201900000-UserRowSecurity'],
     previousVersion: {
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,
@@ -373,10 +379,12 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
       'invitations_company_updates',
       'invitations_addressee_reads',
       'invitations_addressee_declines',
+      'invitations_people_directory',
     ],
     scope:
-      'La empresa que invita la lee y la escribe: la envía, la renueva, la retira, y la acepta en su nombre, porque aceptarla concede la pertenencia y el rol en ella. Su destinatario la lee desde la empresa en la que esté actuando y la rechaza solo por `organization_invitation_decline`, que cambia la respuesta y nada más. Nadie la borra.',
+      'La empresa que invita la lee y la escribe: la envía, la renueva, la retira, y la acepta en su nombre, porque aceptarla concede la pertenencia y el rol en ella. Su destinatario la lee desde la empresa en la que esté actuando y la rechaza solo por `organization_invitation_decline`, que cambia la respuesta y nada más. Nadie la borra. `virtex_people_directory` lee de ellas lo que nombra a sus personas (`invitation_invitees`, `invitation_inviters`).',
     migration: '1790200900000-OrganizationInvitationRowSecurity',
+    extendedBy: ['1790201900000-UserRowSecurity'],
     previousVersion: {
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,
@@ -482,6 +490,35 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,
     },
+  },
+  {
+    table: 'users',
+    policies: [
+      'users_own',
+      'users_own_changes',
+      'users_company_people',
+      'users_company_home_changes',
+      'users_company_arrivals',
+      'users_memberships',
+      'users_credentials',
+      'users_session_registry',
+      'users_people_directory',
+    ],
+    scope:
+      'La persona ve su fila y la cambia mientras está activa, sin poder cambiar su estado. Una empresa ve a quienes tienen en ella su casa y a sus miembros; solo la empresa de origen crea a la persona y cambia su fila. Nadie mueve su casa escribiendo la fila (`users_home_moves_by_leaving`): la mueve, o borra a la persona cuando nadie más la tiene, `membership_leave`, bajo bloqueo de la persona. Antes de autenticar y fuera de la gente de quien lee, funciones de `virtex_people_directory`: `user_mail_recipient` (quién es una dirección y lo que un correo necesita), `user_invitation_holder` y `user_invitation_redeem`, `organization_people_names` (los nombres de la gente que la empresa ha tenido), `invitation_invitees` e `invitation_inviters`.',
+    migration: '1790201900000-UserRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
+  },
+  {
+    table: 'organization_people',
+    policies: ['organization_people_directory'],
+    companyReadNamedTenantIsolation: true,
+    scope:
+      'La gente que cada empresa ha tenido, pasada y presente: una fila por empresa y persona que fue alguna vez de ella, escrita por la base de datos al crearse la pertenencia y desde los registros de la empresa en su migración, y que solo se va con la persona o con la empresa. Cada empresa lee la suya (`tenant_isolation`, solo SELECT); `organization_people_names` la usa para dar los nombres, y nada más, de quien firmó sus registros.',
+    migration: '1790201900000-UserRowSecurity',
   },
 ];
 

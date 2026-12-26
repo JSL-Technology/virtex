@@ -152,13 +152,19 @@ export class AuthService extends SessionSwitchPort {
     // is what leaked it — so this says nothing the wrong-password branch above does not.
     await this.assertNotLockedOut(user, lockoutUntil, isLockedOut, ipAddress, userAgent, correlationId);
 
-    if (user.status !== UserStatus.ACTIVE) {
+    // The credential is proven: now the person's principal — their status, every role they hold and
+    // the companies they may act in, read as them (`UsersService.findUserByIdForAuth`). Their
+    // status is theirs to read once they are proven, not before (`UserRowSecurity1790201900000`).
+    const principal = await this.usersService.findUserByIdForAuth(user.id);
+    if (!principal) throw new AuthException(AuthError.INVALID_CREDENTIALS);
+
+    if (principal.status !== UserStatus.ACTIVE) {
        this.eventEmitter.emit(
            AuthEvents.LOGIN_FAILED,
            new AuthLoginFailedEvent(user.id, user.email, 'User Inactive/Blocked', ipAddress, userAgent, correlationId)
        );
 
-       if (user.status === UserStatus.BLOCKED) {
+       if (principal.status === UserStatus.BLOCKED) {
            throw new AuthException(AuthError.USER_BLOCKED);
        } else {
            throw new AuthException(AuthError.USER_INACTIVE);
@@ -168,11 +174,6 @@ export class AuthService extends SessionSwitchPort {
     // Login is the only moment the plaintext is legitimately available, so it is the only
     // chance to transparently upgrade a hash created under weaker Argon2 parameters.
     if (storedHash) await this.upgradePasswordHashIfNeeded(user.id, storedHash, password);
-
-    // The credential is proven: now the person's principal — every role they hold and the companies
-    // they may act in, read as them (`UsersService.findUserByIdForAuth`).
-    const principal = await this.usersService.findUserByIdForAuth(user.id);
-    if (!principal) throw new AuthException(AuthError.INVALID_CREDENTIALS);
 
     // 2FA Check
     if (principal.security && principal.security.isTwoFactorEnabled) {

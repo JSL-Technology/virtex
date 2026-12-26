@@ -121,6 +121,20 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
    `user_security` al confirmar la transacción que crea a la persona, si esta no la escribió. Así
    ningún camino la crea tarde, y el que la encuentre ausente lo dice como el invariante roto que
    es.
+
+   Lo mismo vale entre dos tablas. La pertenencia de la empresa de casa la escribe
+   `users_join_home` con la persona; antes la escribía el inicio de sesión cuando faltaba (F-12).
+   Y quién deja de tener a una persona lo decide una sola función con la persona bloqueada
+   (`membership_leave`): ninguna empresa borra la fila de alguien cuya casa es otra (F-13).
+
+   Lo que una empresa debe poder nombrar después de que una persona se vaya no depende de que
+   siga siendo miembro. `organization_people` registra cada empresa en la que alguien entró, la
+   escribe la base de datos, y `organization_people_names` da sus nombres y nada más.
+
+   Una escritura que las políticas no admiten no se da por hecha. Un UPDATE sobre una fila
+   visible pero no modificable cambia cero filas sin error, y el `save` de TypeORM lo da por
+   escrito. `saveIdentity` escribe solo lo que cambió y exige que cambiara exactamente esa fila
+   (F-15).
 7. **Dentro de `actAsTenantWithin`, el código ve la empresa con la que actúa la conexión.** La
    función cambiaba la empresa de la conexión y dejaba la del contexto de la petición. Lo que el
    código preguntaba (`organizationId()`, un `TenantRepository`, `withTenant`) respondía otra

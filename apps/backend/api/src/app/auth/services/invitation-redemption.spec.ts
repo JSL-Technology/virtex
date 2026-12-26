@@ -3,6 +3,7 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { PasswordRecoveryService } from './password-recovery.service';
 import { CredentialStore } from '../../users/persistence/credential-store';
+import { PeopleDirectory } from '../../users/persistence/people-directory';
 import { createHash } from 'node:crypto';
 import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
@@ -15,12 +16,14 @@ import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common
  *    password. The token is now consumed by one conditional UPDATE, which exactly one wins.
  *  - The password they chose is theirs: written as them, in the transaction that consumes the
  *    link, into the credentials row the database opened with them (`UserSecurityRowSecurity1790201800000`).
+ *  - Nobody is signed in to find whose link it is, and the person's row is theirs: the holder is
+ *    found and the invitation spent through bounded functions (`UserRowSecurity1790201900000`).
  */
 describeWithDb('invitation redemption', () => {
   jest.setTimeout(120_000);
 
-  // AUDIT-005: everything, fixtures included, as the application role (RLS on) with no company:
-  // organizations, roles and users are written as signup writes them.
+  // AUDIT-005: everything, fixtures included, as the application role (RLS on): the company is
+  // created as signup creates it, and the invited person as the company that invites them.
   let db: AppRoleHarness;
   let ds: DataSource;
   let org: Organization;
@@ -40,12 +43,13 @@ describeWithDb('invitation redemption', () => {
     service = new PasswordRecoveryService(
       db.uow.getRepository(User),
       {} as never,
-      {} as never,
+      { invalidate: jest.fn().mockResolvedValue(undefined) } as never,
       passwordService as never,
       {} as never,
       {} as never,
       db.uow,
       new CredentialStore(db.uow),
+      new PeopleDirectory(db.uow),
     );
   });
 
@@ -54,7 +58,7 @@ describeWithDb('invitation redemption', () => {
   });
 
   async function invited(rawToken: string): Promise<User> {
-    return ds.getRepository(User).save({
+    return db.asTenant(org.id, (manager) => manager.getRepository(User).save({
       firstName: 'Invitada',
       lastName: 'Prueba',
       email: `inv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`,
@@ -62,22 +66,23 @@ describeWithDb('invitation redemption', () => {
       status: UserStatus.PENDING,
       invitationToken: createHash('sha256').update(rawToken).digest('hex'),
       invitationTokenExpires: new Date(Date.now() + 60 * 60 * 1000),
-    } as unknown as User);
+    } as unknown as User));
   }
 
   it('clears the token in the database once redeemed', async () => {
     const raw = `tok-${Math.random().toString(36).slice(2)}`;
     const user = await invited(raw);
 
-    await service.setPasswordFromInvitation({ token: raw, password: 'Una-clave-larga-1' } as never);
+    expect(await service.setPasswordFromInvitation({ token: raw, password: 'Una-clave-larga-1' } as never)).toBe(user.id);
 
-    const [row] = await ds.query(
-      `SELECT "invitationToken", "invitationTokenExpires", status FROM users WHERE id = $1`,
+    const [row] = await db.admin.query(
+      `SELECT "invitationToken", "invitationTokenExpires", status, is_email_verified FROM users WHERE id = $1`,
       [user.id],
     );
     expect(row.invitationToken).toBeNull();
     expect(row.invitationTokenExpires).toBeNull();
     expect(row.status).toBe(UserStatus.ACTIVE);
+    expect(row.is_email_verified).toBe(true);
     const [credentials] = await db.admin.query(`SELECT password_hash FROM user_security WHERE user_id = $1`, [user.id]);
     expect(credentials).toEqual({ password_hash: 'argon2id$test' });
   });
@@ -92,7 +97,7 @@ describeWithDb('invitation redemption', () => {
       /every person has a row/,
     );
 
-    const [row] = await ds.query(`SELECT "invitationToken" IS NOT NULL AS pending, status FROM users WHERE id = $1`, [user.id]);
+    const [row] = await db.admin.query(`SELECT "invitationToken" IS NOT NULL AS pending, status FROM users WHERE id = $1`, [user.id]);
     expect(row).toEqual({ pending: true, status: UserStatus.PENDING });
   });
 

@@ -24,6 +24,7 @@ import { OrganizationInvitationsService } from './invitations/organization-invit
 import { OrganizationInvitationsController } from './invitations/organization-invitations.controller';
 import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 import { CredentialStore } from './persistence/credential-store';
+import { PeopleDirectory } from './persistence/people-directory';
 // SessionInvalidatorPort and PasswordVerifierPort are provided by AuthModule (imported below).
 
 @Module({
@@ -48,7 +49,8 @@ import { CredentialStore } from './persistence/credential-store';
     UserSubscriber,
     PasswordService,
     CredentialStore,
+    PeopleDirectory,
   ],
-  exports: [UsersService, UserProfilePort, TenantDataModule, CredentialStore],
+  exports: [UsersService, UserProfilePort, TenantDataModule, CredentialStore, PeopleDirectory],
 })
 export class UsersModule {}

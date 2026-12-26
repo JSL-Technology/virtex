@@ -19,6 +19,7 @@ import { CollectionActivity } from './entities/collection-activity.entity';
 import { CollectionsWorklistQueryDto, LogCollectionActivityDto } from './dto/collections.dto';
 import { REMINDER_SYSTEM, REMINDER_TONES } from './reminder-prompt';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { fullNameOf, namesOfCompanyPeople } from '../shared/tenancy/company-people';
 
 export interface CollectionsWorklistItem {
   invoiceId: string;
@@ -542,17 +543,9 @@ export class CollectionsService {
   }
 
   private async withAuthors(rows: CollectionActivity[]) {
-    const ids = [...new Set(rows.map((row) => row.userId).filter((id): id is string => !!id))];
-    const names = new Map<string, string>();
-    if (ids.length) {
-      // Only ids this company's own activities name; a member's home organization may be another.
-      const users: Array<{ id: string; firstName: string | null; lastName: string | null }> = await this.db.query(
-        `SELECT u."id", u."firstName", u."lastName" FROM "users" u WHERE u."id" = ANY($1::uuid[])`,
-        [ids],
-      );
-      for (const user of users) names.set(user.id, [user.firstName, user.lastName].filter(Boolean).join(' '));
-    }
-    return rows.map((row) => ({ ...row, userName: row.userId ? (names.get(row.userId) ?? null) : null }));
+    // The people this company has had, the ones who left included (`organization_people_names`).
+    const names = await namesOfCompanyPeople(this.db, rows.map((row) => row.userId));
+    return rows.map((row) => ({ ...row, userName: row.userId ? fullNameOf(names.get(row.userId)) : null }));
   }
 }
 

@@ -3,7 +3,6 @@ import { tenantRepositoryToken } from '../shared/tenancy/tenant-unit-of-work';
 import { ForbiddenException, ConflictException } from '@nestjs/common';
 import { RolesService } from './roles.service';
 import { Role } from './entities/role.entity';
-import { User } from '../users/entities/user.entity/user.entity';
 import { UserCacheService } from '../auth/modules/user-cache.service';
 import { AuthenticatedUser } from '../security/principal';
 import { I18nService } from '../i18n/i18n.service';
@@ -19,7 +18,8 @@ describe('RolesService — authorization', () => {
   let userCacheServiceMock: any;
 
   // Transactional entity manager used inside remove()'s transaction.
-  let userQueryBuilderMock: any;
+  /** The count of a role's assignments, as the service asks it of `user_roles`. */
+  let assignmentsQueryMock: jest.Mock;
   let roleRepoInTxMock: any;
 
   const actor = (permissions: string[]): AuthenticatedUser =>
@@ -29,21 +29,12 @@ describe('RolesService — authorization', () => {
     ({ id: 'role-id', name: 'Role', permissions, isSystemRole: false, organizationId: 'org-1', ...extra } as Role);
 
   beforeEach(async () => {
-    userQueryBuilderMock = {
-      innerJoin: jest.fn().mockReturnThis(),
-      where: jest.fn().mockReturnThis(),
-      select: jest.fn().mockReturnThis(),
-      getCount: jest.fn().mockResolvedValue(0),
-    };
+    assignmentsQueryMock = jest.fn().mockResolvedValue([{ assigned: 0 }]);
     roleRepoInTxMock = { remove: jest.fn().mockResolvedValue(undefined) };
 
     const transactionalManager = {
-      getRepository: jest.fn((entity: unknown) => {
-        if (entity === User) {
-          return { createQueryBuilder: jest.fn(() => userQueryBuilderMock) };
-        }
-        return roleRepoInTxMock; // Role
-      }),
+      query: assignmentsQueryMock,
+      getRepository: jest.fn(() => roleRepoInTxMock), // Role
     };
 
     roleRepositoryMock = {
@@ -154,16 +145,18 @@ describe('RolesService — authorization', () => {
 
     it('refuses to delete a role still assigned to users', async () => {
       roleRepositoryMock.findOne.mockResolvedValue(role(['users:view']));
-      userQueryBuilderMock.getCount.mockResolvedValue(3);
+      assignmentsQueryMock.mockResolvedValue([{ assigned: 3 }]);
 
       await expect(service.remove('role-id', 'org-1')).rejects.toThrow(ForbiddenException);
       expect(roleRepoInTxMock.remove).not.toHaveBeenCalled();
+      // Counted on the assignments, not on the people this company sees.
+      expect(assignmentsQueryMock).toHaveBeenCalledWith(expect.stringMatching(/FROM user_roles WHERE role_id = \$1/), ['role-id']);
     });
 
     it('deletes a non-system role with no assigned users', async () => {
       const target = role(['users:view']);
       roleRepositoryMock.findOne.mockResolvedValue(target);
-      userQueryBuilderMock.getCount.mockResolvedValue(0);
+      assignmentsQueryMock.mockResolvedValue([{ assigned: 0 }]);
 
       await service.remove('role-id', 'org-1');
       expect(roleRepoInTxMock.remove).toHaveBeenCalledWith(target);

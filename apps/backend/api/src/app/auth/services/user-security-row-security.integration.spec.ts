@@ -4,6 +4,7 @@ import { UserSecurity } from '../../users/entities/user-security.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { UsersService } from '../../users/users.service';
 import { CredentialStore } from '../../users/persistence/credential-store';
+import { PeopleDirectory } from '../../users/persistence/people-directory';
 import { actAsCreatedPersonWithin } from '../../shared/tenancy/tenant-job';
 import { AccountUnlockService } from './account-unlock.service';
 import { MfaOrchestratorService } from './mfa-orchestrator.service';
@@ -146,7 +147,9 @@ describeWithDb('user_security row-level security', () => {
           `qa-credentials-fugaz-${stamp}@virtex.test`,
           home,
         ]);
-        await tx.query(`DELETE FROM users WHERE id = $1`, [id]);
+        // Removed as the application removes a person who belongs nowhere else (UsersService.remove).
+        const [{ outcome }] = await tx.query(`SELECT public.membership_leave($1) AS outcome`, [id]);
+        expect(outcome).toBe('gone');
         return id as string;
       }),
     );
@@ -166,6 +169,7 @@ describeWithDb('user_security row-level security', () => {
       db.uow.getRepository(Organization),
       unused, unused, unused, unused, unused, unused, db.uow, unused, unused, unused, unused,
       credentials,
+      new PeopleDirectory(db.uow),
     );
     const email = (await db.admin.query(`SELECT email FROM users WHERE id = $1`, [alice]))[0].email;
     const candidate = await users.findCredentialsForSignIn(email);
@@ -274,6 +278,7 @@ describeWithDb('user_security row-level security', () => {
       { terminateAllSessions: async () => undefined } as never,
       db.uow,
       credentials,
+      new PeopleDirectory(db.uow),
     );
     const outcomes = await Promise.all(
       ['primera-nueva', 'segunda-nueva', 'tercera-nueva'].map((password) =>

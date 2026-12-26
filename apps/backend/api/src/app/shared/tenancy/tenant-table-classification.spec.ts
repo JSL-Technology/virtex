@@ -51,18 +51,23 @@ describe('la clasificación de tablas por inquilino', () => {
         !entry.policies.length ||
         entry.policies.includes('tenant_isolation') ||
         entry.scope.trim().length < 10 ||
-        !/^\d{13}-[A-Za-z0-9]+$/.test(entry.migration),
+        ![entry.migration, ...(entry.extendedBy ?? [])].every((migration) => /^\d{13}-[A-Za-z0-9]+$/.test(migration)),
     ).map((entry) => entry.table);
     expect(malformed).toEqual([]);
   });
 
   /**
-   * La migración que nombra una tabla con políticas propias tiene que existir y crear esas
-   * políticas con ese nombre: es la prueba escrita de dónde salió cada una.
+   * Las migraciones que nombra una tabla con políticas propias tienen que existir y crear esas
+   * políticas con ese nombre: es la prueba escrita de dónde salió cada una. Una migración posterior
+   * que añade una política la nombra en `extendedBy`, y las de `extendedBy` son posteriores.
    */
   it('la migración de cada tabla con políticas propias existe y crea esas políticas', () => {
     for (const entry of SCOPED_TABLES) {
-      const source = readFileSync(join(__dirname, '..', '..', 'database', 'migrations', `${entry.migration}.ts`), 'utf8');
+      const migrations = [entry.migration, ...(entry.extendedBy ?? [])];
+      expect([...migrations].sort()).toEqual(migrations);
+      const source = migrations
+        .map((migration) => readFileSync(join(__dirname, '..', '..', 'database', 'migrations', `${migration}.ts`), 'utf8'))
+        .join('\n');
       for (const policy of entry.policies) expect(source).toContain(`CREATE POLICY ${policy}`);
     }
   });

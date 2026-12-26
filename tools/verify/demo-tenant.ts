@@ -56,7 +56,8 @@ async function main() {
   const localization = app.get(LocalizationService);
   const saas = app.get(SaasService);
 
-  const existing = await ds.query('SELECT id FROM users WHERE email = $1', [EMAIL]);
+  // Whom the address names, as the application asks it before anyone is signed in.
+  const existing = await ds.query('SELECT id FROM public.user_mail_recipient($1)', [EMAIL]);
   if (existing.length > 0) {
     console.log(`El usuario ${EMAIL} ya existe. Nada que hacer.`);
     await app.close();

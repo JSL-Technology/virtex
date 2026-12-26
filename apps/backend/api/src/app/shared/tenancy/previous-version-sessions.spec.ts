@@ -76,12 +76,8 @@ describeWithDb('the previous version over the person tables', () => {
         return id;
       }),
     );
-    await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($1, $3), ($4, $2)`, [
-      person,
-      companyA,
-      companyB,
-      stranger,
-    ]);
+    // Both are members of A, their home, by `users_join_home`; `person` also of B.
+    await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [person, companyB]);
     await db.admin.query(
       `INSERT INTO notification (title, body, "userId", organization_id) VALUES ('De A', 'x', $1, $2), ('Personal', 'x', $1, NULL)`,
       [person, companyA],
@@ -154,19 +150,26 @@ describeWithDb('the previous version over the person tables', () => {
       [`previous-sessions-${randomUUID()}@example.test`, companyA],
     );
     try {
-      await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($1, $3)`, [leaving, companyA, companyB]);
+      // A member of A, their home (`users_join_home`), and of B.
+      await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [leaving, companyB]);
       // users.service.ts:454: the membership goes (membership.service.ts:91), then the identity
-      // only if none is left (:464, :467), in one transaction with the removing company stamped.
+      // only if none is left (:464, :467), or else their home moves to a company they are still in
+      // when it was the one they left (:468-474), in one transaction with the removing company stamped.
       const left = await asPreviousVersion(companyA, async (runner) => {
         await runner.startTransaction();
         await runner.query(`DELETE FROM user_organizations WHERE user_id = $1 AND organization_id = $2`, [leaving, companyA]);
+        const [{ organization_id: home }] = await runner.query(`SELECT id, organization_id FROM users WHERE id = $1`, [leaving]);
         const [{ count }] = await runner.query(`SELECT count(*)::int AS count FROM user_organizations WHERE user_id = $1`, [leaving]);
         if (count === 0) await runner.query(`DELETE FROM users WHERE id = $1`, [leaving]);
+        else if (home === companyA) {
+          const [next] = await runner.query(`SELECT organization_id FROM user_organizations WHERE user_id = $1 LIMIT 1`, [leaving]);
+          await runner.query(`UPDATE users SET organization_id = $2 WHERE id = $1`, [leaving, next.organization_id]);
+        }
         await runner.commitTransaction();
         return count;
       });
       expect(left).toBe(1);
-      expect(await db.admin.query(`SELECT count(*)::int AS count FROM users WHERE id = $1`, [leaving])).toEqual([{ count: 1 }]);
+      expect(await db.admin.query(`SELECT organization_id FROM users WHERE id = $1`, [leaving])).toEqual([{ organization_id: companyB }]);
       // The same count from this version's connection of that company sees none: which is why this
       // version decides through membership_leave, and the previous one can count.
       expect(
@@ -565,6 +568,7 @@ describeWithDb('the previous version over the person tables', () => {
       'user_organizations',
       'user_roles',
       'user_security',
+      'users',
       'verification_codes',
     ]);
   });

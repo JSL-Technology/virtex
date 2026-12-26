@@ -11,6 +11,7 @@ import { User, UserStatus } from '../entities/user.entity/user.entity';
 import { OrganizationInvitationsService } from './organization-invitations.service';
 import { expectLocalizedError } from '../../i18n/testing/expect-localized-error';
 import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import { AddressedPerson, PeopleDirectory } from '../persistence/people-directory';
 
 /**
  * An invitation for an existing account is a REQUEST: nothing is granted until its addressee — and
@@ -33,6 +34,7 @@ describeWithDb('OrganizationInvitationsService', () => {
   let adminRoleB: Role;
   let viewerRoleB: Role;
   let inviter: User;
+  let directory: PeopleDirectory;
 
   const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -44,7 +46,6 @@ describeWithDb('OrganizationInvitationsService', () => {
       db.uow.getRepository(UserOrganization),
       db.uow.getRepository(Organization),
       cache as never,
-      db.uow,
       { runAfterCommit: async (_manager: unknown, _describe: string, run: () => Promise<unknown>) => run() } as never,
     );
     mail = { sendOrganizationInvitationEmail: jest.fn() };
@@ -57,6 +58,7 @@ describeWithDb('OrganizationInvitationsService', () => {
       { enforceLimit: jest.fn() } as never,
       db.uow,
       roles,
+      (directory = new PeopleDirectory(db.uow)),
     );
     /**
      * The addressee's own requests come from the company they are in — A, for every person here —
@@ -88,13 +90,20 @@ describeWithDb('OrganizationInvitationsService', () => {
     await db?.close();
   });
 
-  async function personOfA(): Promise<User> {
-    const user = await db.admin.getRepository(User).save({
-      firstName: 'Ana', lastName: 'A', email: `person-${unique()}@example.test`,
+  /**
+   * A person of A, as an invitation finds them: by their address, through the directory, which is
+   * all an inviting company may know of somebody who is not one of its people.
+   */
+  async function personOfA(): Promise<AddressedPerson> {
+    const email = `person-${unique()}@example.test`;
+    await db.admin.getRepository(User).save({
+      firstName: 'Ana', lastName: 'A', email,
       organizationId: orgA.id, status: UserStatus.ACTIVE,
     } as unknown as User);
-    await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [user.id, orgA.id]);
-    return user;
+    // A member of A: the database writes the membership of their home company with them (`users_join_home`).
+    const found = await db.asTenant(orgB.id, () => directory.addressedBy(email));
+    if (!found) throw new Error(`the directory does not find ${email}`);
+    return found;
   }
 
   const actor = () => ({ id: inviter.id, permissions: ['*'] }) as never;

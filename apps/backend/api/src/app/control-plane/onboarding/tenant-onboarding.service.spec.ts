@@ -53,12 +53,17 @@ describe('TenantOnboardingService', () => {
     release: jest.fn(),
     manager: {
       findOne: jest.fn(),
+      // The founder's row, read back once they are the new company's member.
+      findOneOrFail: jest.fn(async (_entity: unknown, { where }: { where: { id: string } }) => ({ id: where.id, email: 'test@example.com' })),
       create: jest.fn(),
       save: jest.fn(),
       // What `actAsCreatedTenant` asks of the signup's transaction: it is one, acting for no company
       // yet. The setting itself is proven in PostgreSQL (`act-as-created-tenant.integration.spec.ts`).
       queryRunner: { isTransactionActive: true },
-      query: jest.fn(async () => [{ acting: '' }]),
+      // Answered by what it asks: whom the address names (`user_mail_recipient`: nobody, a new
+      // identity) and which company the transaction acts for (none yet). The function itself is
+      // proven in PostgreSQL (`users-row-security.integration.spec.ts`).
+      query: jest.fn(async (sql: string) => (sql.includes('user_mail_recipient') ? [] : [{ acting: '' }])),
     },
   };
 
@@ -227,7 +232,6 @@ describe('TenantOnboardingService', () => {
       runInTransaction();
       (mockQueryRunner.manager.findOne as jest.Mock)
         .mockResolvedValueOnce(pending) // the pending registration
-        .mockResolvedValueOnce(null) // materializeAccount: no identity with this email yet
         .mockResolvedValueOnce({ id: 'existing-org' }); // an organization already holds the tax id
 
       await expect(
@@ -243,7 +247,6 @@ describe('TenantOnboardingService', () => {
       runInTransaction();
       (mockQueryRunner.manager.findOne as jest.Mock)
         .mockResolvedValueOnce(pending)
-        .mockResolvedValueOnce(null) // no identity with this email yet
         .mockResolvedValueOnce(null) // nothing in THIS region holds the tax id
         .mockResolvedValueOnce({ id: 'plan-1', slug: 'pro' }); // the plan exists
       mockOrganizationsService.create.mockResolvedValue({ id: 'new-org', legalName: 'Test Org' });
@@ -268,7 +271,6 @@ describe('TenantOnboardingService', () => {
       runInTransaction();
       (mockQueryRunner.manager.findOne as jest.Mock)
         .mockResolvedValueOnce(pending)
-        .mockResolvedValueOnce(null) // no identity with this email yet
         .mockResolvedValueOnce(null) // nothing holds the tax id
         .mockResolvedValueOnce(null); // the plan slug resolves to nothing
       mockOrganizationsService.create.mockResolvedValue({ id: 'new-org', legalName: 'Test Org' });

@@ -46,7 +46,6 @@ describeWithDb('overview', () => {
 
     overview = new OverviewService(
       auditLogs,
-      db.uow.getRepository(User),
       db.uow.getRepository(Invoice),
       db.uow.getRepository(VendorBill),
       db.uow.getRepository(AccountingPeriod),

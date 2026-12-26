@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { openInstallmentsOf, splitOverInstallments } from '../shared/statements/open-installments';
 import { In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { AuditLog, ActionType } from '../audit/entities/audit-log.entity';
-import { User } from '../users/entities/user.entity/user.entity';
 import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { VendorBill, VendorBillStatus } from '../accounts-payable/entities/vendor-bill.entity';
 import {
@@ -17,6 +16,7 @@ import {
 } from './dto/overview.dto';
 import { periodCloseDueSql } from '../shared/database/period-close-due';
 import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
+import { fullNameOf, namesOfCompanyPeople } from '../shared/tenancy/company-people';
 
 /**
  * Which document each audited table is, what permission it takes to see it, and where in the
@@ -120,7 +120,6 @@ const ACTIVITY_ACTIONS = [ActionType.CREATE, ActionType.UPDATE, ActionType.DELET
 export class OverviewService {
   constructor(
     @InjectTenantRepository(AuditLog) private readonly auditLogs: Repository<AuditLog>,
-    @InjectTenantRepository(User) private readonly users: Repository<User>,
     @InjectTenantRepository(Invoice) private readonly invoices: Repository<Invoice>,
     @InjectTenantRepository(VendorBill) private readonly bills: Repository<VendorBill>,
     @InjectTenantRepository(AccountingPeriod)
@@ -297,21 +296,14 @@ export class OverviewService {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  /** One query for every actor in the batch, rather than one per row. */
+  /**
+   * One query for every actor in the batch, rather than one per row. Through
+   * `organization_people_names`: an actor who has since left the company is no longer one of the
+   * people it sees, and their name is still what its feed shows.
+   */
   private async actorNames(rows: AuditLog[]): Promise<Map<string, string>> {
-    const ids = [...new Set(rows.map((row) => row.userId).filter((id): id is string => !!id))];
-    if (ids.length === 0) return new Map();
-
-    const people = await this.users.find({
-      where: { id: In(ids) },
-      select: ['id', 'firstName', 'lastName'],
-    });
-    return new Map(
-      people.map((person) => [
-        person.id,
-        `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim(),
-      ]),
-    );
+    const names = await namesOfCompanyPeople(this.auditLogs.manager, rows.map((row) => row.userId));
+    return new Map([...names].map(([id, name]) => [id, fullNameOf(name) ?? '']));
   }
 }
 

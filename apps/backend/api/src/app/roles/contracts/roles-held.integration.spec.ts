@@ -41,8 +41,7 @@ describeWithDb('rolesHeldIn', () => {
       `INSERT INTO users ("firstName", "lastName", email, organization_id) VALUES ('QA', 'Roles', $1, $2) RETURNING id`,
       [`qa-roles-held-${stamp}@virtex.test`, home],
     );
-    // Members of the company they act in, as a signup leaves them.
-    await db.asTenant(home, (m) => m.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [person, home]));
+    // A member of the company they act in, as a signup leaves them: the database writes the membership of their home company with them (`users_join_home`).
     await db.asTenant(home, (m) => replaceRolesInOrganization(m, person, home, [homeRole.id]));
     await db.asTenant(other, (m) => replaceRolesInOrganization(m, person, other, [otherRole.id]));
     // A platform role is granted by an operator, never by the application.

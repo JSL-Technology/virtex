@@ -1,5 +1,4 @@
 import { Organization } from '../entities/organization.entity';
-import { UserOrganization } from '../entities/user-organization.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { BranchesService } from './branches.service';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../contracts/branch.contract';
@@ -43,7 +42,7 @@ describeWithDb('BranchesService', () => {
       status: UserStatus.ACTIVE,
     } as unknown as User);
     userId = user.id;
-    await db.admin.getRepository(UserOrganization).insert({ userId, organizationId });
+    // A member of the company, their home: the database writes that membership with them (`users_join_home`).
   });
 
   afterEach(async () => {

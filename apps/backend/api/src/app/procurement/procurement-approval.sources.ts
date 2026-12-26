@@ -15,6 +15,7 @@ import { ProcurementService } from './procurement.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import type { DataAccess } from '../shared/tenancy/tenant-unit-of-work';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { fullNameOf, namesOfCompanyPeople } from '../shared/tenancy/company-people';
 
 /**
  * Whether the viewer is the only member of the company — the one case where approving your own
@@ -150,13 +151,12 @@ export class RequisitionApprovalSource implements ApprovalSource, OnModuleInit {
     await this.requisitions.reject(id, viewer.organizationId, viewer.userId, input.reason, input.expectedVersion);
   }
 
-  /** The requesters' names only — the inbox shows who asked, nothing else about them. */
+  /**
+   * The requesters' names only — the inbox shows who asked, nothing else about them; also when
+   * they have since left the company (`organization_people_names`).
+   */
   private async requesterNames(ids: string[]): Promise<Map<string, string>> {
-    if (ids.length === 0) return new Map();
-    const rows: Array<{ id: string; name: string }> = await this.db.query(
-      `SELECT id, TRIM(CONCAT("firstName", ' ', "lastName")) AS name FROM users WHERE id = ANY($1)`,
-      [ids],
-    );
-    return new Map(rows.map((row) => [row.id, row.name]));
+    const names = await namesOfCompanyPeople(this.db, ids);
+    return new Map([...names].map(([id, name]) => [id, fullNameOf(name) ?? '']));
   }
 }

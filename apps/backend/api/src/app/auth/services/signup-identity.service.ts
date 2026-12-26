@@ -41,8 +41,12 @@ export interface FounderIdentity {
 /** The founder decided, waiting for the company they found. */
 export interface FounderEnrolment {
   readonly isNewIdentity: boolean;
-  /** Makes them a person who can sign in to `organization`, as its administrator. */
-  enrol(organization: Organization, administrator: Role): Promise<User>;
+  /**
+   * Makes them a person who can sign in to `organization`, as its administrator; their id. Their
+   * row is read by the caller once they are the company's member: until then it is not the
+   * company's to read.
+   */
+  enrol(organization: Organization, administrator: Role): Promise<string>;
 }
 
 /**
@@ -171,20 +175,21 @@ export class SignupIdentityService {
    * person gains is the administrator role scoped to the new tenant.
    */
   async prepareFounder(manager: EntityManager, founder: FounderIdentity): Promise<FounderEnrolment> {
-    // Without its roles: they are the person's, in companies this signup does not act in, and the
-    // response describes the new company only (`TenantOnboardingService.materializeAccount`).
-    const existingUser = await manager.findOne(User, { where: { email: founder.email } });
+    // Whom the address names, and nothing else of them: the transaction acts for nobody yet, and
+    // the person, if they exist, is not one of anybody's here (`user_mail_recipient`,
+    // `UserRowSecurity1790201900000`).
+    const [existing] = (await manager.query(`SELECT id FROM public.user_mail_recipient($1)`, [founder.email])) as Array<{ id: string }>;
     return {
-      isNewIdentity: !existingUser,
+      isNewIdentity: !existing,
       enrol: (organization, administrator) =>
-        existingUser
-          ? this.grantAdministrator(manager, existingUser, organization, administrator)
+        existing
+          ? this.grantAdministrator(manager, existing.id, organization, administrator)
           : this.createFounder(manager, founder, organization, administrator),
     };
   }
 
   /** An identity that already exists gains a role in the NEW tenant and nothing else. */
-  private async grantAdministrator(manager: EntityManager, existingUser: User, organization: Organization, administrator: Role): Promise<User> {
+  private async grantAdministrator(manager: EntityManager, personId: string, organization: Organization, administrator: Role): Promise<string> {
     // Roles carry `organization_id`, so this grants no rights anywhere they already work, and their
     // active organization is deliberately left alone — they can switch to the new one when they
     // choose, rather than being moved out from under whatever they had open.
@@ -195,11 +200,11 @@ export class SignupIdentityService {
     // Written through the join table and scoped to the NEW tenant, so the person's roles in
     // every other tenant are neither read nor rewritten (see `users/persistence/identity-writes`).
     // role-assignment-allow: tenant provisioning, as above.
-    await replaceRolesInOrganization(manager, existingUser.id, organization.id, [administrator.id]);
-    return existingUser;
+    await replaceRolesInOrganization(manager, personId, organization.id, [administrator.id]);
+    return personId;
   }
 
-  private async createFounder(manager: EntityManager, founder: FounderIdentity, organization: Organization, administrator: Role): Promise<User> {
+  private async createFounder(manager: EntityManager, founder: FounderIdentity, organization: Organization, administrator: Role): Promise<string> {
     const user = manager.create(User, {
       firstName: founder.firstName,
       lastName: founder.lastName,
@@ -216,10 +221,10 @@ export class SignupIdentityService {
     await manager.save(user);
     // Their credentials, with the password they chose, written as them in this same transaction
     // (`UserSecurityRowSecurity1790201800000`): the onboarding acts for the person it created.
-    user.security = await actAsCreatedPersonWithin(manager, user.id, () =>
+    await actAsCreatedPersonWithin(manager, user.id, () =>
       manager.save(manager.create(UserSecurity, { userId: user.id, passwordHash: founder.passwordHash })),
     );
-    return user;
+    return user.id;
   }
 
   /**

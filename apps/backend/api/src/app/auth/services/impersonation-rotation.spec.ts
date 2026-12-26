@@ -172,7 +172,9 @@ describeWithDb('impersonation survives token rotation', () => {
 
   it('ends the impersonated session at rotation once its operator is blocked', async () => {
     const start = await impersonate();
-    await ds.getRepository(User).update({ id: operator.id }, { status: UserStatus.BLOCKED });
+    // Blocked as a fixture: whoever blocks them is not what is in question. The application's role
+    // acting for nobody changes nobody's row (`UserRowSecurity1790201900000`).
+    await db.admin.getRepository(User).update({ id: operator.id }, { status: UserStatus.BLOCKED });
     try {
       await expect(sessions.refreshAccessToken(start.refreshToken)).rejects.toThrow();
       const live = await db.admin.getRepository(RefreshToken).count({
@@ -180,7 +182,7 @@ describeWithDb('impersonation survives token rotation', () => {
       });
       expect(live).toBe(0);
     } finally {
-      await ds.getRepository(User).update({ id: operator.id }, { status: UserStatus.ACTIVE });
+      await db.admin.getRepository(User).update({ id: operator.id }, { status: UserStatus.ACTIVE });
     }
   });
 });

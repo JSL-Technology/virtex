@@ -203,9 +203,9 @@ export async function qaCompanySession(
       for (const roleName of options.platformRoles) {
         const [role] = await operator.db.query(`SELECT id FROM roles WHERE organization_id IS NULL AND name = $1`, [roleName]);
         if (!role) throw new Error(`No hay un rol de plataforma «${roleName}» sembrado.`);
-        const [user] = await operator.db.query(`SELECT id FROM users WHERE email = $1`, [email]);
+        // The owner the onboarding just created: who they are is what it answered.
         await operator.db
-          .query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [user.id, role.id])
+          .query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [owner.id, role.id])
           .catch((error: Error & { code?: string }) => {
             if (error.code !== '42501') throw error;
             throw new Error(
@@ -302,15 +302,18 @@ export async function qaMemberSession(
   /** Other companies the member also belongs to, each with a role of its own — a subsidiary, say. */
   elsewhere: Array<{ organizationId: string; permissions: string[] }> = [],
 ): Promise<QaMemberSession> {
-  const ds = app.get(DataSource);
   const stamp = Date.now();
   const remoteAddress = `127.${(stamp >> 16) & 0xff}.${(stamp >> 8) & 0xff}.${(stamp & 0xff) ^ 0x55}`;
   const email = `qa-${label.toLowerCase()}-${stamp}@example.test`;
   const password = 'QaMiembro!2026';
-  const [user] = await ds.query<Array<{ id: string }>>(
-    `INSERT INTO "users" ("firstName", "lastName", "email", "status", "organization_id", "is_email_verified")
-     VALUES ('QA', $1, $2, 'ACTIVE', $3, true) RETURNING "id"`,
-    [label, email, company.organizationId],
+  // The person is created by the company that is their home, as the API's invitation creates them
+  // (`users_company_arrivals`); the database writes their membership of it with them (`users_join_home`).
+  const [user] = await asCompany(app, company.organizationId, (db) =>
+    db.query<Array<{ id: string }>>(
+      `INSERT INTO "users" ("firstName", "lastName", "email", "status", "organization_id", "is_email_verified")
+       VALUES ('QA', $1, $2, 'ACTIVE', $3, true) RETURNING "id"`,
+      [label, email, company.organizationId],
+    ),
   );
   // Their credentials row is the database's to create with them (`users_open_credential`), and
   // theirs to write: the password, as the person (`UserSecurityRowSecurity1790201800000`).
@@ -323,7 +326,9 @@ export async function qaMemberSession(
          VALUES ($1, $2, $3, false, $4) RETURNING "id"`,
         [`QA-${label}`, `QA: ${membership.permissions.join(', ')}`, membership.permissions.join(','), membership.organizationId],
       );
-      await db.query(`INSERT INTO "user_organizations" ("user_id", "organization_id") VALUES ($1, $2)`, [user.id, membership.organizationId]);
+      if (membership.organizationId !== company.organizationId) {
+        await db.query(`INSERT INTO "user_organizations" ("user_id", "organization_id") VALUES ($1, $2)`, [user.id, membership.organizationId]);
+      }
       await db.query(`INSERT INTO "user_roles" ("user_id", "role_id") VALUES ($1, $2)`, [user.id, role.id]);
     });
   }

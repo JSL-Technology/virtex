@@ -31,11 +31,16 @@ describeWithDb('user_organizations row-level security', () => {
       `INSERT INTO users ("firstName", "lastName", email, organization_id) VALUES ('QA', 'Membresía', $1, $2) RETURNING id`,
       [`qa-membership-${randomUUID()}@virtex.test`, home],
     );
+    // The membership of their home is the database's to write with them (`users_join_home`): a
+    // case that lists it describes it, and every other is granted here.
     for (const [organizationId, options] of memberOf) {
-      await db.admin.query(
-        `INSERT INTO user_organizations (user_id, organization_id, suspended_at, created_at) VALUES ($1, $2, $3, coalesce($4::timestamptz, now()))`,
+      const [, written] = await db.admin.query(
+        organizationId === home
+          ? `UPDATE user_organizations SET suspended_at = $3, created_at = coalesce($4::timestamptz, created_at) WHERE user_id = $1 AND organization_id = $2`
+          : `INSERT INTO user_organizations (user_id, organization_id, suspended_at, created_at) VALUES ($1, $2, $3, coalesce($4::timestamptz, now()))`,
         [id, organizationId, options?.suspended ? new Date() : null, options?.joined ?? null],
       );
+      if (organizationId === home && written !== 1) throw new Error(`no membership of their home was written with ${id}`);
     }
     people.push(id);
     return id as string;
@@ -58,7 +63,6 @@ describeWithDb('user_organizations row-level security', () => {
       db.uow.getRepository(UserOrganization),
       db.uow.getRepository(Organization),
       { clearUserSession: jest.fn() } as never,
-      db.uow,
       { runAfterCommit: async (_manager: unknown, _describe: string, run: () => Promise<unknown>) => run() } as never,
     );
   });
@@ -175,15 +179,33 @@ describeWithDb('user_organizations row-level security', () => {
     await expect(companiesOf(kim)).resolves.toEqual([companyA]);
   });
 
-  it("grants the function's owner only who belongs where", async () => {
+  it("grants the functions' owner only who belongs where", async () => {
+    // `membership_leave` moves a home or deletes the person who belongs nowhere else; `user_join_home`
+    // writes the membership of a person's home, and only its two columns (`UserRowSecurity1790201900000`).
     const [privileges] = await db.admin.query(
-      `SELECT has_table_privilege('virtex_memberships', 'user_organizations', 'INSERT') AS grants,
+      `SELECT has_table_privilege('virtex_memberships', 'user_organizations', 'INSERT') AS grantsAnyColumn,
+              has_column_privilege('virtex_memberships', 'user_organizations', 'user_id', 'INSERT')
+                AND has_column_privilege('virtex_memberships', 'user_organizations', 'organization_id', 'INSERT') AS joinsHome,
+              has_column_privilege('virtex_memberships', 'user_organizations', 'suspended_at', 'INSERT') AS suspendsOnJoining,
               has_column_privilege('virtex_memberships', 'user_organizations', 'default_branch_id', 'SELECT') AS branch,
               has_column_privilege('virtex_memberships', 'users', 'email', 'SELECT') AS email,
               has_column_privilege('virtex_memberships', 'users', 'status', 'UPDATE') AS status,
               has_column_privilege('virtex_memberships', 'users', 'organization_id', 'UPDATE') AS home,
+              has_table_privilege('virtex_memberships', 'users', 'DELETE') AS removesWhoIsLeft,
+              has_table_privilege('virtex_memberships', 'users', 'INSERT') AS createsPeople,
               (SELECT rolcanlogin OR rolbypassrls FROM pg_roles WHERE rolname = 'virtex_memberships') AS escapes`,
     );
-    expect(privileges).toEqual({ grants: false, branch: false, email: false, status: false, home: true, escapes: false });
+    expect(privileges).toEqual({
+      grantsanycolumn: false,
+      joinshome: true,
+      suspendsonjoining: false,
+      branch: false,
+      email: false,
+      status: false,
+      home: true,
+      removeswhoisleft: true,
+      createspeople: false,
+      escapes: false,
+    });
   });
 });

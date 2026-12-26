@@ -3,7 +3,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { IPolicy } from '../../security/guards/permissions.guard';
 import { AuthenticatedRequest, hasPermission } from '@virtex/shared/util-auth';
-import { User } from '../../users/entities/user.entity/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { RoleEnum } from '../../roles/enums/role.enum';
 import { PERMISSIONS } from '../../shared/permissions';
@@ -28,8 +27,6 @@ export class IsOrganizationOwnerPolicy implements IPolicy {
     private readonly logger = new Logger(IsOrganizationOwnerPolicy.name);
 
     constructor(
-        @InjectTenantRepository(User)
-        private readonly userRepository: Repository<User>,
         @InjectTenantRepository(UserOrganization)
         private readonly membershipRepository: Repository<UserOrganization>,
         private readonly db: TenantUnitOfWork,
@@ -50,36 +47,29 @@ export class IsOrganizationOwnerPolicy implements IPolicy {
         // `findOneByOrg`, `findMemberToAdminister` and `findAllByOrg` all resolve authority by
         // membership. This is the same question, so it gets the same answer.
         if (resourceId) {
-            // tenant-scope-guard-allow: `users` es global y aquí solo se pregunta si el id nombra a
-            // una persona (se lee el id y nada más). Si esta empresa puede administrarla lo decide
-            // la pertenencia de abajo, consultada como la empresa del actor.
-            const targetUser = await this.userRepository.findOne({
-                where: { id: resourceId },
-                select: ['id'],
-            });
-
-            if (targetUser) {
-                // No company, no members to administer. (Without this the condition below lost its
-                // `organizationId` — TypeORM drops an undefined field — and asked only whether the
-                // target belonged to ANY company.)
-                if (!user.organizationId) return false;
-                // As the actor's company: a guard runs before the request's unit of work exists,
-                // and the company's members are what it may see of the membership table (AUDIT-008).
-                const allowed = await this.db.within(user.organizationId, () =>
-                    this.membershipRepository.exist({
-                        where: { userId: resourceId, organizationId: user.organizationId },
-                    }),
+            // The :id may be the company itself (organization-scoped routes).
+            if (resourceId === user.organizationId) return true;
+            // No company, no members to administer. (Without this the condition below lost its
+            // `organizationId` — TypeORM drops an undefined field — and asked only whether the
+            // target belonged to ANY company.)
+            if (!user.organizationId) return false;
+            // A person this company has: their membership, read as the actor's company — a guard
+            // runs before the request's unit of work exists, and the company's members are what it
+            // may see of the membership table (AUDIT-008). A membership names an existing person
+            // (its foreign key goes with them), so it is also the existence check. Asking `users`
+            // first, outside any company, now sees nobody (`UserRowSecurity1790201900000`), and saw
+            // everyone before: neither is this company's answer to give.
+            const allowed = await this.db.within(user.organizationId, () =>
+                this.membershipRepository.exist({
+                    where: { userId: resourceId, organizationId: user.organizationId },
+                }),
+            );
+            if (!allowed) {
+                this.logger.warn(
+                    `IsOrganizationOwnerPolicy denied: user ${user.id} (org ${user.organizationId}) attempted access to ${resourceId}, neither a member of the company nor the company.`,
                 );
-                if (!allowed) {
-                    this.logger.warn(
-                        `IsOrganizationOwnerPolicy denied: user ${user.id} (org ${user.organizationId}) attempted cross-tenant access to user ${resourceId}.`,
-                    );
-                }
-                return allowed;
             }
-
-            // The :id may itself be an organization id (organization-scoped routes).
-            return resourceId === user.organizationId;
+            return allowed;
         }
 
         // Self-scoped route: require organization ownership/administration.

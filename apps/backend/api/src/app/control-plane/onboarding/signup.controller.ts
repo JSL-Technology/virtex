@@ -263,7 +263,7 @@ export class SignupController {
       currentPeriodEnd: session.currentPeriodEnd,
     });
 
-    const { accessToken, refreshToken, user: safeUser } = await this.authFacade.generateTokens(user, ip, userAgent);
+    const { accessToken, refreshToken, user: safeUser } = await this.authFacade.signInFounder(user, ip, userAgent);
     this.cookieService.setAuthCookies(res, accessToken, refreshToken, { userId: user.id });
     // Single use: the transaction has served its purpose and must not be replayable.
     this.cookieService.clearRegistrationTransactionCookie(res);

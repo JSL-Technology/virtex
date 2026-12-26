@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { stampTenantOnTransaction } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 
 /**
  * Release the fiscal identities a previous verification run is still holding.
@@ -27,16 +28,29 @@ import { DataSource } from 'typeorm';
  * database the next run can use, and so the rows stay inspectable while the failure is being read.
  */
 export async function purgeProbeAccounts(ds: DataSource): Promise<number> {
+  // The companies whose own people are probe accounts, asked of each company as that company: a
+  // company sees the people whose home it is, and nobody else's (`UserRowSecurity1790201900000`).
+  // One statement across every company used to read everybody's people, and now reads none.
+  const holding: Array<{ id: string }> = await ds.query(`SELECT "id" FROM "organizations" WHERE "tax_id" IS NOT NULL`);
+  const probeHomes: string[] = [];
+  for (const { id } of holding) {
+    const homesProbes = await ds.transaction(async (tx) => {
+      await stampTenantOnTransaction(tx, id);
+      const [{ probe }]: Array<{ probe: boolean }> = await tx.query(
+        `SELECT EXISTS (SELECT 1 FROM "users" u WHERE u."organization_id" = $1 AND u."email" LIKE '%@example.test') AS probe`,
+        [id],
+      );
+      return probe;
+    });
+    if (homesProbes) probeHomes.push(id);
+  }
+
   const released: Array<{ id: string }> = await ds.query(
     `UPDATE "organizations" o
         SET "tax_id" = NULL
       WHERE o."tax_id" IS NOT NULL
         AND (
-          EXISTS (
-            SELECT 1 FROM "users" u
-             WHERE u."organization_id" = o."id"
-               AND u."email" LIKE '%@example.test'
-          )
+          o."id" = ANY($1::uuid[])
           OR EXISTS (
             SELECT 1 FROM "pending_registrations" pr
              WHERE pr."organization_id" = o."id"
@@ -44,6 +58,7 @@ export async function purgeProbeAccounts(ds: DataSource): Promise<number> {
           )
         )
       RETURNING o."id"`,
+    [probeHomes],
   );
 
   // Signups that never materialised an organization leave only this row behind. It holds the

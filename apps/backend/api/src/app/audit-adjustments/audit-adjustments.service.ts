@@ -18,6 +18,10 @@ import { I18nService } from '../i18n/i18n.service';
 import { described } from '../contracts/ledger-posting/ledger-text';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { roundAmount, toCents } from '../common/money';
+import { namedCompanyPeople, NamedPerson } from '../shared/tenancy/company-people';
+
+/** A proposal as it is read: its proposer reduced to who they are called. */
+export type ProposedAdjustmentView = Omit<ProposedAdjustment, 'proposer'> & { proposer: NamedPerson | null };
 
 @Injectable()
 export class AuditAdjustmentsService {
@@ -139,7 +143,7 @@ export class AuditAdjustmentsService {
   async findAll(
     organizationId: string,
     query: { page?: number; pageSize?: number; fiscalYearId?: string; status?: AdjustmentStatus } = {},
-  ): Promise<Page<ProposedAdjustment>> {
+  ): Promise<Page<ProposedAdjustmentView>> {
     const paging = resolvePaging(query.page, query.pageSize);
     const where: Record<string, unknown> = { organizationId };
     if (query.fiscalYearId) where['fiscalYearId'] = query.fiscalYearId;
@@ -147,23 +151,33 @@ export class AuditAdjustmentsService {
 
     const [rows, total] = await this.db.getRepository(ProposedAdjustment).findAndCount({
       where,
-      relations: ['evidence', 'proposer'],
+      relations: ['evidence'],
       order: { createdAt: 'DESC' },
       skip: paging.skip,
       take: paging.pageSize,
     });
-    return toPage(rows, total, paging);
+    return toPage(await this.withProposers(rows), total, paging);
   }
 
-  async findOne(id: string, organizationId: string): Promise<ProposedAdjustment> {
+  async findOne(id: string, organizationId: string): Promise<ProposedAdjustmentView> {
     const adjustment = await this.db.getRepository(ProposedAdjustment).findOne({
       where: { id, organizationId },
-      relations: ['evidence', 'proposer', 'fiscalYear', 'journal'],
+      relations: ['evidence', 'fiscalYear', 'journal'],
     });
     if (!adjustment) {
       throw new NotFoundError('audit.adjustment_proposal_adjustment_id_not_found', { adjustmentId: id });
     }
-    return adjustment;
+    const [view] = await this.withProposers([adjustment]);
+    return view;
+  }
+
+  /**
+   * Who proposed each adjustment, by name and nothing else of their account — also once they have
+   * left the company, whose record the proposal stays (`organization_people_names`).
+   */
+  private async withProposers(rows: ProposedAdjustment[]): Promise<ProposedAdjustmentView[]> {
+    const proposers = await namedCompanyPeople(this.db, rows.map((row) => row.proposerId));
+    return rows.map((row) => ({ ...row, proposer: row.proposerId ? proposers.get(row.proposerId) ?? null : null }));
   }
 
   async addEvidence(

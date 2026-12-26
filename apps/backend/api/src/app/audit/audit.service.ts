@@ -3,6 +3,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
 import { InjectTenantRepository, storeFor } from '../shared/tenancy/tenant-unit-of-work';
 import { currentApiKeyId } from '../shared/tenancy/tenant-context';
+import { fullNameOf, namesOfCompanyPeople } from '../shared/tenancy/company-people';
 
 /**
  * A trail row as read: the log plus what a reader needs to recognise it — the actor's display name,
@@ -296,19 +297,13 @@ export class AuditTrailService {
     const [logs, total] = await query.getManyAndCount();
 
     // The trail stores the actor's id; a reader needs a name. Read here rather than asking the
-    // client to resolve ids against the user list, which an auditor may not be allowed to read.
-    const ids = [...new Set(logs.map((log) => log.userId).filter((id): id is string => !!id))];
-    const names = new Map<string, string>();
-    if (ids.length > 0) {
-      const people: { id: string; name: string }[] = await this.auditLogRepository.manager.query(
-        `SELECT id, trim(concat_ws(' ', "firstName", "lastName")) AS name FROM users WHERE id = ANY($1::uuid[])`,
-        [ids],
-      );
-      for (const person of people) names.set(person.id, person.name);
-    }
+    // client to resolve ids against the user list, which an auditor may not be allowed to read —
+    // and which no longer lists whoever has left the company. Their name stays the company's to
+    // show (`organization_people_names`, UserRowSecurity1790201900000).
+    const names = await namesOfCompanyPeople(this.auditLogRepository.manager, logs.map((log) => log.userId));
     const rows = logs.map((log) => ({
       ...log,
-      actorName: log.userId ? names.get(log.userId) ?? null : null,
+      actorName: log.userId ? fullNameOf(names.get(log.userId)) : null,
       recordLabel: recordLabelOf(log),
     }));
 

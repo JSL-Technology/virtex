@@ -426,3 +426,171 @@ simultáneos. En cada una, exactamente un intento dice que bloqueó y el contado
 cuerpo anterior de la función, la misma prueba falla («Received length: 6»).
 
 Estado: I · P · PG.
+
+## F-12 · La pertenencia de la empresa de casa la escribía el inicio de sesión
+
+**Evidencia.** `organizations/services/membership.service.ts:161-198`, en `01b6b1c9`:
+
+```ts
+// Self-heal only a MISSING row. A row that exists but is suspended is a decision, and
+// re-adding it here would silently undo it.
+!(await this.hasMembershipRow(userId, activeOrganizationId))
+…
+this.logger.warn(
+  { event: 'membership_row_missing', userId, organizationId: activeOrganizationId },
+  'Active organization has no user_organizations row; including it and self-healing.',
+);
+// `user_organizations` tiene política de aislamiento, y este remiendo se ejecuta durante
+// el INICIO DE SESIÓN …
+await this.db.run(activeOrganizationId, () => this.grant(userId, activeOrganizationId));
+```
+
+El propio comentario lo llama remiendo. Que una persona perteneciera a su casa dependía de que la
+escribiera el camino que la creó. El alta por SSO (`auth/services/enterprise-sso.service.ts:203-234`)
+no la escribía. La pertenencia aparecía en el primer inicio de sesión, desde una lectura, y hasta
+entonces nada la tenía.
+
+Medido con el código de `01b6b1c9` y el esquema anterior, como `virtex_app`: una persona dada de alta
+por SSO y su primer inicio de sesión.
+
+```text
+{"E2_ssoProvisioning":{"membershipRowsNow":1,"writtenBySignInSelfHeal":[{"event":"membership_row_missing",…}]}}
+```
+
+La única pertenencia que tenía la escribió el inicio de sesión.
+
+**Corrección.** `users_join_home` (`UserRowSecurity1790201900000`) escribe la pertenencia de la casa
+al crear a la persona o al cambiarle la casa, si falta. La migración escribe las que faltaban.
+`MembershipService.listFor` ya no escribe nada: la empresa activa que no figura en sus pertenencias
+no aparece.
+
+**Pruebas.** `users-row-security.integration.spec.ts`: una persona creada por su empresa tiene su
+pertenencia y su fila en el libro, y la aplicación no puede escribir el libro. Con el esquema
+anterior la prueba falla («Expected - 3 / Received + 1»).
+
+Estado: I · P · PG.
+
+## F-13 · Una empresa borraba de la plataforma a una persona cuya casa era otra
+
+**Evidencia.** `users/users.service.ts:468-474`, en `01b6b1c9`:
+
+```ts
+if ((await this.membershipService.leave(id, organizationId, manager)) === 'gone') {
+  // Nothing else refers to this person; the identity itself goes.
+  await manager.delete(User, { id });
+}
+```
+
+`membership_leave` respondía `gone` cuando a la persona no le quedaba ninguna pertenencia, sin mirar
+su casa. Una persona con casa en otra empresa y sin pertenencia allí era justo lo que dejaba el alta
+por SSO hasta el primer inicio de sesión (F-12). Si una empresa de la que era miembro la quitaba, el
+servicio borraba su identidad de toda la plataforma, y con ella su cuenta en su propia empresa.
+
+Medido con el código de `01b6b1c9` y el esquema anterior: la empresa A quita a una persona con casa
+en otra empresa.
+
+```text
+{"E3_removedByCompanyA":{"personHomedIn":"another company","personRowsLeft":0}}
+```
+
+**Corrección.** `membership_leave` decide con la persona bloqueada:
+
+- si le queda otra pertenencia, mueve allí la casa cuando era esta empresa y responde `stays`;
+- si no le queda ninguna y la casa era esta empresa o ninguna, borra a la persona y responde `gone`;
+- si no le queda ninguna pero la casa es otra empresa, responde `stays`.
+
+Borra la base de datos. Ninguna política de esta versión admite un `DELETE` sobre `users`: el permiso
+se conserva solo para la versión anterior, y se retira con ella (`tools/db/awaiting-removal.json`).
+`UsersService.remove` llama a `MembershipService.leave` y no borra nada.
+
+**Pruebas.** `users-row-security.integration.spec.ts`: la persona con casa en otra empresa se queda.
+Dos bajas simultáneas de la misma persona, en tres rondas: una espera a la otra y responden
+`['stays', 'gone']`. Con el esquema anterior fallan las dos («Received: "gone"» y el bloqueo que no
+espera).
+
+Estado: I · P · PG.
+
+## F-14 · Al terminar una suplantación, y al dar de alta una segunda empresa, el token salía con versión 0
+
+**Evidencia.** `auth/auth.facade.ts:90-96`, en `01b6b1c9`:
+
+```ts
+async stopImpersonation(impersonatingUser: AuthenticatedUser) {
+  const adminUser = await this.impersonationService.validateStopImpersonation(impersonatingUser);
+  …
+  return await this.tokenService.generateAuthResponse(adminUser);
+}
+```
+
+`adminUser` se leía sin sus credenciales, y el token toma la versión de ellas
+(`auth/services/token.service.ts:388`):
+
+```ts
+tokenVersion: user.security?.tokenVersion || 0,
+```
+
+Lo mismo pasaba con el fundador de una segunda empresa: la identidad ya existía y el alta la leía
+sin credenciales. Sin credenciales, el token se firma con versión 0. La renovación
+(`session.service.ts:109-110`) y el acceso comparan esa versión con la guardada, así que una persona
+que alguna vez cambió su contraseña o cerró todas sus sesiones recibía un token rechazado en su
+primera petición. El `|| 0` convertía «no lo cargué» en «versión 0».
+
+Medido con los servicios reales de `01b6b1c9`, con una versión guardada de 2:
+
+```text
+{"stored":2,"stopImpersonation":{"credentialsLoaded":false,"tokenVersion":0},
+ "secondCompanySignup":{"isNewIdentity":false,"credentialsLoaded":false,"tokenVersion":0}}
+```
+
+**Corrección.** El principal de quien termina una suplantación y el del fundador se leen como en
+cualquier inicio de sesión, con `UsersService.findUserByIdForAuth`, que trae las credenciales como
+la persona. Si la persona ya no existe, se dice (`auth.original_administrator_account_not_found`).
+
+**Pruebas.** `principal-token-version.integration.spec.ts`, con los servicios reales y como
+`virtex_app`: los dos caminos emiten la versión guardada (2).
+
+Estado: I · P · PG.
+
+## F-15 · `saveIdentity` no comprobaba que la fila hubiera cambiado
+
+**Evidencia.** `users/persistence/identity-writes.ts:34-45`, en `01b6b1c9`:
+
+```ts
+export async function saveIdentity(manager: EntityManager, user: User): Promise<User> {
+  …
+  delete holder.roles;
+  try {
+    await manager.save(User, user);
+  } finally { … }
+```
+
+El `save` de TypeORM emite el UPDATE y no mira cuántas filas cambió. Con las políticas de `users`, una
+fila que la unidad de trabajo ve pero no puede cambiar cambia cero filas sin error. Es el caso de un
+miembro de la empresa cuya casa es otra, o de la fila propia de una cuenta que no está activa. El
+`save` responde como si la hubiera escrito.
+
+Probado en PostgreSQL con el cuerpo anterior, desde una empresa de la que la persona es miembro, con
+casa en otra empresa:
+
+```text
+{"outcome":"saved without error","stored":"P"}
+```
+
+El nombre guardado seguía siendo el anterior. Los caminos de la aplicación comprueban antes la casa
+(`assertHomeOrganization`, `isHomeOrganization`), así que el defecto no se veía. Pero un desacuerdo
+entre la aplicación y la base de datos acababa en un éxito falso, no en un error.
+
+**Corrección.** `saveIdentity` lee la fila como la unidad de trabajo y escribe solo las columnas que
+difieren, con un UPDATE por fila. Hace lo mismo con `security` si viene cargada. Falla si la fila no
+es una que la unidad de trabajo lea, o si el UPDATE no cambió exactamente una fila. Nunca escribe una
+relación, así que el defecto original del archivo (los roles de las demás empresas) no puede volver.
+La fecha de actualización la pone la base de datos y vuelve al objeto de quien llama.
+
+**Pruebas.** `identity-writes.spec.ts`, como `virtex_app`:
+
+- desde la casa, el cambio se escribe, `jsonb` incluido, y los roles de las dos empresas siguen;
+- desde la otra empresa, el escritor falla («was read but not changed (firstName)») y nada cambia;
+- sin cambios no escribe nada (`xmin` igual);
+- una fila que la empresa no ve no se escribe.
+
+Estado: I · P · PG.

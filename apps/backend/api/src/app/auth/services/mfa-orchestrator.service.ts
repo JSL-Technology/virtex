@@ -121,10 +121,7 @@ export class MfaOrchestratorService {
     // Only a code issued for this specific phone number (stored in `target`) counts.
     this.assertRedeemed(await this.codes.redeem(VerificationType.PHONE_VERIFY, { person: userId }, code, { sentTo: phoneNumber }));
 
-    await this.usersService.update(userId, {
-      phone: phoneNumber,
-      isPhoneVerified: true
-    });
+    await this.usersService.recordVerifiedPhone(userId, phoneNumber);
 
     return { messageKey: 'auth.phone_number_verified_successfully' };
   }

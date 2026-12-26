@@ -85,10 +85,16 @@ export class DevTenantSeeder {
           : `${detail} — password: the configured DEV_SEED_PASSWORD (DEVELOPMENT ONLY)`,
       );
 
-    const existing = await this.db.getRepository(User).findOne({
-      where: { email },
-      relations: ['organization'],
-    });
+    // The development account this seeder creates: whom its address names
+    // (`user_mail_recipient`), then their row and home company, read as them — the boot acts for
+    // nobody, and a person's row is theirs or their companies' (`UserRowSecurity1790201900000`).
+    const [seeded] = (await this.db.query(`SELECT id FROM public.user_mail_recipient($1)`, [email])) as Array<{ id: string }>;
+    const existing = seeded
+      ? await this.db.withinPerson(seeded.id, () =>
+          // tenant-scope-guard-allow: `users` lleva sus políticas; la fila propia, leída como su persona (`users_own`).
+          this.db.getRepository(User).findOne({ where: { id: seeded.id }, relations: ['organization'] }),
+        )
+      : null;
     if (existing) {
       // "Already present" is not the same as "usable". If a previous boot hit the minimal
       // fallback below, the account exists with an organization that has no fiscal region, and

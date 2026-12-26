@@ -244,13 +244,18 @@ export class TenantOnboardingService {
 
     // The founder signs in to it: the identity decided above, which gains this company's
     // administrator role and nothing else when it already existed (Identity's rule).
-    const user = await founder.enrol(organization, adminRole);
+    const founderId = await founder.enrol(organization, adminRole);
     const isNewIdentity = founder.isNewIdentity;
 
     // The owner's membership, written in the same transaction that creates them. Registration
     // never wrote this row, so `user_organizations` held only what a one-off backfill had put
     // there and every tenant created since was invisible to the multi-tenancy that depends on it.
-    await this.membershipService.grant(user.id, organization.id, manager);
+    // A new founder's is also the database's (`users_join_home`); granting is idempotent.
+    await this.membershipService.grant(founderId, organization.id, manager);
+
+    // Their row, read as the company they now belong to: an existing identity's was nobody's here
+    // until the membership above (`users_company_people`, `UserRowSecurity1790201900000`).
+    const user = await manager.findOneOrFail(User, { where: { id: founderId } });
 
     // And the contract's. The company was created without a tenant, so it is a customer of its own
     // (ADR-0005), and whoever contracted it administers that contract. It grants nothing inside
@@ -789,13 +794,17 @@ export class TenantOnboardingService {
       // not whether a user with this email exists anywhere, which is what it used to ask and
       // which now has a legitimate "yes" for every customer registering a second company.
       if (pending.organizationId) {
-        const already = await manager.findOne(User, { where: { email: pending.email } });
+        const createdId = pending.organizationId;
+        // The founder and their roles, read as the company this signup created, whose member they
+        // are: this transaction acts as none yet, and the policies would show nothing. Whom the
+        // address names comes from its bounded function (`user_mail_recipient`).
+        const already = await actAsTenantWithin(manager, createdId, async () => {
+          const [person] = (await manager.query(`SELECT id FROM public.user_mail_recipient($1)`, [pending.email])) as Array<{ id: string }>;
+          const founder = person ? await manager.findOne(User, { where: { id: person.id } }) : null;
+          if (founder) founder.roles = await rolesHeldIn(manager, founder.id, createdId);
+          return founder;
+        });
         if (already) {
-          // The roles of the company this signup created, read as that company: this transaction
-          // acts as none yet, and the policies would show none.
-          already.roles = await actAsTenantWithin(manager, pending.organizationId, () =>
-            rolesHeldIn(manager, already.id, pending.organizationId as string),
-          );
           if (pending.status !== PendingRegistrationStatus.COMPLETED) {
             pending.status = PendingRegistrationStatus.COMPLETED;
             await manager.save(pending);
