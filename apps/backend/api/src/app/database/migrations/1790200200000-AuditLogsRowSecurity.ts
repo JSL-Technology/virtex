@@ -28,7 +28,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *     INSERT on this table and nothing else, and its own policy admits only rows of no company:
  *     even a defect in the function cannot write into a company's trail or read anything.
  *   - No UPDATE or DELETE policy, as before. Deleting a whole tenant still removes its rows when an
- *     operator does it (the append-only trigger allows exactly that), with a role this does not bind.
+ *     operator does it (the append-only trigger allows exactly that), with a role this does not
+ *     bind.
  *
  * ## Deployment and recovery
  *
@@ -40,19 +41,20 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *     its connections do not declare their person (`session-declarations.ts`), so
  *     `previous_version_sessions` gives them what their own schema did on this table, which had no
  *     row-level security. Without it, its events without a company (sign-ins, refused attempts,
- *     refreshes) were refused by the policy and only logged as audit failures: a rollback would have
- *     run without a trail of who signed in. This version's connections always declare it, and
+ *     refreshes) were refused by the policy and only logged as audit failures: a rollback would
+ *     have run without a trail of who signed in. This version's connections always declare it, and
  *     `TenantIsolationCheck` refuses to start without the declaration: the policy opens nothing to
- *     them. `virtex_session_declares_person()`, created here, is what the four person tables ask;
- *     the next version drops it with their policies (tools/db/awaiting-removal.json).
+ *     them. `virtex_session_declares_person()`, created here, is what the person tables ask; the
+ *     next version drops it with their policies (tools/db/awaiting-removal.json).
  *   - `down` drops the policies and the function, revokes the writer's grant and disables row-level
- *     security: the table returns exactly to its previous state, and no row is lost. The role stays,
- *     as `virtex_inbound_lookup` does: it may hold grants elsewhere, and alone it can do nothing.
- *     Revert the application first, then this migration.
+ *     security: the table returns exactly to its previous state, and no row is lost. The role
+ *     stays, as `virtex_inbound_lookup` does: it may hold grants elsewhere, and alone it can do
+ *     nothing. A bad release is undone by starting the previous image over this schema, not by
+ *     reverting this migration (docs/operacion/releases-y-reversion.md).
  *   - Rows written before this change by the account merge and by blocking an account for posting
  *     have no company (they did not pass it). They stay as they are: the trail is corrected by new
- *     rows, never by editing old ones. `SELECT count(*) FROM audit_logs WHERE organization_id IS NULL
- *     AND entity = 'accounts'` counts them.
+ *     rows, never by editing old ones. `SELECT count(*) FROM audit_logs WHERE organization_id IS
+ *     NULL AND entity = 'accounts'` counts them.
  */
 export class AuditLogsRowSecurity1790200200000 implements MigrationInterface {
   name = 'AuditLogsRowSecurity1790200200000';

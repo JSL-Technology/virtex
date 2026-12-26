@@ -51,12 +51,14 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *   - The previous version over this schema (a rollback, docs/operacion/releases-y-reversion.md):
  *     its connections do not declare their person (`session-declarations.ts`), so
  *     `previous_version_sessions` gives them what their own schema did on this table, which had no
- *     row-level security. Without it a person saw only the company they signed in to and switching to another was refused (403). This version's connections always declare it, and
+ *     row-level security. Without it a person saw only the company they signed in to and switching
+ *     to another was refused (403). This version's connections always declare it, and
  *     `TenantIsolationCheck` refuses to start without the declaration: the policy opens nothing to
  *     them. The next version drops it (tools/db/awaiting-removal.json).
  *   - `down` drops the policies and the function, revokes the role's grants and disables RLS: the
- *     table is exactly as before, no row lost. The role stays, as the other function owners do.
- *     Revert the application first, then this migration.
+ *     table is exactly as before, no row lost. The role stays, as the other function owners do. A
+ *     bad release is undone by starting the previous image over this schema, not by reverting this
+ *     migration (docs/operacion/releases-y-reversion.md).
  */
 export class MembershipRowSecurity1790200600000 implements MigrationInterface {
   name = 'MembershipRowSecurity1790200600000';
