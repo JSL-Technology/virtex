@@ -62,25 +62,3 @@ export const ALL_PERMISSIONS: readonly Permission[] = Object.values(PERMISSIONS)
  * vocabulary does not contain is a compile error instead of a control that silently never shows.
  */
 export type RequiredPermission = Permission | PlatformPermission;
-
-/**
- * Permissions retired by a split, and what each still grants (ARQ-10).
- *
- * A role that holds every permission a retired word grants stores the word itself
- * (1790140300000-SplitProcurementManage keeps it so in the database): the previous version checks
- * only the word, and going back to it is how a bad release is undone. The application never sees
- * it — the role entity and every reader of stored roles expand it (`expandRetiredPermissions`), and
- * so does the matcher, for a session or token issued before the split. Nobody loses or gains access
- * on the day of the change. An alias is never offered on the roles screen and is not part of
- * `ALL_PERMISSIONS`.
- */
-export const PERMISSION_ALIASES: Readonly<Record<string, readonly Permission[]>> = {
-  'procurement:manage': [
-    PURCHASING_PERMISSIONS.REQUISITIONS_MANAGE,
-    PURCHASING_PERMISSIONS.PURCHASE_ORDERS_MANAGE,
-    PURCHASING_PERMISSIONS.GOODS_RECEIPTS_MANAGE,
-    PURCHASING_PERMISSIONS.RFQS_MANAGE,
-    PURCHASING_PERMISSIONS.PURCHASE_AGREEMENTS_MANAGE,
-    PURCHASING_PERMISSIONS.LANDED_COSTS_MANAGE,
-  ],
-};

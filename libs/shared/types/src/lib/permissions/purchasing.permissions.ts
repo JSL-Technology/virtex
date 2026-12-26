@@ -25,8 +25,8 @@ export const PURCHASING_PERMISSIONS = {
   /**
    * Who may write each purchasing document, one permission per resource (ARQ-10). They replace
    * `procurement:manage`, which let whoever received the goods also raise the order they were
-   * received against: the segregation of duties a purchasing control rests on. A stored role that
-   * holds `procurement:manage` holds all six; see `PERMISSION_ALIASES`.
+   * received against: the segregation of duties a purchasing control rests on. The retired word
+   * grants nothing (ProcurementManageRetired1790202800000 wrote every role that stored it as the six).
    */
   REQUISITIONS_MANAGE: 'requisitions:manage',
   PURCHASE_ORDERS_MANAGE: 'purchase_orders:manage',

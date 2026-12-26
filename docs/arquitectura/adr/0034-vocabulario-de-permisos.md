@@ -54,15 +54,17 @@ Había tres problemas con los permisos.
    - convertir una requisición;
    - liberar contra un acuerdo, que pide `purchase_agreements:manage` **y** `purchase_orders:manage`.
 3. **Nadie gana ni pierde acceso el día del cambio.**
-   - La migración `1790140300000-SplitProcurementManage` reescribe cada rol guardado que tenía
-     `procurement:manage`, cambiándolo por los seis permisos en su misma posición y sin duplicados.
-   - Su `down` vuelve a juntarlos solo si el rol tiene los seis. Un rol con algunos los pierde y no
-     se ensancha: volver atrás no puede darle a un recepcionista el derecho a enviar órdenes.
-   - `PERMISSION_ALIASES` cubre lo que la migración no alcanza, como una sesión emitida antes del
-     corte. Lo expande el único comparador (`hasPermission`, `@virtex/shared/util-auth`), que usan
-     la API y el navegador.
-   - El alias solo añade lo que la palabra retirada ya concedía, y nunca alcanza un permiso de
-     plataforma. No forma parte de `ALL_PERMISSIONS`, así que la pantalla de roles no lo ofrece.
+   - `1790140300000-SplitProcurementManage` guardó la palabra en los roles con los seis, la que
+     comprobaba la versión anterior, y la aplicación la leía como los seis.
+   - Esa versión nunca se publicó. `1790202800000-ProcurementManageRetired` escribe cada rol que
+     guardaba la palabra como los seis, en su misma posición y sin duplicados, y retira el
+     disparador que los guardaba juntos.
+   - El vocabulario ya no conoce la palabra: un rol, una sesión o una clave que la lleve no recibe
+     nada por ella. El único comparador (`hasPermission`, `@virtex/shared/util-auth`), que usan la
+     API y el navegador, compara lo concedido tal cual.
+   - El `down` de la división vuelve a juntarlos solo si el rol tiene los seis. Un rol con algunos
+     los pierde y no se ensancha: volver atrás no puede darle a un recepcionista el derecho a enviar
+     órdenes.
 4. **El cliente nombra los permisos a través del vocabulario.** Los campos de permiso usan el tipo
    `RequiredPermission`:
    - manifiestos;
@@ -89,8 +91,11 @@ cosas:
 
 - Añadir un permiso se hace en el archivo de su contexto. Necesita traducción del grupo
   (`permissions.groups.<recurso>`); `roles/permission-catalogue.spec.ts` falla si falta.
-- Retirar o dividir un permiso exige tres cosas: una migración de roles, una entrada en
-  `PERMISSION_ALIASES` y cambiar el cliente. Las dos primeras se comprueban entre sí: la spec de la
-  migración compara su lista con el alias.
+- Retirar o dividir un permiso exige dos cosas: una migración que reescriba los roles guardados y
+  cambiar el cliente. La spec de la migración compara su lista con el vocabulario.
+- Una sesión toma sus permisos de la caché de usuarios, que los lee de sus roles y los guarda hasta
+  `AUTH_CACHE_TTL` (15 minutos por defecto). Tras una división en producción, una sesión en caché
+  puede llevar la palabra retirada durante ese tiempo, y se le niega lo que la palabra concedía:
+  falla cerrado. Si eso no es aceptable, el despliegue vacía la caché de usuarios.
 - Los roles personalizados de los clientes quedan con los seis permisos y su administrador puede
   ya quitarlos por separado.

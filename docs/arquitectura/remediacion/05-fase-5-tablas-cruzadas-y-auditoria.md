@@ -1869,6 +1869,42 @@ Después instala otra vez las reglas y los disparadores con las mismas funciones
 
 Estado: I · P · PG. Pendiente: CI.
 
+### Los permisos de compras
+
+**`1790202800000-ProcurementManageRetired`** deja que un rol guarde los permisos que tiene
+(ARQ-10, ADR-0034). La división conservaba `procurement:manage` guardado en los roles con los seis
+permisos de compras, la palabra que comprobaba la versión anterior. La aplicación la expandía en tres
+sitios: el lector de la columna, la entidad y el comparador (`PERMISSION_ALIASES`).
+
+La migración escribe cada rol que la guardaba como los seis, donde estaba la palabra:
+
+- un permiso que el rol ya tenía conserva su primer lugar;
+- un hueco entre dos comas no es un permiso.
+
+Después retira el disparador que los guardaba juntos. En `virtex_test` y `virtex_compat` ningún rol
+tenía la palabra. Las claves API no pueden tenerla: sus permisos se limitan a los seis de la API
+pública. Los informes de IA tampoco: los suyos salen de constantes.
+
+El código pierde el alias y la expansión. `readStoredPermissions` solo lee la lista: cada nombre una
+vez, en su orden. La palabra no concede nada a quien la lleve. El down vuelve a guardarlos juntos con
+el mismo disparador, ahora en `migrations/support/previous-version-permissions-1790140300000.ts`.
+
+**Evidencia.**
+
+- `procurement-manage-retired.migration.spec.ts`, 3 pruebas en una base propia, cada paso en una
+  transacción confirmada:
+  - el up escribe los seis en el lugar de la palabra, una vez cada uno, también junto a uno que ya
+    tenía y con un hueco escrito sin pasar por el disparador;
+  - la entidad lee lo guardado, y escribir los seis los deja como seis;
+  - el down los junta otra vez y el disparador vuelve a hacerlo;
+  - un segundo up deja lo mismo.
+- `stored-permissions.spec.ts`, antes de los alias: la palabra no está en el vocabulario y no
+  concede ninguno de los seis.
+- `split-procurement-manage.migration.spec.ts` compara sus seis con los del vocabulario.
+- La ida y vuelta en `virtex_probe` deja el mismo esquema, ordenado, que antes del up.
+
+Estado: I · P · PG. Pendiente: CI.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una

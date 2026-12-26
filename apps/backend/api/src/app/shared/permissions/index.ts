@@ -7,5 +7,5 @@
  * an edit to its context's file there; the roles screen derives its catalogue from `ALL_PERMISSIONS`
  * (`roles/permission-catalogue.ts`).
  */
-export { PERMISSIONS, ALL_PERMISSIONS, PERMISSION_ALIASES } from '@virtex/shared/types';
+export { PERMISSIONS, ALL_PERMISSIONS } from '@virtex/shared/types';
 export type { Permission } from '@virtex/shared/types';

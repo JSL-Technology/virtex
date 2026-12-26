@@ -25,7 +25,7 @@ export class Role {
     @Column({ type: 'text', nullable: true })
     description: string;
 
-    /** Read with every retired permission expanded (`STORED_PERMISSIONS`); stored compact by the database. */
+    /** Each permission once, in the order granted (`STORED_PERMISSIONS`). */
     @Column('simple-array', { transformer: STORED_PERMISSIONS })
     permissions: string[];
 
