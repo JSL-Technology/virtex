@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { LanguageCode, matchLanguage } from '@virtex/shared/types';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { readStoredPermissions } from '../roles/contracts/stored-permissions';
 
 export interface DirectoryUser {
   id: string;
@@ -120,7 +121,7 @@ export class WorkflowDirectoryService {
         WHERE u.status = 'ACTIVE'`,
       [organizationId],
     );
-    return [...new Set(rows.filter((row) => hasPermission(splitPermissions(row.permissions), [permission])).map((row) => row.id))];
+    return [...new Set(rows.filter((row) => hasPermission(readStoredPermissions(row.permissions), [permission])).map((row) => row.id))];
   }
 
   /**
@@ -141,7 +142,7 @@ export class WorkflowDirectoryService {
       [organizationId],
     );
     return new Map(
-      rows.filter((row) => hasPermission(splitPermissions(row.permissions), [permission])).map((row) => [row.id, Number(row.members)]),
+      rows.filter((row) => hasPermission(readStoredPermissions(row.permissions), [permission])).map((row) => [row.id, Number(row.members)]),
     );
   }
 
@@ -161,7 +162,7 @@ export class WorkflowDirectoryService {
       id: user.id,
       name: user.name,
       roleIds: rows.map((row) => row.id),
-      permissions: [...new Set(rows.flatMap((row) => splitPermissions(row.permissions)))],
+      permissions: [...new Set(rows.flatMap((row) => readStoredPermissions(row.permissions)))],
     };
   }
 
@@ -179,13 +180,6 @@ export class WorkflowDirectoryService {
     );
     return new Map(rows.map((row) => [row.id, Number(row.members)]));
   }
-}
-
-function splitPermissions(raw: string | null): string[] {
-  return String(raw ?? '')
-    .split(',')
-    .map((permission) => permission.trim())
-    .filter(Boolean);
 }
 
 /**

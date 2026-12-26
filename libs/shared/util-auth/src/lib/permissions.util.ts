@@ -49,17 +49,24 @@ export function hasPermission(
 }
 
 /**
- * The held permissions plus what each retired one still grants (ARQ-10).
+ * Permissions as the application holds them: each retired one replaced, where it stood, by what it
+ * grants (`PERMISSION_ALIASES`), duplicates collapsed to their first place, the rest as they are.
  *
- * A permission split by resource (`procurement:manage` into requisitions, orders, receipts…) is
- * rewritten in every stored role by its migration; this covers what a migration cannot reach, a
- * session whose permissions were read before the cutover. Expansion only ever adds the permissions
- * the retired word already covered, and only tenant ones.
+ * A role stores `procurement:manage` while it holds all six that replace it — the word the previous
+ * version checks — and a session issued before the split carries it too. Whatever reads them reads
+ * the six. Expansion only ever gives what the retired word already gave, and only tenant permissions.
  */
+export function expandRetiredPermissions(permissions: readonly string[]): string[] {
+  const expanded = permissions.flatMap((permission) =>
+    Object.prototype.hasOwnProperty.call(PERMISSION_ALIASES, permission) ? [...PERMISSION_ALIASES[permission]] : [permission],
+  );
+  return [...new Set(expanded)];
+}
+
+/** The held permissions with what each retired one still grants: the word itself is kept. */
 function withAliases(userPermissions: readonly string[]): readonly string[] {
-  const retired = userPermissions.filter((p) => Object.prototype.hasOwnProperty.call(PERMISSION_ALIASES, p));
-  if (retired.length === 0) {
+  if (!userPermissions.some((p) => Object.prototype.hasOwnProperty.call(PERMISSION_ALIASES, p))) {
     return userPermissions;
   }
-  return [...new Set([...userPermissions, ...retired.flatMap((p) => PERMISSION_ALIASES[p])])];
+  return [...new Set([...userPermissions, ...expandRetiredPermissions(userPermissions)])];
 }

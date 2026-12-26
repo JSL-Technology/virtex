@@ -10,6 +10,7 @@ import {
     JoinColumn,
 } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
+import { STORED_PERMISSIONS } from '../contracts/stored-permissions';
 
 @Audited()
 
@@ -24,7 +25,8 @@ export class Role {
     @Column({ type: 'text', nullable: true })
     description: string;
 
-    @Column('simple-array')
+    /** Read with every retired permission expanded (`STORED_PERMISSIONS`); stored compact by the database. */
+    @Column('simple-array', { transformer: STORED_PERMISSIONS })
     permissions: string[];
 
     @Column({ name: 'is_system_role', default: false })
