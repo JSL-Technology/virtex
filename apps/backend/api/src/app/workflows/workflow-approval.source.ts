@@ -46,7 +46,6 @@ export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
   }
 
   async pendingFor(viewer: ApprovalViewer): Promise<PendingDecision[]> {
-    await this.workflows.adopt(viewer.organizationId);
     const pending = await this.requests.find({
       where: { organizationId: viewer.organizationId, status: ApprovalStatus.PENDING },
       order: { id: 'ASC' },

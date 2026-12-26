@@ -1,4 +1,3 @@
-import { EntityManager } from 'typeorm';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { WorkflowsService, ApprovalActor } from './workflows.service';
@@ -6,7 +5,6 @@ import { ApprovalHandlerRegistry } from './approval-handler.registry';
 import { ApprovalPolicy, DocumentTypeForApproval } from './entities/approval-policy.entity';
 import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
-import { ApprovalDecision, ApprovalStepAction } from './entities/approval-step-action.entity';
 import { JournalEntry, JournalEntryStatus } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
@@ -668,132 +666,36 @@ describeWithDb('approval flow', () => {
   });
 
   /**
-   * The way back from a bad release is the previous version over this schema (R-04). It decides on its
-   * own copies and knows no run: it has to find them up to date, and this version has to take up what
-   * it wrote, during a rollout or after having come back. What that version writes is written here as
-   * the administrator; what this version does runs in the company's unit of work.
+   * One record (ApprovalsOnlyOnTheEngine1790202400000): the run. The former engine's step cursor and
+   * decisions were copies for a version that was never published, and they are gone.
    */
-  describe('beside the previous version', () => {
-    const copies = async (requestId: string) => ({
-      step: (await db.admin.query(`SELECT "currentStep" FROM approval_requests WHERE id = $1`, [requestId]))[0].currentStep,
-      decisions: await db.admin.query(
-        `SELECT step_order, role_id, actor_user_id, decision, comment FROM approval_step_actions WHERE request_id = $1 ORDER BY created_at`,
-        [requestId],
-      ),
+  describe('one record', () => {
+    it('keeps every request on its run, and no copy of its step or its decisions', async () => {
+      expect(await db.admin.query(`SELECT to_regclass('public.approval_step_actions') AS "table"`)).toEqual([{ table: null }]);
+      expect(
+        await db.admin.query(
+          `SELECT column_name AS "column", is_nullable AS "nullable" FROM information_schema.columns
+            WHERE table_name = 'approval_requests' AND column_name IN ('currentStep', 'instance_id')`,
+        ),
+      ).toEqual([{ column: 'instance_id', nullable: 'NO' }]);
     });
 
-    /** A step decided as the previous version decides it. */
-    const decidedBefore = (request: ApprovalRequest, decision: ApprovalDecision, after: Parameters<EntityManager['update']>[2]) =>
-      db.admin.transaction(async (manager) => {
-        await manager.save(
-          manager.create(ApprovalStepAction, {
-            requestId: request.id,
-            organizationId: ORG,
-            stepOrder: 1,
-            roleId: ROLE_ACCOUNTANT,
-            actorUserId: ACCOUNTANT,
-            decision,
-            comment: 'Desde la versión anterior',
-          }),
-        );
-        await manager.update(ApprovalRequest, { id: request.id }, after);
-      });
-
-    beforeEach(() =>
-      setPolicySteps([
-        { order: 1, minAmount: 0, roleId: ROLE_ACCOUNTANT },
-        { order: 2, minAmount: 0, roleId: ROLE_CFO },
-      ]),
-    );
-
-    it('leaves it the step and every decision, as it writes them itself', () =>
+    it('answers the step a request waits on from its run', () =>
       db.asTenant(ORG, async () => {
-        const request = await requestFor((await submit(3100)).id);
-        expect(await copies(request.id)).toEqual({ step: 1, decisions: [] });
-
-        await workflows.approve(request.id, accountant(), 'Conforme');
-        const first = { step_order: 1, role_id: ROLE_ACCOUNTANT, actor_user_id: ACCOUNTANT, decision: 'APPROVED', comment: 'Conforme' };
-        expect(await copies(request.id)).toEqual({ step: 2, decisions: [first] });
-
-        await workflows.reject(request.id, cfo(), 'Falta el soporte');
-        expect(await copies(request.id)).toEqual({
-          step: 2,
-          decisions: [first, { step_order: 2, role_id: ROLE_CFO, actor_user_id: CFO, decision: 'REJECTED', comment: 'Falta el soporte' }],
-        });
-        // Its own decisions never detach its run.
-        expect((await requestFor(request.documentId)).instanceId).toBe(request.instanceId);
-      }));
-
-    it('takes up a request that version raised', () =>
-      db.asTenant(ORG, async () => {
-        const draft = await submit(3200);
-        const { id, instanceId } = await requestFor(draft.id);
-        // As it would have been written there: no run, on the first step.
-        await db.admin.query(`UPDATE approval_requests SET instance_id = NULL WHERE id = $1`, [id]);
-        await db.admin.query(`DELETE FROM workflow_instances WHERE id = $1`, [instanceId]);
-
-        const [pending] = (await workflows.pendingFor(ORG)).filter((request) => request.id === id);
-        expect(pending).toMatchObject({ currentStep: 1, instanceId: expect.any(String) });
-        await expect(workflows.approve(id, actor(SUBMITTER, [ROLE_ACCOUNTANT]))).rejects.toMatchObject({
-          messageKey: 'workflows.you_cannot_approve_request_you_raised',
-        });
-        await workflows.approve(id, accountant());
-        expect((await workflows.approve(id, cfo())).status).toBe(ApprovalStatus.APPROVED);
-        expect(await db.admin.manager.findOneByOrFail(JournalEntry, { id: draft.id })).toMatchObject({ status: JournalEntryStatus.POSTED });
-      }));
-
-    it('goes on from a step that version decided, without asking for it again', () =>
-      db.asTenant(ORG, async () => {
-        const request = await requestFor((await submit(3300)).id);
-        await decidedBefore(request, ApprovalDecision.APPROVED, { currentStep: 2 });
-
-        // The run that did not hear of it is closed, and nobody is asked for its step any more.
-        expect(await db.admin.getRepository(WorkflowInstance).findOneByOrFail({ id: request.instanceId ?? '' })).toMatchObject({
-          status: WorkflowInstanceStatus.CANCELLED,
-        });
-        expect(await db.admin.getRepository(WorkflowTask).countBy({ instanceId: request.instanceId ?? '', status: WorkflowTaskStatus.OPEN })).toBe(0);
-
-        await expect(workflows.approve(request.id, accountant())).rejects.toMatchObject({ messageKey: 'workflows.you_do_not_have_permission_approve' });
-        expect((await workflows.approve(request.id, cfo())).status).toBe(ApprovalStatus.APPROVED);
-        expect(await workflows.historyFor(request.id, ORG)).toEqual([
-          expect.objectContaining({ stepOrder: 1, actorUserId: ACCOUNTANT, comment: 'Desde la versión anterior' }),
-          expect.objectContaining({ stepOrder: 2, actorUserId: CFO }),
+        await setPolicySteps([
+          { order: 1, minAmount: 0, roleId: ROLE_ACCOUNTANT },
+          { order: 2, minAmount: 0, roleId: ROLE_CFO },
         ]);
-      }));
-
-    it('shows how that version ended a request', () =>
-      db.asTenant(ORG, async () => {
-        const request = await requestFor((await submit(3400)).id);
-        await decidedBefore(request, ApprovalDecision.REJECTED, { status: ApprovalStatus.REJECTED, rejectedByUserId: ACCOUNTANT, rejectedAt: new Date() });
-
-        expect(await workflows.historyFor(request.id, ORG)).toEqual([expect.objectContaining({ decision: 'REJECTED', actorUserId: ACCOUNTANT })]);
-        const { instanceId } = await requestFor(request.documentId);
-        expect(await db.admin.getRepository(WorkflowInstance).findOneByOrFail({ id: instanceId ?? '' })).toMatchObject({
-          status: WorkflowInstanceStatus.COMPLETED,
-          result: 'rejected',
-        });
-      }));
-
-    it('does not lose the other requests to one that nobody could decide', () =>
-      db.asTenant(ORG, async () => {
-        const lost = await requestFor((await submit(3500)).id);
-        const withoutSteps = '9b000000-0000-4000-8000-0000000000fd';
-        await db.admin.query(`UPDATE approval_requests SET instance_id = NULL, "policyId" = $2 WHERE id = $1`, [lost.id, withoutSteps]);
-        const kept = await requestFor((await submit(3600)).id);
-        await db.admin.query(`UPDATE approval_requests SET instance_id = NULL WHERE id = $1`, [kept.id]);
-
-        const pending = new Map((await workflows.pendingFor(ORG)).map((request) => [request.id, request.currentStep]));
-        expect(pending.get(kept.id)).toBe(1);
-        expect(pending.get(lost.id)).toBeNull();
-        await expect(workflows.approve(lost.id, accountant())).rejects.toMatchObject({ messageKey: 'workflows.request_without_open_step' });
+        const request = await requestFor((await submit(3100)).id);
+        expect((await workflows.pendingFor(ORG)).find(({ id }) => id === request.id)?.currentStep).toBe(1);
+        await workflows.approve(request.id, accountant(), 'Conforme');
+        expect((await workflows.pendingFor(ORG)).find(({ id }) => id === request.id)?.currentStep).toBe(2);
+        expect((await workflows.historyFor(request.id, ORG)).map(({ stepOrder, decision, comment }) => ({ stepOrder, decision, comment }))).toEqual([
+          { stepOrder: 1, decision: 'APPROVED', comment: 'Conforme' },
+        ]);
       }));
   });
 
-  /**
-   * `startApprovalProcess` reads one policy per document type; a second one would make the chain
-   * that applies depend on row order. And a step naming a role no member of this tenant can hold
-   * is a document that never posts.
-   */
   describe('writing policies', () => {
     const FOREIGN_ROLE = '9b000000-0000-4000-8000-0000000000f1';
     const OWN_ROLE = '9b000000-0000-4000-8000-0000000000f2';

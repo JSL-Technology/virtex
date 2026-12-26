@@ -103,6 +103,8 @@ Ninguna versión se ha publicado todavía: no hay etiqueta `v*`, y `release.yml`
   - los permisos de `virtex_app` que ninguna política suya usa.
 
   Un `SET` de `app.declares_person` en una conexión de esta versión abría con ellas las dieciséis tablas (F-17).
+- `1790202300000-RetireCostingMethodColumn` retira `products."costingMethod"`, su restricción y su tipo. Esta versión solo calcula el promedio ponderado; la columna solo la leía la anterior.
+- `1790202400000-ApprovalsOnlyOnTheEngine` retira el cursor `approval_requests."currentStep"`, la tabla `approval_step_actions`, el trigger que desligaba una ejecución cuando la anterior decidía un paso y el índice de las solicitudes sin ejecución. Antes da su ejecución a toda solicitud que aún no la tenga. Si queda alguna que nadie puede decidir, se detiene y la nombra. `instance_id` pasa a NOT NULL. El paso que muestran las respuestas sale de la ejecución.
 
 Las filas que siguen describen lo que aún se conserva para `de0f62de`, y se retiran con las migraciones siguientes de la misma contracción. Las que no aparecen solo añaden columnas opcionales, tablas o índices que ella no conoce.
 
@@ -114,8 +116,6 @@ Las filas que siguen describen lo que aún se conserva para `de0f62de`, y se ret
 | `1790133100000-ReleasedNumberVoid` | Un número ya anulado ante la autoridad no puede volver a usarse: la base lo impide aunque ella lo intente. |
 | `1790133300000-PosOfflineSigning`, `1790133400000-PosOfflineDocuments` | No recibe los e-CF firmados sin conexión: se quedan en la caja. **Antes de revertir, conecta las cajas y espera a que su cola quede vacía**; el plazo de envío es de 72 horas. |
 | `1790133500000-TenantFiscalRetentionByDefault` | Cerrar una empresa con registros fiscales da error: la base no deja borrarlos. |
-| `1790133800000-OneCostingMethod` | Lee y escribe el método de costo como antes. Solo admite el promedio ponderado, el único que ella calculaba. |
-| `1790133900000-ApprovalsRunOnTheWorkflowEngine` | Sigue aprobando donde quedó cada documento: encuentra el paso y las decisiones al día. Lo que ella cree o decida lo retoma la versión nueva al volver, sin pedir de nuevo una aprobación. |
 | `1790134000000-ApiKeys`, `1790134200000-Webhooks` | No atiende la API pública ni entrega avisos. Los eventos se siguen guardando y salen al volver, si no han pasado 30 días. |
 | `1790134300000-FiscalNumbersAfterRecovery` | No conoce los números que solo pueden anularse (los apartados tras una restauración o los de una caja perdida), y los volvería a emitir. Por eso se guardan como vencidos: no toma ninguno vencido. |
 | `1790140100000-NumberSeries` | Numera como antes, por `document_sequences` y `journal_entry_sequences`, que ahora son vistas sobre los mismos contadores que usa esta versión: ningún número sale dos veces, la emita quien la emita. Retroceder un contador lo rechaza la base de datos. |

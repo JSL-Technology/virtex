@@ -1684,10 +1684,8 @@ contraseña, 414 tokens de renovación, 440 personas y 10 838 eventos de auditor
 - **`verify:previous-version`** se mide contra la última versión publicada (una etiqueta `v*`), y
   sin ninguna lo dice y no comprueba nada.
 
-Siguen en `awaiting-removal.json` los ocho objetos de esquema de la reversión de imagen (#36): el
-método de costo, las aprobaciones, la numeración, la configuración, los términos de pago, los
-permisos de compras, la vista analítica y el rastro de filas en `public`. Se retiran en las
-migraciones siguientes de la contracción.
+Los objetos de esquema de la reversión de imagen (#36) se retiran en las migraciones siguientes,
+una por objeto (abajo). `awaiting-removal.json` lista los que quedan.
 
 ### Regla general nueva
 
@@ -1703,6 +1701,59 @@ políticas no usan. Antes de esta migración la regla encontraba diez tablas.
 - `verify:rls` con la regla nueva, y el resto de verificadores de dueño y como `virtex_app`.
 - La ida y vuelta de la migración: el mismo esquema. Solo cambia el orden de dos entradas de ACL con
   los mismos permisos.
+
+Estado: I · P · PG. Pendiente: CI.
+
+### El método de costo y las aprobaciones
+
+**`1790202300000-RetireCostingMethodColumn`** retira `products."costingMethod"`, su restricción y su
+tipo. Esta versión solo calcula el promedio ponderado (`1790133800000-OneCostingMethod`): la columna
+la leía solo la versión anterior. `inventory-posting.spec.ts` comprueba que no quede ninguna
+columna de costeo en `products`.
+
+**`1790202400000-ApprovalsOnlyOnTheEngine`** deja una sola fuente de verdad por solicitud: su
+ejecución en el motor de procesos (ADR-0031). Se retiran:
+
+- el cursor `approval_requests."currentStep"`;
+- la tabla `approval_step_actions`, con sus políticas y su tipo;
+- el disparador que desligaba una ejecución cuando la versión anterior decidía un paso;
+- el índice de las solicitudes sin ejecución.
+
+Antes de retirarlos, la migración da su ejecución a toda solicitud que aún no la tenga, con la
+conversión de `ApprovalsRunOnTheWorkflowEngine1790133900000`. Si alguna no se puede decidir (su
+política se quedó sin pasos), se detiene y la nombra: un documento necesita una decisión de alguien,
+no una suposición. Después `instance_id` pasa a NOT NULL.
+
+En el código se retiran:
+
+- la entidad `ApprovalStepAction`;
+- `WorkflowsService.adopt` y sus cuatro llamadas;
+- las dos escrituras de la copia.
+
+El paso que devuelven `pendingFor`, `approve` y `reject` sale de la ejecución, en el tipo
+`ApprovalRequestState`. El cliente web no lo lee de estos endpoints.
+
+**Hallazgo al probarla.** La conversión escribe `instance_id`, y el guardián de mismo inquilino de
+`approval_requests` es un disparador de restricción diferido (`AFTER INSERT OR UPDATE OF
+instance_id … DEFERRABLE INITIALLY DEFERRED`). PostgreSQL no altera una tabla con eventos de
+disparador pendientes. Sobre una base con solicitudes sin ejecución, la migración habría fallado
+con «cannot DROP TABLE … because it has pending trigger events». La ida y vuelta sobre las bases de
+prueba no lo veía, porque no tenían ninguna. Ahora `SET CONSTRAINTS ALL IMMEDIATE` ejecuta esas
+comprobaciones antes de mover el esquema. Es el patrón que ya usan cuatro migraciones del
+repositorio.
+
+**Evidencia.**
+
+- `workflows/approvals-only-on-the-engine.migration.spec.ts`, 4 pruebas en una base propia,
+  migrada hasta justo antes:
+  - una solicitud que nadie puede decidir detiene la migración, que la nombra y no cambia nada;
+  - una solicitud sin ejecución recibe la suya, con la decisión ya tomada;
+  - el down reconstruye el cursor y las decisiones desde la ejecución;
+  - un segundo up no convierte nada dos veces.
+- `approval-flow.spec.ts`: no queda copia, y el paso se responde desde la ejecución.
+- La ida y vuelta de las dos migraciones en `virtex_test`. Solo cambia la posición de
+  `currentStep`, que vuelve como última columna de `approval_requests`.
+- Las 41 suites que tocan aprobaciones, costeo o inventario, en PostgreSQL real: 579 de 580 pruebas. La que falta es la de notificaciones, que esperaba el permiso retirado en 5f; pasa desde `4b10f68b`.
 
 Estado: I · P · PG. Pendiente: CI.
 

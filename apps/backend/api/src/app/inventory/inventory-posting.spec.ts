@@ -679,8 +679,10 @@ describeWithDb('inventory posting', () => {
         // (10 × 40 + 30 × 60) / 40
         expect(Number((await db.uow.getRepository(Product).findOneByOrFail({ id: product.id })).cost)).toBe(55);
         expect(db.uow.getMetadata(Product).columns.map(({ propertyName }) => propertyName).filter((name) => /costing/i.test(name))).toEqual([]);
-        // The column the previous version reads is still there (tools/db/awaiting-removal.json), and admits no other.
-        await expect(db.uow.query(`UPDATE products SET "costingMethod" = 'FIFO' WHERE id = $1`, [product.id])).rejects.toThrow('CHK_products_costing_method');
+        // Nor in the schema (RetireCostingMethodColumn1790202300000).
+        expect(
+          await db.uow.query(`SELECT column_name FROM information_schema.columns WHERE table_name = 'products' AND column_name ILIKE '%costing%'`),
+        ).toEqual([]);
       }));
 
     it('refuses to un-receive goods that have already left the warehouse', () =>
