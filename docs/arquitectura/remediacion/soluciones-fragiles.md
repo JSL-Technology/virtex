@@ -1164,3 +1164,56 @@ confirmados:
 - down y up otra vez.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-24 · El registro de entregas fiscales dependía de un texto marcador para lo anterior a él
+
+Es lo legacy L-5.
+
+**Evidencia.** En `b9739aa2`:
+
+- `1790131500000-FiscalSubmissionDeliveryLedger.ts`, línea 183: al crear el registro de entregas, la
+  migración escribió por cada documento existente una transición con el motivo
+  `'migration.history_starts_here'` y su número de intentos. No escribió ningún intento: el registro
+  no decía que esas transmisiones hubieran ocurrido.
+- `einvoicing/services/fiscal-submission.service.ts`, líneas 687-692: `priorDelivery` lo suplía con
+  una segunda consulta. Si no había intentos en el registro, el documento se había tomado más de una
+  vez y estaba el marcador entre sus transiciones, la respuesta era «posiblemente entregado». Un
+  texto de motivo era una clave de la lógica, y el registro no era toda la verdad sobre lo que salió.
+- Ninguna prueba cubría ese camino.
+- En las mismas líneas 664-665, `sealIntact` aceptaba un documento sellado sin huella
+  (`!claimed.payloadSha256 || …`), «sellado antes de que existiera la huella». Desde
+  `CHK_fiscal_submissions_payload_digest`, `(payload IS NULL) = (payload_sha256 IS NULL)`, eso no
+  puede ocurrir: la condición solo podía saltarse la comprobación.
+
+**Corrección.**
+
+- `1790203400000-FiscalLedgerRecordsEarlierTransmissions` escribe en el registro cada transmisión
+  anterior a él como lo que es: un intento TRANSMIT, cerrado cuando empezó el registro, con entrega
+  UNKNOWN. Lleva `evidence.recordedBy` para que down encuentre solo esos.
+  - La regla que lee el registro ya responde «posiblemente entregado» ante una entrega UNKNOWN, así
+    que la lectura no cambia.
+  - Un intento que el registro ya tenía se deja como está.
+  - Las transiciones marcadoras se quedan: son historia, en una tabla que solo crece.
+  - Down borra solo lo suyo, con la excepción de conservación que el guardián de los registros
+    fiscales ofrece para esto, fijada solo para su transacción.
+- `priorDelivery` lee solo el registro. Sin intentos registrados, solo un documento ya UNKNOWN pudo
+  haber salido.
+- `sealIntact` compara siempre la huella.
+
+En ninguna base del producto existía un documento anterior al registro (0 marcadores en `virtex_test`
+y en `virtex_compat`): la migración no escribe nada en ellas, y la huella del esquema no cambia en
+ida y vuelta (`17851793`).
+
+**Pruebas.** `einvoicing/fiscal-ledger-records-earlier-transmissions.migration.spec.ts`, en
+PostgreSQL:
+
+- un documento tomado tres veces, con su marcador y con el primer intento ya en el registro, recibe
+  los intentos 2 y 3 como UNKNOWN; el primero queda igual;
+- un documento posterior al registro no recibe nada;
+- down borra solo lo escrito, y después el guardián vuelve a impedir borrar un registro fiscal;
+- up dos veces da los mismos tres intentos, una vez cada uno.
+
+Las suites de facturación electrónica, que ejercen `priorDelivery` y `sealIntact` con el servicio
+real (reemisión, conciliación, envío), pasan.
+
+Estado: I · P · PG. Pendiente: CI.

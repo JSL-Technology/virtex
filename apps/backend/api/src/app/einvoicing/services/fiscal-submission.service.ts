@@ -661,16 +661,17 @@ export class FiscalSubmissionService {
   /** Whether the stored sealed payload is still the one the database fingerprinted when it was sealed. */
   private sealIntact(claimed: FiscalSubmission): boolean {
     if (!claimed.payload) return true;
-    // A row sealed before the digest existed has one since the migration that backfilled it.
-    return !claimed.payloadSha256 || claimed.payloadSha256 === digestOf(claimed.payload);
+    // A sealed payload always has its digest: CHK_fiscal_submissions_payload_digest.
+    return claimed.payloadSha256 === digestOf(claimed.payload);
   }
 
   /**
    * What the ledger says of the earlier transmissions of this document (`FiscalRegimeContext.priorDelivery`).
    *
-   * A document from before the ledger existed (its history starts with the migration's marker) and
-   * claimed more than once is read as possibly delivered: nothing recorded whether its earlier
-   * attempts left, and the safe reading is the one that asks first.
+   * The ledger holds every transmission, those made before it existed included: they are attempts
+   * whose delivery is UNKNOWN (FiscalLedgerRecordsEarlierTransmissions1790203400000), and an UNKNOWN
+   * delivery is read as possibly delivered, the reading that asks first. With no attempt recorded,
+   * only a document already found UNKNOWN may have left.
    */
   private async priorDelivery(claimed: FiscalSubmission): Promise<'NONE' | 'NOT_DELIVERED' | 'POSSIBLY_DELIVERED'> {
     const rows: Array<{ delivery: string | null; finished: boolean }> = await this.db.query(
@@ -683,15 +684,7 @@ export class FiscalSubmissionService {
       return 'POSSIBLY_DELIVERED';
     }
     if (rows.length > 0) return 'NOT_DELIVERED';
-    if (attemptsOfDocument(claimed) > 1 || claimed.status === FiscalSubmissionStatus.UNKNOWN) {
-      const legacy: unknown[] = await this.db.query(
-        `SELECT 1 FROM "fiscal_submission_transitions"
-          WHERE "submission_id" = $1 AND "organization_id" = $2 AND "reason" = 'migration.history_starts_here' AND "attempt" > $3 LIMIT 1`,
-        [claimed.id, claimed.organizationId, claimed.attemptsBefore ?? 0],
-      );
-      if (legacy.length > 0 || claimed.status === FiscalSubmissionStatus.UNKNOWN) return 'POSSIBLY_DELIVERED';
-    }
-    return 'NONE';
+    return claimed.status === FiscalSubmissionStatus.UNKNOWN ? 'POSSIBLY_DELIVERED' : 'NONE';
   }
 
   /**
