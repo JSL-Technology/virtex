@@ -61,14 +61,18 @@ describe('la clasificación de tablas por inquilino', () => {
    * políticas con ese nombre: es la prueba escrita de dónde salió cada una. Una migración posterior
    * que añade una política la nombra en `extendedBy`, y las de `extendedBy` son posteriores.
    */
-  it('la migración de cada tabla con políticas propias existe y crea esas políticas', () => {
+  it('la migración de cada tabla con políticas propias existe y crea esas políticas, o les da su nombre', () => {
     for (const entry of SCOPED_TABLES) {
       const migrations = [entry.migration, ...(entry.extendedBy ?? [])];
       expect([...migrations].sort()).toEqual(migrations);
       const source = migrations
         .map((migration) => readFileSync(join(__dirname, '..', '..', 'database', 'migrations', `${migration}.ts`), 'utf8'))
         .join('\n');
-      for (const policy of entry.policies) expect(source).toContain(`CREATE POLICY ${policy}`);
+      // The whole name: `row_changes_capture` is not created by `CREATE POLICY row_changes_capture_reads_erasures`.
+      const installed = entry.policies.filter((policy) =>
+        new RegExp(`CREATE POLICY "?${policy}"?\\s|ALTER POLICY \\S+ ON \\S+ RENAME TO "?${policy}"?[\\s\`]`).test(source),
+      );
+      expect({ table: entry.table, policies: installed }).toEqual({ table: entry.table, policies: entry.policies });
     }
   });
 
@@ -121,14 +125,10 @@ describe('la clasificación de tablas por inquilino', () => {
       ).toEqual(['two_party (con previous_version_sessions, que no declara)']);
     });
 
-    it('exige tenant_isolation a la que declara su lectura de empresa con ese nombre', () => {
-      const readsAsCompany = [{ ...scoped[0], companyReadNamedTenantIsolation: true as const }];
-      expect(coverageGaps([row({})], readsAsCompany).scopedUnenforced).toEqual(['two_party (sin tenant_isolation)']);
-      expect(coverageGaps([row({ protected: true, policies: ['party_read', 'party_write', 'tenant_isolation'] })], readsAsCompany)).toEqual({
-        unclassified: [],
-        undeclaredSchemas: [],
-        scopedUnenforced: [],
-      });
+    it('una tabla con políticas propias no lleva tenant_isolation aunque solo lea: su lectura de empresa tiene nombre propio', () => {
+      expect(coverageGaps([row({ protected: true, policies: ['party_read', 'party_write', 'tenant_isolation'] })], scoped).scopedUnenforced).toEqual([
+        'two_party (con tenant_isolation, que no declara)',
+      ]);
     });
   });
 

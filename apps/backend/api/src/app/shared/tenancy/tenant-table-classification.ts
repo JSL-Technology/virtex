@@ -245,22 +245,12 @@ export interface ScopedTable {
   /** The migration that installs the policies. */
   readonly migration: string;
   /**
-   * Later migrations that add policies of their own to the table, oldest first. Each of
-   * `policies` is created, by name, by `migration` or by one of these.
+   * Later migrations that add policies of their own to the table, or rename one, oldest first. Each
+   * of `policies` is created by `migration` or by one of these (`CREATE POLICY <name>`), or given its
+   * name by one of these (`ALTER POLICY … RENAME TO <name>`).
    */
   readonly extendedBy?: readonly string[];
-  /**
-   * The table's company read is installed under the name `tenant_isolation`, for SELECT only.
-   * That name is how a version recognises a company's table at boot, and the previous one stops a
-   * deployment over a table it does not recognise. On a table with policies of its own the name is
-   * otherwise refused: there it would be the generic FOR ALL policy, and open by OR to the company
-   * every write the table's own policies bound. `verify:rls` checks it reads and nothing else.
-   */
-  readonly companyReadNamedTenantIsolation?: true;
 }
-
-/** The generic policy of a company's table: its rows, for its company (TenantRowLevelSecurity1789002100000). */
-export const TENANT_ISOLATION_POLICY = 'tenant_isolation';
 
 /** The policy every table under row-level security carries for the schema's owner (R-14). */
 export const SCHEMA_OWNER_POLICY = 'schema_owner';
@@ -292,12 +282,12 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     migration: '1790200200000-AuditLogsRowSecurity',
   },
   {
-    table: 'audit_row_changes',
-    policies: ['row_changes_capture', 'row_changes_capture_reads_erasures'],
-    companyReadNamedTenantIsolation: true,
+    table: 'audit.row_changes',
+    policies: ['row_changes_company_read', 'row_changes_capture', 'row_changes_capture_reads_erasures'],
     scope:
-      'Cada empresa lee los cambios de sus propias filas (`tenant_isolation`, solo SELECT). Solo la captura de los triggers (`virtex_audit_capture`) anexa, y solo lee de vuelta los borrados de empresa. Nadie lo modifica ni lo borra.',
+      'Cada empresa lee los cambios de sus propias filas (`row_changes_company_read`, solo SELECT). Solo la captura de los triggers (`virtex_audit_capture`) anexa, y solo lee de vuelta los borrados de empresa. Nadie lo modifica ni lo borra.',
     migration: '1790200300000-RowChangeAudit',
+    extendedBy: ['1790203000000-RowChangesInTheAuditSchema'],
   },
   {
     table: 'notification',
@@ -446,11 +436,11 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
   },
   {
     table: 'organization_people',
-    policies: ['organization_people_directory'],
-    companyReadNamedTenantIsolation: true,
+    policies: ['organization_people_company_read', 'organization_people_directory'],
     scope:
-      'La gente que cada empresa ha tenido, pasada y presente: una fila por empresa y persona que fue alguna vez de ella, escrita por la base de datos al crearse la pertenencia y desde los registros de la empresa en su migración, y que solo se va con la persona o con la empresa. Cada empresa lee la suya (`tenant_isolation`, solo SELECT); `organization_people_names` la usa para dar los nombres, y nada más, de quien firmó sus registros.',
+      'La gente que cada empresa ha tenido, pasada y presente: una fila por empresa y persona que fue alguna vez de ella, escrita por la base de datos al crearse la pertenencia y desde los registros de la empresa en su migración, y que solo se va con la persona o con la empresa. Cada empresa lee la suya (`organization_people_company_read`, solo SELECT); `organization_people_names` la usa para dar los nombres, y nada más, de quien firmó sus registros.',
     migration: '1790201900000-UserRowSecurity',
+    extendedBy: ['1790203000000-RowChangesInTheAuditSchema'],
   },
   {
     table: 'market_waitlist',
@@ -509,9 +499,9 @@ export const CLASSIFIED_TABLE_NAMES: ReadonlySet<string> = new Set([
  *
  * Un esquema se declara una versión ANTES de que una tabla viva en él. La versión anterior también
  * se niega a arrancar ante una tabla en un esquema que no declara, y es la que vuelve a correr si
- * este despliegue se revierte (docs/operacion/releases-y-reversion.md): `audit` se declara aquí,
- * con solo el código de la captura dentro, para que la tabla del rastro pueda mudarse a él en la
- * versión siguiente.
+ * este despliegue se revierte (docs/operacion/releases-y-reversion.md). Así se declaró `audit`, con
+ * solo el código de la captura dentro; el rastro de filas se mudó a él después
+ * (`1790203000000-RowChangesInTheAuditSchema`).
  */
 export const APPLICATION_SCHEMAS: readonly string[] = ['public', 'control_plane', 'audit'];
 
@@ -589,7 +579,7 @@ export function coverageGaps(rows: readonly BaseTableRow[], scoped: readonly Sco
 
     const entry = declaredScoped.get(name);
     if (!entry) continue;
-    const required = [...entry.policies, ...(entry.companyReadNamedTenantIsolation ? [TENANT_ISOLATION_POLICY] : [])];
+    const required = entry.policies;
     const missing = required.filter((policy) => !(row.policies ?? []).includes(policy));
     const declared = new Set([...required, SCHEMA_OWNER_POLICY]);
     const undeclared = (row.policies ?? []).filter((policy) => !declared.has(policy));

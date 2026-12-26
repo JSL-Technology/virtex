@@ -134,8 +134,8 @@ recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id I
 | `audit_row_changes` en `SCOPED_TABLES`, con sus tres políticas y ninguna más, y el esquema `audit` en `APPLICATION_SCHEMAS`. | I · PG | `verify:rls`: «toda tabla con políticas propias tiene instaladas las suyas y ninguna más» |
 | La tabla vive en `public`, no en `audit`. Con ella en `audit`, la versión anterior no arrancaba en producción: su `TenantIsolationCheck` aborta ante una tabla en un esquema que no declara. Su política de lectura se llama `tenant_isolation` (solo `FOR SELECT`), que es como la versión anterior reconoce una tabla de empresa. La migración revoca los privilegios que `public` da por defecto y concede solo SELECT a la aplicación. | I · PG | La regla de arranque de la versión anterior (de0f62de), con `NODE_ENV=production`: antes `undeclaredSchemas: ["audit.row_changes"]`, ahora sin huecos. ACL: `{virtex_audit_capture=ar, virtex_app=r}` |
 | Recuperación: `down` probado. Quita triggers, funciones, tabla y esquema; `up` se vuelve a aplicar limpio. | PG | `migration:revert` y `migration:run` |
-| Retirar el subscriber y pasar el lector del rastro a `audit_row_changes`. | Pendiente | Tras un ciclo de CI con la comparación en verde (plan de la auditoría). |
-| Particionado por mes y política de retención de `audit_row_changes`. | Inf | Sin purga automática por ahora. |
+| Retirar el subscriber y pasar el lector del rastro a `audit.row_changes`. | Pendiente | Tras un ciclo de CI con la comparación en verde (plan de la auditoría). |
+| Particionado por mes y política de retención de `audit.row_changes`. | Inf | Sin purga automática por ahora. |
 | Alerta cuando un superusuario desactive un trigger `audit_*`. | Inf | El rol de la aplicación no puede; un superusuario sí. |
 
 ### Defectos encontrados al probarlo en PostgreSQL
@@ -167,9 +167,9 @@ recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id I
 - **Escritura:** desde que se aplica, cada escritura a una tabla auditada escribe además su fila. Es
   un INSERT más por fila cambiada, en la misma sentencia.
 - **Recuperación:** `down` borra las filas capturadas. Antes de revertir en producción hay que
-  copiarlas: `COPY audit_row_changes TO …`.
+  copiarlas: `COPY audit.row_changes TO …`.
 - **Borrado de una empresa:** su rastro anterior se queda. Si se decide eliminarlo, como rol de
-  migraciones: `DELETE FROM audit_row_changes WHERE organization_id = $1`.
+  migraciones: `DELETE FROM audit.row_changes WHERE organization_id = $1`.
 
 ## 5d-1 · Los avisos (`notification`)
 
@@ -1927,6 +1927,44 @@ entretanto no vuelve: la reconstrucción vieja también la habría quitado.
 - `analytical-ledger-facts.spec.ts`: la prueba que leía la vista como inquilino pasa a una garantía
   más fuerte, que ninguna vista, materializada o no, lee los hechos. Una vista corre como su dueño
   si no dice otra cosa, y al dueño no lo ata la seguridad de fila.
+- La ida y vuelta en `virtex_probe` deja el mismo esquema, ordenado, que antes del up.
+
+Estado: I · P · PG. Pendiente: CI.
+
+### El rastro de filas
+
+**`1790203000000-RowChangesInTheAuditSchema`** cierra la contracción (AUDIT-010, ADR-0044, ADR-0043).
+El rastro nació en `public`, como `audit_row_changes`. Su lectura de empresa, y la de
+`organization_people`, se llamaban `tenant_isolation`. Las dos cosas eran para que la versión
+anterior arrancara: no arrancaba con una tabla en un esquema que no declaraba, y reconocía una tabla
+de empresa por ese nombre.
+
+- La tabla pasa a `audit.row_changes`, junto a su captura, con su secuencia, clave, CHECK e índices
+  renombrados. Es un cambio del catálogo: no reescribe ninguna fila.
+- Las dos lecturas pasan a llamarse `row_changes_company_read` y `organization_people_company_read`.
+  La clasificación pierde `companyReadNamedTenantIsolation`. `tenant_isolation` vuelve a ser solo la
+  política genérica de una tabla de empresa, y `verify:rls` comprueba que ninguna tabla con políticas
+  propias la lleva.
+- Las dos funciones que escriben el rastro se reemplazan para escribir en el nombre nuevo. PL/pgSQL
+  guarda el cuerpo como se escribió, así que un cambio de nombre no lo alcanza. Su texto sale de
+  `migrations/support/row-change-capture-1790200300000.ts`, y es el mismo carácter a carácter
+  que el de `1790200300000` salvo la tabla. Se comprobó comparando las dos cadenas.
+- `virtex_app` recibe USAGE en `audit` para nombrar el rastro, sobre el que ya tenía SELECT. No
+  tiene CREATE en el esquema ni EXECUTE sobre ninguna de sus funciones.
+
+Con esto `tools/db/awaiting-removal.json` queda vacío. `verify:previous-version` sigue en CI: compara
+con la última versión publicada (una etiqueta `vX.Y.Z`), y sin ninguna no comprueba nada.
+
+**Evidencia.**
+
+- `row-change-audit.integration.spec.ts`, sobre `audit.row_changes`, con una comprobación nueva:
+  `virtex_app` nombra el esquema y nada más (USAGE sí; CREATE no; EXECUTE sobre 0 funciones).
+- `tenant-deletion.spec.ts`: la prueba de que toda tabla de empresa se va con su empresa miraba
+  solo `public`, y su comentario lo admitía. Ahora mira todos los esquemas de
+  `APPLICATION_SCHEMAS` y exige que cada exención siga existiendo.
+- `tenant-table-classification.spec.ts`: una tabla con políticas propias que lleva
+  `tenant_isolation` se denuncia aunque solo lea.
+- `verify:rls`, `verify:rls-runtime` y `verify:invoicing` sobre el nombre nuevo.
 - La ida y vuelta en `virtex_probe` deja el mismo esquema, ordenado, que antes del up.
 
 Estado: I · P · PG. Pendiente: CI.

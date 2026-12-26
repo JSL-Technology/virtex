@@ -513,8 +513,9 @@ export class UserRowSecurity1790201900000 implements MigrationInterface {
     // ── Policies ─────────────────────────────────────────────────────────────────────────────
     await queryRunner.query(`ALTER TABLE "organization_people" ENABLE ROW LEVEL SECURITY`);
     await queryRunner.query(`ALTER TABLE "organization_people" FORCE ROW LEVEL SECURITY`);
-    // Named `tenant_isolation`, SELECT only: the name is how the previous version recognises a
-    // company's table at boot (`companyReadNamedTenantIsolation`).
+    // Named `tenant_isolation`, SELECT only: the name was how the previous version recognised a
+    // company's table at boot. RowChangesInTheAuditSchema1790203000000 renames it
+    // `organization_people_company_read`.
     await queryRunner.query(`CREATE POLICY tenant_isolation ON "organization_people" FOR SELECT USING ("organization_id" = ${COMPANY})`);
     await queryRunner.query(
       `CREATE POLICY organization_people_directory ON "organization_people" TO virtex_people_directory USING (true) WITH CHECK (true)`,

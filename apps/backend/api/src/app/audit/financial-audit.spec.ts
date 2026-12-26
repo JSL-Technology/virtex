@@ -194,7 +194,7 @@ describeWithDb('the financial audit trail', () => {
       // company (row-change-audit.integration.spec.ts proves the author with one).
       const rowTrail = await db.admin.query(
         `SELECT operation, new_values->>'require_mfa' AS "requireMfa"
-           FROM audit_row_changes WHERE table_name = 'security_policies' AND organization_id = $1 ORDER BY id`,
+           FROM audit.row_changes WHERE table_name = 'security_policies' AND organization_id = $1 ORDER BY id`,
         [organizationId],
       );
       expect(rowTrail).toEqual([

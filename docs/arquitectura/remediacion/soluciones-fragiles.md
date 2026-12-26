@@ -807,7 +807,7 @@ Cada uno esperaba al otro, y PostgreSQL terminaba una de las dos transacciones (
 documento llegaba primero y aún no había confirmado, leer y luego crear insertaba detrás de él.
 
 Reproducido de forma determinista con el servicio real, como `virtex_app` en PostgreSQL. La prueba
-retiene la auditoría del cambio de Ajustes (`LOCK TABLE public.audit_row_changes IN SHARE MODE`)
+retiene la auditoría del cambio de Ajustes (`LOCK TABLE audit.row_changes IN SHARE MODE`)
 justo después de que bloquea la serie, y numera el primer documento del año en ese momento:
 
 ```text

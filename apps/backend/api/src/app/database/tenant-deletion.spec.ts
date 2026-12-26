@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { APPLICATION_SCHEMAS } from '../shared/tenancy/tenant-table-classification';
 
 /**
  * A tenant with a full history can be deleted.
@@ -363,31 +364,34 @@ describeWithDb('tenant deletion', () => {
     // A legal acceptance is that person's consent to the terms, kept as evidence after the company
     // that gave it context is gone (SET NULL; `tenant-table-classification.ts`).
     // The row trail has no foreign key at all: it outlives the rows it records, and an erasure is
-    // an event in it (ADR-0044), not a cascade. Until it moved to `public` it was out of this
-    // query's sight; what an erasure leaves in it is proven by row-change-audit.integration.spec.ts
-    // («records an erasure once, and copies none of the erased company's rows»).
-    const exempt = ['audit_logs', 'audit_row_changes', 'users', 'legal_acceptances'];
+    // an event in it (ADR-0044), not a cascade. What an erasure leaves in it is proven by
+    // row-change-audit.integration.spec.ts («records an erasure once, and copies none of the erased
+    // company's rows»).
+    // Every schema the application declares, not only `public`: a company's table elsewhere is erased
+    // with its company too, or it is the next place erased data survives.
+    const exempt = ['audit_logs', 'audit.row_changes', 'users', 'legal_acceptances'];
     const unowned = (await dataSource.query(
-      `SELECT c.table_name AS table
+      `SELECT CASE WHEN c.table_schema = 'public' THEN c.table_name ELSE c.table_schema || '.' || c.table_name END AS table
          FROM information_schema.columns c
          JOIN information_schema.tables t
            ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
-        WHERE c.table_schema = current_schema()
+        WHERE c.table_schema = ANY ($1::text[])
           AND c.column_name = 'organization_id'
-          AND c.table_name <> ALL ($1)
           AND NOT EXISTS (
                 SELECT 1
                   FROM pg_constraint k
                   JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
                  WHERE k.contype = 'f'
-                   AND k.conrelid = to_regclass(quote_ident(c.table_name))
-                   AND k.confrelid = 'organizations'::regclass
+                   AND k.conrelid = to_regclass(quote_ident(c.table_schema) || '.' || quote_ident(c.table_name))
+                   AND k.confrelid = 'public.organizations'::regclass
                    AND a.attname = 'organization_id'
                    AND k.confdeltype = 'c'
               )
         ORDER BY 1`,
-      [exempt],
+      [APPLICATION_SCHEMAS],
     )) as { table: string }[];
-    expect(unowned.map((row) => row.table)).toEqual([]);
+    expect(unowned.map((row) => row.table).filter((table) => !exempt.includes(table))).toEqual([]);
+    // And every exemption is still a table here: one that went away would hide the next one by its name.
+    expect(unowned.map((row) => row.table).filter((table) => exempt.includes(table)).sort()).toEqual([...exempt].sort());
   });
 });

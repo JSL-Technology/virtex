@@ -110,6 +110,7 @@ Ninguna versión se ha publicado todavía: no hay etiqueta `v*`, y `release.yml`
 - `1790202700000-PaymentTermsOnlyOnTheTerms` retira los días de clientes y proveedores, la frase del cliente, los días por defecto de la empresa, la restricción de los días del proveedor, los disparadores que los mantenían iguales a los términos y las funciones con sus reglas. Ningún vencimiento cambia: cada cliente y proveedor sigue en su término.
 - `1790202800000-ProcurementManageRetired` escribe cada rol que guardaba `procurement:manage` como los seis permisos de compras, en su misma posición, y retira el disparador que los guardaba juntos. Nadie gana ni pierde acceso.
 - `1790202900000-AnalyticViewRetired` retira `analytical_report_data`, la vista con las dimensiones como columnas que se conservó sobre `analytical_ledger_facts`. El cubo es la tabla de hechos y nada más.
+- `1790203000000-RowChangesInTheAuditSchema` mueve el rastro de filas de `public.audit_row_changes` a `audit.row_changes`, junto a su captura, y da nombre propio a la lectura de empresa del rastro y de `organization_people` (`row_changes_company_read`, `organization_people_company_read`). Mover una tabla de esquema solo cambia el catálogo.
 
 Las filas que siguen describen lo que aún se conserva para `de0f62de`, y se retiran con las migraciones siguientes de la misma contracción. Las que no aparecen solo añaden columnas opcionales, tablas o índices que ella no conoce.
 
@@ -123,7 +124,6 @@ Las filas que siguen describen lo que aún se conserva para `de0f62de`, y se ret
 | `1790133500000-TenantFiscalRetentionByDefault` | Cerrar una empresa con registros fiscales da error: la base no deja borrarlos. |
 | `1790134000000-ApiKeys`, `1790134200000-Webhooks` | No atiende la API pública ni entrega avisos. Los eventos se siguen guardando y salen al volver, si no han pasado 30 días. |
 | `1790134300000-FiscalNumbersAfterRecovery` | No conoce los números que solo pueden anularse (los apartados tras una restauración o los de una caja perdida), y los volvería a emitir. Por eso se guardan como vencidos: no toma ninguno vencido. |
-| `1790200300000-RowChangeAudit` | Arranca en producción: la tabla del rastro vive en `public`, con su lectura bajo `tenant_isolation`. En un esquema que ella no declara, su `TenantIsolationCheck` abortaba. Sus escrituras quedan en el rastro, sin persona, porque ella no la estampa. |
 
 ## Pendiente (requiere administración del repositorio)
 

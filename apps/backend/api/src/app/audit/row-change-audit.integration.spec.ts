@@ -57,7 +57,7 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
     db.admin.query(
       `SELECT organization_id, actor_user_id, impersonator_user_id, api_key_id, origin, database_role, session_role, table_name,
               entity_id, row_key, operation, old_values, new_values
-         FROM audit_row_changes
+         FROM audit.row_changes
         WHERE table_name = $1 AND entity_id = $2 AND ($3::text IS NULL OR operation = $3)
         ORDER BY id`,
       [table, entityId, operation ?? null],
@@ -289,7 +289,7 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
     expect(updates[0].origin.startsWith(`sql:${role}`)).toBe(true);
     // And the company sees it in its own trail: a change to its data made by the platform.
     const seen = await db.asTenant(companyA, (manager) =>
-      manager.query(`SELECT count(*)::int AS count FROM audit_row_changes WHERE entity_id = $1 AND operation = 'UPDATE'`, [id]),
+      manager.query(`SELECT count(*)::int AS count FROM audit.row_changes WHERE entity_id = $1 AND operation = 'UPDATE'`, [id]),
     );
     expect(seen[0].count).toBe(1);
   });
@@ -298,12 +298,12 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
     const [ofA] = await seedCustomers(companyA, 1);
     const [ofB] = await seedCustomers(companyB, 1);
     const visible = (manager: EntityManager) =>
-      manager.query(`SELECT entity_id AS id FROM audit_row_changes WHERE entity_id = ANY($1) ORDER BY 1`, [[ofA, ofB]]);
+      manager.query(`SELECT entity_id AS id FROM audit.row_changes WHERE entity_id = ANY($1) ORDER BY 1`, [[ofA, ofB]]);
 
     expect(await db.asTenant(companyA, visible)).toEqual([{ id: ofA }]);
     expect(await db.asTenant(companyB, visible)).toEqual([{ id: ofB }]);
     // No company, no trail.
-    expect(await db.app.query(`SELECT count(*)::int AS count FROM audit_row_changes WHERE entity_id = ANY($1)`, [[ofA, ofB]])).toEqual([
+    expect(await db.app.query(`SELECT count(*)::int AS count FROM audit.row_changes WHERE entity_id = ANY($1)`, [[ofA, ofB]])).toEqual([
       { count: 0 },
     ]);
   });
@@ -311,11 +311,11 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
   it('gives the application no way to write, rewrite or stop the capture', async () => {
     await db.asTenant(companyA, async (manager) => {
       for (const sql of [
-        `INSERT INTO audit_row_changes (origin, database_role, table_name, entity_id, row_key, operation)
+        `INSERT INTO audit.row_changes (origin, database_role, table_name, entity_id, row_key, operation)
          VALUES ('forjada', 'virtex_app', 'customers', 'x', '{}', 'INSERT')`,
-        `UPDATE audit_row_changes SET origin = 'reescrita'`,
-        `DELETE FROM audit_row_changes`,
-        `TRUNCATE audit_row_changes`,
+        `UPDATE audit.row_changes SET origin = 'reescrita'`,
+        `DELETE FROM audit.row_changes`,
+        `TRUNCATE audit.row_changes`,
         `ALTER TABLE customers DISABLE TRIGGER audit_row_change`,
         `DROP TRIGGER audit_row_change ON customers`,
         `SET session_replication_role = replica`,
@@ -325,6 +325,16 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
         await expect(manager.query(sql)).rejects.toMatchObject({ code: '42501' });
       }
     });
+    // It names the trail it reads (USAGE on `audit`), and nothing more: no CREATE there, and EXECUTE on
+    // none of the capture's functions.
+    expect(
+      await db.app.query(
+        `SELECT has_schema_privilege('audit', 'USAGE') AS "names",
+                has_schema_privilege('audit', 'CREATE') AS "creates",
+                (SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                  WHERE n.nspname = 'audit' AND has_function_privilege(p.oid, 'EXECUTE')) AS "executes"`,
+      ),
+    ).toEqual([{ names: true, creates: false, executes: 0 }]);
   });
 
   it('records that a secret changed without copying it', async () => {
@@ -350,7 +360,7 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
     await runner.connect();
     await runner.startTransaction();
     try {
-      await runner.query(`REVOKE INSERT ON audit_row_changes FROM virtex_audit_capture`);
+      await runner.query(`REVOKE INSERT ON audit.row_changes FROM virtex_audit_capture`);
       await expect(runner.query(`UPDATE customers SET industry = 'Sin rastro' WHERE id = $1`, [id])).rejects.toMatchObject({
         code: '42501',
       });
@@ -377,7 +387,7 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
       await runner.query(`TRUNCATE qa_emptied`);
       const rows = await runner.query(
         `SELECT organization_id, entity_id, row_key, operation, old_values, new_values
-           FROM audit_row_changes WHERE table_name = 'qa_emptied' AND transaction_id = pg_current_xact_id()`,
+           FROM audit.row_changes WHERE table_name = 'qa_emptied' AND transaction_id = pg_current_xact_id()`,
       );
       expect(rows).toEqual([
         { organization_id: null, entity_id: '*', row_key: {}, operation: 'TRUNCATE', old_values: null, new_values: null },
@@ -420,7 +430,7 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
     });
 
     const rows: Array<{ table_name: string; operation: string; organization_id: string | null }> = await db.admin.query(
-      `SELECT table_name, operation, organization_id FROM audit_row_changes WHERE entity_id = ANY($1) ORDER BY id`,
+      `SELECT table_name, operation, organization_id FROM audit.row_changes WHERE entity_id = ANY($1) ORDER BY id`,
       [[product, priceList, item, erased]],
     );
     expect(rows).toEqual([
@@ -430,7 +440,7 @@ describeWithDb('the row-change audit in PostgreSQL', () => {
       { table_name: 'organizations', operation: 'DELETE', organization_id: null },
     ]);
     const [{ count }] = await db.admin.query(
-      `SELECT count(*)::int AS count FROM audit_row_changes WHERE organization_id = $1 AND entity_id = ANY($2)`,
+      `SELECT count(*)::int AS count FROM audit.row_changes WHERE organization_id = $1 AND entity_id = ANY($2)`,
       [companyB, [product, priceList, item]],
     );
     expect(count).toBe(0);

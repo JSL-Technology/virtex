@@ -55,13 +55,14 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
    declaradas. Una tabla declarada sin inquilino no puede llevar ninguna política. Una tabla con
    políticas propias no puede llevar ninguna política que no declare, `tenant_isolation` incluida:
    las políticas permisivas se combinan con OR, y una de más abriría lo que las propias acotan.
-   Hay una excepción, y se declara:
-   - **`companyReadNamedTenantIsolation`.** La lectura de la empresa se instala con el nombre
-     `tenant_isolation` y solo `FOR SELECT`. Es el nombre con el que una versión reconoce una tabla
-     de empresa al arrancar (el rastro de filas, ADR-0044). `verify:rls` comprueba que solo lee.
+   La lectura de la empresa, donde una tabla con políticas propias la tiene, lleva un nombre propio
+   (`row_changes_company_read`, `organization_people_company_read`) y se declara como las demás.
 
-   Hasta la contracción hubo una segunda, `previousVersion`, para las políticas de la versión
-   anterior (punto 8).
+   Hasta la contracción hubo dos excepciones, las dos para la versión anterior:
+   - `companyReadNamedTenantIsolation`: esa lectura se instalaba con el nombre `tenant_isolation`,
+     solo `FOR SELECT`, el nombre con el que la versión anterior reconocía una tabla de empresa al
+     arrancar. La retira `1790203000000-RowChangesInTheAuditSchema`.
+   - `previousVersion`, para sus políticas (punto 8).
 4. **Una migración por tabla, con su verificación.** Cada migración:
    - deja la tabla en `SCOPED_TABLES` en el mismo commit;
    - lleva pruebas de sus políticas como `virtex_app` y, donde aporta, una comprobación en

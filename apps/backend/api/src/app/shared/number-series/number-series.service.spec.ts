@@ -219,7 +219,7 @@ describeWithDb('NumberSeriesService', () => {
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
       try {
-        await audit.query(`LOCK TABLE public.audit_row_changes IN SHARE MODE`);
+        await audit.query(`LOCK TABLE audit.row_changes IN SHARE MODE`);
         // Settings has locked the series; its change waits to be audited.
         const setting = db.asTenant(organizationId, () => series.update(organizationId, id, { prefix: 'OC', nextNumber: 50 }));
         await until(() => waitingOn('UPDATE "number_series" SET'), 'the setting waits with the series locked');
