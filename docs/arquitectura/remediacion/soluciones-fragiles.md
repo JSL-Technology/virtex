@@ -1273,3 +1273,90 @@ Las tres cosas reabrían la actualización automática que la versión fijada ex
   fijar «en la primera lectura».
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-26 · El e-CF adivinaba el municipio del texto de la ciudad y aceptaba la provincia en tres formas
+
+Es lo legacy L-7.
+
+**Evidencia.** En `9bf9fe16`:
+
+- `einvoicing/regimes/do/dgii-issuer.ts`, línea 12: `municipio: municipalityCode(org.state, org.city)`.
+  El municipio de cada comprobante salía de `organizations.city`, que es texto libre.
+- En `dgii-catalogues.ts`, `municipalityCode` probaba cuatro lecturas del texto de la ciudad:
+  - un código de seis dígitos;
+  - «the legacy four-digit `PPMM`» (líneas 73 y 75);
+  - uno de dos dígitos;
+  - un nombre comparado sin acentos (línea 80).
+
+  Una ciudad que el catálogo escribe de otra forma, como «Ciudad Probe», quedaba fuera del
+  comprobante y nada lo avisaba.
+- Según el comentario de `provinceCode`, la provincia admitía el código de dos dígitos, el de seis
+  y «a legacy row holding the name», un nombre que también se comparaba sin acentos (línea 95).
+- Esas formas existían porque la edición del perfil de la empresa guardaba `state` sin comprobarlo
+  (`organizations/dto/update-organization.dto.ts`, líneas 27-28: solo `@MaxLength(120)`). El alta
+  aceptaba solo un código de división.
+- Las herramientas de verificación escribían divisiones que ninguna puerta acepta:
+  - `tools/verify/registration-provisioning.ts`, línea 103: `'32'` para todo país que no fuera
+    EE. UU.;
+  - `tools/verify/support/qa-company-session.ts`, línea 58: `'C'` para Argentina, que codifica la
+    CABA como `'00'`.
+
+  En las bases locales quedaron 4 empresas de BR, 4 de CL y 4 de MX con `'32'` (virtex_test), y 5
+  de AR con `'C'` (virtex_compat).
+
+**Corrección.**
+
+- **Una regla para la división.** `storedDivision(country, value)` en `markets/queries/profile.ts`:
+  donde el mercado codifica sus divisiones, solo uno de esos códigos, en mayúsculas. La usan las
+  tres puertas que escriben la dirección: el alta, la alta de otra empresa y la edición del perfil.
+  La edición rechaza cualquier otra cosa con `organizations.state_not_division_of_country`.
+- **El municipio es un dato fiscal codificado.**
+  - Es el campo `municipio` del mercado dominicano (`markets/do/identity.ts`), elegido del catálogo
+    de la DGII.
+  - El contrato del mercado gana `FiscalFieldOption.division`: una opción que es un lugar se ofrece
+    y se acepta solo dentro de la división de la dirección, y ninguna antes de elegir una. El
+    validador común (`validateFiscalValues`) y la pantalla aplican la misma regla.
+  - Mover la provincia vuelve a comprobar las respuestas que son lugares, y solo esas.
+  - El catálogo da cada lugar una vez. Excluye la cabecera (`PPMM01`) cuando su municipio está, o
+    cuando un código menor de la provincia ya la nombra: Neiba es `030001` y no existe `030100`.
+  - Un distrito municipal lleva el nombre de su municipio, porque el nombre solo no identifica un
+    lugar: `170102` Matanzas es un distrito de Baní y `170300` es el municipio de Matanzas.
+- **El catálogo, en un solo lugar.** `DGII_TERRITORIAL_CODES` pasa a `@virtex/shared/ecf`, marcado
+  puro. Así lo leen el mercado y el régimen sin crear un ciclo entre módulos.
+- **El e-CF lee una sola forma.**
+  - `provinceCode` solo acepta los dos dígitos, y el municipio sale de `fiscal_profile.municipio`.
+  - `ecf-validator` rechaza un municipio que no está dentro de la provincia declarada
+    (`einvoicing.do.municipality_outside_province`): es la última comprobación antes de firmar.
+- **La pantalla.** El alta y el perfil de la empresa ofrecen los municipios de la provincia
+  elegida. Al cambiar la provincia, borran el municipio que ya no corresponde y envían el perfil
+  con la provincia.
+- **La migración.** `1790203600000-AddressDivisionsAreCoded`:
+  - antes de escribir, se detiene ante una división que no es de su mercado y dice país, valor y
+    número de empresas;
+  - convierte el nombre y el `PP0000` dominicanos a dos dígitos;
+  - da a cada empresa dominicana el municipio que el lector anterior derivaba de su ciudad, sin
+    tocar la respuesta de quien ya contestó. Nada de lo que declaraba un comprobante cambia;
+  - down quita `municipio`, que la versión anterior no pregunta.
+- **Las herramientas** escriben divisiones de su mercado: `SP`, `RM`, `CMX`, `TX`, `32` y `00`.
+
+**Pruebas.**
+
+- `organizations/address-divisions-are-coded.migration.spec.ts`, en PostgreSQL:
+  - se detiene ante `BR «32»` sin cambiar nada;
+  - convierte el nombre, el `PP0000` y las minúsculas;
+  - deriva el municipio de la ciudad, también una cabecera tecleada y Neiba;
+  - no inventa un municipio para una ciudad desconocida y respeta la respuesta dada;
+  - down y up otra vez.
+- `dgii-catalogues.spec.ts`:
+  - la provincia se lee solo en su forma de dos dígitos;
+  - cada opción es un código del esquema y nunca una provincia, cada lugar aparece una vez y las
+    etiquetas son únicas por provincia;
+  - el municipio solo se acepta dentro de su provincia, nunca sin ella y nunca como nombre.
+- `fiscal-profile-update.spec.ts`:
+  - la edición rechaza un nombre, el `PP0000` y el vacío, y guarda `' cmx '` como `CMX`;
+  - mover la provincia vuelve a comprobar el municipio y no las respuestas que no son lugares.
+- `ecf-xml-builder.spec.ts`: un municipio de otra provincia, o sin provincia, se rechaza.
+- `fiscal-fields.spec.ts` (cliente): se ofrece el municipio solo dentro de la división y se borra
+  al moverla.
+
+Estado: I · P · PG. Pendiente: CI.

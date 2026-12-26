@@ -6,9 +6,22 @@ export function fiscalFieldsFor(fields: readonly FiscalFieldSpec[], kind?: Taxpa
   return fields.filter((field) => !field.appliesTo || !kind || field.appliesTo.includes(kind));
 }
 
-/** The options of a select field that apply to one kind of taxpayer. */
-export function fiscalOptionsFor(field: FiscalFieldSpec, kind?: TaxpayerKind | null): FiscalFieldOption[] {
-  return (field.options ?? []).filter((option) => !option.appliesTo || !kind || option.appliesTo.includes(kind));
+/**
+ * The options of a select field that apply to one kind of taxpayer and, for a catalogue of places, to
+ * the division of the address (`FiscalFieldOption.division`): a Dominican municipality is offered
+ * within its province, and none is before a province is chosen. The server accepts the same set.
+ */
+export function fiscalOptionsFor(
+  field: FiscalFieldSpec,
+  kind?: TaxpayerKind | null,
+  division?: string | null,
+): FiscalFieldOption[] {
+  const place = division?.trim().toUpperCase() || null;
+  return (field.options ?? []).filter(
+    (option) =>
+      (!option.appliesTo || !kind || option.appliesTo.includes(kind)) &&
+      (option.division === undefined || option.division === place),
+  );
 }
 
 /**
@@ -17,14 +30,15 @@ export function fiscalOptionsFor(field: FiscalFieldSpec, kind?: TaxpayerKind | n
  * profile, a document).
  *
  * A field that no longer applies loses its control; one that survives keeps its answer, unless the
- * answer is a code its list no longer offers. `required: false` builds every control optional: a
+ * answer is a code its list no longer offers: one of another taxpayer kind, or a place of another
+ * division once the address moves. `required: false` builds every control optional: a
  * document's fields, where an empty answer means «the company's».
  */
 export function syncFiscalFieldControls(
   group: FormGroup,
   specs: readonly FiscalFieldSpec[],
   fb: FormBuilder,
-  options: { kind?: TaxpayerKind | null; required?: boolean } = {},
+  options: { kind?: TaxpayerKind | null; required?: boolean; division?: string | null } = {},
 ): void {
   const wanted = new Set(specs.map((field) => field.key));
   for (const existing of Object.keys(group.controls)) {
@@ -42,7 +56,7 @@ export function syncFiscalFieldControls(
       continue;
     }
     if (field.type === 'select' && current.value) {
-      const allowed = fiscalOptionsFor(field, options.kind);
+      const allowed = fiscalOptionsFor(field, options.kind, options.division);
       if (field.multiple) {
         // Drop only the entries no longer offered, keeping the rest of the choice.
         const kept = (current.value as string[]).filter((code) => allowed.some((option) => option.code === code));

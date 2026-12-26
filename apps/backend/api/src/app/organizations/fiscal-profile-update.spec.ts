@@ -40,4 +40,60 @@ describe('OrganizationsService.update — the fiscal profile', () => {
     const saved = await service.update('org-1', { phone: '8095550000' });
     expect(saved.fiscalProfile).toEqual({ tipoIngreso: '01' });
   });
+  /**
+   * The division of the address is stored in the one form signup stores, and a municipality is a
+   * place within it (L-7). The profile edit wrote `state` unchecked, so a name got through, and the
+   * e-CF read it back by comparing it without accents.
+   */
+  describe('the division of the address', () => {
+    const IN_SANTO_DOMINGO = { ...DOMINICAN, state: '32', fiscalProfile: { tipoIngreso: '01', municipio: '320100' } } as Partial<Organization>;
+
+    it.each([['a name', 'Santo Domingo'], ['the schema\'s six-digit form', '320000'], ['nothing', '  ']])(
+      'refuses %s where the market codes its divisions',
+      async (_case, state) => {
+        const { service, repository } = serviceFor(IN_SANTO_DOMINGO);
+        await expect(service.update('org-1', { state })).rejects.toMatchObject({
+          messageKey: 'organizations.state_not_division_of_country',
+        });
+        expect(repository.save).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stores a division as its code', async () => {
+      const { service } = serviceFor({ id: 'org-1', country: 'MX', taxId: 'DEM010203AB5', taxpayerKind: 'company', fiscalProfile: null });
+      const saved = await service.update('org-1', { state: ' cmx ' });
+      expect(saved.state).toBe('CMX');
+    });
+
+    it('accepts a municipality within the province, and refuses one of another', async () => {
+      const { service } = serviceFor(IN_SANTO_DOMINGO);
+      expect((await service.update('org-1', { fiscalProfile: { tipoIngreso: '01', municipio: '320200' } })).fiscalProfile).toEqual({
+        tipoIngreso: '01',
+        municipio: '320200',
+      });
+      await expect(service.update('org-1', { fiscalProfile: { tipoIngreso: '01', municipio: '250700' } })).rejects.toMatchObject({
+        messageKey: 'organizations.fiscal_profile_refused',
+      });
+    });
+
+    it('re-checks the places already answered when the province moves, and only those', async () => {
+      const { service, repository } = serviceFor(IN_SANTO_DOMINGO);
+      // Santo Domingo Este is not in Santiago: the move alone is refused...
+      await expect(service.update('org-1', { state: '25' })).rejects.toMatchObject({
+        messageKey: 'organizations.fiscal_profile_refused',
+      });
+      expect(repository.save).not.toHaveBeenCalled();
+      // ...and goes through with the answers as they stand in the new province.
+      const saved = await service.update('org-1', { state: '25', fiscalProfile: { tipoIngreso: '01', municipio: '250700' } });
+      expect(saved).toMatchObject({ state: '25', fiscalProfile: { tipoIngreso: '01', municipio: '250700' } });
+    });
+
+    it('does not re-judge, on a move, an answer that is not a place', async () => {
+      // A required answer missing from a profile given before it was asked: the move is about the address.
+      const { service } = serviceFor({ ...DOMINICAN, state: '32', fiscalProfile: { municipio: '320100' } });
+      await expect(service.update('org-1', { state: '25' })).rejects.toMatchObject({ messageKey: 'organizations.fiscal_profile_refused' });
+      const moved = await serviceFor({ ...DOMINICAN, state: '32', fiscalProfile: {} }).service.update('org-1', { state: '25' });
+      expect(moved).toMatchObject({ state: '25', fiscalProfile: {} });
+    });
+  });
 });

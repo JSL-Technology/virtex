@@ -31,7 +31,6 @@ import { EcfValidatorService } from '../../apps/backend/api/src/app/einvoicing/r
 import { EcfSignerService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/ecf-signer.service';
 import { CertificateVaultService } from '../../apps/backend/api/src/app/einvoicing/services/certificate-vault.service';
 import {
-  municipalityCode,
   provinceCode,
   paymentFormCode,
   unitOfMeasureCode,
@@ -63,7 +62,8 @@ function baseContext(): EcfBuildContext {
       razonSocial: 'Sonda Comercial SRL',
       nombreComercial: 'Sonda',
       direccion: 'Av. Winston Churchill 1099',
-      municipio: municipalityCode('32', 'Santo Domingo Este') ?? undefined,
+      // Santo Domingo Este, as a company of the province declares it (`fiscal_profile.municipio`).
+      municipio: '320100',
       provincia: provinceCode('32') ?? undefined,
       telefono: '8095550100',
       correo: 'facturacion@sonda.example',

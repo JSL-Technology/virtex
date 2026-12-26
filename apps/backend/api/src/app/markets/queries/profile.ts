@@ -18,6 +18,22 @@ export function divisionName(countryCode: string | null | undefined, code: strin
 }
 
 /**
+ * Whether an address's first-level division is one its country accepts, and the form it is stored in.
+ *
+ * Where the market codes its divisions (the ones whose e-invoicing requires the code), the answer is
+ * one of those codes, uppercased: a name, or a code of the authority's own longer layout, is refused
+ * rather than translated on every read. Elsewhere, any non-empty text. Null when it is refused. Every
+ * door that writes an address asks this one rule: signup and the company's own profile.
+ */
+export function storedDivision(countryCode: string | null | undefined, value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const divisions = knownMarket(countryCode)?.profile.address.divisions;
+  if (!divisions) return value.trim();
+  const code = value.trim().toUpperCase();
+  return divisions.some((division) => division.code === code) ? code : null;
+}
+
+/**
  * The language a market's books and business documents are written in, or null for a country the
  * product is not sold in.
  *

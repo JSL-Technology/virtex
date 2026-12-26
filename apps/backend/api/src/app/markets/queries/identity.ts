@@ -268,10 +268,28 @@ export function fiscalFieldsFor(countryCode: string, kind?: TaxpayerKindValue): 
   return fields.filter((field) => !field.appliesTo || !kind || field.appliesTo.includes(kind));
 }
 
-/** The options of a select field that apply to one kind of taxpayer. */
-export function fiscalFieldOptionsFor(field: FiscalFieldSpec, kind?: TaxpayerKindValue): readonly FiscalFieldOption[] {
+/**
+ * The options of a select field that apply to one kind of taxpayer and, for a catalogue of places,
+ * to the division of the company's address (`FiscalFieldOption.division`).
+ */
+export function fiscalFieldOptionsFor(
+  field: FiscalFieldSpec,
+  kind?: TaxpayerKindValue,
+  place: FiscalPlace = {},
+): readonly FiscalFieldOption[] {
   if (!field.options) return [];
-  return field.options.filter((option) => !option.appliesTo || !kind || option.appliesTo.includes(kind));
+  const division = place.division?.trim().toUpperCase() || null;
+  return field.options.filter(
+    (option) =>
+      (!option.appliesTo || !kind || option.appliesTo.includes(kind)) &&
+      (option.division === undefined || option.division === division),
+  );
+}
+
+/** Where the company is, for the fields whose answers are places within it. */
+export interface FiscalPlace {
+  /** The first-level division of its address, as stored (`organizations.state`). */
+  division?: string | null;
 }
 
 /** One rejected fiscal field, in a shape the API can turn into a validation message. */
@@ -290,8 +308,9 @@ export function validateFiscalFields(
   countryCode: string,
   kind: TaxpayerKindValue | undefined,
   values: Readonly<Record<string, unknown>> = {},
+  place: FiscalPlace = {},
 ): FiscalFieldError[] {
-  return validateFiscalValues(fiscalFieldsFor(countryCode, kind), kind, values);
+  return validateFiscalValues(fiscalFieldsFor(countryCode, kind), kind, values, place);
 }
 
 /**
@@ -303,6 +322,7 @@ export function validateFiscalValues(
   expected: readonly FiscalFieldSpec[],
   kind: TaxpayerKindValue | undefined,
   values: Readonly<Record<string, unknown>> = {},
+  place: FiscalPlace = {},
 ): FiscalFieldError[] {
   const errors: FiscalFieldError[] = [];
   const known = new Set(expected.map((field) => field.key));
@@ -324,7 +344,7 @@ export function validateFiscalValues(
         if (field.required) errors.push({ key: field.key, label: field.label, reason: 'required' });
         continue;
       }
-      const allowed = fiscalFieldOptionsFor(field, kind);
+      const allowed = fiscalFieldOptionsFor(field, kind, place);
       const unknown = selected.some((code) => !allowed.some((option) => option.code === code));
       if (unknown) {
         errors.push({ key: field.key, label: field.label, reason: 'unknown_option' });
@@ -340,7 +360,7 @@ export function validateFiscalValues(
     }
 
     if (field.type === 'select') {
-      const allowed = fiscalFieldOptionsFor(field, kind);
+      const allowed = fiscalFieldOptionsFor(field, kind, place);
       if (!allowed.some((option) => option.code === value)) {
         errors.push({ key: field.key, label: field.label, reason: 'unknown_option' });
       }

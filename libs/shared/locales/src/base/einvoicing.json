@@ -795,9 +795,14 @@
     "pt": "o código de modificação deve estar entre 1 e 5"
   },
   "einvoicing.do.municipality_code_not_in_dgii_catalogue": {
-    "es": "«{{value}}» no es un código de municipio del catálogo de la DGII (seis dígitos, p. ej. 320100); revisa la ciudad en Configuración › Perfil de la empresa",
-    "en": "\"{{value}}\" is not a municipality code in the DGII catalogue (six digits, e.g. 320100); check the city under Settings › Company profile",
-    "pt": "\"{{value}}\" não é um código de município do catálogo da DGII (seis dígitos, p. ex. 320100); verifique a cidade em Configurações › Perfil da empresa"
+    "es": "«{{value}}» no es un código de municipio del catálogo de la DGII (seis dígitos, p. ej. 320100); elige el municipio en Configuración › Perfil de la empresa",
+    "en": "\"{{value}}\" is not a municipality code in the DGII catalogue (six digits, e.g. 320100); choose the municipality under Settings › Company profile",
+    "pt": "\"{{value}}\" não é um código de município do catálogo da DGII (seis dígitos, p. ex. 320100); escolha o município em Configurações › Perfil da empresa"
+  },
+  "einvoicing.do.municipality_outside_province": {
+    "es": "el municipio «{{value}}» no está en la provincia de la empresa; elígelo de nuevo en Configuración › Perfil de la empresa",
+    "en": "the municipality \"{{value}}\" is not in the company's province; choose it again under Settings › Company profile",
+    "pt": "o município \"{{value}}\" não fica na província da empresa; escolha-o novamente em Configurações › Perfil da empresa"
   },
   "einvoicing.do.must_dd_mm_yyyy_hh_mm": {
     "es": "debe tener el formato DD-MM-AAAA HH:MM:SS",

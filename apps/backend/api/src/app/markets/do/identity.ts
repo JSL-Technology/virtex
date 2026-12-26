@@ -1,8 +1,38 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
-import type { ChecksumAlgorithm, MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { isValidDominicanTaxId } from '@virtex/shared/ecf';
+import type { ChecksumAlgorithm, FiscalFieldOption, MarketIdentity, MarketIdentityDocument } from '../contracts';
+import { DGII_TERRITORIAL_CODES, isValidDominicanTaxId } from '@virtex/shared/ecf';
 import { numericOnly } from '../kit/check-digits';
 import { TAX_REGIME_FIELD } from './taxes/simplified-regime';
+
+/**
+ * The places a Dominican company may declare as its municipality: every municipality and distrito
+ * municipal of the DGII's catalogue, each within its province (the two-digit division of the
+ * address, `profile.address.divisions`), and each once.
+ *
+ * The catalogue lists the seat of a municipality as its first distrito municipal (`PPMM01`), the
+ * same place under a second code, sometimes under a longer name (`150501` «Pepillo Salcedo
+ * (Manzanillo)» beside `150500` «Pepillo Salcedo»). A seat is left out when its municipality is
+ * listed, or when a lower code of the province already names it: Neiba is `030001`, with no
+ * `030100`, and `030101` repeats it. The municipality is what the product declares for its seat, as
+ * it did when it guessed from the city. A name alone identifies nothing: `170102` Matanzas is a
+ * distrito municipal of Baní, and `170300` the municipality of Matanzas. So a distrito municipal is
+ * labelled with its municipality, and only a seat is ever left out.
+ */
+const MUNICIPALITIES: readonly FiscalFieldOption[] = (() => {
+  const places = DGII_TERRITORIAL_CODES.filter(([code]) => !code.endsWith('0000'));
+  const names = new Map(places);
+  const municipalityOf = (code: string): string | undefined => names.get(`${code.slice(0, 4)}00`);
+  const repeatsAnother = (code: string, name: string): boolean =>
+    code.endsWith('01') &&
+    (municipalityOf(code) !== undefined ||
+      places.some(([other, otherName]) => other < code && other.startsWith(code.slice(0, 2)) && otherName === name));
+  return places
+    .filter(([code, name]) => !repeatsAnother(code, name))
+    .map(([code, name]) => {
+      const municipality = code.endsWith('00') ? undefined : municipalityOf(code);
+      return { code, label: municipality ? `${name} (${municipality})` : name, division: code.slice(0, 2) };
+    });
+})();
 
 /**
  * Dominican Republic: the identity documents the market issues, and the arithmetic that checks them.
@@ -88,6 +118,21 @@ export const identity: MarketIdentity = {
       example: 'Venta al por menor en colmados',
       help: 'La actividad registrada en el RNC. La DGII la recibe en cada e-CF.',
       helpKey: 'fiscal.help.do_economic_activity',
+    },
+    {
+      // `Municipio` of the e-CF's Emisor: a code of the schema's `ProvinciaMunicipioType`, chosen
+      // from the DGII's catalogue within the company's province. It used to be guessed from the
+      // city's free text, a name compared without accents or a code typed in its place (L-7):
+      // a city the catalogue spells otherwise was omitted, and nothing said so. Optional, as in
+      // the format: absent, the element is not sent.
+      key: 'municipio',
+      label: 'Municipio',
+      labelKey: 'fiscal.labels.municipality',
+      required: false,
+      type: 'select',
+      options: MUNICIPALITIES,
+      help: 'El municipio o distrito municipal del domicilio fiscal, según el catálogo de la DGII.',
+      helpKey: 'fiscal.help.do_municipality',
     },
     TAX_REGIME_FIELD,
   ],

@@ -403,6 +403,21 @@ describe('e-CF XML builder', () => {
       expect(issues.map((i) => i.field)).toContain('Municipio');
     });
 
+    it('rejects a municipality outside the province it declares, or without one (L-7)', () => {
+      const issuer = (municipio: string, provincia?: string) =>
+        validator.validate(
+          context({ emisor: { rnc: '131190316', razonSocial: 'ACME', direccion: 'Calle 1', municipio, provincia } }),
+          1180,
+          DO_ITBIS_2026,
+        );
+      // Villa González is in Santiago, not in Santo Domingo.
+      expect(issuer('250700', '320000')).toEqual(
+        expect.arrayContaining([expect.objectContaining({ field: 'Municipio', messageKey: 'einvoicing.do.municipality_outside_province' })]),
+      );
+      expect(issuer('320100').map((i) => i.messageKey)).toContain('einvoicing.do.municipality_outside_province');
+      expect(issuer('320100', '320000').map((i) => i.field)).not.toContain('Municipio');
+    });
+
     it('requires the buyer on a consumo above the DGII threshold', () => {
       const consumo = context({ tipoECF: '32', eNCF: 'E320000000001', comprador: undefined });
       expect(validator.validate(consumo, 100_000, DO_ITBIS_2026).map((i) => i.field)).not.toContain('RNCComprador');

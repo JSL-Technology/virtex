@@ -1,6 +1,6 @@
 import type { EcfEmisor } from '@virtex/shared/ecf';
 import type { OrganizationIssuerParticulars } from '../../../organizations/contracts/fiscal-identity.contract';
-import { municipalityCode, provinceCode } from './dgii-catalogues';
+import { provinceCode } from './dgii-catalogues';
 
 /** The company as the `Emisor` of its e-CF, everything but the document's own internal number. */
 export function ecfIssuerOf(org: OrganizationIssuerParticulars): Omit<EcfEmisor, 'numeroFacturaInterna'> {
@@ -9,7 +9,9 @@ export function ecfIssuerOf(org: OrganizationIssuerParticulars): Omit<EcfEmisor,
     razonSocial: org.legalName,
     nombreComercial: org.commercialName || undefined,
     direccion: org.address || undefined,
-    municipio: municipalityCode(org.state, org.city) ?? undefined,
+    // The company's own answer, a code of the DGII's catalogue within its province, checked when it
+    // was given (`markets/do/identity.ts`); no longer guessed from the city's free text (L-7).
+    municipio: org.fiscalProfile?.municipio?.trim() || undefined,
     provincia: provinceCode(org.state) ?? undefined,
     telefono: org.phone || undefined,
     correo: org.email || undefined,

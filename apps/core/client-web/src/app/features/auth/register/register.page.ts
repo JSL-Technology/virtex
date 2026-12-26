@@ -52,6 +52,7 @@ import {
   buildConfigurationGroup,
   buildPlanGroup,
   companyPayload,
+  onDivisionChanged,
   onTaxpayerKindChanged,
 } from './company-form';
 import { GeoMismatchModalComponent } from '../../../shared/components/geo-mismatch-modal/geo-mismatch-modal.component';
@@ -324,6 +325,10 @@ export class RegisterPage implements OnInit {
   /** Rebuild the fiscal fields when the taxpayer kind changes, not only when the country does. */
   onTaxpayerKindChange(): void {
     onTaxpayerKindChanged(this.registerForm.get('configuration') as FormGroup, this.currentCountryConfig(), this.fb);
+  }
+
+  onDivisionChange(): void {
+    onDivisionChanged(this.registerForm.get('configuration') as FormGroup, this.currentCountryConfig(), this.fb);
   }
 
   private handleEmailMagicLink(token: string) {

@@ -104,7 +104,7 @@
     <div class="form-field" [class.error-state]="!!errorFor('state')" *ngIf="divisions() as divisionList; else freeTextDivision">
       <label class="input-label" for="state">{{ divisionLabel() }}</label>
       <div class="custom-select-wrapper">
-        <select id="state" formControlName="state" class="custom-select"
+        <select id="state" formControlName="state" class="custom-select" (change)="divisionChanged.emit()"
                 [class.error]="!!errorFor('state')"
                 [attr.aria-invalid]="!!errorFor('state')"
                 [attr.aria-describedby]="errorFor('state') ? 'state-error' : null">

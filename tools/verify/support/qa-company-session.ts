@@ -55,7 +55,8 @@ export const QA_OWNER_PASSWORD = 'QaVerificador!2026';
 /** What the signup of a QA company in each market needs that differs between them. */
 export const MARKET_FIXTURES: Record<string, (stamp: number) => { taxId: string; city: string; state: string; postalCode: string }> = {
   DO: (stamp) => ({ taxId: dominicanRnc(String(13400000 + (stamp % 500000))), city: 'Santo Domingo', state: '32', postalCode: '10101' }),
-  AR: (stamp) => ({ taxId: argentineCompanyCuit(stamp), city: 'Buenos Aires', state: 'C', postalCode: 'C1001' }),
+  // The Ciudad Autónoma de Buenos Aires as the market codes it (`00`); `C`, its ISO letter, is no division of it.
+  AR: (stamp) => ({ taxId: argentineCompanyCuit(stamp), city: 'Buenos Aires', state: '00', postalCode: 'C1001' }),
 };
 
 function cookiesOf(raw: string | string[] | undefined): Record<string, string> {

@@ -28,6 +28,8 @@ export interface FiscalFieldOption {
   code: string;
   label: string;
   appliesTo?: TaxpayerKind[];
+  /** The first-level division of the address the entry lies in: offered only within it. */
+  division?: string;
 }
 
 /**

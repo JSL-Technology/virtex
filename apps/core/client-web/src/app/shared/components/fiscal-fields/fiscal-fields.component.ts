@@ -82,9 +82,11 @@ export class VxFiscalFieldsComponent {
   readonly idPrefix = input('fiscal-');
   /** What an empty answer stands for, by field: the company's own answer, named in the empty option. */
   readonly defaults = input<Readonly<Record<string, string | null>>>({});
+  /** The first-level division of the address, for the fields whose answers are places within it. */
+  readonly division = input<string | null>(null);
 
   protected options(field: FiscalFieldSpec) {
-    return fiscalOptionsFor(field, this.kind());
+    return fiscalOptionsFor(field, this.kind(), this.division());
   }
 
   /** « (01 — Ingresos por operaciones)» when an empty answer stands for a known one. */

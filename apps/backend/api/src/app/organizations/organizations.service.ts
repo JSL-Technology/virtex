@@ -18,9 +18,11 @@ import {
   TaxpayerKind,
   canonicalizeTaxId,
   fiscalAuthorityOf,
+  fiscalFieldsFor,
   fiscalIdentifierLabel,
   knownMarket,
   normalizeFiscalFields,
+  storedDivision,
   validateFiscalFields,
   validateTaxId,
 } from '../markets';
@@ -98,8 +100,28 @@ export class OrganizationsService {
     const identityTouched =
       updateOrganizationDto.taxId !== undefined || updateOrganizationDto.country !== undefined;
 
+    const previousState = organization.state ?? null;
     const { fiscalProfile, ...changes } = updateOrganizationDto;
     Object.assign(organization, changes);
+
+    // The division of the address in the one form signup stores (`storedDivision`): where the
+    // market codes its divisions, one of those codes and nothing else. A name used to get through
+    // here, and the e-CF read it back by comparing it without accents (L-7). The country decides
+    // which divisions exist, so a change to either re-runs the check, as for the tax id.
+    if (updateOrganizationDto.state !== undefined || updateOrganizationDto.country !== undefined) {
+      const country = (organization.country ?? '').trim().toUpperCase();
+      const market = knownMarket(country);
+      if (market) {
+        const state = storedDivision(country, organization.state);
+        if (state === null) {
+          throw new BadRequestError('organizations.state_not_division_of_country', {
+            value: organization.state ?? '',
+            name: market.profile.name,
+          });
+        }
+        organization.state = state;
+      }
+    }
 
     if (identityTouched) {
       const country = (organization.country ?? '').trim().toUpperCase();
@@ -138,6 +160,8 @@ export class OrganizationsService {
 
     if (fiscalProfile !== undefined) {
       organization.fiscalProfile = this.checkedFiscalProfile(organization, fiscalProfile);
+    } else if ((organization.state ?? null) !== previousState) {
+      this.checkPlacesWithinDivision(organization);
     }
 
     return this.organizationRepository.save(organization);
@@ -154,7 +178,7 @@ export class OrganizationsService {
       organization.taxpayerKind === TaxpayerKind.COMPANY || organization.taxpayerKind === TaxpayerKind.INDIVIDUAL
         ? organization.taxpayerKind
         : undefined;
-    const errors = validateFiscalFields(country, kind, values);
+    const errors = validateFiscalFields(country, kind, values, { division: organization.state });
     if (errors.length > 0) {
       throw new BadRequestError('organizations.fiscal_profile_refused', {
         authority: fiscalAuthorityOf(country),
@@ -162,6 +186,34 @@ export class OrganizationsService {
       });
     }
     return normalizeFiscalFields(country, kind, values);
+  }
+
+  /**
+   * Some answers are places within the division of the address (a Dominican municipality within its
+   * province). Moving the address without answering again re-checks those, as a new answer would be:
+   * a municipality left behind in the old province would be declared in the new one. The other
+   * answers do not depend on where the company is, and are not re-judged by a move.
+   */
+  private checkPlacesWithinDivision(organization: Organization): void {
+    const country = (organization.country ?? '').trim().toUpperCase();
+    const kind =
+      organization.taxpayerKind === TaxpayerKind.COMPANY || organization.taxpayerKind === TaxpayerKind.INDIVIDUAL
+        ? organization.taxpayerKind
+        : undefined;
+    const places = new Set(
+      fiscalFieldsFor(country, kind)
+        .filter((field) => field.options?.some((option) => option.division !== undefined))
+        .map((field) => field.key),
+    );
+    const errors = validateFiscalFields(country, kind, organization.fiscalProfile ?? {}, { division: organization.state }).filter((error) =>
+      places.has(error.key),
+    );
+    if (errors.length > 0) {
+      throw new BadRequestError('organizations.fiscal_profile_refused', {
+        authority: fiscalAuthorityOf(country),
+        fields: errors.map((error) => error.label).join(', '),
+      });
+    }
   }
 
   async getSubsidiaries(organizationId: string): Promise<OrganizationSubsidiary[]> {

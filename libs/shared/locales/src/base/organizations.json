@@ -338,5 +338,10 @@
     "es": "{{authority}} no acepta estos datos fiscales de la empresa: {{fields}}. Revísalos y vuelve a guardar.",
     "en": "{{authority}} does not accept these tax details of the company: {{fields}}. Check them and save again.",
     "pt": "{{authority}} não aceita estes dados fiscais da empresa: {{fields}}. Revise-os e salve novamente."
+  },
+  "organizations.state_not_division_of_country": {
+    "es": "«{{value}}» no es una división de {{name}}: elige una de la lista.",
+    "en": "\"{{value}}\" is not a division of {{name}}: choose one from the list.",
+    "pt": "\"{{value}}\" não é uma divisão de {{name}}: escolha uma da lista."
   }
 }

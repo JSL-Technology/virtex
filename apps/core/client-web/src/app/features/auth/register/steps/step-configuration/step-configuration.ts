@@ -14,7 +14,7 @@ import { AuthInputComponent } from '../../../components/auth-input/auth-input.co
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { CountryNamesService } from '../../../../../core/i18n/countries';
 import { CountryFlagComponent } from '../../../../../shared/components/country-flag/country-flag.component';
-import { VxOptionCodePipe } from '../../../../../shared/components/fiscal-fields';
+import { VxOptionCodePipe, fiscalOptionsFor } from '../../../../../shared/components/fiscal-fields';
 
 /**
  * The fiscal identity step: country, tax id, and the fiscal address.
@@ -43,6 +43,9 @@ export class StepConfiguration {
 
   /** Raised when the taxpayer kind changes, so the parent can rebuild the fiscal controls. */
   @Output() taxpayerKindChanged = new EventEmitter<void>();
+
+  /** Raised when the division of the address changes: the answers that are places within it follow. */
+  @Output() divisionChanged = new EventEmitter<void>();
 
   public countryService = inject(CountryService);
   private router = inject(Router);
@@ -174,12 +177,9 @@ export class StepConfiguration {
     this.taxpayerKindChanged.emit();
   }
 
-  /** Options of one select, filtered to the taxpayer kind. */
+  /** Options of one select, filtered to the taxpayer kind and, for a place, to the division chosen. */
   optionsFor(field: FiscalFieldSpec) {
-    const kind = this.selectedKind();
-    return (field.options ?? []).filter(
-      (option) => !option.appliesTo || !kind || option.appliesTo.includes(kind),
-    );
+    return fiscalOptionsFor(field, this.selectedKind(), this.group.get('state')?.value as string | null);
   }
 
   /** The dynamic fiscal-field group, for the template's `formGroupName`. */

@@ -106,7 +106,16 @@ export function syncFiscalFields(
   const group = configuration.get('fiscalProfile') as FormGroup | null;
   if (!group) return;
   const kind = configuration.get('taxpayerKind')?.value as TaxpayerKind | undefined;
-  syncFiscalFieldControls(group, fiscalFieldsFor(config?.fiscalFields ?? [], kind), fb, { kind });
+  const division = (configuration.get('state')?.value as string | null | undefined) ?? null;
+  syncFiscalFieldControls(group, fiscalFieldsFor(config?.fiscalFields ?? [], kind), fb, { kind, division });
+}
+
+/**
+ * After the division of the address changes: an answer that is a place within the previous one (a
+ * Dominican municipality) is cleared, because the server would refuse it.
+ */
+export function onDivisionChanged(configuration: FormGroup, config: CountryConfig | null, fb: FormBuilder): void {
+  syncFiscalFields(configuration, config, fb);
 }
 
 /**

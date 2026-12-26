@@ -33,12 +33,14 @@ import { SYSTEM_JOURNALS } from '../../apps/backend/api/src/app/contracts/ledger
 import { openProbeSignup } from './support/probe-signup';
 
 /** A tax id that passes each country's real check-digit algorithm. */
-const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; taxId: string; kind: string }> = [
-  { country: 'DO', taxId: '131190316', kind: 'company' },
-  { country: 'US', taxId: '12-3456789', kind: 'company' },
-  { country: 'MX', taxId: 'DEM010203AB5', kind: 'company' },
-  { country: 'CL', taxId: '76086428-5', kind: 'company' },
-  { country: 'BR', taxId: '11222333000181', kind: 'company' },
+const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; taxId: string; kind: string; state: string }> = [
+  // Each with a division its market publishes: the probe used to write `'32'` everywhere but the
+  // United States, a value no door accepts for Brazil, Chile or Mexico (L-7).
+  { country: 'DO', taxId: '131190316', kind: 'company', state: '32' },
+  { country: 'US', taxId: '12-3456789', kind: 'company', state: 'TX' },
+  { country: 'MX', taxId: 'DEM010203AB5', kind: 'company', state: 'CMX' },
+  { country: 'CL', taxId: '76086428-5', kind: 'company', state: 'RM' },
+  { country: 'BR', taxId: '11222333000181', kind: 'company', state: 'SP' },
 ];
 
 const failures: string[] = [];
@@ -100,7 +102,7 @@ async function main() {
         companySize: '1-10',
         address: 'Calle Probe 1',
         city: 'Ciudad Probe',
-        state: identity.country === 'US' ? 'TX' : '32',
+        state: identity.state,
         postalCode: '10101',
         countryCode: identity.country,
         planSlug: plan.slug,

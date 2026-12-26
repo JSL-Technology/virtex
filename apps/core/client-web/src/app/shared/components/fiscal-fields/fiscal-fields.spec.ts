@@ -3,7 +3,7 @@ import { FormBuilder, FormGroup } from '@angular/forms';
 import { provideTranslateService } from '@ngx-translate/core';
 import { FiscalFieldSpec } from '../../../core/services/country.service';
 import { VxFiscalFieldsComponent } from './fiscal-fields.component';
-import { answeredFiscalFields, fiscalFieldsFor, syncFiscalFieldControls } from './fiscal-field-controls';
+import { answeredFiscalFields, fiscalFieldsFor, fiscalOptionsFor, syncFiscalFieldControls } from './fiscal-field-controls';
 
 const INCOME: FiscalFieldSpec = {
   key: 'tipoIngreso',
@@ -24,10 +24,37 @@ const RESPONSIBILITIES: FiscalFieldSpec = {
   multiple: true,
   options: [{ code: 'O-13', label: 'Gran contribuyente' }, { code: 'O-15', label: 'Autorretenedor' }],
 };
+const MUNICIPALITY: FiscalFieldSpec = {
+  key: 'municipio',
+  label: 'Municipio',
+  required: false,
+  type: 'select',
+  options: [
+    { code: '320100', label: 'Santo Domingo Este', division: '32' },
+    { code: '250700', label: 'Villa González', division: '25' },
+  ],
+};
 const PERSON_ONLY: FiscalFieldSpec = { key: 'curp', label: 'CURP', required: false, type: 'text', pattern: '[A-Z]{4}\\d{6}', appliesTo: ['individual'] };
 
 describe('fiscal field controls', () => {
   const fb = new FormBuilder();
+
+  it('offers a place only within the division of the address, and none before one is chosen (L-7)', () => {
+    expect(fiscalOptionsFor(MUNICIPALITY, null, '32').map((option) => option.code)).toEqual(['320100']);
+    expect(fiscalOptionsFor(MUNICIPALITY, null, null)).toEqual([]);
+    // An option of no division is offered everywhere.
+    expect(fiscalOptionsFor(INCOME, null, null).map((option) => option.code)).toEqual(['01', '04']);
+  });
+
+  it('clears a place once the address moves to another division, as the server would refuse it', () => {
+    const group = fb.group({});
+    syncFiscalFieldControls(group, [MUNICIPALITY], fb, { division: '32' });
+    group.get('municipio')?.setValue('320100');
+    syncFiscalFieldControls(group, [MUNICIPALITY], fb, { division: '32' });
+    expect(group.get('municipio')?.value).toBe('320100');
+    syncFiscalFieldControls(group, [MUNICIPALITY], fb, { division: '25' });
+    expect(group.get('municipio')?.value).toBe('');
+  });
 
   it('builds one control per field, required where the authority requires it', () => {
     const group = fb.group({});

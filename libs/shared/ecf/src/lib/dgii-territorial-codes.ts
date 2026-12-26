@@ -2,8 +2,12 @@
 // (docs/fiscal/do-republica-dominicana/05-xsd). `dgii-catalogues.spec.ts` fails if they drift apart.
 // Code layout: PP MM DD — province, municipality within it, distrito municipal within that.
 // PP0000 is the province, PPMM00 the municipality, PPMMDD (DD ≠ 00) a distrito municipal.
+//
+// Here, in the e-CF's own library, because two sides read it: the Dominican market, which offers the
+// company its municipality from it, and the e-CF regime, which checks what it transmits against it.
+// Marked pure so that a bundle importing anything else from this library leaves it out.
 
-export const DGII_TERRITORIAL_CODES: ReadonlyArray<readonly [code: string, name: string]> = Object.freeze([
+export const DGII_TERRITORIAL_CODES: ReadonlyArray<readonly [code: string, name: string]> = /* @__PURE__ */ Object.freeze([
   ['010000', 'Distrito Nacional'],
   ['010100', 'Santo Domingo de Guzmán'],
   ['010101', 'Santo Domingo de Guzmán'],

@@ -30,7 +30,7 @@ import type { RegisterCheckoutDto } from './dto/register-checkout.dto';
 import { Plan } from '../../saas/entities/plan.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
-import { canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
+import { canonicalizeTaxId, normalizeFiscalFields, storedDivision } from '../../markets';
 import { RegistrationPaymentPort } from './ports/registration-payment.port';
 import { BadRequestError, ConflictError, InternalServerError } from '../../i18n/localized.exception';
 import { PlanChangeReason } from '../../saas/plan-change';
@@ -563,7 +563,8 @@ export class TenantOnboardingService {
       companySize: dto.companySize ?? null,
       address: dto.address ?? null,
       city: dto.city ?? null,
-      state: dto.state ?? null,
+      // The division in the one form every door stores (`storedDivision`), as the DTO checked it.
+      state: storedDivision(dto.countryCode, dto.state),
       postalCode: dto.postalCode ?? null,
       countryCode: dto.countryCode.toUpperCase(),
       planSlug,
@@ -691,7 +692,8 @@ export class TenantOnboardingService {
       companySize: dto.companySize ?? null,
       address: dto.address ?? null,
       city: dto.city ?? null,
-      state: dto.state ?? null,
+      // The division in the one form every door stores (`storedDivision`), as the DTO checked it.
+      state: storedDivision(dto.countryCode, dto.state),
       postalCode: dto.postalCode ?? null,
       countryCode: dto.countryCode.toUpperCase(),
       planSlug,

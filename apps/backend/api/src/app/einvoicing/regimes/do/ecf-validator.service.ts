@@ -180,6 +180,16 @@ export class EcfValidatorService {
         params: { value: ctx.emisor.municipio },
       });
     }
+    // A municipality is a place within a province: one declared without its province, or within
+    // another, describes no address. The company chose it within its province, and a later change of
+    // province re-checks it; this is the last check before the document is signed.
+    else if (ctx.emisor.municipio && ctx.emisor.municipio.slice(0, 2) !== ctx.emisor.provincia?.slice(0, 2)) {
+      issues.push({
+        field: 'Municipio',
+        messageKey: 'einvoicing.do.municipality_outside_province',
+        params: { value: ctx.emisor.municipio },
+      });
+    }
 
     // ── Buyer ────────────────────────────────────────────────────────────────
     const buyerTaxId = ctx.comprador?.rnc ?? '';

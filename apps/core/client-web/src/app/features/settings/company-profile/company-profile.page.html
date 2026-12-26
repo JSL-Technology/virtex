@@ -170,7 +170,7 @@
                     <p class="form-card__subtitle">{{ 'settings.company_profile.fiscal_details_hint' | translate: { authority: config()?.fiscalAuthority ?? '' } }}</p>
                 </div>
                 <div class="form-card__body">
-                    <vx-fiscal-fields [group]="fiscalProfileGroup" [fields]="fiscalFields()" [kind]="taxpayerKind()" />
+                    <vx-fiscal-fields [group]="fiscalProfileGroup" [fields]="fiscalFields()" [kind]="taxpayerKind()" [division]="division()" />
                 </div>
             </div>
         }

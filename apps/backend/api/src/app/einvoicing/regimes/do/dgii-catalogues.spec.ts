@@ -1,6 +1,7 @@
+import { DGII_TERRITORIAL_CODES } from '@virtex/shared/ecf';
 import { loadDgiiSchema, ECF_TYPES, ecfSchemaName } from './dgii-xsd';
-import { DGII_TERRITORIAL_CODES } from './dgii-territorial-codes';
-import { DGII_PAYMENT_FORMS, municipalityCode, provinceCode, unitOfMeasureCode } from './dgii-catalogues';
+import { DGII_PAYMENT_FORMS, DGII_TERRITORIAL_CODE_SET, provinceCode, unitOfMeasureCode } from './dgii-catalogues';
+import { fiscalFieldsFor, validateFiscalFields } from '../../../markets';
 
 /**
  * The coded catalogues against the DGII's own enumerations. The previous ones were transcribed by
@@ -21,32 +22,70 @@ describe('DGII catalogues', () => {
     }
   });
 
+  /**
+   * The province in the one form every door stores (L-7): the two-digit division. A name, or the
+   * schema's own six-digit form, used to be translated on every read; nothing stores them now.
+   */
   it.each([
     ['32', '320000'],
-    ['320000', '320000'],
-    ['Santo Domingo', '320000'],
-    ['distrito nacional', '010000'],
-    ['santiago', '250000'],
+    ['01', '010000'],
+    ['320000', null],
+    ['Santo Domingo', null],
     ['99', null],
     ['', null],
-  ])('resolves the province %p to %p', (stored, code) => {
+    [null, null],
+  ])('reads the province %p as %p', (stored, code) => {
     expect(provinceCode(stored)).toBe(code);
   });
 
-  it.each([
-    ['32', 'Santo Domingo Este', '320100'],
-    ['32', 'Los Alcarrizos', '320600'],
-    ['25', 'Villa González', '250700'],
-    ['01', 'Santo Domingo de Guzmán', '010100'],
-    ['32', '3201', '320100'],
-    ['32', '01', '320100'],
-    ['32', '320100', '320100'],
-    // Unknown, or from another province: omitted, never guessed.
-    ['32', 'Ciudad Inventada', null],
-    ['32', '250100', null],
-    [null, 'Santo Domingo Este', null],
-  ])('resolves the municipality %p / %p to %p', (province, city, code) => {
-    expect(municipalityCode(province, city)).toBe(code);
+  describe('the municipality a Dominican company declares (L-7)', () => {
+    const municipio = fiscalFieldsFor('DO').find((field) => field.key === 'municipio');
+    const offered = municipio?.options ?? [];
+
+    it('is a code of the schema, a municipality or a distrito municipal, never a province', () => {
+      expect(municipio).toMatchObject({ type: 'select', required: false });
+      expect(offered.length).toBeGreaterThan(350);
+      for (const option of offered) {
+        expect(DGII_TERRITORIAL_CODE_SET.has(option.code)).toBe(true);
+        expect(option.code.endsWith('0000')).toBe(false);
+        expect(option.division).toBe(option.code.slice(0, 2));
+      }
+    });
+
+    it('offers each place once: a seat is left out where its municipality, or a lower code, names it', () => {
+      const codes = offered.map((option) => option.code);
+      expect(new Set(codes).size).toBe(codes.length);
+      // The seat of Santo Domingo Este, and the longer-named seat of Pepillo Salcedo.
+      expect(codes).toEqual(expect.arrayContaining(['320100', '150500']));
+      expect(codes).not.toContain('320101');
+      expect(codes).not.toContain('150501');
+      // Neiba is 030001, with no 030100: the municipality stays, and 030101 that repeats it goes.
+      expect(codes).toContain('030001');
+      expect(codes).not.toContain('030101');
+      // A name alone identifies nothing: a distrito municipal of Baní, and the municipality Matanzas.
+      expect(offered.find((option) => option.code === '170102')?.label).toBe('Matanzas (Baní)');
+      expect(offered.find((option) => option.code === '170300')?.label).toBe('Matanzas');
+      for (const division of new Set(offered.map((option) => option.division))) {
+        const labels = offered.filter((option) => option.division === division).map((option) => option.label);
+        expect(new Set(labels).size).toBe(labels.length);
+      }
+    });
+
+    it('is accepted within the company\'s province only, and never without one', () => {
+      // `tipoIngreso` is required of every Dominican company; answered, so only the municipality is judged.
+      const answers = (municipio: string) => ({ tipoIngreso: '01', municipio });
+      expect(validateFiscalFields('DO', undefined, answers('320100'), { division: '32' })).toEqual([]);
+      expect(validateFiscalFields('DO', undefined, answers('320100'), { division: '25' })).toEqual([
+        expect.objectContaining({ key: 'municipio', reason: 'unknown_option' }),
+      ]);
+      expect(validateFiscalFields('DO', undefined, answers('320100'))).toEqual([
+        expect.objectContaining({ key: 'municipio', reason: 'unknown_option' }),
+      ]);
+      // A place name in its stead, as the city used to be read.
+      expect(validateFiscalFields('DO', undefined, answers('Santo Domingo Este'), { division: '32' })).toEqual([
+        expect.objectContaining({ key: 'municipio', reason: 'unknown_option' }),
+      ]);
+    });
   });
 
   it('sends only unit codes the schema enumerates, with the meaning it gives them', () => {

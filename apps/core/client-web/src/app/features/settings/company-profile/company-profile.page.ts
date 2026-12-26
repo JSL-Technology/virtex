@@ -15,7 +15,7 @@ import { CountryFlagComponent } from '../../../shared/components/country-flag/co
 import { exampleNationalNumber } from '../../../shared/utils/phone.util';
 import { formatTaxId } from '../../../shared/utils/tax-id-format';
 import { TaxpayerKind } from '../../../core/services/country.service';
-import { VxFiscalFieldsComponent, answeredFiscalFields, fiscalFieldsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
+import { VxFiscalFieldsComponent, answeredFiscalFields, fiscalFieldsFor, fiscalOptionsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 
 /** The industries signup offers, by stored code. The same list, so the profile can show the answer. */
 const INDUSTRIES = ['TECHNOLOGY', 'RETAIL', 'MANUFACTURING', 'SERVICES', 'HEALTHCARE', 'CONSTRUCTION', 'OTHER'] as const;
@@ -113,6 +113,12 @@ export class CompanyProfilePage implements OnInit {
   readonly fiscalFields = computed(() => fiscalFieldsFor(this.config()?.fiscalFields ?? [], this.taxpayerKind()));
   /** The stored answers, kept until the country's fields are known and their controls exist. */
   private storedFiscalProfile: Record<string, string | string[]> = {};
+  /**
+   * The division of the address being edited. Some answers are places within it (a Dominican
+   * municipality within its province): only those of this division are offered, and moving the
+   * address clears one of another, as the server would refuse it.
+   */
+  readonly division = signal<string | null>(null);
 
   get fiscalProfileGroup(): FormGroup {
     return this.profileForm.get('fiscalProfile') as FormGroup;
@@ -136,6 +142,16 @@ export class CompanyProfilePage implements OnInit {
     });
 
     this.profileForm.get('country')?.valueChanges.subscribe((country: string) => this.onCountryChanged(country));
+    this.profileForm
+      .get('state')
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((state: string | null) => {
+        this.division.set(state || null);
+        this.syncFiscalProfile();
+        // A province the person chose goes with the answers as they now stand: the server checks
+        // them against it, and a municipality cleared here but not sent would be refused there.
+        if (this.profileForm.get('state')?.dirty) this.fiscalProfileGroup.markAsDirty();
+      });
     this.profileForm.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refreshState());
 
     if (this.shell) {
@@ -240,12 +256,16 @@ export class CompanyProfilePage implements OnInit {
     const group = this.fiscalProfileGroup;
     if (!group) return;
     const specs = this.fiscalFields();
-    syncFiscalFieldControls(group, specs, this.fb, { kind: this.taxpayerKind() });
+    syncFiscalFieldControls(group, specs, this.fb, { kind: this.taxpayerKind(), division: this.division() });
     for (const field of specs) {
       const control = group.get(field.key);
       if (!control || control.dirty) continue;
       const stored = this.storedFiscalProfile[field.key] ?? '';
-      const codes = Array.isArray(stored) ? stored : stored.split(',').map((code) => code.trim()).filter(Boolean);
+      const answered = Array.isArray(stored) ? stored : stored.split(',').map((code) => code.trim()).filter(Boolean);
+      // A stored answer the list no longer offers is not put back: a municipality of the province
+      // the address just left, which the server would refuse.
+      const offered = field.type === 'select' ? fiscalOptionsFor(field, this.taxpayerKind(), this.division()).map((option) => option.code) : null;
+      const codes = offered ? answered.filter((code) => offered.includes(code)) : answered;
       control.setValue(field.multiple ? codes : codes.join(','), { emitEvent: false });
     }
     if (!this.canEdit()) group.disable({ emitEvent: false });

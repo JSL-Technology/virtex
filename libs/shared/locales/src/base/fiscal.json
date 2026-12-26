@@ -212,6 +212,11 @@
     "en": "The activity registered in the RNC. The DGII receives it on every e-CF.",
     "pt": "A atividade registrada no RNC. A DGII a recebe em cada e-CF."
   },
+  "fiscal.help.do_municipality": {
+    "es": "El municipio o distrito municipal del domicilio fiscal, según el catálogo de la DGII. Se elige dentro de la provincia; la DGII lo recibe en cada e-CF.",
+    "en": "The municipality or municipal district of the registered address, as the DGII catalogues it. Chosen within the province; the DGII receives it on every e-CF.",
+    "pt": "O município ou distrito municipal do domicílio fiscal, conforme o catálogo da DGII. É escolhido dentro da província; a DGII o recebe em cada e-CF."
+  },
   "fiscal.help.do_income_type": {
     "es": "La DGII lo requiere en el e-CF y en el reporte 607.",
     "en": "The DGII requires it on the e-CF and in the 607 report.",
@@ -251,6 +256,11 @@
     "es": "Actividad económica",
     "en": "Economic activity",
     "pt": "Atividade econômica"
+  },
+  "fiscal.labels.municipality": {
+    "es": "Municipio",
+    "en": "Municipality",
+    "pt": "Município"
   },
   "fiscal.labels.economic_activity_code": {
     "es": "Código de actividad económica",

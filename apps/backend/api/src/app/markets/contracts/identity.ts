@@ -103,6 +103,13 @@ export interface FiscalFieldOption {
   labelKey?: string;
   /** Restrict the option to one kind of taxpayer, where the catalogue does. */
   appliesTo?: readonly TaxpayerKindValue[];
+  /**
+   * The first-level division of the address the entry lies in (`MarketProfile.address.divisions`),
+   * for a catalogue of places: a Dominican municipality within its province. Such an entry is
+   * offered, and accepted, only to a company whose address is in that division; to one whose
+   * division is not known, none is.
+   */
+  division?: string;
 }
 
 /**
