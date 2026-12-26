@@ -1,6 +1,5 @@
 import * as crypto from 'crypto';
 import { ValueTransformer } from 'typeorm';
-import { isDevLikeEnvironment } from '../../config/environment';
 
 /**
  * Column-level encryption for personal data at rest (cédula, bank account number).
@@ -16,126 +15,99 @@ import { isDevLikeEnvironment } from '../../config/environment';
  *
  * ## Construction
  *
- * AES-256-GCM, the same primitive `OauthStateService` and the e-CF certificate store already use
- * here, so there is one cryptographic idiom in the codebase rather than several. The key is derived
- * once, with `scrypt`, from `ENCRYPTION_SECRET` — the secret `env.validation.ts` already declares
- * mandatory in production. A fresh 96-bit IV per value means the same cédula encrypts to a
- * different ciphertext every time, so the column does not leak equality; the 128-bit GCM tag makes
- * tampering a decrypt failure rather than a silently wrong number.
+ * AES-256-GCM, the primitive of `CryptoUtil`, under a key of its own: `scrypt` of `ENCRYPTION_SECRET`
+ * with a salt for personal data, so the auth secrets' key does not open payroll data and the other
+ * way round. A fresh 96-bit IV per value means the same cédula encrypts to a different ciphertext
+ * every time, so the column does not leak equality; the 128-bit GCM tag makes tampering a decrypt
+ * failure rather than a silently wrong number. The ORM builds this transformer, so it cannot inject
+ * `CryptoUtil`; `tools/verify/crypto-single-derivation.mjs` names it as the one other implementation.
  *
- * ## Key versioning, so the secret can be rotated
+ * ## One shape
  *
- * The stored form is `keyId.iv.ciphertext.tag`, each part base64url. The leading `keyId` names which
- * key sealed the value, so rotation is possible: point `ENCRYPTION_SECRET` at the new secret, keep
- * the old one in `ENCRYPTION_SECRET_PREVIOUS`, and a re-encryption pass can read every row (old rows
- * decrypt under the previous key, new rows under the current) and rewrite it under the current key.
- * Without the id, rotating the secret would leave every stored cédula and bank account permanently
- * undecryptable. The legacy 3-part form written before versioning still decrypts under the current
- * key, so this is backward compatible.
+ * `v1.iv.ciphertext.tag`, each part base64url ({@link SEALED_COLUMN_PATTERN}). `v1` names the format,
+ * not a key. Every column this transformer maps carries a CHECK with the same pattern
+ * (`SealedColumnsHoldOnlySealedValues1790203100000`), so the database refuses plaintext and any other
+ * shape, whoever writes it. Reading a value in another shape fails: there is none to read.
  *
- * A value that does not have a sealed shape is returned untouched on read: it was written before the
- * column was encrypted, or by a seed/fixture, and decrypting it would throw where passing it through
- * is both safe (it is already plaintext) and correct.
+ * Until then a read returned a value without a sealed shape untouched («written before the column was
+ * encrypted, or by a seed»), accepted an unversioned three-part shape, and, without
+ * `ENCRYPTION_SECRET` in development, sealed under a key literal written in this file. A plaintext
+ * cédula in the column read back as if it had been sealed; the literal key sealed real data on any
+ * machine whose configuration missed the secret.
+ *
+ * ## Key rotation
+ *
+ * Point `ENCRYPTION_SECRET` at the new secret and keep the outgoing one in
+ * `ENCRYPTION_SECRET_PREVIOUS`. New values are sealed under the current key; a value is opened by
+ * whichever key of the two authenticates it, as `CryptoUtil` does, so rotating again and again needs
+ * no change to the code. Until then the format named the key (`v1` the current secret, `v0` the
+ * previous one) and nothing ever wrote `v0`: after a rotation every stored value still said `v1`, was
+ * opened with the new secret, and failed. The blind indexes are keyed on the current key too: a
+ * rotation recomputes them in the same pass that re-seals the columns.
  */
+
+/**
+ * The one shape a sealed column holds: `v1.`, then the IV (12 bytes), the ciphertext and the tag
+ * (16 bytes), base64url without padding. Written in a form PostgreSQL's regular expressions read the
+ * same way: the CHECK on each column is this pattern.
+ */
+export const SEALED_COLUMN_PATTERN = '^v1\\.([A-Za-z0-9_-]{16})\\.([A-Za-z0-9_-]+)\\.([A-Za-z0-9_-]{22})$';
+const SEALED_COLUMN = new RegExp(SEALED_COLUMN_PATTERN);
+
+/** The CHECK of a column this transformer maps: its entity declares it with `@Check`. */
+export function sealedColumnCheck(column: string): string {
+  return `"${column}" ~ '${SEALED_COLUMN_PATTERN}'`;
+}
 
 const KEY_SALT = 'virtex-pii-column-salt';
 
-/** The id written into new ciphertext; the current key. Bump when a new secret is introduced. */
-const CURRENT_KEY_ID = 'v1';
-/** The id the previous secret is registered under, for reads during a rotation window. */
-const PREVIOUS_KEY_ID = 'v0';
-
-const keyring = new Map<string, Buffer>();
+let ring: { secret: string; previous: string | undefined; keys: Buffer[] } | undefined;
 
 /**
- * The keyring: the current key (and, if configured for a rotation, the previous one).
+ * The current key first, then the previous one when a rotation configures it.
  *
- * Fails closed in production: a payroll module that silently stored personal data under a throwaway
- * dev key would be worse than one that refused to start. In development a deterministic fallback
- * keeps tests and local runs working without a configured secret.
+ * `ENCRYPTION_SECRET` is mandatory in every environment (`env.validation.ts`); without it this throws
+ * rather than seal personal data under anything else. Derived again only when the configuration
+ * changes.
  */
-function keyFor(keyId: string): Buffer {
-  const cached = keyring.get(keyId);
-  if (cached) return cached;
-
-  if (keyId === PREVIOUS_KEY_ID) {
-    const previous = process.env.ENCRYPTION_SECRET_PREVIOUS;
-    if (!previous) {
-      throw new Error(
-        'Cannot decrypt a value sealed with the previous key: ENCRYPTION_SECRET_PREVIOUS is not set.',
-      );
-    }
-    const derived = crypto.scryptSync(previous, KEY_SALT, 32);
-    keyring.set(keyId, derived);
-    return derived;
-  }
-
+function keys(): Buffer[] {
   const secret = process.env.ENCRYPTION_SECRET;
   if (!secret) {
-    // The project's allow-list, not `=== 'production'`.
-    //
-    // This seals payroll personal data. The deny-list form meant that any NODE_ENV which was not
-    // exactly `production` — `staging`, a typo, or an unset value that the schema used to resolve
-    // to `development` — encrypted real employees' salaries under a key literal written three
-    // lines below and visible to anyone with repository access.
-    if (!isDevLikeEnvironment()) {
-      throw new Error(
-        'FATAL: ENCRYPTION_SECRET is required to encrypt personal data (payroll) outside development.',
-      );
-    }
-    const derived = crypto.scryptSync('dev-pii-encryption-secret', KEY_SALT, 32);
-    keyring.set(keyId, derived);
-    return derived;
+    throw new Error('ENCRYPTION_SECRET is required to seal personal data.');
   }
-
-  const derived = crypto.scryptSync(secret, KEY_SALT, 32);
-  keyring.set(keyId, derived);
-  return derived;
-}
-
-/**
- * True when a stored value has a sealed shape this transformer wrote — either the versioned
- * `keyId.iv.ciphertext.tag` (4 parts) or the legacy `iv.ciphertext.tag` (3 parts).
- *
- * The parts are base64url and non-empty. A plaintext value that happens to look like this is
- * astronomically unlikely for a cédula or an account number, and if one did occur the GCM tag would
- * fail to authenticate on read, which surfaces as a decrypt error rather than a silently wrong value.
- */
-function looksEncrypted(value: string): boolean {
-  const parts = value.split('.');
-  if (parts.length !== 3 && parts.length !== 4) return false;
-  return parts.every((part) => part.length > 0 && /^[A-Za-z0-9_-]+$/.test(part));
+  const previous = process.env.ENCRYPTION_SECRET_PREVIOUS?.trim() || undefined;
+  if (ring?.secret !== secret || ring.previous !== previous) {
+    ring = {
+      secret,
+      previous,
+      keys: [secret, ...(previous ? [previous] : [])].map((material) => crypto.scryptSync(material, KEY_SALT, 32)),
+    };
+  }
+  return ring.keys;
 }
 
 function seal(plaintext: string): string {
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', keyFor(CURRENT_KEY_ID), iv);
+  const cipher = crypto.createCipheriv('aes-256-gcm', keys()[0], iv);
   const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
-  return [
-    CURRENT_KEY_ID,
-    iv.toString('base64url'),
-    ciphertext.toString('base64url'),
-    tag.toString('base64url'),
-  ].join('.');
+  return ['v1', iv.toString('base64url'), ciphertext.toString('base64url'), tag.toString('base64url')].join('.');
 }
 
 function open(token: string): string {
-  const parts = token.split('.');
-  // 4 parts: versioned `keyId.iv.ct.tag`. 3 parts: legacy, sealed under the current key.
-  const [keyId, ivPart, dataPart, tagPart] =
-    parts.length === 4 ? parts : [CURRENT_KEY_ID, ...parts];
-  const decipher = crypto.createDecipheriv(
-    'aes-256-gcm',
-    keyFor(keyId),
-    Buffer.from(ivPart, 'base64url'),
-  );
-  decipher.setAuthTag(Buffer.from(tagPart, 'base64url'));
-  const plaintext = Buffer.concat([
-    decipher.update(Buffer.from(dataPart, 'base64url')),
-    decipher.final(),
-  ]);
-  return plaintext.toString('utf8');
+  const parts = SEALED_COLUMN.exec(token);
+  if (!parts) throw new Error('A sealed column holds a value that is not sealed');
+  const [, iv, data, tag] = parts;
+  for (const key of keys()) {
+    try {
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'), { authTagLength: 16 });
+      decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+      return Buffer.concat([decipher.update(Buffer.from(data, 'base64url')), decipher.final()]).toString('utf8');
+    } catch {
+      // The next key. A wrong key and a tampered value fail the same way, by design.
+    }
+  }
+  throw new Error('Failed to decrypt: no key in the ring authenticated this value');
 }
 
 /**
@@ -151,8 +123,7 @@ export const encryptedColumnTransformer: ValueTransformer = {
     return seal(String(value));
   },
   from: (value: string | null): string | null => {
-    if (value === null || value === undefined || value === '') return null;
-    if (!looksEncrypted(value)) return value;
+    if (value === null || value === undefined) return null;
     return open(value);
   },
 };
@@ -172,7 +143,7 @@ export function blindIndex(value: string | null | undefined): string | null {
   // Keyed on the current key. A secret rotation therefore requires recomputing blind indexes in the
   // same pass that re-encrypts the columns — both are functions of the same key by design.
   return crypto
-    .createHmac('sha256', keyFor(CURRENT_KEY_ID))
+    .createHmac('sha256', keys()[0])
     .update(String(value).trim())
     .digest('hex');
 }

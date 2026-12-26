@@ -1,5 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
+import { encryptedColumnTransformer, sealedColumnCheck } from '../../common/database/encrypted-column.transformer';
 
 export enum WebhookEndpointStatus {
   ACTIVE = 'ACTIVE',
@@ -23,6 +23,9 @@ export enum WebhookDisabledReason {
 @Check('CHK_webhook_endpoints_status', `"status" IN ('ACTIVE', 'PAUSED', 'DISABLED')`)
 @Check('CHK_webhook_endpoints_disabled', `("status" = 'DISABLED') = ("disabled_at" IS NOT NULL) AND ("disabled_at" IS NULL) = ("disabled_reason" IS NULL)`)
 @Check('CHK_webhook_endpoints_previous_secret', `("previous_secret" IS NULL) = ("previous_secret_expires_at" IS NULL)`)
+// Sealed by `encryptedColumnTransformer`: the columns admit nothing else.
+@Check('CHK_webhook_endpoints_secret_sealed', sealedColumnCheck('secret'))
+@Check('CHK_webhook_endpoints_previous_secret_sealed', sealedColumnCheck('previous_secret'))
 export class WebhookEndpoint {
   @PrimaryGeneratedColumn('uuid')
   id: string;

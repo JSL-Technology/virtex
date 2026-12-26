@@ -1,4 +1,5 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { sealedValueCheck } from '../../shared/utils/crypto.util';
 import { Organization } from '../../organizations/entities/organization.entity';
 
 /**
@@ -64,6 +65,8 @@ export const FISCAL_ENVIRONMENTS: readonly FiscalEnvironment[] = [
 )
 @Check('CHK_fiscal_regime_settings_credential_scheme', `"credential_scheme" IS NULL OR "credential_scheme" IN ('BEARER', 'BASIC')`)
 @Check('CHK_fiscal_regime_settings_endpoint_https', `"transmission_endpoint" IS NULL OR "transmission_endpoint" LIKE 'https://%'`)
+// The transmission credential, sealed by `CryptoUtil`: the column admits nothing else.
+@Check('CHK_fiscal_regime_settings_credential_ciphertext_sealed', sealedValueCheck('credential_ciphertext'))
 @Check('CHK_fiscal_regime_settings_status_endpoint_https', `"status_endpoint" IS NULL OR "status_endpoint" LIKE 'https://%'`)
 @Index('UQ_fiscal_regime_settings_org_country', ['organizationId', 'countryCode'], { unique: true })
 export class FiscalRegimeSettings {

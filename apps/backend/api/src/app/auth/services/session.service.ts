@@ -590,8 +590,8 @@ export class SessionService {
     try {
       ipAddress = this.cryptoUtil.decrypt(row.encrypted_origin);
     } catch (error) {
-      // A row written before the formats were unified, or with a key no longer in the ring. Say so
-      // plainly rather than returning a masked value that reads like the real one.
+      // Sealed with a key no longer in the ring (the column's CHECK admits only the sealed shape).
+      // Say so plainly rather than returning a masked value that reads like the real one.
       this.logger.error(
         { event: 'session_origin_undecryptable', sessionPrefix: sessionId.slice(0, 8) },
         `Stored session origin could not be decrypted: ${(error as Error).message}`,

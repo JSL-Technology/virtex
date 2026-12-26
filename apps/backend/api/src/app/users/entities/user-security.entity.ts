@@ -1,8 +1,12 @@
 
-import { Entity, Column, PrimaryGeneratedColumn, OneToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, OneToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Index, Check } from 'typeorm';
+import { sealedValueCheck } from '../../shared/utils/crypto.util';
 import type { User } from './user.entity/user.entity';
 
 @Entity({ name: 'user_security' })
+// The TOTP secrets, sealed by `CryptoUtil`: the column admits nothing else.
+@Check('CHK_user_security_two_factor_secret_sealed', sealedValueCheck('two_factor_secret'))
+@Check('CHK_user_security_pending_two_factor_secret_sealed', sealedValueCheck('pending_two_factor_secret'))
 export class UserSecurity {
   @PrimaryGeneratedColumn('uuid')
   id: string;

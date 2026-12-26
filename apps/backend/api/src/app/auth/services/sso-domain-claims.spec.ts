@@ -1,6 +1,8 @@
 import { DataSource } from 'typeorm';
 import { promises as dns } from 'dns';
 import { ConflictException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationDomain } from '../../organizations/entities/organization-domain.entity';
 import { IdentityProvider } from '../entities/identity-provider.entity';
@@ -131,7 +133,8 @@ describeWithDb('SSO domain claims', () => {
         name: 'Okta',
         issuerUrl: 'https://idp.example',
         clientId: 'c',
-        clientSecretEncrypted: 'x',
+        // Sealed by the cipher itself: the column admits nothing else (its CHECK).
+        clientSecretEncrypted: new CryptoUtil(new ConfigService()).encrypt('client-secret'),
         enabled: true,
       } as unknown as IdentityProvider);
       return { org, claimId: claim.id, idpId: idp.id };

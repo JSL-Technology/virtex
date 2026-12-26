@@ -6,6 +6,7 @@ import { Customer } from '../../apps/backend/api/src/app/customers/entities/cust
 import { OrganizationDomain } from '../../apps/backend/api/src/app/organizations/entities/organization-domain.entity';
 import { IdentityProvider } from '../../apps/backend/api/src/app/auth/entities/identity-provider.entity';
 import { EnterpriseSsoService } from '../../apps/backend/api/src/app/auth/services/enterprise-sso.service';
+import { SecretEncryptionService } from '../../apps/backend/api/src/app/auth/services/secret-encryption.service';
 import { AuditTrailService } from '../../apps/backend/api/src/app/audit/audit.service';
 import { ActionType } from '../../apps/backend/api/src/app/audit/entities/audit-log.entity';
 import { runInTenantContext } from '../../apps/backend/api/src/app/shared/tenancy/tenant-context';
@@ -271,7 +272,7 @@ async function main() {
     return idps.save(
       idps.create({
         organizationId: ORG_A, name: 'IdP de A', issuerUrl: 'https://idp.example', clientId: 'a',
-        clientSecretEncrypted: 'x', enabled: true,
+        clientSecretEncrypted: app.get(SecretEncryptionService).encrypt('client-secret-a'), enabled: true,
       } as Partial<IdentityProvider>),
     );
   });

@@ -7,7 +7,9 @@ import {
   Index,
   ManyToOne,
   JoinColumn,
+  Check,
 } from 'typeorm';
+import { sealedValueCheck } from '../../shared/utils/crypto.util';
 import { Organization } from '../../organizations/entities/organization.entity';
 
 export enum IdentityProviderType {
@@ -25,6 +27,8 @@ export enum IdentityProviderType {
  * it is never returned to the client.
  */
 @Entity({ name: 'identity_providers' })
+// The client secret, sealed by `CryptoUtil`: the column admits nothing else.
+@Check('CHK_identity_providers_client_secret_encrypted_sealed', sealedValueCheck('client_secret_encrypted'))
 @Index('IDX_identity_providers_org', ['organizationId'])
 export class IdentityProvider {
   @PrimaryGeneratedColumn('uuid')

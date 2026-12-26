@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
+import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { SessionRegistryService } from './session-registry.service';
 import { SessionRevocationService } from './session-revocation.service';
 import { SessionService } from './session.service';
@@ -287,13 +289,15 @@ describeWithDb('refresh_tokens row-level security', () => {
 
   it("tells where a session came from to the account's home company only", async () => {
     const session = randomUUID();
-    await row(alice, session, { origin: 'enc:203.0.113.7' });
+    // Sealed by the cipher itself: the column admits nothing else (its CHECK).
+    const sealed = new CryptoUtil(new ConfigService()).encrypt('203.0.113.7');
+    await row(alice, session, { origin: sealed });
     const origin = (m: { query: (sql: string, p?: unknown[]) => Promise<unknown> }) =>
       (m.query(`SELECT owner_id, encrypted_origin FROM refresh_session_origin($1)`, [session]) as Promise<unknown[]>).then(
         (rows) => rows,
         refusedWith('42501', /none is claimed/),
       );
-    expect(await db.asTenant(home, origin)).toEqual([{ owner_id: alice, encrypted_origin: 'enc:203.0.113.7' }]);
+    expect(await db.asTenant(home, origin)).toEqual([{ owner_id: alice, encrypted_origin: sealed }]);
     // A company she also works for is not where the account lives.
     expect(await db.asTenant(other, origin)).toEqual([]);
     expect(await db.asRequest(stranger, bob, origin)).toEqual([]);

@@ -9,7 +9,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
+import { encryptedColumnTransformer, sealedColumnCheck } from '../../common/database/encrypted-column.transformer';
 import { Supplier } from './supplier.entity';
 
 export enum SupplierBankAccountType {
@@ -27,6 +27,8 @@ export enum SupplierBankAccountType {
 @Index('IDX_supplier_bank_accounts_supplier', ['organizationId', 'supplierId'])
 @Index('UQ_supplier_bank_accounts_default', ['supplierId'], { unique: true, where: '"is_default"' })
 @Check('CHK_supplier_bank_accounts_type', `"account_type" IN ('CHECKING', 'SAVINGS')`)
+// Sealed by `encryptedColumnTransformer`: the column admits nothing else.
+@Check('CHK_supplier_bank_accounts_account_number_sealed', sealedColumnCheck('account_number'))
 export class SupplierBankAccount {
   @PrimaryGeneratedColumn('uuid')
   id: string;

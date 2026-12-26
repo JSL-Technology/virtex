@@ -918,3 +918,98 @@ nombrado del ciclo de vida, con su prueba. No un efecto lateral de otra tabla.
   de la política es su creación, y los siguientes son cambios.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-20 · Las columnas con secretos admitían texto plano y formas viejas, y rotar la clave de datos personales los dejaba ilegibles
+
+Es lo legacy L-1 y L-2. Al retirarlo apareció un defecto que no era de compatibilidad: la rotación de
+la clave no funcionaba.
+
+**Evidencia.** El cifrado de columnas de datos personales
+(`common/database/encrypted-column.transformer.ts`, en `5d5ae205`):
+
+```ts
+const CURRENT_KEY_ID = 'v1';                                    // línea 44
+const PREVIOUS_KEY_ID = 'v0';                                   // línea 46
+    const derived = crypto.scryptSync('dev-pii-encryption-secret', KEY_SALT, 32);   // línea 86
+    parts.length === 4 ? parts : [CURRENT_KEY_ID, ...parts];    // línea 127
+    if (!looksEncrypted(value)) return value;                   // línea 155
+```
+
+El formato nombraba la clave: `v1` para el secreto actual y `v0` para el anterior. Nada escribía `v0`.
+La rotación que describe su propio comentario consiste en apuntar `ENCRYPTION_SECRET` al secreto nuevo
+y dejar el viejo en `ENCRYPTION_SECRET_PREVIOUS`. Después de hacerla, cada valor guardado sigue diciendo
+`v1`, se abre con el secreto nuevo y falla. Reproducido con el código de `5d5ae205`, sellando con el
+secreto A y leyendo con B, con A como anterior:
+
+```
+sealed under A: v1.1d8Hp0H-VDWzKfKn.…
+-- rotated: ENCRYPTION_SECRET=B, ENCRYPTION_SECRET_PREVIOUS=A
+FAILS: Unsupported state or unable to authenticate data
+-- plaintext in the column:
+read: 001-1234567-8
+-- no secret, development:
+v1.fQht5myo1…
+```
+
+La misma ejecución muestra los otros dos defectos:
+
+- una cédula guardada en claro se leía como si estuviera sellada;
+- sin `ENCRYPTION_SECRET`, en desarrollo, se sellaba con una clave escrita en el código fuente.
+
+`CryptoUtil.decrypt` (`shared/utils/crypto.util.ts`, en `5d5ae205`) leía, además de su forma
+`v2:iv:ct:tag`:
+
+- las dos formas de tres partes, probando una y luego otra (línea 110);
+- la forma AES-256-CBC sin autenticar (línea 123);
+- valores sellados con una clave derivada de la sal literal `'salt'` (línea 89).
+
+Ninguna versión publicada escribió esas formas. Ninguna columna decía qué podía guardar: un fixture
+guardaba `'x'` como secreto de un proveedor de identidad (`sso-domain-claims.spec.ts`,
+`verify:rls-runtime`), y la base de pruebas tenía 54 filas así.
+
+**Alcance.**
+
+- Una rotación de la clave de datos personales habría dejado ilegibles todas las cédulas, las cuentas
+  bancarias de empleados y proveedores y los secretos de webhooks.
+- Cualquier texto plano en esas columnas se servía como dato sellado.
+
+Nada de esto se desplegó.
+
+**Corrección.**
+
+- Cada columna con secreto tiene un CHECK con el patrón de su cifrador
+  (`1790203100000-SealedColumnsHoldOnlySealedValues`, `CHK_<tabla>_<columna>_sealed`, diez columnas).
+- La migración cuenta antes los valores fuera de forma. Si hay alguno, se detiene y nombra cada
+  columna. No reescribe nada.
+- Cada CHECK se añade `NOT VALID` y se valida después, para que las escrituras sigan mientras recorre
+  la tabla.
+- El código lee con el mismo patrón y nada más:
+  - `SEALED_VALUE_PATTERN` en `CryptoUtil`;
+  - `SEALED_COLUMN_PATTERN` en el cifrado de columnas.
+- En el cifrado de columnas, `v1` nombra el formato y no la clave. Un valor se abre con la clave del
+  anillo que lo autentica, actual o anterior, como en `CryptoUtil`. Rotar una vez y otra no exige
+  tocar el código.
+- Sin `ENCRYPTION_SECRET` no se sella nada, en ningún entorno. El esquema de configuración ya lo exige
+  en todos.
+- Los dos fixtures sellan con el cifrador real.
+
+**Pruebas.**
+
+- `encrypted-column.transformer.spec.ts` (nuevo): A → B → C. Lo que A selló se lee con B; lo que B
+  selló se lee con C; lo de A, ya fuera del anillo, no. Además rechaza:
+  - el texto plano;
+  - la forma de tres partes, aunque la clave la abriría;
+  - un valor manipulado;
+  - sellar sin secreto, también en desarrollo.
+- `crypto.util.spec.ts`: cada forma vieja, construida byte a byte con la clave actual, se rechaza. Lo
+  mismo un valor sellado con la clave de la sal `'salt'`.
+- `sealed-columns.integration.spec.ts`, en PostgreSQL:
+  - cada columna que mapea el cifrado de columnas, según los metadatos de las entidades, y cada una que
+    sella `CryptoUtil` tiene su CHECK validado con el patrón exacto del código. Ninguna otra lo tiene;
+  - el patrón, evaluado por PostgreSQL, admite lo que escriben los cifradores y ninguna de las formas
+    viejas.
+- La migración se detuvo en `virtex_test` con
+  «identity_providers.client_secret_encrypted: 54», las filas que dejaron los fixtures. Se volvieron a
+  sellar con el cifrador. Ida y vuelta en `virtex_probe`: el mismo esquema.
+
+Estado: I · P · PG. Pendiente: CI.

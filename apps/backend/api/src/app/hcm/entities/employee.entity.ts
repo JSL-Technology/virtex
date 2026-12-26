@@ -2,7 +2,7 @@ import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { IdentityDocumentType } from '../../localization/entities/identity-document-type.entity';
-import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
+import { encryptedColumnTransformer, sealedColumnCheck } from '../../common/database/encrypted-column.transformer';
 import { EmployeeCompensation } from './employee-compensation.entity';
 import { Department } from './department.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -84,6 +84,9 @@ export enum ContractType {
   `("identity_document_type_code" IS NULL AND "identity_document_country" IS NULL)
     OR ("identity_document_type_code" IS NOT NULL AND "identity_document_country" IS NOT NULL)`,
 )
+// Sealed by `encryptedColumnTransformer`: the columns admit nothing else.
+@Check('CHK_employees_identity_document_sealed', sealedColumnCheck('identity_document'))
+@Check('CHK_employees_bank_account_number_sealed', sealedColumnCheck('bank_account_number'))
 export class Employee extends BaseEntity {
   // Redeclared NOT NULL so the tenant is a real column and RLS can protect the table. Every write
   // path (HcmService) already stamps it.

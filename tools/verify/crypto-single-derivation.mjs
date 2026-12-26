@@ -61,8 +61,9 @@ const SANCTIONED = new Map([
   ],
   [
     join('apps', 'backend', 'api', 'src', 'app', 'common', 'database', 'encrypted-column.transformer.ts'),
-    'A TypeORM column transformer: built by the ORM, so it cannot inject CryptoUtil. Seals its ' +
-      'own versioned shape for payroll personal data and carries its own key rotation.',
+    'A TypeORM column transformer: built by the ORM, so it cannot inject CryptoUtil. The same ' +
+      'primitive and the same key ring as CryptoUtil, under a key of its own for personal data, in one ' +
+      'shape its columns enforce with a CHECK (SealedColumnsHoldOnlySealedValues1790203100000).',
   ],
   [
     join('apps', 'backend', 'api', 'src', 'app', 'auth', 'services', 'oauth-state.service.ts'),
