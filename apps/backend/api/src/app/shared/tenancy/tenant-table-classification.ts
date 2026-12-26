@@ -218,7 +218,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'refresh_tokens', why: 'Sesiones. El refresco ocurre sin contexto de inquilino.' },
   { table: 'mcp_oauth_codes', why: 'Códigos OAuth de un solo uso de agentes MCP: se canjean por su hash antes de que haya contexto de inquilino. Toda consulta nombra el hash.' },
   { table: 'mcp_oauth_tokens', why: 'Tokens OAuth de agentes MCP (solo el hash): se resuelven en cada llamada antes del contexto de inquilino, como refresh_tokens. Toda consulta nombra el hash, la persona o la empresa.' },
-  { table: 'verification_codes', why: 'Códigos de un solo uso emitidos durante la autenticación.' },
   { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
   { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
 
@@ -422,6 +421,17 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'Su persona: solo ella registra, ve, renombra y retira sus credenciales, y anota cada inicio de sesión una vez probada la credencial. Antes de que haya persona, el inicio de sesión lee una sola credencial por el id que presentó el autenticador, con `passkey_for_sign_in`: su dueño, `virtex_passkey_sign_in`, solo lee el id, la persona, la clave pública, el contador y los transportes.',
     migration: '1790201300000-PasskeyRowSecurity',
+    previousVersion: {
+      policies: ['previous_version_sessions'],
+      admits: PREVIOUS_VERSION_SESSIONS,
+    },
+  },
+  {
+    table: 'verification_codes',
+    policies: ['verification_codes_issued', 'verification_codes_expired_purge'],
+    scope:
+      'De su persona, o de una dirección o un teléfono que nadie tiene aún (el alta). La aplicación no tiene política propia: llega solo por `verification_code_issue`, `verification_code_attempt` y `verification_code_discard`, que alcanzan los códigos de un tipo de un solo dueño (la persona de la conexión, o la dirección sin persona). El intento lo cuenta la base de datos en un solo UPDATE. Su dueño, `virtex_verification_codes`, ve solo los códigos sin persona y los de la persona de la conexión, y borra los caducados hace más de una hora (`verification_codes_purge_expired`).',
+    migration: '1790201400000-VerificationCodeRowSecurity',
     previousVersion: {
       policies: ['previous_version_sessions'],
       admits: PREVIOUS_VERSION_SESSIONS,

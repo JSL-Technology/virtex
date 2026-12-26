@@ -20,6 +20,10 @@ import { OrganizationInvitationsService } from '../../apps/backend/api/src/app/u
 import { recordSignupConsent } from '../../apps/backend/api/src/app/control-plane/onboarding/signup-consent';
 import { RolesService } from '../../apps/backend/api/src/app/roles/roles.service';
 import { WebAuthnService } from '../../apps/backend/api/src/app/auth/services/webauthn.service';
+import { MfaOrchestratorService } from '../../apps/backend/api/src/app/auth/services/mfa-orchestrator.service';
+import { VerificationCodeStore } from '../../apps/backend/api/src/app/auth/services/verification-code-store';
+import { VerificationType } from '../../apps/backend/api/src/app/auth/entities/verification-code.entity';
+import * as argon2 from 'argon2';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -586,6 +590,44 @@ async function main() {
     'passkeys: su persona la renombra',
     (await asRequest(ORG_A, PERSON_A, () => webauthn.renameCredential(PERSON_A, keyOfA, 'Llave de A'))).name,
     'Llave de A',
+  );
+
+  // 22. Los códigos de un solo uso (AUDIT-008): la aplicación no los alcanza sino por sus
+  // funciones, y el intento lo cuenta la base de datos. Con el servicio real del alta, doce intentos
+  // simultáneos con un código erróneo: solo se evalúan cinco, el límite. Antes se evaluaban todos.
+  const codeStore = app.get(VerificationCodeStore);
+  const mfa = app.get(MfaOrchestratorService);
+  const signUp = `rls-runtime-${Date.now()}@example.com`;
+  const expiresAt = new Date(Date.now() + 5 * 60_000);
+  await codeStore.issue(VerificationType.EMAIL_VERIFY, { target: signUp }, await argon2.hash('246810'), { expiresAt });
+  check(
+    'códigos: ninguna lectura directa ve alguno',
+    await asRequest(ORG_A, PERSON_A, async () =>
+      ((await uow.query(`SELECT count(*)::int AS n FROM verification_codes WHERE target = $1`, [signUp])) as Array<{ n: number }>)[0].n,
+    ),
+    0,
+  );
+  const guesses = await Promise.all(
+    Array.from({ length: 12 }, () =>
+      mfa.verifyPublicCode(signUp, VerificationType.EMAIL_VERIFY, '000000').then(
+        () => 'aceptado',
+        (error: { messageKey?: string }) => error.messageKey ?? String(error),
+      ),
+    ),
+  );
+  check(
+    'códigos: de doce intentos simultáneos, se evalúan solo los cinco del límite',
+    guesses.filter((outcome) => outcome === 'auth.invalid_verification_code').length,
+    VerificationCodeStore.MAX_ATTEMPTS,
+  );
+  await codeStore.issue(VerificationType.EMAIL_VERIFY, { target: signUp }, await argon2.hash('135791'), { expiresAt });
+  check(
+    'códigos: el código correcto verifica una sola vez',
+    [
+      await mfa.verifyPublicCode(signUp, VerificationType.EMAIL_VERIFY, '135791').then((r) => r.messageKey, (e) => e.messageKey),
+      await mfa.verifyPublicCode(signUp, VerificationType.EMAIL_VERIFY, '135791').then((r) => r.messageKey, (e) => e.messageKey),
+    ],
+    ['auth.verified_successfully', 'auth.no_verification_code_found_or_expired'],
   );
 
     // Clean up under each tenant's own policy.

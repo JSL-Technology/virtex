@@ -69,6 +69,11 @@
       "what": "the policy previous_version_sessions on passkeys",
       "leftUnusedBy": "1790201300000-PasskeyRowSecurity",
       "why": "The previous version signs in with a passkey by finding the credential with the plain repository, with nobody stamped (webauthn.service.ts:177 of de0f62de), and lists, renames and revokes them with the person in a WHERE. Without the policy no passkey signed in and the account screen listed none. Dropped with the other person tables' policies, before virtex_session_declares_person()."
+    },
+    {
+      "what": "the policy previous_version_sessions on verification_codes",
+      "leftUnusedBy": "1790201400000-VerificationCodeRowSecurity",
+      "why": "The previous version issues and checks one-time codes with the plain repository and nobody stamped (mfa-orchestrator.service.ts:240-255 and :322-349 of de0f62de). Without the policy no code could be sent or checked: no sign-up, no email or phone confirmation, no SMS second factor. Dropped with the other person tables' policies, before virtex_session_declares_person()."
     }
   ]
 }

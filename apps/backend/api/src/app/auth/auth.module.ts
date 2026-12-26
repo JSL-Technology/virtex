@@ -60,6 +60,8 @@ import { TwilioSmsProvider } from './services/sms.provider';
 import { AbstractSmsProvider } from './services/abstract-sms.provider';
 import { SocialAuthService } from './services/social-auth.service';
 import { MfaOrchestratorService } from './services/mfa-orchestrator.service';
+import { VerificationCodeStore } from './services/verification-code-store';
+import { VerificationCodeRetentionService } from './services/verification-code-retention.service';
 import { UserCacheModule } from './modules/user-cache.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { PasswordService } from './services/password.service';
@@ -160,6 +162,9 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
     CookieService,
     SessionService,
     SecurityAnalysisService,
+    // The one way to `verification_codes`, and the hourly removal of the expired ones.
+    VerificationCodeStore,
+    VerificationCodeRetentionService,
     TokenService,
     // C-2 / A-3: session revocation registry and the single identity-resolution service.
     SessionRegistryService,

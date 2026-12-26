@@ -6,7 +6,8 @@ import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { randomInt, randomUUID } from 'crypto';
 import { User } from '../../users/entities/user.entity/user.entity';
-import { VerificationCode, VerificationType } from '../entities/verification-code.entity';
+import { VerificationType } from '../entities/verification-code.entity';
+import { CodeRedemption, VerificationCodeStore } from './verification-code-store';
 import { MailService } from '../../mail/mail.service';
 import { AbstractSmsProvider } from './abstract-sms.provider';
 import { SecurityAnalysisService } from './security-analysis.service';
@@ -47,8 +48,7 @@ export class MfaOrchestratorService {
   private readonly logger = new Logger(MfaOrchestratorService.name);
 
   constructor(
-    @InjectTenantRepository(VerificationCode)
-    private readonly verificationCodeRepository: Repository<VerificationCode>,
+    private readonly codes: VerificationCodeStore,
     @InjectTenantRepository(UserSecurity)
     private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly smsProvider: AbstractSmsProvider,
@@ -74,53 +74,18 @@ export class MfaOrchestratorService {
     const code = randomInt(100000, 999999).toString();
     const hash = await argon2.hash(code);
 
-    await this.verificationCodeRepository.delete({ userId, type: VerificationType.EMAIL_VERIFY });
-
-    const verificationCode = this.verificationCodeRepository.create({
-      userId,
-      code: hash,
+    await this.codes.issue(VerificationType.EMAIL_VERIFY, { person: userId }, hash, {
       target: email,
-      type: VerificationType.EMAIL_VERIFY,
       expiresAt: new Date(Date.now() + AuthConfig.MFA_CODE_EXPIRATION),
     });
-
-    await this.verificationCodeRepository.save(verificationCode);
 
     await this.mailService.sendVerificationCodeEmail(email, code, user.firstName);
   }
 
   async verifyEmailOtp(userId: string, code: string) {
-    const record = await this.verificationCodeRepository.findOne({
-      where: { userId, type: VerificationType.EMAIL_VERIFY },
-    });
-
-    if (!record) {
-      throw new BadRequestError('auth.no_verification_code_found_or_expired');
-    }
-
-    if (new Date() > record.expiresAt) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.verification_code_expired');
-    }
-
-    // 10/10 SECURITY: Brute force protection for OTP
-    record.attempts += 1;
-    record.lastAttemptAt = new Date();
-
-    if (record.attempts > 5) {
-        await this.verificationCodeRepository.delete(record.id);
-        throw new BadRequestError('auth.too_many_attempts_please_request_new_code');
-    }
-
-    await this.verificationCodeRepository.save(record);
-
-    const isValid = await argon2.verify(record.code, code);
-    if (!isValid) {
-      throw new BadRequestError('auth.invalid_verification_code');
-    }
-
-    await this.verificationCodeRepository.delete(record.id);
-
+    // Counted, bounded and spent once it matches (CWE-307, NIST SP 800-63B §5.2.2):
+    // `VerificationCodeStore.redeem`.
+    this.assertRedeemed(await this.codes.redeem(VerificationType.EMAIL_VERIFY, { person: userId }, code));
     return { messageKey: 'auth.email_verified_successfully' };
   }
 
@@ -131,17 +96,10 @@ export class MfaOrchestratorService {
     const code = randomInt(100000, 999999).toString();
     const hash = await argon2.hash(code);
 
-    await this.verificationCodeRepository.delete({ userId, type: VerificationType.PHONE_VERIFY });
-
-    const verificationCode = this.verificationCodeRepository.create({
-      userId,
-      code: hash,
+    await this.codes.issue(VerificationType.PHONE_VERIFY, { person: userId }, hash, {
       target: phoneNumber, // Bind code to specific phone number
-      type: VerificationType.PHONE_VERIFY,
       expiresAt: new Date(Date.now() + AuthConfig.MFA_CODE_EXPIRATION),
     });
-
-    await this.verificationCodeRepository.save(verificationCode);
 
     await this.smsProvider.send(phoneNumber, this.verificationSms(code, currentLanguage()));
   }
@@ -161,59 +119,41 @@ export class MfaOrchestratorService {
   }
 
   async verifyPhoneOtp(userId: string, code: string, phoneNumber: string) {
-    const record = await this.verificationCodeRepository.findOne({
-      where: { userId, type: VerificationType.PHONE_VERIFY },
-    });
-
-    if (!record) {
-      throw new BadRequestError('auth.no_verification_code_found_or_expired');
-    }
-
-    if (new Date() > record.expiresAt) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.verification_code_expired');
-    }
-
-    // Brute-force protection — mirrors verifyEmailOtp (CWE-307, NIST SP 800-63B §5.2.2)
-    record.attempts += 1;
-    record.lastAttemptAt = new Date();
-    if (record.attempts > 5) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.too_many_attempts_please_request_new_code');
-    }
-    await this.verificationCodeRepository.save(record);
-
-    // Validate that the OTP was issued for this specific phone number (stored in `target`)
-    if (record.target && record.target !== phoneNumber) {
-      throw new BadRequestError('auth.invalid_phone_number_for_this_verification_code');
-    }
-
-    const isValid = await argon2.verify(record.code, code);
-    if (!isValid) {
-      throw new BadRequestError('auth.invalid_verification_code');
-    }
+    // Only a code issued for this specific phone number (stored in `target`) counts.
+    this.assertRedeemed(await this.codes.redeem(VerificationType.PHONE_VERIFY, { person: userId }, code, { sentTo: phoneNumber }));
 
     await this.usersService.update(userId, {
       phone: phoneNumber,
       isPhoneVerified: true
     });
 
-    await this.verificationCodeRepository.delete(record.id);
-
     return { messageKey: 'auth.phone_number_verified_successfully' };
+  }
+
+  /** The answer to a typed code that did not verify, as the screens have always shown it. */
+  private assertRedeemed(outcome: CodeRedemption): void {
+    switch (outcome) {
+      case 'valid':
+        return;
+      case 'missing':
+        throw new BadRequestError('auth.no_verification_code_found_or_expired');
+      case 'expired':
+        throw new BadRequestError('auth.verification_code_expired');
+      case 'exhausted':
+        throw new BadRequestError('auth.too_many_attempts_please_request_new_code');
+      case 'wrong-target':
+        throw new BadRequestError('auth.invalid_phone_number_for_this_verification_code');
+      case 'invalid':
+        throw new BadRequestError('auth.invalid_verification_code');
+    }
   }
 
   async sendLoginOtp(user: User) {
       const code = randomInt(100000, 999999).toString();
       const hash = await argon2.hash(code);
 
-      await this.verificationCodeRepository.delete({ userId: user.id, type: VerificationType.LOGIN_2FA });
-
-      await this.verificationCodeRepository.save({
-          userId: user.id,
-          code: hash,
-          type: VerificationType.LOGIN_2FA,
-          expiresAt: new Date(Date.now() + AuthConfig.MFA_CODE_EXPIRATION)
+      await this.codes.issue(VerificationType.LOGIN_2FA, { person: user.id }, hash, {
+          expiresAt: new Date(Date.now() + AuthConfig.MFA_CODE_EXPIRATION),
       });
 
       if (user.phone) {
@@ -237,22 +177,15 @@ export class MfaOrchestratorService {
     const code = randomInt(100000, 999999).toString();
     const hash = await argon2.hash(code);
 
-    await this.verificationCodeRepository.delete({ target, type });
-
     let magicLinkNonce: string | undefined;
     if (type === VerificationType.EMAIL_VERIFY) {
       magicLinkNonce = randomUUID();
     }
 
-    const verificationCode = this.verificationCodeRepository.create({
-      target,
-      code: hash,
-      type,
+    await this.codes.issue(type, { target }, hash, {
       payload: magicLinkNonce,
       expiresAt: new Date(Date.now() + AuthConfig.MFA_CODE_EXPIRATION),
     });
-
-    await this.verificationCodeRepository.save(verificationCode);
 
     if (type === VerificationType.EMAIL_VERIFY) {
       const magicLinkToken = this.jwtService.sign(
@@ -319,34 +252,7 @@ export class MfaOrchestratorService {
 
   async verifyPublicCode(rawTarget: string, type: VerificationType, code: string) {
     const target = normalizeTarget(rawTarget);
-    const record = await this.verificationCodeRepository.findOne({
-      where: { target, type },
-    });
-
-    if (!record) {
-      throw new BadRequestError('auth.no_verification_code_found_or_expired');
-    }
-
-    if (new Date() > record.expiresAt) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.verification_code_expired');
-    }
-
-    // Brute force protection
-    record.attempts += 1;
-    record.lastAttemptAt = new Date();
-    if (record.attempts > 5) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.too_many_attempts_please_request_new_code');
-    }
-    await this.verificationCodeRepository.save(record);
-
-    const isValid = await argon2.verify(record.code, code);
-    if (!isValid) {
-      throw new BadRequestError('auth.invalid_verification_code');
-    }
-
-    await this.verificationCodeRepository.delete(record.id);
+    this.assertRedeemed(await this.codes.redeem(type, { target }, code));
 
     // Key separation: pre-verification tokens use their own secret (NIST SP 800-57 §5.2, CWE-321)
     const preVerifiedToken = this.jwtService.sign(
@@ -378,24 +284,20 @@ export class MfaOrchestratorService {
     // pre-verification `sub` are re-normalised so a token signed before this change still resolves.
     const email = normalizeTarget(payload.email);
 
-    const record = await this.verificationCodeRepository.findOne({
-      where: { target: email, type: VerificationType.EMAIL_VERIFY },
-    });
-
-    if (!record) {
-      throw new BadRequestError('auth.verification_link_has_already_used_has');
+    // The link counts as one attempt at the address's code, like a typed one.
+    const attempt = await this.codes.attempt(VerificationType.EMAIL_VERIFY, { target: email });
+    switch (attempt.state) {
+      case 'missing':
+        throw new BadRequestError('auth.verification_link_has_already_used_has');
+      case 'expired':
+        throw new BadRequestError('auth.verification_link_has_expired');
+      case 'exhausted':
+        throw new BadRequestError('auth.too_many_attempts_please_request_new_code');
     }
-
-    if (new Date() > record.expiresAt) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.verification_link_has_expired');
-    }
-
-    if (record.payload !== payload.nonce) {
+    if (!attempt.codes.some((open) => open.payload === payload.nonce)) {
       throw new BadRequestError('auth.verification_link_not_valid');
     }
-
-    await this.verificationCodeRepository.delete(record.id);
+    await this.codes.discard(VerificationType.EMAIL_VERIFY, { target: email });
 
     // Key separation: pre-verification tokens use their own secret (NIST SP 800-57 §5.2, CWE-321)
     const preVerifiedToken = this.jwtService.sign(

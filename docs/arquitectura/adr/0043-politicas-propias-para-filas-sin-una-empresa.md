@@ -92,6 +92,11 @@ Lo que faltaba era que la conexión llevara a la persona además de la empresa.
    `passkey_for_sign_in(credential)` responde solo por ese id. Su dueño,
    `virtex_passkey_sign_in`, solo lee las seis columnas que la comprobación necesita. Probada la
    firma, el inicio de sesión se anota como la persona (`asPerson`), por su política.
+
+   Si toda escritura de una tabla debe ser atómica, la aplicación no tiene política propia y llega
+   solo por las funciones. Es el caso de `verification_codes`: el intento se cuenta en un solo
+   UPDATE dentro de `verification_code_attempt`, y emitir sustituye el código bajo un bloqueo por
+   dueño y tipo. Un `save` desde la aplicación volvería a contar en memoria.
 7. **Dentro de `actAsTenantWithin`, el código ve la empresa con la que actúa la conexión.** La
    función cambiaba la empresa de la conexión y dejaba la del contexto de la petición. Lo que el
    código preguntaba (`organizationId()`, un `TenantRepository`, `withTenant`) respondía otra

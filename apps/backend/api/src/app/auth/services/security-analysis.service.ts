@@ -1,13 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { IsNull, Not, Repository } from 'typeorm';
-import * as argon2 from 'argon2';
 import * as Bowser from 'bowser';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { GeoService } from '../../geo/geo.service';
 import { AuditTrailService } from '../../audit/audit.service';
 import { AuthConfig } from '../auth.config';
 import { User } from '../../users/entities/user.entity/user.entity';
-import { VerificationCode, VerificationType } from '../entities/verification-code.entity';
+import { VerificationType } from '../entities/verification-code.entity';
+import { VerificationCodeStore } from './verification-code-store';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { UsersService } from '../../users/users.service';
@@ -23,8 +23,7 @@ export class SecurityAnalysisService {
     private readonly geoService: GeoService,
     private readonly auditService: AuditTrailService,
     private readonly usersService: UsersService,
-    @InjectTenantRepository(VerificationCode)
-    private readonly verificationCodeRepository: Repository<VerificationCode>,
+    private readonly codes: VerificationCodeStore,
     @InjectTenantRepository(UserSecurity)
     private readonly userSecurityRepository: Repository<UserSecurity>,
     @InjectTenantRepository(RefreshToken)
@@ -116,32 +115,12 @@ export class SecurityAnalysisService {
       isValid2FA = await this.twoFactorAuthService.verifyCode(user, code);
     }
 
-    // 2. If not valid via TOTP, try SMS OTP (if verification code exists)
+    // 2. If not valid via TOTP, try the SMS code, as the person. Its attempts are counted by the
+    // database and bounded (H-08: NIST SP 800-63B §5.2.2; OWASP ASVS 2.2.4; CWE-307): the throttle
+    // guard is a coarse defence, the per-challenge counter the fine-grained one. A code that ran out
+    // of attempts or expired is removed, and the caller (mfa-orchestrator) answers Unauthorized.
     if (!isValid2FA) {
-      const record = await this.verificationCodeRepository.findOne({
-        where: { userId: user.id, type: VerificationType.LOGIN_2FA },
-      });
-
-      if (record && new Date() <= record.expiresAt) {
-        // H-08 FIX: Track attempts for LOGIN_2FA codes, mirroring the same brute-force
-        // protection applied to email/phone OTPs (NIST SP 800-63B §5.2.2; OWASP ASVS
-        // 2.2.4; CWE-307). Throttle guard is a coarse defence; per-challenge counter
-        // is the fine-grained one.
-        record.attempts = (record.attempts ?? 0) + 1;
-        record.lastAttemptAt = new Date();
-
-        if (record.attempts > 5) {
-          await this.verificationCodeRepository.delete(record.id);
-          return false; // Caller (mfa-orchestrator) will throw UnauthorizedException
-        }
-
-        await this.verificationCodeRepository.save(record);
-
-        isValid2FA = await argon2.verify(record.code, code);
-        if (isValid2FA) {
-          await this.verificationCodeRepository.delete(record.id);
-        }
-      }
+      isValid2FA = (await this.codes.redeem(VerificationType.LOGIN_2FA, { person: user.id }, code)) === 'valid';
     }
 
     return isValid2FA;

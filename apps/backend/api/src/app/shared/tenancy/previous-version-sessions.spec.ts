@@ -31,7 +31,9 @@ import { SCOPED_TABLES } from './tenant-table-classification';
  *   - users/invitations/organization-invitations.service.ts:136, :322 and :297 — the addressee's
  *     invitations: listing them, reading one and declining it;
  *   - auth/services/webauthn.service.ts:177 and :234 — the passkey sign-in, with nobody signed in,
- *     and the sign-in it records; :247, :263 and :273 — listing, renaming and revoking them.
+ *     and the sign-in it records; :247, :263 and :273 — listing, renaming and revoking them;
+ *   - auth/services/mfa-orchestrator.service.ts:240-255 and :322-349 — the sign-up's code: issuing it
+ *     and checking it, with nobody signed in.
  * It stamps only `app.current_organization`, at session level, on the connection a request pins
  * (tenant-connection.interceptor.ts:164).
  */
@@ -351,6 +353,39 @@ describeWithDb('the previous version over the person tables', () => {
     }
   });
 
+  it("issues and checks the previous version's one-time codes, and this version's only through its functions", async () => {
+    const target = `previous-sessions-${randomUUID()}@example.test`;
+    try {
+      // mfa-orchestrator.service.ts:240-255 and :322-349 of de0f62de: a public route, nobody stamped.
+      const checked = await asPreviousVersion(null, async (runner) => {
+        await runner.query(`DELETE FROM verification_codes WHERE target = $1 AND type = 'EMAIL_VERIFY'`, [target]);
+        await runner.query(`INSERT INTO verification_codes (target, code, type, "expiresAt") VALUES ($1, 'hash', 'EMAIL_VERIFY', now() + interval '5 minutes')`, [
+          target,
+        ]);
+        const [record] = await runner.query(`SELECT id, attempts FROM verification_codes WHERE target = $1 AND type = 'EMAIL_VERIFY'`, [target]);
+        const [, counted] = await runner.query(`UPDATE verification_codes SET attempts = $2 WHERE id = $1`, [record.id, record.attempts + 1]);
+        const [, spent] = await runner.query(`DELETE FROM verification_codes WHERE id = $1`, [record.id]);
+        return { counted, spent };
+      });
+      expect(checked).toEqual({ counted: 1, spent: 1 });
+
+      // This version: no direct access at all, as nobody, a person or a company.
+      await db.admin.query(`INSERT INTO verification_codes (target, code, type, "expiresAt") VALUES ($1, 'hash', 'EMAIL_VERIFY', now() + interval '5 minutes')`, [
+        target,
+      ]);
+      const visible = (runner: { query: (sql: string, parameters: unknown[]) => Promise<unknown> }) =>
+        runner.query(`SELECT count(*)::int AS count FROM verification_codes WHERE target = $1`, [target]);
+      expect(await visible(db.app)).toEqual([{ count: 0 }]);
+      expect(await db.asPerson(person, visible)).toEqual([{ count: 0 }]);
+      expect(await db.asTenant(companyA, visible)).toEqual([{ count: 0 }]);
+      expect(await db.app.query(`SELECT code_attempts FROM verification_code_attempt('EMAIL_VERIFY', false, $1)`, [target])).toEqual([
+        { code_attempts: 1 },
+      ]);
+    } finally {
+      await db.admin.query(`DELETE FROM verification_codes WHERE target = $1`, [target]);
+    }
+  });
+
   it('holds the previous version to company isolation everywhere else', async () => {
     const [{ id: customerOfB }] = await db.admin.query<{ id: string }[]>(
       `INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'Cliente de B') RETURNING id`,
@@ -385,6 +420,7 @@ describeWithDb('the previous version over the person tables', () => {
       'roles',
       'user_organizations',
       'user_roles',
+      'verification_codes',
     ]);
   });
 });

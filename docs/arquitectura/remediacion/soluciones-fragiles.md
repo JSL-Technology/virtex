@@ -69,3 +69,54 @@ escribirla era `setOnlineStatus`, sin llamadores. La presencia en vivo viaja por
 instancias, y queda como trabajo de producto.
 
 Estado: I · P · PG.
+
+## F-02 · El límite de intentos de un código de un solo uso se contaba en memoria
+
+**Evidencia.** `auth/services/mfa-orchestrator.service.ts`, `verifyPublicCode` (lo mismo en
+`verifyEmailOtp`, `verifyPhoneOtp` y en `security-analysis.service.ts`, `validateTwoFactorCode`):
+
+```ts
+const record = await this.verificationCodeRepository.findOne({ where: { target, type } });
+// …
+record.attempts += 1;
+if (record.attempts > 5) { /* borra y rechaza */ }
+await this.verificationCodeRepository.save(record);
+const isValid = await argon2.verify(record.code, code);
+```
+
+Cada intento lee la fila, suma uno en memoria y guarda. Los intentos simultáneos leen todos la
+misma cuenta. Medido en PostgreSQL 16 como `virtex_app`, con el servicio real y antes de la
+corrección: 30 intentos simultáneos con un código erróneo contra un límite de 5 se evaluaron los
+30 (`auth.invalid_verification_code` ×30), y la fila quedó en `attempts = 1`. El límite de fuerza
+bruta (CWE-307, NIST SP 800-63B §5.2.2) se saltaba con concurrencia. El mismo código estaba copiado
+en cuatro sitios.
+
+Del mismo patrón:
+
+- emitir era un DELETE y luego un INSERT, así que dos envíos simultáneos dejaban dos códigos vivos;
+- nada borraba un código que no se usaba, y la tabla guardaba la dirección o el teléfono para
+  siempre;
+- las dos búsquedas no tenían índice.
+
+**Corrección.** La migración `1790201400000-VerificationCodeRowSecurity` (5e-2) hace que la base de
+datos cuente:
+
+- `verification_code_attempt` suma el intento en un solo UPDATE y devuelve la cuenta que cada uno
+  deja. Dos intentos nunca ven la misma.
+- `verification_code_issue` sustituye el código del dueño bajo un bloqueo consultivo de la
+  transacción, por dueño y tipo.
+- `verification_codes_purge_expired`, cada hora (`VerificationCodeRetentionService`), borra lo
+  caducado hace más de una hora.
+- Dos índices parciales, uno por cada búsqueda.
+
+El límite y la caducidad se deciden en un solo sitio, `VerificationCodeStore`. Los cuatro sitios
+llaman a él.
+
+**Pruebas.**
+
+- `verification-code-row-security.integration.spec.ts`, como `virtex_app`: 30 intentos simultáneos
+  dan exactamente 5 `invalid`, y después ni el código correcto entra. Diez envíos simultáneos dejan
+  una sola fila.
+- `verify:rls-runtime`, con el servicio real del alta: de 12 intentos simultáneos, se evalúan 5.
+
+Estado: I · P · PG.

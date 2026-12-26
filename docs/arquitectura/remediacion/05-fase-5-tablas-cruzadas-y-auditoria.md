@@ -748,6 +748,84 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 - **Recuperación:** se revierte la imagen, no el esquema. El `down` quita las políticas, la función
   y la RLS, y retira los permisos del rol dueño. La tabla queda como estaba y no pierde filas.
 
+## 5e-2 · Los códigos de un solo uso (`verification_codes`)
+
+Un código es de una persona (confirmar su correo o su teléfono, el segundo factor de su inicio de
+sesión) o de una dirección o un teléfono que nadie tiene aún (el alta). La tabla no tenía política:
+cualquier petición de cualquier empresa podía leer los códigos de todos (su hash, adónde se
+enviaron), reiniciar sus intentos o borrarlos. Además, el límite de intentos se saltaba con
+concurrencia: ver F-02 en [soluciones frágiles](soluciones-fragiles.md), con la evidencia.
+
+Migración `1790201400000-VerificationCodeRowSecurity`. La aplicación no tiene política propia en
+esta tabla: llega solo por tres funciones, que alcanzan los códigos de un tipo de un solo dueño.
+
+| Función | Qué hace |
+|---|---|
+| `verification_code_issue` | Sustituye el código del dueño de ese tipo, bajo un bloqueo consultivo por dueño y tipo: los envíos simultáneos dejan uno. |
+| `verification_code_attempt` | Cuenta un intento en un solo UPDATE y devuelve los códigos con la cuenta que cada uno deja. |
+| `verification_code_discard` | Retira los códigos del dueño de ese tipo, una vez usados, caducados o agotados. |
+| `verification_codes_purge_expired` | Borra lo caducado hace más de una hora, de cualquiera. La llama cada hora `VerificationCodeRetentionService`. |
+
+- Con `for_person`, el dueño es la persona que estampa la conexión, y las funciones se niegan si no
+  hay ninguna. Sin él, el dueño es la dirección o el teléfono, y solo se alcanzan códigos sin
+  persona.
+- El dueño de las funciones, `virtex_verification_codes`, no inicia sesión ni salta RLS. Su política
+  `verification_codes_issued` le admite los códigos sin persona y los de la persona de la conexión.
+  `verification_codes_expired_purge` le deja borrar los caducados.
+- El hash sale de la base de datos solo hacia quien nombró al dueño. Un hash no es el código.
+
+### Cambios en la aplicación
+
+- `VerificationCodeStore` es la única entrada. Los códigos de una persona se alcanzan en su unidad
+  de trabajo (`withinPerson`). El límite (`MAX_ATTEMPTS`) y la caducidad se deciden allí. Antes
+  había cuatro copias.
+- `MfaOrchestratorService` y `SecurityAnalysisService` llaman al almacén. Las respuestas de las
+  pantallas no cambian. El enlace mágico cuenta como un intento, igual que un código escrito.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `verification-code-row-security.integration.spec.ts`, como `virtex_app`: 10 pruebas.
+  - Ni la persona, ni una petición, ni una empresa, ni nadie lee, reinicia, borra o escribe un
+    código directamente.
+  - Los códigos de una persona solo se alcanzan como ella. Sin persona, las funciones se niegan.
+  - Un código enviado a otro teléfono no sirve.
+  - 30 intentos simultáneos dan exactamente 5 evaluados, y después ni el código correcto entra.
+  - Diez envíos simultáneos dejan una sola fila.
+  - Un código caducado se responde como caducado una vez, y se retira.
+  - La purga borra lo caducado hace más de una hora y nada más.
+  - El rol dueño no lee más columnas de las necesarias y no escapa a nada.
+  - Los servicios reales: el enlace mágico se acepta una vez y rechaza el de otro envío; el código
+    de correo de una persona se verifica como ella; el código SMS del inicio de sesión se gasta.
+- `previous-version-sessions.spec.ts`: 12 pruebas, 1 nueva. La versión anterior emite y comprueba
+  sus códigos como antes (`mfa-orchestrator.service.ts:240-255` y `:322-349` de de0f62de), y esta
+  versión no alcanza ninguno directamente.
+- Discriminación:
+  - sin RLS en la tabla, falla la prueba de acceso; las otras nueve prueban lo que acotan las
+    funciones, que no depende de RLS;
+  - sin `previous_version_sessions`, fallan 2 de las 12 de la versión anterior.
+- `verify:rls-runtime`, 3 comprobaciones nuevas, 68 en total. Con el servicio real del alta:
+  - ninguna lectura directa ve un código;
+  - de 12 intentos simultáneos con un código erróneo, se evalúan 5;
+  - el código correcto verifica una sola vez.
+- `verify:rls`: 13 tablas con políticas propias. 13 siguen siendo de identidad o tenencia.
+- Ida y vuelta de la migración sobre una copia de `virtex_compat`. El `down` deja la tabla sin RLS,
+  sin políticas, sin las cuatro funciones, sin permisos del rol y sin los dos índices. El `up` de
+  nuevo deja la misma huella de políticas, 4 funciones, 16 permisos de columna y 4 índices.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos. Crea dos índices parciales dentro de su transacción. La
+  tabla solo guarda códigos vivos y abandonados.
+- **Versión anterior:** conserva lo suyo (`previous_version_sessions`). Sus códigos siguen
+  funcionando, con su propia carrera en la cuenta de intentos.
+- **Recuperación:** se revierte la imagen, no el esquema. El `down` quita las políticas, las
+  funciones y los índices, y retira los permisos del rol dueño. La tabla queda como estaba y no
+  pierde filas.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
@@ -914,12 +992,12 @@ de código de producción. Se corrigieron sin tocar la línea base:
 
 ## Tablas que siguen sin política propia
 
-Las 14 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 13 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
 | D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), ~~`organization_invitations`~~ (5d-4), ~~`legal_acceptances`~~ (5d-5), ~~`roles`~~, ~~`user_roles`~~ (5d-6) | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
-| E | `users`, `user_security`, `refresh_tokens`, ~~`passkeys`~~ (5e-1), `verification_codes`, `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
+| E | `users`, `user_security`, `refresh_tokens`, ~~`passkeys`~~ (5e-1), ~~`verification_codes`~~ (5e-2), `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |
