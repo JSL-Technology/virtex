@@ -520,8 +520,9 @@ PostgreSQL 16 local, no CI.
   - Nadie lo reescribe, lo borra ni vacía la tabla (42501).
   - Se va con su persona y pierde la empresa cuando un operador la borra. La aplicación no puede
     borrar empresas (42501), lo que también queda comprobado.
-  - Las sentencias de la versión anterior (`organizations.service.ts:462` y
-    `registration.service.ts:702-713` de de0f62de) lo registran igual.
+  - Las sentencias de la versión anterior lo registran igual: la línea 462 de
+    `git show de0f62de:apps/backend/api/src/app/organizations/organizations.service.ts` y las
+    líneas 702 a 713 de `git show de0f62de:apps/backend/api/src/app/auth/services/registration.service.ts`.
 - Discriminación: sobre una copia de la base con la tabla como estaba (sin RLS, con UPDATE y
   DELETE), fallan 3 de las 6.
 - `verify:rls-runtime`, 3 comprobaciones nuevas: la persona las ve desde otra empresa, esa empresa
