@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { setCompanySettings } from './common/database/testing/company-settings';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AccountsPayableService } from './accounts-payable/accounts-payable.service';
 import { CreateVendorBillDto } from './accounts-payable/dto/create-vendor-bill.dto';
@@ -207,9 +208,9 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       accounts.set(code, row.id);
     }
     expense = accounts.get('5101') as string;
-    await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
-    // The default accounts live in chart-of-accounts' own table since ARQ-03.
-    await db.admin.query(`INSERT INTO account_defaults (organization_id, default_accounts_payable_id) VALUES ($1, $2)`, [organizationId, accounts.get('2101')]);
+    // Each setting where it lives (ARQ-03), read and then saved: the database creates the domains'
+    // rows with the general one while the previous version still writes there (1790140600000).
+    await setCompanySettings(db.admin, organizationId, { baseCurrency: 'DOP', defaultAccountsPayableId: accounts.get('2101') });
     await db.admin.query(`INSERT INTO ledgers (organization_id, name, currency, is_default, "isActive") VALUES ($1, 'Principal', 'DOP', true, true)`, [organizationId]);
     await db.admin.query(`INSERT INTO journals (organization_id, code, name, type) VALUES ($1, 'COMPRAS', 'Compras', 'PURCHASES')`, [organizationId]);
     const year = today.slice(0, 4);

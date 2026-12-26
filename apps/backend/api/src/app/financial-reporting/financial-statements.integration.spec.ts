@@ -1,4 +1,5 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
 import { ResultTransferService } from '../accounting/result-transfer.service';
@@ -125,9 +126,9 @@ describeWithDb('the balance sheet and the income statement, against books added 
       account[key] = saved.id;
     }
 
-    await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
-    // The default accounts live in chart-of-accounts' own table since ARQ-03.
-    await db.admin.query(`INSERT INTO account_defaults (organization_id, default_retained_earnings_account_id) VALUES ($1, $2)`, [organizationId, account['retained']]);
+    // Each setting where it lives (ARQ-03), read and then saved: the database creates the domains'
+    // rows with the general one while the previous version still writes there (1790140600000).
+    await setCompanySettings(db.admin, organizationId, { baseCurrency: 'DOP', defaultRetainedEarningsAccountId: account['retained'] });
     await db.admin.getRepository(AccountingPeriod).save([
       { organizationId, name: '2025', startDate: '2025-01-01' as unknown as Date, endDate: '2025-12-31' as unknown as Date, status: PeriodStatus.OPEN },
       { organizationId, name: '2026', startDate: '2026-01-01' as unknown as Date, endDate: '2026-12-31' as unknown as Date, status: PeriodStatus.OPEN },
