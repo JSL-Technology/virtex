@@ -2,9 +2,10 @@
 /**
  * Gives the roles the product connects with the passwords of the environment.
  *
- * The migrations do it once, when they create each role. After that there was no way to change one
- * without writing SQL by hand on production, with the password in it; and in a private network there
- * is nowhere to write it from. This runs where the migrations run, with the same variables.
+ * The migrations create the roles and give them no password: a role belongs to the whole server and
+ * a migration builds one database (F-22). This gives it, after the migrations, in every deploy
+ * (`npm run db:deploy`), and again whenever a password changes. It runs where the migrations run,
+ * with the same variables.
  *
  * The password does not travel: PostgreSQL receives its SCRAM verifier, so it is not in the server's
  * log either, not even where the statements that change roles are recorded (`log_statement = ddl`).

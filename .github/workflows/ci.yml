@@ -161,7 +161,10 @@ jobs:
       # Two migrations sharing a timestamp run in a machine-dependent order. Checked before they run.
       - run: npm run verify:migration-identities
 
-      - run: npm run migration:run
+      # Then the passwords of the roles the API and the engine enter with, which no migration gives:
+      # a role belongs to the whole server, and a migration builds one database (F-22). The same
+      # command the migration image runs on deploy.
+      - run: npm run db:deploy
 
       # PostgreSQL does not track what a PL/pgSQL body reads: a DROP COLUMN succeeds while a trigger
       # still selects it, and the first statement to fire the trigger fails in production. Every
@@ -448,7 +451,7 @@ jobs:
         run: npm run verify:rls-runtime
 
       # Un despliegue de ACTUALIZACIÓN aplica migraciones sobre una base que ya tiene inquilinos.
-      # El `migration:run` de arriba lo hace sobre una base vacía, y eso dejó pasar cuatro defectos
+      # El `db:deploy` de arriba lo hace sobre una base vacía, y eso dejó pasar cuatro defectos
       # en el paso «provisionar inquilinos existentes» de la migración de Nómina: su bucle solo
       # tiene cuerpo si `organizations` tiene filas, así que en CI daba cero vueltas.
       - name: migrations apply to a database that already has a tenant

@@ -1065,3 +1065,54 @@ salía en la respuesta.
   alcance renombrado.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-22 · Cada base migrada reescribía la contraseña de un rol de todo el servidor
+
+**Evidencia.** En `e7c43a8a`, cada vez que se ejecutaban, dos migraciones daban la contraseña del
+entorno a un rol:
+
+- `1789002100000-TenantRowLevelSecurity.ts`, líneas 129-134:
+  ``ALTER ROLE virtex_app WITH PASSWORD '${appDbPassword…}'``, con `APP_DB_PASSWORD`;
+- `1789030000000-AiPlatform.ts`, líneas 406-411: lo mismo para `virtex_ai_engine`, con
+  `AI_ENGINE_DB_PASSWORD`.
+
+Un rol no es de una base: PostgreSQL lo guarda una vez para todo el servidor, en `pg_authid`. De ahí
+salen tres defectos:
+
+- **Dos bases migradas a la vez chocan.** En una ejecución de la suite, dos sondas de migración en
+  paralelo fallaron así: `TenantRowLevelSecurity1789002100000: tuple concurrently updated`.
+- **Una base migrada con otro entorno cambia la contraseña de las demás.** Basta migrar una base de
+  pruebas en el mismo servidor para que la API de otra deje de entrar.
+- **La contraseña viajaba en el texto de la sentencia.** PostgreSQL advierte que puede quedar en el
+  log del servidor: `log_statement = ddl` registra un `ALTER ROLE`. `tools/db/set-role-passwords.mjs`
+  ya evitaba eso enviando el verificador SCRAM, pero solo para cambiarla después.
+
+El ejemplo de entorno pedía además escribirla a mano: `ALTER ROLE virtex_app WITH PASSWORD '...'`.
+
+La prueba nueva reproduce el choque sin depender del azar. Otra transacción tiene el rol a medio
+escribir, como lo tendría la migración de otra base. La migración debe llegar al final sin esperarla.
+Con el código anterior, las dos se detienen con `canceling statement due to lock timeout`.
+
+**Corrección.**
+
+- Las dos migraciones crean el rol y no le dan contraseña.
+- `npm run db:deploy` ejecuta las migraciones y después `npm run db:role-passwords`, que da las
+  contraseñas por su verificador SCRAM.
+- Usan ese comando la imagen de migraciones (`apps/backend/api/Dockerfile`), CI,
+  `verify:previous-version` y el simulacro de recuperación. La contraseña del simulacro pasa a tener
+  los 16 caracteres que la herramienta exige.
+- Se corrigen el ejemplo de entorno, el README, `docs/DEPLOYMENT.md`, la tabla de roles de
+  `docs/operacion/despliegue-y-monitoreo.md`, la salida `migrate` de Terraform y el README del motor.
+- Una base ya migrada no cambia: su rol conserva la contraseña que tenía.
+
+**Pruebas.** `database/role-passwords.migration.spec.ts`:
+
+- Ningún fuente de `migrations/` ni de `migrations/support/` da contraseña a un rol. Antes fallaba
+  con los dos archivos.
+- En PostgreSQL, en una base propia: cada una de las dos migraciones termina mientras otra
+  transacción tiene su rol tomado, con `lock_timeout` de 5 s. El rol queda con `LOGIN` y sin
+  `BYPASSRLS`.
+- Para que la prueba no pase por la razón equivocada, exige que la variable de la contraseña esté
+  definida, como lo está en CI.
+
+Estado: I · P · PG. Pendiente: CI (`db:deploy` con las contraseñas de CI, de 18 y 24 caracteres).

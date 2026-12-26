@@ -31,7 +31,7 @@ probes=(verify:invoicing verify:load verify:collections verify:purchasing verify
 # deployment that check aborts on a table it does not recognise, which in development it only reports.
 app_probes=(boot-gate verify:auth-contract)
 app_role="${APP_DB_USERNAME:-virtex_app}"
-: "${APP_DB_PASSWORD:?previous-version: set APP_DB_PASSWORD, the password the migrations gave the application role: the previous version is run as production runs it}"
+: "${APP_DB_PASSWORD:?previous-version: set APP_DB_PASSWORD, the password db:deploy gives the application role: the previous version is run as production runs it}"
 
 previous() {
   git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' HEAD^ 2>/dev/null || true
@@ -70,7 +70,7 @@ install() {
     npm rebuild argon2 sharp
 }
 migrate() {
-  drop_all && admin "CREATE DATABASE \"$database\"" && DB_NAME="$database" npm run -s migration:run
+  drop_all && admin "CREATE DATABASE \"$database\"" && DB_NAME="$database" npm run -s db:deploy
 }
 
 echo "previous-version: $(git log -1 --format='%h %s' "$ref")"

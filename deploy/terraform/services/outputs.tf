@@ -7,7 +7,7 @@ output "serving" {
 }
 
 output "migrate" {
-  description = "Command that runs the migrations of the version, before applying the services. Add `--overrides` to run another command of the same image (README.md)."
+  description = "Command that runs the migrations of the version and then gives the roles their passwords (npm run db:deploy), before applying the services. Add `--overrides` to run another command of the same image (README.md)."
   value = join(" ", [
     "aws ecs run-task --region ${var.region} --cluster ${aws_ecs_cluster.this.name} --launch-type FARGATE",
     "--task-definition ${aws_ecs_task_definition.this["migrate"].family}",

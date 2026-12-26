@@ -24,7 +24,8 @@ import {
  * arrange the data, once as `virtex_app` to read it back — and checks what the second connection can
  * actually see.
  *
- * Run it after `npm run migration:run` against a disposable database:
+ * Run it after `npm run db:deploy` (the migrations, then the password `virtex_app` enters with)
+ * against a disposable database:
  *
  *   DB_HOST=... DB_NAME=... npm run verify:rls
  */

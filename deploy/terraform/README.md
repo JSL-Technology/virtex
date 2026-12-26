@@ -96,7 +96,7 @@ Guarda los valores en archivos `*.tfvars`, que Git ignora. Ninguno contiene un s
    terraform -chdir=services apply -var-file=<región>.tfvars -target='aws_ecs_task_definition.this["migrate"]'
    ```
 
-   Ejecuta el comando de la salida `migrate` y espera a que la tarea termine con código 0 (`aws ecs wait tasks-stopped`, y su registro en `/<nombre>/migrate`). En la primera instalación, aplica antes la pila entera con `serving = false`.
+   Ejecuta el comando de la salida `migrate` (`npm run db:deploy`: las migraciones y, después, las contraseñas de los roles) y espera a que la tarea termine con código 0 (`aws ecs wait tasks-stopped`, y su registro en `/<nombre>/migrate`). En la primera instalación, aplica antes la pila entera con `serving = false`.
 
 4. **Despliega:** `terraform -chdir=services apply -var-file=<región>.tfvars`. Cada réplica nueva entra antes de que salga la anterior. Si la versión no arranca, ECS vuelve solo a la anterior: comprueba cuál corre en Configuración o en la métrica `virtex_build_info`.
 
