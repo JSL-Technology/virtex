@@ -22,10 +22,7 @@
     </select>
   </div>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'fixed_assets.runs.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'fixed_assets.runs.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="fixed_assets.runs.empty_title" descriptionKey="fixed_assets.runs.empty_help" />
 
   <div class="table-container card">
     <table class="data-table">

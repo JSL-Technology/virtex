@@ -36,19 +36,9 @@
   color: var(--content-secondary);
 }
 
-//  Los cinco botones de este diálogo eran una reimplementación completa del
-//  botón del sistema, con su propio relleno, su propio radio y su propio
-//  anillo de foco. Se sustituyen por los mixins: un diálogo de confirmación no
-//  puede tener botones distintos a los del resto de la aplicación, porque es
-//  justo donde el usuario decide si borra algo.
-.btn-ghost       { @include ds.button-secondary('md'); }
-.btn-primary     { @include ds.button-primary('md'); }
-.btn-danger      { @include ds.button-danger('md'); }
-
 //  Variante suave de la acción destructiva: para cuando borrar es reversible y
 //  un relleno rojo pleno sería una alarma desproporcionada.
-.btn-danger-soft {
-  @include ds.button-base('md');
+.discard {
   background-color: var(--error-surface);
   border-color: var(--error-border);
   color: var(--error-text);

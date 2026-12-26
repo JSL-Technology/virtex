@@ -9,6 +9,7 @@ import { SsoAdminService } from '../../../../core/services/sso-admin.service';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { ExtensionsService } from '../../../extensions/extensions.service';
 import { InboundMailboxesPanelComponent } from '../../../inbound-mail/inbound-mailboxes-panel.component';
+import { VxBadgeComponent, type VxTone } from '../../../../shared/components/badge';
 import { McpAgentsPanelComponent } from '../../../ai/mcp/mcp-agents-panel.component';
 import { ApiKeysCardComponent } from './api-keys-card.component';
 import { WebhooksCardComponent } from './webhooks-card.component';
@@ -68,6 +69,8 @@ export const STATE_LABELS = {
   unknown: 'settings.integrations.state.unknown',
 } as const;
 
+export const STATE_TONES: Record<IntegrationState, VxTone> = { loading: 'neutral', active: 'ok', inactive: 'neutral', unknown: 'warning' };
+
 /** What a card says about its integration: on, off, not readable by this user, or still loading. */
 export type IntegrationState = 'loading' | 'active' | 'inactive' | 'unknown';
 
@@ -94,7 +97,7 @@ export interface IntegrationCard {
 @Component({
   selector: 'app-integration-settings-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, ApiKeysCardComponent, WebhooksCardComponent, InboundMailboxesPanelComponent, McpAgentsPanelComponent],
+  imports: [RouterLink, TranslateModule, VxBadgeComponent, ApiKeysCardComponent, WebhooksCardComponent, InboundMailboxesPanelComponent, McpAgentsPanelComponent],
   templateUrl: './integrations.page.html',
   styleUrls: ['./integrations.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -141,6 +144,7 @@ export class IntegrationSettingsPage implements OnInit {
 
   protected readonly copy = INTEGRATION_COPY;
   protected readonly stateLabels = STATE_LABELS;
+  protected readonly tones = STATE_TONES;
 
   statusKey(card: IntegrationCard): string {
     return INTEGRATION_COPY[card.id].status[card.state];

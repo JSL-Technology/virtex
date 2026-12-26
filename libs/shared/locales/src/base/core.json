@@ -75,9 +75,9 @@
     "pt": "Esta tela pertence a um produto que a sua empresa não tem em serviço."
   },
   "core.tabs.oldest_closed_for_limit": {
-    "es": "Se cerró «{{tab}}», la que llevaba más tiempo sin usarse: el máximo es de {{maxTabs}} pestañas.",
-    "en": "“{{tab}}” was closed because it had been unused the longest: the maximum is {{maxTabs}} tabs.",
-    "pt": "“{{tab}}” foi fechada por ser a que estava há mais tempo sem uso: o máximo é de {{maxTabs}} abas."
+    "es": "Se cerró «{{tab}}», la que menos usabas: caben {{maxTabs}} pestañas.",
+    "en": "“{{tab}}” was closed, the one you used least: {{maxTabs}} tabs fit.",
+    "pt": "“{{tab}}” foi fechada, a que você menos usava: cabem {{maxTabs}} abas."
   },
   "core.tabs.reopen": {
     "es": "Reabrir",

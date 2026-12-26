@@ -40,6 +40,8 @@ import { ActionBarComponent } from '../../../../shared/components/action-bar';
 import { EditOnlyDirective } from '../../../../shared/directives/edit-only.directive';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { roundTyped } from '@virtex/shared/money';
+import { PageShellComponent } from '../../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../../shared/components/feedback';
 
 /**
  * The bank reconciliation workbench.
@@ -72,6 +74,8 @@ import { roundTyped } from '@virtex/shared/money';
   selector: 'app-account-reconciliation-page',
   standalone: true,
   imports: [
+    PageShellComponent,
+    VxEmptyStateComponent,
     EditOnlyDirective,
     ActionBarComponent,
     CommonModule,

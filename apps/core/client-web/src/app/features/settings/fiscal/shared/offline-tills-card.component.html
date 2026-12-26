@@ -14,14 +14,14 @@
       </p>
     </div>
     <div class="card__body">
-      <fieldset class="fx-readonly" [disabled]="saving()">
+      <fieldset class="form-lock" [disabled]="saving()">
         <form class="offline__form" novalidate (submit)="$event.preventDefault(); save()">
           @if (rules.supported) {
-            <label class="offline__switch">
+            <label class="checkbox-field">
               <input type="checkbox" [checked]="enabled()" aria-describedby="offline-enabled-help" (change)="enabled.set($any($event.target).checked)" />
               <span>{{ 'settings.fiscal.offline_tills.enable' | translate }}</span>
             </label>
-            <p id="offline-enabled-help" class="offline__help">{{ 'settings.fiscal.offline_tills.enable_help' | translate: { authority: authority() } }}</p>
+            <p id="offline-enabled-help" class="section-note">{{ 'settings.fiscal.offline_tills.enable_help' | translate: { authority: authority() } }}</p>
           }
 
           <div class="offline__fields">
@@ -54,7 +54,7 @@
             }
           </div>
           @if (fields().length) {
-            <p class="offline__help">{{ 'settings.fiscal.offline_tills.reserves_note' | translate }}</p>
+            <p class="section-note">{{ 'settings.fiscal.offline_tills.reserves_note' | translate }}</p>
           }
           <button type="submit" class="primary-button" [disabled]="!dirty() || saving()" data-testid="offline-save">
             {{ (saving() ? 'settings.fiscal.offline_tills.saving' : 'common.save') | translate }}
@@ -71,10 +71,10 @@
                 <vx-badge tone="warning" size="sm">{{ 'settings.fiscal.offline_tills.waiting' | translate: { count: waiting } }}</vx-badge>
               }
             </h3>
-            <button type="button" class="link-button" (click)="loadDevices()">{{ 'settings.fiscal.offline_tills.refresh' | translate }}</button>
+            <button type="button" class="text-button" (click)="loadDevices()">{{ 'settings.fiscal.offline_tills.refresh' | translate }}</button>
           </div>
           @if (devices().length === 0) {
-            <p class="empty">{{ 'settings.fiscal.offline_tills.no_devices' | vxNone }}</p>
+            <p class="section-note">{{ 'settings.fiscal.offline_tills.no_devices' | vxNone }}</p>
           } @else {
             <div class="table-scroll">
               <table class="data-table">
@@ -86,7 +86,7 @@
                     <th scope="col">{{ 'settings.fiscal.offline_tills.code' | translate }}</th>
                     <th scope="col">{{ 'settings.fiscal.offline_tills.signs_until' | translate }}</th>
                     <th scope="col" class="num">{{ 'settings.fiscal.offline_tills.numbers' | translate }}</th>
-                    <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+                    <th scope="col" class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -123,23 +123,25 @@
                         }
                       </td>
                       <td class="num">{{ device.numbersHeld | vxNumber: '1.0-0' }}</td>
-                      <td class="actions">
+                      <td class="actions-column">
+                        <div class="row-actions">
                         @if (device.status === 'PENDING') {
-                          <button type="button" class="link-button" [attr.aria-label]="'settings.fiscal.offline_tills.authorize_named' | translate: { till: nameOf(device) }" (click)="open('authorize', device)">
+                          <button type="button" class="text-button" [attr.aria-label]="'settings.fiscal.offline_tills.authorize_named' | translate: { till: nameOf(device) }" (click)="open('authorize', device)">
                             {{ 'settings.fiscal.offline_tills.act.authorize' | translate }}
                           </button>
-                          <button type="button" class="link-danger" [attr.aria-label]="'settings.fiscal.offline_tills.refuse_named' | translate: { till: nameOf(device) }" (click)="open('refuse', device)">
+                          <button type="button" class="text-button text-button--danger" [attr.aria-label]="'settings.fiscal.offline_tills.refuse_named' | translate: { till: nameOf(device) }" (click)="open('refuse', device)">
                             {{ 'settings.fiscal.offline_tills.act.refuse' | translate }}
                           </button>
                         } @else if (device.status === 'AUTHORIZED') {
-                          <button type="button" class="link-danger" [attr.aria-label]="'settings.fiscal.offline_tills.revoke_named' | translate: { till: nameOf(device) }" (click)="open('revoke', device)">
+                          <button type="button" class="text-button text-button--danger" [attr.aria-label]="'settings.fiscal.offline_tills.revoke_named' | translate: { till: nameOf(device) }" (click)="open('revoke', device)">
                             {{ 'settings.fiscal.offline_tills.act.revoke' | translate }}
                           </button>
                         } @else if (device.canRetireNumbers && device.numbersHeld) {
-                          <button type="button" class="link-danger" [attr.aria-label]="'settings.fiscal.offline_tills.retire_named' | translate: { till: nameOf(device) }" (click)="open('retire', device)">
+                          <button type="button" class="text-button text-button--danger" [attr.aria-label]="'settings.fiscal.offline_tills.retire_named' | translate: { till: nameOf(device) }" (click)="open('retire', device)">
                             {{ 'settings.fiscal.offline_tills.act.retire' | translate }}
                           </button>
                         }
+                        </div>
                       </td>
                     </tr>
                   }

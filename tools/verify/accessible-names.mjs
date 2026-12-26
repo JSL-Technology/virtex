@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Todo control tiene un nombre que se puede leer en voz alta (WCAG 4.1.2 y 1.3.1).
+ * Todo control tiene un nombre que se puede leer en voz alta (WCAG 4.1.2 y 1.3.1), y todo lo que se
+ * abre con un clic se abre también con el teclado (WCAG 2.1.1).
  *
  * Un botón que solo es un dibujo se ve, se pulsa y pasa todas las pruebas, y un lector de pantalla
  * dice «botón». Once salían así en Usuarios (auditoría V-15). Y un campo que solo tiene un texto de
@@ -11,7 +12,11 @@
  *   · en cada <button>, enlace y elemento con papel de botón: texto, `aria-label`, `aria-labelledby`,
  *     `title` o una imagen con `alt`;
  *   · en cada <input>, <select> y <textarea>, y en los campos de la casa (`vx-select`…): una <label>
- *     que lo envuelva o lo señale con `for`, `aria-label` o `aria-labelledby`.
+ *     que lo envuelva o lo señale con `for`, `aria-label` o `aria-labelledby`;
+ *   · en cada `(click)` sobre algo que no es un control —una fila, una celda, un <div>—: que reciba
+ *     el foco y atienda al teclado, o que dentro lleve un control que haga lo mismo y sobre. La regla
+ *     equivalente del linter da por buenas las filas de una tabla, y el detalle de un volante de pago
+ *     solo se abría con el ratón.
  *
  * Lo que no se puede saber leyendo (contenido proyectado, texto que pone una directiva) no se cuenta.
  * El navegador lo comprueba de verdad en `verify:screens`; este control dice el archivo y la línea.
@@ -20,12 +25,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import ts from 'typescript';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const ng = await import(pathToFileURL(path.join(ROOT, 'node_modules/@angular/compiler/fesm2022/compiler.mjs')).href);
-const ROOTS = ['apps/core/client-web/src/app', 'apps/pos/src/app', 'libs/shared'];
+import { COMPONENT_ROOTS as ROOTS, ROOT, childrenOf, componentsOf, ng, parse, sources } from './support/angular-templates.mjs';
 
 const NAMING = new Set(['aria-label', 'aria-labelledby', 'title', 'ariaLabel', 'ariaLabelKey', 'labelKey', 'label', 'nameKey']);
 const FIELDS = new Set(['input', 'select', 'textarea']);
@@ -33,41 +33,11 @@ const FIELDS = new Set(['input', 'select', 'textarea']);
 const NOT_A_FIELD = new Set(['hidden', 'submit', 'button', 'reset', 'image']);
 const TEXTLESS = /^(lucide-icon|lucide-angular|svg|img|i|vx-spinner|:svg:)/;
 
-function* sources(dir) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!/node_modules|dist|testing/.test(entry.name)) yield* sources(full);
-    } else if (/\.ts$/.test(entry.name) && !/\.(spec|stories|d)\.ts$/.test(entry.name)) yield full;
-  }
-}
+/** Lo que el navegador ya deja enfocar y pulsar con el teclado. */
+const OPERABLE = new Set(['button', 'a', 'input', 'select', 'textarea', 'label', 'summary', 'option']);
+/** Un clic que se detiene ahí no hace nada: no es una acción que falte en el teclado. */
+const ONLY_STOPS = /^\$event\.(stopPropagation|preventDefault)\(\)$/;
 
-/** Las plantillas de un componente: [texto, archivo, línea donde empieza]. */
-function* templatesOf(file) {
-  const text = fs.readFileSync(file, 'utf8');
-  if (!text.includes('@Component')) return;
-  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const found = [];
-  (function visit(node) {
-    if (ts.isDecorator(node) && ts.isCallExpression(node.expression) && node.expression.expression.getText(sf) === 'Component')
-      for (const p of node.expression.arguments[0]?.properties ?? []) {
-        if (!ts.isPropertyAssignment(p)) continue;
-        if (p.name.getText(sf) === 'template' && ts.isStringLiteralLike(p.initializer))
-          found.push([p.initializer.text, file, sf.getLineAndCharacterOfPosition(p.initializer.getStart(sf)).line]);
-        if (p.name.getText(sf) === 'templateUrl' && ts.isStringLiteralLike(p.initializer)) {
-          const html = path.resolve(path.dirname(file), p.initializer.text);
-          if (fs.existsSync(html)) found.push([fs.readFileSync(html, 'utf8'), html, 0]);
-        }
-      }
-    ts.forEachChild(node, visit);
-  })(sf);
-  yield* found;
-}
-
-const childrenOf = (n) => [
-  ...(n.children ?? []), ...(n.branches ?? []), ...(n.cases ?? []), ...(n.groups ?? []),
-  ...[n.empty, n.placeholder, n.loading, n.error].filter(Boolean),
-];
 const attr = (n, name) => (n.attributes ?? []).find((a) => a.name === name)?.value;
 /** Un nombre escrito, enlazado o puesto por la directiva estructural que envuelve al elemento. */
 const isNamed = (n) =>
@@ -114,17 +84,27 @@ function speaks(n) {
   return said.includes(true) ? true : said.includes(null) ? null : false;
 }
 
+/**
+ * Un clic que no le falta al teclado: el que no hace nada, el del velo que hay detrás de un diálogo
+ * (`aria-hidden`: se sale con Escape), el de una opción —la maneja con las flechas el campo al que
+ * pertenece, WAI-ARIA 1.2— y el de una fila que repite lo que hace un botón de dentro.
+ */
+const shortcut = (n, does) =>
+  ONLY_STOPS.test(does) || attr(n, 'aria-hidden') === 'true' || attr(n, 'role') === 'option' || childrenOf(n).some(function inside(c) {
+    return (OPERABLE.has(c.name) && (c.outputs ?? []).some((o) => o.name === 'click' && o.handler.source.includes(does))) || childrenOf(c).some(inside);
+  });
+
 const problems = [];
 let controls = 0;
 const seen = new Set();
 
 for (const root of ROOTS)
   for (const file of sources(path.join(ROOT, root)))
-    for (const [html, where, offset] of templatesOf(file)) {
-      if (seen.has(where + offset)) continue;
+    for (const { template } of componentsOf(file)) {
+      if (!template || seen.has(template.where + template.line)) continue;
+      const { where, line: offset } = template;
       seen.add(where + offset);
-      const { nodes, errors } = ng.parseTemplate(html, where, { preserveWhitespaces: false });
-      if (errors?.length) throw new Error(`${where}: ${errors[0].msg}`);
+      const nodes = parse(template);
 
       const labelled = new Set();
       (function collect(list) {
@@ -145,6 +125,12 @@ for (const root of ROOTS)
           let inLabel = insideLabel;
           if (n instanceof ng.TmplAstElement) {
             const role = attr(n, 'role');
+            const click = (n.outputs ?? []).find((o) => o.name === 'click');
+            if (click && !OPERABLE.has(n.name) && !n.name.includes('-') && !shortcut(n, click.handler.source.trim())) {
+              const focusable = [...(n.attributes ?? []), ...(n.inputs ?? [])].some((a) => /^tabindex$/i.test(a.name));
+              const keys = (n.outputs ?? []).some((o) => /^key(down|up)/.test(o.name));
+              if (!focusable || !keys) report(n, `<${n.name} (click)> solo se abre con el ratón`);
+            }
             if (attr(n, 'aria-hidden') !== 'true' && attr(n, 'hidden') === undefined) {
               if (n.name === 'button' || n.name === 'a' || role === 'button') {
                 controls++;
@@ -163,9 +149,9 @@ for (const root of ROOTS)
     }
 
 if (problems.length) {
-  console.error(`${problems.length} control(es) sin nombre para un lector de pantalla:\n`);
+  console.error(`${problems.length} control(es) que no todo el mundo puede usar:\n`);
   for (const p of problems.sort()) console.error(`  ${p}`);
-  console.error('\nPonle al botón un [attr.aria-label] traducido, y al campo una <label for> o un [attr.aria-label].');
+  console.error('\nPonle al botón un [attr.aria-label] traducido, y al campo una <label for> o un [attr.aria-label]; y lo que se abre con un clic, que sea un <button>.');
   process.exit(1);
 }
-console.log(`nombres accesibles: ${controls} controles, todos con nombre`);
+console.log(`${controls} controles, todos con nombre, y nada que solo se abra con el ratón`);

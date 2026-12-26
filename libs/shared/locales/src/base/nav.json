@@ -1,4 +1,9 @@
 {
+  "nav.close_menu": {
+    "es": "Cerrar el menú",
+    "en": "Close the menu",
+    "pt": "Fechar o menu"
+  },
   "nav.history.back": {
     "es": "Volver",
     "en": "Back",

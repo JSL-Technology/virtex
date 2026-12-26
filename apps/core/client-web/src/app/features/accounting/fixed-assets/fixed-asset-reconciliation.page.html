@@ -14,13 +14,10 @@
   </div>
 
   @if (reconciled()) {
-    <p listCreate class="ls__state-help" role="status">{{ 'fixed_assets.reconciliation.reconciled' | translate }}</p>
+    <p listCreate class="section-note" role="status">{{ 'fixed_assets.reconciliation.reconciled' | translate }}</p>
   }
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'fixed_assets.reconciliation.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'fixed_assets.reconciliation.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="fixed_assets.reconciliation.empty_title" descriptionKey="fixed_assets.reconciliation.empty_help" />
 
   @if (report(); as data) {
     <div class="table-container card">
@@ -64,7 +61,7 @@
         </tfoot>
       </table>
     </div>
-    <p class="form-hint">{{ 'fixed_assets.reconciliation.explained' | translate }}</p>
+    <p class="field-hint">{{ 'fixed_assets.reconciliation.explained' | translate }}</p>
 
     @if (unlinked(); as list) {
       @if (list.total > 0) {

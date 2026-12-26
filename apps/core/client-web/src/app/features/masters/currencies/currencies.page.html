@@ -16,7 +16,7 @@
   }
 
   @if (creating()) {
-    <div listCreate class="inline-row card">
+    <div listCreate class="inline-row">
       <label class="field">
         <span>{{ 'masters.currencies.code' | translate }}</span>
         <input
@@ -57,10 +57,7 @@
     </div>
   }
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'masters.currencies.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'masters.currencies.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="masters.currencies.empty_title" descriptionKey="masters.currencies.empty_help" />
 
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">

@@ -16,29 +16,27 @@
   </ng-container>
 
   <div listFilters class="dq__filters">
-    <div class="dq__chips" role="group" [attr.aria-label]="'ai.data_quality.by_type' | translate">
-      <button type="button" class="dq__chip" [class.is-active]="!type()" [attr.aria-pressed]="!type()" (click)="setType(null)">
+    <div class="chips" role="group" [attr.aria-label]="'ai.data_quality.by_type' | translate">
+      <button type="button" class="chip" [attr.aria-pressed]="!type()" (click)="setType(null)">
         {{ 'ai.data_quality.all_types' | translate }}
       </button>
       @for (option of types(); track option) {
-        <button type="button" class="dq__chip" [class.is-active]="type() === option" [attr.aria-pressed]="type() === option" (click)="setType(option)">
+        <button type="button" class="chip" [attr.aria-pressed]="type() === option" (click)="setType(option)">
           {{ k('ai.data_quality.type', option) | translate }}
-          <span class="dq__count">{{ data()?.counts?.[option] ?? 0 }}</span>
+          <span class="chip__count">{{ data()?.counts?.[option] ?? 0 }}</span>
         </button>
       }
     </div>
-    <div class="dq__chips" role="group" [attr.aria-label]="'ai.data_quality.by_status' | translate">
+    <div class="chips" role="group" [attr.aria-label]="'ai.data_quality.by_status' | translate">
       @for (option of statuses; track option) {
-        <button type="button" class="dq__chip" [class.is-active]="status() === option" [attr.aria-pressed]="status() === option" (click)="setStatus(option)">
+        <button type="button" class="chip" [attr.aria-pressed]="status() === option" (click)="setStatus(option)">
           {{ k('ai.data_quality.status', option) | translate }}
         </button>
       }
     </div>
   </div>
 
-  <p listEmpty class="dq__muted">
-    {{ (!types().length ? 'ai.data_quality.no_types' : status() === 'OPEN' ? 'ai.data_quality.none_open' : 'ai.data_quality.none') | translate }}
-  </p>
+  <vx-empty-state listEmpty [titleKey]="!types().length ? 'ai.data_quality.no_types' : status() === 'OPEN' ? 'ai.data_quality.none_open' : 'ai.data_quality.none'" />
 
   @if (data()?.items?.length) {
     <ul class="dq__list">

@@ -31,7 +31,6 @@ import { EditOnlyDirective } from '../../../shared/directives/edit-only.directiv
   standalone: true,
   imports: [EditOnlyDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT],
   templateUrl: './supplier-form.html',
-  styleUrls: ['./supplier-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SupplierForm implements OnInit {

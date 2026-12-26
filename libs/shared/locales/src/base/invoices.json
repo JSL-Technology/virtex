@@ -579,11 +579,6 @@
     "en": "Financial information",
     "pt": "Informações financeiras"
   },
-  "invoices.detail.fiscal_number": {
-    "en": "Fiscal document no.",
-    "es": "N.º de comprobante fiscal",
-    "pt": "N.º do documento fiscal"
-  },
   "invoices.detail.external_reference": {
     "es": "Referencia externa",
     "en": "External reference",
@@ -2753,6 +2748,21 @@
     "es": "No tiene validez fiscal: reemítela corregida o anúlala.",
     "en": "It has no fiscal validity: reissue it corrected, or void it.",
     "pt": "Não tem validade fiscal: reemita-a corrigida ou anule-a."
+  },
+  "invoices.detail.fiscal_number": {
+    "es": "N.º de comprobante fiscal",
+    "en": "Fiscal document no.",
+    "pt": "N.º do documento fiscal"
+  },
+  "invoices.detail.fiscal_number_electronic": {
+    "es": "N.º de comprobante electrónico",
+    "en": "Electronic document no.",
+    "pt": "N.º do documento eletrônico"
+  },
+  "invoices.detail.fiscal_number_printed": {
+    "es": "N.º de comprobante fiscal",
+    "en": "Fiscal document no.",
+    "pt": "N.º do documento fiscal"
   },
   "invoices.detail.fully_credited": {
     "es": "Ya se acreditó por completo.",

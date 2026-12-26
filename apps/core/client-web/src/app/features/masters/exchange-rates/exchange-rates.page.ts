@@ -22,6 +22,7 @@ import {
   ResolvedRate,
   parseRateTable,
 } from '../data/exchange-rates.service';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -39,7 +40,7 @@ const todayIso = (): string => tenantToday();
 @Component({
   selector: 'app-exchange-rates-page',
   standalone: true,
-  imports: [VxNumberInputDirective, ...VX_DATE, 
+  imports: [VxEmptyStateComponent, VxNumberInputDirective, ...VX_DATE, 
     FormsModule,
     ReactiveFormsModule,
     TranslateModule,
@@ -52,7 +53,7 @@ const todayIso = (): string => tenantToday();
     HasPermissionDirective,
   ],
   templateUrl: './exchange-rates.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', '../../../shared/styles/document-form.scss', './exchange-rates.page.scss'],
+  styleUrls: ['./exchange-rates.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExchangeRatesPage implements OnInit {

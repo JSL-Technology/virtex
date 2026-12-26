@@ -22,6 +22,7 @@ import {
   ReturnDispensation,
 } from '../data/fiscal-returns.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * Where one month's return stands, as the calendar colours it. `not_applicable` is a month before
@@ -53,9 +54,9 @@ const pad = (n: number) => String(n).padStart(2, '0');
 @Component({
   selector: 'app-fiscal-returns-page',
   standalone: true,
-  imports: [...VX_DATE, FormsModule, ...VX_FORM_A11Y, RecordLinkDirective, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent],
+  imports: [VxEmptyStateComponent, ...VX_DATE, FormsModule, ...VX_FORM_A11Y, RecordLinkDirective, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent],
   templateUrl: './fiscal-returns.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', './fiscal-returns.page.scss'],
+  styleUrls: ['./fiscal-returns.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FiscalReturnsPage implements OnInit {

@@ -22,10 +22,7 @@
     </select>
   </div>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'inventory.transfers.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'inventory.transfers.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="inventory.transfers.empty_title" descriptionKey="inventory.transfers.empty_help" />
 
   <div class="table-container card">
     <table [appTableMenu]="transfersMenu" class="data-table">

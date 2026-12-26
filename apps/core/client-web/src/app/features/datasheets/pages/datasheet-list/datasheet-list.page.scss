@@ -1,8 +1,4 @@
-@use '../../../../../assets/styles/list-page' as list;
-
 :host {
-  @include list.list-page;
-
   .doc-info {
     display: inline-flex;
     align-items: center;

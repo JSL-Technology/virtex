@@ -299,11 +299,6 @@
     "en": "Status",
     "pt": "Situação"
   },
-  "settings.billing.try_again": {
-    "es": "Reintentar",
-    "en": "Try again",
-    "pt": "Tentar novamente"
-  },
   "settings.billing.usage_of_limit": {
     "es": "{{used}} de {{limit}}",
     "en": "{{used}} of {{limit}}",
@@ -433,11 +428,6 @@
     "es": "Alto contraste",
     "en": "High contrast",
     "pt": "Alto contraste"
-  },
-  "settings.branding.language_hint": {
-    "es": "El idioma de la interfaz. Los documentos usan el idioma de la empresa.",
-    "en": "The interface language. Documents use the company’s language.",
-    "pt": "O idioma da interface. Os documentos usam o idioma da empresa."
   },
   "settings.branding.language_preferences": {
     "es": "Preferencias de idioma",
@@ -696,11 +686,6 @@
     "es": "Cierre del ejercicio",
     "en": "Year-end closing",
     "pt": "Fechamento do exercício"
-  },
-  "settings.declarations.collections": {
-    "es": "Cobranza",
-    "en": "Collections",
-    "pt": "Cobrança"
   },
   "settings.declarations.currency": {
     "es": "Moneda y tipos de cambio",
@@ -3750,41 +3735,6 @@
     "en": "Cancel",
     "pt": "Cancelar"
   },
-  "settings.pages.withholding.capability.accounting": {
-    "es": "Contabilidad",
-    "en": "Bookkeeping",
-    "pt": "Contabilidade"
-  },
-  "settings.pages.withholding.capability.electronic_accounting": {
-    "es": "Contabilidad electrónica",
-    "en": "Electronic accounting",
-    "pt": "Contabilidade eletrônica"
-  },
-  "settings.pages.withholding.capability.electronic_invoicing": {
-    "es": "Facturación electrónica",
-    "en": "Electronic invoicing",
-    "pt": "Faturamento eletrônico"
-  },
-  "settings.pages.withholding.capability.payroll": {
-    "es": "Nómina",
-    "en": "Payroll",
-    "pt": "Folha de pagamento"
-  },
-  "settings.pages.withholding.capability.periodic_returns": {
-    "es": "Declaraciones periódicas",
-    "en": "Periodic returns",
-    "pt": "Declarações periódicas"
-  },
-  "settings.pages.withholding.capability.tax_determination": {
-    "es": "Determinación de impuestos",
-    "en": "Tax determination",
-    "pt": "Determinação de impostos"
-  },
-  "settings.pages.withholding.capability.withholding": {
-    "es": "Retenciones",
-    "en": "Withholding",
-    "pt": "Retenções"
-  },
   "settings.pages.withholding.code": {
     "es": "Código",
     "en": "Code",
@@ -3794,31 +3744,6 @@
     "es": "Persona jurídica",
     "en": "Company",
     "pt": "Pessoa jurídica"
-  },
-  "settings.pages.withholding.coverage.implemented": {
-    "es": "Implementado",
-    "en": "Implemented",
-    "pt": "Implementado"
-  },
-  "settings.pages.withholding.coverage.needs_configuration": {
-    "es": "Requiere configuración",
-    "en": "Requires configuration",
-    "pt": "Requer configuração"
-  },
-  "settings.pages.withholding.coverage.needs_credentials": {
-    "es": "Requiere credenciales",
-    "en": "Needs credentials",
-    "pt": "Requer credenciais"
-  },
-  "settings.pages.withholding.coverage.not_applicable": {
-    "es": "No aplica",
-    "en": "Not applicable",
-    "pt": "Não se aplica"
-  },
-  "settings.pages.withholding.coverage.not_implemented": {
-    "es": "No implementado",
-    "en": "Not implemented",
-    "pt": "Não implementado"
   },
   "settings.pages.withholding.delete": {
     "es": "Eliminar",
@@ -6515,11 +6440,6 @@
     "en": "For your security, we need to confirm it's you before setting up two-step verification.",
     "pt": "Por motivos de segurança, precisamos confirmar que é você antes de configurar a verificação em duas etapas."
   },
-  "settings.security_settings.revoke_session": {
-    "es": "Revoke session",
-    "en": "Revoke session",
-    "pt": "Revogar sessão"
-  },
   "settings.sequences.blocked_goes_back": {
     "es": "Un próximo número no puede bajar: corrígelo para guardar.",
     "en": "A next number cannot go down: correct it to save.",
@@ -6630,95 +6550,18 @@
     "en": "Was: {{value}}",
     "pt": "Antes: {{value}}"
   },
-  "settings.sessions.active_sessions": {
-    "es": "Sesiones activas",
-    "en": "Active sessions",
-    "pt": "Sessões ativas"
-  },
   "settings.sessions.browser_on_os": {
     "es": "{{browser}} en {{os}}",
     "en": "{{browser}} on {{os}}",
     "pt": "{{browser}} em {{os}}"
   },
-  "settings.sessions.current_session": {
-    "es": "Sesión actual",
-    "en": "Current session",
-    "pt": "Sessão atual"
-  },
   "settings.sessions.desktop_app": {
-    "es": "Virtex Desktop",
-    "en": "Virtex Desktop",
-    "pt": "Virtex Desktop"
-  },
-  "settings.sessions.geolocation_denied": {
-    "es": "No se pudo obtener la ubicación. Revisa los permisos del navegador.",
-    "en": "Could not get your location. Check your browser permissions.",
-    "pt": "Não foi possível obter a localização. Verifique as permissões do navegador."
-  },
-  "settings.sessions.geolocation_unsupported": {
-    "es": "Este navegador no admite geolocalización.",
-    "en": "This browser does not support geolocation.",
-    "pt": "Este navegador não oferece suporte à geolocalização."
-  },
-  "settings.sessions.loading_sessions": {
-    "es": "Cargando sesiones…",
-    "en": "Loading sessions…",
-    "pt": "Carregando sessões…"
-  },
-  "settings.sessions.locating": {
-    "es": "Localizando…",
-    "en": "Locating…",
-    "pt": "Localizando…"
+    "literal": "Virtex Desktop"
   },
   "settings.sessions.location_unknown": {
     "es": "Ubicación desconocida",
     "en": "Unknown location",
     "pt": "Local desconhecido"
-  },
-  "settings.sessions.no_active_sessions_record": {
-    "es": "No hay sesiones activas registradas.",
-    "en": "There are no active sessions on record.",
-    "pt": "Não há sessões ativas registradas."
-  },
-  "settings.sessions.precise_location": {
-    "es": "Ubicación precisa de este dispositivo",
-    "en": "Precise location of this device",
-    "pt": "Localização precisa deste dispositivo"
-  },
-  "settings.sessions.refresh": {
-    "es": "Actualizar",
-    "en": "Refresh",
-    "pt": "Atualizar"
-  },
-  "settings.sessions.review_manage_devices_with_active_access": {
-    "es": "Revisa y administra los dispositivos con acceso activo a tu cuenta.",
-    "en": "Review and manage the devices with active access to your account.",
-    "pt": "Revise e gerencie os dispositivos com acesso ativo à sua conta."
-  },
-  "settings.sessions.revoke_session": {
-    "es": "Revocar sesión",
-    "en": "Revoke session",
-    "pt": "Revogar sessão"
-  },
-  "settings.sessions.session_could_not_revoked": {
-    "es": "No se pudo revocar la sesión.",
-    "en": "The session could not be revoked.",
-    "pt": "Não foi possível revogar a sessão."
-  },
-  "settings.sessions.session_revoked_successfully": {
-    "es": "Sesión revocada correctamente.",
-    "en": "Session revoked successfully.",
-    "pt": "Sessão revogada com sucesso."
-  },
-  "settings.sessions.sessions_could_not_loaded": {
-    "es": "No se pudieron cargar las sesiones.",
-    "en": "The sessions could not be loaded.",
-    "pt": "Não foi possível carregar as sessões."
-  },
-  "settings.sessions.show_precise_location": {
-    "es": "Mostrar ubicación precisa",
-    "en": "Show precise location",
-    "pt": "Mostrar localização precisa"
   },
   "settings.sessions.unknown_browser": {
     "es": "Navegador desconocido",
@@ -7910,14 +7753,44 @@
     "en": "Plans",
     "pt": "Planos"
   },
+  "settings.declarations.payment_reminders": {
+    "es": "Recordatorios de pago",
+    "en": "Payment reminders",
+    "pt": "Lembretes de pagamento"
+  },
   "settings.fiscal.contingency.replace_all_title": {
     "es": "Reemplazar los comprobantes en papel",
     "en": "Replace the paper documents",
     "pt": "Substituir os comprovantes em papel"
   },
+  "settings.fiscal.unused.status.not_configured": {
+    "es": "Sin enviar: falta configuración",
+    "en": "Not sent: setup is missing",
+    "pt": "Não enviada: falta configuração"
+  },
+  "settings.fiscal.unused.status.unknown": {
+    "es": "Resultado desconocido",
+    "en": "Outcome unknown",
+    "pt": "Resultado desconhecido"
+  },
+  "settings.fiscal.unused.status.withdrawn": {
+    "es": "Retirada sin enviar",
+    "en": "Withdrawn without sending",
+    "pt": "Retirada sem enviar"
+  },
   "settings.my_profile.email_change_failed": {
     "es": "No se pudo cambiar tu correo. Pide el cambio otra vez.",
     "en": "Your e-mail address could not be changed. Request the change again.",
     "pt": "Não foi possível alterar seu e-mail. Peça a alteração de novo."
+  },
+  "settings.security_settings.revoke_session": {
+    "es": "Cerrar esta sesión",
+    "en": "End this session",
+    "pt": "Encerrar esta sessão"
+  },
+  "settings.sequences.type.debit_note": {
+    "es": "Nota de débito",
+    "en": "Debit note",
+    "pt": "Nota de débito"
   }
 }

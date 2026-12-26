@@ -33,7 +33,7 @@
       <button type="button" class="danger-button" *appHasPermission="'products:delete'" (click)="deleteSelected()">
         {{ 'actions.delete_n' | translate: { n: selection.count() } }}
       </button>
-      <button type="button" class="link-button" (click)="selection.clear()">{{ 'actions.clear_selection' | translate }}</button>
+      <button type="button" class="ghost-button" (click)="selection.clear()">{{ 'actions.clear_selection' | translate }}</button>
     </div>
   }
 
@@ -94,7 +94,7 @@
               <vx-badge [tone]="stockTone(product)">{{ stockLabel(product) | translate }}</vx-badge>
             </td>
             <td class="actions-column">
-              <div class="action-buttons">
+              <div class="row-actions">
                 <a
                   [routerLink]="['/inventory/products', product.id, 'edit']"
                   class="icon-button"
@@ -105,7 +105,7 @@
                 </a>
                 <button
                   type="button"
-                  class="icon-button delete"
+                  class="icon-button icon-button--danger"
                   *appHasPermission="'products:delete'"
                   [attr.aria-label]="'inventory.products.delete' | translate"
                   (click)="deleteProduct(product)"

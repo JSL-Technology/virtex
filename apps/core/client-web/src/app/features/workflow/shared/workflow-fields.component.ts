@@ -48,7 +48,7 @@ export function fieldProblems(
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (field of fields(); track field.name) {
-      <div class="wff" [class.wff--check]="field.type === 'boolean'">
+      <div class="wff">
         @if (field.type === 'boolean') {
           <label class="wff__check">
             <input type="checkbox" [checked]="!!value()[field.name]" [disabled]="readonly()" (change)="set(field, $any($event.target).checked)" />

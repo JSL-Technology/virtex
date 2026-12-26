@@ -42,7 +42,6 @@ export function carryingOnDisposal(asset: FixedAsset, schedule: FixedAssetSchedu
   standalone: true,
   imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent, VxAmountComponent],
   templateUrl: './fixed-asset-dispose.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetDisposePage implements OnInit {

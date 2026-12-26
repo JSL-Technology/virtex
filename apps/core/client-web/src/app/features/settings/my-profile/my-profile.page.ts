@@ -27,16 +27,10 @@ import {
 } from '@angular/forms';
 import {
   LucideAngularModule,
-  User as UserIcon,
-  Mail,
-  Phone,
-  Building2,
-  Save,
   Image,
-  Shield,
-  Check,
   Trash2,
 } from 'lucide-angular';
+import { VxBadgeComponent } from '../../../shared/components/badge';
 import { Arrival } from '../../../core/navigation/arrival';
 import { AuthService } from '../../../core/services/auth';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
@@ -90,6 +84,7 @@ interface ProfileForm {
     PhoneVerificationModalComponent,
     PasswordStrengthComponent,
     RoleNamePipe,
+    VxBadgeComponent,
     SettingsSaveBarComponent,
     StorageUrlPipe,
     ...VX_FORM_A11Y,
@@ -136,14 +131,7 @@ export class MyProfilePage implements OnInit {
   private readonly arrival = inject(Arrival);
 
   // Icons
-  protected readonly UserIcon = UserIcon;
-  protected readonly MailIcon = Mail;
-  protected readonly PhoneIcon = Phone;
-  protected readonly CompanyIcon = Building2;
-  protected readonly SaveIcon = Save;
   protected readonly ImageIcon = Image;
-  protected readonly ShieldIcon = Shield;
-  protected readonly CheckIcon = Check;
   protected readonly TrashIcon = Trash2;
 
   profileForm!: FormGroup<ProfileForm>;

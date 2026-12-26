@@ -213,6 +213,25 @@ describe('VxDialogComponent', () => {
       expect(inert('#behind')).toBe(false);
     });
 
+    it('uno que es parte de la página calla al resto de ella, y no a sí mismo ni a los avisos', () => {
+      app.querySelector('main')?.insertAdjacentHTML('beforeend', '<nav><a id="inside" href="/x">Facturas</a></nav>');
+      const nav = app.querySelector('nav') as HTMLElement;
+      const leave = TestBed.inject(ModalStackService).enter(nav);
+      expect([inert('#behind'), inert('#inside'), inert('[data-above-modals]')]).toEqual([true, false, false]);
+      leave();
+      expect(inert('#behind')).toBe(false);
+    });
+
+    it('si el botón que lo abrió ya no está, el foco va al contenido y no al principio de la página', fakeAsync(() => {
+      app.querySelector('main')?.setAttribute('id', 'main-content');
+      app.querySelector('main')?.setAttribute('tabindex', '-1');
+      open();
+      document.getElementById('opener')?.remove();
+      escape();
+      expect(document.activeElement).toBe(app.querySelector('main'));
+      flush();
+    }));
+
     it('si el navegador va atrás, quien lo abrió se entera y la página responde', fakeAsync(() => {
       // The CDK removed the overlay and told nobody: the caller still held it open, and a pending
       // confirmation never resolved.

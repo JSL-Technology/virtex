@@ -1,8 +1,7 @@
-import { RoleNamePipe } from '../../../shared/pipes/role-name.pipe';
-import { StorageUrlPipe } from '../../../shared/pipes/storage-url.pipe';
-import { SettingsSaveBarComponent } from '../shell';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MyProfilePage } from './my-profile.page';
+import { SecuritySettingsComponent } from '../components/security-settings/security-settings.component';
+import { PhoneVerificationModalComponent } from '../components/phone-verification-modal/phone-verification-modal.component';
 import { AuthService } from '../../../core/services/auth';
 import { UsersService } from '../../../core/api/users.service';
 import { SecurityService } from '../../../core/api/security.service';
@@ -13,9 +12,6 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { LucideAngularModule } from 'lucide-angular';
-import { PasswordStrengthComponent } from '../../../shared/components/password-strength/password-strength.component';
 
 @Component({
   selector: 'app-security-settings',
@@ -81,25 +77,10 @@ describe('MyProfilePage', () => {
         { provide: SecurityService, useClass: MockSecurityService }
       ]
     })
+    // The two pieces with their own reads and windows; everything else is the page's own.
     .overrideComponent(MyProfilePage, {
-      set: {
-        imports: [
-          CommonModule,
-          ReactiveFormsModule,
-          LucideAngularModule,
-          TranslateModule,
-          MockSecuritySettingsComponent,
-          MockPhoneVerificationModalComponent,
-          // The real meter: the password fields show it, and it has no dependencies to mock.
-          PasswordStrengthComponent,
-          // The role badge is named in the reader's language, not «ADMINISTRATOR» (QA U79).
-          RoleNamePipe,
-          // The section's single save bar (CG-10).
-          SettingsSaveBarComponent,
-          // The avatar is loaded from the API origin, as the page renders it.
-          StorageUrlPipe,
-        ]
-      }
+      remove: { imports: [SecuritySettingsComponent, PhoneVerificationModalComponent] },
+      add: { imports: [MockSecuritySettingsComponent, MockPhoneVerificationModalComponent] },
     })
     .compileComponents();
 

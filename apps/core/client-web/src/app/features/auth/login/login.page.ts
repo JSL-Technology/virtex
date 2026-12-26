@@ -10,6 +10,7 @@ import { LanguageService } from '../../../core/services/language';
 import { CountryService } from '../../../core/services/country.service';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { readSignInRefusal } from '@virtex/shared/types';
 import { RecaptchaV3Module, ReCaptchaV3Service } from 'ng-recaptcha-19';
 import { recaptchaToken$ } from '../../../core/auth/recaptcha-token';
 import { ReturnUrlService } from '../../../core/auth/return-url';
@@ -145,7 +146,7 @@ export class LoginPage implements OnInit {
     this.route.queryParamMap.subscribe(params => {
       const error = params.get('error');
       if (error) {
-        this.errorMessage.set({ key: this.mapSocialErrorCode(error) });
+        this.errorMessage.set({ key: `login.errors.social.${readSignInRefusal(error)}` });
       }
       this.notice.set(SIGN_OUT_NOTICE[params.get('reason') ?? ''] ?? null);
       // A federated sign-in (Google, Microsoft, the company IdP) succeeded, and the account's own
@@ -232,23 +233,6 @@ export class LoginPage implements OnInit {
   cancelSso(): void {
     this.showSsoInput.set(false);
     this.ssoMessage.set(null);
-  }
-
-  /** Map a backend social/SSO error code to a translation key shown in the error banner. */
-  private mapSocialErrorCode(code: string): string {
-    switch (code) {
-      case 'account_exists':
-        return 'login.errors.social_account_exists';
-      case 'email_not_verified':
-        return 'login.errors.social_email_not_verified';
-      case 'account_inactive':
-        return 'errors.auth_account_locked';
-      case 'provider_unavailable':
-      case 'sso_unavailable':
-        return 'login.errors.social_unavailable';
-      default:
-        return 'login.errors.social_failed';
-    }
   }
 
   onLoginWithPasskey(): void {

@@ -91,11 +91,11 @@
       }
       @case ('filtered') {
         <div class="ls__state">
-          <lucide-icon [img]="SearchIcon" size="28" aria-hidden="true"></lucide-icon>
-          <p class="ls__state-title">{{ 'shell.no_matches' | translate: { term: search() } }}</p>
-          <button type="button" class="ls__retry" (click)="clearSearch()">
-            {{ 'shell.clear_search' | translate }}
-          </button>
+          <vx-empty-state local [icon]="SearchIcon" titleKey="shell.no_matches" [params]="{ term: search() }">
+            <button action type="button" class="secondary-button" (click)="clearSearch()">
+              {{ 'shell.clear_search' | translate }}
+            </button>
+          </vx-empty-state>
         </div>
       }
       @case ('empty') {
@@ -103,8 +103,7 @@
           <!-- La página puede decir algo mejor que «no hay nada» —qué es esto y cómo se crea el
                primero—. Si no dice nada, el contenido por defecto cubre el caso. -->
           <ng-content select="[listEmpty]">
-            <lucide-icon [img]="InboxIcon" size="28" aria-hidden="true"></lucide-icon>
-            <p class="ls__state-title">{{ 'shell.empty' | translate }}</p>
+            <vx-empty-state titleKey="shell.empty" />
           </ng-content>
         </div>
       }

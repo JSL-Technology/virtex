@@ -27,13 +27,11 @@
     <input type="file" class="sr-only" [disabled]="busy()" (change)="onFileChosen($event)" />
   </label>
 
-  <div listFilters class="view-switch" role="tablist" [attr.aria-label]="'documents.repository.view' | translate">
-    <button type="button" role="tab" class="view-switch__item" [class.is-active]="!inTemplates()"
-      [attr.aria-selected]="!inTemplates()" (click)="showView('files')">
+  <div listFilters class="segmented" role="tablist" [attr.aria-label]="'documents.repository.view' | translate">
+    <button type="button" role="tab" [attr.aria-selected]="!inTemplates()" (click)="showView('files')">
       {{ 'documents.repository.view_files' | translate }}
     </button>
-    <button type="button" role="tab" class="view-switch__item" [class.is-active]="inTemplates()"
-      [attr.aria-selected]="inTemplates()" (click)="showView('templates')">
+    <button type="button" role="tab" [attr.aria-selected]="inTemplates()" (click)="showView('templates')">
       {{ 'documents.repository.view_templates' | translate }}
     </button>
   </div>
@@ -60,12 +58,12 @@
   </div>
   } @else {
   <nav listFilters class="path-breadcrumbs" [attr.aria-label]="'documents.repository.home' | translate">
-    <button type="button" class="path-item path-item--link" (click)="goTo(null)">
+    <button type="button" class="path-item--link" (click)="goTo(null)">
       {{ 'documents.repository.home' | translate }}
     </button>
     @for (crumb of breadcrumb(); track crumb.id) {
       <span class="path-sep" aria-hidden="true">/</span>
-      <button type="button" class="path-item path-item--link" (click)="goTo(crumb.id)">
+      <button type="button" class="path-item--link" (click)="goTo(crumb.id)">
         {{ crumb.name }}
       </button>
     }
@@ -113,22 +111,22 @@
       </thead>
       <tbody>
         @if (!inTemplates() && !atRoot() && !search()) {
-          <tr class="file-item-row is-clickable" (click)="goUp()">
+          <tr>
             <td colspan="5">
-              <span class="name-cell">
+              <button type="button" class="text-button" (click)="goUp()">
                 <lucide-icon [img]="UpIcon" size="18" aria-hidden="true"></lucide-icon>
-                <span class="file-name">..</span>
-              </span>
+                {{ 'documents.repository.go_up' | translate }}
+              </button>
             </td>
           </tr>
         }
         @for (item of table.rows(); track item.id) {
-          <tr class="file-item-row is-clickable">
-            <td (click)="open(item)">
-              <span class="name-cell">
+          <tr>
+            <td>
+              <button type="button" class="text-button" (click)="open(item)">
                 <lucide-icon [img]="iconFor(item)" size="20" [class]="item.kind" aria-hidden="true"></lucide-icon>
-                <span class="file-name">{{ item.name }}</span>
-              </span>
+                {{ item.name }}
+              </button>
             </td>
             <!-- A real timestamp through the locale formatter, not the string `Jul 25, 2025`. -->
             <td>{{ item.updatedAt | vxDate: 'dateTime' }}</td>
@@ -146,7 +144,7 @@
                     }
                   </select>
                 } @else {
-                  <span class="template-type">{{ templateTypeKey(item) | translate }}</span>
+                  <span data-testid="template-type">{{ templateTypeKey(item) | translate }}</span>
                 }
               } @else {
                 —

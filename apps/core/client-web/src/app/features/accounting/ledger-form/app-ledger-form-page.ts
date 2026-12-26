@@ -18,7 +18,6 @@ import { VxNameTranslationsComponent } from '../../../shared/components/name-tra
   standalone: true,
   imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, VxNameTranslationsComponent],
   templateUrl: './app-ledger-form-page.html',
-  styleUrls: ['./app-ledger-form-page.scss']
 })
 export class LedgerFormPage implements OnInit {
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */

@@ -1,4 +1,4 @@
-import { VxEmptyStateComponent } from '../../../../shared/components/feedback/empty-state.component';
+import { VxEmptyStateComponent, VxSpinnerComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 import { SettingsActionsDirective, SettingsShellService } from '../../shell';
 import { RouterLink } from '@angular/router';
 import { roleLabel } from '../../../../shared/pipes/role-name.pipe';
@@ -51,7 +51,7 @@ interface PolicyDraft {
 @Component({
   selector: 'app-approval-policies-page',
   standalone: true,
-  imports: [CanOpenDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, FormsModule, ...VX_FORM_A11Y, TranslateModule, RouterLink, ...VX_SELECT, ...FORMAT_PIPES],
+  imports: [VxSpinnerComponent, VxErrorStateComponent, CanOpenDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, FormsModule, ...VX_FORM_A11Y, TranslateModule, RouterLink, ...VX_SELECT, ...FORMAT_PIPES],
   templateUrl: './approvals.page.html',
   styleUrls: ['./approvals.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

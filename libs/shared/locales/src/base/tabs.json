@@ -64,11 +64,6 @@
     "en": "This window could not be opened.",
     "pt": "Não foi possível abrir esta janela."
   },
-  "tabs.narrow_screen_one_window_no_splitting": {
-    "es": "Pantalla estrecha: una ventana, sin divisiones.",
-    "en": "Narrow screen: one window, no splitting.",
-    "pt": "Tela estreita: uma janela, sem divisões."
-  },
   "tabs.new_tab": {
     "es": "Nueva pestaña",
     "en": "New tab",
@@ -79,20 +74,15 @@
     "en": "No open tabs",
     "pt": "Nenhuma aba aberta"
   },
-  "tabs.one_window_view_rest_tabs": {
-    "es": "Una ventana a la vista; las demás, en pestañas.",
-    "en": "One window in view; the rest as tabs.",
-    "pt": "Uma janela à vista; as demais em abas."
-  },
   "tabs.open_tabs": {
     "es": "Pestañas abiertas",
     "en": "Open tabs",
     "pt": "Abas abertas"
   },
   "tabs.open_tabs_aria": {
-    "es": "Cambiar de pestaña abierta",
-    "en": "Switch open tab",
-    "pt": "Alternar aba aberta"
+    "es": "Ver las pestañas abiertas ({{count}})",
+    "en": "See the open tabs ({{count}})",
+    "pt": "Ver as abas abertas ({{count}})"
   },
   "tabs.page_not_found": {
     "es": "Página no encontrada",
@@ -134,11 +124,6 @@
     "en": "No tabs match “{{query}}”",
     "pt": "Nenhuma aba corresponde a “{{query}}”"
   },
-  "tabs.several_windows_once_split_tile_float": {
-    "es": "Varias ventanas a la vez: dividir, mosaico y flotantes.",
-    "en": "Several windows at once: split, tile and float.",
-    "pt": "Várias janelas ao mesmo tempo: dividir, mosaico e flutuantes."
-  },
   "tabs.split_below": {
     "es": "Dividir abajo",
     "en": "Split below",
@@ -158,10 +143,5 @@
     "es": "{{title}} (cambios sin guardar)",
     "en": "{{title}} (unsaved changes)",
     "pt": "{{title}} (alterações não salvas)"
-  },
-  "tabs.window_layout": {
-    "es": "Disposición de ventanas",
-    "en": "Window layout",
-    "pt": "Disposição das janelas"
   }
 }

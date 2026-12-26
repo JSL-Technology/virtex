@@ -6,37 +6,34 @@
   </ng-template>
   <!-- Two ways to approve a document: a simple policy here, or a process with steps and branches.
        Say so, and where the other one lives (QA A-02). -->
-  <p class="ap__workflows" role="note">
+  <p class="section-note" role="note">
     {{ 'settings.approvals.workflows_note' | translate }}
     <a routerLink="/workflows" [appCanOpen]="'/workflows'">{{ 'settings.approvals.go_workflows' | translate }}</a>
   </p>
 
   @if (loading()) {
-    <p class="ap__state" role="status">{{ 'settings.sections.loading' | translate }}</p>
+    <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
   } @else if (loadError(); as message) {
-    <div class="ap__state ap__state--error" role="alert">
-      <p>{{ message }}</p>
-      <button type="button" class="secondary-button" (click)="load()">{{ 'common.retry' | translate }}</button>
-    </div>
+    <vx-error-state [detail]="message" (retry)="load()" />
   } @else {
     @if (draft(); as d) {
-      <form class="ap__editor" (ngSubmit)="save()" [attr.aria-busy]="saving()">
-        <h2 class="ap__editor-title">
+      <form class="form-section" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+        <h2 class="form-section-title">
           {{ (d.id ? 'settings.approvals.edit_title' : 'settings.approvals.new_title') | translate }}
         </h2>
 
-        <div class="ap__grid">
-          <label class="ap__field" for="ap-name">
+        <div class="form-grid">
+          <label class="field" for="ap-name">
             <span>{{ 'settings.approvals.name' | translate }} *</span>
-            <input id="ap-name" name="name" class="ap__input" type="text" maxlength="120"
+            <input id="ap-name" name="name" type="text" maxlength="120"
               [ngModel]="d.name" (ngModelChange)="patchDraft({ name: $event })" />
           </label>
 
-          <label class="ap__field" for="ap-type">
+          <label class="field" for="ap-type">
             <span>{{ 'settings.approvals.document_type' | translate }} *</span>
             @if (d.id) {
               <!-- The type is what the policy governs; changing it would be a different policy. -->
-              <input id="ap-type" class="ap__input" type="text" readonly [value]="typeKey(d.documentType) | translate" />
+              <input id="ap-type" type="text" readonly [value]="typeKey(d.documentType) | translate" />
             } @else {
               <vx-select
                 inputId="ap-type"
@@ -50,16 +47,17 @@
           </label>
         </div>
 
-        <h3 class="ap__steps-title">{{ 'settings.approvals.steps' | translate }}</h3>
-        <p class="ap__hint">{{ 'settings.approvals.steps_hint' | translate }}</p>
+        <h3 class="form-section-title">{{ 'settings.approvals.steps' | translate }}</h3>
+        <p class="section-note">{{ 'settings.approvals.steps_hint' | translate }}</p>
 
-        <table class="ap__table">
+        <div class="lines-scroll">
+        <table class="lines-table">
           <thead>
             <tr>
               <th>#</th>
               <th>{{ 'settings.approvals.min_amount' | translate }}</th>
               <th>{{ 'settings.approvals.role' | translate }}</th>
-              <th></th>
+              <th class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -67,7 +65,7 @@
               <tr>
                 <td>{{ i + 1 }}</td>
                 <td>
-                  <input class="ap__input ap__input--amount" type="number" min="0" step="0.01"
+                  <input class="ap__amount" type="number" min="0" step="0.01"
                     [name]="'min-' + i"
                     [attr.aria-label]="'settings.approvals.min_amount' | translate"
                     [ngModel]="step.minAmount" (ngModelChange)="patchStep(i, { minAmount: +$event })" />
@@ -84,8 +82,8 @@
                     [valueWith]="roleValue"
                   />
                 </td>
-                <td>
-                  <button type="button" class="secondary-button" [disabled]="d.steps.length === 1"
+                <td class="actions-column">
+                  <button type="button" class="text-button text-button--danger" [disabled]="d.steps.length === 1"
                     [attr.aria-label]="'settings.approvals.remove_step' | translate"
                     (click)="removeStep(i)">
                     {{ 'settings.approvals.remove_step' | translate }}
@@ -95,15 +93,16 @@
             }
           </tbody>
         </table>
-        <button type="button" class="secondary-button ap__add-step" (click)="addStep()">
+        </div>
+        <button type="button" class="secondary-button add-line" (click)="addStep()">
           {{ 'settings.approvals.add_step' | translate }}
         </button>
 
         @if (problem(d); as key) {
-          <p class="ap__problem" role="status">{{ key | translate }}</p>
+          <p class="section-note" role="status">{{ key | translate }}</p>
         }
 
-        <div class="ap__actions">
+        <div class="doc-actions">
           <button type="button" class="secondary-button" (click)="cancel()">{{ 'common.cancel' | translate }}</button>
           <button type="submit" class="primary-button" [disabled]="saving()">{{ 'common.save' | translate }}</button>
         </div>
@@ -118,19 +117,20 @@
       </vx-empty-state>
     }
 
+    @if (policies().length) {
     <ul class="ap__list">
       @for (policy of policies(); track policy.id) {
-        <li class="ap__card">
-          <div class="ap__card-head">
+        <li class="card">
+          <div class="card__head card__head--action">
             <div>
-              <strong>{{ policy.name }}</strong>
-              <span class="ap__type">{{ typeKey(policy.documentType) | translate }}</span>
+              <h2 class="card__title">{{ policy.name }}</h2>
+              <p class="card__subtitle">{{ typeKey(policy.documentType) | translate }}</p>
             </div>
-            <div class="ap__card-actions">
-              <button type="button" class="secondary-button" [disabled]="!!draft()" (click)="edit(policy)">
+            <div class="row-actions">
+              <button type="button" class="text-button" [disabled]="!!draft()" (click)="edit(policy)">
                 {{ 'common.edit' | translate }}
               </button>
-              <button type="button" class="secondary-button danger" [disabled]="!!draft()" (click)="remove(policy)">
+              <button type="button" class="text-button text-button--danger" [disabled]="!!draft()" (click)="remove(policy)">
                 {{ 'common.delete' | translate }}
               </button>
             </div>
@@ -145,11 +145,12 @@
         </li>
       }
     </ul>
+    }
 
     @if (!draft() && freeTypes().length === 0) {
-      <p class="ap__hint">{{ 'settings.approvals.all_types_covered' | translate }}</p>
+      <p class="section-note">{{ 'settings.approvals.all_types_covered' | translate }}</p>
     }
   }
 
-  <p class="ap__note">{{ 'settings.approvals.purchasing_note' | translate }}</p>
+  <p class="section-note">{{ 'settings.approvals.purchasing_note' | translate }}</p>
 </div>

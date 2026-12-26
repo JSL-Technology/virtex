@@ -1,151 +1,77 @@
-@use '../../../../assets/styles/form-page' as form;
-@use '../../../../assets/styles/design-system' as ds;
+@use 'assets/styles/design-system' as ds;
 
-:host {
-  @include form.form-page;
+//  Seis controles por línea: el ancho es de las líneas, no el de lectura.
+.bill-form { max-width: 90rem; }
 
-  .form-body { max-width: none; }
+.bill-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
 
-  //  Cada bloque del documento —general, líneas, desglose fiscal, totales— es
-  //  una sección. Antes eran `.card` sin estilo propio: la hoja de esta página
-  //  definía la rejilla y las líneas y daba por hecho que `.card` venía de otro
-  //  sitio, que no venía.
-  .card {
-    @include ds.surface-card;
-    padding: var(--space-5);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+//  Una línea de factura: concepto, cantidad, precio, cuenta, importe y quitar. En
+//  rejilla y no en tabla porque cada celda lleva un control, y una tabla de
+//  controles no se puede desplazar bien en pantalla estrecha.
+//
+//  La hoja estilizaba `.line-item` mientras la plantilla dibuja `.line-grid`: las
+//  cabeceras salían pegadas («DescripciónCant.PrecioCuenta…») y los controles
+//  apilados sin rejilla (QA M-11). El nombre es ahora el de la plantilla.
+.line-grid {
+  display: grid;
+  //  Ninguna columna `auto`: cada fila es su propia rejilla, y la cabecera —sin botón que
+  //  quitar— repartía el ancho distinto y sus rótulos no caían sobre sus campos.
+  grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) 8rem 2.5rem;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+
+  //  Con la tasa de impuesto de cada línea, donde el mercado las tiene (QA-11).
+  &--rated {
+    grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) 8rem 2.5rem;
   }
 
-  .form-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
+  input,
+  select { @include ds.input-base; width: 100%; min-width: 0; }
 
-    h2 {
-      margin: 0;
-      font-size: var(--text-md);
-      font-weight: var(--font-semibold);
-      color: var(--content-primary);
-    }
-  }
+  .line-total { font-variant-numeric: tabular-nums; }
 
-  .grid-form {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-    gap: var(--space-4);
-  }
-
-  //  Una línea de factura: concepto, cantidad, precio, cuenta, importe y quitar. En
-  //  rejilla y no en tabla porque cada celda lleva un control, y una tabla de
-  //  controles no se puede desplazar bien en pantalla estrecha.
-  //
-  //  La hoja estilizaba `.line-item` mientras la plantilla dibuja `.line-grid`: las
-  //  cabeceras salían pegadas («DescripciónCant.PrecioCuenta…») y los controles
-  //  apilados sin rejilla (QA M-11). El nombre es ahora el de la plantilla.
-  .quantity-cell {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-
-    input {
-      min-width: 0;
-      flex: 1;
-    }
-  }
-
-  .unit-tag {
-    color: var(--content-secondary);
+  &--head {
+    padding-bottom: var(--space-1);
+    border-bottom: 1px solid var(--border-subtle);
     font-size: var(--text-xs);
-    white-space: nowrap;
+    font-weight: var(--font-semibold);
+    color: var(--content-secondary);
   }
 
-  .line-grid {
-    display: grid;
-    //  Ninguna columna `auto`: cada fila es su propia rejilla, y la cabecera —sin botón que
-    //  quitar— repartía el ancho distinto y sus rótulos no caían sobre sus campos.
-    grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) 8rem 2.5rem;
-    gap: var(--space-2) var(--space-3);
-    align-items: center;
-
-    //  Con la tasa de impuesto de cada línea, donde el mercado las tiene (QA-11).
-    &--rated {
-      grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) 8rem 2.5rem;
-    }
-
-    input,
-    select { @include ds.input-base; width: 100%; min-width: 0; }
-
-    .line-total { font-variant-numeric: tabular-nums; }
-
-    &--head {
-      font-size: var(--text-xs);
-      font-weight: var(--font-semibold);
-      color: var(--content-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.02em;
-      padding-bottom: var(--space-1);
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    @include ds.bp-down('md') {
-      grid-template-columns: 1fr 1fr;
-      &--head { display: none; }
-    }
+  @include ds.bp-down('md') {
+    grid-template-columns: 1fr 1fr;
+    &--head { display: none; }
   }
+}
 
-  .tax-body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
+.quantity-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  input {
+    flex: 1;
+    min-width: 0;
   }
+}
 
-  .source-order {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-md);
-    background: var(--bg-info-soft);
-    color: var(--content-primary);
-    font-size: var(--text-sm);
-  }
-
-  //  Los totales, alineados a la derecha y en cifras tabulares: el neto a pagar
-  //  se compara con el total del documento de un vistazo.
-  .totals {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: var(--space-2) var(--space-6);
-    margin: 0;
-    font-variant-numeric: tabular-nums;
-
-    dt { color: var(--content-secondary); }
-    dd { margin: 0; text-align: right; color: var(--content-primary); }
-    .strong { font-weight: var(--font-semibold); }
-  }
+.unit-tag {
+  color: var(--content-secondary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 //  ── El documento del proveedor ──────────────────────────────────────────────
-.bill-document .card-body {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-
+//  La tapa del selector de archivo no se estira al ancho de la tarjeta.
 .bill-document__pick {
+  align-self: flex-start;
   cursor: pointer;
 
   &.is-busy { opacity: 0.7; cursor: progress; }
-}
-
-.bill-document__status {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--content-secondary);
 }
 
 .bill-document__files {
@@ -160,22 +86,9 @@
 }
 
 .bill-document__note {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-inline-start: 3px solid var(--border-default);
+  flex-wrap: wrap;
+  margin-block: 0;
   font-size: var(--text-sm);
-
-  a { margin-inline-start: var(--space-2); color: var(--accent-text); }
-}
-
-.bill-document__note--warning {
-  border-inline-start-color: var(--warning-border);
-  background: var(--warning-surface);
-}
-
-.bill-document__note--info {
-  border-inline-start-color: var(--info-border);
-  background: var(--info-surface);
 }
 
 .bill-document__actions {

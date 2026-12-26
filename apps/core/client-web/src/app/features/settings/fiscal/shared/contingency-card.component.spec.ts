@@ -353,7 +353,7 @@ describe('ContingencyCardComponent', () => {
       documents(pageOf([refused, invoice, unknown], { ATTENTION: 3 }));
       expect(text()).toContain('RNC comprador inválido');
       // An invoice is corrected on its own page; one of unknown fate, with the authority's documents.
-      expect([...root().querySelectorAll('td.actions a')].map((link) => link.getAttribute('href'))).toEqual(['/invoices/i1']);
+      expect([...root().querySelectorAll('td.actions-column a')].map((link) => link.getAttribute('href'))).toEqual(['/invoices/i1']);
       expect(buttons('invoices.detail.unreceived.reissue')).toHaveLength(1);
       expect(text()).toContain('settings.fiscal.contingency.review_above');
 

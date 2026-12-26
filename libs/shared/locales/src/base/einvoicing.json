@@ -44,11 +44,6 @@
     "en": "The customer “{{customer}}” has neither a CNPJ nor a CPF.",
     "pt": "O cliente «{{customer}}» não tem CNPJ nem CPF."
   },
-  "einvoicing.br.ibge_codes_issuing_state_municipality_missing": {
-    "es": "Faltam os códigos IBGE do estado e do município de emissão.",
-    "en": "The IBGE codes for the issuing state and municipality are missing.",
-    "pt": "Faltam os códigos IBGE do estado e do município de emissão."
-  },
   "einvoicing.br.line_line_has_no_key_set": {
     "es": "La línea «{{line}}» no tiene {{key}}. Defínelo en el producto: la NCM clasifica la mercancía y el CFOP la operación.",
     "en": "Line “{{line}}” has no {{key}}. Set it on the product: NCM classifies the goods and CFOP the operation.",
@@ -1508,6 +1503,11 @@
     "es": "«{{text}}»",
     "en": "“{{text}}” (not translated)",
     "pt": "“{{text}}” (sem tradução)"
+  },
+  "einvoicing.br.ibge_codes_issuing_state_municipality_missing": {
+    "es": "Faltan los códigos IBGE del estado y del municipio de emisión.",
+    "en": "The IBGE codes for the issuing state and municipality are missing.",
+    "pt": "Faltam os códigos IBGE do estado e do município de emissão."
   },
   "einvoicing.submission_environment_changed": {
     "es": "Este documento se envió al ambiente {{sentTo}} y la empresa está ahora en {{current}}: no se reenvía a otro ambiente. Revísalo; si debía tener efecto fiscal, emite un documento nuevo en el ambiente actual.",

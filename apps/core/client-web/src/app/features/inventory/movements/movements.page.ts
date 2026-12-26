@@ -17,6 +17,7 @@ import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { TableSort, VX_SORT } from '../../../shared/components/sort';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /** Where a movement's source document opens, when it has a screen of its own. */
 /**
@@ -30,9 +31,9 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 @Component({
   selector: 'app-stock-movements-page',
   standalone: true,
-  imports: [RecordLinkDirective, StockSourcePipe, ...VX_SORT, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent, VxPagerComponent, VxDateRangeComponent],
+  imports: [VxEmptyStateComponent, RecordLinkDirective, StockSourcePipe, ...VX_SORT, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent, VxPagerComponent, VxDateRangeComponent],
   templateUrl: './movements.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', './movements.page.scss'],
+  styleUrls: ['./movements.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StockMovementsPage implements OnInit {

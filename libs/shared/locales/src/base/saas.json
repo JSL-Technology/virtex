@@ -190,9 +190,9 @@
     "pt": "Esta função não declara a qual produto pertence, então não é servida a ninguém até que o declare."
   },
   "saas.resources.ai_credits": {
-    "es": "Créditos de IA",
+    "es": "créditos de IA",
     "en": "AI credits",
-    "pt": "Créditos de IA"
+    "pt": "créditos de IA"
   },
   "saas.resources.customers": {
     "es": "clientes",

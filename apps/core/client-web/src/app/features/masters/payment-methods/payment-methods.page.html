@@ -20,41 +20,41 @@
     market — and a US company read that the DGII had fixed its payment methods (QA C-06).
   -->
   @if (fixed()) {
-    <p listToolbar class="pm-note" role="note">
+    <p listToolbar class="section-note" role="note">
       {{ 'masters.payment_methods.fixed_by_authority' | translate: { authority: authority() } }}
     </p>
   }
 
   @if (editing(); as current) {
-    <form listCreate class="pm-editor card" [formGroup]="form" (ngSubmit)="save()">
-      <h2 class="pm-editor__title">
+    <form listCreate class="form-section pm-editor" [formGroup]="form" (ngSubmit)="save()">
+      <h2 class="form-section-title">
         {{ (current === 'new' ? 'masters.payment_methods.new_method' : translating() ? 'masters.payment_methods.translate_method' : 'masters.payment_methods.edit_method') | translate }}
       </h2>
-      <div class="pm-editor__grid">
-        <label class="pm-field">
+      <div class="form-grid">
+        <label class="field">
           <span>{{ 'masters.payment_methods.code' | translate }} *</span>
           <input type="text" formControlName="code" maxlength="20" autocomplete="off"
             [placeholder]="'masters.payment_methods.code_placeholder' | translate" />
-          <small class="pm-field__hint">{{ 'masters.payment_methods.code_help' | translate }}</small>
+          <small class="field-hint">{{ 'masters.payment_methods.code_help' | translate }}</small>
         </label>
-        <label class="pm-field">
+        <label class="field">
           <span>{{ 'masters.payment_methods.name' | translate }} *</span>
           <input type="text" formControlName="name" maxlength="120"
             [placeholder]="'masters.payment_methods.name_placeholder' | translate" />
         </label>
-        <label class="pm-field">
+        <label class="field">
           <span>{{ 'masters.payment_methods.kind' | translate }} *</span>
           <select formControlName="kind">
             @for (kind of kinds; track kind.value) {
               <option [value]="kind.value">{{ kind.labelKey | translate }}</option>
             }
           </select>
-          <small class="pm-field__hint">{{ 'masters.payment_methods.kind_help' | translate }}</small>
+          <small class="field-hint">{{ 'masters.payment_methods.kind_help' | translate }}</small>
         </label>
-        <label class="pm-field">
+        <label class="field">
           <span>{{ 'masters.payment_methods.fiscal_code' | translate }}</span>
           <input type="text" formControlName="fiscalCode" maxlength="10" autocomplete="off" />
-          <small class="pm-field__hint">
+          <small class="field-hint">
             @if (authority()) {
               {{ 'masters.payment_methods.fiscal_code_help_authority' | translate: { authority: authority() } }}
             } @else {
@@ -67,7 +67,7 @@
       @if (form.touched && form.invalid) {
         <p class="field-error" role="alert">{{ 'masters.payment_methods.form_invalid' | translate }}</p>
       }
-      <div class="pm-editor__actions">
+      <div class="doc-actions">
         <button type="submit" class="primary-button" [disabled]="busy()">{{ 'common.save' | translate }}</button>
         <button type="button" class="secondary-button" (click)="cancel()">{{ 'common.cancel' | translate }}</button>
       </div>
@@ -83,7 +83,7 @@
           <th appSortHeader="kind">{{ 'masters.payment_methods.kind' | translate }}</th>
           <th appSortHeader="fiscalCode">{{ 'masters.payment_methods.fiscal_code' | translate }}</th>
           <th appSortHeader="isActive">{{ 'masters.payment_methods.status' | translate }}</th>
-          <th class="text-right">{{ 'common.actions' | translate }}</th>
+          <th class="actions-column">{{ 'common.actions' | translate }}</th>
         </tr>
       </thead>
       <tbody>
@@ -98,22 +98,22 @@
                 {{ (method.isActive ? 'masters.payment_methods.active' : 'masters.payment_methods.retired_badge') | translate }}
               </vx-badge>
             </td>
-            <td class="text-right">
-              <span class="row-actions" *appHasPermission="'treasury:manage_accounts'">
+            <td class="actions-column">
+              <div class="row-actions" *appHasPermission="'treasury:manage_accounts'">
                 @if (editable() && !method.isSystem) {
-                  <button type="button" class="secondary-button" [disabled]="busy()" (click)="startEdit(method)">
+                  <button type="button" class="secondary-button is-small" [disabled]="busy()" (click)="startEdit(method)">
                     {{ 'masters.payment_methods.edit' | translate }}
                   </button>
-                  <button type="button" class="secondary-button" [disabled]="busy()" (click)="toggleActive(method)">
+                  <button type="button" class="secondary-button is-small" [disabled]="busy()" (click)="toggleActive(method)">
                     {{ (method.isActive ? 'masters.payment_methods.retire' : 'masters.payment_methods.reinstate') | translate }}
                   </button>
                 } @else {
                   <!-- Fixed by the authority, or a market whose catalogue is not edited: only how it reads. -->
-                  <button type="button" class="secondary-button" [disabled]="busy()" (click)="startTranslate(method)">
+                  <button type="button" class="secondary-button is-small" [disabled]="busy()" (click)="startTranslate(method)">
                     {{ 'masters.payment_methods.translate' | translate }}
                   </button>
                 }
-              </span>
+              </div>
             </td>
           </tr>
         }

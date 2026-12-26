@@ -44,6 +44,7 @@ import { CountryNamesService } from '../../../core/i18n/countries';
  */
 @Component({
   selector: 'app-intl-phone-input',
+  host: { class: 'vx-control' },
   standalone: true,
   imports: [CommonModule, TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,

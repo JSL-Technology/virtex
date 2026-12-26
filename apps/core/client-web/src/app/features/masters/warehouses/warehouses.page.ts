@@ -18,6 +18,7 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VxNameTranslationsComponent } from '../../../shared/components/name-translations';
 import type { LocalizedName } from '@virtex/shared/types';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * Where stock is held.
@@ -35,7 +36,7 @@ import type { LocalizedName } from '@virtex/shared/types';
 @Component({
   selector: 'app-warehouses-page',
   standalone: true,
-  imports: [...VX_SORT, CanOpenDirective, RouterLink, HasPermissionDirective, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ListShellComponent, FormsModule, ...VX_FORM_A11Y, VxBadgeComponent, VxBranchPickerComponent, VxBranchLabelComponent, VxNameTranslationsComponent],
+  imports: [VxEmptyStateComponent, ...VX_SORT, CanOpenDirective, RouterLink, HasPermissionDirective, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ListShellComponent, FormsModule, ...VX_FORM_A11Y, VxBadgeComponent, VxBranchPickerComponent, VxBranchLabelComponent, VxNameTranslationsComponent],
   templateUrl: './warehouses.page.html',
   styleUrls: ['./warehouses.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

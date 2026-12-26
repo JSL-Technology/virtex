@@ -3,12 +3,13 @@ import { RouterLink } from '@angular/router';
 import { LucideAngularModule, ArrowUp, ArrowDown } from 'lucide-angular';
 
 import { TranslateModule, FORMAT_PIPES, accountNameOf, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
-import { ListShellComponent } from '../../../shared/components/gestures';
+import { PageShellComponent } from '../../../shared/components/gestures';
 import { DateRangeValue, VxDateRangeComponent, completeRange } from '../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { NotificationService } from '../../../core/services/notification';
 import { BudgetsService, VarianceLine, VarianceReport, isFavourable } from '../data/budgets.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * Actual against budget, per account, over a run of months (audit H-16).
@@ -29,9 +30,9 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 @Component({
   selector: 'app-variance-analysis-page',
   standalone: true,
-  imports: [...VX_SORT, ...VX_FORM_A11Y, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxDateRangeComponent],
+  imports: [VxEmptyStateComponent, ...VX_SORT, ...VX_FORM_A11Y, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, PageShellComponent, VxDateRangeComponent],
   templateUrl: './variance-analysis.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', './variance-analysis.page.scss'],
+  styleUrls: ['./variance-analysis.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VarianceAnalysisPage implements OnInit {

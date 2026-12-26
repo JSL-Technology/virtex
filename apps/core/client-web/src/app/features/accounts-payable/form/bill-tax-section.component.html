@@ -1,12 +1,12 @@
 <div class="tax-section" [formGroup]="form()" [attr.aria-busy]="quotes.pending()">
   @if (quotes.failed()) {
-    <p class="tax-note tax-note--warning" role="status">{{ 'accounts_payable.form.quote_unavailable' | translate }}</p>
+    <p class="tax-note" role="status">{{ 'accounts_payable.form.quote_unavailable' | translate }}</p>
   }
 
   <!-- El impuesto: el que dan las tasas de las líneas, o el que dice el comprobante. -->
   <section class="tax-block" [attr.aria-label]="'accounts_payable.form.tax_charged' | translate">
     @if (taxTyped()) {
-      <div class="grid-form">
+      <div class="form-grid tax-fields">
         <div class="form-field">
           <label for="taxAmount">{{ 'accounts_payable.form.tax_charged' | translate }}</label>
           <input type="number" id="taxAmount" formControlName="taxAmount" step="0.01" min="0">
@@ -19,7 +19,7 @@
         }
       </div>
       @if (ratedLines() && taxStated()) {
-        <button type="button" class="link-button" (click)="useLinesTax()">
+        <button type="button" class="text-button" (click)="useLinesTax()">
           {{ 'accounts_payable.form.tax_use_lines' | translate: { amount: (quote()?.computedTaxAmount ?? 0 | vxNumber: '1.2-2') } }}
         </button>
       }
@@ -30,7 +30,7 @@
         <span class="tax-figure__source">{{ 'accounts_payable.form.tax_from_lines' | translate }}</span>
       </div>
       @if (!companyIssued()) {
-        <button type="button" class="link-button" (click)="adjustTax()">{{ 'accounts_payable.form.tax_adjust' | translate }}</button>
+        <button type="button" class="text-button" (click)="adjustTax()">{{ 'accounts_payable.form.tax_adjust' | translate }}</button>
       }
     }
     @for (problem of taxProblems(); track problem.messageKey) {
@@ -49,7 +49,7 @@
     <!-- Lo que la ley manda retener, con su norma; retener otra cosa pide un motivo. -->
     <section class="tax-block" [attr.aria-label]="'accounts_payable.form.withholdings' | translate">
       @if (withholdingStated()) {
-        <div class="grid-form">
+        <div class="form-grid tax-fields">
           <div class="form-field">
             <label for="taxWithheld">{{ 'accounts_payable.form.tax_withheld' | translate }}</label>
             <input type="number" id="taxWithheld" formControlName="taxWithheld" step="0.01" min="0">
@@ -72,17 +72,17 @@
             {{ 'accounts_payable.form.withholding_expected' | translate: (q.suggested | vxParams) }}
           </p>
         }
-        <button type="button" class="link-button" (click)="useRegimes()">{{ 'accounts_payable.form.withholding_use_regimes' | translate }}</button>
+        <button type="button" class="text-button" (click)="useRegimes()">{{ 'accounts_payable.form.withholding_use_regimes' | translate }}</button>
       } @else if (!supplierId()) {
         <p class="field-hint">{{ 'accounts_payable.form.withholding_choose_supplier' | translate }}</p>
       } @else if (quote(); as q) {
         @if (q.openQuestion === 'SUPPLIER_NOT_CLASSIFIED') {
-          <p class="tax-note tax-note--warning" role="status">
+          <p class="tax-note" role="status">
             {{ 'accounts_payable.form.withholding_supplier_not_classified' | translate }}
             <a appCanOpen [routerLink]="['/contacts/suppliers', supplierId(), 'edit']">{{ 'accounts_payable.form.withholding_complete_supplier' | translate }}</a>
           </p>
         } @else if (q.openQuestion === 'FOREIGN_CONCEPT_NOT_STATED') {
-          <p class="tax-note tax-note--warning" role="status">{{ 'accounts_payable.form.withholding_foreign_concept' | translate }}</p>
+          <p class="tax-note" role="status">{{ 'accounts_payable.form.withholding_foreign_concept' | translate }}</p>
         } @else if (q.regimes.length === 0) {
           <p class="field-hint">{{ 'accounts_payable.form.withholding_none' | translate }}</p>
         }
@@ -97,7 +97,7 @@
             </span>
           </div>
         }
-        <button type="button" class="link-button" (click)="adjustWithholding()">{{ 'accounts_payable.form.withholding_adjust' | translate }}</button>
+        <button type="button" class="text-button" (click)="adjustWithholding()">{{ 'accounts_payable.form.withholding_adjust' | translate }}</button>
       } @else if (quotes.pending()) {
         <p class="field-hint" role="status">{{ 'accounts_payable.form.calculating' | translate }}</p>
       }
@@ -107,11 +107,11 @@
   <!-- Sin nada que declarar aquí —documento propio de una empresa que no acredita el impuesto— no hay sección. -->
   @if (!allCost() || !companyIssued()) {
     <section class="tax-block">
-      <button type="button" class="link-button" [attr.aria-expanded]="otherShown()" aria-controls="bill-other-amounts" (click)="showOther.set(!showOther())">
+      <button type="button" class="text-button" [attr.aria-expanded]="otherShown()" aria-controls="bill-other-amounts" (click)="showOther.set(!showOther())">
         {{ 'accounts_payable.form.other_amounts' | translate }} · {{ (otherShown() ? 'accounts_payable.form.hide' : 'accounts_payable.form.show') | translate }}
       </button>
       @if (otherShown()) {
-        <div class="grid-form" id="bill-other-amounts">
+        <div class="form-grid tax-fields" id="bill-other-amounts">
           @if (!allCost()) {
             <div class="form-field">
               <label for="taxToCost">{{ 'accounts_payable.form.tax_carried_cost' | translate }}</label>

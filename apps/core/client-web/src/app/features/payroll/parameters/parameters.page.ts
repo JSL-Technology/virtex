@@ -22,6 +22,7 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { PageShellComponent } from '../../../shared/components/gestures';
 
 /** A bracket as the editor holds it: the rate as the percentage a person types. */
 interface BracketDraft {
@@ -76,6 +77,7 @@ interface CompanyParameterDraft {
   selector: 'app-payroll-parameters-page',
   standalone: true,
   imports: [
+    PageShellComponent,
     NonePipe,
     CommonModule,
     LucideAngularModule,

@@ -437,7 +437,7 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
 export const COLLECTIONS_DECLARATION: SectionDeclaration = {
   section: 'collections',
   anchor: 'collections',
-  titleKey: 'settings.declarations.collections',
+  titleKey: 'settings.declarations.payment_reminders',
   groups: [],
   policies: [
     {

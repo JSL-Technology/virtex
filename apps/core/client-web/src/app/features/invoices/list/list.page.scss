@@ -1,9 +1,6 @@
-@use '../../../../assets/styles/list-page' as list;
 @use '../../../../assets/styles/design-system' as ds;
 
 :host {
-  @include list.list-page;
-
   //  Filtro de estado. Va en la barra del armazón, junto a la búsqueda, porque
   //  ambos hacen lo mismo —reducir el conjunto— y separarlos obliga a buscarlos
   //  en dos sitios.

@@ -1,16 +1,10 @@
 <div class="rm">
   @if (!hasTarget()) {
     <!-- ── Finder: opened from the menu, with no document in the address ── -->
-    <section class="rm-finder" aria-labelledby="rm-finder-title">
-      <div class="rm-finder__intro">
-        <lucide-icon [img]="ShareIcon" [size]="36" class="rm-finder__icon" aria-hidden="true" />
-        <h1 id="rm-finder-title" class="rm-finder__title">{{ 'relationship_map.title' | translate }}</h1>
-        <p class="rm-finder__text">{{ 'relationship_map.finder.intro' | translate }}</p>
-      </div>
-
+    <vx-page-shell titleKey="relationship_map.title" subtitleKey="relationship_map.finder.intro" width="reading">
       <form class="rm-finder__form" role="search" data-view-control (submit)="$event.preventDefault()">
-        <label class="rm-finder__field rm-finder__field--grow">
-          <span class="rm-finder__label">{{ 'relationship_map.finder.number' | translate }}</span>
+        <label class="form-field rm-finder__number">
+          <span>{{ 'relationship_map.finder.number' | translate }}</span>
           <span class="rm-finder__input-wrap">
             <lucide-icon [img]="SearchIcon" [size]="16" aria-hidden="true" />
             <input
@@ -24,9 +18,9 @@
             />
           </span>
         </label>
-        <label class="rm-finder__field">
-          <span class="rm-finder__label">{{ 'relationship_map.finder.type' | translate }}</span>
-          <select class="rm-finder__select" [value]="searchType()" (change)="searchType.set($any($event.target).value)">
+        <label class="form-field">
+          <span>{{ 'relationship_map.finder.type' | translate }}</span>
+          <select [value]="searchType()" (change)="searchType.set($any($event.target).value)">
             <option value="">{{ 'relationship_map.finder.all_types' | translate }}</option>
             @for (info of types(); track info.type) {
               @if (info.searchable) {
@@ -37,7 +31,7 @@
         </label>
       </form>
 
-      <div class="rm-finder__results" aria-live="polite">
+      <div aria-live="polite">
         @if (searching()) {
           <p class="rm-finder__hint">{{ 'relationship_map.finder.searching' | translate }}</p>
         } @else if (results(); as hits) {
@@ -70,7 +64,7 @@
           <p class="rm-finder__hint">{{ 'relationship_map.empty_hint' | translate }}</p>
         }
       </div>
-    </section>
+    </vx-page-shell>
   } @else {
     <!-- ── Header: what this is, and the tools ── -->
     <header class="rm__header">
@@ -180,8 +174,8 @@
           </li>
         }
       </ul>
-      <ul class="rm__legend rm__legend--lines">
-        <li class="rm__legend-item"><span class="rm__line rm__line--flow"></span>{{ categoryKey('flow') | translate }}</li>
+      <ul class="rm__legend">
+        <li class="rm__legend-item"><span class="rm__line"></span>{{ categoryKey('flow') | translate }}</li>
         <li class="rm__legend-item"><span class="rm__line rm__line--settlement"></span>{{ categoryKey('settlement') | translate }}</li>
         <li class="rm__legend-item"><span class="rm__line rm__line--posting"></span>{{ categoryKey('posting') | translate }}</li>
         <li class="rm__legend-item"><span class="rm__line rm__line--reversal"></span>{{ categoryKey('reversal') | translate }}</li>
@@ -356,13 +350,13 @@
 
           <div class="rm-panel__actions">
             @if (canOpen(node)) {
-              <button type="button" class="rm-btn rm-btn--primary" (click)="open(node)">
+              <button type="button" class="primary-button is-small" (click)="open(node)">
                 <lucide-icon [img]="OpenIcon" [size]="15" aria-hidden="true" />
                 {{ 'relationship_map.panel.open' | translate }}
               </button>
             }
             @if (!node.root && !node.restricted) {
-              <button type="button" class="rm-btn" (click)="reroot(node)">
+              <button type="button" class="secondary-button is-small" (click)="reroot(node)">
                 <lucide-icon [img]="CenterIcon" [size]="15" aria-hidden="true" />
                 {{ 'relationship_map.panel.reroot' | translate }}
               </button>

@@ -33,7 +33,6 @@
   margin-inline: auto;
 }
 
-
 // ── Enlaces legales ──────────────────────────────────────────────────────────
 .footer-nav {
   display: flex;
@@ -99,11 +98,5 @@
   .footer-nav {
     justify-content: center;
     gap: var(--space-4);
-  }
-
-  //  En columna, el menú desplegado a la izquierda se sale de la pantalla.
-  .dropdown-menu {
-    left: 50%;
-    transform: translateX(-50%);
   }
 }

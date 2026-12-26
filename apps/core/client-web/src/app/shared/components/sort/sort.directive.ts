@@ -23,9 +23,9 @@ export class VxSortDirective {
   standalone: true,
   imports: [LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-sort-header', '[attr.aria-sort]': 'ariaSort()' },
+  host: { '[attr.aria-sort]': 'ariaSort()' },
   template: `<button type="button" class="vx-sort" [class.vx-sort--active]="ariaSort() !== 'none'" (click)="toggle()">
-    <span class="vx-sort__label"><ng-content /></span>
+    <span><ng-content /></span>
     <lucide-icon class="vx-sort__icon" [img]="icon()" size="13" aria-hidden="true" />
   </button>`,
   styles: `

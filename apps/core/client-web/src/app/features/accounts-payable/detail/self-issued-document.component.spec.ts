@@ -190,7 +190,7 @@ describe('SelfIssuedDocumentComponent', () => {
     httpMock.expectOne(url).flush({}, { status: 503, statusText: 'Unavailable' });
     fixture.detectChanges();
     expect(text()).toContain('accounts_payable.detail.self_issued_load_failed');
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.link-button')?.click();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('vx-error-state button')?.click();
     answer(documentOf());
     expect(text()).toContain('E410000000007');
   });

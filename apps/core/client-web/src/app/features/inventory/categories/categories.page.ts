@@ -12,9 +12,9 @@ import {
   ProductCategory,
 } from '../../../core/api/product-categories.service';
 import { VxBadgeComponent } from '../../../shared/components/badge';
-import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /** One row as the table draws it: the category plus how deep it sits in the tree. */
 interface CategoryRow {
@@ -43,7 +43,7 @@ interface CategoryRow {
 @Component({
   selector: 'app-categories-page',
   standalone: true,
-  imports: [EditOnlyDirective, NonePipe, CommonModule, LucideAngularModule, TranslateModule, ListShellComponent, VxBadgeComponent],
+  imports: [VxEmptyStateComponent, EditOnlyDirective, CommonModule, LucideAngularModule, TranslateModule, ListShellComponent, VxBadgeComponent],
   templateUrl: './categories.page.html',
   styleUrls: ['./categories.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

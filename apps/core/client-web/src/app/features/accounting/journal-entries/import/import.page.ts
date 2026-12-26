@@ -1,8 +1,8 @@
 import { Component, ChangeDetectionStrategy, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { LucideAngularModule, UploadCloud, ChevronLeft, AlertTriangle, Check } from 'lucide-angular';
+import { Router } from '@angular/router';
+import { LucideAngularModule, UploadCloud, AlertTriangle, Check } from 'lucide-angular';
 
 import {
   ImportColumnMapping,
@@ -13,6 +13,8 @@ import { NotificationService } from '../../../../core/services/notification';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxAmountComponent } from '../../../../shared/components/amount';
+import { VxErrorStateComponent } from '../../../../shared/components/feedback';
+import { PageShellComponent } from '../../../../shared/components/gestures';
 
 /**
  * The fields a file has to supply, and whether it may leave one out.
@@ -56,13 +58,12 @@ const DATE_FORMATS = ['dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd', 'dd-MM-yyyy', 'd
 @Component({
   selector: 'app-journal-entry-import-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxAmountComponent],
+  imports: [PageShellComponent, CommonModule, FormsModule, LucideAngularModule, VxErrorStateComponent, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxAmountComponent],
   templateUrl: './import.page.html',
   styleUrls: ['./import.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class JournalEntryImportPage {
-  protected readonly BackIcon = ChevronLeft;
   protected readonly UploadIcon = UploadCloud;
   protected readonly WarningIcon = AlertTriangle;
   protected readonly CheckIcon = Check;
@@ -90,6 +91,10 @@ export class JournalEntryImportPage {
   });
 
   readonly hasPostableEntries = computed(() => (this.preview()?.validEntriesCount ?? 0) > 0);
+
+  protected leave(): void {
+    this.router.navigateByUrl('/accounting/journal-entries');
+  }
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;

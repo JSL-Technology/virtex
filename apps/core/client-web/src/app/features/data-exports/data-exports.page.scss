@@ -1,77 +1,9 @@
-@use '../../../assets/styles/list-page' as list;
-@use '../../../assets/styles/design-system' as ds;
+.export-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+  padding: var(--space-4);
 
-:host {
-  @include list.list-page;
-
-  .export-form {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-    padding: var(--space-4);
-    @include ds.surface-card;
-  }
-
-  .form-field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-
-    label,
-    .input-label {
-      font-size: var(--text-xs);
-      color: var(--content-secondary);
-    }
-
-    select {
-      @include ds.input-base;
-      height: var(--control-height-md);
-      min-width: 14rem;
-    }
-  }
-
-  //  Elegir formato es una decisión entre dos, así que se ven las dos: un
-  //  desplegable escondería la mitad de la respuesta detrás de un clic.
-  .button-group {
-    display: inline-flex;
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-
-    button {
-      padding: 0 var(--space-4);
-      height: var(--control-height-md);
-      border: 0;
-      background: var(--surface-raised);
-      color: var(--content-secondary);
-      font: inherit;
-      cursor: pointer;
-      @include ds.transition(background-color, color);
-
-      + button { border-left: 1px solid var(--border-default); }
-
-      &.active {
-        background: var(--accent-surface);
-        color: var(--accent-text);
-        font-weight: var(--font-semibold);
-      }
-
-      @include ds.focus-ring-inset;
-    }
-  }
-
-  .section-title {
-    margin: 0;
-    font-size: var(--text-md);
-    font-weight: var(--font-semibold);
-    color: var(--content-secondary);
-  }
-
-  .spinner {
-    animation: vx-spin 0.9s linear infinite;
-    @include ds.bp-reduced-motion { animation: none; }
-  }
-
-  .download-btn { padding-inline: var(--space-3); }
+  select { min-width: 14rem; }
 }

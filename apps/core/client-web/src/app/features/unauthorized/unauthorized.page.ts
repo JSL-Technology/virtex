@@ -3,17 +3,30 @@ import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
-import { ArrowLeft, CreditCard, LayoutGrid, LucideAngularModule, Mail, ShieldAlert, Sparkles } from 'lucide-angular';
+import { ArrowLeft, CreditCard, LayoutGrid, type LucideIconData, LucideAngularModule, Mail, ShieldAlert, Sparkles } from 'lucide-angular';
 import { isPlatformModule, isSaasFeatureKey, planFeatureLabelKey, type PlatformModule, type SaasFeatureKey } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../environments/environment';
+import { NoticeShellComponent } from '../../shared/components/gestures';
 import { DialogService } from '../../core/services/dialog.service';
 import { NotificationService } from '../../core/services/notification';
 import { AuthService } from '../../core/services/auth';
 import { resolveRoute } from '../../core/modules/module-registry';
 import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
 import { pathWithoutOrganization } from '../../core/tenancy/organization-url';
+
+interface Refusal {
+  icon: LucideIconData;
+  tone: 'info' | 'danger';
+  titleKey: string;
+  bodyKey: string;
+  /** Who to turn to, when the person cannot settle it here. */
+  askKey: string | null;
+  /** The way to the plans or products, for whoever may see them. */
+  plansKey: string | null;
+  requestable: boolean;
+}
 
 /**
  * Why a screen did not open, and what to do about it.
@@ -33,18 +46,15 @@ import { pathWithoutOrganization } from '../../core/tenancy/organization-url';
 @Component({
   selector: 'app-unauthorized-page',
   standalone: true,
-  imports: [LucideAngularModule, RouterLink, TranslateModule],
+  imports: [LucideAngularModule, NoticeShellComponent, RouterLink, TranslateModule],
   templateUrl: './unauthorized.page.html',
   styleUrls: ['./unauthorized.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UnauthorizedPage {
-  protected readonly ShieldAlertIcon = ShieldAlert;
-  protected readonly PlanIcon = Sparkles;
   protected readonly MailIcon = Mail;
   protected readonly BackIcon = ArrowLeft;
   protected readonly BillingIcon = CreditCard;
-  protected readonly ProductIcon = LayoutGrid;
 
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
@@ -86,6 +96,42 @@ export class UnauthorizedPage {
 
   /** Whoever may see the subscription is shown the plans; anyone else, who to ask. */
   readonly canSeePlans = computed(() => this.auth.hasPermissions(['billing:view']));
+
+  /** What is said, and what is offered, for the reason it did not open. */
+  protected readonly refusal = computed<Refusal>(() => {
+    const reason = this.module() ? 'product' : this.feature() ? 'plan' : null;
+    if (!reason)
+      return {
+        icon: ShieldAlert,
+        tone: 'danger',
+        titleKey: 'unauthorized.access_denied',
+        bodyKey: this.screenKey() ? 'unauthorized.screen_refused' : 'unauthorized.refused',
+        askKey: 'unauthorized.ask_for_it',
+        plansKey: null,
+        requestable: true,
+      };
+    const plans = this.canSeePlans();
+    // Not in the company's products or plan: no role grants it, so there is no access to ask for.
+    return reason === 'product'
+      ? {
+          icon: LayoutGrid,
+          tone: 'info',
+          titleKey: 'saas.product_required.title',
+          bodyKey: 'saas.product_required.body',
+          askKey: plans ? null : 'saas.product_required.ask_admin',
+          plansKey: plans ? 'saas.product_required.see_products' : null,
+          requestable: false,
+        }
+      : {
+          icon: Sparkles,
+          tone: 'info',
+          titleKey: 'saas.plan_required.title',
+          bodyKey: 'saas.plan_required.body',
+          askKey: plans ? null : 'saas.plan_required.ask_admin',
+          plansKey: plans ? 'saas.plan_required.see_plans' : null,
+          requestable: false,
+        };
+  });
 
   /** The company's home, with its prefix: the page sits outside the company's routes. */
   readonly home = computed(() => this.organization.urlFor('/overview'));

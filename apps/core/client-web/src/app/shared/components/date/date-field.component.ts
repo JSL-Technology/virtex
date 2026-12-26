@@ -85,7 +85,7 @@ let nextId = 0;
   `,
   styleUrls: ['./date-field.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-date-field' },
+  host: { class: 'vx-control' },
 })
 export class VxDateFieldComponent implements ControlValueAccessor {
   /**

@@ -1,7 +1,6 @@
-//  Ajuste de auditoría: lo propio sobre `document-form.scss`, el mismo armazón que los demás documentos.
+//  Ajuste de auditoría: lo propio sobre el vocabulario de un documento (`document-page`).
 @use '../../../../../assets/styles/design-system' as ds;
 
-.field > label { @include ds.field-label; margin-bottom: 0; }
 .aa-label { @include ds.field-label; margin-bottom: 0; }
 .aa-hint { @include ds.field-hint; }
 

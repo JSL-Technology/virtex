@@ -19,6 +19,7 @@ import {
 } from './cashflow.service';
 import { AiService } from '../data/ai.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { PageShellComponent } from '../../../shared/components/gestures';
 
 const POLL_MS = 5000;
 const pending = (status: string | undefined | null) => status === 'QUEUED' || status === 'RUNNING';
@@ -35,7 +36,7 @@ const pending = (status: string | undefined | null) => status === 'QUEUED' || st
 @Component({
   selector: 'app-cashflow-page',
   standalone: true,
-  imports: [NonePipe, VxNumberInputDirective, FormsModule, KeyValuePipe, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, CashflowChartComponent],
+  imports: [PageShellComponent, NonePipe, VxNumberInputDirective, FormsModule, KeyValuePipe, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, CashflowChartComponent],
   templateUrl: './cashflow.page.html',
   styleUrl: './cashflow.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -91,6 +92,10 @@ export class CashflowPage implements OnInit {
   }
 
   load(): void {
+    if (this.error()) {
+      this.loading.set(true);
+      this.error.set(null);
+    }
     this.api.overview().subscribe({
       next: (overview) => {
         this.overview.set(overview);

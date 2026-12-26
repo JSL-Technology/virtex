@@ -5,6 +5,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../../../environments/environment';
 import { NotificationService } from '../../../../core/services/notification';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxSpinnerComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 
 export interface MailSettings {
   senderName: string;
@@ -36,7 +37,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 @Component({
   selector: 'app-smtp-settings-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, TranslateModule],
+  imports: [VxSpinnerComponent, VxErrorStateComponent, FormsModule, ...VX_FORM_A11Y, TranslateModule],
   templateUrl: './smtp.page.html',
   styleUrls: ['./smtp.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

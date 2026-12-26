@@ -16,6 +16,7 @@ import { environment } from '../../../../../environments/environment';
 import { NotificationService } from '../../../../core/services/notification';
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../../shell';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { VxSpinnerComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 
 /** One prefix's layout, as the API keeps it (`GET/PUT /pos/scale-label-formats`). */
 export interface ScaleLabelFormatRow {
@@ -120,7 +121,7 @@ function sameRows(a: readonly ScaleLabelFormatRow[], b: readonly ScaleLabelForma
 @Component({
   selector: 'app-scale-label-settings-page',
   standalone: true,
-  imports: [NonePipe, TranslateModule, SettingsSaveBarComponent],
+  imports: [VxSpinnerComponent, VxErrorStateComponent, NonePipe, TranslateModule, SettingsSaveBarComponent],
   templateUrl: './scale-labels.page.html',
   styleUrls: ['./scale-labels.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -45,7 +45,7 @@ let nextId = 0;
   `,
   styleUrls: ['./moment-field.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-moment-field' },
+  host: { class: 'vx-control' },
 })
 export class VxMomentFieldComponent {
   private readonly locale = inject(LocaleStore);

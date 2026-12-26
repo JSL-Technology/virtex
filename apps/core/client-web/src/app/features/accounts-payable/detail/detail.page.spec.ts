@@ -9,6 +9,7 @@ import type { VendorBill } from '../../../core/services/accounts-payable';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { offerOf } from '../../../../testing/document-actions';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { VendorBillDetailPage } from './detail.page';
 
 describe('VendorBillDetailPage', () => {
@@ -16,7 +17,7 @@ describe('VendorBillDetailPage', () => {
   let httpMock: HttpTestingController;
   let address: ReplaySubject<ParamMap>;
   const dialog = { prompt: jest.fn(), confirm: jest.fn() };
-  const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), showError: jest.fn() };
+  const notifications = { showSuccess: jest.fn(), showWarning: jest.fn(), showHttpError: jest.fn(), showError: jest.fn() };
   const AP = `${environment.apiUrl}/accounts-payable`;
 
   const show = (over: Partial<VendorBill> = {}) => {
@@ -67,6 +68,20 @@ describe('VendorBillDetailPage', () => {
     fixture = TestBed.createComponent(VendorBillDetailPage);
     httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+  });
+
+  // V-14: a bill posted at once, for want of any approval policy, answered «se envió a aprobación».
+  it.each([
+    ['OPEN', 'showSuccess', 'accounts_payable.detail.submitted.open'],
+    ['PENDING_APPROVAL', 'showSuccess', 'accounts_payable.detail.submitted.pending_approval'],
+    ['ON_HOLD', 'showWarning', 'accounts_payable.detail.submitted.on_hold'],
+  ] as const)('says what became of a submitted bill: %s', async (status, tone, key) => {
+    show({ status: 'DRAFT' });
+    jest.spyOn(TestBed.inject(ConsequencesService), 'ask').mockResolvedValue({} as never);
+    void fixture.componentInstance.submitForApproval();
+    await settle();
+    httpMock.expectOne(`${AP}/b1/submit-for-approval`).flush({ id: 'b1', status });
+    expect(notifications[tone]).toHaveBeenCalledWith(key);
   });
 
   it('reads the bill once however many times it was read before, and another after one that failed', () => {

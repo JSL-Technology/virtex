@@ -160,6 +160,7 @@ const TAB_TYPE_BY_KIND: Record<WindowKind, TabType> = {
   [WindowKind.DRAFT]: TabType.WIZARD,
   [WindowKind.INBOX]: TabType.UTILITY,
   [WindowKind.OVERVIEW]: TabType.REPORT,
+  [WindowKind.NOTICE]: TabType.UTILITY,
   //  Una hoja de cálculo o un terminal de venta se abandonan y se retoman como un asistente: hay
   //  trabajo a medias dentro, así que la pestaña tiene que decirlo igual que lo dice un borrador.
   [WindowKind.CANVAS]: TabType.WIZARD,

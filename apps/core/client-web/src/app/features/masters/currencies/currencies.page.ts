@@ -15,6 +15,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * The currencies the tenant transacts in.
@@ -33,9 +34,8 @@ import { VX_SORT, sortable } from '../../../shared/components/sort';
 @Component({
   selector: 'app-currencies-page',
   standalone: true,
-  imports: [...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ListShellComponent, FormsModule, ...VX_FORM_A11Y, VxBadgeComponent],
+  imports: [VxEmptyStateComponent, ...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ListShellComponent, FormsModule, ...VX_FORM_A11Y, VxBadgeComponent],
   templateUrl: './currencies.page.html',
-  styleUrls: ['./currencies.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CurrenciesPage implements OnInit {

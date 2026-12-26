@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, AlertTriangle, Calendar, FileDown, RefreshCw } from 'lucide-angular';
+import { LucideAngularModule, AlertTriangle, FileDown, RefreshCw } from 'lucide-angular';
 
 import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { StatementExportService } from '../../../../core/export/statement-export.service';
@@ -16,7 +16,8 @@ import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { ExportLanguagePreference } from '../../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../../shared/components/export-language';
 import { NotificationService } from '../../../../core/services/notification';
-import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { PageShellComponent } from '../../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../../shared/components/feedback';
 
 /**
  * The balance sheet.
@@ -38,7 +39,7 @@ import { NonePipe } from '../../../../core/http/reads/none.pipe';
 @Component({
   selector: 'app-balance-sheet-page',
   standalone: true,
-  imports: [NonePipe, VxExportLanguageComponent, CommonModule, FormsModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxAmountComponent, VxDimensionFilterComponent, VxDateFieldComponent],
+  imports: [PageShellComponent, VxEmptyStateComponent, VxExportLanguageComponent, CommonModule, FormsModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxAmountComponent, VxDimensionFilterComponent, VxDateFieldComponent],
   templateUrl: './balance-sheet.page.html',
   styleUrls: ['./balance-sheet.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,7 +53,6 @@ export class BalanceSheetPage {
 
   protected readonly ExportIcon = FileDown;
   protected readonly RefreshIcon = RefreshCw;
-  protected readonly CalendarIcon = Calendar;
   protected readonly WarningIcon = AlertTriangle;
 
   readonly asOfDate = signal(todayIso());

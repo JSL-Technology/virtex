@@ -1,9 +1,10 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, Search, Inbox, X } from 'lucide-angular';
+import { LucideAngularModule, Search, X } from 'lucide-angular';
 import { refreshWhenStale } from '../../../core/data/data-version.service';
 import { injectMissingReads } from '../../../core/http/reads/window-surface';
 import { KeyboardScrollDirective } from '../../directives/keyboard-scroll.directive';
+import { VxEmptyStateComponent } from '../feedback/empty-state.component';
 import { VxErrorStateComponent } from '../feedback/error-state.component';
 import { VxUnknownStateComponent } from '../feedback/unknown-state.component';
 
@@ -44,7 +45,7 @@ import { VxUnknownStateComponent } from '../feedback/unknown-state.component';
 @Component({
   selector: 'vx-list-shell',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, VxErrorStateComponent, VxUnknownStateComponent, KeyboardScrollDirective],
+  imports: [TranslateModule, LucideAngularModule, VxEmptyStateComponent, VxErrorStateComponent, VxUnknownStateComponent, KeyboardScrollDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './list-shell.component.html',
   styleUrls: ['./list-shell.component.scss'],
@@ -115,7 +116,6 @@ export class ListShellComponent {
   protected readonly SKELETON = [1, 2, 3, 4, 5, 6] as const;
 
   protected readonly SearchIcon = Search;
-  protected readonly InboxIcon = Inbox;
   protected readonly ClearIcon = X;
 
   /**

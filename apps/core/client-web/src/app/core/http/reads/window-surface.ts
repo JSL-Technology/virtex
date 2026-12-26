@@ -1,4 +1,4 @@
-import { InjectionToken, Signal, computed, effect, inject, signal } from '@angular/core';
+import { InjectionToken, Signal, afterEveryRender, computed, effect, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { resourceNameKey, type ReadFailureKind } from './read-failure';
 import { WindowReadsService } from './window-reads.service';
@@ -27,8 +27,13 @@ export interface MissingReads {
   /** «Almacenes, Impuestos»: what is missing, by the name its own screen has. */
   names(): string;
   reload(): void;
-  /** While `active`, the piece calling this explains the problem and the window's notice keeps quiet. */
-  explainWhile(active: () => boolean): void;
+  /**
+   * While this piece is on screen it explains the problem, and the window's notice keeps quiet.
+   *
+   * On screen, not merely created: a list keeps the empty state its page gives it ready behind its
+   * rows, and that one, which nobody sees, was silencing the notice about what the rows are missing.
+   */
+  explainWhileDrawn(piece: Element): void;
 }
 
 /**
@@ -60,9 +65,11 @@ export function injectMissingReads(): MissingReads {
       return [...new Set(keys)].filter((key): key is string => !!key).map((key) => translate.instant(key) as string).join(', ');
     },
     reload: () => surface.reload(),
-    explainWhile: (active) => {
+    explainWhileDrawn: (piece) => {
+      const drawn = signal(false);
+      afterEveryRender({ read: () => drawn.set(piece.isConnected) });
       effect((onCleanup) => {
-        if (active()) onCleanup(reads.explain(surface.id));
+        if (drawn()) onCleanup(reads.explain(surface.id));
       });
     },
   };
@@ -77,5 +84,5 @@ const NOTHING_MISSING: MissingReads = {
   explained: NEVER,
   names: () => '',
   reload: () => undefined,
-  explainWhile: () => undefined,
+  explainWhileDrawn: () => undefined,
 };

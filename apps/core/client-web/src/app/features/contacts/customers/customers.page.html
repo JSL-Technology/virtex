@@ -48,7 +48,7 @@
             <td>{{ customer.email || '—' }}</td>
             <td class="nowrap">{{ (customer.phone | vxPhone) || '—' }}</td>
             <td class="actions-column">
-              <div class="action-buttons">
+              <div class="row-actions">
                 <a
                   *appHasPermission="'accounting:view'"
                   [routerLink]="['/accounting/partner-ledger']"
@@ -69,7 +69,7 @@
                 @if (!customer.isFinalConsumer) {
                   <button *appHasPermission="'customers:delete'"
                     type="button"
-                    class="icon-button delete"
+                    class="icon-button icon-button--danger"
                     [attr.aria-label]="'contacts.customers.delete' | translate"
                     (click)="deleteCustomer(customer)"
                   >

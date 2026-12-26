@@ -20,6 +20,7 @@ import { InboundMailInboxComponent } from '../../../inbound-mail/inbound-mail-in
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { rowSections } from '../../../../shared/components/action-bar';
 import { quoteActions } from '../data/quote.actions';
+import { VxEmptyStateComponent } from '../../../../shared/components/feedback';
 
 /** The colour each state carries. Expired overrides the stored state: it is what matters. */
 export const QUOTE_TONE: Record<QuoteStatus, VxTone> = {
@@ -41,7 +42,7 @@ export const QUOTE_STATUSES: QuoteStatus[] = ['DRAFT', 'SENT', 'ACCEPTED', 'REJE
 @Component({
   selector: 'app-quotes-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, InboundMailInboxComponent, ...VX_SORT, RowLinkDirective, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
+  imports: [VxEmptyStateComponent, ...VX_CONTEXT_MENU, InboundMailInboxComponent, ...VX_SORT, RowLinkDirective, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
   templateUrl: './quotes.page.html',
   styleUrls: ['./quotes.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

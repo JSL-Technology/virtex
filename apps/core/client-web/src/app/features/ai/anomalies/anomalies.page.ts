@@ -14,6 +14,7 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AiService, Anomaly, AnomalySeverity, AnomalyStatus, EngineRun } from '../data/ai.service';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 export const SEVERITY_TONE: Record<AnomalySeverity, VxTone> = {
   CRITICAL: 'danger',
@@ -56,9 +57,9 @@ const TRANSLATED_VALUES = new Set(['direction', 'reason', 'reasons', 'action', '
 @Component({
   selector: 'app-ai-anomalies-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent, VxBadgeComponent, HasPermissionDirective],
+  imports: [VxEmptyStateComponent, FormsModule, ...VX_FORM_A11Y, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent, VxBadgeComponent, HasPermissionDirective],
   templateUrl: './anomalies.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', './anomalies.page.scss'],
+  styleUrls: ['./anomalies.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AnomaliesPage implements OnInit {

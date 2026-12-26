@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { CheckCircle, Download, File, Loader, LucideAngularModule, ShieldCheck, UploadCloud } from 'lucide-angular';
+import { Download, File, LucideAngularModule, ShieldCheck, UploadCloud } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES, translateOrLiteral } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -16,6 +16,8 @@ import { NotificationService } from '../../core/services/notification';
 import { VxBadgeComponent } from '../../shared/components/badge';
 import { transferStatusKey, transferStatusTone } from '../data-exports/transfer-status';
 import { NonePipe } from '../../core/http/reads/none.pipe';
+import { PageShellComponent } from '../../shared/components/gestures';
+import { VxSpinnerComponent } from '../../shared/components/feedback';
 
 /** Above this the file is refused by the API anyway; said before uploading it. */
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -38,7 +40,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 @Component({
   selector: 'app-data-imports-page',
   standalone: true,
-  imports: [NonePipe, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent],
+  imports: [VxSpinnerComponent, PageShellComponent, NonePipe, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent],
   templateUrl: './data-imports.page.html',
   styleUrls: ['./data-imports.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,8 +70,6 @@ export class DataImportsPage implements OnInit {
   protected readonly DownloadIcon = Download;
   protected readonly FileIcon = File;
   protected readonly ValidateIcon = ShieldCheck;
-  protected readonly SuccessIcon = CheckCircle;
-  protected readonly ProcessingIcon = Loader;
   protected readonly statusTone = transferStatusTone;
   protected readonly statusKey = transferStatusKey;
 

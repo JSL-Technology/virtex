@@ -12,10 +12,7 @@
     <span>{{ 'entry_templates.page.new' | translate }}</span>
   </a>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'entry_templates.page.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'entry_templates.page.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="entry_templates.page.empty_title" descriptionKey="entry_templates.page.empty_help" />
 
   <div class="table-container card">
     <table class="data-table">

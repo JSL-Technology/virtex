@@ -18,6 +18,7 @@ import { addCard, changeCard, moveCard, removeCard, tidy } from './board/board-l
 import { BOARD_COLUMNS, INDICATORS, INDICATOR_IDS, type ChartType, type IndicatorId, type PlacedIndicator } from './board/indicator-catalogue';
 import { IndicatorsStore } from './data/indicators.store';
 import { IndicatorCardComponent } from './widgets/indicator-card.component';
+import { PageShellComponent } from '../../shared/components/gestures';
 
 const CHART_TYPE_KEYS: Record<ChartType, string> = {
   column: 'indicators.chart.type.column',
@@ -39,7 +40,7 @@ type Tile = GridsterItem & { card: PlacedIndicator };
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [GridsterModule, LucideAngularModule, TranslateModule, VxDialogComponent, PinnedChartsComponent, IndicatorCardComponent, KeyboardScrollDirective],
+  imports: [PageShellComponent, GridsterModule, LucideAngularModule, TranslateModule, VxDialogComponent, PinnedChartsComponent, IndicatorCardComponent, KeyboardScrollDirective],
   providers: [BoardService, IndicatorsStore],
   templateUrl: './dashboard.page.html',
   styleUrls: ['./dashboard.page.scss'],

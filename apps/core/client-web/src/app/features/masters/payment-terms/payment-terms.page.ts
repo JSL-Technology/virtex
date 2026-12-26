@@ -7,6 +7,7 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { CustomersService } from '../../../core/api/customers.service';
 import { ErrorHandlerService } from '../../../core/services/error-handler.service';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 interface PaymentTermInUse {
   name: string;
@@ -33,9 +34,8 @@ interface PaymentTermInUse {
 @Component({
   selector: 'app-payment-terms-page',
   standalone: true,
-  imports: [...VX_SORT, LucideAngularModule, TranslateModule, ListShellComponent],
+  imports: [VxEmptyStateComponent, ...VX_SORT, LucideAngularModule, TranslateModule, ListShellComponent],
   templateUrl: './payment-terms.page.html',
-  styleUrls: ['./payment-terms.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PaymentTermsPage implements OnInit {

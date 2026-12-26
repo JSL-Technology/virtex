@@ -35,7 +35,7 @@ const EVIDENCE_TYPES = '.pdf,.png,.jpg,.jpeg,.xlsx,.xls,.csv,.docx,.doc';
   standalone: true,
   imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
   templateUrl: './audit-adjustment-detail.page.html',
-  styleUrls: ['../../../../shared/styles/document-form.scss', './audit-adjustment-detail.page.scss'],
+  styleUrls: ['./audit-adjustment-detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuditAdjustmentDetailPage implements OnInit {

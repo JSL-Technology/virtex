@@ -68,7 +68,7 @@ describe('NotificationsPage', () => {
     notificationService.loadFailed.set(true);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('notifications.load_failed');
-    expect(fixture.nativeElement.querySelector('.empty-invite')).toBeNull();
+    expect(fixture.nativeElement.querySelector('vx-empty-state')).toBeNull();
 
     (fixture.nativeElement.querySelector('[role="alert"] button') as HTMLButtonElement).click();
     expect(notificationService.fetchNotifications).toHaveBeenCalledTimes(2);

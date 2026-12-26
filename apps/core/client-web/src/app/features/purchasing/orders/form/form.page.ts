@@ -64,7 +64,6 @@ import { roundTyped } from '@virtex/shared/money';
     DraftShellComponent,
     ...VX_FORM_A11Y, VxBadgeComponent, VxLifecycleStripComponent, VxAmountComponent, VxDateFieldComponent, ...VX_SELECT],
   templateUrl: './form.page.html',
-  styleUrls: ['./form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PurchaseOrderFormPage implements OnInit {

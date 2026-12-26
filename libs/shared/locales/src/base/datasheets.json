@@ -339,6 +339,11 @@
     "en": "Owner",
     "pt": "Proprietário"
   },
+  "datasheets.panel": {
+    "es": "Panel de la hoja",
+    "en": "Sheet panel",
+    "pt": "Painel da planilha"
+  },
   "datasheets.param_parameter_required": {
     "es": "Falta el parámetro «{{param}}».",
     "en": "The “{{param}}” parameter is required.",
@@ -380,7 +385,9 @@
     "pt": "Folha {{number}}"
   },
   "datasheets.title": {
-    "literal": "DataSheets"
+    "es": "Hojas de datos",
+    "en": "Data sheets",
+    "pt": "Planilhas de dados"
   },
   "datasheets.untitled_book": {
     "en": "Untitled workbook",

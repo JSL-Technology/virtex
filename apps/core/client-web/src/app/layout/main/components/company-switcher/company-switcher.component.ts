@@ -1,5 +1,5 @@
 import { RoleNamePipe } from '../../../../shared/pipes/role-name.pipe';
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, ElementRef, OnInit, inject, signal, computed, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Building, Check, ChevronsUpDown, Plus, Settings, Search, Mail, X } from 'lucide-angular';
@@ -17,7 +17,8 @@ import { StorageUrlPipe } from '../../../../shared/pipes/storage-url.pipe';
   standalone: true,
   imports: [RoleNamePipe, CommonModule, TranslateModule, LucideAngularModule, ClickOutsideDirective, StorageUrlPipe],
   templateUrl: './company-switcher.component.html',
-  styleUrls: ['./company-switcher.component.scss']
+  styleUrls: ['./company-switcher.component.scss'],
+  host: { '(keydown.escape)': 'escape($event)' },
 })
 export class CompanySwitcherComponent implements OnInit {
   private readonly consequences = inject(ConsequencesService);
@@ -31,6 +32,8 @@ export class CompanySwitcherComponent implements OnInit {
   /** The invitation whose answer is in flight, so its buttons cannot be pressed twice. */
   answering = signal<string | null>(null);
   invitationError = signal<string | null>(null);
+
+  private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
   isOpen = signal(false);
   searchQuery = signal('');
@@ -132,6 +135,15 @@ export class CompanySwitcherComponent implements OnInit {
     // Never while a switch is in flight: closing would hide the only place the failure is shown.
     if (this.switching()) return;
     this.isOpen.set(false);
+  }
+
+  /** Escape closes this list, and not the drawer it is in on a phone; the focus returns to its button. */
+  escape(event: Event): void {
+    if (!this.isOpen()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeDropdown();
+    this.trigger().nativeElement.focus();
   }
 
   /**

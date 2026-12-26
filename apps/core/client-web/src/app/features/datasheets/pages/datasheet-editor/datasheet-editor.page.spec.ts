@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { of, throwError, timer } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ViewportService } from '../../../../core/services/viewport.service';
 import { DatasheetGridComponent } from '../../components/datasheet-grid.component';
 import { DatasheetSidebarComponent } from '../../components/datasheet-sidebar.component';
 import type { SheetCells } from '../../components/sheet-cells';
@@ -32,6 +33,8 @@ class GridStub {
   figuresNow = () => ({ TOTAL_SALES: 1500 });
   setContent = (content: string) => this.written.push(content);
   refresh = () => (this.asked += 1);
+  inserted: unknown[][] = [];
+  insertRows = (rows: unknown[][]) => (this.inserted = rows);
 }
 
 @Component({ selector: 'app-datasheet-sidebar', standalone: true, template: '' })
@@ -61,6 +64,7 @@ describe('DatasheetEditorPage', () => {
     { nameEn: 'TOTAL_SALES', nameEs: 'VENTA_TOTAL', module: 'FINANCIAL' },
     { nameEn: 'PRODUCT_COST', nameEs: 'COSTO_PRODUCTO', module: 'INVENTORY', params: ['ref'] },
   ];
+  const compact = signal(false);
   const service = { getBook: jest.fn(), getVariables: jest.fn(), saveBook: jest.fn() };
 
   async function open(id = 'b1') {
@@ -68,6 +72,7 @@ describe('DatasheetEditorPage', () => {
       imports: [DatasheetEditorPage],
       providers: [
         { provide: DatasheetVariablesService, useValue: service },
+        { provide: ViewportService, useValue: { compact } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id }) } } },
       ],
     });
@@ -89,6 +94,7 @@ describe('DatasheetEditorPage', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    compact.set(false);
     service.getBook.mockReturnValue(of(book));
     service.getVariables.mockReturnValue(of(variables));
     service.saveBook.mockReturnValue(of(book));
@@ -100,6 +106,26 @@ describe('DatasheetEditorPage', () => {
 
     expect(el.querySelector('[role="alert"]')).not.toBeNull();
     expect(el.querySelector('.editor-container')).toBeNull();
+  });
+
+  const shown = (el: HTMLElement) => !el.querySelector<HTMLElement>('.sidebar-container')?.hidden;
+
+  it('en un escritorio, el panel está al lado de la hoja', async () => {
+    expect(shown((await open()).el)).toBe(true);
+  });
+
+  it('en un teléfono la taparía: se abre cuando se pide y se aparta al importar', async () => {
+    compact.set(true);
+    const { el, press, grid, fixture } = await open();
+    expect(shown(el)).toBe(false);
+    await press('datasheets.panel');
+    expect(shown(el)).toBe(true);
+
+    const rows = [['QA', 1]];
+    fixture.debugElement.query((node) => node.componentInstance instanceof SidebarStub).componentInstance.imported.emit(rows);
+    await settled(fixture);
+    expect(grid().inserted).toEqual(rows);
+    expect(shown(el)).toBe(false);
   });
 
   it('reintentar la abre, y guardar manda la hoja con su identificador y sus celdas', async () => {

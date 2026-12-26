@@ -101,14 +101,14 @@ describe('AuthorityConductCardComponent', () => {
       offered: dominican.offered,
       limitations: { CERTIFICATION: ['einvoicing.do.certification_no_directory'] },
     });
-    const note = fixture.nativeElement.querySelector('.authority-note') as HTMLElement;
+    const note = fixture.nativeElement.querySelector('[data-testid="authority-note"]') as HTMLElement;
     expect(note.getAttribute('role')).toBe('note');
     expect(note.textContent).toContain('einvoicing.do.certification_no_directory');
   });
 
   it('shows no limitation of another environment', () => {
     create({ ...dominican, limitations: { CERTIFICATION: ['einvoicing.do.certification_no_directory'] } });
-    expect(fixture.nativeElement.querySelector('.authority-note')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="authority-note"]')).toBeNull();
   });
 
   it('moves to production only once confirmed, through its own route', async () => {

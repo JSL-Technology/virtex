@@ -1,3 +1,5 @@
+@use 'assets/styles/design-system' as ds;
+
 // =============================================================================
 //  KEYBOARD SHORTCUTS DIALOG  (Teams-style)
 // =============================================================================
@@ -290,6 +292,9 @@
   &:focus-within .ks__icon-btn,
   &--custom .ks__reset {
     opacity: 1;
+  }
+  @include ds.bp-touch {
+    .ks__icon-btn { opacity: 1; }
   }
 
   // A rebound shortcut reads as "touched": tinted rail + a hint of surface.

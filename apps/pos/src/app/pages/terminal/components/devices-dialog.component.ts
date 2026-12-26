@@ -184,7 +184,7 @@ const CHARSET_SAMPLE = '\u00c1\u00c9\u00cd\u00d3\u00da \u00e1\u00e9\u00ed\u00f3\
         </fieldset>
 
         @if (simulators) {
-          <fieldset class="simulator" data-testid="pos-devices-simulator">
+          <fieldset data-testid="pos-devices-simulator">
             <legend>{{ 'pos.devices.simulator' | translate }}</legend>
             <p class="field-hint">{{ 'pos.devices.simulator_hint' | translate }}</p>
             <label class="field">

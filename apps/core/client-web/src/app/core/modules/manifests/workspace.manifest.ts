@@ -25,7 +25,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
     {
       // An external AI agent asking to act as the signed-in person (MCP, OAuth). Reached from the agent, not the menu.
       path: 'oauth/consent',
-      kind: WindowKind.OVERVIEW,
+      kind: WindowKind.NOTICE,
       permission: 'ai_copilot:use',
       // An external agent acts through the assistant: on the plans that include it.
       feature: 'ai_assistant',
@@ -153,11 +153,13 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       //  Un asistente de tres pasos, no una lista: elegir el tipo de dato, subir el fichero y
       //  revisar el resultado. Declararlo LIST obligaba a medirlo con la anatomía de una lista.
       path: 'data-imports',
-      kind: WindowKind.CANVAS,
+      kind: WindowKind.OVERVIEW,
       permission: 'settings:edit_company',
       titleKey: 'page_titles.data_imports',
       icon: 'UploadCloud',
       entityKeyFn: () => 'workspace:data-imports',
+      // Work under way —the file, the mapping—: a click elsewhere must not take its place.
+      previewable: false,
       load: () => import('../../../features/data-imports/data-imports.page').then((m) => m.DataImportsPage),
     },
     {
@@ -187,7 +189,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       // The client-side extension runtime: where enabled UI extensions actually render, each in
       // its own sandboxed iframe host.
       path: 'extensions/run',
-      kind: WindowKind.CANVAS,
+      kind: WindowKind.OVERVIEW,
       permission: 'extensions:view',
       titleKey: 'page_titles.extensions_runtime',
       icon: 'Puzzle',
@@ -199,7 +201,7 @@ export const WORKSPACE_MODULE: ModuleManifest = {
     },
     {
       path: 'unauthorized',
-      kind: WindowKind.OVERVIEW,
+      kind: WindowKind.NOTICE,
       permission: 'authenticated',
       titleKey: 'page_titles.access_denied',
       icon: 'ShieldAlert',

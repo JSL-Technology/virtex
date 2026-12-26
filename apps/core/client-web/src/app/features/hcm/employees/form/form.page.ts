@@ -58,7 +58,6 @@ import { NonePipe } from '../../../../core/http/reads/none.pipe';
     DraftShellComponent,
     ...VX_FORM_A11Y, VxDateFieldComponent],
   templateUrl: './form.page.html',
-  styleUrls: ['./form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EmployeeFormPage implements OnInit {

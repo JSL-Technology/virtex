@@ -28,7 +28,6 @@ import { sumAmounts } from '@virtex/shared/money';
   standalone: true,
   imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, VxAmountComponent, VxBranchLabelComponent, HasPermissionDirective],
   templateUrl: './payment-detail.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorPaymentDetailPage implements OnInit {

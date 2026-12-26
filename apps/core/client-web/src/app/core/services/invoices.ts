@@ -90,6 +90,8 @@ export interface Invoice {
   fiscalAttributes?: Record<string, string>;
   fiscalNumber?: string | null;
   fiscalDocumentType?: string | null;
+  /** Whether its type is an electronic one in the company's market. Only the document's page is told. */
+  electronic?: boolean;
   fiscalNumberExpiresAt?: string | null;
   customerId: string;
   customerName: string;

@@ -37,7 +37,7 @@
 //  Dos columnas en escritorio, una en móvil. `.full-width` ocupa la fila
 //  entera: los campos largos —correo, dirección, nombre de empresa— no deben
 //  partirse en media caja.
-@mixin form-grid {
+@mixin fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-5);

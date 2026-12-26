@@ -11,7 +11,6 @@ import {
   Trash2,
   ShieldCheck,
   RefreshCw,
-  Loader,
 } from 'lucide-angular';
 import { ListShellComponent } from '../../shared/components/gestures';
 import {
@@ -25,6 +24,8 @@ import { ConsequencesService } from '../../core/consequences/consequences.servic
 import { NotificationService } from '../../core/services/notification';
 import { VX_SORT, sortable } from '../../shared/components/sort';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
+import { VxEmptyStateComponent, VxSpinnerComponent } from '../../shared/components/feedback';
+import { VxBadgeComponent } from '../../shared/components/badge';
 
 /**
  * The extensions manager: install signed extensions into the tenant, grant them capabilities, run
@@ -37,7 +38,12 @@ import { HasPermissionDirective } from '../../shared/directives/has-permission.d
 @Component({
   selector: 'app-extensions-page',
   standalone: true,
-  imports: [HasPermissionDirective, ...VX_SORT, 
+  imports: [
+    VxBadgeComponent,
+    VxEmptyStateComponent,
+    VxSpinnerComponent,
+    HasPermissionDirective,
+    ...VX_SORT,
     CommonModule,
     RouterLink,
     ReactiveFormsModule,
@@ -66,7 +72,6 @@ export class ExtensionsPage {
   protected readonly TrashIcon = Trash2;
   protected readonly ShieldIcon = ShieldCheck;
   protected readonly RefreshIcon = RefreshCw;
-  protected readonly LoaderIcon = Loader;
 
   private readonly auth = inject(AuthService);
   readonly extensions = signal<ExtensionSummary[]>([]);

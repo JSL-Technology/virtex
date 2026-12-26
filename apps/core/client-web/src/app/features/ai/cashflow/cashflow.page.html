@@ -1,20 +1,16 @@
-<section class="cf">
-  <header class="cf__header">
-    <div>
-      <h1 class="cf__title">{{ 'ai.cashflow.title' | translate }}</h1>
-      <p class="cf__subtitle">{{ 'ai.cashflow.subtitle' | translate }}</p>
-    </div>
-    <button type="button" class="secondary-button" [disabled]="refreshing() || runInProgress()" (click)="refresh()">
-      <lucide-icon [img]="RefreshIcon" size="16" aria-hidden="true"></lucide-icon>
-      <span>{{ (runInProgress() ? 'ai.cashflow.running' : 'ai.cashflow.refresh') | translate }}</span>
-    </button>
-  </header>
+<vx-page-shell
+  titleKey="ai.cashflow.title"
+  subtitleKey="ai.cashflow.subtitle"
+  [loading]="loading()"
+  [error]="error()"
+  (reload)="load()"
+>
+  <button pageActions type="button" class="secondary-button" [disabled]="refreshing() || runInProgress()" (click)="refresh()">
+    <lucide-icon [img]="RefreshIcon" size="16" aria-hidden="true"></lucide-icon>
+    <span>{{ (runInProgress() ? 'ai.cashflow.running' : 'ai.cashflow.refresh') | translate }}</span>
+  </button>
 
-  @if (loading()) {
-    <p class="cf__muted">{{ 'ai.cashflow.loading' | translate }}</p>
-  } @else if (error(); as message) {
-    <p class="cf__error" role="alert">{{ message }}</p>
-  } @else if (!projection()) {
+  @if (!projection()) {
     <div class="card cf__empty">
       <p class="cf__empty-title">{{ (runInProgress() ? 'ai.cashflow.first_run_title' : 'ai.cashflow.never_run_title') | translate }}</p>
       <p class="cf__muted">{{ 'ai.cashflow.never_run_help' | translate }}</p>
@@ -106,9 +102,9 @@
       <section class="card cf__panel">
         <div class="cf__panel-head">
           <h2 class="cf__h2">{{ 'ai.cashflow.documents.title' | translate }}</h2>
-          <div class="cf__toggle" role="group" [attr.aria-label]="'ai.cashflow.documents.title' | translate">
-            <button type="button" class="secondary-button" [class.is-active]="docKind() === 'RECEIVABLE'" [attr.aria-pressed]="docKind() === 'RECEIVABLE'" (click)="setDocKind('RECEIVABLE')">{{ 'ai.cashflow.documents.receivables' | translate }}</button>
-            <button type="button" class="secondary-button" [class.is-active]="docKind() === 'PAYABLE'" [attr.aria-pressed]="docKind() === 'PAYABLE'" (click)="setDocKind('PAYABLE')">{{ 'ai.cashflow.documents.payables' | translate }}</button>
+          <div class="segmented" role="group" [attr.aria-label]="'ai.cashflow.documents.title' | translate">
+            <button type="button" [attr.aria-pressed]="docKind() === 'RECEIVABLE'" (click)="setDocKind('RECEIVABLE')">{{ 'ai.cashflow.documents.receivables' | translate }}</button>
+            <button type="button" [attr.aria-pressed]="docKind() === 'PAYABLE'" (click)="setDocKind('PAYABLE')">{{ 'ai.cashflow.documents.payables' | translate }}</button>
           </div>
           <label class="cf__sort">
             <span>{{ 'ai.cashflow.documents.sort' | translate }}</span>
@@ -266,4 +262,4 @@
       <p class="cf__muted cf__method">{{ 'ai.cashflow.method' | translate }}</p>
     }
   }
-</section>
+</vx-page-shell>

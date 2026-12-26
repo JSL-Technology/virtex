@@ -96,7 +96,7 @@ describe('TransitionPreviewComponent', () => {
 
   it('no deja confirmar lo que el servidor dijo que no se puede ejecutar', async () => {
     const el = await render(blocked);
-    const confirm = el.querySelector('.btn-primary') as HTMLButtonElement;
+    const confirm = el.querySelector('.primary-button') as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
   });
 
@@ -122,7 +122,7 @@ describe('TransitionPreviewComponent', () => {
 
   it('deja confirmar cuando el servidor dice que se puede', async () => {
     const el = await render(executable);
-    const confirm = el.querySelector('.btn-primary') as HTMLButtonElement;
+    const confirm = el.querySelector('.primary-button') as HTMLButtonElement;
     expect(confirm.disabled).toBe(false);
 
     // What it hands over is the consent the request asks for, not a bare «yes».

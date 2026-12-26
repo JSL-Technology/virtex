@@ -9,6 +9,7 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { NotificationService } from '../../../core/services/notification';
 import { AccountsPayableService, ReceivedDocumentAnswer, ReceivedPurchaseDocument } from '../../../core/services/accounts-payable';
 import { ReceivedAnswerComponent } from './answer/received-answer.component';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * The suppliers' electronic documents the company's receptor accepted. Each is a purchase: entered
@@ -18,9 +19,8 @@ import { ReceivedAnswerComponent } from './answer/received-answer.component';
 @Component({
   selector: 'app-received-purchase-documents-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, HasPermissionDirective, ReceivedAnswerComponent],
+  imports: [VxEmptyStateComponent, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, HasPermissionDirective, ReceivedAnswerComponent],
   templateUrl: './received.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReceivedPurchaseDocumentsPage implements OnInit {

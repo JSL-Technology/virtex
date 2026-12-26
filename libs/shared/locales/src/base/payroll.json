@@ -55,9 +55,7 @@
     "pt": "Retenção federal do imposto de renda"
   },
   "payroll.company_parameters.seed.fica_medicare": {
-    "es": "Medicare (FICA)",
-    "en": "Medicare (FICA)",
-    "pt": "Medicare (FICA)"
+    "literal": "Medicare (FICA)"
   },
   "payroll.company_parameters.seed.fica_medicare_additional": {
     "es": "Medicare adicional",

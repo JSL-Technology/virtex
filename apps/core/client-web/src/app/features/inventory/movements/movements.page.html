@@ -40,10 +40,7 @@
   </div>
   <vx-date-range listFilters [(from)]="from" [(to)]="to" (rangeChange)="onRangeChange($event)" />
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'inventory.movements.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'inventory.movements.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="inventory.movements.empty_title" descriptionKey="inventory.movements.empty_help" />
 
   <div class="table-container card">
     <table class="data-table" [appSort]="sort">
@@ -93,7 +90,7 @@
                 @if (row.lotId) {
                   <a class="table-link" [routerLink]="['/inventory/lots', row.lotId]">{{ row.lotCode }}</a>
                   @if (row.lotExpiryDate) {
-                    <span class="muted"> · {{ row.lotExpiryDate | vxDate: 'date' }}</span>
+                    <span class="text-tertiary"> · {{ row.lotExpiryDate | vxDate: 'date' }}</span>
                   }
                 }
               </td>

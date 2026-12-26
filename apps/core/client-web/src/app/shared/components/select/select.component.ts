@@ -109,7 +109,7 @@ function fold(text: string): string {
   styleUrls: ['./select.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-select',
+    class: 'vx-control',
     '[class.vx-select--disabled]': 'isDisabled()',
     '[class.vx-select--open]': 'panelOpen()',
   },

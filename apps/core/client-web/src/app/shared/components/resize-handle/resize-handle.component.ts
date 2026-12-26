@@ -39,7 +39,6 @@ import {
   styleUrls: ['./resize-handle.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-resize-handle',
     role: 'separator',
     'aria-orientation': 'vertical',
     tabindex: '0',

@@ -11,6 +11,8 @@ import { ActiveOrganizationService } from '../../../../core/tenancy/active-organ
 import { VX_SELECT } from '../../../../shared/components/select';
 import { FiscalYear, FiscalYearsService, YearEndCheckId, YearEndReadiness } from '../../data/fiscal-years.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { PageShellComponent } from '../../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../../shared/components/feedback';
 
 /** The copy and the place to fix each check. Literal keys, so the catalogue check sees them. */
 const CHECKS: Record<YearEndCheckId, { label: string; failing: string; link?: string; fragment?: string }> = {
@@ -35,7 +37,7 @@ const CHECKS: Record<YearEndCheckId, { label: string; failing: string; link?: st
 @Component({
   selector: 'app-annual-close-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, LucideAngularModule, ...VX_SELECT, ...FORMAT_PIPES],
+  imports: [PageShellComponent, VxEmptyStateComponent, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, LucideAngularModule, ...VX_SELECT, ...FORMAT_PIPES],
   templateUrl: './annual-close.page.html',
   styleUrls: ['./annual-close.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

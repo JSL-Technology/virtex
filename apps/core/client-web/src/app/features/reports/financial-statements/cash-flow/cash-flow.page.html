@@ -1,52 +1,46 @@
-<div class="subview-container">
-  <div class="subview-header">
-    <h1>{{ 'reports.cash_flow.statement_cash_flows' | translate }}</h1>
-    <div class="header-actions">
-      <!--
-        Los dos extremos eran dos `<input type="date">` sueltos: ninguno acotaba al otro y nadie
-        comprobaba el orden, así que un rango invertido devolvía un informe VACÍO y ningún
-        mensaje — que se lee como «no hay datos en este período».
-      -->
-      <vx-date-range
-        class="report-range"
-        [from]="startDate()"
-        [to]="endDate()"
-        fromLabelKey="reports.common.from"
-        toLabelKey="reports.common.to"
-        [required]="true"
-        [presets]="periodPresets"
-        (rangeChange)="onPeriodChange($event)"
-      />
-      <!--
-        A real export.
-        The balance sheet carried the download icon on a button whose handler is `load()`, so the
-        one affordance in the whole reports section that looked like a download refreshed the page.
-      -->
-      <vx-export-language />
-      <button class="secondary-button" type="button" [disabled]="!report()" (click)="exportCsv()">
-        <lucide-icon [img]="ExportIcon" size="16"></lucide-icon>
-        <span>{{ 'reports.common.export' | translate }}</span>
-      </button>
-      <button class="primary-button" type="button" (click)="load()">
-        <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
-        <span>{{ 'reports.common.refresh' | translate }}</span>
-      </button>
-    </div>
-  </div>
+<vx-page-shell
+  titleKey="reports.cash_flow.statement_cash_flows"
+  [loading]="loading()"
+  [error]="failed() ? 'reports.common.report_could_not_loaded' : null"
+  (reload)="load()"
+>
+  <ng-container pageControls>
+    <!--
+      Los dos extremos eran dos `<input type="date">` sueltos: ninguno acotaba al otro y nadie
+      comprobaba el orden, así que un rango invertido devolvía un informe VACÍO y ningún
+      mensaje — que se lee como «no hay datos en este período».
+    -->
+    <vx-date-range
+      [from]="startDate()"
+      [to]="endDate()"
+      fromLabelKey="reports.common.from"
+      toLabelKey="reports.common.to"
+      [required]="true"
+      [presets]="periodPresets"
+      (rangeChange)="onPeriodChange($event)"
+    />
+  </ng-container>
 
-  @if (loading()) {
-    <p class="report-state">{{ 'reports.common.loading' | translate }}</p>
-  } @else if (failed()) {
-    <p class="report-state report-state--error">
-      {{ 'reports.common.report_could_not_loaded' | translate }}
-      <button class="secondary-button" type="button" (click)="load()">
-        {{ 'reports.common.try_again' | translate }}
-      </button>
-    </p>
-  } @else if (report(); as data) {
+  <ng-container pageActions>
+    <!--
+      A real export.
+      The balance sheet carried the download icon on a button whose handler is `load()`, so the
+      one affordance in the whole reports section that looked like a download refreshed the page.
+    -->
+    <vx-export-language />
+    <button class="secondary-button" type="button" [disabled]="!report()" (click)="exportCsv()">
+      <lucide-icon [img]="ExportIcon" size="16"></lucide-icon>
+      <span>{{ 'reports.common.export' | translate }}</span>
+    </button>
+    <button class="secondary-button" type="button" (click)="load()">
+      <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
+      <span>{{ 'reports.common.refresh' | translate }}</span>
+    </button>
+  </ng-container>
+
+  @if (report(); as data) {
     <div class="report-container card">
       <div class="report-header">
-        <h2>{{ 'reports.cash_flow.statement_cash_flows' | translate }}</h2>
         <p>
           {{ data.period.startDate | vxDate: 'dateLong' }} — {{ data.period.endDate | vxDate: 'dateLong' }}
           · {{ data.ledger.name | vxName: data.ledger.nameTranslations }} ({{ data.ledger.currency }})
@@ -79,7 +73,7 @@
               <div class="subsection-title">{{ 'reports.cash_flow.items_did_not_move_cash' | translate }}</div>
               @for (movement of data.operating.nonCashAdjustments; track movement.accountId) {
                 <div class="report-line">
-                  <span class="account-label"><span class="account-code">{{ movement.code }}</span> {{ movement.name | vxName }}</span>
+                  <span><span class="account-code">{{ movement.code }}</span> {{ movement.name | vxName }}</span>
                   <vx-amount class="amount" [value]="movement.amount" />
                 </div>
               }
@@ -91,7 +85,7 @@
               <div class="subsection-title">{{ 'reports.cash_flow.changes_working_capital' | translate }}</div>
               @for (movement of data.operating.workingCapitalChanges; track movement.accountId) {
                 <div class="report-line">
-                  <span class="account-label"><span class="account-code">{{ movement.code }}</span> {{ movement.name | vxName }}</span>
+                  <span><span class="account-code">{{ movement.code }}</span> {{ movement.name | vxName }}</span>
                   <vx-amount class="amount" [value]="movement.amount" />
                 </div>
               }
@@ -120,7 +114,7 @@
           </div>
           @for (movement of data.investing.movements; track movement.accountId) {
             <div class="report-line gross-line">
-              <span class="account-label"><span class="account-code">{{ movement.code }}</span> {{ movement.name | vxName }}</span>
+              <span><span class="account-code">{{ movement.code }}</span> {{ movement.name | vxName }}</span>
               <vx-amount class="amount" [value]="movement.inflow" />
               <vx-amount class="amount" [value]="movement.outflow" />
               <vx-amount class="amount" [value]="movement.amount" />
@@ -145,7 +139,7 @@
           </div>
           @for (movement of data.financing.movements; track movement.accountId) {
             <div class="report-line gross-line">
-              <span class="account-label"><span class="account-code">{{ movement.code }}</span> {{ movement.name | vxName }}</span>
+              <span><span class="account-code">{{ movement.code }}</span> {{ movement.name | vxName }}</span>
               <vx-amount class="amount" [value]="movement.inflow" />
               <vx-amount class="amount" [value]="movement.outflow" />
               <vx-amount class="amount" [value]="movement.amount" />
@@ -177,7 +171,7 @@
           <span>{{ 'reports.cash_flow.net_change_cash' | translate }}</span>
           <vx-amount class="amount" [value]="data.netChangeInCash" />
         </div>
-        <div class="report-line total-line grand-total">
+        <div class="report-line total-line">
           <span>{{ 'reports.cash_flow.cash_end' | translate }}</span>
           <span class="amount">{{ data.closingCash | vxMoney: data.ledger.currency }}</span>
         </div>
@@ -197,7 +191,7 @@
           <p class="section-note">{{ 'reports.cash_flow.excluded_from_statement_because_no_cash' | translate }}</p>
           @for (line of data.nonCashTransactions; track line.accountId) {
             <div class="report-line gross-line">
-              <span class="account-label"><span class="account-code">{{ line.code }}</span> {{ line.name | vxName }}</span>
+              <span><span class="account-code">{{ line.code }}</span> {{ line.name | vxName }}</span>
               <vx-amount class="amount" [value]="line.debit" />
               <vx-amount class="amount" [value]="line.credit" />
               <span class="amount"></span>
@@ -207,4 +201,4 @@
       }
     </div>
   }
-</div>
+</vx-page-shell>

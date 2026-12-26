@@ -103,6 +103,21 @@ describe('LoginPage', () => {
   });
 
   /**
+   * V-14: the provider sends the person back with a reason. «Your provider has not verified your
+   * email» was decided by looking for words in a message, and nobody ever read it.
+   */
+  it.each([
+    ['email_not_verified', 'login.errors.social.email_not_verified'],
+    ['cancelled', 'login.errors.social.cancelled'],
+    ['something-written-by-hand', 'login.errors.social.failed'],
+  ])('says why the sign-in with another account did not happen: %s', async (reason, key) => {
+    await TestBed.inject(Router).navigateByUrl(`/?error=${reason}`);
+    const page = TestBed.createComponent(LoginPage);
+    page.detectChanges();
+    expect(page.componentInstance.errorMessage()).toEqual({ key });
+  });
+
+  /**
    * A saved link opened without a session: the guard sent the person here with `returnUrl`, and
    * signing in must take them to that page, not to the home page.
    */

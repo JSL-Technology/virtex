@@ -79,7 +79,7 @@ describe('ExchangeRatesPage', () => {
       const page = create([dominican(null)]);
       expect(page.officialSource()?.publisher).toBe('Banco Central de la República Dominicana');
       expect(page.officialSourceState()).toBe('manual');
-      expect(fixture.nativeElement.querySelector('.official-source')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.official-source__title')).not.toBeNull();
     });
 
     it('says it arrives on its own once the feed is active', () => {
@@ -95,7 +95,7 @@ describe('ExchangeRatesPage', () => {
     it('shows nothing for a currency no market publishes an official rate for', () => {
       const page = create([{ ...dominican(null), quoteCurrency: 'COP', country: 'CO' }]);
       expect(page.officialSource()).toBeNull();
-      expect(fixture.nativeElement.querySelector('.official-source')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.official-source__title')).toBeNull();
     });
   });
 

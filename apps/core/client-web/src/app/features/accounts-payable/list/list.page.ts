@@ -25,13 +25,13 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { AuthService } from '../../../core/services/auth';
 import { rowSections } from '../../../shared/components/action-bar';
 import { VendorBillAction, vendorBillActions } from '../data/vendor-bill.actions';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 @Component({
   selector: 'app-vendor-bills-list-page',
   standalone: true,
-  imports: [HasPermissionDirective, ...VX_CONTEXT_MENU, InboundMailInboxComponent, RowLinkDirective, ...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
+  imports: [VxEmptyStateComponent, HasPermissionDirective, ...VX_CONTEXT_MENU, InboundMailInboxComponent, RowLinkDirective, ...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
   templateUrl: './list.page.html',
-  styleUrls: ['./list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorBillsListPage implements OnInit {

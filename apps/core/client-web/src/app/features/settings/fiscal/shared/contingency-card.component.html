@@ -56,7 +56,7 @@
               <dd>
                 {{ current.documents | vxNumber: '1.0-0' }}
                 @if (current.documents) {
-                  <button type="button" class="link-button" [attr.aria-expanded]="shownId() === current.id" (click)="toggle(current)">
+                  <button type="button" class="text-button" [attr.aria-expanded]="shownId() === current.id" (click)="toggle(current)">
                     {{ (shownId() === current.id ? 'settings.fiscal.contingency.hide_documents' : 'settings.fiscal.contingency.view_documents') | translate }}
                   </button>
                 }
@@ -69,7 +69,7 @@
         </div>
       } @else {
         <div class="contingency__none">
-          <p class="empty">{{ 'settings.fiscal.contingency.none_open' | vxNone }}</p>
+          <p class="section-note">{{ 'settings.fiscal.contingency.none_open' | vxNone }}</p>
           <button *appHasPermission="'settings:edit_company'" type="button" class="secondary-button" (click)="dialog.set('declare')">
             {{ 'settings.fiscal.contingency.declare' | translate }}
           </button>
@@ -89,7 +89,7 @@
                   <th scope="col" class="num">{{ 'settings.fiscal.contingency.issued_on_paper' | translate }}</th>
                   <th scope="col" class="num">{{ 'settings.fiscal.contingency.replaced' | translate }}</th>
                   <th scope="col">{{ 'settings.fiscal.contingency.replace_before' | translate }}</th>
-                  <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+                  <th scope="col" class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -130,9 +130,9 @@
                         }
                       }
                     </td>
-                    <td class="actions">
+                    <td class="actions-column">
                       @if (past.documents) {
-                        <button type="button" class="link-button" [attr.aria-expanded]="shownId() === past.id" (click)="toggle(past)">
+                        <button type="button" class="text-button" [attr.aria-expanded]="shownId() === past.id" (click)="toggle(past)">
                           {{ (shownId() === past.id ? 'settings.fiscal.contingency.hide_documents' : 'settings.fiscal.contingency.view_documents') | translate }}
                         </button>
                       }

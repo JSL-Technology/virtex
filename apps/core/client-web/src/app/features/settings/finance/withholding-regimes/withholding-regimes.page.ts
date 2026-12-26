@@ -1,5 +1,5 @@
 import { AuthService } from '../../../../core/services/auth';
-import { VxEmptyStateComponent } from '../../../../shared/components/feedback/empty-state.component';
+import { VxEmptyStateComponent, VxSpinnerComponent } from '../../../../shared/components/feedback';
 import { SettingsActionsDirective } from '../../shell';
 import {
   ChangeDetectionStrategy,
@@ -45,7 +45,7 @@ import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 @Component({
   selector: 'app-withholding-regimes-page',
   standalone: true,
-  imports: [CountryNamePipe, HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [CountryNamePipe, HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, VxSpinnerComponent, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './withholding-regimes.page.html',
   styleUrls: ['./withholding-regimes.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -195,10 +195,10 @@ export class WithholdingRegimesPage implements OnInit {
 
   /** The catalogue key for a coverage level, so the reader's language decides how it is worded. */
   levelKey(level: string): string {
-    return composeKey('settings.pages.withholding.coverage', level);
+    return composeKey('settings.fiscal.level', level);
   }
 
   capabilityKey(capability: string): string {
-    return composeKey('settings.pages.withholding.capability', capability);
+    return composeKey('settings.fiscal.capability', capability);
   }
 }

@@ -4089,61 +4089,6 @@
     "en": "Workflows",
     "pt": "Fluxos de trabalho"
   },
-  "workflow_engine.transition.action": {
-    "es": "Acción ejecutada",
-    "en": "Action ran",
-    "pt": "Ação executada"
-  },
-  "workflow_engine.transition.cancelled": {
-    "es": "Cancelado",
-    "en": "Cancelled",
-    "pt": "Cancelado"
-  },
-  "workflow_engine.transition.completed": {
-    "es": "Completado",
-    "en": "Completed",
-    "pt": "Concluído"
-  },
-  "workflow_engine.transition.condition": {
-    "es": "Condición evaluada",
-    "en": "Condition evaluated",
-    "pt": "Condição avaliada"
-  },
-  "workflow_engine.transition.enter": {
-    "es": "Entró",
-    "en": "Entered",
-    "pt": "Entrou"
-  },
-  "workflow_engine.transition.error": {
-    "es": "Error",
-    "en": "Error",
-    "pt": "Erro"
-  },
-  "workflow_engine.transition.started": {
-    "es": "Iniciado",
-    "en": "Started",
-    "pt": "Iniciado"
-  },
-  "workflow_engine.transition.task_completed": {
-    "es": "Tarea completada",
-    "en": "Task completed",
-    "pt": "Tarefa concluída"
-  },
-  "workflow_engine.transition.task_created": {
-    "es": "Tarea creada",
-    "en": "Task created",
-    "pt": "Tarefa criada"
-  },
-  "workflow_engine.transition.timer_fired": {
-    "es": "Temporizador disparado",
-    "en": "Timer fired",
-    "pt": "Temporizador disparado"
-  },
-  "workflow_engine.transition.timer_set": {
-    "es": "Temporizador fijado",
-    "en": "Timer set",
-    "pt": "Temporizador definido"
-  },
   "workflow_engine.trigger.choose_event": {
     "es": "Elige un evento…",
     "en": "Choose an event…",

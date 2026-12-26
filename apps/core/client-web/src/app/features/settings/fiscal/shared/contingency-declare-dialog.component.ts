@@ -22,7 +22,6 @@ const MIN_REASON = 3;
   standalone: true,
   imports: [TranslateModule, ...FORMAT_PIPES, VxDialogComponent, VxMomentFieldComponent],
   templateUrl: './contingency-declare-dialog.component.html',
-  styleUrls: ['./contingency-dialogs.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ContingencyDeclareDialogComponent {

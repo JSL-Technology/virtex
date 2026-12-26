@@ -28,7 +28,6 @@ import { VX_SORT, sortable } from '../../../shared/components/sort';
   standalone: true,
   imports: [...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ListShellComponent, VxBadgeComponent],
   templateUrl: './ledger-list.page.html',
-  styleUrls: ['./ledger-list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LedgerListPage implements OnInit {

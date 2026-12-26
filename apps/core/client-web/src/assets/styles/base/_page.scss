@@ -1,0 +1,51 @@
+@use '../design-system' as ds;
+@use '../list-page' as list;
+@use '../form-page' as form;
+@use '../document-page' as document;
+
+// =============================================================================
+//  EL VOCABULARIO DE UNA PÁGINA
+// =============================================================================
+//  La tabla de una lista, su paginador, los campos de un formulario, sus avisos y
+//  las líneas y los totales de un documento.
+//
+//  Eran dos mixins que cada página incluía en su hoja: cincuenta y seis lo hacían
+//  y las demás escribían las clases creyendo que existían. Requisiciones, acuerdos
+//  y costos de importación salían con las etiquetas pegadas al campo de arriba, y
+//  seis tablas, con el tipo de letra del navegador (auditoría V-16).
+//
+//  Aquí se declaran una vez para toda la aplicación, con el peso de una sola clase:
+//  la hoja de un componente que matice una de ellas sigue ganando. Las reglas viven
+//  en `list-page`, `form-page` y `document-page`; una página nueva no tiene que incluir nada.
+// =============================================================================
+
+@include list.list-page;
+@include form.form-page;
+@include document.document-page;
+
+//  De qué se habla en un informe —el período, el libro, la cuenta—: en un teléfono, uno por fila.
+.ps__controls > .field {
+  max-width: 100%;
+
+  @include ds.bp-down('md') { width: 100%; }
+}
+
+//  Un apartado de Ajustes: sus tarjetas, una debajo de otra. El ancho y los márgenes son de la
+//  ventana (`.sm-page`); once hojas escribían esta misma columna y seis le ponían otro nombre.
+.s-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+//  Donde el espacio lo pone la columna, un aviso no trae además el suyo.
+:is(.s-page, .card__body, .form-body, .form-section, .doc-view, .doc-card)
+  > :is(.banner-info, .banner-success, .banner-warning, .banner-error, .global-error) {
+  margin-block: 0;
+}
+
+:is(.card__body, .form-body) > p { margin-block: 0; }
+
+//  En un diálogo los campos van más juntos: el borde ya dice dónde acaba.
+vx-dialog .form-body { gap: var(--space-4); }

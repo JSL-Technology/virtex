@@ -471,8 +471,8 @@
   },
   "permissions.groups.datasheets": {
     "es": "Hojas de datos",
-    "en": "DataSheets",
-    "pt": "Planilhas"
+    "en": "Data sheets",
+    "pt": "Planilhas de dados"
   },
   "permissions.groups.dimensions": {
     "es": "Dimensiones analíticas",

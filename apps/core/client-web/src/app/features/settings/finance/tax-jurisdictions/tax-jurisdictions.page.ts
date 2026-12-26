@@ -1,5 +1,5 @@
 import { AuthService } from '../../../../core/services/auth';
-import { VxEmptyStateComponent } from '../../../../shared/components/feedback/empty-state.component';
+import { VxEmptyStateComponent, VxSpinnerComponent } from '../../../../shared/components/feedback';
 import { SettingsActionsDirective } from '../../shell';
 import {
   ChangeDetectionStrategy,
@@ -42,9 +42,8 @@ import { HasPermissionDirective } from '../../../../shared/directives/has-permis
 @Component({
   selector: 'app-tax-jurisdictions-page',
   standalone: true,
-  imports: [HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDateRangeComponent],
+  imports: [HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, VxSpinnerComponent, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDateRangeComponent],
   templateUrl: './tax-jurisdictions.page.html',
-  styleUrls: ['./tax-jurisdictions.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaxJurisdictionsPage implements OnInit {

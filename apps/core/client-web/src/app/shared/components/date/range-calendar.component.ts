@@ -60,11 +60,6 @@ const A_SUNDAY = Date.UTC(2026, 8, 13);
   templateUrl: './range-calendar.component.html',
   styleUrls: ['./range-calendar.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    class: 'vx-range-calendar',
-    '[class.vx-range-calendar--months]': "granularity() === 'month'",
-    '[class.vx-range-calendar--two]': 'visibleMonths().length > 1',
-  },
 })
 export class VxRangeCalendarComponent {
   private readonly format = inject(FormatService);

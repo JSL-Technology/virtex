@@ -53,15 +53,8 @@
     </select>
   </div>
 
-  <div listEmpty class="empty-copy">
-    @if (neverRun()) {
-      <p class="ls__state-title">{{ 'ai.predictions.never_run_title' | translate }}</p>
-      <p class="ls__state-help">{{ 'ai.predictions.never_run_help' | translate }}</p>
-    } @else {
-      <p class="ls__state-title">{{ 'ai.predictions.empty_title' | translate }}</p>
-      <p class="ls__state-help">{{ 'ai.predictions.empty_help' | translate }}</p>
-    }
-  </div>
+  <vx-empty-state listEmpty [titleKey]="neverRun() ? 'ai.predictions.never_run_title' : 'ai.predictions.empty_title'"
+    [descriptionKey]="neverRun() ? 'ai.predictions.never_run_help' : 'ai.predictions.empty_help'" />
 
   <section class="pred-overview" [attr.aria-label]="'ai.predictions.overview' | translate">
     <p class="pred-run">
@@ -76,12 +69,11 @@
       }
     </p>
 
-    <div class="pred-chips" role="group" [attr.aria-label]="'ai.predictions.status' | translate">
+    <div class="chips" role="group" [attr.aria-label]="'ai.predictions.status' | translate">
       @for (status of STATUSES; track status) {
         <button
           type="button"
-          class="pred-chip"
-          [class.is-active]="statusFilter() === status"
+          class="chip"
           [attr.aria-pressed]="statusFilter() === status"
           (click)="filterStatus(status)"
         >
@@ -92,7 +84,7 @@
     </div>
 
     @if (branches().length) {
-      <div class="pred-branches">
+      <div>
         <h2 class="pred-branches__title">{{ 'ai.predictions.top_by_branch' | translate }}</h2>
         <div class="pred-branches__grid">
           @for (branch of branches(); track branch.name) {
@@ -149,7 +141,7 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th><span class="visually-hidden">{{ 'ai.predictions.details' | translate }}</span></th>
+          <th><span class="sr-only">{{ 'ai.predictions.details' | translate }}</span></th>
           <th>{{ 'inventory.common.product' | translate }}</th>
           <th>{{ 'inventory.common.warehouse' | translate }}</th>
           <th class="numeric">{{ 'ai.predictions.on_hand' | translate }}</th>
@@ -179,7 +171,7 @@
             </td>
             <td>
               <a class="table-link" [appRecordLink]="'/inventory/movements'" [queryParams]="{ productId: row.productId, warehouseId: row.warehouseId }">{{ row.productName }}</a>
-              @if (row.sku) { <span class="muted"> · {{ row.sku }}</span> }
+              @if (row.sku) { <span class="text-tertiary"> · {{ row.sku }}</span> }
             </td>
             <td>{{ row.warehouseName }}</td>
             <td class="numeric">{{ row.onHand | vxNumber: '1.0-2' }}</td>
@@ -203,7 +195,7 @@
               <td [attr.colspan]="sort() === 'top_sellers' ? 10 : 9">
                 <div class="pred-detail__body">
                   @if (seriesLoading()) {
-                    <p class="muted">{{ 'ai.predictions.loading_chart' | translate }}</p>
+                    <p class="text-tertiary">{{ 'ai.predictions.loading_chart' | translate }}</p>
                   } @else if (series(); as data) {
                     <app-forecast-chart [series]="data" />
                   }

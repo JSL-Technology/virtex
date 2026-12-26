@@ -57,34 +57,31 @@
     </select>
   </div>
 
-  <div listEmpty class="empty-invite">
-    <h2>{{ 'accounting.chart_of_accounts.no_accounts_found' | translate }}</h2>
-    <p>{{ 'accounting.chart_of_accounts.add_account_start_managing_your_chart' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="accounting.chart_of_accounts.no_accounts_found" descriptionKey="accounting.chart_of_accounts.add_account_start_managing_your_chart" />
 
   <div class="table-container card">
     <table class="data-table">
       <thead>
         <tr>
-          <th class="col-name" [attr.aria-sort]="ariaSort('name')">
+          <th [attr.aria-sort]="ariaSort('name')">
             <button type="button" class="sortable" (click)="onSort('name')">
               <span>{{ 'accounting.chart_of_accounts.account' | translate }}</span>
               <lucide-icon [img]="getSortIcon('name')" size="14" aria-hidden="true"></lucide-icon>
             </button>
           </th>
-          <th class="col-type" [attr.aria-sort]="ariaSort('type')">
+          <th [attr.aria-sort]="ariaSort('type')">
             <button type="button" class="sortable" (click)="onSort('type')">
               <span>{{ 'accounting.chart_of_accounts.type' | translate }}</span>
               <lucide-icon [img]="getSortIcon('type')" size="14" aria-hidden="true"></lucide-icon>
             </button>
           </th>
-          <th class="col-balance text-right" [attr.aria-sort]="ariaSort('balance')">
+          <th class="text-right" [attr.aria-sort]="ariaSort('balance')">
             <button type="button" class="sortable" (click)="onSort('balance')">
               <span>{{ 'accounting.chart_of_accounts.balance' | translate }}</span>
               <lucide-icon [img]="getSortIcon('balance')" size="14" aria-hidden="true"></lucide-icon>
             </button>
           </th>
-          <th class="col-status text-center" [attr.aria-sort]="ariaSort('isActive')">
+          <th class="text-center" [attr.aria-sort]="ariaSort('isActive')">
             <button type="button" class="sortable" (click)="onSort('isActive')">
               <span>{{ 'accounting.chart_of_accounts.status' | translate }}</span>
               <lucide-icon [img]="getSortIcon('isActive')" size="14" aria-hidden="true"></lucide-icon>
@@ -143,7 +140,7 @@
               </vx-badge>
             </td>
             <td class="actions-column">
-              <div class="action-buttons">
+              <div class="row-actions">
                 <button
                   type="button"
                   class="icon-button"
@@ -159,7 +156,7 @@
                 @if (!account.hasChildren && !account.isSystemAccount) {
                   <button
                     type="button"
-                    class="icon-button delete"
+                    class="icon-button icon-button--danger"
                     (click)="deleteAccount(account)"
                     [attr.aria-label]="'accounting.chart_of_accounts.delete_named' | translate: { name: (account.name | vxName) }"
                   >

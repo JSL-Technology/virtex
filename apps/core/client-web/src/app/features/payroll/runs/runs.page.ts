@@ -54,7 +54,6 @@ const STATUS_TONE: Record<PayrollRunStatus, VxTone> = {
   standalone: true,
   imports: [...VX_CONTEXT_MENU, RowLinkDirective, ...VX_SORT, CanOpenDirective, CommonModule, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent],
   templateUrl: './runs.page.html',
-  styleUrls: ['./runs.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PayrollRunsPage {

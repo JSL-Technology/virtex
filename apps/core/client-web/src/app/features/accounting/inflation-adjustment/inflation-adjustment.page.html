@@ -18,10 +18,7 @@
     <input id="ia-period" type="month" [ngModel]="period()" (ngModelChange)="setPeriod($event)" />
   </div>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'inflation_adjustment.page.nothing_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'inflation_adjustment.page.nothing_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="inflation_adjustment.page.nothing_title" descriptionKey="inflation_adjustment.page.nothing_help" />
 
   @if (outlook(); as o) {
     <section listCreate class="ia-summary card" aria-labelledby="ia-summary-title">
@@ -73,14 +70,14 @@
       </dl>
 
       @if (o.run; as run) {
-        <p class="ls__state-help" role="status">
+        <p class="section-note" role="status">
           {{ (o.current ? 'inflation_adjustment.page.run_current' : 'inflation_adjustment.page.run_outdated') | translate: { period: run.period, result: run.netMonetaryResult } }}
           @if (entryLink(run.journalEntryId); as link) {
             <a [routerLink]="link">{{ 'inflation_adjustment.page.view_entry' | translate }}</a>
           }
         </p>
       } @else if (o.dueAtClose) {
-        <p class="ls__state-help">{{ 'inflation_adjustment.page.due_at_close' | translate: { period: o.period } }}</p>
+        <p class="section-note">{{ 'inflation_adjustment.page.due_at_close' | translate: { period: o.period } }}</p>
       }
       <p class="ia-hint">{{ 'inflation_adjustment.page.local_accountant' | translate }}</p>
     </section>
@@ -99,7 +96,7 @@
 
   <div class="table-container card">
     <table class="data-table">
-      <caption class="visually-hidden">{{ 'inflation_adjustment.page.accounts_caption' | translate }}</caption>
+      <caption class="sr-only">{{ 'inflation_adjustment.page.accounts_caption' | translate }}</caption>
       <thead>
         <tr>
           <th scope="col">{{ 'inflation_adjustment.page.account' | translate }}</th>
@@ -160,7 +157,7 @@
         </tbody>
       </table>
     } @else {
-      <p class="ls__state-help">{{ 'inflation_adjustment.page.no_index_values' | translate }}</p>
+      <p class="section-note">{{ 'inflation_adjustment.page.no_index_values' | translate }}</p>
     }
 
     @if (outlook()?.seriesCode) {
@@ -191,7 +188,7 @@
             <th scope="col">{{ 'inflation_adjustment.page.status' | translate }}</th>
             <th scope="col" class="numeric">{{ 'inflation_adjustment.page.net_monetary_result' | translate }}</th>
             <th scope="col">{{ 'inflation_adjustment.page.entry' | translate }}</th>
-            <th scope="col"><span class="visually-hidden">{{ 'inflation_adjustment.page.actions' | translate }}</span></th>
+            <th scope="col"><span class="sr-only">{{ 'inflation_adjustment.page.actions' | translate }}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -207,7 +204,7 @@
               </td>
               <td>
                 @if (run.id === latestPosted()?.id) {
-                  <button *appHasPermission="'accounting:run_inflation_adjustment'" type="button" class="link-button"
+                  <button *appHasPermission="'accounting:run_inflation_adjustment'" type="button" class="text-button"
                           [disabled]="busy()" (click)="reverse(run)">
                     {{ 'inflation_adjustment.page.reverse' | translate }}
                   </button>

@@ -112,7 +112,7 @@ interface LineFigures {
     VxFieldErrorComponent,
   ],
   templateUrl: './adjustment-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', './adjustment-form.page.scss'],
+  styleUrls: ['./adjustment-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InventoryAdjustmentFormPage implements OnInit {

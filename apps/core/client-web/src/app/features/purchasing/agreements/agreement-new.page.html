@@ -1,0 +1,86 @@
+<vx-draft-shell
+  [title]="'purchasing.agreements.new_title' | translate"
+  [subtitle]="'purchasing.agreements.subtitle' | translate"
+  [dirty]="form.dirty"
+  [saving]="saving()"
+  [invalid]="form.invalid"
+  [problems]="problems()"
+  [form]="form"
+  saveLabelKey="purchasing.agreements.create"
+  (save)="save()"
+  (cancelled)="cancel()"
+>
+  <div class="form-body" [formGroup]="form">
+    <section class="form-section">
+      <div class="form-grid">
+        <label class="field field--wide" for="ag-title">
+          <span>{{ 'purchasing.rfqs.title_label' | translate }} *</span>
+          <input id="ag-title" maxlength="200" formControlName="title" />
+        </label>
+        <label class="field" for="ag-supplier">
+          <span>{{ 'purchasing.rfqs.supplier' | translate }} *</span>
+          <vx-select
+            inputId="ag-supplier"
+            formControlName="supplierId"
+            [search]="searchSuppliers"
+            [resolveWith]="resolveSupplier"
+            [displayWith]="supplierLabel"
+            [valueWith]="supplierIdOf"
+            [required]="true"
+          />
+        </label>
+        <vx-date-range
+          labelKey="purchasing.agreements.validity"
+          fromLabelKey="purchasing.agreements.valid_from"
+          toLabelKey="purchasing.agreements.valid_to"
+          [required]="true"
+          [presets]="validityPresets"
+          [from]="form.value.validFrom"
+          [to]="form.value.validTo"
+          (rangeChange)="setValidity($event)"
+        />
+        <label class="field" for="ag-max">
+          <span>{{ 'purchasing.agreements.max_amount' | translate }}</span>
+          <input id="ag-max" type="number" min="0" step="0.01" formControlName="maxAmount" />
+        </label>
+      </div>
+      <p class="section-note">{{ 'purchasing.agreements.how_it_works' | translate }}</p>
+    </section>
+
+    <section class="form-section">
+      <h2 class="form-section-title">{{ 'purchasing.rfqs.lines' | translate }}</h2>
+      <div class="lines-scroll">
+        <table class="lines-table" formArrayName="lines">
+          <thead>
+            <tr>
+              <th>{{ 'purchasing.rfqs.description' | translate }}</th>
+              <th class="numeric">{{ 'purchasing.rfqs.unit_price' | translate }}</th>
+              <th class="numeric">{{ 'purchasing.rfqs.tax_percent' | translate }}</th>
+              <th class="numeric">{{ 'purchasing.agreements.max_quantity' | translate }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of lines.controls; track line; let i = $index) {
+              <tr [formGroupName]="i">
+                <td><input maxlength="500" formControlName="description" [attr.aria-label]="'purchasing.rfqs.description' | translate" /></td>
+                <td class="numeric"><input type="number" min="0" step="any" formControlName="unitPrice" [attr.aria-label]="'purchasing.rfqs.unit_price' | translate" /></td>
+                <td class="numeric"><input type="number" min="0" max="100" step="any" formControlName="taxPercent" [attr.aria-label]="'purchasing.rfqs.tax_percent' | translate" /></td>
+                <td class="numeric"><input type="number" min="0" step="any" formControlName="maxQuantity" [attr.aria-label]="'purchasing.agreements.max_quantity' | translate" /></td>
+                <td class="actions-column">
+                  <button type="button" class="icon-button" [attr.aria-label]="'common.delete' | translate" (click)="removeLine(i)">
+                    <lucide-icon [img]="RemoveIcon" size="14" aria-hidden="true"></lucide-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <button type="button" class="secondary-button add-line" (click)="addLine()">
+        <lucide-icon [img]="AddIcon" size="14" aria-hidden="true"></lucide-icon>
+        <span>{{ 'purchasing.rfqs.add_line' | translate }}</span>
+      </button>
+    </section>
+  </div>
+</vx-draft-shell>

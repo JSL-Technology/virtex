@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { LucideAngularModule, Calendar, Landmark, RefreshCw } from 'lucide-angular';
+import { LucideAngularModule, Landmark, RefreshCw } from 'lucide-angular';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import {
@@ -15,6 +15,8 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
+import { PageShellComponent } from '../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * How many transfers the panel shows.
@@ -39,7 +41,7 @@ const TRANSFERS_SHOWN = 25;
 @Component({
   selector: 'app-treasury-page',
   standalone: true,
-  imports: [CanOpenDirective, ...VX_SORT, CommonModule, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateFieldComponent],
+  imports: [PageShellComponent, VxEmptyStateComponent, CanOpenDirective, ...VX_SORT, CommonModule, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateFieldComponent],
   templateUrl: './treasury.page.html',
   styleUrls: ['./treasury.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,7 +53,6 @@ export class TreasuryPage {
   readonly accountsTable = sortable(() => this.position()?.accounts);
   private readonly api = inject(TreasuryService);
 
-  protected readonly CalendarIcon = Calendar;
   protected readonly RefreshIcon = RefreshCw;
   protected readonly BankIcon = Landmark;
 

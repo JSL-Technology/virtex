@@ -11,7 +11,7 @@
       @for (step of v.steps; track step.id) {
         <li class="ca__step" [class.ca__step--done]="step.done">
           <lucide-icon [img]="step.done ? DoneIcon : TodoIcon" size="16" aria-hidden="true"></lucide-icon>
-          <span class="ca__desc">{{ step.description }}</span>
+          <span>{{ step.description }}</span>
           @if (step.note && !step.done) {
             <span class="ca__note">{{ step.note }}</span>
           }

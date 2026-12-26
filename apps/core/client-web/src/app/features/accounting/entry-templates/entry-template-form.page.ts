@@ -81,7 +81,7 @@ const blankLine = (type: TemplateSide): TemplateLine => ({ accountId: '', descri
     HasPermissionDirective,
   ],
   templateUrl: './entry-template-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', '../../../shared/styles/document-list.scss', '../recurring/recurring-entry-form.page.scss'],
+  styleUrls: ['../recurring/recurring-entry-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EntryTemplateFormPage implements OnInit {

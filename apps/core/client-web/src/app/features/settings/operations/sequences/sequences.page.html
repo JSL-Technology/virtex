@@ -1,20 +1,15 @@
 <div class="s-page">
 
   @if (loading()) {
-    <p class="seq__state" role="status">{{ 'settings.sections.loading' | translate }}</p>
+    <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
   } @else if (loadError(); as message) {
-    <div class="seq__state seq__state--error" role="alert">
-      <p>{{ message }}</p>
-      <!-- A refusal is not a hiccup: retrying cannot change a permission. -->
-      @if (!forbidden()) {
-        <button type="button" class="secondary-button" (click)="load()">{{ 'common.retry' | translate }}</button>
-      }
-    </div>
+    <!-- A refusal is not a hiccup: retrying cannot change a permission. -->
+    <vx-error-state [detail]="message" [retryable]="!forbidden()" (retry)="load()" />
   } @else if (rows().length === 0) {
-    <p class="seq__state">{{ 'settings.sequences.empty' | vxNone }}</p>
+    <p class="section-note">{{ 'settings.sequences.empty' | vxNone }}</p>
   } @else {
     <div class="table-container card">
-      <table class="seq__table">
+      <table class="data-table data-table--stacked seq__table">
         <thead>
           <tr>
             <th scope="col">{{ 'settings.sequences.document' | translate }}</th>
@@ -42,7 +37,7 @@
                   [value]="draftOf(row).nextNumber"
                   (input)="edit(row, { nextNumber: +$any($event.target).value })" />
                 @if (goesBack(row)) {
-                  <small class="seq__error" [id]="'seq-error-' + row.type" role="alert">
+                  <small class="field-error" [id]="'seq-error-' + row.type" role="alert">
                     {{ 'shared.document_sequence_cannot_go_back' | translate: { current: row.nextNumber } }}
                   </small>
                 }
@@ -50,7 +45,7 @@
               <td>
                 <code>{{ preview(row) }}</code>
                 @if (changed(row)) {
-                  <small class="seq__was">{{ 'settings.sequences.was' | translate: { value: row.nextFormatted } }}</small>
+                  <small class="field-hint">{{ 'settings.sequences.was' | translate: { value: row.nextFormatted } }}</small>
                 }
               </td>
             </tr>
@@ -60,7 +55,7 @@
     </div>
   }
 
-  <p class="seq__note">
+  <p class="section-note">
     {{ 'settings.sequences.fiscal_note' | translate }}
     <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/fiscal">{{ 'settings.sequences.go_fiscal' | translate }}</a>
   </p>

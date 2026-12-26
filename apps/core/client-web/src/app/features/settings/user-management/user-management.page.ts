@@ -20,7 +20,7 @@ import {
 } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
-import { LucideAngularModule, UserPlus, User, Trash2, Key, Search, MoreHorizontal, FilePenLine, Ban, UserCog, Mail, Plus, RefreshCw, PowerOff, MapPin } from 'lucide-angular';
+import { LucideAngularModule, UserPlus, User, Trash2, Key, MoreHorizontal, FilePenLine, Ban, UserCog, Mail, RefreshCw, PowerOff, MapPin } from 'lucide-angular';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { UserBranchAccessDialogComponent } from './branch-access/branch-access.dialog';
@@ -87,9 +87,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
   /** The person whose branches are being edited, while that dialog is open. */
   readonly branchAccessUser = signal<{ id: string; name: string } | null>(null);
   protected readonly RefreshCwIcon = RefreshCw;
-  protected readonly SearchIcon = Search;
   protected readonly MoreHorizontalIcon = MoreHorizontal;
-  protected readonly PlusIcon = Plus;
 
   // Formulario
   userForm!: FormGroup;
@@ -115,6 +113,14 @@ export class UserManagementPage implements OnInit, OnDestroy {
    */
   pageSize = signal(25);
   totalUsers = signal(0);
+  protected readonly statusOptions = [
+    { value: 'all', labelKey: 'users.views.all' },
+    { value: 'ACTIVE', labelKey: 'user.status.active' },
+    { value: 'ARCHIVED', labelKey: 'user.status.archived' },
+    { value: 'PENDING', labelKey: 'user.status.pending' },
+    { value: 'BLOCKED', labelKey: 'user.status.blocked' },
+  ] as const;
+
   statusFilter = signal<string>('all');
   searchTerm = signal<string>('');
   /**

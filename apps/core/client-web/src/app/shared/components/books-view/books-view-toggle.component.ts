@@ -18,6 +18,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'vx-books-view-toggle',
+  host: { class: 'vx-control' },
   standalone: true,
   imports: [TranslateModule],
   template: `

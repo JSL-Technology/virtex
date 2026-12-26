@@ -1,3 +1,5 @@
+@use 'assets/styles/design-system' as ds;
+
 :host {
   display: flex;
   width: 100%;
@@ -142,6 +144,13 @@
 }
 .tab-header.is-dirty:hover .tab-dirty-dot {
   opacity: 0;
+}
+
+/* Una tableta no tiene ratón que pasar por encima: la × está siempre, y el punto le cede el sitio. */
+@include ds.bp-touch {
+  .tab-header .tab-close,
+  .tab-header.is-dirty:not(:hover) .tab-close { opacity: 1; }
+  .tab-header.is-dirty .tab-dirty-dot { opacity: 0; }
 }
 
 /* Vista previa (efímera, estilo VS Code): título en cursiva. Doble clic en la

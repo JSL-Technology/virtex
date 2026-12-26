@@ -106,6 +106,12 @@ describeWithDb('quotations and agreements', () => {
   };
 
   describe('requests for quotation', () => {
+    it('says who was asked by name, without another read of the suppliers', async () => {
+      const { rfq } = await sentRfq();
+      const read = await rfqs.findOne(rfq.id, organizationId);
+      expect(read.suppliers.map((one) => one.supplierName).sort()).toEqual(['Papelera Este', 'Papelera Norte', 'Papelera Sur']);
+    });
+
     it('takes its lines from an approved requisition, and refuses one that is not approved', async () => {
       const { rfq } = await sentRfq();
       expect(rfq.number).toMatch(/^RFQ-\d{4}-\d{6}$/);
@@ -225,6 +231,12 @@ describeWithDb('quotations and agreements', () => {
       // A company of one person: there is nobody else to activate it.
       return agreements.activate(agreement.id, organizationId, BUYER);
     };
+
+    it('says whom it is with, by name, in the list and on its own', async () => {
+      const agreement = await activeAgreement();
+      expect(agreement.supplierName).toBe('Papelera Norte');
+      expect((await agreements.list(organizationId)).map((one) => [one.number, one.supplierName])).toEqual([[agreement.number, 'Papelera Norte']]);
+    });
 
     it('releases orders at the agreed prices, and holds the line ceiling across releases', async () => {
       const agreement = await activeAgreement();

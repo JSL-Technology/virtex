@@ -3,7 +3,7 @@
   announced a moment late. The error toasts inside carry `role="alert"`, which is what makes the
   ones that matter announce immediately.
 -->
-<div class="toast-container" aria-live="polite">
+<div class="toast-container" [class.toast-container--over-dialog]="modals.anyOpen()" aria-live="polite">
   @for (toast of toastService.toasts(); track toast.id) {
     <app-toast
       [toast]="toast"

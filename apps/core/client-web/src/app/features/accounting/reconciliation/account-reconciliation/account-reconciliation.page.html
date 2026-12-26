@@ -1,10 +1,12 @@
-<div class="subview-container">
-  <div class="subview-header">
-    <h1>{{ 'accounting.reconciliation.bank_reconciliation' | translate }}</h1>
-    <div class="header-actions">
-      <vx-action-bar [actions]="actions()" [busy]="working()" />
-    </div>
-  </div>
+<vx-page-shell
+  titleKey="accounting.reconciliation.bank_reconciliation"
+  [loading]="loading()"
+  [error]="failed() ? 'accounting.reconciliation.operation_could_not_completed' : null"
+  (reload)="loadBankAccounts()"
+>
+  <ng-container pageActions>
+    <vx-action-bar [actions]="actions()" [busy]="working()" />
+  </ng-container>
 
   @if (errorMessage(); as message) {
     <p class="reconciliation-error" role="alert">{{ message }}</p>
@@ -15,17 +17,8 @@
     </p>
   }
 
-  @if (loading()) {
-    <p class="report-state">{{ 'reports.common.loading' | translate }}</p>
-  } @else if (failed()) {
-    <p class="report-state report-state--error">
-      {{ 'accounting.reconciliation.operation_could_not_completed' | translate }}
-      <button class="secondary-button" type="button" (click)="loadBankAccounts()">
-        {{ 'reports.common.try_again' | translate }}
-      </button>
-    </p>
-  } @else if (bankAccounts().length === 0) {
-    <p class="report-state">{{ 'treasury.no_bank_accounts_have_registered' | translate }}</p>
+  @if (bankAccounts().length === 0) {
+    <vx-empty-state titleKey="treasury.no_bank_accounts_have_registered" />
   } @else {
     <div class="reconciliation-toolbar">
       <label class="field">
@@ -57,7 +50,7 @@
       }
 
       @if (settings(); as current) {
-        <label class="field field--checkbox auto-confirm">
+        <label class="checkbox-field auto-confirm">
           <input
             type="checkbox"
             [checked]="current.autoConfirm"
@@ -66,7 +59,7 @@
           />
           <span>
             {{ 'accounting.reconciliation.auto_confirm' | translate }}
-            <small class="field__note">{{ 'accounting.reconciliation.auto_confirm_hint' | translate: { score: current.minScore } }}</small>
+            <small class="field-hint">{{ 'accounting.reconciliation.auto_confirm_hint' | translate: { score: current.minScore } }}</small>
           </span>
         </label>
       }
@@ -83,7 +76,7 @@
               <option value="off" [selected]="!account.inherits.autoConfirm && !account.autoConfirm">{{ 'accounting.reconciliation.account_auto_confirm_off' | translate }}</option>
             </select>
           </label>
-          <p class="field__note account-autopilot__calibration">
+          <p class="field-hint">
             @if (account.precision !== null) {
               {{ 'accounting.reconciliation.calibration' | translate: { score: account.minScore, precision: (account.precision | vxPercent), samples: account.samples } }}
             } @else {
@@ -102,7 +95,7 @@
     </div>
 
     @if (statements().length === 0) {
-      <p class="report-state">{{ 'accounting.reconciliation.no_statements_have_imported_account' | translate }}</p>
+      <vx-empty-state titleKey="accounting.reconciliation.no_statements_have_imported_account" />
     }
 
     <!--
@@ -112,7 +105,7 @@
     @if (summary(); as proof) {
       <div class="proof card">
         <div class="proof__header">
-          <h4>{{ 'accounting.reconciliation.proof' | translate }}</h4>
+          <h2>{{ 'accounting.reconciliation.proof' | translate }}</h2>
           @if (statement(); as current) {
             <vx-badge [tone]="statusTone(current.status)">
               <lucide-icon [img]="statusIcon(current.status)" size="14"></lucide-icon>
@@ -128,7 +121,7 @@
         }
 
         <div class="proof__columns">
-          <div class="proof__column">
+          <div>
             <div class="proof__line">
               <span>{{ 'accounting.reconciliation.balance_per_books' | translate }}</span>
               <vx-amount class="amount" [value]="proof.bookBalance" />
@@ -146,7 +139,7 @@
             </div>
           </div>
 
-          <div class="proof__column">
+          <div>
             <div class="proof__line">
               <span>{{ 'accounting.reconciliation.balance_per_bank' | translate }}</span>
               <vx-amount class="amount" [value]="proof.statementEndingBalance" />
@@ -236,10 +229,10 @@
               @if (openTransactionId() === movement.id) {
                 @for (suggestion of suggestions(); track suggestion.bankTransactionId) {
                   @if (suggestion.bankTransactionId === movement.id) {
-                    <tr class="candidates-row">
+                    <tr>
                       <td colspan="6">
                         <div class="candidates">
-                          <h5>{{ 'accounting.reconciliation.ledger_lines_could_correspond' | translate }}</h5>
+                          <h3>{{ 'accounting.reconciliation.ledger_lines_could_correspond' | translate }}</h3>
 
                           @if (suggestion.candidates.length === 0 && suggestion.candidateGroups.length === 0) {
                             <p class="candidates__empty">
@@ -256,7 +249,7 @@
                               />
                               <span class="candidate__entry">{{ candidate.entryNumber ?? '—' }}</span>
                               <span class="candidate__date">{{ candidate.date | vxDate: 'date' : true }}</span>
-                              <span class="candidate__description">
+                              <span>
                                 {{ (candidate.description | vxNarrative: candidate.descriptionKey : candidate.descriptionParams) || '—' }}
                                 @if (candidate.reasons.length) {
                                   <span class="candidate__reasons">
@@ -282,10 +275,10 @@
                           }
 
                           @if (suggestion.candidateGroups.length > 0) {
-                            <h5>{{ 'accounting.reconciliation.combinations_add_up_movement' | translate }}</h5>
+                            <h3>{{ 'accounting.reconciliation.combinations_add_up_movement' | translate }}</h3>
                             @for (group of suggestion.candidateGroups; track group.journalEntryLineIds.join('|')) {
                               <button class="candidate candidate--group" type="button" (click)="selectGroup(group)">
-                                <span class="candidate__description">
+                                <span>
                                   {{ group.journalEntryLineIds.length }} × {{ 'reports.common.account' | translate }}
                                 </span>
                                 <vx-amount class="candidate__amount" [value]="group.amount" />
@@ -315,7 +308,7 @@
                               </button>
                             }
 
-                            <label class="field field--inline">
+                            <label class="field">
                               <span>{{ 'accounting.reconciliation.reason' | translate }}</span>
                               <input type="text" #reason maxlength="500" />
                             </label>
@@ -341,4 +334,4 @@
       </div>
     }
   }
-</div>
+</vx-page-shell>

@@ -12,6 +12,7 @@ import { VxAuthorityMessageComponent } from '../../../shared/components/authorit
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { isSettled, submissionTone } from '../../../shared/fiscal/submission-status';
+import { VxErrorStateComponent } from '../../../shared/components/feedback';
 
 /** How long to wait before each look at a document just sent: it usually answers in seconds. */
 const LOOK_AGAIN_MS = [2_000, 4_000, 8_000, 15_000, 30_000] as const;
@@ -27,7 +28,7 @@ const LOOK_AGAIN_MS = [2_000, 4_000, 8_000, 15_000, 30_000] as const;
 @Component({
   selector: 'app-self-issued-document',
   standalone: true,
-  imports: [TranslateModule, VxBadgeComponent, VxAuthorityMessageComponent, HasPermissionDirective, ...FORMAT_PIPES],
+  imports: [VxErrorStateComponent, TranslateModule, VxBadgeComponent, VxAuthorityMessageComponent, HasPermissionDirective, ...FORMAT_PIPES],
   templateUrl: './self-issued-document.component.html',
   styleUrls: ['./self-issued-document.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

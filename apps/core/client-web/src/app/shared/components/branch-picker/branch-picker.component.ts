@@ -43,6 +43,7 @@ let nextId = 0;
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => VxBranchPickerComponent), multi: true },
   ],
   host: {
+    class: 'vx-control',
     '[class.vx-branch-picker--filter]': "mode() === 'filter'",
     '[hidden]': '!visible()',
   },

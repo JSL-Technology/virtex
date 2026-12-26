@@ -14,6 +14,11 @@ const SRC = join(APP, '..');
 /** The shared pieces, which are what everything else uses. */
 const SHARED_DIALOGS = /^app\/shared\/components\/(dialog|date)\//;
 
+/** What is modal without being a window: part of the page, which `ModalStackService` silences around it. */
+const PART_OF_THE_PAGE: Readonly<Record<string, string>> = {
+  'app/layout/main/main.layout.html': 'the navigation, which is a drawer on a phone (V-25)',
+};
+
 /** Full-window layers that are not a dialog. */
 const NOT_A_DIALOG: Readonly<Record<string, string>> = {
   'app/layout/main/main.layout.scss': 'the veil behind the menu on a phone',
@@ -33,8 +38,10 @@ function sources(dir: string, extension: RegExp): { name: string; text: string }
 const all = sources(SRC, /\.(ts|html|scss)$/);
 
 it('solo la pieza común se declara modal', () => {
-  const own = all.filter(({ name, text }) => !SHARED_DIALOGS.test(name) && /aria-modal|role="alertdialog"/.test(text));
-  expect(own.map(({ name }) => name)).toEqual([]);
+  const own = all.filter(({ name, text }) => !SHARED_DIALOGS.test(name) && /aria-modal|role="alertdialog"/.test(text)).map(({ name }) => name);
+  expect(own.filter((name) => !(name in PART_OF_THE_PAGE))).toEqual([]);
+  // Saying it is modal is not enough: what is behind has to stop answering.
+  for (const name of own) expect(all.find((file) => file.name === name.replace(/html$/, 'ts'))?.text).toContain('ModalStackService');
 });
 
 it('ninguna hoja de estilos tapa la ventana entera por su cuenta', () => {

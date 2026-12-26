@@ -41,7 +41,6 @@ import { AuthorityMessageView, LocaleStore, languageName, wordAuthorityMessage }
   `,
   styleUrls: ['./authority-message.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-authority-message' },
 })
 export class VxAuthorityMessageComponent {
   private readonly translate = inject(TranslateService);

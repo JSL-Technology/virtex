@@ -29,6 +29,8 @@ describe('conformidad de los gestos', () => {
     [WindowKind.DOCUMENT]: 'vx-document-shell',
     [WindowKind.DRAFT]: 'vx-draft-shell',
     [WindowKind.INBOX]: 'vx-inbox-shell',
+    [WindowKind.OVERVIEW]: 'vx-page-shell',
+    [WindowKind.NOTICE]: 'vx-notice-shell',
   };
 
   /**
@@ -85,6 +87,52 @@ describe('conformidad de los gestos', () => {
   }
 
   /**
+   * `CANVAS` is the only kind with no frame, so it is where a page that was not thought about would
+   * hide. These are the ones there are; a new one is a decision, not a declaration.
+   */
+  it('only a surface to compose on goes without a frame', () => {
+    const canvases = ROUTES.filter((route) => route.kind === WindowKind.CANVAS).map(({ loader }) => loader.match(/features\/([^']+)/)?.[1]);
+    expect([...new Set(canvases)].sort()).toEqual([
+      'datasheets/pages/datasheet-editor/datasheet-editor.page',
+      'relationship-map/relationship-map.page',
+      'workflow/designer/workflow-designer.page',
+      'workflow/instances/workflow-instance.page',
+    ]);
+  });
+
+  /**
+   * A frame fills its window through its page's host, and `display: block` with no height cuts that
+   * chain: the pager floated half way up and the rest of the window was another colour. A page whose
+   * sheet says nothing about its host does not break it, which is what most of them do.
+   */
+  it('a page that lays out its host gives it the height of the window', () => {
+    const short = [...new Set(ROUTES.map((route) => sourceOf(route.loader)?.file.replace(/\.(html|ts)$/, '') ?? ''))]
+      .flatMap((base) => [`${base}.scss`, `${base}.ts`])
+      .filter((file) => existsSync(file))
+      .filter((file) => {
+        // Its own declarations, not those of what is nested in it.
+        const host = readFileSync(file, 'utf8').match(/:host\s*\{((?:[^{};]*;)*)/)?.[1];
+        return !!host && /display:/.test(host) && !/(min-)?height: 100%/.test(host);
+      });
+    expect(short.map((file) => file.replace(APP, ''))).toEqual([]);
+  });
+
+  /**
+   * Every section of Settings hangs from the same column: ten of them had their own copy of it, each
+   * with a different space between its cards. `vx-list-shell` brings its own.
+   */
+  it('every section of Settings lays its cards out in the shared column', () => {
+    const registry = join(APP, 'features', 'settings', 'shell', 'settings-registry.ts');
+    const pages = [...new Set([...readFileSync(registry, 'utf8').matchAll(/import\('([^']+)'\)/g)].map((one) => join(registry, '..', one[1])))];
+    expect(pages.length).toBeGreaterThan(20);
+    const apart = pages.filter((base) => {
+      const file = [`${base}.html`, `${base}.ts`].find((candidate) => existsSync(candidate));
+      return !file || !/class="s-page[ "]|<vx-list-shell|<app-settings-section/.test(readFileSync(file, 'utf8'));
+    });
+    expect(apart.map((base) => base.replace(APP, ''))).toEqual([]);
+  });
+
+  /**
    * A table scrolls sideways in a box of its own, and a box that scrolls may shrink to nothing: next
    * to other blocks, in a body as tall as the window, it did. The calendar of tax returns became a
    * grey line as soon as the drafts under it filled the page. Such a page is `stacked`.
@@ -96,7 +144,7 @@ describe('conformidad de los gestos', () => {
       nodes.flatMap((node) => (node.name ? [node] : elements([...(node.children ?? []), ...(node.branches ?? []), ...(node.cases ?? []), ...(node.groups ?? []), ...(node.empty ? [node.empty] : [])])));
     const lists = (nodes: Node[]): Node[] => elements(nodes).flatMap((node) => (node.name === 'vx-list-shell' ? [node] : lists(node.children ?? [])));
     const has = (node: Node, name: string) => !!node.attributes?.some((one) => one.name === name) || !!node.inputs?.some((one) => one.name === name);
-    const isTable = (node: Node) => /\btable-(container|wrapper)\b/.test(node.attributes?.find((one) => one.name === 'class')?.value ?? '');
+    const isTable = (node: Node) => /\b(table-container|lines-scroll)\b/.test(node.attributes?.find((one) => one.name === 'class')?.value ?? '');
 
     const templateOf = (file: string) => {
       const code = readFileSync(file, 'utf8');

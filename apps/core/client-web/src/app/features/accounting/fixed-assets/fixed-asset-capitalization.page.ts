@@ -33,11 +33,11 @@ import { CapitalizationFieldsComponent, capitalizationGroup, capitalizationOf } 
     >
       <div class="form-body" [formGroup]="form">
         @if (asset(); as doc) {
-          <p class="form-hint" role="status">
+          <p class="section-note" role="status">
             {{ 'fixed_assets.capitalization.current' | translate: { method: ('fixed_assets.capitalization.methods.' + doc.capitalizationMethod | translate) } }}
           </p>
           @if (doc.capitalizationMethod === 'POSTED') {
-            <p class="form-hint">{{ 'fixed_assets.capitalization.replaces_posted' | translate }}</p>
+            <p class="section-note">{{ 'fixed_assets.capitalization.replaces_posted' | translate }}</p>
           }
           <section class="form-section">
             <h2 class="form-section-title">{{ 'fixed_assets.capitalization.title' | translate }}</h2>
@@ -47,7 +47,6 @@ import { CapitalizationFieldsComponent, capitalizationGroup, capitalizationOf } 
       </div>
     </vx-draft-shell>
   `,
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetCapitalizationPage implements OnInit {

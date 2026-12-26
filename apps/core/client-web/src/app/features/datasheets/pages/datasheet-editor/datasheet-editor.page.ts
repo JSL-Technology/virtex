@@ -1,10 +1,11 @@
-import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
+import { Component, OnInit, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FORMAT_PIPES, LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
-import { Database, FileSpreadsheet, LucideAngularModule, RefreshCw, Save } from 'lucide-angular';
+import { Database, FileSpreadsheet, LucideAngularModule, PanelRight, RefreshCw, Save } from 'lucide-angular';
 import { firstValueFrom, forkJoin, of } from 'rxjs';
 import { NotificationService } from '../../../../core/services/notification';
+import { ViewportService } from '../../../../core/services/viewport.service';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { VxErrorStateComponent } from '../../../../shared/components/feedback';
@@ -24,6 +25,7 @@ import { DatasheetSheet, DatasheetVariablesService, ERPVariable } from '../../se
     }
     @if (book(); as book) {
       <div class="editor-container">
+        <h1 class="sr-only">{{ bookName() || ('datasheets.book_name' | translate) }}</h1>
         <div class="toolbar">
           <div class="toolbar-left">
             <div class="book-info">
@@ -34,10 +36,10 @@ import { DatasheetSheet, DatasheetVariablesService, ERPVariable } from '../../se
             </div>
             <div class="separator"></div>
             <div class="actions">
-              <button appEditOnly type="button" (click)="saveBook()" [disabled]="saving()" class="btn-icon" [title]="'datasheets.save' | translate" [attr.aria-label]="'datasheets.save' | translate">
+              <button appEditOnly type="button" (click)="saveBook()" [disabled]="saving()" class="icon-button" [title]="'datasheets.save' | translate" [attr.aria-label]="'datasheets.save' | translate">
                 <lucide-icon [img]="SaveIcon" [size]="18"></lucide-icon>
               </button>
-              <button type="button" (click)="refreshGrid()" class="btn-icon" [title]="'datasheets.refresh_data' | translate" [attr.aria-label]="'datasheets.refresh_data' | translate">
+              <button type="button" (click)="refreshGrid()" class="icon-button" [title]="'datasheets.refresh_data' | translate" [attr.aria-label]="'datasheets.refresh_data' | translate">
                 <lucide-icon [img]="RefreshIcon" [size]="18"></lucide-icon>
               </button>
               <div class="separator"></div>
@@ -56,9 +58,13 @@ import { DatasheetSheet, DatasheetVariablesService, ERPVariable } from '../../se
           <!-- History, Share and Insert chart were buttons with nothing behind them (QA R3-A06); they
                return when they do something. «Import from the ERP» opens the wizard. -->
           <div class="toolbar-right">
-            <button appEditOnly type="button" class="btn-secondary" (click)="sidebarTab.set('import')">
+            <button appEditOnly type="button" class="secondary-button" (click)="sidebarTab.set('import'); panelOpen.set(true)">
               <lucide-icon [img]="DatabaseIcon" [size]="16" aria-hidden="true"></lucide-icon>
               {{ 'datasheets.import_erp' | translate }}
+            </button>
+            <button appEditOnly type="button" class="icon-button" [attr.aria-pressed]="panelOpen()" (click)="panelOpen.set(!panelOpen())"
+                    [title]="'datasheets.panel' | translate" [attr.aria-label]="'datasheets.panel' | translate">
+              <lucide-icon [img]="PanelIcon" [size]="18" aria-hidden="true"></lucide-icon>
             </button>
           </div>
         </div>
@@ -111,9 +117,11 @@ import { DatasheetSheet, DatasheetVariablesService, ERPVariable } from '../../se
           </div>
 
           <!-- The panel formats cells and imports into them: a reader has nothing to do in it. -->
-          <div appEditOnly class="sidebar-container">
-             <app-datasheet-sidebar [activeTab]="sidebarTab()" (imported)="grid()?.insertRows($event)" (cellTypeChange)="grid()?.setCellType($event)" />
-          </div>
+          @if (access.canEdit()) {
+            <div class="sidebar-container" [hidden]="!panelOpen()">
+              <app-datasheet-sidebar [activeTab]="sidebarTab()" (imported)="insert($event)" (cellTypeChange)="grid()?.setCellType($event)" />
+            </div>
+          }
         </div>
 
         <!-- One sheet: a second tab and a «+» that did nothing implied a multi-sheet book that does
@@ -128,6 +136,7 @@ import { DatasheetSheet, DatasheetVariablesService, ERPVariable } from '../../se
 export class DatasheetEditorPage implements OnInit {
   /** Whoever may only look at the book reads it: no name, cells or mode to change (V-06). */
   protected readonly access = injectScreenAccess();
+  private readonly viewport = inject(ViewportService);
   private readonly notificationService = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly locale = inject(LocaleStore);
@@ -140,10 +149,13 @@ export class DatasheetEditorPage implements OnInit {
   protected readonly SaveIcon = Save;
   protected readonly RefreshIcon = RefreshCw;
   protected readonly DatabaseIcon = Database;
+  protected readonly PanelIcon = PanelRight;
   protected readonly FileSpreadsheetIcon = FileSpreadsheet;
 
   protected readonly bookName = signal('');
   protected readonly sidebarTab = signal<'properties' | 'import'>('properties');
+  /** Beside the sheet; on a phone it would cover it, so it opens when asked for. */
+  protected readonly panelOpen = linkedSignal(() => !this.viewport.compact());
   protected readonly cell = signal<SelectedCell>({ address: 'A1', content: '' });
   protected readonly suggestions = signal<ERPVariable[]>([]);
   protected readonly saving = signal(false);
@@ -203,6 +215,12 @@ export class DatasheetEditorPage implements OnInit {
     if (!this.takenAt()) return;
     this.takenAt.set(new Date().toISOString());
     this.changed();
+  }
+
+  /** The imported rows go into the sheet: where the panel covers it, it steps aside to show them. */
+  protected insert(rows: Parameters<DatasheetGridComponent['insertRows']>[0]): void {
+    this.grid()?.insertRows(rows);
+    if (this.viewport.compact()) this.panelOpen.set(false);
   }
 
   /** Closing the window asks before losing it. */

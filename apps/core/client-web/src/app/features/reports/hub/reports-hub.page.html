@@ -1,11 +1,6 @@
-<div class="hub">
-  <header class="hub__header">
-    <h1 class="hub__title">{{ 'reports.hub.title' | translate }}</h1>
-    <p class="hub__subtitle">{{ 'reports.hub.subtitle' | translate }}</p>
-  </header>
-
+<vx-page-shell titleKey="reports.hub.title" subtitleKey="reports.hub.subtitle">
   @if (groups().length === 0) {
-    <p class="hub__empty">{{ 'reports.hub.empty' | translate }}</p>
+    <vx-empty-state titleKey="reports.hub.empty" />
   } @else {
     <div class="hub__grid">
       @for (group of groups(); track group.moduleTitleKey) {
@@ -20,4 +15,4 @@
       }
     </div>
   }
-</div>
+</vx-page-shell>

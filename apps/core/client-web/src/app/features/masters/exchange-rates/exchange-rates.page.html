@@ -54,9 +54,9 @@
   <!-- In the always-projected slot: the shell hides its default content while the list is empty,
        so «Importar» and «Registrar tasa» opened panels nobody could see, and a company with no
        rates of its own could never enter the first one (QA R3-M10). -->
-  <div listCreate class="rate-panels">
+  <div listCreate>
     @if (officialSource(); as source) {
-      <section class="doc-card rate-panel official-source" aria-labelledby="official-source-title">
+      <section class="doc-card rate-panel" aria-labelledby="official-source-title">
         <h2 id="official-source-title" class="official-source__title">{{ 'currencies.rates.official_source.title' | translate }}</h2>
         <p class="official-source__publisher">{{ source.publisher }} — <span class="official-source__basis">{{ source.legalBasis }}</span></p>
         @switch (officialSourceState()) {
@@ -75,7 +75,7 @@
     @if (recording()) {
       <section class="doc-card rate-panel" [formGroup]="form">
         <h2 class="form-section-title">{{ 'currencies.rates.record_title' | translate }}</h2>
-        <p class="form-hint">{{ 'currencies.rates.record_hint' | translate }}</p>
+        <p class="section-note">{{ 'currencies.rates.record_hint' | translate }}</p>
         <div class="form-grid">
           <label class="field" for="rf-from">
             <span>{{ 'currencies.rates.from_currency' | translate }} *</span>
@@ -114,7 +114,7 @@
             <input id="rf-source" type="text" maxlength="32" formControlName="source" [placeholder]="'currencies.rates.source_placeholder' | translate" />
           </label>
         </div>
-        <p class="form-hint">
+        <p class="section-note">
           {{ 'currencies.rates.reads_as' | translate: { from: form.value.fromCurrency, to: form.value.toCurrency, rate: form.value.rate ?? '—' } }}
         </p>
         <div class="doc-actions">
@@ -127,7 +127,7 @@
     @if (importing()) {
       <section class="doc-card rate-panel">
         <h2 class="form-section-title">{{ 'currencies.rates.import_title' | translate }}</h2>
-        <p class="form-hint">{{ 'currencies.rates.import_hint' | translate }}</p>
+        <p class="section-note">{{ 'currencies.rates.import_hint' | translate }}</p>
         <label class="field" for="rate-file">
           <span>{{ 'currencies.rates.import_file' | translate }}</span>
           <input id="rate-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" (change)="onFile($event)" />
@@ -137,7 +137,7 @@
           <textarea id="rate-paste" rows="6" [ngModel]="importText()" (ngModelChange)="importText.set($event)"></textarea>
         </label>
         @if (importText().trim()) {
-          <p class="form-hint">
+          <p class="section-note">
             {{ 'currencies.rates.import_preview' | translate: { count: importPreview().rates.length } }}
             @if (importPreview().invalidLines.length) {
               <span class="negative">{{ 'currencies.rates.import_invalid_lines' | translate: { lines: importPreview().invalidLines.join(', ') } }}</span>
@@ -203,10 +203,7 @@
     </section>
   </div>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'currencies.rates.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'currencies.rates.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="currencies.rates.empty_title" descriptionKey="currencies.rates.empty_help" />
 
   <div class="table-container card">
     <table class="data-table">

@@ -4,6 +4,11 @@
     "en": "Global search",
     "pt": "Busca global"
   },
+  "search.close": {
+    "es": "Cerrar la búsqueda",
+    "en": "Close the search",
+    "pt": "Fechar a pesquisa"
+  },
   "search.group.customers": {
     "es": "Clientes",
     "en": "Customers",

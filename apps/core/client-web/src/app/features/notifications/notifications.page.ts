@@ -4,6 +4,7 @@ import { NotificationCenterService, Notification } from '../../core/services/not
 
 import { ListShellComponent } from '../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { VxEmptyStateComponent } from '../../shared/components/feedback';
 
 interface NotificationGroup {
   /**
@@ -20,7 +21,7 @@ interface NotificationGroup {
 @Component({
   selector: 'app-notifications-page',
   standalone: true,
-  imports: [LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent],
+  imports: [VxEmptyStateComponent, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent],
   templateUrl: './notifications.page.html',
   styleUrls: ['./notifications.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

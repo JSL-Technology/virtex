@@ -1,6 +1,6 @@
 <vx-dialog size="md" titleKey="settings.fiscal.contingency.end_title" [busy]="busy()" (dismissed)="dismissed.emit()">
-  <div class="contingency-dialog">
-    <p class="contingency-dialog__note" role="note">
+  <div class="form-body">
+    <p class="banner-warning" role="note">
       {{ 'settings.fiscal.contingency.end_note' | translate: { authority: regime().authority } }}
     </p>
     <p>

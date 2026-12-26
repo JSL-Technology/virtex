@@ -42,7 +42,7 @@
               }
             </td>
             <td class="actions-column">
-              <div class="action-buttons">
+              <div class="row-actions">
                 <a *appHasPermission="'price_lists:edit'"
                   [routerLink]="['/masters/price-lists', list.id, 'edit']"
                   class="icon-button"
@@ -52,7 +52,7 @@
                 </a>
                 <button *appHasPermission="'price_lists:delete'"
                   type="button"
-                  class="icon-button delete"
+                  class="icon-button icon-button--danger"
                   [attr.aria-label]="'masters.price_lists.delete' | translate"
                   (click)="deletePriceList(list)"
                 >

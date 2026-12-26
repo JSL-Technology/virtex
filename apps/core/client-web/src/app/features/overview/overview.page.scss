@@ -1,39 +1,11 @@
 @use '../../../assets/styles/design-system' as ds;
 
-:host { display: block; min-height: 100%; background-color: var(--surface-canvas); }
-
-.ov {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--space-6);
-
-  @include ds.bp-down('md') { padding: var(--space-4); gap: var(--space-5); }
-}
-
-.ov__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.ov__title { margin: 0; @include ds.heading('2xl'); }
-
-.ov__date {
-  margin: var(--space-1) 0 0;
-  color: var(--content-secondary);
-
-  // Only the first letter: `capitalize` turned «domingo, 11 de octubre» into «Domingo, 11 De Octubre».
-  &::first-letter { text-transform: uppercase; }
-}
-
 .ov__quick { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
+//  Sobre un monitor ancho, dos columnas que se leen y no dos que se pierden.
 .ov__grid {
   display: grid;
+  max-width: 90rem;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;

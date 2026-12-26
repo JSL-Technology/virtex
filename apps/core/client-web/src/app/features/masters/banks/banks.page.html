@@ -20,19 +20,17 @@
     <span>{{ 'masters.banks.new_bank' | translate }}</span>
   </a>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'masters.banks.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'masters.banks.empty_help' | translate }}</p>
+  <vx-empty-state listEmpty titleKey="masters.banks.empty_title" [descriptionKey]="canImport() ? 'masters.banks.reference_empty_help' : 'masters.banks.empty_help'"
+    [params]="{ country: referenceCountry(), count: reference()?.missing }">
     @if (canImport()) {
-      <p class="ls__state-help">{{ 'masters.banks.reference_empty_help' | translate: { country: referenceCountry(), count: reference()?.missing } }}</p>
-      <button type="button" class="primary-button" data-testid="banks-import-reference-empty"
+      <button action type="button" class="primary-button" data-testid="banks-import-reference-empty"
         *appHasPermission="'treasury:manage_accounts'"
         [disabled]="importing()" (click)="importReference()">
         <lucide-icon [img]="ImportIcon" size="16" aria-hidden="true"></lucide-icon>
         <span>{{ 'masters.banks.reference_import' | translate: { country: referenceCountry(), count: reference()?.missing } }}</span>
       </button>
     }
-  </div>
+  </vx-empty-state>
 
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">
@@ -69,7 +67,7 @@
                 {{ (bank.isActive ? 'masters.banks.active' : 'masters.banks.inactive') | translate }}
               </vx-badge>
             </td>
-            <td class="text-right row-actions">
+            <td class="text-right actions-column">
               @if (!bank.accountCount) {
                 <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(bank)"
                   appCanOpen="/masters/banks/new"

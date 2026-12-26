@@ -15,7 +15,7 @@
   }
 
   @if (creating()) {
-    <form listCreate class="inline-row card" (ngSubmit)="save()">
+    <form listCreate class="inline-row" (ngSubmit)="save()">
       <label class="field">
         <span>{{ 'masters.units_of_measure.name' | translate }}</span>
         <input id="uom-name" name="name" type="text" maxlength="80" required
@@ -52,10 +52,7 @@
     </form>
   }
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'masters.units_of_measure.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'masters.units_of_measure.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="masters.units_of_measure.empty_title" descriptionKey="masters.units_of_measure.empty_help" />
 
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">
@@ -99,7 +96,7 @@
               } @else if (unit.ratio !== null && unit.ratio !== undefined) {
                 <span class="equivalence">1 {{ unit.symbol }} = {{ unit.ratio | vxNumber: '1.0-12' }} {{ referenceOf(unit.category) }}</span>
               } @else {
-                <span class="muted" [title]="'masters.units_of_measure.per_product_hint' | translate">{{ 'masters.units_of_measure.per_product' | translate }}</span>
+                <span class="text-tertiary" [title]="'masters.units_of_measure.per_product_hint' | translate">{{ 'masters.units_of_measure.per_product' | translate }}</span>
               }
             </td>
             <td class="actions-column">
@@ -110,7 +107,7 @@
                 </button>
               }
               @if (unit.scope === 'company' && access.canEdit()) {
-                <button type="button" class="icon-button delete" (click)="remove(unit)"
+                <button type="button" class="icon-button icon-button--danger" (click)="remove(unit)"
                   [attr.aria-label]="'masters.units_of_measure.delete_named' | translate: { name: nameOf(unit) }">
                   <lucide-icon [img]="TrashIcon" size="16" aria-hidden="true"></lucide-icon>
                 </button>

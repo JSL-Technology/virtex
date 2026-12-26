@@ -14,6 +14,7 @@ import { Customer } from '../../../core/models/customer.model';
 import { Supplier } from '../../../core/models/supplier.model';
 import { PartnerKind, PartnerStatement, StatementsService, documentRoute } from '../data/statements.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -35,9 +36,9 @@ interface Partner {
 @Component({
   selector: 'app-partner-ledger-page',
   standalone: true,
-  imports: [VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent],
+  imports: [VxEmptyStateComponent, VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent],
   templateUrl: './partner-ledger.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', './partner-ledger.page.scss'],
+  styleUrls: ['./partner-ledger.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PartnerLedgerPage implements OnInit {

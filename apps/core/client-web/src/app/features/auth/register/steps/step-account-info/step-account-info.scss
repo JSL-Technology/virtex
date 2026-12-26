@@ -6,7 +6,7 @@
 
 .step-container { @include step.container; }
 .step-header    { @include step.header; }
-.form-grid      { @include step.form-grid; }
+.step-fields    { @include step.fields; }
 
 .password-grid {
   display: grid;
@@ -25,81 +25,3 @@
 }
 
 // ── Retrato ──────────────────────────────────────────────────────────────────
-.avatar-upload-section {
-  display: flex;
-  justify-content: center;
-}
-
-.avatar-container {
-  position: relative;
-
-  .hidden-input {
-    @include ds.visually-hidden;
-  }
-
-  .avatar-label {
-    display: grid;
-    place-items: center;
-
-    width: 6rem;
-    height: 6rem;
-
-    border: 2px dashed var(--border-strong);
-    border-radius: var(--radius-full);
-    background-color: var(--glass-field-bg);
-    cursor: pointer;
-    overflow: hidden;
-    position: relative;
-
-    @include ds.transition(border-color, background-color);
-
-    &:hover {
-      border-color: var(--accent-solid);
-      background-color: var(--accent-surface);
-
-      .avatar-overlay { opacity: 1; }
-    }
-  }
-
-  //  El foco viaja en el `<input type=file>` oculto, no en la etiqueta: el
-  //  anillo tiene que dibujarse aquí o quien navega con teclado no ve nunca
-  //  dónde está.
-  .hidden-input:focus-visible + .avatar-label {
-    outline: var(--focus-ring-width) solid var(--focus-ring-color);
-    outline-offset: var(--focus-ring-offset);
-  }
-
-  .avatar-placeholder {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-1);
-    color: var(--content-tertiary);
-
-    span {
-      font-size: var(--text-2xs);
-      font-weight: var(--font-semibold);
-      text-transform: uppercase;
-      letter-spacing: var(--tracking-caps);
-    }
-  }
-
-  .avatar-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .avatar-overlay {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-
-    background-color: rgba(var(--shadow-color-rgb), 0.45);
-    color: var(--accent-on-solid);
-    opacity: 0;
-
-    @include ds.transition(opacity);
-  }
-}

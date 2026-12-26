@@ -19,14 +19,14 @@ import { CanOpenDirective } from '../../../../core/modules/can-open.directive';
   standalone: true,
   imports: [CanOpenDirective, TranslateModule, RouterLink, SettingsSectionComponent, SettingsSaveBarComponent],
   template: `
-    <div class="combined">
+    <div class="s-page combined">
       @for (block of declarations; track block.section) {
         @if (block.groups.length) {
           <app-settings-section [section]="block.section" [groups]="block.groups" [policies]="[]" [embedded]="true"
             [titleKey]="block.titleKey" [anchor]="block.anchor === focus() ? block.anchor : null" />
         }
       }
-      <p class="combined__links">
+      <p class="section-note">
         {{ 'settings.sections.default_accounts_links' | translate }}
         <a routerLink="/accounting/chart-of-accounts" [appCanOpen]="'/accounting/chart-of-accounts'">{{ 'settings.sections.go_chart_of_accounts' | translate }}</a>
       </p>
@@ -35,13 +35,8 @@ import { CanOpenDirective } from '../../../../core/modules/can-open.directive';
       }
     </div>
   `,
-  styles: [
-    `
-      .combined { display: flex; flex-direction: column; gap: var(--space-8); }
-      .combined app-settings-section + app-settings-section { padding-top: var(--space-6); border-top: 1px solid var(--border-color); }
-      .combined__links { margin: 0; font-size: var(--text-sm); color: var(--content-secondary); }
-    `,
-  ],
+  //  Several cards under each block: the blocks stand further apart than the cards do.
+  styles: [`.combined { gap: var(--space-8); }`],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DefaultAccountsPage extends CombinedSettingsPage {

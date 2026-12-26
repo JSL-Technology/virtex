@@ -1,0 +1,12 @@
+<section class="ns" [attr.aria-labelledby]="headingId">
+  <span class="ns__mark ns__mark--{{ tone() }}">
+    <lucide-icon [img]="icon()" size="32" aria-hidden="true"></lucide-icon>
+  </span>
+  <h1 class="ns__title" [id]="headingId">{{ title() ?? (titleKey() | translate) }}</h1>
+  <div class="ns__body">
+    <ng-content></ng-content>
+  </div>
+  <div class="ns__actions">
+    <ng-content select="[noticeActions]"></ng-content>
+  </div>
+</section>

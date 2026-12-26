@@ -10,7 +10,7 @@
 
   @switch (mode()) {
     @case ('list') {
-      <ul class="o-list">
+      <ul class="o-list card">
         @for (org of organizations(); track org.id) {
           <li class="o-item" [class.o-item--current]="org.id === current()?.id">
             <div class="o-icon">

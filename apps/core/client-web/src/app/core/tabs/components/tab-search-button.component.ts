@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, ChevronDown } from 'lucide-angular';
 import { TabSearchService } from '../tab-search.service';
@@ -18,6 +18,7 @@ import { TabSearchService } from '../tab-search.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
+      #button
       type="button"
       class="tsb"
       [class.is-open]="tabSearch.isOpen()"
@@ -25,7 +26,7 @@ import { TabSearchService } from '../tab-search.service';
       [attr.aria-label]="'main.shortcuts.search_tabs' | translate"
       [attr.aria-expanded]="tabSearch.isOpen()"
       aria-haspopup="dialog"
-      (click)="toggle()"
+      (click)="tabSearch.toggle(button)"
     >
       <lucide-icon [img]="ChevronDownIcon" size="16" aria-hidden="true" />
     </button>
@@ -70,10 +71,5 @@ import { TabSearchService } from '../tab-search.service';
 })
 export class TabSearchButtonComponent {
   protected readonly tabSearch = inject(TabSearchService);
-  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly ChevronDownIcon = ChevronDown;
-
-  protected toggle(): void {
-    this.tabSearch.toggle(this.el.nativeElement);
-  }
 }

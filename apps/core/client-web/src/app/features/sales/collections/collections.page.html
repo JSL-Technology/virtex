@@ -12,22 +12,21 @@
     <span>{{ 'collections.refresh' | translate }}</span>
   </button>
 
-  <div listFilters class="co__filters" role="group" [attr.aria-label]="'collections.filter_by_action' | translate">
+  <div listFilters class="chips" role="group" [attr.aria-label]="'collections.filter_by_action' | translate">
     @for (action of actions; track action) {
       <button
         type="button"
-        class="co__chip"
-        [class.is-active]="filter() === action"
+        class="chip"
         [attr.aria-pressed]="filter() === action"
         (click)="setFilter(action)"
       >
         {{ k('collections.action', action) | translate }}
-        <span class="co__chip-count">{{ byAction()[action] ?? 0 }}</span>
+        <span class="chip__count">{{ byAction()[action] ?? 0 }}</span>
       </button>
     }
   </div>
 
-  <p listEmpty class="co__muted">{{ (filter() ? 'collections.empty_filtered' : 'collections.empty') | translate }}</p>
+  <vx-empty-state listEmpty [titleKey]="filter() ? 'collections.empty_filtered' : 'collections.empty'" />
 
   <div class="co__body">
 

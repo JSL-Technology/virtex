@@ -17,14 +17,14 @@ import { STOCK_DOCUMENT_TONE } from '../adjustments/adjustment-form.page';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { rowSections } from '../../../shared/components/action-bar';
 import { stockTransferActions } from '../data/stock-transfer.actions';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /** Transfers between warehouses: drafts, and what was posted, newest first. */
 @Component({
   selector: 'app-stock-transfers-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, HasPermissionDirective, RowLinkDirective],
+  imports: [VxEmptyStateComponent, ...VX_CONTEXT_MENU, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, HasPermissionDirective, RowLinkDirective],
   templateUrl: './transfers.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StockTransfersPage implements OnInit {

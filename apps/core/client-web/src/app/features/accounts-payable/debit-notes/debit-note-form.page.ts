@@ -36,7 +36,6 @@ const todayIso = (): string => tenantToday();
   standalone: true,
   imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent, VxAmountComponent],
   templateUrl: './debit-note-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorDebitNoteFormPage implements OnInit {

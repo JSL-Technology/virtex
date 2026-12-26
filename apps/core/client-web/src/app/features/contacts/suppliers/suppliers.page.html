@@ -37,7 +37,7 @@
             <td>{{ supplier.email }}</td>
             <td>{{ supplier.phone }}</td>
             <td class="actions-column">
-              <div class="action-buttons">
+              <div class="row-actions">
                 <a
                   *appHasPermission="'accounting:view'"
                   [routerLink]="['/accounting/partner-ledger']"
@@ -57,7 +57,7 @@
                 </a>
                 <button *appHasPermission="'suppliers:delete'"
                   type="button"
-                  class="icon-button delete"
+                  class="icon-button icon-button--danger"
                   [attr.aria-label]="'contacts.suppliers.delete' | translate"
                   (click)="deleteSupplier(supplier)"
                 >

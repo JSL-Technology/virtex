@@ -10,6 +10,7 @@ import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { NotificationService } from '../../../core/services/notification';
 import { STOCK_LOT_STATUSES, StockLotRow, StockLotStatus, StockService } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /** The expiry windows the screen offers: the ones a pharmacy or a grocer plans with. */
 export const EXPIRY_WINDOWS = ['', 'expired', '30', '60', '90', '180'] as const;
@@ -35,9 +36,8 @@ function dayFromToday(days: number): string {
 @Component({
   selector: 'app-stock-lots-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent, VxBadgeComponent],
+  imports: [VxEmptyStateComponent, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent, VxBadgeComponent],
   templateUrl: './lots.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StockLotsPage implements OnInit {

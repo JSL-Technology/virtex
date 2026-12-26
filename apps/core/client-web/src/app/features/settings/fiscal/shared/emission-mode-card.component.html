@@ -1,6 +1,6 @@
 @if (hasTypes()) {
   <!-- Read only without the edit permission: every control in the card at once. -->
-  <fieldset class="fx-readonly" [disabled]="readonly()">
+  <fieldset class="form-lock" [disabled]="readonly()">
   <section class="card" aria-labelledby="emission-mode-title">
     <div class="card__head">
       @if (applies()) {
@@ -31,7 +31,7 @@
             </label>
           }
         </div>
-        <label class="dispensations">
+        <label class="checkbox-field dispensations">
           <input
             type="checkbox"
             [checked]="applyDispensations()"

@@ -16,12 +16,12 @@
   </ng-container>
 
   @if (run(); as payrollRun) {
-    <div class="run-page">
+    <div class="doc-view">
       @if (paying()) {
         <!-- De qué cuenta sale el dinero: el servidor lo exige y la pantalla no lo preguntaba (C-09). -->
-        <section appReveal class="pay-panel" role="region" [attr.aria-label]="'payroll.runs.pay_title' | translate">
-          <h2 class="pay-panel__title">{{ 'payroll.runs.pay_title' | translate }}</h2>
-          <label class="pay-panel__field">
+        <section appReveal class="doc-card" aria-labelledby="run-pay-title">
+          <h2 id="run-pay-title" class="form-section-title">{{ 'payroll.runs.pay_title' | translate }}</h2>
+          <label class="field run-pay-from">
             <span>{{ 'payroll.runs.pay_from' | translate }}</span>
             <select [value]="payFromAccountId() ?? ''" (change)="payFromAccountId.set($any($event.target).value || null)">
               @for (account of payingAccounts(); track account.bankAccountId) {
@@ -32,13 +32,13 @@
               }
             </select>
           </label>
-          <p class="pay-panel__amount">
+          <p class="section-note">
             {{ 'payroll.runs.pay_amount' | translate }}: <strong>{{ payrollRun.totalNet | vxMoney: payrollRun.currencyCode }}</strong>
           </p>
           @if (payWouldOverdraw()) {
-            <p class="pay-panel__warning" role="alert">{{ 'payroll.runs.pay_overdraft_hint' | translate }}</p>
+            <p class="banner-warning" role="alert">{{ 'payroll.runs.pay_overdraft_hint' | translate }}</p>
           }
-          <div class="pay-panel__actions">
+          <div class="doc-actions">
             <button type="button" class="primary-button" [disabled]="busy() || !payFromAccountId()" (click)="confirmPay()">
               {{ 'payroll.runs.pay_confirm' | translate }}
             </button>
@@ -54,6 +54,7 @@
       @if (payrollRun.status === 'CALCULATED' && (payrollRun.calculationWarnings ?? []).length > 0) {
         <!-- Lo inusual que encontró el cálculo: el aprobador lo ve antes de que salga el dinero (NOM-05). -->
         <div class="banner-warning" role="alert">
+          <div>
           <strong>{{ 'payroll.runs.warnings_title' | translate }}</strong>
           <ul>
             @for (warning of payrollRun.calculationWarnings ?? []; track $index) {
@@ -67,56 +68,32 @@
               </li>
             }
           </ul>
+          </div>
         </div>
       }
-      <section class="totals-row">
-        <div class="total-card">
-          <span class="total-card__label">{{ 'payroll.runs.gross' | translate }}</span>
-          <span class="total-card__value">{{ payrollRun.totalGross | vxMoney: payrollRun.currencyCode }}</span>
-        </div>
-        <div class="total-card">
-          <span class="total-card__label">{{ 'payroll.runs.deductions' | translate }}</span>
-          <span class="total-card__value">
-            {{ payrollRun.totalEmployeeDeductions | vxMoney: payrollRun.currencyCode }}
-          </span>
-        </div>
-        <div class="total-card">
-          <span class="total-card__label">{{ 'payroll.runs.net' | translate }}</span>
-          <span class="total-card__value">{{ payrollRun.totalNet | vxMoney: payrollRun.currencyCode }}</span>
-        </div>
-        <div class="total-card">
-          <span class="total-card__label">{{ 'payroll.runs.employer_cost' | translate }}</span>
-          <span class="total-card__value">
-            {{ payrollRun.totalEmployerContributions | vxMoney: payrollRun.currencyCode }}
-          </span>
-        </div>
-      </section>
+      <div class="doc-card">
+        <dl class="doc-facts run-totals">
+          <div><dt>{{ 'payroll.runs.gross' | translate }}</dt><dd>{{ payrollRun.totalGross | vxMoney: payrollRun.currencyCode }}</dd></div>
+          <div><dt>{{ 'payroll.runs.deductions' | translate }}</dt><dd>{{ payrollRun.totalEmployeeDeductions | vxMoney: payrollRun.currencyCode }}</dd></div>
+          <div><dt>{{ 'payroll.runs.net' | translate }}</dt><dd>{{ payrollRun.totalNet | vxMoney: payrollRun.currencyCode }}</dd></div>
+          <div><dt>{{ 'payroll.runs.employer_cost' | translate }}</dt><dd>{{ payrollRun.totalEmployerContributions | vxMoney: payrollRun.currencyCode }}</dd></div>
+        </dl>
+      </div>
 
       @if (editable()) {
-        <section class="panel">
-          <header class="panel__head">
-            <h2 class="panel__title">{{ 'payroll.runs.inputs' | translate }}</h2>
-            <div class="panel__actions">
-              <button type="button" class="secondary-button" (click)="addInput()">
-                <lucide-icon [img]="AddIcon" size="14" aria-hidden="true"></lucide-icon>
-                <span>{{ 'payroll.runs.add_input' | translate }}</span>
-              </button>
-              <button type="button" class="primary-button" [disabled]="busy()" (click)="saveInputs()">
-                {{ 'payroll.runs.save_inputs' | translate }}
-              </button>
-            </div>
-          </header>
+        <section class="doc-card" aria-labelledby="run-inputs-title">
+          <h2 id="run-inputs-title" class="form-section-title">{{ 'payroll.runs.inputs' | translate }}</h2>
           <p class="section-note">{{ 'payroll.runs.inputs_help' | translate }}</p>
 
-          <div class="table-wrapper">
-            <table class="data-table">
+          <div class="lines-scroll">
+            <table class="lines-table">
               <thead>
                 <tr>
-                  <th>{{ 'payroll.runs.employee' | translate }}</th>
-                  <th>{{ 'payroll.runs.concept' | translate }}</th>
-                  <th class="numeric">{{ 'payroll.runs.amount_or_hours' | translate }}</th>
-                  <th>{{ 'payroll.runs.note' | translate }}</th>
-                  <th></th>
+                  <th scope="col">{{ 'payroll.runs.employee' | translate }}</th>
+                  <th scope="col">{{ 'payroll.runs.concept' | translate }}</th>
+                  <th scope="col" class="numeric">{{ 'payroll.runs.amount_or_hours' | translate }}</th>
+                  <th scope="col">{{ 'payroll.runs.note' | translate }}</th>
+                  <th scope="col" class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -186,10 +163,10 @@
                         (input)="setInput(i, { note: $any($event.target).value })"
                       />
                     </td>
-                    <td>
+                    <td class="actions-column">
                       <button
                         type="button"
-                        class="icon-button"
+                        class="icon-button icon-button--danger"
                         (click)="removeInput(i)"
                         [attr.aria-label]="'common.delete' | translate"
                       >
@@ -199,24 +176,31 @@
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="5" class="muted">{{ 'payroll.runs.no_inputs' | vxNone }}</td>
+                    <td colspan="5" class="text-tertiary">{{ 'payroll.runs.no_inputs' | vxNone }}</td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
+          <button type="button" class="secondary-button add-line" (click)="addInput()">
+            <lucide-icon [img]="AddIcon" size="14" aria-hidden="true"></lucide-icon>
+            <span>{{ 'payroll.runs.add_input' | translate }}</span>
+          </button>
+          <div class="doc-actions">
+            <button type="button" class="primary-button" [disabled]="busy()" (click)="saveInputs()">
+              {{ 'payroll.runs.save_inputs' | translate }}
+            </button>
+          </div>
         </section>
       }
 
-      <section class="panel">
-        <header class="panel__head">
-          <h2 class="panel__title">{{ 'payroll.runs.payslips' | translate }}</h2>
-        </header>
+      <section class="doc-card" aria-labelledby="run-payslips-title">
+        <h2 id="run-payslips-title" class="form-section-title">{{ 'payroll.runs.payslips' | translate }}</h2>
 
         @if (payslips().length === 0) {
           <p class="section-note">{{ 'payroll.runs.no_payslips' | vxNone }}</p>
         } @else {
-          <div class="table-wrapper">
+          <div class="lines-scroll">
             <table [appSort]="payslipsTable.sort" class="data-table">
               <thead>
                 <tr>
@@ -229,8 +213,16 @@
               </thead>
               <tbody>
                 @for (payslip of payslipsTable.rows(); track payslip.id) {
-                  <tr class="is-clickable" (click)="togglePayslip(payslip.id)">
-                    <td>{{ payslip.employeeName }}</td>
+                  <tr>
+                    <td>
+                      @if (payslip.lines?.length) {
+                        <button type="button" class="text-button" [attr.aria-expanded]="openPayslip() === payslip.id" (click)="togglePayslip(payslip.id)">
+                          {{ payslip.employeeName }}
+                        </button>
+                      } @else {
+                        {{ payslip.employeeName }}
+                      }
+                    </td>
                     <td class="numeric"><vx-amount [value]="payslip.grossEarnings" /></td>
                     <td class="numeric"><vx-amount [value]="payslip.statutoryEmployeeContributions" /></td>
                     <td class="numeric"><vx-amount [value]="payslip.incomeTax" /></td>
@@ -244,7 +236,7 @@
                             @for (line of payslip.lines!; track line.id) {
                               <tr>
                                 <td>{{ line.conceptName }}</td>
-                                <td class="muted">
+                                <td class="text-tertiary">
                                   {{ 'payroll.concepts.type_label.' + line.kind | translate }}
                                 </td>
                                 <td class="numeric"><vx-amount [value]="line.amount" /></td>

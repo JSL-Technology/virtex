@@ -1,4 +1,3 @@
-@use '../../../assets/styles/forms' as mixins;
 @use '../../../assets/styles/design-system' as ds;
 
 // =============================================================================
@@ -29,7 +28,9 @@
 
   display: grid;
   height: 100vh;
-  width: 100vw;
+  //  Lo que se ve: en un teléfono, `100vh` cuenta también lo que tapa la barra del navegador.
+  height: 100dvh;
+  width: 100%;
   overflow: hidden;
   //  Fondo SÓLIDO, el mismo del topbar: todo el armazón comparte un único color
   //  de lienzo, sin degradado. Antes un `::before` pintaba una «aurora» de dos
@@ -41,22 +42,6 @@
   position: relative;
   isolation: isolate;
 
-  // --- Variables para la Búsqueda Global ---
-  --search-popover-bg: var(--glass-bg-strong);
-  --search-popover-border: var(--glass-border);
-  --search-popover-shadow: var(--glass-shadow);
-  --search-header-bg: transparent;
-  --search-group-title: var(--text-tertiary);
-  --search-item-hover: var(--bg-hover);
-  --search-item-border: var(--border-color);
-  --search-title-color: var(--text-primary);
-  --search-description-color: var(--text-secondary);
-  --search-footer-link: var(--accent-primary);
-  --search-highlight: var(--accent-primary);
-  --search-icon-bg: var(--primary-light);
-  --search-icon-color: var(--accent-primary);
-  --search-transition: all 0.2s ease;
-  --search-border-radius: var(--radius-lg);
 }
 
 // --- Mixins para Botones Estandarizados ---
@@ -81,7 +66,7 @@
 @mixin primary-button-filled {
   @include primary-button;
   background-color: var(--accent-primary);
-  color: white;
+  color: var(--accent-on-solid);
   border: 1px solid var(--accent-primary);
 
   &:hover {
@@ -150,19 +135,6 @@
     color: var(--text-tertiary);
     cursor: not-allowed;
   }
-}
-
-// ✅ BOTÓN DE ICONO MODIFICADO Y UNIFICADO
-.icon-button {
-  @include text-button;
-  padding: var(--space-2);
-  width: 38px;
-  height: 38px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md); // Unificación del radio del borde
-  position: relative;
 }
 
 // =============================================================================
@@ -254,63 +226,6 @@
     gap: var(--space-4);
     border-bottom: 1px solid var(--glass-divider);
   }
-
-  .sidebar-nav {
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1;
-    gap: var(--space-6);
-    overflow-y: scroll;
-  }
-
-  .sidebar-footer {
-    flex-shrink: 0;
-  }
-
-  .nav-group-title {
-    font-size: var(--text-2xs);
-    font-weight: var(--font-bold);
-    color: var(--text-tertiary);
-    text-transform: uppercase;
-    padding: 0 12px;
-    margin-bottom: var(--space-2);
-  }
-
-  .nav-link {
-    font-size: var(--text-md);
-    font-weight: var(--font-semibold);
-    color: var(--text-secondary);
-    text-decoration: none;
-    padding: 0.625rem 12px;
-    border-radius: var(--radius-md);
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    position: relative;
-
-    &:hover {
-      background-color: var(--bg-hover);
-      color: var(--text-primary);
-    }
-
-    &.active {
-      background-color: var(--primary-light);
-      color: var(--accent-text);
-
-      &::before {
-        content: '';
-        position: absolute;
-        left: -1rem;
-        top: 50%;
-        transform: translateY(-50%);
-        height: 60%;
-        width: 4px;
-        background-color: var(--accent-primary);
-        border-radius: 0 9999px 9999px 0;
-      }
-    }
-  }
 }
 
 // --- BANNER DE PAGO PENDIENTE ---
@@ -377,6 +292,9 @@
 }
 
 .main-topbar .icon-button {
+  position: relative; // el contador de avisos va sobre la esquina
+  width: 38px;
+  height: 38px;
   color: rgba(var(--chrome-tint-rgb), 0.82);
 
   &:hover {
@@ -438,7 +356,7 @@
         textarea,
         [role='button'],
         [contenteditable='true'],
-        .global-search,
+        app-global-search,
         .user-menu,
         .notification-menu,
         .quick-create-menu,
@@ -636,16 +554,6 @@ app-module-rail {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-
-  @media (max-width: 768px) {
-    gap: 0.4rem;
-
-    .icon-button {
-      width: 32px;
-      height: 32px;
-      padding: 6px;
-    }
-  }
 }
 
 .separator {
@@ -750,6 +658,22 @@ app-module-rail {
   display: inline-block;
 }
 
+//  Cuántas pestañas hay abiertas, en el cuadro con que lo dicen los navegadores de un teléfono.
+.tabs-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 3px;
+  border: 2px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 .notification-badge {
   position: absolute;
   top: 0;
@@ -759,7 +683,7 @@ app-module-rail {
   height: 18px;
   border-radius: var(--radius-full);
   background-color: var(--accent-primary);
-  color: white;
+  color: var(--accent-on-solid);
   font-size: var(--text-2xs);
   font-weight: var(--font-semibold);
   display: flex;
@@ -938,7 +862,7 @@ app-module-rail {
     height: 32px;
     border-radius: 50%;
     background-color: var(--accent-primary);
-    color: white;
+    color: var(--accent-on-solid);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -990,10 +914,10 @@ app-module-rail {
   @include ds.popover-surface;
   @include ds.glass-edge();
   z-index: var(--z-dropdown);
-  //  `visible` y no `hidden`: el submenú de Feedback se despliega FUERA de la
-  //  tarjeta (a la izquierda) y `hidden` lo recortaría. El fondo de la propia
-  //  tarjeta lo sigue recortando el `border-radius`.
-  overflow: visible;
+  //  En una ventana baja —o con la página ampliada— «Cerrar sesión» quedaba por debajo del borde.
+  //  Se desplaza lo de en medio: quién eres y «Cerrar sesión» se ven siempre.
+  max-height: calc(100dvh - 72px);
+  overflow: hidden;
   animation: dropdown-fade-in 0.2s ease;
   transform-origin: top right;
   will-change: transform;
@@ -1019,6 +943,8 @@ app-module-rail {
 
   .dropdown-body {
     padding: var(--space-2);
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .dropdown-footer {
@@ -1200,260 +1126,6 @@ app-module-rail {
   }
 }
 
-// --- BÚSQUEDA GLOBAL ---
-.global-search {
-  position: relative;
-  width: 480px;
-  max-width: 680px;
-
-  .search-input-container {
-    display: flex;
-    align-items: center;
-    background-color: var(--bg-primary);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    transition: var(--search-transition);
-    padding-left: 14px;
-
-    &:focus-within {
-      outline: none;
-      border-color: var(--accent-primary);
-      box-shadow: 0 0 0 3px var(--primary-light);
-    }
-
-    lucide-icon {
-      color: var(--text-tertiary);
-      flex-shrink: 0;
-    }
-
-    input {
-      width: 100%;
-      padding: 10px 16px 10px 12px;
-      background-color: transparent;
-      border: none;
-      font-size: var(--text-md);
-      color: var(--text-primary);
-
-      &:focus {
-        outline: none;
-        box-shadow: none;
-      }
-    }
-  }
-
-  .search-results-popover {
-    position: absolute;
-    top: calc(100% + 8px);
-    left: 0;
-    width: 100%;
-    min-width: 400px;
-    max-width: 600px;
-    background-color: var(--search-popover-bg);
-    border-radius: var(--search-border-radius);
-    box-shadow: var(--search-popover-shadow);
-    z-index: var(--z-dropdown);
-    max-height: 70vh;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--search-popover-border);
-    animation: searchFadeIn 0.2s ease;
-    @include ds.glass-blur(var(--glass-blur-strong));
-
-    .results-header {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--search-popover-border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background-color: var(--search-header-bg);
-
-      .results-title-container {
-        display: flex;
-        align-items: center;
-        gap: var(--space-2);
-      }
-
-      .results-title {
-        font-size: var(--text-md);
-        font-weight: var(--font-semibold);
-        color: var(--search-title-color);
-      }
-
-    }
-
-    .results-content {
-      flex: 1;
-      overflow-y: auto;
-      padding: var(--space-2);
-
-      .no-results-container {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: var(--space-8);
-        text-align: center;
-        color: var(--text-tertiary);
-
-        lucide-icon {
-          position: static;
-          transform: none;
-          margin-bottom: var(--space-4);
-          opacity: 0.5;
-        }
-
-        .no-results-title {
-          font-size: var(--text-base);
-          font-weight: var(--font-semibold);
-          color: var(--text-secondary);
-          margin-bottom: var(--space-1);
-        }
-
-        .no-results-description {
-          font-size: var(--text-md);
-        }
-      }
-
-      .result-group {
-        margin-bottom: var(--space-2);
-
-        .group-title {
-          padding: 8px 12px;
-          font-size: var(--text-xs);
-          font-weight: var(--font-semibold);
-          color: var(--search-group-title);
-          text-transform: uppercase;
-          display: flex;
-          align-items: center;
-          gap: var(--space-2);
-          margin: 0;
-
-          .group-count {
-            font-weight: var(--font-medium);
-          }
-        }
-
-        .results-list {
-          list-style: none;
-          padding: 0;
-          margin: 0;
-
-          .result-item {
-            .result-link {
-              display: flex;
-              align-items: center;
-              gap: var(--space-3);
-              padding: 10px;
-              text-decoration: none;
-              color: var(--search-title-color);
-              transition: var(--search-transition);
-              border-radius: var(--radius-md);
-
-              &:hover {
-                background-color: var(--search-item-hover);
-                .chevron-right {
-                  opacity: 1;
-                  transform: translateX(3px);
-                }
-                .item-icon-container {
-                  background-color: var(--search-icon-color);
-                  color: white;
-                }
-              }
-
-              .item-icon-container {
-                width: 36px;
-                height: 36px;
-                border-radius: var(--radius-md);
-                background-color: var(--search-icon-bg);
-                color: var(--search-icon-color);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                flex-shrink: 0;
-                transition: var(--search-transition);
-              }
-
-              //  Total and state of a document result, right-aligned beside it (QA A-19).
-              .item-meta {
-                display: flex;
-                flex-direction: column;
-                align-items: flex-end;
-                flex-shrink: 0;
-                font-size: var(--text-xs);
-                font-variant-numeric: tabular-nums;
-                color: var(--search-description-color);
-
-                .item-amount {
-                  color: var(--content-primary);
-                  font-weight: var(--font-semibold);
-                }
-              }
-
-              .item-content {
-                display: flex;
-                flex-direction: column;
-                flex-grow: 1;
-                min-width: 0;
-
-                .item-title {
-                  font-size: var(--text-md);
-                  font-weight: var(--font-medium);
-                  white-space: nowrap;
-                  overflow: hidden;
-                  text-overflow: ellipsis;
-                }
-
-                .item-description {
-                  font-size: var(--text-xs);
-                  color: var(--search-description-color);
-                  white-space: nowrap;
-                  overflow: hidden;
-                  text-overflow: ellipsis;
-                }
-              }
-
-              .chevron-right {
-                opacity: 0;
-                color: var(--search-description-color);
-                transition: var(--search-transition);
-                margin-left: auto;
-              }
-            }
-          }
-        }
-      }
-    }
-
-    .results-footer {
-      padding: var(--space-2);
-      border-top: 1px solid var(--search-popover-border);
-      background-color: var(--search-header-bg);
-
-      .view-all-link {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: var(--space-2);
-        padding: var(--space-2);
-        color: var(--search-footer-link);
-        text-decoration: none;
-        font-size: var(--text-md);
-        font-weight: var(--font-medium);
-        cursor: pointer;
-        transition: var(--search-transition);
-        border-radius: var(--radius-md);
-
-        &:hover {
-          background-color: var(--search-item-hover);
-          color: var(--search-highlight);
-        }
-      }
-    }
-  }
-}
-
 // --- ANIMACIONES ---
 @keyframes dropdown-fade-in {
   from {
@@ -1466,46 +1138,10 @@ app-module-rail {
   }
 }
 
-@keyframes searchFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 // --- OTROS ESTILOS ---
 router-outlet + * {
   height: 100%;
   overflow-y: auto;
-}
-
-// ── Mega-menú de módulo (barra superior) ──────────────────────────
-.nav-module {
-  position: relative;
-  display: inline-flex;
-}
-
-.nav-module__menu {
-  position: absolute;
-  top: calc(100% + var(--space-2));
-  left: 0;
-  z-index: var(--z-dropdown);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  @include ds.popover-surface;
-  overflow: hidden;
-}
-
-//  Cerca del borde derecho el menú se ancla por la derecha para no salirse de
-//  la ventana. Sin esto, los últimos módulos de la barra abren un panel que se
-//  corta o que provoca desplazamiento horizontal en toda la aplicación.
-.nav-module:nth-last-child(-n + 3) .nav-module__menu {
-  left: auto;
-  right: 0;
 }
 
 app-module-rail {
@@ -1517,56 +1153,40 @@ app-module-rail {
 
 app-status-bar {
   grid-area: status;
-  z-index: calc(var(--z-drawer) + 1);
+  //  Por debajo de los menús de la barra: en una ventana baja se dibujaba encima de «Cerrar sesión».
+  z-index: var(--z-raised);
   min-width: 0;
 }
 
 .banner {
   grid-area: banner;
-  // height: 60px;
   width: 100%;
-  // background-color: var(--accent-primary);
-  // color: white;
   display: flex;
   align-items: center;
   justify-content: center;
-  // font-weight: var(--font-medium);
 }
 
-// --- TOGGLE DE SIDEBAR (visible solo en móvil) ---
-.sidebar-toggle {
-  display: none;
-  margin-right: var(--space-2);
-}
-
-.sidebar-backdrop {
-  display: none;
+//  En un escritorio la caja de la navegación no existe: el riel y el panel son columnas de la rejilla.
+.navigation {
+  display: contents;
 }
 
 // --- RESPONSIVE ---
-// En pantallas pequeñas el sidebar pasa a ser un overlay deslizante controlado
-// por el botón de menú, y el contenido (Dockview) ocupa todo el ancho.
-@media (max-width: 1024px) {
-  .global-search {
-    width: 100%;
-    max-width: 420px;
-  }
-}
-
-//  Modo compacto. El riel y el panel dejan de ser columnas y pasan a ser un
-//  solo cajón deslizante: siguen uno al lado del otro dentro de él, así que
-//  cambiar de módulo en un teléfono es el mismo gesto que en un escritorio y no
-//  hay una segunda navegación que aprender.
 @media (max-width: 1280px) {
   :host {
     --panel-width: 208px;
   }
 }
 
-@media (max-width: 768px) {
+// =============================================================================
+//  EL ARMAZÓN DE UN TELÉFONO
+// =============================================================================
+//  La misma frontera que `ViewportService.compact`, que decide qué se ofrece y dónde.
+//  Cabe en 320 px: es el ancho de WCAG 1.4.10, y el de cualquier ventana de 1280 al 400 %.
+@include ds.bp-down('md') {
   :host {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr auto;
+    grid-template-rows: auto 56px minmax(0, 1fr) auto;
     grid-template-areas:
       'banner'
       'topbar'
@@ -1574,9 +1194,7 @@ app-status-bar {
       'status';
   }
 
-  //  En móvil no hay tarjetas flotantes: el riel y el panel son cajones a pantalla
-  //  completa y el editor ocupa todo. Se retiran los márgenes, bordes y radios del
-  //  modo escritorio.
+  //  El editor ocupa todo: sin los márgenes, bordes y radios de las tarjetas del escritorio.
   app-module-rail,
   .main-sidebar,
   .main-content {
@@ -1585,86 +1203,139 @@ app-status-bar {
     border-radius: 0;
   }
 
-  // En un teléfono, el riel y el panel pasan a un cajón controlado por el menú.
-  :host {
-    app-module-rail {
-      position: fixed;
-      top: 0;
-      left: 0;
-      height: 100vh;
-      width: var(--rail-width);
-      transform: translateX(-100%);
-      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      z-index: calc(var(--z-drawer) + 1);
-      display: block;
-    }
+  // ── El cajón ───────────────────────────────────────────────────
+  //  El riel y el panel, uno al lado del otro como en un escritorio: cambiar de módulo es el mismo
+  //  gesto y no hay una segunda navegación que aprender.
+  .navigation {
+    position: fixed;
+    inset-block: 0;
+    left: 0;
+    z-index: calc(var(--z-drawer) + 2);
+    display: grid;
+    grid-template: 56px minmax(0, 1fr) / var(--rail-width) minmax(0, 1fr);
+    grid-template-areas:
+      'header header'
+      'rail   sidebar';
+    width: min(100vw, 360px);
+    background-color: var(--surface-canvas);
+    box-shadow: var(--shadow-lg);
+    //  `visibility` y no solo `transform`: lo que está cerrado no recibe el foco ni se lee.
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s linear 0.25s;
 
-    .main-sidebar {
-      display: flex;
+    &:focus { outline: none; }
+  }
+
+  :host.drawer-open .navigation {
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  .drawer-header {
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    //  Cerrar queda donde estaba el botón que abrió: mismo sitio, mismo dedo.
+    padding: 0 var(--space-3);
+    color: var(--chrome-content);
+
+    h2 {
+      margin: 0;
+      font-size: var(--text-lg);
+      font-weight: var(--font-semibold);
+      color: var(--chrome-content-strong);
     }
   }
 
-  :host.sidebar-open app-module-rail {
-    transform: translateX(0);
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-drawer) + 1);
+    background: rgba(var(--shadow-color-rgb), 0.5);
+    animation: dropdown-fade-in 0.2s ease;
   }
 
+  //  El ancho lo fija el cajón, no la rejilla: no hay nada que redimensionar.
+  .sidebar-resizer { display: none; }
+
+  // ── La barra ───────────────────────────────────────────────────
   .main-topbar {
     padding: 0 var(--space-3);
 
-    .topbar-brand {
-      margin-right: var(--space-3);
+    .topbar-brand { margin-inline: var(--space-1) var(--space-2); }
+    .topbar-content { gap: var(--space-1); }
+
+    .icon-button {
+      width: 40px;
+      height: 40px;
+    }
+
+    //  Con el dedo cada botón mide 44 px, y a 320 px los seis no caben junto a la marca: «Crear»
+    //  pisaba a «Buscar». Lo que abre algo se queda; al inicio se llega también por el menú.
+    @media (max-width: 359.98px) {
+      .topbar-brand { display: none; }
     }
   }
 
   .header-center {
-    // El buscador deja sitio a las acciones en pantallas estrechas.
-    flex: 1;
+    justify-content: flex-end;
     min-width: 0;
   }
 
-  .sidebar-toggle {
-    display: inline-flex;
+  .header-right,
+  .actions-group { gap: var(--space-1); }
+
+  .main-topbar .separator { display: none; }
+
+  //  El nombre sigue siendo el del botón para quien lo oye; quien lo ve lo lee dentro del menú.
+  .user-menu-trigger {
+    gap: 0;
+    padding: 4px;
+
+    .user-info { @include ds.visually-hidden; }
+    .chevron { display: none; }
   }
 
-  .main-sidebar {
-    position: fixed;
-    top: 0;
-    left: var(--rail-width);
-    height: 100vh;
-    width: min(calc(82vw - var(--rail-width)), 300px);
-    transform: translateX(calc(-100% - var(--rail-width)));
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-    z-index: var(--z-drawer);
-    box-shadow: var(--shadow-lg);
+  //  Buscar ocupa la barra entera: nada queda debajo, ni a la vista ni para el teclado.
+  .main-topbar--searching {
+    > :not(.topbar-content),
+    .header-right { display: none; }
+
+    app-global-search { flex: 1; }
   }
 
-  //  En modo cajón el ancho lo fija el propio cajón, no la rejilla: el tirador
-  //  de redimensionar no aplica y se oculta.
-  .sidebar-resizer {
-    display: none;
+  //  Los menús se miden con la barra y no con su botón: colgados de él se salían por la izquierda.
+  .quick-create-menu,
+  .notification-menu,
+  .user-menu { position: static; }
+
+  .quick-create-dropdown,
+  .notification-dropdown,
+  .user-menu-dropdown {
+    top: calc(100% + var(--space-1));
+    right: var(--space-2);
+    left: var(--space-2);
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: calc(100dvh - 72px);
   }
 
-  :host.sidebar-open .main-sidebar {
-    transform: translateX(0);
-  }
+  .quick-create-dropdown { overflow-y: auto; }
 
-  .sidebar-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: calc(var(--z-drawer) - 1);
-    background: rgba(var(--shadow-color-rgb), 0.5);
-    backdrop-filter: blur(1px);
-    animation: dropdown-fade-in 0.2s ease;
+  // ── Los avisos de arriba ───────────────────────────────────────
+  .banner {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
   }
 }
 
-@media (max-width: 560px) {
-  .global-search {
-    display: none; // El buscador se ofrece desde la búsqueda global a pantalla.
-  }
-
-  .user-menu-trigger .user-info {
-    display: none;
-  }
+@include ds.bp-reduced-motion {
+  .navigation { transition: none; }
 }

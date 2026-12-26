@@ -14,7 +14,7 @@
     <vx-action-bar [actions]="actions()" [busy]="isLoading()" />
   </ng-container>
 
-  <div class="view-content bill-sections">
+  <div class="doc-view">
       @if (billData.status === 'ON_HOLD') {
         <div class="banner-warning" role="alert">
           <strong>{{ 'accounts_payable.detail.on_hold_title' | translate }}</strong>
@@ -46,91 +46,85 @@
         </div>
       }
 
-      <div class="card">
-        <div class="card-header">
-          <h2>{{ 'accounts_payable.detail.general_information' | translate }}</h2>
-        </div>
-        <div class="card-body grid-details">
+      <section class="doc-card">
+        <h2 class="form-section-title">{{ 'accounts_payable.detail.general_information' | translate }}</h2>
+        <dl class="doc-facts">
           <div>
-            <span class="detail-label">{{ 'accounts_payable.detail.issue_date' | translate }}</span>
-            <span>{{ billData.date | vxDate: 'date' }}</span>
+            <dt>{{ 'accounts_payable.detail.issue_date' | translate }}</dt>
+            <dd>{{ billData.date | vxDate: 'date' }}</dd>
           </div>
           <div>
-            <span class="detail-label">{{ 'accounts_payable.detail.due_date' | translate }}</span>
-            <span>{{ billData.dueDate | vxDate: 'date' }}</span>
+            <dt>{{ 'accounts_payable.detail.due_date' | translate }}</dt>
+            <dd>{{ billData.dueDate | vxDate: 'date' }}</dd>
           </div>
           <div>
-            <span class="detail-label">{{ 'accounts_payable.detail.currency' | translate }}</span>
-            <span>{{ billData.currencyCode }}</span>
+            <dt>{{ 'accounts_payable.detail.currency' | translate }}</dt>
+            <dd>{{ billData.currencyCode }}</dd>
           </div>
           <div>
-            <span class="detail-label">{{ 'accounts_payable.detail.total' | translate }}</span>
-            <span class="text-bold">{{ billData.total | vxNumber:'1.2-2' }}</span>
+            <dt>{{ 'accounts_payable.detail.total' | translate }}</dt>
+            <dd><strong>{{ billData.total | vxNumber:'1.2-2' }}</strong></dd>
           </div>
           <div>
-            <span class="detail-label">{{ 'accounts_payable.detail.outstanding_balance' | translate }}</span>
-            <span class="text-bold">{{ billData.balance | vxNumber:'1.2-2' }}</span>
+            <dt>{{ 'accounts_payable.detail.outstanding_balance' | translate }}</dt>
+            <dd><strong>{{ billData.balance | vxNumber:'1.2-2' }}</strong></dd>
           </div>
-        </div>
-      </div>
+        </dl>
+      </section>
 
       @if (billData.selfIssuedDocumentType) {
         <app-self-issued-document [bill]="billData" (reissued)="reload()" />
       }
 
       @if (fixedAssetSources().length > 0) {
-        <div class="card" role="region" [attr.aria-label]="'accounts_payable.detail.fixed_assets_waiting' | translate">
-          <div class="card-header">
-            <h2>{{ 'accounts_payable.detail.fixed_assets_waiting' | translate }}</h2>
-          </div>
-          <div class="card-body">
-            <p class="text-muted">{{ 'accounts_payable.detail.fixed_assets_waiting_hint' | translate }}</p>
+        <section class="doc-card" [attr.aria-label]="'accounts_payable.detail.fixed_assets_waiting' | translate">
+          <h2 class="form-section-title">{{ 'accounts_payable.detail.fixed_assets_waiting' | translate }}</h2>
+          <div>
+            <p class="section-note">{{ 'accounts_payable.detail.fixed_assets_waiting_hint' | translate }}</p>
             <ul>
               @for (source of fixedAssetSources(); track source.accountId) {
                 <li>
                   {{ source.accountCode }} — {{ source.accountName | vxName }}:
                   {{ 'accounts_payable.detail.fixed_assets_available' | translate: { available: (source.available | vxNumber: '1.2-2'), debited: (source.debited | vxNumber: '1.2-2') } }}
-                  <a *appHasPermission="'fixed_assets:manage'" [routerLink]="['/accounting/fixed-assets/new']" [queryParams]="fixedAssetParams(source, billData)">
+                  <a *appHasPermission="'fixed_assets:manage'" class="table-link" [routerLink]="['/accounting/fixed-assets/new']" [queryParams]="fixedAssetParams(source, billData)">
                     {{ 'accounts_payable.detail.register_fixed_asset' | translate }}
                   </a>
                 </li>
               }
             </ul>
           </div>
-        </div>
+        </section>
       }
 
-      <div class="card">
-        <div class="card-header">
-          <h2>{{ 'accounts_payable.detail.invoice_lines' | translate }}</h2>
-        </div>
-        <div class="card-body">
+      <section class="doc-card">
+        <h2 class="form-section-title">{{ 'accounts_payable.detail.invoice_lines' | translate }}</h2>
+        <div>
           @if ((billData.lines ?? []).length === 0) {
-            <p class="text-muted">{{ 'accounts_payable.detail.bill_has_no_lines' | translate }}</p>
+            <p class="section-note">{{ 'accounts_payable.detail.bill_has_no_lines' | translate }}</p>
           } @else {
-            <div class="table-container">
-              <table>
+            <div class="lines-scroll">
+              <table class="lines-table">
                 <thead>
                   <tr>
                     <th>{{ 'accounts_payable.detail.item' | translate }}</th>
-                    <th class="text-right">{{ 'accounts_payable.detail.quantity' | translate }}</th>
-                    <th class="text-right">{{ 'accounts_payable.detail.unit_price' | translate }}</th>
+                    <th class="numeric">{{ 'accounts_payable.detail.quantity' | translate }}</th>
+                    <th class="numeric">{{ 'accounts_payable.detail.unit_price' | translate }}</th>
                     @if (hasLineRates()) {
-                      <th class="text-right">{{ 'accounts_payable.form.line_tax_rate' | translate }}</th>
+                      <th class="numeric">{{ 'accounts_payable.form.line_tax_rate' | translate }}</th>
                     }
-                    <th class="text-right">{{ 'accounts_payable.detail.total' | translate }}</th>
+                    <th class="numeric">{{ 'accounts_payable.detail.total' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (line of billData.lines ?? []; track line.id ?? $index) {
                     <tr>
                       <td>{{ line.product }}</td>
-                      <td class="text-right">{{ line.quantity | vxNumber:'1.0-6' }}@if (line.unitOfMeasure) { {{ line.unitOfMeasure }}}</td>
-                      <td class="text-right">{{ line.unitPrice | vxNumber:'1.2-6' }}</td>
+                      <td class="numeric">{{ line.quantity | vxNumber:'1.0-6' }}@if (line.unitOfMeasure) { {{ line.unitOfMeasure }}}</td>
+                      <td class="numeric">{{ line.unitPrice | vxNumber:'1.2-6' }}</td>
                       @if (hasLineRates()) {
-                        <td class="text-right">{{ line.taxRate === null || line.taxRate === undefined ? '—' : (line.taxRate | vxPercent) }}</td>
+                        <td class="numeric">{{ line.taxRate === null || line.taxRate === undefined ? '—' : (line.taxRate | vxPercent) }}</td>
                       }
-                      <td class="text-right">{{ line.total | vxNumber:'1.2-2' }}</td>
+                      <td class="numeric">{{ line.total | vxNumber:'1.2-2' }}</td>
                     </tr>
                   }
                 </tbody>
@@ -138,7 +132,7 @@
             </div>
           }
         </div>
-      </div>
+      </section>
 
       <!--
         What this market's authority asks about the purchase, and what the purchase answers. Drawn
@@ -148,24 +142,22 @@
         usually at month end, by whoever reconciles the return, not by whoever keyed the bill.
       -->
       @if (fiscalAnswers().length) {
-        <div class="card">
-          <div class="card-header">
-            <h2>{{ 'accounts_payable.detail.fiscal_attributes' | translate }}</h2>
-          </div>
-          <div class="card-body grid-details">
+        <section class="doc-card">
+          <h2 class="form-section-title">{{ 'accounts_payable.detail.fiscal_attributes' | translate }}</h2>
+          <dl class="doc-facts">
             @for (answer of fiscalAnswers(); track answer.key) {
               <div>
-                <span class="detail-label">{{ answer.labelKey ? (answer.labelKey | translate) : answer.label }}</span>
+                <dt>{{ answer.labelKey ? (answer.labelKey | translate) : answer.label }}</dt>
                 @if (answer.code) {
-                  <span>{{ answer.code | vxOptionCode: answer }}{{ answer.optionLabelKey ? (answer.optionLabelKey | translate) : answer.optionLabel }}</span>
+                  <dd>{{ answer.code | vxOptionCode: answer }}{{ answer.optionLabelKey ? (answer.optionLabelKey | translate) : answer.optionLabel }}</dd>
                 } @else {
-                  <span class="text-muted">{{ 'accounts_payable.form.fiscal_attribute_unanswered' | translate }}</span>
+                  <dd class="text-secondary">{{ 'accounts_payable.form.fiscal_attribute_unanswered' | translate }}</dd>
                 }
               </div>
             }
-          </div>
+          </dl>
           @if (needsFiscalAnswer()) {
-            <div class="card-body" *appHasPermission="'accounts_payable:edit'">
+            <div *appHasPermission="'accounts_payable:edit'" class="form-body">
               <p class="banner-warning" role="alert">{{ 'accounts_payable.detail.fiscal_attributes_missing' | translate }}</p>
               @for (field of unansweredFields(); track field.key) {
                 <div class="form-field">
@@ -180,75 +172,73 @@
               }
             </div>
           }
-        </div>
+        </section>
       }
 
       @if (hasFiscalDetail()) {
-        <div class="card">
-          <div class="card-header">
-            <h2>{{ 'accounts_payable.detail.tax_breakdown' | translate }}</h2>
-          </div>
-          <div class="card-body grid-details">
+        <section class="doc-card">
+          <h2 class="form-section-title">{{ 'accounts_payable.detail.tax_breakdown' | translate }}</h2>
+          <dl class="doc-facts">
             <div>
-              <span class="detail-label">{{ 'accounts_payable.form.tax_charged' | translate }}</span>
-              <span>{{ billData.taxAmount | vxNumber:'1.2-2' }}</span>
-              @if (billData.taxOverrideReason) {
-                <p class="text-muted">{{ 'accounts_payable.form.tax_override_reason' | translate }}: {{ billData.taxOverrideReason }}</p>
-              }
+              <dt>{{ 'accounts_payable.form.tax_charged' | translate }}</dt>
+              <dd>{{ billData.taxAmount | vxNumber:'1.2-2' }}
+                @if (billData.taxOverrideReason) {
+                  <p class="field-hint">{{ 'accounts_payable.form.tax_override_reason' | translate }}: {{ billData.taxOverrideReason }}</p>
+                }
+              </dd>
             </div>
             <div>
-              <span class="detail-label">{{ 'accounts_payable.form.tax_withheld' | translate }}</span>
-              <span>{{ billData.taxWithheld | vxNumber:'1.2-2' }}</span>
+              <dt>{{ 'accounts_payable.form.tax_withheld' | translate }}</dt>
+              <dd>{{ billData.taxWithheld | vxNumber:'1.2-2' }}</dd>
             </div>
             <div>
-              <span class="detail-label">{{ 'accounts_payable.form.income_tax_withheld' | translate }}</span>
-              <span>{{ billData.incomeTaxWithheld | vxNumber:'1.2-2' }}</span>
+              <dt>{{ 'accounts_payable.form.income_tax_withheld' | translate }}</dt>
+              <dd>{{ billData.incomeTaxWithheld | vxNumber:'1.2-2' }}</dd>
             </div>
             <div>
-              <span class="detail-label">{{ 'accounts_payable.form.tax_carried_cost' | translate }}</span>
-              <span>{{ billData.taxToCost | vxNumber:'1.2-2' }}</span>
+              <dt>{{ 'accounts_payable.form.tax_carried_cost' | translate }}</dt>
+              <dd>{{ billData.taxToCost | vxNumber:'1.2-2' }}</dd>
             </div>
             <div>
-              <span class="detail-label">{{ 'accounts_payable.form.proportional_tax' | translate }}</span>
-              <span>{{ billData.taxProportional | vxNumber:'1.2-2' }}</span>
+              <dt>{{ 'accounts_payable.form.proportional_tax' | translate }}</dt>
+              <dd>{{ billData.taxProportional | vxNumber:'1.2-2' }}</dd>
             </div>
             <div>
-              <span class="detail-label">{{ 'accounts_payable.form.excise_tax' | translate }}</span>
-              <span>{{ billData.exciseAmount | vxNumber:'1.2-2' }}</span>
+              <dt>{{ 'accounts_payable.form.excise_tax' | translate }}</dt>
+              <dd>{{ billData.exciseAmount | vxNumber:'1.2-2' }}</dd>
             </div>
             <div>
-              <span class="detail-label">{{ 'accounts_payable.form.legal_service_charge' | translate }}</span>
-              <span>{{ billData.serviceCharge | vxNumber:'1.2-2' }}</span>
+              <dt>{{ 'accounts_payable.form.legal_service_charge' | translate }}</dt>
+              <dd>{{ billData.serviceCharge | vxNumber:'1.2-2' }}</dd>
             </div>
             <div>
-              <span class="detail-label">{{ 'accounts_payable.form.withholdings' | translate }}</span>
-              <span class="text-bold">{{ withheldTotal() | vxNumber:'1.2-2' }}</span>
-              @if (billData.withholdingOverrideReason) {
-                <p class="text-muted">{{ 'accounts_payable.form.withholding_override_reason' | translate }}: {{ billData.withholdingOverrideReason }}</p>
-              }
+              <dt>{{ 'accounts_payable.form.withholdings' | translate }}</dt>
+              <dd><strong>{{ withheldTotal() | vxNumber:'1.2-2' }}</strong>
+                @if (billData.withholdingOverrideReason) {
+                  <p class="field-hint">{{ 'accounts_payable.form.withholding_override_reason' | translate }}: {{ billData.withholdingOverrideReason }}</p>
+                }
+              </dd>
             </div>
-          </div>
-        </div>
+          </dl>
+        </section>
       }
 
-      <div class="card">
-        <div class="card-header">
-          <h2>{{ 'accounts_payable.detail.payments_applied' | translate }}</h2>
-        </div>
-        <div class="card-body">
+      <section class="doc-card">
+        <h2 class="form-section-title">{{ 'accounts_payable.detail.payments_applied' | translate }}</h2>
+        <div>
           @if (payments().length === 0) {
-            <p class="text-muted">{{ 'accounts_payable.detail.nothing_has_paid_against_bill_yet' | vxNone }}</p>
+            <p class="section-note">{{ 'accounts_payable.detail.nothing_has_paid_against_bill_yet' | vxNone }}</p>
           } @else {
-            <div class="table-container">
-              <table>
+            <div class="lines-scroll">
+              <table class="lines-table">
                 <thead>
                   <tr>
                     <th>{{ 'accounts_payable.payments.number' | translate }}</th>
                     <th>{{ 'accounts_payable.detail.date' | translate }}</th>
-                    <th class="text-right">{{ 'accounts_payable.detail.cash' | translate }}</th>
-                    <th class="text-right">{{ 'accounts_payable.form.withholdings' | translate }}</th>
-                    <th class="text-right">{{ 'accounts_payable.detail.discount' | translate }}</th>
-                    <th class="text-right">{{ 'accounts_payable.detail.applied' | translate }}</th>
+                    <th class="numeric">{{ 'accounts_payable.detail.cash' | translate }}</th>
+                    <th class="numeric">{{ 'accounts_payable.form.withholdings' | translate }}</th>
+                    <th class="numeric">{{ 'accounts_payable.detail.discount' | translate }}</th>
+                    <th class="numeric">{{ 'accounts_payable.detail.applied' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -258,19 +248,19 @@
                         @if (payment.paymentBatch; as batch) {
                           <a [routerLink]="['/accounts-payable/payments', batch.id]">{{ batch.number }}</a>
                           @if (batch.status === 'VOID') {
-                            <span class="text-muted"> · {{ 'accounts_payable.payments.status.void' | translate }}</span>
+                            <span class="text-secondary"> · {{ 'accounts_payable.payments.status.void' | translate }}</span>
                           }
                         } @else {
                           —
                         }
                       </td>
                       <td>{{ payment.date | vxDate: 'date' }}</td>
-                      <td class="text-right">{{ payment.amountPaid | vxNumber:'1.2-2' }}</td>
-                      <td class="text-right">
+                      <td class="numeric">{{ payment.amountPaid | vxNumber:'1.2-2' }}</td>
+                      <td class="numeric">
                         {{ payment.taxWithheld + payment.incomeTaxWithheld | vxNumber:'1.2-2' }}
                       </td>
-                      <td class="text-right">{{ payment.discount | vxNumber:'1.2-2' }}</td>
-                      <td class="text-right text-bold">{{ payment.amount | vxNumber:'1.2-2' }}</td>
+                      <td class="numeric">{{ payment.discount | vxNumber:'1.2-2' }}</td>
+                      <td class="numeric"><strong>{{ payment.amount | vxNumber:'1.2-2' }}</strong></td>
                     </tr>
                   }
                 </tbody>
@@ -278,24 +268,22 @@
             </div>
           }
         </div>
-      </div>
+      </section>
 
-      <div class="card">
-        <div class="card-header">
-          <h2>{{ 'accounts_payable.detail.debit_notes' | translate }}</h2>
-        </div>
-        <div class="card-body">
+      <section class="doc-card">
+        <h2 class="form-section-title">{{ 'accounts_payable.detail.debit_notes' | translate }}</h2>
+        <div>
           @if (debitNotes().length === 0) {
-            <p class="text-muted">{{ 'accounts_payable.detail.no_debit_notes' | vxNone }}</p>
+            <p class="section-note">{{ 'accounts_payable.detail.no_debit_notes' | vxNone }}</p>
           } @else {
-            <div class="table-container">
-              <table>
+            <div class="lines-scroll">
+              <table class="lines-table">
                 <thead>
                   <tr>
                     <th>{{ 'accounts_payable.debit_notes.number' | translate }}</th>
                     <th>{{ 'accounts_payable.debit_notes.date' | translate }}</th>
                     <th>{{ 'accounts_payable.debit_notes.reason' | translate }}</th>
-                    <th class="text-right">{{ 'accounts_payable.debit_notes.amount' | translate }}</th>
+                    <th class="numeric">{{ 'accounts_payable.debit_notes.amount' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -304,7 +292,7 @@
                       <td><a [routerLink]="['/accounts-payable/debit-notes', note.id]">{{ note.number }}</a></td>
                       <td>{{ note.date | vxDate: 'date' : true }}</td>
                       <td>{{ note.reason }}</td>
-                      <td class="text-right">{{ note.amount | vxNumber:'1.2-2' }}</td>
+                      <td class="numeric">{{ note.amount | vxNumber:'1.2-2' }}</td>
                     </tr>
                   }
                 </tbody>
@@ -312,7 +300,7 @@
             </div>
           }
         </div>
-      </div>
+      </section>
   </div>
 </vx-document-shell>
 } @else {

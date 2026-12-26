@@ -14,10 +14,7 @@
     añade valor: qué se puede buscar. Antes tenía su propio cartel, con su propio tipo de letra y
     su propio hueco, diciendo lo mismo que las demás listas dicen de otra manera.
   -->
-  <div listEmpty class="empty-invite">
-    <h2>{{ 'global_search.try_different_search_terms' | translate }}</h2>
-    <p>{{ 'global_search.try_searching_invoice_number_customer_name' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="global_search.try_different_search_terms" descriptionKey="global_search.try_searching_invoice_number_customer_name" />
 
   <p class="results-summary">
     {{

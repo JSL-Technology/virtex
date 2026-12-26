@@ -1,6 +1,4 @@
-@use '../../fiscal/shared/fiscal-ui';
-
-// The credentials' cards and dialogs share the settings' building blocks and add these.
+// What the credentials' cards and dialogs add to the shared vocabulary.
 
 .integration-bar {
   display: flex;
@@ -20,70 +18,6 @@
 
   code {
     overflow-wrap: anywhere;
-  }
-}
-
-.integration-dialog {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-
-  p {
-    margin: 0;
-  }
-
-  .field input,
-  .field select {
-    width: 100%;
-  }
-}
-
-.integration-note {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--warning-border);
-  border-radius: var(--radius-md);
-  background: var(--warning-surface);
-  font-size: var(--text-sm);
-}
-
-.integration-choices {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-
-  legend {
-    padding: 0;
-    margin-bottom: var(--space-2);
-    font-size: var(--text-sm);
-    font-weight: var(--font-medium);
-    color: var(--content-secondary);
-  }
-
-  label {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-    cursor: pointer;
-
-    &.is-unavailable {
-      cursor: not-allowed;
-      color: var(--content-secondary);
-    }
-  }
-
-  input {
-    margin-top: 3px;
-    accent-color: var(--accent-solid);
-  }
-
-  code {
-    font-size: var(--text-xs);
-    color: var(--content-secondary);
   }
 }
 
@@ -137,10 +71,6 @@
   display: flex;
   flex-wrap: wrap;
   margin-inline-start: calc(var(--control-padding-x) * -1);
-
-  .link-danger {
-    padding-inline: var(--control-padding-x);
-  }
 }
 
 .issued {

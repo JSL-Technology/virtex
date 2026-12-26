@@ -59,7 +59,6 @@ let nextId = 0;
   templateUrl: './tabs.component.html',
   styleUrls: ['./tabs.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-tabs' },
 })
 export class VxTabsComponent {
   readonly tabs = input.required<readonly VxTab[]>();

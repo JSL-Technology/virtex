@@ -1,5 +1,21 @@
-@use 'fiscal-ui';
+:host { display: block; }
 
-:host {
+.holder {
   display: block;
+  color: var(--content-primary);
+
+  &__id,
+  &__note {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--content-secondary);
+  }
 }
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+td.expired { color: var(--error-text); }

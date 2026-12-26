@@ -13,10 +13,7 @@
     <span>{{ 'budgets.page.new' | translate }}</span>
   </a>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'budgets.page.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'budgets.page.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="budgets.page.empty_title" descriptionKey="budgets.page.empty_help" />
 
   <div class="table-container card">
     <table class="data-table">

@@ -45,7 +45,6 @@ const PAGE_SIZE = 50;
   standalone: true,
   imports: [...VX_CONTEXT_MENU, ...VX_SORT, RowLinkDirective, CanOpenDirective, CommonModule, LucideAngularModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxPagerComponent, VxBooksViewToggleComponent],
   templateUrl: './journal-entries.page.html',
-  styleUrls: ['./journal-entries.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class JournalEntriesPage {

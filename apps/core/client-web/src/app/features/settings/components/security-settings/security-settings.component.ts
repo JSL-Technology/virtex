@@ -1,7 +1,7 @@
 
 import { Component, OnInit, ChangeDetectionStrategy, inject, signal, DestroyRef, ViewChildren, ViewChild, QueryList, ElementRef, PLATFORM_ID, ViewContainerRef, computed } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { LucideAngularModule, Shield, QrCode, Laptop, Globe, AlertTriangle, CheckCircle, MapPin, Copy, Download, RefreshCw, X, ArrowRight, ImageIcon, User, Mail, Phone, Building, KeyRound, ChevronDown, Fingerprint, Pencil, Trash2, Check, Cloud, HardDrive } from 'lucide-angular';
+import { LucideAngularModule, Shield, AlertTriangle, MapPin, Copy, Download, X, KeyRound, ChevronDown, Pencil, Trash2, Check, Cloud, HardDrive } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../../../core/services/auth';
 import { SecurityService, Session } from '../../../../core/api/security.service';
@@ -82,28 +82,16 @@ export class SecuritySettingsComponent implements OnInit {
 
   // Icons
   protected readonly ShieldIcon = Shield;
-  protected readonly QrCodeIcon = QrCode;
-  protected readonly LaptopIcon = Laptop;
-  protected readonly GlobeIcon = Globe;
   protected readonly AlertTriangleIcon = AlertTriangle;
-  protected readonly CheckCircleIcon = CheckCircle;
   protected readonly MapPinIcon = MapPin;
   protected readonly ChevronDownIcon = ChevronDown;
   protected readonly CopyIcon = Copy;
   protected readonly DownloadIcon = Download;
-  protected readonly RefreshIcon = RefreshCw;
-  protected readonly ArrowRightIcon = ArrowRight;
   protected readonly XIcon = X;
-  protected readonly ImageIcon = ImageIcon;
-  protected readonly UserIcon = User;
-  protected readonly MailIcon = Mail;
-  protected readonly PhoneIcon = Phone;
-  protected readonly CompanyIcon = Building;
 
   currentUser = this.authService.currentUser;
 
   protected readonly PasskeyIcon = KeyRound;
-  protected readonly FingerprintIcon = Fingerprint;
   protected readonly PencilIcon = Pencil;
   protected readonly TrashIcon = Trash2;
   protected readonly CheckIcon = Check;

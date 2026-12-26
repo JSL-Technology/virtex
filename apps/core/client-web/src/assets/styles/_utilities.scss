@@ -13,33 +13,6 @@
 @use 'design-system' as ds;
 
 // -----------------------------------------------------------------------------
-//  BOTONES GLOBALES — ALIAS HEREDADO
-// -----------------------------------------------------------------------------
-//  Antes se definían como `button.btn-primary`, así que no surtían efecto sobre
-//  un `<a>` ni sobre un componente — de ahí que varias pantallas
-//  reimplementasen el botón entero a mano, cada una con su propio azul.
-//
-//  EL VOCABULARIO DEL PRODUCTO ES `base/_controls.scss`: `.primary-button`,
-//  `.secondary-button`, `.danger-button`, `.icon-button`, `.ghost-button`. Es el
-//  mayoritario por mucho —94 usos frente a 22— y es el que hay que escribir en
-//  una plantilla nueva.
-//
-//  Esta familia se queda porque todavía la usan las pantallas cuyas hojas
-//  propias tienen reglas `.btn*` encima, donde renombrar cambiaría lo que se ve.
-//  Resuelve a los mismos mixins, así que no hay diferencia visual: lo que hay
-//  son dos nombres para la misma cosa, y solo uno debería sobrevivir.
-// -----------------------------------------------------------------------------
-.btn-primary   { @include ds.button-primary; }
-.btn-secondary { @include ds.button-secondary; }
-.btn-ghost     { @include ds.button-ghost; }
-.btn-danger    { @include ds.button-danger; }
-.btn-icon      { @include ds.button-icon; }
-.btn-link      { @include ds.button-link; }
-
-.btn-sm { height: var(--control-height-sm); font-size: var(--text-sm); }
-.btn-lg { height: var(--control-height-lg); font-size: var(--text-base); }
-
-// -----------------------------------------------------------------------------
 //  MENSAJES DE VALIDACIÓN
 // -----------------------------------------------------------------------------
 //  Antes usaban `#f44336` fijo — un rojo de Material Design que no pertenecía a
@@ -82,6 +55,8 @@
 
   border: 1px solid;
   border-radius: var(--radius-md);
+
+  p { margin: 0; }
 }
 
 .global-error,
@@ -126,7 +101,67 @@
 // -----------------------------------------------------------------------------
 //  SUPERFICIES
 // -----------------------------------------------------------------------------
-.card { @include ds.surface-card; }
+//  Una tarjeta, y sus partes cuando las tiene: de qué trata, su contenido y su pie. Cada apartado
+//  de Ajustes traía las suyas —`card-head`, `form-card__header`, `card-header`…— con rellenos,
+//  fondos y tamaños de título distintos (auditoría V-16). El contenido lo pone quien la usa; una
+//  tabla va directa en la tarjeta, dentro de `.table-scroll`, y no lleva `.card__body`.
+.card {
+  @include ds.surface-card;
+
+  &__head {
+    padding: var(--space-4) var(--space-5);
+    border-bottom: 1px solid var(--border-subtle);
+
+    //  Una tarjeta que solo dice algo y ofrece una acción no tiene de qué separarse.
+    &:last-child { border-bottom: 0; }
+  }
+
+  //  Con una acción a la derecha: el texto va en su propio bloque.
+  &__head--action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-4);
+
+    > :first-child { flex: 1 1 16rem; min-width: 0; }
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: var(--font-semibold);
+    line-height: var(--leading-snug);
+    color: var(--content-primary);
+  }
+
+  &__subtitle {
+    margin: var(--space-1) 0 0;
+    max-width: 75ch;
+    font-size: var(--text-sm);
+    color: var(--content-secondary);
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: var(--space-5);
+  }
+
+  &__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-5);
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+//  Una tabla dentro de algo que ya tiene borde. Suelta, va en `.table-container`, que lo trae.
+.table-scroll { min-width: 0; overflow-x: auto; }
 
 // -----------------------------------------------------------------------------
 //  CRISTAL
@@ -172,10 +207,6 @@
   animation-delay: var(--vx-delay, 0ms);
 }
 
-.vx-float {
-  animation: vx-float 7s var(--ease-standard) infinite;
-}
-
 //  Escalonado automático de hasta ocho hijos directos. Más allá de ocho la
 //  espera acumulada empieza a percibirse como lentitud, no como elegancia.
 .vx-stagger > * {
@@ -191,6 +222,8 @@
 // -----------------------------------------------------------------------------
 .truncate      { @include ds.truncate; }
 .numeric       { @include ds.numeric; }
+//  Una fecha o un número de documento no se parten en dos líneas.
+.nowrap        { white-space: nowrap; }
 //  Figures align on the right, where their units line up. `.text-right` existed only inside the
 //  list-page mixin, so pages that did not include it printed amounts flush left (QA U42).
 .text-right    { text-align: right; }

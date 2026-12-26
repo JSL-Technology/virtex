@@ -44,7 +44,7 @@
               <label for="barcode">{{ 'ai.product.barcode' | translate }} @if (confidenceOf('barcode'); as c) {<span class="ai-badge" [title]="'ai.photo.suggested_hint' | translate">{{ 'ai.photo.suggested_badge' | translate: { confidence: (c | vxPercent) } }}</span>}</label>
               <div class="barcode-input">
                 <input id="barcode" formControlName="barcode" maxlength="64" inputmode="numeric" autocomplete="off" />
-                <button appEditOnly type="button" class="btn-secondary barcode-input__scan" (click)="scanning.set(true)"
+                <button appEditOnly type="button" class="secondary-button barcode-input__scan" (click)="scanning.set(true)"
                         [attr.aria-label]="'ai.scan.open' | translate" [title]="'ai.scan.open' | translate">
                   <lucide-icon [img]="ScanIcon" size="16" aria-hidden="true"></lucide-icon>
                   <span>{{ 'ai.scan.button' | translate }}</span>
@@ -79,7 +79,7 @@
             </p>
           }
 
-          <div class="form-field file-upload-field">
+          <div class="form-field">
             <input
               type="file"
               id="imageFile"
@@ -120,8 +120,8 @@
                 @for (match of duplicates(); track match.id) {
                   <li>
                     <a [routerLink]="['/inventory/products', match.id, 'edit']">{{ match.name }}</a>
-                    @if (match.sku) { <span class="muted"> · {{ match.sku }}</span> }
-                    <span class="muted"> · {{ (k('ai.photo.match_reason', match.reason)) | translate }}</span>
+                    @if (match.sku) { <span class="text-tertiary"> · {{ match.sku }}</span> }
+                    <span class="text-tertiary"> · {{ (k('ai.photo.match_reason', match.reason)) | translate }}</span>
                   </li>
                 }
               </ul>
@@ -176,7 +176,7 @@
               @if (suggestedPrice(); as price) {
                 <small class="field-hint">
                   {{ 'ai.photo.price_hint' | translate: { markup: (suggestion()?.pricing?.typicalMarkup | vxNumber: '1.2-2'), count: suggestion()?.pricing?.sampleSize } }}
-                  <button type="button" class="link-button" (click)="applySuggestedPrice()">
+                  <button type="button" class="text-button" (click)="applySuggestedPrice()">
                     {{ 'ai.photo.apply_price' | translate: { price: (price | vxNumber: '1.2-2') } }}
                   </button>
                 </small>
@@ -322,7 +322,7 @@
                         </span>
                       </td>
                       <td>
-                        <button appEditOnly type="button" class="icon-button delete" (click)="removePackaging(i)"
+                        <button appEditOnly type="button" class="icon-button icon-button--danger" (click)="removePackaging(i)"
                           [attr.aria-label]="'inventory.product_form.packaging_remove' | translate"><lucide-icon [img]="RemoveIcon" size="16" aria-hidden="true"></lucide-icon></button>
                       </td>
                     </tr>
@@ -347,7 +347,7 @@
                     }
                   </select>
                 </div>
-                <div class="form-field form-field--check">
+                <div class="form-field checkbox-field">
                   <label>
                     <input type="checkbox" formControlName="tracksExpiry" />
                     {{ 'inventory.product_form.tracks_expiry' | translate }}
@@ -399,7 +399,7 @@
           }
           @if (fiscalFields().length) {
             <!-- Lo que la DGII recalcula del ítem con ISC (Tabla I del Formato e-CF; auditoría N-03). -->
-            <fieldset appEditLock class="fiscal-codes">
+            <fieldset appEditLock>
               <legend>{{ 'inventory.product_form.excise_codes' | translate }}</legend>
               <p class="field-hint">{{ 'inventory.product_form.excise_codes_help' | translate }}</p>
               @for (field of fiscalFields(); track field.key) {

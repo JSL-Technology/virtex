@@ -21,6 +21,7 @@ import { FigureComponent } from '../../shared/components/figure';
 import { InboxListComponent } from '../../shared/components/gestures';
 import { RecordLinkDirective } from '../../shared/components/record-link/record-link.directive';
 import { ENTITY_VIEW, EVENT_VIEW, FIGURE_VIEW, OverviewService } from './overview.service';
+import { PageShellComponent } from '../../shared/components/gestures';
 
 /** How many waiting items the page lists before sending the reader to the whole inbox. */
 export const WAITING_LIMIT = 6;
@@ -39,6 +40,7 @@ export const WAITING_LIMIT = 6;
   selector: 'app-overview-page',
   standalone: true,
   imports: [
+    PageShellComponent,
     NgTemplateOutlet, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, NonePipe,
     CanOpenDirective, RecordLinkDirective, VxBadgeComponent, FigureComponent, InboxListComponent,
   ],

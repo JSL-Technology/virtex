@@ -1,9 +1,6 @@
-@use '../../../../assets/styles/list-page' as list;
 @use '../../../../assets/styles/design-system' as ds;
 
 :host {
-  @include list.list-page;
-
   .ledger-account {
     margin: 0;
     color: var(--content-secondary);
@@ -84,6 +81,4 @@
   }
 
   .balance-cell { font-weight: var(--font-semibold); }
-
-  .empty-invite p { margin: 0; max-width: 32rem; }
 }

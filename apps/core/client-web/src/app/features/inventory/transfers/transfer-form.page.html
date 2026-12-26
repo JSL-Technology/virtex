@@ -52,7 +52,7 @@
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'inventory.common.lines' | translate }}</h2>
-      <div class="table-wrapper">
+      <div class="lines-scroll">
         <table class="lines-table" formArrayName="lines">
           <thead>
             <tr>
@@ -73,7 +73,7 @@
                     (optionSelected)="onProductChange(i)" />
                 </td>
                 @if (editable()) {
-                  <td class="numeric" [class.negative]="short(i)" [class.muted]="!short(i)">
+                  <td class="numeric" [class.negative]="short(i)" [class.text-tertiary]="!short(i)">
                     {{ available()[i] !== null && available()[i] !== undefined ? (available()[i]! | vxNumber: '1.0-6') : '—' }}
                   </td>
                 }

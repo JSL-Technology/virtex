@@ -11,7 +11,7 @@ import { HasPermission } from '../../security/decorators/permissions.decorator';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
-import { ForbiddenError } from '../../i18n/localized.exception';
+import { BadRequestError, ForbiddenError } from '../../i18n/localized.exception';
 import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { FrontendUrlService } from '../../mail/frontend-url.service';
@@ -91,7 +91,7 @@ export class McpOAuthController {
   @ApiOperation({ summary: 'What an MCP agent asks for, to show the person before they decide.' })
   async consentInfo(@Query() query: AuthorizeParams) {
     const { client, scopes, redirectUri } = await this.oauth.validateAuthorize(query).catch((error) => {
-      throw error instanceof OAuthError ? new ForbiddenError('ai.mcp.invalid_request') : error;
+      throw error instanceof OAuthError ? new BadRequestError('ai.mcp.invalid_request') : error;
     });
     return { clientName: client.name, redirectHost: new URL(redirectUri).host, scopes };
   }
@@ -105,7 +105,7 @@ export class McpOAuthController {
     try {
       await this.oauth.validateAuthorize(dto);
     } catch (error) {
-      throw error instanceof OAuthError ? new ForbiddenError('ai.mcp.invalid_request') : error;
+      throw error instanceof OAuthError ? new BadRequestError('ai.mcp.invalid_request') : error;
     }
     const iss = publicOrigin(this.config, request);
     if (!dto.approve) return { redirect: this.oauth.redirectWith(dto.redirect_uri, { error: 'access_denied', state: dto.state, iss }) };

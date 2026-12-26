@@ -267,7 +267,7 @@ export interface Rfq {
   awardReason: string | null;
   cancellationReason: string | null;
   lines?: RfqLine[];
-  suppliers?: Array<{ supplierId: string }>;
+  suppliers?: Array<{ supplierId: string; supplierName: string | null }>;
   quotes?: SupplierQuote[];
 }
 
@@ -302,6 +302,7 @@ export interface PurchaseAgreement {
   number: string;
   title: string;
   supplierId: string;
+  supplierName: string | null;
   status: AgreementStatus;
   validFrom: string;
   validTo: string;

@@ -91,7 +91,7 @@ describe('BillingPage', () => {
     const answer = new Subject<BillingOverview | null>();
     billing.confirmCheckout.mockReturnValue(answer);
     await create('?session_id=cs_1');
-    const banner = () => fixture.nativeElement.querySelector('.billing-banner')?.textContent;
+    const banner = () => fixture.nativeElement.querySelector('.billing-outcome')?.textContent;
     expect(banner()).toContain('billing.checkout.confirming');
     // The limits are the plan's: read before it changes, they were those of the plan just left.
     expect(billing.getUsage).not.toHaveBeenCalled();
@@ -107,14 +107,14 @@ describe('BillingPage', () => {
     billing.confirmCheckout.mockReturnValue(of(null));
     await create('?session_id=cs_1');
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.billing-banner')?.textContent).toContain('billing.checkout.unconfirmed');
+    expect(element.querySelector('.billing-outcome')?.textContent).toContain('billing.checkout.unconfirmed');
     expect(billing.getOverview).toHaveBeenCalled();
 
     billing.confirmCheckout.mockReturnValue(of(overview()));
-    element.querySelector<HTMLButtonElement>('.billing-banner button')?.click();
+    element.querySelector<HTMLButtonElement>('.billing-outcome button')?.click();
     await fixture.whenStable();
     expect(billing.confirmCheckout).toHaveBeenCalledTimes(2);
-    expect(element.querySelector('.billing-banner')?.textContent).toContain('billing.checkout.applied');
+    expect(element.querySelector('.billing-outcome')?.textContent).toContain('billing.checkout.applied');
   });
 
   it('a company billed through its parent sees whose billing it is, and is offered nothing to change', async () => {
@@ -133,7 +133,7 @@ describe('BillingPage', () => {
     expect(billing.getInvoices).not.toHaveBeenCalled();
     const element: HTMLElement = fixture.nativeElement;
     expect(element.textContent).toContain('billing.billed_through_parent');
-    expect(element.querySelector('.plan-card, .btn-checkout')).toBeNull();
+    expect(element.querySelector('.plan-card, .plan-change')).toBeNull();
   });
 
   /** Choosing a plan and the card are `billing:manage`; reading what is paid is not (V-06). */
@@ -143,7 +143,7 @@ describe('BillingPage', () => {
     expect(element.textContent).toContain('Starter');
     expect(element.textContent).toContain('settings.billing.plans');
     expect(element.querySelector('.plan-card')).not.toBeNull();
-    expect(element.querySelector('button.plan-card, .plan-card button, .btn-checkout')).toBeNull();
+    expect(element.querySelector('button.plan-card, .plan-card button, .plan-change')).toBeNull();
   });
 
   it('words an invoice the provider did not describe in the reader’s language', async () => {

@@ -108,7 +108,7 @@
 
     <!-- Condiciones comerciales (audit 2026-11-07, CMP-17). -->
     <section class="form-section">
-      <h2 class="form-section__title">{{ 'masters.supplier_form.commercial_terms' | translate }}</h2>
+      <h2 class="form-section-title">{{ 'masters.supplier_form.commercial_terms' | translate }}</h2>
       <div class="form-grid">
         <div class="form-field">
           <label for="paymentTermDays">{{ 'masters.supplier_form.payment_term_days' | translate }}</label>
@@ -151,7 +151,7 @@
 
     @if (isEditMode()) {
       <section class="form-section">
-        <h2 class="form-section__title">{{ 'masters.supplier_bank.title' | translate }}</h2>
+        <h2 class="form-section-title">{{ 'masters.supplier_bank.title' | translate }}</h2>
         <p class="field-hint">{{ 'masters.supplier_bank.hint' | translate }}</p>
         @if (bankAccounts().length) {
           <table class="data-table">
@@ -173,9 +173,9 @@
                     @if (account.isDefault) {
                       <span>{{ 'masters.supplier_bank.default' | translate }}</span>
                     } @else {
-                      <button appEditOnly type="button" class="link-button" (click)="makeDefault(account.id)">{{ 'masters.supplier_bank.make_default' | translate }}</button>
+                      <button appEditOnly type="button" class="text-button" (click)="makeDefault(account.id)">{{ 'masters.supplier_bank.make_default' | translate }}</button>
                     }
-                    <button appEditOnly type="button" class="link-button" (click)="removeBankAccount(account.id)">{{ 'masters.supplier_bank.remove' | translate }}</button>
+                    <button appEditOnly type="button" class="text-button" (click)="removeBankAccount(account.id)">{{ 'masters.supplier_bank.remove' | translate }}</button>
                   </td>
                 </tr>
               }

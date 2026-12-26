@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { LucideAngularModule, Plus } from 'lucide-angular';
 import { Observable, forkJoin, map } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { VX_SELECT } from '../../../shared/components/select';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
@@ -29,9 +31,8 @@ import { sumAmounts } from '@virtex/shared/money';
 @Component({
   selector: 'app-landed-costs-page',
   standalone: true,
-  imports: [NonePipe, FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, ListShellComponent, HasPermissionDirective],
+  imports: [NonePipe, FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, ListShellComponent, VxEmptyStateComponent, LucideAngularModule, HasPermissionDirective],
   templateUrl: './landed-costs.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LandedCostsPage implements OnInit {
@@ -41,6 +42,10 @@ export class LandedCostsPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly consequences = inject(ConsequencesService);
   private readonly accounts = inject(ChartOfAccountsApiService);
+
+  protected readonly NewIcon = Plus;
+  /** What is being written above the list, if anything: a cost to apply, or a kind of cost. */
+  readonly open = signal<'apply' | 'types' | null>(null);
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -73,6 +78,10 @@ export class LandedCostsPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  toggle(form: 'apply' | 'types'): void {
+    this.open.update((current) => (current === form ? null : form));
   }
 
   load(): void {
@@ -117,6 +126,7 @@ export class LandedCostsPage implements OnInit {
     }
     this.purchasing.createLandedCostType({ name: draft.name.trim(), allocationMethod: draft.allocationMethod, glAccountId: draft.glAccountId }).subscribe({
       next: () => {
+        this.open.set('apply');
         this.typeDraft.set({ name: '', allocationMethod: 'VALUE', glAccountId: null });
         this.load();
       },
@@ -142,6 +152,7 @@ export class LandedCostsPage implements OnInit {
       .applyLandedCost({ landedCostId: draft.landedCostId, receiptIds: draft.receiptIds, amount: Number(draft.amount), reference: draft.reference.trim() || undefined })
       .subscribe({
         next: () => {
+          this.open.set(null);
           this.notifications.showSuccess('purchasing.landed_costs.applied');
           this.draft.set({ landedCostId: '', receiptIds: [], amount: null, reference: '' });
           this.load();

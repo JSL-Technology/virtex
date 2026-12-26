@@ -238,9 +238,6 @@ import { AuthService, SignInOutcome } from '../../core/auth.service';
         top: 50%;
         transform: translateY(-50%);
       }
-      .alert {
-        margin: 0;
-      }
       .foot {
         border-top: 1px solid var(--pos-border);
         padding-top: 14px;

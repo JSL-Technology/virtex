@@ -31,7 +31,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
   standalone: true,
   imports: [RecordLinkDirective, StockSourcePipe, NonePipe, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
   templateUrl: './lot.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', './lot.page.scss'],
+  styleUrls: ['./lot.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StockLotPage implements OnInit {

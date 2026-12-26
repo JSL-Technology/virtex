@@ -1,34 +1,31 @@
-<div class="db">
-  <header class="page-header">
-    <h1 class="page-title">{{ 'page_titles.business_indicators' | translate }}</h1>
-    <div class="db__actions">
-      @if (arranging()) {
-        <span class="db__saving" role="status">
-          {{ (board.saving() === 'failed' ? 'indicators.board.not_saved' : board.saving() === 'saving' ? 'indicators.board.saving' : 'indicators.board.saved') | translate }}
-        </span>
-        <button type="button" class="secondary-button db__add" (click)="adding.set(true)">
-          <lucide-icon [img]="icons.add" size="16" aria-hidden="true"></lucide-icon>
-          <span>{{ 'indicators.board.add' | translate }}</span>
-        </button>
-        <button type="button" class="secondary-button" [disabled]="board.isDefault()" (click)="restore()">
-          <lucide-icon [img]="icons.restore" size="16" aria-hidden="true"></lucide-icon>
-          <span>{{ 'indicators.board.restore' | translate }}</span>
-        </button>
-        <button type="button" class="primary-button" (click)="done()">
-          <lucide-icon [img]="icons.done" size="16" aria-hidden="true"></lucide-icon>
-          <span>{{ 'indicators.board.done' | translate }}</span>
-        </button>
-      } @else {
-        <button type="button" class="icon-button" [attr.aria-label]="'indicators.refresh' | translate" [title]="'indicators.refresh' | translate" (click)="refresh()">
-          <lucide-icon [img]="icons.refresh" size="16" aria-hidden="true"></lucide-icon>
-        </button>
-        <button type="button" class="secondary-button" [disabled]="!board.editable()" (click)="arrange()">
-          <lucide-icon [img]="icons.arrange" size="16" aria-hidden="true"></lucide-icon>
-          <span>{{ 'indicators.board.arrange' | translate }}</span>
-        </button>
-      }
-    </div>
-  </header>
+<vx-page-shell titleKey="page_titles.business_indicators">
+  <ng-container pageActions>
+    @if (arranging()) {
+      <span class="db__saving" role="status">
+        {{ (board.saving() === 'failed' ? 'indicators.board.not_saved' : board.saving() === 'saving' ? 'indicators.board.saving' : 'indicators.board.saved') | translate }}
+      </span>
+      <button type="button" class="secondary-button" (click)="adding.set(true)">
+        <lucide-icon [img]="icons.add" size="16" aria-hidden="true"></lucide-icon>
+        <span>{{ 'indicators.board.add' | translate }}</span>
+      </button>
+      <button type="button" class="secondary-button" [disabled]="board.isDefault()" (click)="restore()">
+        <lucide-icon [img]="icons.restore" size="16" aria-hidden="true"></lucide-icon>
+        <span>{{ 'indicators.board.restore' | translate }}</span>
+      </button>
+      <button type="button" class="primary-button" (click)="done()">
+        <lucide-icon [img]="icons.done" size="16" aria-hidden="true"></lucide-icon>
+        <span>{{ 'indicators.board.done' | translate }}</span>
+      </button>
+    } @else {
+      <button type="button" class="icon-button" [attr.aria-label]="'indicators.refresh' | translate" [title]="'indicators.refresh' | translate" (click)="refresh()">
+        <lucide-icon [img]="icons.refresh" size="16" aria-hidden="true"></lucide-icon>
+      </button>
+      <button type="button" class="secondary-button" [disabled]="!board.editable()" (click)="arrange()">
+        <lucide-icon [img]="icons.arrange" size="16" aria-hidden="true"></lucide-icon>
+        <span>{{ 'indicators.board.arrange' | translate }}</span>
+      </button>
+    }
+  </ng-container>
 
   @if (arranging()) {
     <p class="db__hint">{{ 'indicators.board.hint' | translate }}</p>
@@ -74,7 +71,7 @@
 
   <!-- Charts pinned from the assistant: drawn again from live data on every visit. -->
   <app-pinned-charts />
-</div>
+</vx-page-shell>
 
 @if (adding()) {
   <vx-dialog titleKey="indicators.board.add" subtitleKey="indicators.board.add_hint" size="sm" (dismissed)="adding.set(false)">

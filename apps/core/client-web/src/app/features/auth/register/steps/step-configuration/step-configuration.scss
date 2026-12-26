@@ -13,8 +13,8 @@
 .step-container { @include step.container; }
 .step-header    { @include step.header; }
 
-.form-grid {
-  @include step.form-grid;
+.step-fields {
+  @include step.fields;
   @include step.select-field;
 }
 
@@ -94,6 +94,3 @@
     color: var(--content-primary);
   }
 }
-
-.field-hint  { @include ds.field-hint; }
-.field-error { @include ds.field-error; }

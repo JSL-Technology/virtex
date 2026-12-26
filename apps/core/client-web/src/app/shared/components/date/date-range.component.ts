@@ -133,9 +133,7 @@ let nextId = 0;
   styleUrls: ['./date-range.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-date-range',
-    '[class.vx-date-range--disabled]': 'isDisabled()',
-    '[class.vx-date-range--open]': 'panelOpen()',
+    class: 'vx-control',
   },
 })
 export class VxDateRangeComponent implements ControlValueAccessor, DoCheck, OnDestroy {

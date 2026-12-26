@@ -1,20 +1,17 @@
 <div class="s-page">
-
-  <ul class="int__grid">
+  <ul class="connections">
     @for (card of cards(); track card.id) {
-      <li class="int__card">
-        <div class="int__head">
-          <h2 class="int__title">{{ copy[card.id].title | translate }}</h2>
-          <span class="int__badge" [class.int__badge--on]="card.state === 'active'" [attr.data-state]="card.state">
-            {{ stateLabels[card.state] | translate }}
-          </span>
+      <li class="form-section">
+        <div class="connections__head">
+          <h2 class="form-section-title">{{ copy[card.id].title | translate }}</h2>
+          <vx-badge [tone]="tones[card.state]" [attr.data-state]="card.state">{{ stateLabels[card.state] | translate }}</vx-badge>
         </div>
-        <p class="int__text">{{ copy[card.id].description | translate }}</p>
-        <p class="int__status" role="status">{{ statusKey(card) | translate: card.params }}</p>
+        <p class="section-note">{{ copy[card.id].description | translate }}</p>
+        <p class="connections__status" role="status">{{ statusKey(card) | translate: card.params }}</p>
         @if (card.link) {
-          <a class="int__link" [routerLink]="card.link">{{ copy[card.id].action | translate }}</a>
+          <a class="table-link" [routerLink]="card.link">{{ copy[card.id].action | translate }}</a>
         } @else {
-          <a class="int__link" [routerLink]="[]" queryParamsHandling="preserve" [fragment]="card.fragment">{{ copy[card.id].action | translate }}</a>
+          <a class="table-link" [routerLink]="[]" queryParamsHandling="preserve" [fragment]="card.fragment">{{ copy[card.id].action | translate }}</a>
         }
       </li>
     }

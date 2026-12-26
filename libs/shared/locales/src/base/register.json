@@ -409,41 +409,6 @@
     "en": "Recommended",
     "pt": "Recomendado"
   },
-  "register.steps.plan.resources.ai_credits": {
-    "es": "créditos de IA",
-    "en": "AI credits",
-    "pt": "créditos de IA"
-  },
-  "register.steps.plan.resources.customers": {
-    "es": "clientes",
-    "en": "customers",
-    "pt": "clientes"
-  },
-  "register.steps.plan.resources.invoices": {
-    "es": "facturas",
-    "en": "invoices",
-    "pt": "faturas"
-  },
-  "register.steps.plan.resources.journal_entries": {
-    "es": "asientos contables",
-    "en": "journal entries",
-    "pt": "lançamentos contábeis"
-  },
-  "register.steps.plan.resources.subsidiaries": {
-    "es": "subsidiarias",
-    "en": "subsidiaries",
-    "pt": "subsidiárias"
-  },
-  "register.steps.plan.resources.suppliers": {
-    "es": "proveedores",
-    "en": "suppliers",
-    "pt": "fornecedores"
-  },
-  "register.steps.plan.resources.users": {
-    "es": "usuarios",
-    "en": "users",
-    "pt": "usuários"
-  },
   "register.steps.plan.save_percent": {
     "es": "Ahorras {{percent}}% al año",
     "en": "Save {{percent}}% a year",

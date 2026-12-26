@@ -18,6 +18,7 @@ import { ExportLanguagePreference } from '../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../shared/components/export-language';
 import { NotificationService } from '../../../core/services/notification';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { PageShellComponent } from '../../../shared/components/gestures';
 
 /**
  * Gross margin by product.
@@ -36,7 +37,7 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 @Component({
   selector: 'app-profitability-by-product-page',
   standalone: true,
-  imports: [NonePipe, VxExportLanguageComponent, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
+  imports: [PageShellComponent, NonePipe, VxExportLanguageComponent, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
   templateUrl: './profitability-by-product.page.html',
   styleUrls: ['./profitability-by-product.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

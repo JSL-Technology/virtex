@@ -211,7 +211,7 @@ describe('RepositoryPage — what a seat may change (H-02)', () => {
       newFolder: root.querySelector<HTMLElement>('button.secondary-button[appRequires]'),
       uploadAs: root.querySelector<HTMLElement>('label.inline-field[appRequires]'),
       typeSelect: row.querySelector<HTMLSelectElement>('select'),
-      typeText: row.querySelector<HTMLElement>('.template-type'),
+      typeText: row.querySelector<HTMLElement>('[data-testid="template-type"]'),
       download: rowButton('documents.repository.download'),
       rename: rowButton('documents.repository.rename'),
       remove: rowButton('common.delete'),

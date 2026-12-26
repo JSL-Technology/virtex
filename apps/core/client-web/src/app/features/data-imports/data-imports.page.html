@@ -1,17 +1,8 @@
-<div class="view-container">
-  <div class="view-header">
-    <div class="header-content">
-      <h1>{{ 'data_imports.data_imports_etl' | translate }}</h1>
-      <p>{{ 'data_imports.upload_master_or_transactional_data_in' | translate }}</p>
-    </div>
-  </div>
-
-  <div class="import-process-grid">
-    <section class="step-card card" aria-labelledby="import-step-1">
-      <div class="step-number" aria-hidden="true">1</div>
-      <div class="step-content">
-        <h3 id="import-step-1">{{ 'data_imports.select_data_type_label' | translate }}</h3>
-        <p>{{ 'data_imports.choose_type_data_you_want_import' | translate }}</p>
+<vx-page-shell titleKey="data_imports.data_imports_etl" subtitleKey="data_imports.upload_master_or_transactional_data_in">
+  <div class="import-steps">
+    <section class="form-section" aria-labelledby="import-step-1">
+        <h2 id="import-step-1" class="form-section-title import-step"><span class="import-step__number" aria-hidden="true">1</span>{{ 'data_imports.select_data_type_label' | translate }}</h2>
+        <p class="section-note">{{ 'data_imports.choose_type_data_you_want_import' | translate }}</p>
         <select [attr.aria-label]="'data_imports.select_data_type_label' | translate" (change)="onDatasetChange($event)">
           <option value="" [selected]="!selectedDatasetId()">{{ 'data_imports.select_data_type_placeholder' | translate }}</option>
           @for (dataset of importable(); track dataset.id) {
@@ -19,11 +10,11 @@
           }
         </select>
         @if (selectedDataset(); as dataset) {
-          <button type="button" class="template-link" (click)="downloadTemplate()">
+          <button type="button" class="ghost-button" (click)="downloadTemplate()">
             <lucide-icon [img]="DownloadIcon" size="16" aria-hidden="true"></lucide-icon>
             <span>{{ 'data_imports.download_name_template' | translate: { name: (dataset.labelKey | translate) } }}</span>
           </button>
-          <p class="columns-hint">
+          <p class="field-hint columns-hint">
             {{ 'data_imports.required_columns' | translate }}
             <!-- Separated: the codes ran together as «nombrepais» (QA R3-B05). -->
             @for (column of requiredColumns(dataset); track column.key; let last = $last) {
@@ -31,17 +22,14 @@
             }
           </p>
           @if (dataset.hintKey) {
-            <p class="dataset-hint">{{ dataset.hintKey | translate }}</p>
+            <p class="field-hint dataset-hint">{{ dataset.hintKey | translate }}</p>
           }
         }
-      </div>
     </section>
 
-    <section class="step-card card" aria-labelledby="import-step-2">
-      <div class="step-number" aria-hidden="true">2</div>
-      <div class="step-content">
-        <h3 id="import-step-2">{{ 'data_imports.upload_file' | translate }}</h3>
-        <p>{{ 'data_imports.select_csv_or_excel_file_from' | translate }}</p>
+    <section class="form-section" aria-labelledby="import-step-2">
+        <h2 id="import-step-2" class="form-section-title import-step"><span class="import-step__number" aria-hidden="true">2</span>{{ 'data_imports.upload_file' | translate }}</h2>
+        <p class="section-note">{{ 'data_imports.select_csv_or_excel_file_from' | translate }}</p>
         <div class="file-upload-container">
           <input type="file" id="fileUpload" (change)="onFileSelected($event)" [disabled]="!selectedDataset()" accept=".csv,.xlsx" />
           <label for="fileUpload" class="file-upload-label" [class.disabled]="!selectedDataset()">
@@ -55,13 +43,13 @@
         </div>
 
         @if (detecting()) {
-          <p class="mapping-note" role="status">{{ 'data_imports.mapping.detecting' | translate }}</p>
+          <p class="section-note" role="status">{{ 'data_imports.mapping.detecting' | translate }}</p>
         } @else if (needsMapping() && proposal(); as p) {
           <div class="mapping">
-            <p class="mapping-note">
+            <p class="section-note">
               {{ (p.source === 'ai' ? 'data_imports.mapping.from_ai' : 'data_imports.mapping.from_headers') | translate }}
             </p>
-            <table class="mapping-table">
+            <div class="lines-scroll"><table class="lines-table">
               <thead>
                 <tr>
                   <th scope="col">{{ 'data_imports.mapping.file_column' | translate }}</th>
@@ -89,24 +77,21 @@
                   </tr>
                 }
               </tbody>
-            </table>
+            </table></div>
             @if (missingRequired().length) {
-              <p class="mapping-missing" role="alert">{{ 'data_imports.mapping.missing' | translate: { columns: missingRequired().join(', ') } }}</p>
+              <p class="field-error" role="alert">{{ 'data_imports.mapping.missing' | translate: { columns: missingRequired().join(', ') } }}</p>
             }
           </div>
         }
-      </div>
     </section>
 
-    <section class="step-card card" aria-labelledby="import-step-3">
-      <div class="step-number" aria-hidden="true">3</div>
-      <div class="step-content">
-        <h3 id="import-step-3">{{ 'data_imports.start_import' | translate }}</h3>
-        <p>{{ 'data_imports.validate_then_import' | translate }}</p>
-        <div class="actions">
+    <section class="form-section" aria-labelledby="import-step-3">
+        <h2 id="import-step-3" class="form-section-title import-step"><span class="import-step__number" aria-hidden="true">3</span>{{ 'data_imports.start_import' | translate }}</h2>
+        <p class="section-note">{{ 'data_imports.validate_then_import' | translate }}</p>
+        <div class="doc-actions">
           <button class="secondary-button" type="button" (click)="run('validate')" [disabled]="!selectedFile() || !!busy() || detecting() || (needsMapping() && missingRequired().length > 0)">
             @if (busy() === 'validate') {
-              <lucide-icon [img]="ProcessingIcon" size="18" class="spinner" aria-hidden="true"></lucide-icon>
+              <vx-spinner size="sm" />
             } @else {
               <lucide-icon [img]="ValidateIcon" size="18" aria-hidden="true"></lucide-icon>
             }
@@ -114,7 +99,7 @@
           </button>
           <button class="primary-button" type="button" (click)="run('commit')" [disabled]="!selectedFile() || !!busy() || detecting() || (needsMapping() && missingRequired().length > 0)">
             @if (busy() === 'commit') {
-              <lucide-icon [img]="ProcessingIcon" size="18" class="spinner" aria-hidden="true"></lucide-icon>
+              <vx-spinner size="sm" />
               <span>{{ 'data_imports.processing' | translate }}</span>
             } @else {
               <lucide-icon [img]="UploadIcon" size="18" aria-hidden="true"></lucide-icon>
@@ -122,24 +107,23 @@
             }
           </button>
         </div>
-      </div>
     </section>
   </div>
 
   @if (report(); as result) {
-    <section class="report card" role="status" aria-live="polite">
-      <header class="report__header">
+    <section class="form-section" role="status" aria-live="polite">
+      <div class="doc-status">
         <vx-badge [tone]="statusTone(result.status)">{{ statusKey(result.status) | translate }}</vx-badge>
         <span>
           {{ 'data_imports.report_summary' | translate: { total: result.totalRows, imported: result.importedRows, failed: result.failedRows } }}
         </span>
-      </header>
+      </div>
       @if (result.problems.length) {
-        <p class="report__hint">{{ 'data_imports.nothing_written_fix_and_retry' | translate }}</p>
-        <table class="data-table">
+        <p class="section-note">{{ 'data_imports.nothing_written_fix_and_retry' | translate }}</p>
+        <div class="lines-scroll"><table class="lines-table">
           <thead>
             <tr>
-              <th class="text-right">{{ 'data_imports.line' | translate }}</th>
+              <th class="numeric">{{ 'data_imports.line' | translate }}</th>
               <th>{{ 'data_imports.column' | translate }}</th>
               <th>{{ 'data_imports.problem' | translate }}</th>
             </tr>
@@ -147,19 +131,19 @@
           <tbody>
             @for (problem of result.problems; track $index) {
               <tr>
-                <td class="text-right">{{ problem.row || '—' }}</td>
+                <td class="numeric">{{ problem.row || '—' }}</td>
                 <td><code>{{ problem.column ?? '—' }}</code></td>
                 <td>{{ problem.key | translate: problemParams(problem.params) }}</td>
               </tr>
             }
           </tbody>
-        </table>
+        </table></div>
       }
     </section>
   }
 
-  <div class="history-section">
-    <h2 class="section-title">{{ 'data_imports.recent_imports' | translate }}</h2>
+  <section class="doc-view" aria-labelledby="import-history">
+    <h2 id="import-history" class="form-section-title">{{ 'data_imports.recent_imports' | translate }}</h2>
     <div class="table-container card">
       <table class="data-table">
         <thead>
@@ -184,15 +168,15 @@
                 <vx-badge [tone]="statusTone(run.status)">{{ statusKey(run.status) | translate }}</vx-badge>
               </td>
               <td class="text-right">{{ run.importedRows | vxNumber }} / {{ run.totalRows | vxNumber }}</td>
-              <td class="text-right" [class.has-errors]="run.failedRows > 0">{{ run.failedRows | vxNumber }}</td>
+              <td class="text-right" [class.is-outstanding]="run.failedRows > 0">{{ run.failedRows | vxNumber }}</td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="7" class="text-center empty">{{ 'data_imports.no_imports_yet' | vxNone }}</td>
+              <td colspan="7" class="text-center text-secondary">{{ 'data_imports.no_imports_yet' | vxNone }}</td>
             </tr>
           }
         </tbody>
       </table>
     </div>
-  </div>
-</div>
+  </section>
+</vx-page-shell>

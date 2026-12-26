@@ -1,46 +1,42 @@
-<div class="closing-container">
-  <div class="closing-header">
-    <h1>{{ 'accounting.checklist.period_close' | translate }}</h1>
-    <div class="header-actions">
-      @if (periods().length > 0) {
-        <label class="field">
-          <span>{{ 'accounting.periods.period' | translate }}</span>
-          <select
-            [value]="selectedPeriodId()"
-            (change)="selectPeriod($any($event.target).value)"
-          >
-            @for (period of periods(); track period.id) {
-              <option [value]="period.id" [selected]="period.id === (selectedPeriodId())">
-                {{ period.startDate | vxDate: 'date' : true }} — {{ period.endDate | vxDate: 'date' : true }}
-              </option>
-            }
-          </select>
-        </label>
-      }
-      <button class="secondary-button" type="button" (click)="load()">
-        <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
-        <span>{{ 'reports.common.refresh' | translate }}</span>
-      </button>
-      @if (canClose() && closable()) {
-        <button class="primary-button" type="button" [disabled]="closing()" (click)="closePeriod()">
-          <lucide-icon [img]="CloseIcon" size="16"></lucide-icon>
-          <span>{{ 'accounting.periods.close_confirm_action' | translate }}</span>
-        </button>
-      }
-    </div>
-  </div>
+<vx-page-shell
+  titleKey="accounting.checklist.period_close"
+  [loading]="loading()"
+  [error]="failed() ? 'reports.common.report_could_not_loaded' : null"
+  (reload)="load()"
+>
+  <ng-container pageControls>
+    @if (periods().length > 0) {
+      <label class="field">
+        <span>{{ 'accounting.periods.period' | translate }}</span>
+        <select
+          [value]="selectedPeriodId()"
+          (change)="selectPeriod($any($event.target).value)"
+        >
+          @for (period of periods(); track period.id) {
+            <option [value]="period.id" [selected]="period.id === (selectedPeriodId())">
+              {{ period.startDate | vxDate: 'date' : true }} — {{ period.endDate | vxDate: 'date' : true }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+  </ng-container>
 
-  @if (loading()) {
-    <p class="checklist-state">{{ 'reports.common.loading' | translate }}</p>
-  } @else if (failed()) {
-    <p class="checklist-state checklist-state--error">
-      {{ 'reports.common.report_could_not_loaded' | translate }}
-      <button class="secondary-button" type="button" (click)="load()">
-        {{ 'reports.common.try_again' | translate }}
+  <ng-container pageActions>
+    <button class="secondary-button" type="button" (click)="load()">
+      <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
+      <span>{{ 'reports.common.refresh' | translate }}</span>
+    </button>
+    @if (canClose() && closable()) {
+      <button class="primary-button" type="button" [disabled]="closing()" (click)="closePeriod()">
+        <lucide-icon [img]="CloseIcon" size="16"></lucide-icon>
+        <span>{{ 'accounting.periods.close_confirm_action' | translate }}</span>
       </button>
-    </p>
-  } @else if (periods().length === 0) {
-    <p class="checklist-state">{{ 'accounting.checklist.no_checklists_have_been_created_yet' | translate }}</p>
+    }
+  </ng-container>
+
+  @if (periods().length === 0) {
+    <vx-empty-state titleKey="accounting.checklist.no_checklists_have_been_created_yet" />
   } @else {
     @if (selectedPeriod(); as period) {
       <p class="checklist-progress">
@@ -54,7 +50,7 @@
     <app-close-assistant [periodId]="selectedPeriodId()" />
 
     @if (isEmpty()) {
-      <p class="checklist-state">{{ 'accounting.checklist.no_checklists_have_been_created_yet' | translate }}</p>
+      <vx-empty-state titleKey="accounting.checklist.no_checklists_have_been_created_yet" />
     } @else {
       <div class="table-container card">
         <table class="data-table">
@@ -90,4 +86,4 @@
       </div>
     }
   }
-</div>
+</vx-page-shell>

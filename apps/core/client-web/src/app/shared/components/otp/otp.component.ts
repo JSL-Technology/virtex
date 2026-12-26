@@ -39,6 +39,7 @@ const SELECTABLE_LENGTHS = [4, 6, 8] as const;
 
 @Component({
   selector: 'app-otp',
+  host: { class: 'vx-control' },
   standalone: true,
   imports: [CommonModule, LucideAngularModule, TranslateModule],
   templateUrl: './otp.component.html',

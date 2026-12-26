@@ -25,11 +25,13 @@
 @use 'assets/styles/base/elements';
 @use 'assets/styles/base/a11y';
 @use 'assets/styles/base/controls';
+@use 'assets/styles/base/page';
 
 // ── 3. VENDOR ────────────────────────────────────────────────────────────────
 @use 'assets/styles/vendor/dockview';
 @use 'assets/styles/vendor/cdk-overlay';
 @use 'assets/styles/vendor/foblex';
+@use 'assets/styles/vendor/handsontable';
 
 // ── 4. UTILIDADES ────────────────────────────────────────────────────────────
 @use 'assets/styles/utilities';

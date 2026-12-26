@@ -67,7 +67,7 @@
             <dd>
               <a [appRecordLink]="['/inventory/products', t.lot.productId, 'edit']">{{ t.lot.productName }}</a>
               @if (t.lot.sku) {
-                <span class="muted"> · {{ t.lot.sku }}</span>
+                <span class="text-tertiary"> · {{ t.lot.sku }}</span>
               }
             </dd>
           </div>
@@ -80,7 +80,7 @@
             <dd>
               {{ t.lot.expiryDate ? (t.lot.expiryDate | vxDate: 'date') : '—' }}
               @if (t.lot.daysToExpiry !== null && !t.lot.expired) {
-                <span class="muted"> · {{ 'inventory.lots.in_days' | translate: { days: t.lot.daysToExpiry } }}</span>
+                <span class="text-tertiary"> · {{ 'inventory.lots.in_days' | translate: { days: t.lot.daysToExpiry } }}</span>
               }
             </dd>
           </div>
@@ -116,7 +116,7 @@
               </tbody>
             </table>
           } @else {
-            <p class="muted">{{ 'inventory.lots.nothing_in_stock' | vxNone }}</p>
+            <p class="text-tertiary">{{ 'inventory.lots.nothing_in_stock' | vxNone }}</p>
           }
         </section>
 
@@ -129,7 +129,7 @@
                   <tr>
                     <td>
                       <strong>{{ party.partyName }}</strong>
-                      <div class="muted">{{ party.documents.join(', ') }}</div>
+                      <div class="text-tertiary">{{ party.documents.join(', ') }}</div>
                     </td>
                     <td class="numeric">{{ party.quantity | vxNumber: '1.0-6' }}</td>
                   </tr>
@@ -137,7 +137,7 @@
               </tbody>
             </table>
           } @else {
-            <p class="muted">{{ 'inventory.lots.no_suppliers' | vxNone }}</p>
+            <p class="text-tertiary">{{ 'inventory.lots.no_suppliers' | vxNone }}</p>
           }
         </section>
       </div>
@@ -169,7 +169,7 @@
                       <a [href]="'mailto:' + party.partyEmail">{{ party.partyEmail }}</a>
                     }
                     @if (party.partyPhone) {
-                      <span class="muted"> · {{ party.partyPhone }}</span>
+                      <span class="text-tertiary"> · {{ party.partyPhone }}</span>
                     }
                     @if (!party.partyEmail && !party.partyPhone) {
                       —
@@ -182,7 +182,7 @@
             </tbody>
           </table>
         } @else {
-          <p class="muted">{{ 'inventory.lots.no_customers' | vxNone }}</p>
+          <p class="text-tertiary">{{ 'inventory.lots.no_customers' | vxNone }}</p>
         }
       </section>
 
@@ -194,10 +194,10 @@
               <p>
                 <a [routerLink]="['/inventory/lots', linked.lotId]">{{ linked.code }}</a>
                 · {{ linked.productName }} · {{ linked.quantity | vxNumber: '1.0-6' }}
-                <span class="muted"> · {{ linked.reference }}</span>
+                <span class="text-tertiary"> · {{ linked.reference }}</span>
               </p>
             } @empty {
-              <p class="muted">—</p>
+              <p class="text-tertiary">—</p>
             }
           </section>
           <section class="doc-card">
@@ -206,10 +206,10 @@
               <p>
                 <a [routerLink]="['/inventory/lots', linked.lotId]">{{ linked.code }}</a>
                 · {{ linked.productName }} · {{ linked.quantity | vxNumber: '1.0-6' }}
-                <span class="muted"> · {{ linked.reference }}</span>
+                <span class="text-tertiary"> · {{ linked.reference }}</span>
               </p>
             } @empty {
-              <p class="muted">—</p>
+              <p class="text-tertiary">—</p>
             }
           </section>
         </div>
@@ -217,7 +217,7 @@
 
       <section class="doc-card">
         <h2 class="form-section-title">{{ 'inventory.lots.movements' | translate }}</h2>
-        <div class="table-wrapper">
+        <div class="lines-scroll">
           <table class="lines-table">
             <thead>
               <tr>
@@ -252,11 +252,11 @@
         @for (event of t.events; track event.occurredAt + event.kind) {
           <p>
             <strong>{{ eventKey(event.kind) | translate }}</strong>
-            <span class="muted"> · {{ event.occurredAt | vxDate: 'dateTime' }}</span>
+            <span class="text-tertiary"> · {{ event.occurredAt | vxDate: 'dateTime' }}</span>
             — {{ event.reason }}
           </p>
         } @empty {
-          <p class="muted">{{ 'inventory.lots.no_history' | vxNone }}</p>
+          <p class="text-tertiary">{{ 'inventory.lots.no_history' | vxNone }}</p>
         }
       </section>
     </div>

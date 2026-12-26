@@ -101,7 +101,7 @@ describe('TrialBalancePage', () => {
     flush({ ...report, rows: [], isBalanced: true });
 
     expect(fixture.nativeElement.querySelector('.balance-check--ok')).toBeFalsy();
-    expect(fixture.nativeElement.querySelector('.report-state')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('vx-empty-state')).toBeTruthy();
   });
 
   it('reports a failed request rather than an empty balance', () => {

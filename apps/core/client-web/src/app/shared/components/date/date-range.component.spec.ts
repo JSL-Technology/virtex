@@ -397,7 +397,7 @@ describe('vx-date-range', () => {
       expect(fixture.componentInstance.to()).toBeNull();
       expect(fixture.componentInstance.changes).toEqual([{ from: null, to: null }]);
       expect(document.activeElement).toBe(fieldInputs(fixture.nativeElement)[0]);
-      expect(fixture.nativeElement.querySelector('.vx-date-range__clear')).toBeNull();
+      expect(fixture.nativeElement.querySelector(`[aria-label="${es['shared.date_range.clear']}"]`)).toBeNull();
     });
 
     it('un período obligatorio recién borrado no se reprocha: lo que falta se dice al salir del campo sin ponerlo', () => {
@@ -1067,7 +1067,7 @@ describe('vx-date-range', () => {
       const label = root.querySelector('.vx-date-range__label') as HTMLLabelElement;
       const [start] = fieldInputs(root);
       expect(label.textContent?.replace(/\s+/g, ' ').trim()).toBe('Período *');
-      expect(label.querySelector('.vx-date-range__required')?.getAttribute('aria-hidden')).toBe('true');
+      expect(label.querySelector('[aria-hidden="true"]')?.textContent).toBe(' *');
 
       //  Un rótulo de verdad: el navegador lleva a la fecha inicial al hacer clic en él (jsdom no
       //  mueve el foco, pero sí sabe qué control rotula).

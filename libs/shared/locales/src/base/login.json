@@ -34,26 +34,6 @@
     "en": "Password is required.",
     "pt": "A senha é obrigatória."
   },
-  "login.errors.social_account_exists": {
-    "es": "Ya existe una cuenta con este correo. Inicia sesión con tu método original y vincula el proveedor desde tu perfil.",
-    "en": "An account already exists for this email. Sign in with your original method, then link the provider from your profile.",
-    "pt": "Já existe uma conta com este e-mail. Entre pelo método original e vincule o provedor no seu perfil."
-  },
-  "login.errors.social_email_not_verified": {
-    "es": "Tu proveedor no ha verificado tu correo, así que no podemos iniciar tu sesión.",
-    "en": "Your provider hasn't verified your email, so we can't sign you in.",
-    "pt": "Seu provedor não verificou seu e-mail, então não podemos entrar."
-  },
-  "login.errors.social_failed": {
-    "es": "No pudimos completar el inicio de sesión con ese proveedor. Intenta de nuevo.",
-    "en": "We couldn't complete sign-in with that provider. Please try again.",
-    "pt": "Não conseguimos concluir o login com esse provedor. Tente novamente."
-  },
-  "login.errors.social_unavailable": {
-    "es": "Ese método de inicio de sesión no está disponible por ahora. Prueba con otro.",
-    "en": "That sign-in method is currently unavailable. Please try another.",
-    "pt": "Esse método de login não está disponível no momento. Tente outro."
-  },
   "login.errors.too_many_attempts_wait": {
     "es": "Demasiados intentos seguidos. Podrás volver a intentarlo {{when}}.",
     "en": "Too many attempts in a row. You can try again {{when}}.",
@@ -123,6 +103,61 @@
     "es": "No se completó el inicio de sesión. Inténtalo de nuevo.",
     "en": "Sign-in wasn't completed. Please try again.",
     "pt": "O login não foi concluído. Tente novamente."
+  },
+  "login.errors.social.account_exists": {
+    "es": "Ya existe una cuenta con este correo. Inicia sesión con tu método original y vincula el proveedor desde tu perfil.",
+    "en": "An account already exists for this email. Sign in with your original method, then link the provider from your profile.",
+    "pt": "Já existe uma conta com este e-mail. Entre pelo método original e vincule o provedor no seu perfil."
+  },
+  "login.errors.social.account_inactive": {
+    "es": "Tu cuenta está desactivada. Pide a quien administra tu empresa que te dé acceso de nuevo.",
+    "en": "Your account is deactivated. Ask whoever manages your company to give you access again.",
+    "pt": "Sua conta está desativada. Peça a quem administra sua empresa que libere seu acesso de novo."
+  },
+  "login.errors.social.cancelled": {
+    "es": "Cancelaste el acceso con esa cuenta. Puedes intentarlo otra vez o entrar de otra forma.",
+    "en": "You cancelled signing in with that account. You can try again or sign in another way.",
+    "pt": "Você cancelou o acesso com essa conta. Pode tentar de novo ou entrar de outra forma."
+  },
+  "login.errors.social.company_not_ready": {
+    "es": "Tu empresa todavía no ha terminado de preparar este acceso. Avisa a quien la administra.",
+    "en": "Your company has not finished setting up this sign-in yet. Tell whoever manages it.",
+    "pt": "Sua empresa ainda não terminou de preparar este acesso. Avise a quem a administra."
+  },
+  "login.errors.social.domain_not_allowed": {
+    "es": "El dominio de tu correo no está autorizado para el acceso de esa empresa. Entra con el correo de tu trabajo.",
+    "en": "Your email's domain is not authorized for that company's sign-in. Use your work email.",
+    "pt": "O domínio do seu e-mail não está autorizado para o acesso dessa empresa. Entre com o e-mail do trabalho."
+  },
+  "login.errors.social.email_not_verified": {
+    "es": "Tu proveedor no ha verificado tu correo, así que no podemos iniciar tu sesión. Verifícalo allí y vuelve a intentarlo.",
+    "en": "Your provider hasn't verified your email, so we can't sign you in. Verify it there and try again.",
+    "pt": "Seu provedor não verificou seu e-mail, então não podemos iniciar sua sessão. Verifique-o lá e tente de novo."
+  },
+  "login.errors.social.expired": {
+    "es": "Ese intento de acceso ya no vale: pasó demasiado tiempo o se empezó en otra pestaña. Vuelve a empezar desde aquí.",
+    "en": "That sign-in attempt is no longer valid: it took too long, or it began in another tab. Start again from here.",
+    "pt": "Essa tentativa de acesso não vale mais: passou tempo demais ou começou em outra aba. Comece de novo por aqui."
+  },
+  "login.errors.social.failed": {
+    "es": "No pudimos completar el inicio de sesión con ese proveedor. Inténtalo de nuevo.",
+    "en": "We couldn't complete sign-in with that provider. Please try again.",
+    "pt": "Não conseguimos concluir o login com esse provedor. Tente novamente."
+  },
+  "login.errors.social.other_company": {
+    "es": "Esa cuenta pertenece a otra empresa, así que no puede entrar con el acceso de esta.",
+    "en": "That account belongs to another company, so it can't use this one's sign-in.",
+    "pt": "Essa conta pertence a outra empresa, por isso não pode usar o acesso desta."
+  },
+  "login.errors.social.other_identity": {
+    "es": "Tu cuenta está vinculada a otra identidad de ese proveedor. Entra con la que usaste al vincularla.",
+    "en": "Your account is linked to a different identity at that provider. Sign in with the one you linked.",
+    "pt": "Sua conta está vinculada a outra identidade desse provedor. Entre com a que você usou ao vincular."
+  },
+  "login.errors.social.unavailable": {
+    "es": "Ese método de inicio de sesión no está disponible por ahora. Prueba con otro.",
+    "en": "That sign-in method is currently unavailable. Please try another.",
+    "pt": "Esse método de login não está disponível no momento. Tente outro."
   },
   "login.passkey_button_short": {
     "es": "Continuar con llave de acceso",

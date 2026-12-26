@@ -20,6 +20,7 @@ import {
   WorkflowService,
 } from '../data/workflow.service';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 const STATUSES: WorkflowInstanceStatus[] = ['RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'];
 const SEARCH_DEBOUNCE_MS = 300;
@@ -36,7 +37,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 @Component({
   selector: 'app-workflow-instances-page',
   standalone: true,
-  imports: [RecordLinkDirective, TranslateModule, LucideAngularModule, RouterLink, RowLinkDirective, ...FORMAT_PIPES, ...VX_UI, ListShellComponent, VxDateRangeComponent],
+  imports: [VxEmptyStateComponent, RecordLinkDirective, TranslateModule, LucideAngularModule, RouterLink, RowLinkDirective, ...FORMAT_PIPES, ...VX_UI, ListShellComponent, VxDateRangeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workflow-instances.page.scss',
   template: `
@@ -54,12 +55,12 @@ const SEARCH_DEBOUNCE_MS = 300;
       (reload)="load()"
     >
       <div listFilters class="wfr__filters">
-        <div class="wfr__chips" role="group" [attr.aria-label]="'workflow_engine.instances.filter_status' | translate">
-          <button type="button" class="chip" [class.chip--active]="!status()" [attr.aria-pressed]="!status()" (click)="setStatus('')">
+        <div class="chips wfr__status" role="group" [attr.aria-label]="'workflow_engine.instances.filter_status' | translate">
+          <button type="button" class="chip" [attr.aria-pressed]="!status()" (click)="setStatus('')">
             {{ 'workflow_engine.instances.all' | translate }}
           </button>
           @for (option of statuses; track option) {
-            <button type="button" class="chip" [class.chip--active]="status() === option" [attr.aria-pressed]="status() === option" (click)="setStatus(option)">
+            <button type="button" class="chip" [attr.aria-pressed]="status() === option" (click)="setStatus(option)">
               {{ statusKey(option) | translate }}
             </button>
           }
@@ -89,14 +90,12 @@ const SEARCH_DEBOUNCE_MS = 300;
         }
       </div>
 
-      <div listEmpty class="wfr__empty">
-        <p class="ls__state-title">{{ (hasFilters() ? 'workflow_engine.instances.no_match' : 'workflow_engine.instances_empty') | translate }}</p>
+      <vx-empty-state listEmpty [titleKey]="hasFilters() ? 'workflow_engine.instances.no_match' : 'workflow_engine.instances_empty'"
+        [descriptionKey]="hasFilters() ? null : 'workflow_engine.instances.empty_help'">
         @if (hasFilters()) {
-          <button type="button" class="secondary-button" (click)="clearFilters()">{{ 'workflow_engine.list.clear_filters' | translate }}</button>
-        } @else {
-          <p class="ls__state-help">{{ 'workflow_engine.instances.empty_help' | translate }}</p>
+          <button action type="button" class="secondary-button" (click)="clearFilters()">{{ 'workflow_engine.list.clear_filters' | translate }}</button>
         }
-      </div>
+      </vx-empty-state>
 
       <div class="table-container card">
         <table class="data-table">

@@ -23,11 +23,12 @@ import { ChartOfAccountsApiService } from '../data/chart-of-accounts.service';
 import { StatementExportService } from '../../../core/export/statement-export.service';
 import { ExportLanguagePreference } from '../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../shared/components/export-language';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 @Component({
   selector: 'app-general-ledger-page',
   standalone: true,
-  imports: [VxExportLanguageComponent, LucideAngularModule, FormsModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, ...VX_FORM_A11Y, VxAmountComponent, VxDateRangeComponent, ...VX_SELECT, VxBooksViewToggleComponent],
+  imports: [VxEmptyStateComponent, VxExportLanguageComponent, LucideAngularModule, FormsModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, ...VX_FORM_A11Y, VxAmountComponent, VxDateRangeComponent, ...VX_SELECT, VxBooksViewToggleComponent],
   templateUrl: './general-ledger.page.html',
   styleUrls: ['./general-ledger.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

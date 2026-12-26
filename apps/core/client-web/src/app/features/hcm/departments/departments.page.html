@@ -10,20 +10,23 @@
   </button>
 
   @if (access.canEdit() && creating()) {
-    <div listCreate class="inline-row card">
-      <input #newName type="text" maxlength="120" required [attr.aria-label]="'hcm.departments.name' | translate"
-        [attr.aria-invalid]="nameError()"
-        (input)="nameError.set(false)"
-        [placeholder]="'hcm.departments.name' | translate" />
-      <input #newCost type="text" maxlength="60" [attr.aria-label]="'hcm.departments.cost_centre' | translate"
-        [placeholder]="'hcm.departments.cost_centre' | translate" />
+    <div listCreate class="inline-row">
+      <label class="field">
+        <span>{{ 'hcm.departments.name' | translate }} *</span>
+        <input #newName type="text" maxlength="120" required
+          [attr.aria-invalid]="nameError()" (input)="nameError.set(false)" />
+        @if (nameError()) {
+          <small class="field-error" role="alert">{{ 'hcm.departments.name_required' | translate }}</small>
+        }
+      </label>
+      <label class="field">
+        <span>{{ 'hcm.departments.cost_centre' | translate }}</span>
+        <input #newCost type="text" maxlength="60" />
+      </label>
       <button type="button" class="primary-button" [disabled]="busy()"
         (click)="create(newName, newCost)">
         {{ 'common.save' | translate }}
       </button>
-      @if (nameError()) {
-        <small class="field-error" role="alert">{{ 'hcm.departments.name_required' | translate }}</small>
-      }
       <button type="button" class="secondary-button" (click)="creating.set(false); nameError.set(false)">
         {{ 'common.cancel' | translate }}
       </button>
@@ -39,7 +42,7 @@
         <tr>
           <th appSortHeader="name">{{ 'hcm.departments.name' | translate }}</th>
           <th appSortHeader="costCenter">{{ 'hcm.departments.cost_centre' | translate }}</th>
-          <th appEditOnly class="text-right">{{ 'common.actions' | translate }}</th>
+          <th appEditOnly class="actions-column">{{ 'common.actions' | translate }}</th>
         </tr>
       </thead>
       <tbody>
@@ -48,9 +51,18 @@
             <tr>
               <td colspan="3">
                 <div class="inline-row">
-                  <input #editName type="text" maxlength="120" required [attr.aria-label]="'hcm.departments.name' | translate" [value]="department.name"
-                    [attr.aria-invalid]="nameError()" (input)="nameError.set(false)" />
-                  <input #editCost type="text" maxlength="60" [attr.aria-label]="'hcm.departments.cost_centre' | translate" [value]="department.costCenter || ''" />
+                  <label class="field">
+                    <span>{{ 'hcm.departments.name' | translate }} *</span>
+                    <input #editName type="text" maxlength="120" required [value]="department.name"
+                      [attr.aria-invalid]="nameError()" (input)="nameError.set(false)" />
+                    @if (nameError()) {
+                      <small class="field-error" role="alert">{{ 'hcm.departments.name_required' | translate }}</small>
+                    }
+                  </label>
+                  <label class="field">
+                    <span>{{ 'hcm.departments.cost_centre' | translate }}</span>
+                    <input #editCost type="text" maxlength="60" [value]="department.costCenter || ''" />
+                  </label>
                   <button type="button" class="primary-button" [disabled]="busy()"
                     (click)="update(department, editName.value, editCost.value)">
                     {{ 'common.save' | translate }}
@@ -65,15 +77,17 @@
             <tr>
               <td>{{ department.name }}</td>
               <td>{{ department.costCenter || '—' }}</td>
-              <td appEditOnly class="text-right row-actions">
-                <button type="button" class="icon-button" (click)="editing.set(department.id)"
-                  [attr.aria-label]="'common.edit' | translate">
-                  <lucide-icon [img]="EditIcon" size="15"></lucide-icon>
-                </button>
-                <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(department)"
-                  [attr.aria-label]="'common.delete' | translate">
-                  <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
-                </button>
+              <td appEditOnly class="actions-column">
+                <div class="row-actions">
+                  <button type="button" class="icon-button" (click)="editing.set(department.id)"
+                    [attr.aria-label]="'common.edit' | translate">
+                    <lucide-icon [img]="EditIcon" size="15"></lucide-icon>
+                  </button>
+                  <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(department)"
+                    [attr.aria-label]="'common.delete' | translate">
+                    <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
+                  </button>
+                </div>
               </td>
             </tr>
           }

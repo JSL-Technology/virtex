@@ -23,7 +23,7 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * Collections received from customers.
@@ -37,9 +37,8 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 @Component({
   selector: 'app-customer-receipts-list-page',
   standalone: true,
-  imports: [NonePipe, ...VX_CONTEXT_MENU, ...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
+  imports: [VxEmptyStateComponent, ...VX_CONTEXT_MENU, ...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
   templateUrl: './list.page.html',
-  styleUrls: ['./list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomerReceiptsListPage implements OnInit {

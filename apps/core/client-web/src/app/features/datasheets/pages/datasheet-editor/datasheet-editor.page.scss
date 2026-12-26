@@ -1,4 +1,5 @@
-@use "../../../../../assets/styles/variables" as *;
+
+@use 'assets/styles/design-system' as ds;
 
 .editor-container {
   display: flex;
@@ -9,18 +10,22 @@
 }
 
 .toolbar {
-  height: 3.5rem;
+  min-height: 3.5rem;
   background-color: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: 0 1rem;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
   flex-shrink: 0;
 
   .toolbar-left {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    min-width: 0;
     gap: var(--space-4);
 
     .book-info {
@@ -70,26 +75,9 @@
 
     .actions {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: var(--space-1);
-
-      .btn-icon {
-        padding: var(--space-2);
-        color: var(--text-secondary);
-        border-radius: var(--radius-md);
-        background: transparent;
-        border: none;
-        cursor: pointer;
-        transition: var(--transition);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-
-        &:hover {
-          background-color: var(--bg-hover);
-          color: var(--text-primary);
-        }
-      }
 
       .mode-toggle {
         display: flex;
@@ -132,7 +120,7 @@
             width: 0.75rem;
             height: 0.75rem;
             border-radius: 50%;
-            background-color: white;
+            background-color: var(--accent-on-solid);
             transition: transform 0.2s;
           }
         }
@@ -144,44 +132,6 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-
-    .btn-secondary {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: 0.375rem 0.75rem;
-      font-size: var(--text-md);
-      color: var(--text-secondary);
-      background: transparent;
-      border: none;
-      border-radius: var(--radius-md);
-      cursor: pointer;
-      transition: var(--transition);
-
-      &:hover {
-        background-color: var(--bg-hover);
-        color: var(--text-primary);
-      }
-    }
-
-    .btn-primary {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: 0.375rem 0.75rem;
-      font-size: var(--text-md);
-      font-weight: var(--font-medium);
-      color: white;
-      background-color: var(--primary);
-      border: none;
-      border-radius: var(--radius-md);
-      cursor: pointer;
-      transition: var(--transition);
-
-      &:hover {
-        background-color: var(--primary-hover);
-      }
-    }
   }
 }
 
@@ -328,6 +278,14 @@
     width: 18rem;
     flex-shrink: 0;
     border-left: 1px solid var(--border-color);
+
+    @include ds.bp-down('md') {
+      position: absolute;
+      inset: 0;
+      z-index: var(--z-header);
+      width: auto;
+      border-left: 0;
+    }
   }
 }
 

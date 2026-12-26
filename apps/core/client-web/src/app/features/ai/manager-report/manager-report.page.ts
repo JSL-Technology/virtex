@@ -9,6 +9,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { NotificationService } from '../../../core/services/notification';
 import { ManagerReport, ManagerReportService, ManagerReportSummary } from './manager-report.service';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { PageShellComponent } from '../../../shared/components/gestures';
 
 const POLL_MS = 5000;
 const pending = (status: string | undefined | null) => status === 'QUEUED' || status === 'RUNNING';
@@ -31,7 +32,7 @@ export function previousPeriod(date = new Date()): string {
 @Component({
   selector: 'app-manager-report-page',
   standalone: true,
-  imports: [VxEmptyStateComponent, FormsModule, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [PageShellComponent, VxEmptyStateComponent, FormsModule, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './manager-report.page.html',
   styleUrl: './manager-report.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

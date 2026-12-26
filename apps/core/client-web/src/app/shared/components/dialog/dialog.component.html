@@ -13,7 +13,7 @@
   >
     @if (titleKey() || title() || !hideCloseButton()) {
       <header class="vx-dialog__header">
-        <div class="vx-dialog__heading">
+        <div>
           @if (titleKey() || title(); as _) {
             <h2 class="vx-dialog__title" [id]="titleId">
               {{ title() ?? (titleKey() | translate) }}

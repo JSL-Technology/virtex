@@ -15,6 +15,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 type Category = (typeof UNIT_CATEGORIES)[number];
 
@@ -36,7 +37,7 @@ type Category = (typeof UNIT_CATEGORIES)[number];
 @Component({
   selector: 'app-units-of-measure-page',
   standalone: true,
-  imports: [...VX_SORT, LucideAngularModule, TranslateModule, VxNumberPipe, ListShellComponent, FormsModule, ...VX_FORM_A11Y, VxBadgeComponent],
+  imports: [VxEmptyStateComponent, ...VX_SORT, LucideAngularModule, TranslateModule, VxNumberPipe, ListShellComponent, FormsModule, ...VX_FORM_A11Y, VxBadgeComponent],
   templateUrl: './units-of-measure.page.html',
   styleUrls: ['./units-of-measure.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -477,6 +477,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:accessible-names
 
+      # Toda clase que una plantilla escribe la define una hoja que llega a ella, y toda regla de un
+      # componente la usa alguien. Una clase sin definir no falla: la pantalla sale sin sus márgenes o
+      # su tabla. Había 161 en 157 plantillas (V-16).
+      - name: npm run verify:style-classes
+        if: ${{ !cancelled() }}
+        run: npm run verify:style-classes
+
       # Cada ruta de la API que borra, anula, emite, envía o decide declara cómo avisa —se deshace, se
       # pregunta o pide la contraseña— en un solo catálogo, y la pantalla que la llama tiene que llevar la
       # prueba de que avisó. La auditoría contó 31 acciones de 98 que se ejecutaban al pulsar
@@ -648,6 +655,12 @@ jobs:
       - name: npm run verify:screens
         if: ${{ !cancelled() }}
         run: npm run -s verify:screens
+
+      # Las tareas de cada día en un teléfono: buscar, pasar por los menús, crear y cerrar sesión, sin
+      # que nada quede tapado ni fuera de la pantalla (V-25).
+      - name: npm run verify:phone
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:phone
 
       - name: npm run verify:public-api
         if: ${{ !cancelled() }}

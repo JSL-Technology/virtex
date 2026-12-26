@@ -50,7 +50,6 @@ interface EditableLot {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[attr.hidden]': 'tracked() ? null : ""',
-    class: 'vx-lot-lines',
   },
 })
 export class LotLinesEditorComponent implements ControlValueAccessor {

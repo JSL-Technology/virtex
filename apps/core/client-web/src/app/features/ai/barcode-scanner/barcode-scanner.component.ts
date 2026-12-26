@@ -57,7 +57,7 @@ type NativeDetectorClass = new (options: { formats: string[] }) => NativeDetecto
             <label for="scan-manual">{{ 'ai.scan.manual' | translate }}</label>
             <input id="scan-manual" name="manual" [(ngModel)]="manual" inputmode="numeric" autocomplete="off" maxlength="64" />
           </div>
-          <button type="submit" class="btn-secondary" [disabled]="!manual.trim()">{{ 'ai.scan.use_code' | translate }}</button>
+          <button type="submit" class="secondary-button" [disabled]="!manual.trim()">{{ 'ai.scan.use_code' | translate }}</button>
         </form>
       </div>
     </vx-dialog>

@@ -8,9 +8,10 @@
     </div>
     <div class="card__body">
       @if (!relevant()) {
-        <p class="empty">{{ 'settings.fiscal.mode.certificate_not_needed' | translate }}</p>
+        <p class="section-note">{{ 'settings.fiscal.mode.certificate_not_needed' | translate }}</p>
       } @else {
-        <form [formGroup]="form" (ngSubmit)="upload()" class="certificate-form">
+        <form [formGroup]="form" (ngSubmit)="upload()" class="form-body">
+          <div class="form-grid">
           <div class="field">
             <label for="cert-alias">{{ 'settings.fiscal.alias' | translate }} *</label>
             <input
@@ -24,11 +25,12 @@
             <label for="cert-password">{{ 'settings.fiscal.certificate_password' | translate }} *</label>
             <input id="cert-password" type="password" formControlName="password" autocomplete="off" />
           </div>
-          <div class="field field--wide" role="group" [attr.aria-label]="'settings.fiscal.file_p12_pfx' | translate">
-            <span class="field__label">{{ 'settings.fiscal.file_p12_pfx' | translate }} *</span>
+          <div class="field" role="group" [attr.aria-label]="'settings.fiscal.file_p12_pfx' | translate">
+            <span class="field-label">{{ 'settings.fiscal.file_p12_pfx' | translate }} *</span>
             <vx-file-input accept=".p12,.pfx" (changed)="onFileSelected($event)" />
           </div>
-          <div class="certificate-form__actions">
+          </div>
+          <div class="doc-actions">
             <button type="submit" class="primary-button" [disabled]="uploading()">
               {{ uploading() ? ('settings.fiscal.uploading' | translate) : ('settings.fiscal.upload_certificate' | translate) }}
             </button>
@@ -46,7 +48,7 @@
                 <th appSortHeader="authority">{{ 'settings.fiscal.signs_for' | translate }}</th>
                 <th appSortHeader="notAfter" class="nowrap">{{ 'settings.fiscal.expires' | translate }}</th>
                 <th appSortHeader="status">{{ 'settings.fiscal.status' | translate }}</th>
-                <th><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+                <th class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -78,9 +80,9 @@
                       }
                     </span>
                   </td>
-                  <td class="actions">
+                  <td class="actions-column">
                     @if (c.isActive) {
-                      <button type="button" class="link-danger" (click)="deactivate(c)">
+                      <button type="button" class="text-button text-button--danger" (click)="deactivate(c)">
                         {{ 'settings.fiscal.turn_off' | translate }}
                       </button>
                     }
@@ -91,7 +93,7 @@
           </table>
         </div>
       } @else if (relevant()) {
-        <p class="empty">{{ 'settings.fiscal.you_have_not_uploaded_certificate_yet' | translate }}</p>
+        <p class="section-note">{{ 'settings.fiscal.you_have_not_uploaded_certificate_yet' | translate }}</p>
       }
     </div>
   </section>

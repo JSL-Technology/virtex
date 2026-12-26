@@ -479,11 +479,6 @@
     "en": "The year could not be checked.",
     "pt": "Não foi possível verificar o exercício."
   },
-  "accounting.annual_close.loading": {
-    "es": "Comprobando el ejercicio…",
-    "en": "Checking the year…",
-    "pt": "Verificando o exercício…"
-  },
   "accounting.annual_close.no_years": {
     "es": "Aún no hay ejercicios fiscales. Se crean al configurar el calendario contable.",
     "en": "There are no fiscal years yet. They are created when the accounting calendar is set up.",

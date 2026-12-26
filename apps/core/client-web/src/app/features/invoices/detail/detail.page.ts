@@ -140,6 +140,12 @@ export class InvoiceDetailPage implements OnInit {
     initialValue: [],
   });
 
+  /** What its number is called in this market: an electronic document's and a printed one's differ (V-14). */
+  protected fiscalNumberLabel(invoice: Invoice): string {
+    if (!invoice.fiscalNumber) return 'invoices.detail.fiscal_number';
+    return invoice.electronic ? 'invoices.detail.fiscal_number_electronic' : 'invoices.detail.fiscal_number_printed';
+  }
+
   /**
    * The buyer's identifier, named by its own document: the one the customer record states, or the
    * one of the company's market whose shape the number has — an RNC or a cédula, an RFC, a NIT, a

@@ -1,5 +1,5 @@
 <vx-dialog size="xl" titleKey="settings.integrations.webhooks.log_title" (dismissed)="dismissed.emit()">
-  <div class="integration-dialog">
+  <div class="form-body">
     <p class="integration-address">
       <strong>{{ webhook().name }}</strong>
       <code>{{ webhook().url }}</code>
@@ -15,9 +15,9 @@
         </select>
       </div>
       <div class="integration-actions">
-        <button type="button" class="link-button" (click)="load()">{{ 'common.refresh' | translate }}</button>
+        <button type="button" class="text-button" (click)="load()">{{ 'common.refresh' | translate }}</button>
         @if (anyFailed()) {
-          <button type="button" class="link-button" [disabled]="busy()" (click)="resendFailed()">{{ 'settings.integrations.webhooks.resend_all_failed' | translate }}</button>
+          <button type="button" class="text-button" [disabled]="busy()" (click)="resendFailed()">{{ 'settings.integrations.webhooks.resend_all_failed' | translate }}</button>
         }
       </div>
     </div>
@@ -25,10 +25,10 @@
     @if (state() === 'failed') {
       <p role="alert">
         {{ 'common.load_failed' | translate }}
-        <button type="button" class="link-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+        <button type="button" class="text-button" (click)="load()">{{ 'common.retry' | translate }}</button>
       </p>
     } @else if (state() === 'ready' && !deliveries().length) {
-      <p class="empty">{{ (status() ? 'settings.integrations.webhooks.log_none_so' : 'settings.integrations.webhooks.log_none') | translate }}</p>
+      <p class="section-note">{{ (status() ? 'settings.integrations.webhooks.log_none_so' : 'settings.integrations.webhooks.log_none') | translate }}</p>
     } @else if (deliveries().length) {
       <div class="table-scroll">
         <table class="data-table">
@@ -38,7 +38,7 @@
               <th scope="col">{{ 'settings.integrations.webhooks.event' | translate }}</th>
               <th scope="col">{{ 'settings.integrations.status' | translate }}</th>
               <th scope="col">{{ 'settings.integrations.webhooks.answer' | translate }}</th>
-              <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+              <th scope="col" class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -67,18 +67,20 @@
                     —
                   }
                 </td>
-                <td class="actions">
-                  <button type="button" class="link-button" [attr.aria-expanded]="detail()?.id === delivery.id" (click)="open(delivery)">
+                <td class="actions-column">
+                  <div class="row-actions">
+                  <button type="button" class="text-button" [attr.aria-expanded]="detail()?.id === delivery.id" (click)="open(delivery)">
                     {{ (detail()?.id === delivery.id ? 'settings.integrations.webhooks.hide_detail' : 'settings.integrations.webhooks.show_detail') | translate }}
                   </button>
-                  <button type="button" class="link-button" [disabled]="busy()" (click)="resend(delivery)">{{ 'settings.integrations.webhooks.resend' | translate }}</button>
+                  <button type="button" class="text-button" [disabled]="busy()" (click)="resend(delivery)">{{ 'settings.integrations.webhooks.resend' | translate }}</button>
+                  </div>
                 </td>
               </tr>
               @if (detail(); as shown) {
                 @if (shown.id === delivery.id) {
                   <tr>
                     <td colspan="4">
-                      <div class="integration-dialog">
+                      <div class="form-body">
                         @if (shown.attempts.length) {
                           <ol class="integration-attempts">
                             @for (attempt of shown.attempts; track $index) {

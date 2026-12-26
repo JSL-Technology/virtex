@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 import { Observable, map, of, throwError } from 'rxjs';
 import { TranslateModule, VxNumberInputDirective, LocaleStore } from '@virtex/shared/ui-i18n';
+import { VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
 import { VX_SELECT } from '../../../shared/components/select';
 import { PercentInputDirective } from '../../../shared/directives/percent-input.directive';
 import { AccountingService } from '../../../core/api/accounting.service';
@@ -64,7 +66,7 @@ export function accountFits(expected: string | null, type: string | null | undef
 @Component({
   selector: 'app-settings-section',
   standalone: true,
-  imports: [VxNumberInputDirective, FormsModule, ...VX_FORM_A11Y, TranslateModule, PercentInputDirective, SettingsSaveBarComponent, ...VX_SELECT],
+  imports: [NgTemplateOutlet, VxSpinnerComponent, VxErrorStateComponent, VxNumberInputDirective, FormsModule, ...VX_FORM_A11Y, TranslateModule, PercentInputDirective, SettingsSaveBarComponent, ...VX_SELECT],
   templateUrl: './settings-section.component.html',
   styleUrls: ['./settings-section.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -94,6 +96,10 @@ export class SettingsSectionComponent implements OnInit {
   readonly policies = input<readonly PolicyField[]>([]);
   /** Currencies only: show the books' currency, editable until there are books. */
   readonly showBaseCurrency = input(false);
+  /** How many cards the block draws: with one, the block's heading is the card's own. */
+  protected readonly cards = computed(
+    () => this.groups().length + (this.policies().length ? 1 : 0) + (this.showBaseCurrency() && this.view()?.baseCurrency ? 1 : 0),
+  );
 
   protected readonly view = signal<SettingsSectionView | null>(null);
   protected readonly loading = signal(true);

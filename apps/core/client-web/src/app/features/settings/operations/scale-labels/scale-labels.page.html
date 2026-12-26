@@ -1,21 +1,16 @@
 <div class="s-page">
-  <p class="sl__intro">{{ 'settings.scale_labels.intro' | translate }}</p>
+  <p class="section-note">{{ 'settings.scale_labels.intro' | translate }}</p>
 
   @if (loading()) {
-    <p class="sl__state" role="status">{{ 'settings.sections.loading' | translate }}</p>
+    <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
   } @else if (loadError(); as message) {
-    <div class="sl__state sl__state--error" role="alert">
-      <p>{{ message }}</p>
-      @if (!forbidden()) {
-        <button type="button" class="secondary-button" (click)="load()">{{ 'common.retry' | translate }}</button>
-      }
-    </div>
+    <vx-error-state [detail]="message" [retryable]="!forbidden()" (retry)="load()" />
   } @else {
     @if (rows().length === 0) {
-      <p class="sl__state" data-testid="scale-labels-empty">{{ 'settings.scale_labels.empty' | vxNone }}</p>
+      <p class="section-note" data-testid="scale-labels-empty">{{ 'settings.scale_labels.empty' | vxNone }}</p>
     } @else {
       <div class="table-container card">
-        <table class="sl__table" data-testid="scale-labels-table">
+        <table class="data-table data-table--stacked" data-testid="scale-labels-table">
           <thead>
             <tr>
               <th scope="col">{{ 'settings.scale_labels.prefix' | translate }}</th>
@@ -26,7 +21,7 @@
               <th scope="col">{{ 'settings.scale_labels.value_check_digit' | translate }}</th>
               <th scope="col">{{ 'settings.scale_labels.sample' | translate }}</th>
               @if (canEdit()) {
-                <th scope="col"><span class="sr-only">{{ 'settings.scale_labels.remove' | translate }}</span></th>
+                <th scope="col" class="actions-column"><span class="sr-only">{{ 'settings.scale_labels.remove' | translate }}</span></th>
               }
             </tr>
           </thead>
@@ -75,7 +70,7 @@
                       }
                     </select>
                   } @else {
-                    <span class="sl__muted">{{ 'settings.scale_labels.not_applicable' | translate }}</span>
+                    <span class="field-hint">{{ 'settings.scale_labels.not_applicable' | translate }}</span>
                   }
                 </td>
                 <td>
@@ -86,18 +81,18 @@
                 <td>
                   @if (samples()[i]; as sample) {
                     <code [attr.data-testid]="'scale-label-sample-' + i">{{ sample.code }}</code>
-                    <small class="sl__muted">
+                    <small class="field-hint">
                       {{ (row.value === 'WEIGHT' ? 'settings.scale_labels.sample_weight' : 'settings.scale_labels.sample_price')
                         | translate: { value: sample.value, unit: row.weightUnit } }}
                     </small>
                   }
                   @if (problem) {
-                    <small class="sl__error" role="alert" [attr.data-testid]="'scale-label-problem-' + i">{{ 'pos.scale_label.' + problem | translate: { prefix: row.prefix } }}</small>
+                    <small class="field-error" role="alert" [attr.data-testid]="'scale-label-problem-' + i">{{ 'pos.scale_label.' + problem | translate: { prefix: row.prefix } }}</small>
                   }
                 </td>
                 @if (canEdit()) {
-                  <td>
-                    <button type="button" class="secondary-button" [disabled]="saving()" (click)="remove(i)"
+                  <td class="actions-column">
+                    <button type="button" class="text-button text-button--danger" [disabled]="saving()" (click)="remove(i)"
                       [attr.aria-label]="('settings.scale_labels.remove' | translate) + ' · ' + rowName" [attr.data-testid]="'scale-label-remove-' + i">
                       {{ 'settings.scale_labels.remove' | translate }}
                     </button>
@@ -119,7 +114,7 @@
     }
   }
 
-  <p class="sl__note">{{ 'settings.scale_labels.plu_note' | translate }}</p>
+  <p class="section-note">{{ 'settings.scale_labels.plu_note' | translate }}</p>
 
   @if (canEdit()) {
     <vx-settings-save-bar [dirty]="dirty()" [saving]="saving()"

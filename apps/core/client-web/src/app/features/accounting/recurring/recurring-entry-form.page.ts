@@ -67,7 +67,7 @@ export function lineTotals(lines: readonly StoredEntryLine[]): { debit: number; 
     HasPermissionDirective,
   ],
   templateUrl: './recurring-entry-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', '../../../shared/styles/document-list.scss', './recurring-entry-form.page.scss'],
+  styleUrls: ['./recurring-entry-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecurringEntryFormPage implements OnInit {

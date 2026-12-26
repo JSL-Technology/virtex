@@ -22,6 +22,7 @@ import { Supplier } from '../../../core/models/supplier.model';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { GoodsReceiptRow, GoodsReceiptStatus, PurchasingService } from '../data/purchasing.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 export const GOODS_RECEIPT_TONE: Record<GoodsReceiptStatus, VxTone> = { POSTED: 'ok', VOID: 'neutral' };
 
@@ -33,7 +34,7 @@ export const GOODS_RECEIPT_TONE: Record<GoodsReceiptStatus, VxTone> = { POSTED: 
 @Component({
   selector: 'app-goods-receipts-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, 
+  imports: [VxEmptyStateComponent, ...VX_CONTEXT_MENU, 
     FormsModule, ...VX_FORM_A11Y,
     RouterLink,
     TranslateModule,
@@ -49,7 +50,6 @@ export const GOODS_RECEIPT_TONE: Record<GoodsReceiptStatus, VxTone> = { POSTED: 
     RowLinkDirective,
   ],
   templateUrl: './receipts.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoodsReceiptsPage implements OnInit {

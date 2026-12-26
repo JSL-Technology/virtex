@@ -224,20 +224,6 @@
   align-self: flex-start;
 }
 
-.insp-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.insp-danger {
-  @include ds.button-ghost('sm');
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--error-text);
-}
-
 .insp-secondary {
   @include ds.button-secondary('sm');
   display: inline-flex;
@@ -294,10 +280,6 @@
   margin: 0;
   font-size: var(--text-sm);
   color: var(--content-tertiary);
-}
-
-.sr-only {
-  @include ds.visually-hidden;
 }
 
 // A value the author cannot change (a step's type) reads as text, not as a field that refuses input.

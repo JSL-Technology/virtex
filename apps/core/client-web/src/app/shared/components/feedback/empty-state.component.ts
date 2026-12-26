@@ -47,7 +47,6 @@ import { VxUnknownStateComponent } from './unknown-state.component';
   `,
   styleUrls: ['./empty-state.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-empty-state' },
 })
 export class VxEmptyStateComponent {
   /** What is missing, as a catalogue key. Not "no data": say what would be here. */

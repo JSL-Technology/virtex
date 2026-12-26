@@ -63,7 +63,7 @@ function oneSide(group: AbstractControl): ValidationErrors | null {
     ...VX_SELECT,
   ],
   templateUrl: './audit-adjustment-form.page.html',
-  styleUrls: ['../../../../shared/styles/document-form.scss', './audit-adjustment-form.page.scss'],
+  styleUrls: ['./audit-adjustment-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuditAdjustmentFormPage implements OnInit {

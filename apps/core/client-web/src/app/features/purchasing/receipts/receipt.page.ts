@@ -31,7 +31,6 @@ const QUANTITY_EPSILON = 0.000001;
   standalone: true,
   imports: [RecordLinkDirective, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, VxBranchLabelComponent, HasPermissionDirective],
   templateUrl: './receipt.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoodsReceiptPage implements OnInit {

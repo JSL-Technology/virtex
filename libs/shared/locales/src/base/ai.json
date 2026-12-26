@@ -1404,11 +1404,6 @@
     "en": "The cash flow could not be loaded.",
     "pt": "Não foi possível carregar o fluxo de caixa."
   },
-  "ai.cashflow.loading": {
-    "es": "Cargando…",
-    "en": "Loading…",
-    "pt": "A carregar…"
-  },
   "ai.cashflow.method": {
     "es": "Simulación de 2000 trayectorias: cada factura abierta se cobra según cómo ha pagado antes ese cliente (o la empresa, si tiene poco historial); las ventas y gastos aún no facturados siguen el ritmo de los últimos meses; la nómina se repite en su fecha. Es una estimación, no una garantía.",
     "en": "A 2,000-path simulation: each open invoice is collected the way that customer has paid before (or the company, when it has little history); sales and spending not yet invoiced follow the pace of recent months; payroll recurs on its date. An estimate, not a guarantee.",
@@ -2354,11 +2349,6 @@
     "en": "The report could not be loaded.",
     "pt": "Não foi possível carregar o relatório."
   },
-  "ai.manager_report.loading": {
-    "es": "Cargando…",
-    "en": "Loading…",
-    "pt": "Carregando…"
-  },
   "ai.manager_report.month": {
     "es": "Mes",
     "en": "Month",
@@ -3275,9 +3265,7 @@
     "pt": "Dados públicos para este código: {{name}}. Revise-os."
   },
   "ai.scan.reference_source": {
-    "es": "Open Food Facts",
-    "en": "Open Food Facts",
-    "pt": "Open Food Facts"
+    "literal": "Open Food Facts"
   },
   "ai.scan.starting": {
     "es": "Activando la cámara…",
@@ -3363,6 +3351,11 @@
     "es": "Actualizar estado",
     "en": "Refresh status",
     "pt": "Atualizar estado"
+  },
+  "ai.admin.state.engine_offline": {
+    "es": "El motor de análisis no está en marcha",
+    "en": "The analytics engine is not running",
+    "pt": "O motor de análise não está em execução"
   },
   "ai.policy.confirm_title": {
     "es": "¿Enviar datos a un proveedor de IA?",

@@ -36,6 +36,31 @@
   pointer-events: auto;
   user-select: none;
 
+  //  En el teléfono un aviso es una o dos frases, no una tarjeta: el icono ya dice de qué clase es
+  //  —y su nombre se sigue anunciando—, y lo que se puede hacer va detrás de la frase. Con el título
+  //  encima y el botón debajo, uno solo tapaba un tercio de la pantalla (V-25).
+  @include ds.bp-down('md') {
+    min-width: 0;
+    max-width: none;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+
+    .toast-icon { padding-top: 0; }
+    .toast-title { @include ds.visually-hidden; }
+    .toast-content { display: block; }
+    .toast-message, .toast-message p, .toast-actions { display: inline; }
+    .toast-actions { margin-inline-start: var(--space-2); }
+    .toast-close { margin-block: calc(-1 * var(--space-1)); }
+
+    .toast-action {
+      @include ds.button-link;
+      height: auto;
+      font-size: var(--text-sm);
+      font-weight: var(--font-semibold);
+    }
+  }
+
   // Drives both the accent edge and the progress bar from one value per type, so the two never
   // disagree about what colour an error is.
   --toast-accent: var(--accent-solid);

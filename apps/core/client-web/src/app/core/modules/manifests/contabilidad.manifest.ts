@@ -39,11 +39,13 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       //  A wizard over two accounts, the server's analysis and a confirmation — not a list of
       //  records nor a document's draft. Opened from the chart of accounts.
       path: 'chart-of-accounts/merge',
-      kind: WindowKind.CANVAS,
+      kind: WindowKind.OVERVIEW,
       permission: 'coa:merge',
       titleKey: 'accounting.merge_tool.account_merge_tool',
       icon: 'GitMerge',
       entityKeyFn: () => 'contabilidad:coa-merge',
+      // Work under way —the file, the mapping—: a click elsewhere must not take its place.
+      previewable: false,
       load: () => import('../../../features/accounting/merge-accounts/merge-accounts.page').then((m) => m.MergeAccountsPage),
     },
     {
@@ -89,11 +91,13 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       //  dirigida por plantilla— y el armazón de borrador impondría un «Guardar» que aquí no
       //  significa nada. Es la misma forma que la importación de datos del área de trabajo.
       path: 'journal-entries/import',
-      kind: WindowKind.CANVAS,
+      kind: WindowKind.OVERVIEW,
       permission: 'journal_entries:create',
       titleKey: 'page_titles.journal_entry_import',
       icon: 'Upload',
       entityKeyFn: () => 'contabilidad:entry-import',
+      // Work under way —the file, the mapping—: a click elsewhere must not take its place.
+      previewable: false,
       load: () => import('../../../features/accounting/journal-entries/import/import.page').then((m) => m.JournalEntryImportPage),
     },
     {

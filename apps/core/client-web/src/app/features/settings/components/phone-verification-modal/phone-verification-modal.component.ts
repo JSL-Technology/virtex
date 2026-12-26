@@ -1,9 +1,7 @@
 
-import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy, signal, inject, HostListener } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy, signal, inject } from '@angular/core';
 import { ReactiveFormsModule, FormControl, Validators } from '@angular/forms';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, Phone, Check } from 'lucide-angular';
 import { AuthService } from '../../../../core/services/auth';
 import { NotificationService } from '../../../../core/services/notification';
 import { IntlPhoneInputComponent } from '../../../../shared/components/intl-phone-input/intl-phone-input.component';
@@ -14,7 +12,7 @@ import { VxSpinnerComponent } from '../../../../shared/components/feedback';
 @Component({
   selector: 'app-phone-verification-modal',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, TranslateModule, LucideAngularModule, IntlPhoneInputComponent, ...VX_FORM_A11Y, VxDialogComponent, VxSpinnerComponent],
+  imports: [ReactiveFormsModule, TranslateModule, IntlPhoneInputComponent, ...VX_FORM_A11Y, VxDialogComponent, VxSpinnerComponent],
   templateUrl: './phone-verification-modal.component.html',
   styleUrls: ['./phone-verification-modal.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,9 +24,6 @@ export class PhoneVerificationModalComponent {
 
   private authService = inject(AuthService);
   private notificationService = inject(NotificationService);
-
-  protected readonly PhoneIcon = Phone;
-  protected readonly CheckIcon = Check;
 
   // Holds an E.164 number. The IntlPhoneInputComponent bound to this control does the normalization
   // and validation with libphonenumber, so `sendPhoneOtp`/`verifyPhoneOtp` receive exactly the shape
@@ -73,19 +68,4 @@ export class PhoneVerificationModalComponent {
       }
     });
   }
-
-  /**
-   * Escape closes the dialog.
-   *
-   * The backdrop's click handler is a mouse convenience; the keyboard equivalent for a modal is
-   * Escape, handled at the document level so it works wherever focus happens to be. Satisfying the
-   * template linter by putting `tabindex="0"` and `role="button"` on the backdrop instead would
-   * have added a phantom tab stop in front of the dialog — a worse experience for exactly the
-   * users the rule exists to protect.
-   */
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
-    this.closed.emit();
-  }
-
 }

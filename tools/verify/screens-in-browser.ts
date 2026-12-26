@@ -5,6 +5,10 @@
  * los componentes miran piezas. Aquí se mira lo que recibe una persona: la aplicación compilada, con la API y
  * la base de datos, en una empresa QA con un registro en cada lista (auditoría de responsabilidades, V-15).
  *
+ *   · A 320 px de ancho ninguna pantalla pierde nada por el borde (WCAG 1.4.10, V-25): lo que no cabe se
+ *     recoloca, o se desplaza dentro de su caja.
+ *   · Ninguna dice que no pudo leer algo: medir el aviso de que falló no es medir la pantalla.
+ *   · Todas empiezan igual (V-16): un título, del mismo tamaño y a la misma distancia del borde.
  *   · Las pantallas salen de donde se declaran —los manifiestos de módulo y el registro de Ajustes—: una
  *     nueva entra sola.
  *   · Las reglas son las de WCAG 2.0, 2.1 y 2.2, niveles A y AA. axe no cubre todo WCAG: cero fallos aquí no
@@ -12,22 +16,24 @@
  *
  *     npx nx build client-web && npm run verify:screens
  *     npm run verify:screens -- --only=/invoices,settings/users --json=salida.json --shots=carpeta
+ *     npm run verify:screens -- --shard=1/2      (cada parte crea su empresa: se lanzan a la vez)
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cpus } from 'node:os';
-import type { Browser, BrowserContext, Page } from 'puppeteer';
-import { bootApplication, qaCompanySession, QA_OWNER_PASSWORD } from './support/qa-company-session';
-import { openBrowser, serveClient } from './support/client-in-browser';
+import type { Browser, Page } from 'puppeteer';
+import { bootApplication, qaCompanySession } from './support/qa-company-session';
+import { axeViolations, confirmPassword, enterCompany, openBrowser, openPage, serveClient, settled, type AxeViolation } from './support/client-in-browser';
 import { fillDemoCompany, type DemoRecords } from './support/demo-company';
+import { PHONE, cutAtTheEdge, headingOf, headingProblem, type Heading, type ScreenKind } from './support/page-layout';
 
 // Cien pantallas en un minuto desde una sola dirección: el tope por visitante no es lo que se prueba aquí.
 process.env.THROTTLE_LIMIT ??= '100000';
 
 const ROOT = process.cwd();
-const AXE = require.resolve('axe-core/axe.min.js');
-const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const THEMES = ['light', 'dark'] as const;
+/** La puerta de la aplicación: no está en ningún manifiesto, y `--only` la acepta por su nombre. */
+const ENTRANCE = '/auth/login';
 /** Un registro real para cada ficha que se abre por su identificador. */
 const RECORD_SCREENS: Record<string, keyof DemoRecords> = {
   '/invoices/:id': 'invoice',
@@ -37,6 +43,8 @@ const RECORD_SCREENS: Record<string, keyof DemoRecords> = {
   '/contacts/customers/:id/edit': 'customer',
   '/masters/price-lists/:id/edit': 'priceList',
   '/purchasing/requisitions/:id/edit': 'requisition',
+  '/purchasing/rfqs/:id': 'rfq',
+  '/purchasing/agreements/:id': 'agreement',
   '/purchasing/orders/:id': 'order',
   '/purchasing/orders/:id/edit': 'draftOrder',
   '/purchasing/receipts/:id': 'receipt',
@@ -67,7 +75,7 @@ const RECORD_SCREENS: Record<string, keyof DemoRecords> = {
   '/accounting/fixed-assets/:id/events/new': 'asset',
   '/accounting/fixed-assets/:id/dispose': 'asset',
   '/accounting/fixed-assets/categories/:id': 'assetCategory',
-  '/accounting/fixed-assets/categories/:id/revaluation': 'assetCategory',
+  '/accounting/fixed-assets/categories/:id/revaluation': 'revaluedCategory',
   '/accounting/fixed-assets/depreciation-runs/:id': 'depreciationRun',
   '/reports/relationship-map/:type/:id': 'invoice',
   '/workflows/:id/edit': 'workflow',
@@ -79,28 +87,28 @@ const CANNOT_HAVE: Record<string, string> = {
   '/ai/proposals/:id': 'una propuesta la escribe un agente de IA, y aquí no hay motor de IA',
   '/accounting/audit-adjustments/:id': 'un ajuste propuesto lo escribe el asistente de cierre, con el motor de IA',
 };
-/** Lo que axe señala dentro de una pieza ajena que lo hace a propósito. Con su motivo, y solo ahí. */
-const THIRD_PARTY: { rules: string[]; inside: string; because: string }[] = [
-  {
-    rules: ['aria-required-children', 'scrollable-region-focusable'],
-    inside: '.handsontable',
-    because: 'la cuadrícula se recorre con las flechas desde su celda activa: la biblioteca deja su marco con tabindex="-1" y role="presentation" a propósito, y dibuja sus cabeceras en capas superpuestas',
-  },
-];
-
+/** Un aviso, centrado, y un lienzo, con su propia barra. Los demás son ventanas, y empiezan igual. */
+const OTHER_KINDS: Record<string, ScreenKind> = {
+  '/sales/pos': 'notice',
+  '/oauth/consent': 'notice',
+  '/reports/relationship-map/:type/:id': 'canvas',
+  '/workflows/:id/edit': 'canvas',
+  '/workflow-instances/:id': 'canvas',
+  '/datasheets/new': 'canvas',
+  '/datasheets/:id': 'canvas',
+};
 interface Screen {
   name: string;
   /** Dirección dentro de la empresa, o `#settings/<sección>`. */
   path: string;
+  /** La ruta como la declara su módulo (`/invoices/:id`): con ella se elige una pantalla a mano. */
+  route: string;
+  kind: ScreenKind;
 }
-interface Violation {
+interface Violation extends AxeViolation {
   screen: string;
   path: string;
   theme: string;
-  rule: string;
-  help: string;
-  nodes: number;
-  example: string;
 }
 
 const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -116,88 +124,67 @@ async function screensOf(records: DemoRecords): Promise<{ screens: Screen[]; uno
       // Fuera del marco de la empresa, y se mide aparte.
       if (route.path.endsWith('/unauthorized')) continue;
       if (route.path.includes(':') && !record) unopened.push(route.path);
-      else screens.push({ name: [module.titulo, route.menuLabel ?? route.titulo].filter(Boolean).join(' › '), path: route.path.replace(':type', 'invoice').replace(/:\w+/, record ? records[record] : '') });
+      else screens.push({ name: [module.titulo, route.menuLabel ?? route.titulo].filter(Boolean).join(' › '), path: route.path.replace(':type', 'SALES_INVOICE').replace(/:\w+/, record ? records[record] : ''), route: route.path, kind: OTHER_KINDS[route.path] ?? 'window' });
     }
-  for (const section of ajustes) screens.push({ name: `Ajustes › ${section.titulo}`, path: `#settings/${section.id}` });
+  for (const section of ajustes) screens.push({ name: `Ajustes › ${section.titulo}`, path: `#settings/${section.id}`, route: `settings/${section.id}`, kind: 'settings' });
   const only = option('only')?.split(',');
-  return { screens: only ? screens.filter((s) => only.some((o) => s.path === o || s.path === `#${o}`)) : screens, unopened };
+  // Una pantalla mal escrita se dice: medir menos de lo pedido y terminar en verde no es una respuesta.
+  const unknown = only?.filter((route) => route !== ENTRANCE && !screens.some((screen) => screen.route === route)) ?? [];
+  if (unknown.length) throw new Error(`--only pide pantallas que no existen: ${unknown.join(', ')}`);
+  const { index, count } = shard();
+  const wanted = only ? screens.filter((screen) => only.includes(screen.route)) : screens;
+  return { screens: wanted.filter((_screen, position) => position % count === index - 1), unopened };
 }
+
+/** `--shard=1/2`: qué parte de las pantallas se mide. Una mal escrita se dice, como `--only`. */
+function shard(): { index: number; count: number } {
+  const asked = option('shard') ?? '1/1';
+  const [index, count] = asked.split('/').map(Number);
+  if (!(Number.isInteger(index) && Number.isInteger(count) && index >= 1 && index <= count)) throw new Error(`--shard se escribe «1/2», no «${asked}»`);
+  return { index, count };
+}
+/** Las dos que no salen de ningún manifiesto: se miden una vez, con la primera parte. */
+const measuresEntrance = () => option('only')?.split(',').includes(ENTRANCE) ?? shard().index === 1;
 /** `import()` sin que TypeScript lo convierta en `require`: el lector es un módulo ES. */
 const dynamicImport = new Function('file', 'return import(file)') as (file: string) => Promise<unknown>;
 
-/** Quieta: sin peticiones en curso, sin indicador de carga y con sus fuentes. */
-async function settled(page: Page): Promise<void> {
-  await page.waitForNetworkIdle({ idleTime: 350, concurrency: 1, timeout: 15_000 }).catch(() => undefined);
-  await page
-    .waitForFunction(() => !document.querySelector('vx-spinner, .skeleton, [aria-busy="true"]'), { timeout: 8_000 })
-    .catch(() => undefined);
-}
-
-async function signIn(page: Page, url: string, email: string): Promise<string> {
-  await page.goto(`${url}/es/auth/login`, { waitUntil: 'domcontentloaded' });
-  await page.locator('input[autocomplete="username"]').fill(email);
-  await page.locator('input[autocomplete="current-password"]').fill(QA_OWNER_PASSWORD);
-  const answered = page.waitForResponse((r) => r.url().includes('/auth/login') && r.request().method() === 'POST', { timeout: 30_000 });
-  await page.locator('button[type="submit"]').click();
-  const status = (await answered).status();
-  if (status >= 400) throw new Error(`El inicio de sesión respondió HTTP ${status}`);
-  await page.waitForFunction(() => location.pathname.startsWith('/e/') && !!document.querySelector('nav.rail'), { timeout: 30_000 });
-  return page.url().replace(/(\/e\/[^/#?]+).*/, '$1');
-}
-
-/** Una pestaña lista para medir: sin animaciones, para no medir un color a medio camino. */
-async function openPage(context: BrowserContext): Promise<Page> {
-  // Una ventana por página: el navegador congela las pestañas que no están delante.
-  const page = await context.newPage({ type: 'window' });
-  await page.emulateFocusedPage(true);
-  await page.setViewport({ width: 1440, height: 900 });
-  await page.setBypassCSP(true);
-  await page.evaluateOnNewDocument(() => {
-    const still = document.createElement('style');
-    still.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}';
-    document.documentElement?.append(still);
-    addEventListener('DOMContentLoaded', () => document.head.append(still));
-  });
-  return page;
-}
+const headings = new Map<string, Heading>();
 
 async function audit(page: Page, screen: Screen): Promise<Violation[]> {
   const found: Violation[] = [];
-  if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ path: AXE });
   for (const theme of THEMES) {
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]);
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     // El tema solo cambia los colores: lo demás se mide una vez.
     if (option('shots')) await page.screenshot({ path: `${option('shots')}/${screen.path.replace(/\W+/g, '-').replace(/^-|-$/g, '')}-${theme}.png` as `${string}.png` });
-    const run = theme === 'light' ? { type: 'tag', values: RULES } : { type: 'rule', values: ['color-contrast'] };
-    const violations = await page.evaluate(async (runOnly, thirdParty) => {
-      const axe = (window as unknown as { axe: { run(root: Document, options: unknown): Promise<{ violations: AxeViolation[] }> } }).axe;
-      interface AxeViolation { id: string; help: string; nodes: { target: unknown[]; html: string; failureSummary?: string }[] }
-      const theirs = (rule: string, target: unknown[]) =>
-        thirdParty.some((piece) => piece.rules.includes(rule) && document.querySelector(String(target[0]))?.closest(piece.inside));
-      const violations = (await axe.run(document, { runOnly, resultTypes: ['violations'] })).violations
-        .map((v) => ({ ...v, nodes: v.nodes.filter((n) => !theirs(v.id, n.target)) }))
-        .filter((v) => v.nodes.length);
-      return violations.map((v) => ({
-        rule: v.id,
-        help: v.help,
-        nodes: v.nodes.length,
-        example: v.nodes
-          .slice(0, 3)
-          .map((n) => `${n.target.join(' ')}  ${(n.failureSummary ?? '').replace(/\s+/g, ' ').match(/contrast of [\d.]+[^)]*\)/)?.[0] ?? n.html.slice(0, 140)}`)
-          .join('\n      '),
-      }));
-    }, run, THIRD_PARTY);
+    const violations = await axeViolations(page, theme === 'light' ? undefined : ['color-contrast']);
     found.push(...violations.map((v) => ({ screen: screen.name, path: screen.path, theme, ...v })));
   }
+  const unread = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('vx-error-state, app-window-reads-notice [role="status"]'))
+      .filter((notice) => notice.checkVisibility())
+      .map((notice) => (notice.textContent ?? '').replace(/\s+/g, ' ').trim()),
+  );
+  if (unread.length) found.push({ screen: screen.name, path: screen.path, theme: 'lectura', rule: 'unread', help: 'The screen says it could not read something', nodes: unread.length, example: unread.join('\n      ') });
+  const heading = await headingOf(page);
+  headings.set(screen.path, heading);
+  const problem = headingProblem(heading, screen.kind);
+  if (problem) found.push({ screen: screen.name, path: screen.path, theme: 'título', rule: 'heading', help: 'Every screen starts the same way (V-16)', nodes: 1, example: problem });
+  const shots = option('shots');
+  const cut = await cutAtTheEdge(page, shots ? `${shots}/${screenFile(page)}-320.png` : undefined);
+  if (cut.length)
+    found.push({ screen: screen.name, path: screen.path, theme: '320 px', rule: 'reflow', help: 'Content is cut at 320 px (WCAG 1.4.10)', nodes: cut.length, example: cut.slice(0, 3).join('\n      ') });
   return found;
 }
 
+const screenFile = (page: Page) => new URL(page.url()).pathname.replace(/^\/e\/[^/]+/, '').concat(new URL(page.url()).hash).replace(/\W+/g, '-').replace(/^-|-$/g, '');
+
 async function main(): Promise<void> {
+  const shots = option('shots');
+  if (shots) mkdirSync(shots, { recursive: true });
   const app = await bootApplication();
   const company = await qaCompanySession(app, 'pantallas', 'enterprise');
   const records = await fillDemoCompany(company);
-  const [owner] = await company.query<{ email: string }>(`SELECT u.email FROM users u JOIN user_organizations m ON m.user_id = u.id WHERE m.organization_id = $1`, [company.organizationId]);
   const { screens, unopened } = await screensOf(records);
   const served = await serveClient(app, option('dist') ?? join(ROOT, 'dist/apps/core/client-web/browser'));
   const violations: Violation[] = [];
@@ -207,15 +194,15 @@ async function main(): Promise<void> {
     browser = await openBrowser();
     const context = await browser.createBrowserContext();
     const first = await openPage(context);
-    if (!option('only')) {
-      await first.goto(`${served.url}/es/auth/login`, { waitUntil: 'domcontentloaded' });
+    if (measuresEntrance()) {
+      await first.goto(`${served.url}/es${ENTRANCE}`, { waitUntil: 'domcontentloaded' });
       await first.waitForSelector('input[autocomplete="username"]', { timeout: 60_000 });
       await settled(first);
-      violations.push(...(await audit(first, { name: 'Inicio de sesión', path: '/es/auth/login' })));
+      violations.push(...(await audit(first, { name: 'Inicio de sesión', path: `/es${ENTRANCE}`, route: '', kind: 'notice' })));
     }
-    const base = await signIn(first, served.url, owner.email);
-    if (!option('only')) {
-      const refused = { name: 'Acceso denegado', path: '/unauthorized' };
+    const base = await enterCompany(first, served.url, company.email);
+    if (measuresEntrance()) {
+      const refused: Screen = { name: 'Acceso denegado', path: '/unauthorized', route: '', kind: 'notice' };
       await first.goto(`${served.url}/unauthorized?url=${encodeURIComponent('/payroll/runs')}`, { waitUntil: 'domcontentloaded' });
       await first.waitForSelector('h1');
       await settled(first);
@@ -230,6 +217,7 @@ async function main(): Promise<void> {
           await page.goto(`${base}${screen.path.startsWith('#') ? '/overview' : ''}${screen.path}`, { waitUntil: 'domcontentloaded' });
           await page.waitForSelector(screen.path.startsWith('#') ? '[role="dialog"]' : 'nav.rail', { timeout: 30_000 });
           await settled(page);
+          await confirmPassword(page);
           const refused = await page.evaluate(() => /\/(unauthorized|unavailable|auth)\b/.test(location.pathname));
           if (refused) failures.push(`${screen.name} (${screen.path}) no se abrió: ${new URL(page.url()).pathname}`);
           else violations.push(...(await audit(page, screen)));
@@ -247,7 +235,7 @@ async function main(): Promise<void> {
   }
 
   const json = option('json');
-  if (json) writeFileSync(json, JSON.stringify({ screens: screens.length, violations, failures }, null, 1));
+  if (json) writeFileSync(json, JSON.stringify({ screens: screens.length, violations, failures, headings: Object.fromEntries(headings) }, null, 1));
   for (const path of unopened)
     if (CANNOT_HAVE[path]) console.log(`No se abre ${path}: ${CANNOT_HAVE[path]}.`);
     else failures.push(`${path} no tiene registro de muestra: créalo en support/demo-company.ts y nómbralo en RECORD_SCREENS.`);
@@ -259,7 +247,7 @@ async function main(): Promise<void> {
   }
   for (const failure of failures) console.error(`✗ ${failure}`);
   if (violations.length || failures.length) process.exit(1);
-  console.log(`Correcto: ${screens.length + (option('only') ? 0 : 2)} pantallas abiertas en claro y oscuro, cero fallos de axe.`);
+  console.log(`Correcto: ${screens.length + (measuresEntrance() ? 2 : 0)} pantallas abiertas en claro y oscuro, cero fallos de axe, el mismo comienzo y nada cortado a ${PHONE} px.`);
   process.exit(0);
 }
 

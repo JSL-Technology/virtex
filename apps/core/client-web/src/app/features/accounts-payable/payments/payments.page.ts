@@ -27,6 +27,7 @@ import {
   VendorPaymentRow,
 } from '../../../core/services/accounts-payable';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 export const PAYMENT_TONE: Record<PaymentBatchStatus, VxTone> = {
   PENDING: 'draft',
@@ -43,7 +44,7 @@ export const PAYMENT_TONE: Record<PaymentBatchStatus, VxTone> = {
 @Component({
   selector: 'app-vendor-payments-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, 
+  imports: [VxEmptyStateComponent, ...VX_CONTEXT_MENU, 
     FormsModule, ...VX_FORM_A11Y,
     RouterLink,
     TranslateModule,
@@ -60,7 +61,6 @@ export const PAYMENT_TONE: Record<PaymentBatchStatus, VxTone> = {
     RowLinkDirective,
   ],
   templateUrl: './payments.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorPaymentsPage implements OnInit {

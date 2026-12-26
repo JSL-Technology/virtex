@@ -145,6 +145,8 @@ const CONTENT = [
   ['--warning-text', 4.5, 'AA'],
   ['--error-text', 4.5, 'AA'],
   ['--info-text', 4.5, 'AA'],
+  //  Los rótulos de los ejes: las fechas y las cifras de un gráfico se leen como cualquier otro texto.
+  ['--viz-axis', 4.5, 'AA'],
   ['--border-strong', 3, 'AA no textual'],
 ];
 

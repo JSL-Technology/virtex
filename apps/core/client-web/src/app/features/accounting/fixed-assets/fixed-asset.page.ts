@@ -68,7 +68,6 @@ import { roundTyped, sumAmounts, toCents } from '@virtex/shared/money';
   standalone: true,
   imports: [RouterLink, TranslateModule, VxLocalizedNamePipe, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, VxAmountComponent, VxBranchLabelComponent, HasPermissionDirective],
   templateUrl: './fixed-asset.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', '../../../shared/styles/document-list.scss'],
   // A voided event reads as struck through, as a voided line does elsewhere; why it was voided does not.
   styles: [`tr.voided td { color: var(--content-tertiary); } tr.voided td:not(.event-reason) { text-decoration: line-through; }`],
   changeDetection: ChangeDetectionStrategy.OnPush,

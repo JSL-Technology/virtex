@@ -22,7 +22,6 @@ import { DEBIT_NOTE_TONE } from './debit-notes.page';
   standalone: true,
   imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, VxAmountComponent, VxBranchLabelComponent, HasPermissionDirective],
   templateUrl: './debit-note.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorDebitNotePage implements OnInit {

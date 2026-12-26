@@ -11,7 +11,7 @@
   (dismissed)="cancel()"
 >
   <form class="quick-create" [formGroup]="form" (ngSubmit)="save()">
-    <p class="quick-create__hint">
+    <p class="field-hint">
       {{ 'contacts.quick_create.hint' | translate }}
     </p>
 
@@ -62,15 +62,15 @@
     </div>
 
     @if (failure(); as message) {
-      <p class="quick-create__error" role="alert">{{ message }}</p>
+      <p class="field-error" role="alert">{{ message }}</p>
     }
   </form>
 
   <ng-container dialogActions>
-    <button type="button" class="quick-create__cancel" (click)="cancel()">
+    <button type="button" class="secondary-button" (click)="cancel()">
       {{ 'contacts.customer_form.cancel' | translate }}
     </button>
-    <button type="button" class="quick-create__save" [disabled]="saving()" (click)="save()">
+    <button type="button" class="primary-button" [disabled]="saving()" (click)="save()">
       {{
         (saving() ? 'contacts.quick_create.saving' : 'contacts.customer_form.save_customer')
           | translate

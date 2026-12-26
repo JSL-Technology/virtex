@@ -35,7 +35,6 @@ import { CardBrand, cardBrandLabel, normalizeCardBrand, VxCardBrandComponent } f
   styleUrls: ['./payment-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-payment-card',
     '[class]': "'vx-payment-card vx-payment-card--' + normalized()",
     '[attr.role]': '"img"',
     '[attr.aria-label]': 'ariaLabel()',

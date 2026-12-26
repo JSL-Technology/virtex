@@ -68,7 +68,7 @@ describe('StockPage', () => {
     expect([...element.querySelectorAll('tbody tr:first-child td')].map((cell) => cell.textContent?.trim())).toContain('—');
     // Rows at zero are what was asked for: there is nothing to tick.
     await fixture.whenStable();
-    const zero = element.querySelector<HTMLInputElement>('.doc-check input');
+    const zero = element.querySelector<HTMLInputElement>('.checkbox-field input');
     expect([zero?.checked, zero?.disabled]).toEqual([true, true]);
   });
 

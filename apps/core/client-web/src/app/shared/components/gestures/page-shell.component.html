@@ -1,0 +1,46 @@
+<section class="ps">
+  <header class="ps__header">
+    <div class="ps__lead">
+      @if (backLabelKey()) {
+        <button type="button" class="ps__back" [attr.aria-label]="backLabelKey() | translate" (click)="back.emit()">
+          <lucide-icon [img]="BackIcon" size="18" aria-hidden="true"></lucide-icon>
+        </button>
+      }
+      <div class="ps__identity">
+        <h1 class="ps__title">{{ title() ?? (titleKey() | translate) }}</h1>
+        @if (subtitle() ?? (subtitleKey() | translate); as text) {
+          <p class="ps__subtitle">{{ text }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="ps__actions no-print">
+      <ng-content select="[pageActions]"></ng-content>
+    </div>
+  </header>
+
+  <!-- De qué se habla —el período, la sucursal, el libro—: siguen a la vista mientras se calcula, y
+       también cuando el cálculo falla, que es cuando hace falta cambiarlos. -->
+  <div class="ps__controls no-print">
+    <ng-content select="[pageControls]"></ng-content>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="ps__skeleton" role="status" [attr.aria-busy]="true">
+        <span class="sr-only">{{ 'common.loading' | translate }}</span>
+        @for (block of SKELETON; track block) {
+          <div class="ps__skeleton-block" aria-hidden="true"></div>
+        }
+      </div>
+    }
+    @case ('error') {
+      <vx-error-state class="ps__state" [titleKey]="error()!" (retry)="reload.emit()" />
+    }
+    @default {
+      <div class="ps__body" [class.ps__body--reading]="width() === 'reading'">
+        <ng-content></ng-content>
+      </div>
+    }
+  }
+</section>

@@ -2636,6 +2636,19 @@ export class InvoicesService {
   }
 
   /**
+   * The document as its page shows it: with whether its type is electronic in the company's market,
+   * which decides what its number is called there — «NCF» on a Dominican B02, «e-NCF» on an E32. The
+   * page called both «e-NCF» (V-14). Decided from the market's catalogue, not from the number's letter.
+   */
+  async findForPage(id: string, organizationId: string, actorUserId: string): Promise<Invoice & { electronic: boolean }> {
+    const invoice = await this.findOne(id, organizationId, actorUserId);
+    const organization = await this.dataSource.getRepository(Organization).findOne({ where: { id: organizationId }, select: ['id', 'country'] });
+    return Object.assign(invoice, {
+      electronic: isElectronicDocumentType(organization?.country, invoice.fiscalDocumentType, invoice.fiscalNumber),
+    });
+  }
+
+  /**
    * Everything the printed representation needs: the document, the issuer, and the e-CF submission
    * that carries the security code and QR the norm requires on the page.
    */

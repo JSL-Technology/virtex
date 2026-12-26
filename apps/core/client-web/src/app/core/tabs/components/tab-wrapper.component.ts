@@ -70,7 +70,8 @@ interface WrapperParams {
   `,
   styles: [`
     :host { display: block; height: 100%; width: 100%; }
-    .tab-scroll { height: 100%; width: 100%; overflow: auto; position: relative; }
+    /* The window paints its own background: a page shorter than it left a white band below. */
+    .tab-scroll { height: 100%; width: 100%; overflow: auto; position: relative; background: var(--surface-canvas); }
     .tab-loading {
       position: absolute; inset: 0; display: flex; align-items: center;
       justify-content: center; background: var(--bg-primary); z-index: 1;

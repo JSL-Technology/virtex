@@ -1,8 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
   TemplateRef,
+  afterNextRender,
   effect,
+  inject,
   input,
   output,
   viewChild,
@@ -61,8 +65,8 @@ export interface FlowCanvasEdge<E = unknown> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./flow-canvas.component.scss'],
   template: `
-    <div class="vx-flow-canvas" (pointerdown)="onPointerDown($event)" (pointerup)="onSurfaceRelease($event)">
-      <f-flow fDraggable (fNodesRendered)="onNodesRendered()">
+    <div class="vx-flow-canvas" (pointerdown)="onPointerDown($event)" (pointerup)="onSurfaceRelease($event)" (wheel)="following = false">
+      <f-flow fDraggable data-canvas (fNodesRendered)="onNodesRendered()">
         <f-canvas fZoom>
           @if (background()) {
             <f-background>
@@ -177,6 +181,7 @@ export class FlowCanvasComponent {
   /** A click on the empty surface (not on a node, not on the toolbar). */
   readonly backgroundClick = output<void>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly canvas = viewChild(FCanvasComponent);
 
   protected readonly Left = EFConnectableSide.LEFT;
@@ -200,7 +205,19 @@ export class FlowCanvasComponent {
   /** The node ids last fitted: selecting or restyling a node must not move the camera. */
   private fittedSignature = '';
 
+  /**
+   * The view follows the window until the person moves it. A map fitted to a desk and then shown in
+   * a split tab, or on a phone turned round, was left outside what could be seen.
+   */
+  protected following = true;
+
   constructor() {
+    const resizes = new ResizeObserver(() => {
+      if (this.following && this.rendered) this.scheduleFit();
+    });
+    afterNextRender(() => resizes.observe(this.host.nativeElement));
+    inject(DestroyRef).onDestroy(() => resizes.disconnect());
+
     effect(() => {
       const signature = this.nodes().map((node) => node.id).join('|');
       if (!signature || !this.rendered || signature === this.fittedSignature) return;
@@ -223,25 +240,30 @@ export class FlowCanvasComponent {
   }
 
   fit(): void {
+    this.following = true;
     this.canvas()?.fitToScreen({ x: 64, y: 64 }, false, true, this.maxFitScale());
   }
 
   /** Bring one node to the middle of the viewport, keeping the zoom. */
   centerOn(nodeId: string): void {
+    this.following = false;
     this.canvas()?.centerGroupOrNode(nodeId, true);
   }
 
   zoomIn(): void {
+    this.following = false;
     const canvas = this.canvas();
     if (canvas) canvas.setScale(Math.min(canvas.getScale() * 1.2, 3));
   }
 
   zoomOut(): void {
+    this.following = false;
     const canvas = this.canvas();
     if (canvas) canvas.setScale(Math.max(canvas.getScale() / 1.2, 0.1));
   }
 
   reset(): void {
+    this.following = false;
     this.canvas()?.resetScaleAndCenter(false);
   }
 
@@ -262,7 +284,10 @@ export class FlowCanvasComponent {
       ? Math.hypot(event.clientX - this.pressedAt.x, event.clientY - this.pressedAt.y) > 4
       : false;
     this.pressedAt = null;
-    if (moved) return;
+    if (moved) {
+      this.following = false;
+      return;
+    }
     const target = event.target as HTMLElement | null;
     if (!target?.closest('.vx-flow-canvas__node, .vx-flow-canvas__toolbar, .f-minimap')) {
       this.backgroundClick.emit();

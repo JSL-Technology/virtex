@@ -31,7 +31,6 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
   styleUrls: ['./spinner.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-spinner',
     role: 'status',
     'aria-live': 'polite',
     '[attr.aria-busy]': 'true',

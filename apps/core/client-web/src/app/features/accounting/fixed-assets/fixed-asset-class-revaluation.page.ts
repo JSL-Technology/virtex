@@ -51,7 +51,6 @@ type MemberLine = FormGroup<{
     VxAmountComponent,
   ],
   templateUrl: './fixed-asset-class-revaluation.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetClassRevaluationPage implements OnInit {

@@ -12,9 +12,16 @@ import { roundAmount } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { ProcurementService } from './procurement.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
+import { supplierNames } from './supplier-names';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** How a quotation stands against its RFQ on a given day, for the comparison and the award. */
+/** A request with what was answered to it and who was asked, by name. */
+export type RfqView = Omit<PurchaseRfq, 'suppliers'> & {
+  suppliers: Array<PurchaseRfqSupplier & { supplierName: string | null }>;
+  quotes: SupplierQuote[];
+};
+
 export interface QuoteStanding {
   quoteId: string;
   supplierId: string;
@@ -80,7 +87,7 @@ export class RfqsService {
     });
   }
 
-  async findOne(id: string, organizationId: string): Promise<PurchaseRfq & { quotes: SupplierQuote[] }> {
+  async findOne(id: string, organizationId: string): Promise<RfqView> {
     return this.load(this.dataSource.manager, id, organizationId);
   }
 
@@ -295,7 +302,7 @@ export class RfqsService {
     });
   }
 
-  private async compare(manager: EntityManager, rfq: PurchaseRfq & { quotes: SupplierQuote[] }, today: string): Promise<RfqComparison> {
+  private async compare(manager: EntityManager, rfq: RfqView, today: string): Promise<RfqComparison> {
     const supplierIds = [...new Set(rfq.quotes.map((q) => q.supplierId))];
     const suppliers = supplierIds.length
       ? await manager.find(Supplier, { where: { id: In(supplierIds), organizationId: rfq.organizationId }, select: ['id', 'name', 'status'] })
@@ -355,7 +362,7 @@ export class RfqsService {
     return this.load(manager, id, organizationId);
   }
 
-  private async load(manager: EntityManager, id: string, organizationId: string): Promise<PurchaseRfq & { quotes: SupplierQuote[] }> {
+  private async load(manager: EntityManager, id: string, organizationId: string): Promise<RfqView> {
     const rfq = await manager.findOne(PurchaseRfq, {
       where: { id, organizationId },
       relations: ['lines', 'suppliers'],
@@ -363,7 +370,11 @@ export class RfqsService {
     });
     if (!rfq) throw new NotFoundError('procurement.rfq_not_found', { id });
     const quotes = await manager.find(SupplierQuote, { where: { rfqId: id, organizationId }, relations: ['lines'], order: { subtotal: 'ASC' } });
-    return Object.assign(rfq, { quotes });
+    const names = await supplierNames(manager, organizationId, rfq.suppliers.map((one) => one.supplierId));
+    return Object.assign(rfq, {
+      quotes,
+      suppliers: rfq.suppliers.map((one) => Object.assign(one, { supplierName: names.get(one.supplierId) ?? null })),
+    });
   }
 
   private async baseCurrency(manager: EntityManager, organizationId: string): Promise<string> {

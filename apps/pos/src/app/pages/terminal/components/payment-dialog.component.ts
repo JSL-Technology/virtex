@@ -277,9 +277,6 @@ const TICKET_CHANGED = new Set([
         color: var(--pos-warning);
         font-size: 1.4rem;
       }
-      .alert {
-        margin: 0;
-      }
       @media (max-width: 480px) {
         .methods {
           grid-template-columns: repeat(2, 1fr);

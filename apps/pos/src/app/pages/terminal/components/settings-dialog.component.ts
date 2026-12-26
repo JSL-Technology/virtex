@@ -128,9 +128,6 @@ import { OfflineSigningPanelComponent } from './offline-signing-panel.component'
         cursor: pointer;
         min-height: 44px;
       }
-      .alert {
-        margin: 0;
-      }
     `,
   ],
 })

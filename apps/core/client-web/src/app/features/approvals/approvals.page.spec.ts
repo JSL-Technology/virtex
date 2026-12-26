@@ -140,7 +140,7 @@ describe('ApprovalsPage', () => {
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Lo solicitaste tú');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.decide--approve')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('button.decide')).toHaveLength(0);
   });
 
   it('reports the server reason when a decision is refused', async () => {

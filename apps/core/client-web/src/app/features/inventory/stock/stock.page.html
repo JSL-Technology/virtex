@@ -38,19 +38,13 @@
       }
     </select>
   </div>
-  <label listFilters class="doc-check">
+  <label listFilters class="checkbox-field">
     <input type="checkbox" [disabled]="!!levelFilter()" [ngModel]="includeZero() || !!levelFilter()" (ngModelChange)="includeZero.set($event); applyFilters()" />
     <span>{{ 'inventory.stock.include_zero' | translate }}</span>
   </label>
 
-  <div listEmpty class="empty-copy">
-    @if (levelFilter()) {
-      <p class="ls__state-title">{{ 'inventory.stock.nothing_short' | translate }}</p>
-    } @else {
-      <p class="ls__state-title">{{ 'inventory.stock.empty_title' | translate }}</p>
-      <p class="ls__state-help">{{ 'inventory.stock.empty_help' | translate }}</p>
-    }
-  </div>
+  <vx-empty-state listEmpty [titleKey]="levelFilter() ? 'inventory.stock.nothing_short' : 'inventory.stock.empty_title'"
+    [descriptionKey]="levelFilter() ? null : 'inventory.stock.empty_help'" />
 
   <div class="table-container card">
     <table class="data-table">
@@ -75,7 +69,7 @@
             </td>
             <td>{{ row.sku || '—' }}</td>
             <td>{{ row.warehouseName ?? '—' }}</td>
-            <td class="numeric" [class.below-reorder]="belowReorder(row)"
+            <td class="numeric" [class.is-outstanding]="belowReorder(row)"
                 [attr.title]="belowReorder(row) ? ('inventory.stock.below_reorder' | translate: { level: row.reorderLevel }) : null">
               {{ row.quantityOnHand | vxNumber: '1.0-6' }}
             </td>

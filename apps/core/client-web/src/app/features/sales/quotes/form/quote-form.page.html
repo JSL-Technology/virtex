@@ -20,13 +20,13 @@
         <vx-badge [tone]="statusTone()" [struck]="quote.status === 'CANCELLED'">{{ statusKey() | translate }}</vx-badge>
         <app-ai-provenance-badge entityType="quote" [entityId]="quote.id" />
         @if (quote.expired) {
-          <span class="doc-status__note">{{ 'sales.quotes.expired_note' | translate }}</span>
+          <span>{{ 'sales.quotes.expired_note' | translate }}</span>
         }
         @if (quote.rejectionReason) {
-          <span class="doc-status__reason">{{ 'sales.quotes.reason' | translate: { reason: quote.rejectionReason } }}</span>
+          <span class="text-error">{{ 'sales.quotes.reason' | translate: { reason: quote.rejectionReason } }}</span>
         }
         @if (invoiceLink(); as link) {
-          <a class="doc-status__link" [appRecordLink]="link">{{ 'sales.quotes.view_invoice' | translate }}</a>
+          <a [appRecordLink]="link">{{ 'sales.quotes.view_invoice' | translate }}</a>
         }
       </div>
     }
@@ -60,7 +60,7 @@
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'sales.quotes.lines' | translate }}</h2>
-      <div class="table-wrapper">
+      <div class="lines-scroll">
         <table class="lines-table" formArrayName="lines">
           <thead>
             <tr>
@@ -88,7 +88,7 @@
                 <td>
                   <!-- La unidad de la línea; la reserva se hace en la de inventario por el factor (INV-14). -->
                   @if (line.get('productId')?.value) {
-                    <select class="line-unit" formControlName="unitOfMeasure" [attr.aria-label]="'sales.quotes.unit' | translate"
+                    <select formControlName="unitOfMeasure" [attr.aria-label]="'sales.quotes.unit' | translate"
                             (change)="onUnitChange(i, $any($event.target).value)">
                       @for (unit of unitOptionsFor(i); track unit) {
                         <option [value]="unit">{{ unit }}</option>
@@ -98,7 +98,7 @@
                       <small class="field-hint">{{ 'sales.quotes.unit_equivalence' | translate: { factor: (line.get('unitFactor')?.value | vxNumber: '1.0-6'), unit: stockUnit } }}</small>
                     }
                   } @else {
-                    <input type="text" class="line-unit" formControlName="unitOfMeasure" maxlength="16" [attr.aria-label]="'sales.quotes.unit' | translate" />
+                    <input type="text" formControlName="unitOfMeasure" maxlength="16" [attr.aria-label]="'sales.quotes.unit' | translate" />
                   }
                 </td>
                 <td class="numeric">
@@ -139,14 +139,14 @@
           <input id="documentDiscountRate" class="totals__input" type="number" appPercent step="0.01" min="0" max="99.9999" formControlName="documentDiscountRate" />
         </label>
         @if (totals(); as t) {
-          <div class="totals__line"><span>{{ 'sales.quotes.subtotal' | translate }}</span><vx-amount class="amount" [value]="t.subtotal" /></div>
+          <div class="totals__line"><span>{{ 'sales.quotes.subtotal' | translate }}</span><vx-amount [value]="t.subtotal" /></div>
           @if (t.discountTotal) {
-            <div class="totals__line"><span>{{ 'sales.quotes.discount_total' | translate }}</span><vx-amount class="amount" [value]="-t.discountTotal" /></div>
+            <div class="totals__line"><span>{{ 'sales.quotes.discount_total' | translate }}</span><vx-amount [value]="-t.discountTotal" /></div>
           }
-          <div class="totals__line"><span>{{ 'sales.quotes.tax' | translate }}</span><vx-amount class="amount" [value]="t.tax" /></div>
-          <div class="totals__line totals__line--grand"><span>{{ 'sales.quotes.total' | translate }}</span><span class="amount">{{ t.total | vxMoney: currencyCode() }}</span></div>
+          <div class="totals__line"><span>{{ 'sales.quotes.tax' | translate }}</span><vx-amount [value]="t.tax" /></div>
+          <div class="totals__line totals__line--grand"><span>{{ 'sales.quotes.total' | translate }}</span><span>{{ t.total | vxMoney: currencyCode() }}</span></div>
         } @else {
-          <p class="hint">{{ 'sales.quotes.totals_pending' | translate }}</p>
+          <p class="field-hint">{{ 'sales.quotes.totals_pending' | translate }}</p>
         }
       </div>
     </section>

@@ -165,7 +165,7 @@ describe('WithholdingRegimesPage', () => {
       'w-level w-level--implemented',
       'w-level w-level--not-implemented',
     ]);
-    expect(component.levelKey('not-applicable')).toBe('settings.pages.withholding.coverage.not_applicable');
+    expect(component.levelKey('not-applicable')).toBe('settings.fiscal.level.not_applicable');
     expect(fixture.nativeElement.textContent).toContain('Formato B');
   });
 

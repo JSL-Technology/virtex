@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KEY_PATTERN, PLURAL_SUFFIXES, normaliseSegment } from './lib/keys.mjs';
+import { valuesIn } from './lib/declared-values.mjs';
 import { LANGUAGES, OUTPUTS, loadRefusals, loadSource, loadRegional, loadTargets, shippedTo, valueFor } from './build-catalogues.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -44,7 +45,39 @@ const targets = loadTargets();
 const refusals = loadRefusals(source);
 const composedFile = JSON.parse(fs.readFileSync(`${SOURCE}/composed-keys.json`, 'utf8'));
 // Without a prototype, like `source`: `prefix in composed` must not find `constructor` or `toString`.
-const composed = Object.assign(Object.create(null), composedFile.families);
+const composed = Object.create(null);
+const declarationsOf = new Map();
+/*
+ * A family says its values, or where they are declared: `{ "from": "path#Name" }`. Read there, a new
+ * status that has no text fails here instead of reaching the screen as a code between brackets.
+ */
+function valuesOf(prefix, family) {
+  if (Array.isArray(family)) return family;
+  const declared = [family.from].flat().flatMap((origin) => {
+    const [file, name] = origin.split('#');
+    if (!fs.existsSync(`${ROOT}/${file}`)) {
+      fail('composed family from nowhere', `composed-keys.json reads ${prefix} from ${file}, which does not exist`);
+      return [];
+    }
+    if (!declarationsOf.has(file)) declarationsOf.set(file, valuesIn(`${ROOT}/${file}`));
+    const values = declarationsOf.get(file).get(name);
+    if (!values) fail('composed family from nowhere', `composed-keys.json reads ${prefix} from ${origin}, and nothing by that name declares fixed values there`);
+    return values ?? [];
+  });
+  const without = Object.entries(family.without ?? {});
+  for (const [value, why] of without) {
+    if (!declared.includes(value)) fail('composed family exception out of date', `${prefix} leaves out ${value}, which ${family.from} no longer declares`);
+    if (!why) fail('composed family exception out of date', `${prefix} leaves out ${value} without saying why`);
+  }
+  for (const value of family.and ?? []) {
+    if (declared.includes(value)) fail('composed family exception out of date', `${prefix} adds ${value}, which ${family.from} already declares`);
+  }
+  //  `composeKey` makes one segment of a value whatever its spelling: «invoice.created» is `invoice_created`.
+  const values = [...declared, ...(family.and ?? [])].filter((value) => !without.some(([left]) => left === value)).map(normaliseSegment);
+  //  An empty list means an open domain: a family whose type could not be read must not pass for one.
+  return values.length ? values : ['?'];
+}
+for (const [prefix, family] of Object.entries(composedFile.families)) composed[prefix] = valuesOf(prefix, family);
 /** Prefixes that look like keys and are not — see `not_keys_note` in that file. */
 const NOT_KEY_PREFIXES = new Set(composedFile.not_keys ?? []);
 
@@ -220,6 +253,8 @@ const FORMAL_IMPERATIVES = [
   '(?:actíve|desactíve|aplíque|redúzca|divída|emíta|devuélva|reábra|respónda|indíque|márque|elíja|escríba|vuélva|inténte|quíte|págue|retíre|reenvíe|decláre|pída|descárgue|agrégue|contácte)(?:lo|la|los|las|le|les|se|nos|me)',
 ];
 const FORMAL = B(FORMAL_IMPERATIVES.join('|'));
+/** «Si os pertenece, retirad su registro»: el plural de España, que en América no se usa. */
+const PENINSULAR = B("os|vosotr[oa]s|vuestr[oa]s?|[a-záéíóúñ]+(?:áis|éis)");
 
 for (const [key, entry] of Object.entries(source)) {
   if (entry.literal !== undefined || typeof entry.es !== 'string') continue;
@@ -230,6 +265,47 @@ for (const [key, entry] of Object.entries(source)) {
       `${key}: the Spanish value addresses the reader as "usted" ("${match[0]}"). This product uses ` +
         `"tú" throughout — "${entry.es.slice(0, 60)}"`,
     );
+  }
+}
+
+for (const [key, entry] of Object.entries(source)) {
+  if (entry.literal !== undefined || typeof entry.es !== 'string') continue;
+  const match = PENINSULAR.exec(entry.es.replace(/\{\{[^}]*\}\}/g, ' '));
+  if (match) fail('peninsular plural', `${key}: "${match[0]}" is the plural of Spain; the readers are in the Americas — say "tú", "tu empresa"`);
+}
+
+// ---------------------------------------------------------------------------
+// 4b ter. The same sentence in two languages.
+// ---------------------------------------------------------------------------
+/**
+ * «Missing OAuth state parameter.» was what the Spanish catalogue said: seven messages of signing
+ * in with another account, and a button named «Revoke session» (V-14). A catalogue that has the three
+ * languages filled in passes every check of completeness.
+ *
+ * Two words or more, the same in English and in another language, are a sentence nobody translated. What
+ * is the same everywhere because it is a name — «Open Food Facts» — says so by being a `literal`.
+ */
+const wordsOf = (text) => text.replace(/\{\{[^}]*\}\}/g, ' ').match(/\p{L}{3,}/gu) ?? [];
+
+for (const [key, entry] of Object.entries(source)) {
+  if (entry.literal !== undefined) continue;
+  for (const language of ['es', 'pt']) {
+    if (typeof entry[language] !== 'string' || entry[language] !== entry.en || wordsOf(entry.en).length < 2) continue;
+    fail('untranslated', `${key} (${language}) says the same as in English: "${entry.en.slice(0, 70)}" — translate it, or make it a \`literal\` if it is a name`);
+  }
+}
+
+/**
+ * And a text in the wrong column: a Brazilian company's refusal was Portuguese for a reader of Spanish.
+ * The two share most of their words and none of these letters. A word quoted from the other language —
+ * the name of a document, «Nota de Saída» — goes between «» and is not the reader's language.
+ */
+const FOREIGN_LETTERS = { es: /[ãõçêôâà]/i, pt: /[ñ¿¡]/i, en: /[ñ¿¡ãõ]/i };
+for (const [key, entry] of Object.entries(source)) {
+  if (entry.literal !== undefined) continue;
+  for (const [language, letters] of Object.entries(FOREIGN_LETTERS)) {
+    const text = String(entry[language] ?? '').replace(/\{\{[^}]*\}\}|«[^»]*»|"[^"]*"/g, ' ');
+    if (letters.test(text)) fail('wrong language', `${key} (${language}) is written in another language: "${entry[language].slice(0, 80)}"`);
   }
 }
 
@@ -539,7 +615,7 @@ for (const [prefix, values] of Object.entries(composed)) {
     if (!(key in source)) {
       fail(
         'composed key missing',
-        `composed-keys.json declares ${prefix}.${value}, which resolves to ${key} and is not defined`,
+        `${prefix}.${value} resolves to ${key}, which is not defined (${Array.isArray(composedFile.families[prefix]) ? 'listed in composed-keys.json' : `declared by ${[composedFile.families[prefix].from].flat().join(', ')}`})`,
       );
     }
   }

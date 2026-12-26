@@ -22,6 +22,7 @@ import {
 } from '../data/ai.service';
 import { ForecastChartComponent } from './forecast-chart.component';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /** How each status reads: a risk is a danger, a reorder a warning, excess and dead stock information. */
 export const STATUS_TONE: Record<InventoryStatus, VxTone> = {
@@ -46,6 +47,7 @@ export const STATUSES: InventoryStatus[] = ['STOCKOUT_RISK', 'REORDER', 'OVERSTO
   selector: 'app-ai-predictions-page',
   standalone: true,
   imports: [
+    VxEmptyStateComponent,
     RecordLinkDirective,
     FormsModule,
     ...VX_FORM_A11Y,
@@ -60,7 +62,7 @@ export const STATUSES: InventoryStatus[] = ['STOCKOUT_RISK', 'REORDER', 'OVERSTO
     ForecastChartComponent,
   ],
   templateUrl: './predictions.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', './predictions.page.scss'],
+  styleUrls: ['./predictions.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PredictionsPage implements OnInit {

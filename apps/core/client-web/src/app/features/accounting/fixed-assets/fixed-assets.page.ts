@@ -20,6 +20,7 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { FixedAsset, FixedAssetCategory, FixedAssetStatus, FixedAssetsService, hasBeenDepreciated } from '../data/fixed-assets.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { sumAmounts } from '@virtex/shared/money';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 export const FIXED_ASSET_TONE: Record<FixedAssetStatus, VxTone> = { IN_USE: 'ok', SOLD: 'neutral', DISPOSED: 'neutral' };
 
@@ -46,7 +47,7 @@ export function figuresOf(asset: FixedAsset): { cost: number; accumulatedDepreci
 @Component({
   selector: 'app-fixed-assets-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, 
+  imports: [VxEmptyStateComponent, ...VX_CONTEXT_MENU, 
     FormsModule, ...VX_FORM_A11Y,
     RouterLink,
     TranslateModule,
@@ -64,7 +65,6 @@ export function figuresOf(asset: FixedAsset): { cost: number; accumulatedDepreci
     RowLinkDirective,
   ],
   templateUrl: './fixed-assets.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetsPage implements OnInit {

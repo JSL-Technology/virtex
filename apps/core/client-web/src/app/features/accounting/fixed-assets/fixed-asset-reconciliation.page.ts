@@ -14,6 +14,7 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import type { Page } from '../../../core/api/page';
 import { CapitalizationSource, FixedAssetsService, ReconciliationReport, UnlinkedAsset, UntracedPosting } from '../data/fixed-assets.service';
 import { toCents } from '@virtex/shared/money';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * The register against the ledger (audit 2026-11-07, FINB-15): on a day, each asset account and
@@ -26,6 +27,7 @@ import { toCents } from '@virtex/shared/money';
   selector: 'app-fixed-asset-reconciliation-page',
   standalone: true,
   imports: [
+    VxEmptyStateComponent,
     FormsModule,
     ...VX_FORM_A11Y,
     RouterLink,
@@ -39,7 +41,6 @@ import { toCents } from '@virtex/shared/money';
     HasPermissionDirective,
   ],
   templateUrl: './fixed-asset-reconciliation.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetReconciliationPage implements OnInit {

@@ -16,6 +16,7 @@ import {
   StockService,
 } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * Stock reservations: what each warehouse has set aside, for which document, and what became of it
@@ -32,9 +33,8 @@ import { Warehouse, WarehousesService } from '../../masters/data/warehouses.serv
 @Component({
   selector: 'app-stock-reservations-page',
   standalone: true,
-  imports: [RecordLinkDirective, StockSourcePipe, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent],
+  imports: [VxEmptyStateComponent, RecordLinkDirective, StockSourcePipe, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent],
   templateUrl: './reservations.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StockReservationsPage implements OnInit {

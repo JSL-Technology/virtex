@@ -1,11 +1,11 @@
 <vx-dialog size="md" titleKey="settings.fiscal.contingency.declare_title" [busy]="busy()" (dismissed)="dismissed.emit()">
-  <div class="contingency-dialog">
-    <p class="contingency-dialog__note" role="note">
+  <div class="form-body">
+    <p class="banner-warning" role="note">
       {{ 'settings.fiscal.contingency.declare_note' | translate: { authority: regime().authority } }}
     </p>
 
     @if (regime().branches.length) {
-      <fieldset class="contingency-dialog__choices">
+      <fieldset class="choice-list">
         <legend>{{ 'settings.fiscal.contingency.scope_legend' | translate }}</legend>
         <label>
           <input type="radio" name="contingency-scope" value="TOTAL" cdkFocusInitial [checked]="scope() === 'TOTAL'" (change)="scope.set('TOTAL')" />
@@ -19,7 +19,7 @@
     }
 
     @if (scope() === 'PARTIAL') {
-      <fieldset class="contingency-dialog__choices" [attr.aria-describedby]="checked() && branchesMissing() ? 'contingency-branches-error' : null">
+      <fieldset class="choice-list" [attr.aria-describedby]="checked() && branchesMissing() ? 'contingency-branches-error' : null">
         <legend>{{ 'settings.fiscal.contingency.branches' | translate }}</legend>
         @for (branch of regime().branches; track branch.id) {
           <label>

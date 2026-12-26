@@ -1,35 +1,4 @@
 // Comprobantes fiscales: how the company issues, its ranges, its certificate.
-// Built on the design tokens directly so it reads like every other settings page: a padded page
-// with its header aligned to the cards (QA U30), states as badges (QA U31), one field grid in which
-// every control has the same height and label (QA U34).
-
-@use 'shared/fiscal-ui';
-
-.fiscal-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  // Width and padding are the settings window's (`.sm-page`).
-}
-
-.page-header {
-  padding-bottom: var(--space-5);
-  border-bottom: 1px solid var(--border-default);
-
-  &__title {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-xl);
-    font-weight: var(--font-bold);
-    color: var(--content-primary);
-  }
-
-  &__subtitle {
-    margin: 0;
-    max-width: 70ch;
-    color: var(--content-secondary);
-    font-size: var(--text-md);
-  }
-}
 
 // ── Coverage: reference material, folded away ────────────────────────────────────
 .coverage {
@@ -82,10 +51,4 @@
     grid-column: 1 / -1;
     color: var(--content-secondary);
   }
-}
-
-.footnote {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--content-secondary);
 }

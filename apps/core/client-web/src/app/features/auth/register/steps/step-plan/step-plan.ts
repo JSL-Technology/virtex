@@ -137,7 +137,7 @@ export class StepPlan {
     if (p.description) lines.push({ key: p.description, text: p.description });
 
     for (const limit of p.limits ?? []) {
-      const resource = composeKey('register.steps.plan.resources', limit.resource);
+      const resource = composeKey('saas.resources', limit.resource);
       lines.push({
         key:
           limit.limit === -1

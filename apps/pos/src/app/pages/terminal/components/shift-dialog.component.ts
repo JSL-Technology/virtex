@@ -434,15 +434,14 @@ import { CashCountLine, Consent, cashDenominationsOf } from '@virtex/shared/type
         font-weight: 700;
         color: var(--pos-success);
       }
-      .alert {
-        margin: 0;
-      }
       .mode {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
         gap: 8px;
       }
+      .drawer { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+      .drawer .field { width: 100%; }
       .counted h4 {
         margin: 0 0 6px;
         font-size: 0.85rem;

@@ -20,6 +20,7 @@ import {
   WorkflowTask,
   WorkflowTransition,
 } from '../data/workflow.service';
+import { withPlaces } from '../data/workflow-placement';
 import { CanvasEdge, CanvasNode, CanvasPrefs, WorkflowCanvasComponent } from '../designer/workflow-canvas.component';
 import { setSummaryLocale, summarizePredicate } from '../designer/predicate-summary';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
@@ -175,7 +176,7 @@ export class WorkflowInstancePage {
 
   readonly canvasNodes = computed<CanvasNode[]>(() => {
     const states = this.nodeStates();
-    return this.graph().nodes.map((node) => {
+    return withPlaces(this.graph().nodes).map((node) => {
       const name = node.name?.trim() || this.translate.instant(nodeTypeKey(node.type));
       const state = states.get(node.id) ?? null;
       return {
@@ -183,7 +184,7 @@ export class WorkflowInstancePage {
         type: node.type,
         name,
         meta: state ? this.translate.instant(composeKey('workflow_engine.run_state', state)) : this.translate.instant('workflow_engine.run_state.pending'),
-        position: node.position ?? { x: 0, y: 0 },
+        position: node.position,
         parentId: node.parentId,
         state,
         dim: !state,

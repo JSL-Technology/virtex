@@ -16,6 +16,8 @@ import {
 } from '../../../../core/api/accounting-periods.service';
 import { CloseAssistantComponent } from '../../../ai/close/close-assistant.component';
 import { ActivatedRoute } from '@angular/router';
+import { PageShellComponent } from '../../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../../shared/components/feedback';
 
 /**
  * The closing checklist, for whichever period the reader chooses.
@@ -37,7 +39,7 @@ import { ActivatedRoute } from '@angular/router';
 @Component({
   selector: 'app-checklist-page',
   standalone: true,
-  imports: [AppLinkPipe, CloseAssistantComponent, CommonModule, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
+  imports: [PageShellComponent, VxEmptyStateComponent, AppLinkPipe, CloseAssistantComponent, CommonModule, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
   templateUrl: './checklist.page.html',
   styleUrls: ['./checklist.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

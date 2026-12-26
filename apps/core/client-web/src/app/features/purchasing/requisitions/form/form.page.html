@@ -22,7 +22,7 @@
           {{ 'purchasing.requisitions.status_label.' + status() | translate }}
         </vx-badge>
         @if (current()!.rejectionReason) {
-          <span class="doc-status__reason">{{ current()!.rejectionReason }}</span>
+          <span class="text-error">{{ current()!.rejectionReason }}</span>
         }
       </div>
       <!--
@@ -37,7 +37,7 @@
       @if (choosingSupplier()) {
         <!-- The order the approval was for (QA R3-M07): the lines carry across to the chosen supplier. -->
         <section class="form-section">
-          <label class="field convert-supplier" for="convertSupplier">
+          <label class="field" for="convertSupplier">
             <span>{{ 'purchasing.requisitions.form.convert_supplier' | translate }} *</span>
             <vx-select
               inputId="convertSupplier"
@@ -49,7 +49,7 @@
               [describeWith]="supplierTaxId"
               [required]="true"
             />
-            <small class="field__note">{{ 'purchasing.requisitions.form.convert_help' | translate }}</small>
+            <small class="field-hint">{{ 'purchasing.requisitions.form.convert_help' | translate }}</small>
           </label>
         </section>
       }
@@ -66,7 +66,7 @@
         <label class="field field--wide">
           <span>{{ 'purchasing.requisitions.form.notes' | translate }}</span>
           <textarea formControlName="notes" rows="2" maxlength="2000"></textarea>
-          <small class="field__note">{{ 'purchasing.requisitions.form.notes_help' | translate }}</small>
+          <small class="field-hint">{{ 'purchasing.requisitions.form.notes_help' | translate }}</small>
         </label>
       </div>
     </section>
@@ -74,7 +74,7 @@
     <section class="form-section">
       <h2 class="form-section-title">{{ 'purchasing.requisitions.form.items' | translate }}</h2>
 
-      <div class="table-wrapper">
+      <div class="lines-scroll">
         <table class="lines-table" formArrayName="lines">
           <thead>
             <tr>
@@ -108,7 +108,7 @@
                 <td>
                   <!-- La unidad de la línea; el inventario la recibe en la suya por el factor (INV-14). -->
                   @if (line.get('productId')?.value) {
-                    <select class="line-unit" formControlName="unitOfMeasure" [attr.aria-label]="'purchasing.requisitions.form.unit' | translate"
+                    <select formControlName="unitOfMeasure" [attr.aria-label]="'purchasing.requisitions.form.unit' | translate"
                             (change)="onUnitChange(i, $any($event.target).value)">
                       @for (unit of unitOptionsFor(i); track unit) {
                         <option [value]="unit">{{ unit }}</option>
@@ -118,7 +118,7 @@
                       <small class="field-hint">{{ 'purchasing.requisitions.form.unit_equivalence' | translate: { factor: (line.get('unitFactor')?.value | vxNumber: '1.0-6'), unit: stockUnit } }}</small>
                     }
                   } @else {
-                    <input type="text" class="line-unit" formControlName="unitOfMeasure" maxlength="16" [attr.aria-label]="'purchasing.requisitions.form.unit' | translate" />
+                    <input type="text" formControlName="unitOfMeasure" maxlength="16" [attr.aria-label]="'purchasing.requisitions.form.unit' | translate" />
                   }
                 </td>
                 <td class="numeric"><input type="number" step="0.01" min="0" formControlName="estimatedUnitPrice" [attr.aria-label]="'purchasing.requisitions.form.estimated_price' | translate" /></td>
@@ -147,10 +147,10 @@
       <div class="totals">
         <div class="totals__line">
           <span>{{ 'purchasing.requisitions.total' | translate }}</span>
-          <span class="amount">{{ total() | vxMoney }}</span>
+          <span>{{ total() | vxMoney }}</span>
         </div>
         <!-- An estimate, and said so: nobody has quoted yet. -->
-        <small class="field__note">{{ 'purchasing.requisitions.form.estimate_note' | translate }}</small>
+        <small class="field-hint">{{ 'purchasing.requisitions.form.estimate_note' | translate }}</small>
       </div>
     </section>
   </div>

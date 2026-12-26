@@ -195,9 +195,9 @@
     "pt": "Nome da moeda"
   },
   "masters.currencies.empty_help": {
-    "es": "Agrega las monedas en las que facturas o compras; la moneda funcional del inquilino ya está fijada.",
-    "en": "Add the currencies you invoice or buy in; the tenant's functional currency is already set.",
-    "pt": "Adiciona as moedas em que faturas ou compras; a moeda funcional do inquilino já está definida."
+    "es": "Agrega las monedas en las que facturas o compras; la de los libros de tu empresa ya está fijada.",
+    "en": "Add the currencies you invoice or buy in; the one your company keeps its books in is already set.",
+    "pt": "Adicione as moedas em que você fatura ou compra; a dos livros da sua empresa já está definida."
   },
   "masters.currencies.empty_title": {
     "es": "No hay monedas configuradas",

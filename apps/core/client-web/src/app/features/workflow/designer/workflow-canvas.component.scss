@@ -72,7 +72,7 @@ f-flow {
 .wf-node--start {
   --wf-accent: var(--success-solid);
   border-color: var(--success-border);
-  background: var(--success-surface);
+  @include ds.surface-tinted(var(--success-surface));
 }
 
 .wf-node--end {
@@ -92,7 +92,7 @@ f-flow {
 .wf-node--condition {
   --wf-accent: var(--warning-solid);
   border-style: solid;
-  background: var(--warning-surface);
+  @include ds.surface-tinted(var(--warning-surface));
 
   .wf-node__icon {
     transform: rotate(45deg);
@@ -171,8 +171,12 @@ f-flow {
   border-color: var(--warning-border);
 }
 
+//  Por aquí no pasó: sin color ni relieve, pero se puede leer.
 .wf-node--dim {
-  opacity: 0.28;
+  background: var(--surface-canvas);
+  border-style: dashed;
+  box-shadow: none;
+  filter: grayscale(1);
 }
 
 // Run view: how far the instance got.

@@ -40,7 +40,6 @@ import { VxDateFieldComponent } from '../../../../shared/components/date';
     DraftShellComponent,
     ...VX_FORM_A11Y, VxDateFieldComponent],
   templateUrl: './bank-account-form.page.html',
-  styleUrls: ['./bank-account-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BankAccountFormPage implements OnInit {

@@ -15,7 +15,7 @@ import { DialogService } from '../../../../core/services/dialog.service';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
-import { VxSpinnerComponent, VxEmptyStateComponent } from '../../../../shared/components/feedback';
+import { VxSpinnerComponent, VxEmptyStateComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 import { Warehouse, WarehousesService } from '../../../masters/data/warehouses.service';
 
 /** Letters, digits and dashes, starting with a letter or digit — the same rule the server applies. */
@@ -43,7 +43,7 @@ const FISCAL_CODE_PATTERN = /^[0-9A-Za-z]*$/;
 @Component({
   selector: 'app-branches-settings',
   standalone: true,
-  imports: [SettingsActionsDirective, 
+  imports: [VxErrorStateComponent, SettingsActionsDirective, 
     CommonModule,
     RouterLink,
     ReactiveFormsModule,

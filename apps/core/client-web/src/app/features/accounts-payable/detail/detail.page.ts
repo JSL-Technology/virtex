@@ -64,7 +64,6 @@ const OWN_DOCUMENT_REFUSALS: ReadonlySet<string> = new Set(['accounts_payable.se
   standalone: true,
   imports: [ActionBarComponent, SelfIssuedDocumentComponent, NonePipe, AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective, VxOptionCodePipe],
   templateUrl: './detail.page.html',
-  styleUrls: ['./detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorBillDetailPage implements OnInit {
@@ -290,8 +289,12 @@ export class VendorBillDetailPage implements OnInit {
 
     this.isLoading.set(true);
     this.accountsPayable.submitForApproval(id, consent).subscribe({
-      next: () => {
-        this.notifications.showSuccess('accounts_payable.detail.bill_submitted_approval');
+      //  What happened, not what was asked: with no approval policy the bill is already posted, and one
+      //  that does not match its order is held. All three answered «se envió a aprobación» (V-14).
+      next: ({ status }) => {
+        if (status === 'ON_HOLD') this.notifications.showWarning('accounts_payable.detail.submitted.on_hold');
+        else if (status === 'PENDING_APPROVAL') this.notifications.showSuccess('accounts_payable.detail.submitted.pending_approval');
+        else this.notifications.showSuccess('accounts_payable.detail.submitted.open');
         this.load();
       },
       error: (error: unknown) => {

@@ -55,7 +55,6 @@ const CODE_PATTERN = /^\s*[A-Za-z0-9][A-Za-z0-9_.-]*\s*$/;
   standalone: true,
   imports: [ReactiveFormsModule, TranslateModule, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxNameTranslationsComponent],
   templateUrl: './fixed-asset-category-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetCategoryFormPage implements OnInit {

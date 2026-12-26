@@ -73,14 +73,14 @@
 
     @for (seq of sequences(); track seq.value) {
       <div class="tp__row">
-        <span class="tp__row-label">{{ seq.titleKey | translate }}</span>
+        <span>{{ seq.titleKey | translate }}</span>
         <span class="tp__row-value">{{ seq.value }}</span>
       </div>
     }
 
     @for (movement of stock(); track movement.titleKey) {
       <div class="tp__row">
-        <span class="tp__row-label">{{ movement.titleKey | translate }}</span>
+        <span>{{ movement.titleKey | translate }}</span>
         <span class="tp__row-value">
           {{ 'transition.line_count' | vxPluralKey: movement.movements.length | translate: { count: movement.movements.length } }}
         </span>
@@ -90,12 +90,12 @@
 
   <!-- Actions -------------------------------------------------------------- -->
   <footer class="tp__actions">
-    <button type="button" class="btn-secondary" (click)="cancelled.emit()">
+    <button type="button" class="secondary-button" (click)="cancelled.emit()">
       {{ 'common.cancel' | translate }}
     </button>
     <button
       type="button"
-      class="btn-primary"
+      class="primary-button"
       [disabled]="!preview().canExecute || busy()"
       [vxConsent]="action()"
       (given)="confirmed.emit($event)"

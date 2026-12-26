@@ -11,6 +11,7 @@ import { PurchaseOrdersService } from './purchase-orders.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { isOwnToApprove } from './own-document.rule';
+import { supplierNames } from './supplier-names';
 
 const QUANTITY_EPSILON = 0.000001;
 const roundQuantity = (value: number): number => roundAmount(value, 6);
@@ -25,7 +26,10 @@ export interface AgreementLineUsage {
   remainingQuantity: number | null;
 }
 
-export type AgreementView = PurchaseAgreement & {
+/** An agreement as a list shows it: with whom, by name. */
+export type AgreementRow = PurchaseAgreement & { supplierName: string | null };
+
+export type AgreementView = AgreementRow & {
   usage: AgreementLineUsage[];
   usedAmount: number;
   remainingAmount: number | null;
@@ -52,8 +56,11 @@ export class PurchaseAgreementsService {
     private readonly orders: PurchaseOrdersService,
   ) {}
 
-  list(organizationId: string): Promise<PurchaseAgreement[]> {
-    return this.dataSource.manager.find(PurchaseAgreement, { where: { organizationId }, order: { createdAt: 'DESC' }, take: 200 });
+  async list(organizationId: string): Promise<AgreementRow[]> {
+    const { manager } = this.dataSource;
+    const agreements = await manager.find(PurchaseAgreement, { where: { organizationId }, order: { createdAt: 'DESC' }, take: 200 });
+    const names = await supplierNames(manager, organizationId, agreements.map((one) => one.supplierId));
+    return agreements.map((one) => Object.assign(one, { supplierName: names.get(one.supplierId) ?? null }));
   }
 
   findOne(id: string, organizationId: string): Promise<AgreementView> {
@@ -267,7 +274,9 @@ export class PurchaseAgreementsService {
         WHERE "agreement_id" = $1 AND "organization_id" = $2 ORDER BY "created_at"`,
       [id, organizationId],
     );
+    const names = await supplierNames(manager, organizationId, [agreement.supplierId]);
     return Object.assign(agreement, {
+      supplierName: names.get(agreement.supplierId) ?? null,
       usage: await this.usage(manager, agreement),
       usedAmount,
       remainingAmount: agreement.maxAmount === null ? null : roundAmount(Math.max(0, Number(agreement.maxAmount) - usedAmount)),

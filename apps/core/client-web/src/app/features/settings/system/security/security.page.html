@@ -1,19 +1,19 @@
 @if (view() === 'policy') {
-  <div class="sec">
-    <section class="sec__card" aria-labelledby="sec-mfa">
-      <h2 id="sec-mfa" class="sec__title">{{ 'settings.security.mfa_title' | translate }}</h2>
-      <p class="sec__text">{{ 'settings.security.mfa_description' | translate }}</p>
+  <div class="s-page">
+    <section class="form-section" aria-labelledby="sec-mfa">
+      <h2 id="sec-mfa" class="form-section-title">{{ 'settings.security.mfa_title' | translate }}</h2>
+      <p class="section-note">{{ 'settings.security.mfa_description' | translate }}</p>
       @if (requireMfa() !== null) {
-        <label class="sec__check">
+        <label class="checkbox-field">
           <input type="checkbox" [checked]="requireMfa()" [disabled]="savingMfa() || !canEdit()"
             (change)="toggleMfa($any($event.target).checked); $any($event.target).checked = requireMfa()" />
           <span>{{ 'settings.security.mfa_require' | translate }}</span>
         </label>
-        <p class="sec__hint">{{ 'settings.security.mfa_impact' | translate }}</p>
+        <p class="section-note">{{ 'settings.security.mfa_impact' | translate }}</p>
       } @else {
-        <p class="sec__hint" role="status">{{ 'settings.sections.loading' | translate }}</p>
+        <vx-spinner withLabel labelKey="settings.sections.loading" />
       }
-      <p class="sec__links">
+      <p class="section-note">
         <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/account-security">{{ 'settings.security.own_second_factor' | translate }}</a>
         ·
         <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/sso">{{ 'settings.security.single_sign_on' | translate }}</a>
@@ -24,9 +24,9 @@
       </p>
     </section>
 
-    <section class="sec__card" aria-labelledby="sec-password">
-      <h2 id="sec-password" class="sec__title">{{ 'settings.security.password_title' | translate }}</h2>
-      <p class="sec__text">{{ 'settings.security.password_description' | translate }}</p>
+    <section class="form-section" aria-labelledby="sec-password">
+      <h2 id="sec-password" class="form-section-title">{{ 'settings.security.password_title' | translate }}</h2>
+      <p class="section-note">{{ 'settings.security.password_description' | translate }}</p>
       <ul class="sec__rules">
         <li>{{ 'settings.security.password_length' | translate: { min: passwordMin, max: passwordMax } }}</li>
         <li>{{ 'settings.security.password_mix' | translate }}</li>
@@ -35,23 +35,23 @@
     </section>
   </div>
 } @else if (canReadTrail) {
-  <section class="sec__card sec" id="sec-trail" [attr.aria-label]="'settings.security.trail_title' | translate">
+  <section class="form-section" id="sec-trail" [attr.aria-label]="'settings.security.trail_title' | translate">
     <div class="sec__filters">
       @if (people().length > 0) {
-        <label class="sec__field" for="sec-user">
+        <label class="field" for="sec-user">
           <span>{{ 'settings.security.filter_user' | translate }}</span>
           <vx-select inputId="sec-user" placeholderKey="settings.security.anyone" [ngModel]="filters().userId" [ngModelOptions]="{ standalone: true }"
             (ngModelChange)="setFilter({ userId: $event ?? null })"
             [options]="people()" [displayWith]="personLabel" [valueWith]="personValue" />
         </label>
       }
-      <label class="sec__field" for="sec-action">
+      <label class="field" for="sec-action">
         <span>{{ 'settings.security.filter_action' | translate }}</span>
         <vx-select inputId="sec-action" placeholderKey="settings.security.any_action" [ngModel]="filters().actionType" [ngModelOptions]="{ standalone: true }"
           (ngModelChange)="setFilter({ actionType: $event ?? null })"
           [options]="actions" [displayWith]="actionLabel" />
       </label>
-      <label class="sec__field" for="sec-entity">
+      <label class="field" for="sec-entity">
         <span>{{ 'settings.security.filter_entity' | translate }}</span>
         <vx-select inputId="sec-entity" placeholderKey="settings.security.any_record" [ngModel]="filters().entity" [ngModelOptions]="{ standalone: true }"
           (ngModelChange)="setFilter({ entity: $event ?? null })"
@@ -61,30 +61,25 @@
         [from]="filters().from" [to]="filters().to" (rangeChange)="setFilter($event)" />
     </div>
     <div class="sec__toolbar">
-      <label class="sec__check sec__check--inline">
+      <label class="checkbox-field">
         <input type="checkbox" [checked]="filters().peopleOnly" (change)="setFilter({ peopleOnly: $any($event.target).checked })" />
         <span>{{ 'settings.security.people_only' | translate }}</span>
       </label>
       @if (filtered()) {
-        <button type="button" class="secondary-button sec__clear" (click)="clearFilters()">
+        <button type="button" class="secondary-button is-small sec__clear" (click)="clearFilters()">
           {{ 'settings.security.clear_filters' | translate }}
         </button>
       }
     </div>
 
     @if (trailError(); as message) {
-      <div class="sec__error" role="alert">
-        <p>{{ message }}</p>
-        <button type="button" class="secondary-button" (click)="loadTrail()">{{ 'common.retry' | translate }}</button>
-      </div>
+      <vx-error-state [detail]="message" (retry)="loadTrail()" />
     } @else if (trail(); as result) {
       @if (result.rows.length === 0) {
-        <div class="sec__empty">
-          <p>{{ (filtered() ? 'settings.security.trail_empty_filtered' : 'settings.security.trail_empty') | translate }}</p>
-        </div>
+        <vx-empty-state [titleKey]="filtered() ? 'settings.security.trail_empty_filtered' : 'settings.security.trail_empty'" />
       } @else {
         <div class="table-container" [attr.aria-busy]="trailLoading()">
-          <table class="sec__table">
+          <table class="data-table data-table--stacked">
             <thead>
               <tr>
                 <th scope="col">{{ 'settings.security.when' | translate }}</th>
@@ -94,13 +89,13 @@
                 @if (showIp()) {
                   <th scope="col">{{ 'settings.security.ip' | translate }}</th>
                 }
-                <th scope="col"><span class="sr-only">{{ 'settings.security.detail' | translate }}</span></th>
+                <th scope="col" class="actions-column"><span class="sr-only">{{ 'settings.security.detail' | translate }}</span></th>
               </tr>
             </thead>
             <tbody>
               @for (row of result.rows; track row.id) {
                 <tr [class.sec__row--system]="!row.userId">
-                  <td class="sec__when">{{ row.timestamp | vxDate: 'dateTime' }}</td>
+                  <td class="nowrap">{{ row.timestamp | vxDate: 'dateTime' }}</td>
                   <td>{{ row.actorName ?? ('settings.security.system_actor' | translate) }}</td>
                   <td>{{ actionLabel(row.actionType) }}</td>
                   <td>
@@ -110,9 +105,9 @@
                   @if (showIp()) {
                     <td>{{ row.ipAddress || '—' }}</td>
                   }
-                  <td>
+                  <td class="actions-column">
                     @if (changes(row).length > 0) {
-                      <button type="button" class="sec__link" [attr.aria-expanded]="expanded() === row.id" (click)="toggle(row)">
+                      <button type="button" class="text-button" [attr.aria-expanded]="expanded() === row.id" (click)="toggle(row)">
                         {{ (expanded() === row.id ? 'settings.security.hide_detail' : 'settings.security.show_detail') | translate }}
                       </button>
                     }
@@ -121,7 +116,7 @@
                 @if (expanded() === row.id) {
                   <tr class="sec__detail">
                     <td [attr.colspan]="showIp() ? 6 : 5">
-                      <table class="sec__changes">
+                      <table class="data-table sec__changes">
                         <thead>
                           <tr>
                             <th scope="col">{{ 'settings.security.field' | translate }}</th>
@@ -157,7 +152,7 @@
         </div>
       }
     } @else {
-      <p class="sec__hint" role="status">{{ 'settings.sections.loading' | translate }}</p>
+      <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
     }
   </section>
 }

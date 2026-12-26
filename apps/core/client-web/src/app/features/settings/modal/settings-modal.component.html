@@ -115,7 +115,7 @@
             }
             <app-window-reads-notice />
             @if (component(); as type) {
-              <div class="sm-section" [class.sm-section--readonly]="!canEdit()">
+              <div>
                 <ng-container *ngComponentOutlet="type; inputs: inputs()"></ng-container>
               </div>
             } @else {

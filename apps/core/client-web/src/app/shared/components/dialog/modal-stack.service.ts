@@ -1,6 +1,6 @@
-import { DOCUMENT, Injectable, inject } from '@angular/core';
+import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
 
-/** A child of the application root that keeps working above a dialog: the notices. */
+/** What keeps working above a dialog: the notices. */
 const STAYS_ALIVE = '[data-above-modals]';
 
 /**
@@ -11,6 +11,9 @@ const STAYS_ALIVE = '[data-above-modals]';
  * (auditoría V-32). `inert` is what makes «modal» true: whatever is under the top dialog takes no
  * focus, no click, and is not read out.
  *
+ * A dialog may also be part of the page —the navigation of a phone (V-25)—: then the rest of the page
+ * is what stops, and its own menus, which are drawn over everything, keep working.
+ *
  * The notices are the exception, because a failed save is announced there while the dialog is open.
  */
 @Injectable({ providedIn: 'root' })
@@ -18,28 +21,43 @@ export class ModalStackService {
   private readonly document = inject(DOCUMENT);
   /** From the first opened to the one on top. */
   private readonly open: HTMLElement[] = [];
-  private page: readonly Element[] = [];
+  /** What this service silenced. What was already `inert` is somebody else's, and stays as it is. */
+  private silenced: readonly Element[] = [];
+
+  private readonly occupied = signal(false);
+  /** A dialog is open: what floats over the page has to leave its buttons alone. */
+  readonly anyOpen = this.occupied.asReadonly();
 
   /** Puts a dialog on top. Call the result once when it closes, before giving the focus back. */
   enter(dialog: HTMLElement): () => void {
-    if (this.open.length === 0) {
-      this.page = [...(this.document.querySelector('app-root')?.children ?? [])].filter(
-        (element) => !element.matches(STAYS_ALIVE) && !element.hasAttribute('inert'),
-      );
-      this.page.forEach((element) => element.setAttribute('inert', ''));
-    }
-    this.open.at(-1)?.setAttribute('inert', '');
     this.open.push(dialog);
+    this.review();
 
     return () => {
       const position = this.open.indexOf(dialog);
       if (position < 0) return;
       this.open.splice(position, 1);
-      this.open.at(-1)?.removeAttribute('inert');
-      if (this.open.length === 0) {
-        this.page.forEach((element) => element.removeAttribute('inert'));
-        this.page = [];
-      }
+      this.review();
     };
+  }
+
+  private review(): void {
+    this.silenced.forEach((element) => element.removeAttribute('inert'));
+    const top = this.open.at(-1);
+    this.occupied.set(!!top);
+    this.silenced = top ? this.under(top) : [];
+    this.silenced.forEach((element) => element.setAttribute('inert', ''));
+  }
+
+  /** The page around it, and the dialogs opened before. */
+  private under(dialog: HTMLElement): Element[] {
+    const under: Element[] = this.open.slice(0, -1).filter((other) => !other.contains(dialog) && !other.hasAttribute('inert'));
+    const silence = (element: Element): void => {
+      if (element === dialog || element.matches(STAYS_ALIVE) || element.hasAttribute('inert') || under.includes(element)) return;
+      if (element.contains(dialog) || element.querySelector(STAYS_ALIVE)) [...element.children].forEach(silence);
+      else under.push(element);
+    };
+    [...(this.document.querySelector('app-root')?.children ?? [])].forEach(silence);
+    return under;
   }
 }

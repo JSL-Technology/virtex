@@ -26,7 +26,6 @@ import { splitQuery } from './core/navigation/arrival';
     ContextMenuComponent,
   ],
   templateUrl: './app.html',
-  styleUrl: './app.scss'
 })
 export class App implements OnInit {
   public themeService = inject(ThemeService);

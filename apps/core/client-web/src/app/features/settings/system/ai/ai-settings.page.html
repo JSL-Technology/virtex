@@ -1,36 +1,30 @@
-<div class="ai-admin">
-
+<div class="s-page">
   @if (loadError()) {
-    <div class="ai-admin__error" role="alert">
-      <p>{{ 'ai.admin.load_failed' | translate }}</p>
-      <button type="button" class="btn-secondary" (click)="load()">{{ 'common.retry' | translate }}</button>
-    </div>
+    <vx-error-state titleKey="ai.admin.load_failed" (retry)="load()" />
   } @else if (overview(); as o) {
     <!-- The settings first: what the company allows (changed with ai_settings:manage) and its agents. -->
-    <app-ai-policy-panel class="ai-admin__section" />
-    <app-ai-agents-panel class="ai-admin__section" />
+    <app-ai-policy-panel />
+    <app-ai-agents-panel />
 
-    <section class="ai-admin__section" aria-labelledby="ai-availability">
-      <h2 id="ai-availability" class="ai-admin__heading">{{ 'ai.admin.availability' | translate }}</h2>
+    <section class="form-section" aria-labelledby="ai-availability">
+      <h2 id="ai-availability" class="form-section-title">{{ 'ai.admin.availability' | translate }}</h2>
       <ul class="ai-admin__features">
         @for (feature of features(); track feature.key) {
           <li class="ai-admin__feature">
             <span>{{ k('ai.admin.feature', feature.key) | translate }}</span>
-            <span class="ai-admin__state" [class]="'ai-admin__state ai-admin__state--' + feature.state">
-              {{ k('ai.admin.state', feature.state) | translate }}
-            </span>
+            <vx-badge [tone]="availabilityTone(feature.state)">{{ k('ai.admin.state', feature.state) | translate }}</vx-badge>
           </li>
         }
       </ul>
     </section>
 
-    <section class="ai-admin__section" aria-labelledby="ai-credits">
-      <h2 id="ai-credits" class="ai-admin__heading">{{ 'ai.admin.credits' | translate }}</h2>
+    <section class="form-section" aria-labelledby="ai-credits">
+      <h2 id="ai-credits" class="form-section-title">{{ 'ai.admin.credits' | translate }}</h2>
       @if (o.credits; as credits) {
         @if (credits.unlimited) {
-          <p>{{ 'ai.admin.credits_unlimited' | translate: { used: (credits.used | vxNumber: '1.0-0') } }}</p>
+          <p class="section-note">{{ 'ai.admin.credits_unlimited' | translate: { used: (credits.used | vxNumber: '1.0-0') } }}</p>
         } @else {
-          <p>{{ 'ai.admin.credits_used' | translate: { used: (credits.used | vxNumber: '1.0-0'), limit: (credits.limit | vxNumber: '1.0-0') } }}</p>
+          <p class="section-note">{{ 'ai.admin.credits_used' | translate: { used: (credits.used | vxNumber: '1.0-0'), limit: (credits.limit | vxNumber: '1.0-0') } }}</p>
           <div class="ai-admin__meter" role="progressbar" aria-valuemin="0" aria-valuemax="100"
                [attr.aria-valuenow]="creditShare()" [attr.aria-label]="'ai.admin.credits' | translate">
             <div class="ai-admin__meter-fill" [class.ai-admin__meter-fill--high]="(creditShare() ?? 0) >= 90"
@@ -38,14 +32,15 @@
           </div>
         }
       } @else {
-        <p class="ai-admin__muted">{{ 'ai.admin.credits_not_metered' | translate }}</p>
+        <p class="section-note">{{ 'ai.admin.credits_not_metered' | translate }}</p>
       }
     </section>
 
-    <section class="ai-admin__section" aria-labelledby="ai-usage">
-      <h2 id="ai-usage" class="ai-admin__heading">{{ 'ai.admin.usage' | translate }}</h2>
+    <section class="form-section" aria-labelledby="ai-usage">
+      <h2 id="ai-usage" class="form-section-title">{{ 'ai.admin.usage' | translate }}</h2>
       @if (usage().length) {
-        <table class="ai-admin__table">
+        <div class="table-scroll">
+        <table class="data-table">
           <thead>
             <tr>
               <th scope="col">{{ 'ai.admin.col_feature' | translate }}</th>
@@ -58,7 +53,7 @@
           <tbody>
             @for (row of usage(); track row.feature) {
               <tr>
-                <th scope="row">{{ k('ai.admin.usage_feature', row.feature) | translate }}</th>
+                <td>{{ k('ai.admin.usage_feature', row.feature) | translate }}</td>
                 <td class="num">{{ row.calls | vxNumber: '1.0-0' }}</td>
                 <td class="num">{{ row.failed | vxNumber: '1.0-0' }}</td>
                 <td class="num">{{ row.credits | vxNumber: '1.0-0' }}</td>
@@ -67,15 +62,16 @@
             }
           </tbody>
           <tfoot>
-            <tr>
-              <th scope="row" colspan="4">{{ 'ai.admin.total_cost' | translate }}</th>
+            <tr class="totals-row">
+              <td colspan="4">{{ 'ai.admin.total_cost' | translate }}</td>
               <td class="num">{{ totalCostUsd() | vxNumber: '1.2-4' }}</td>
             </tr>
           </tfoot>
         </table>
-        <p class="ai-admin__muted">{{ 'ai.admin.cost_note' | translate }}</p>
+        </div>
+        <p class="section-note">{{ 'ai.admin.cost_note' | translate }}</p>
       } @else {
-        <p class="ai-admin__muted">{{ 'ai.admin.no_usage' | vxNone }}</p>
+        <p class="section-note">{{ 'ai.admin.no_usage' | vxNone }}</p>
       }
     </section>
 
@@ -83,9 +79,9 @@
       The engine's state is operations, not a setting: it sits last, folded, and says in words what a
       run is waiting for or why it was given up on, instead of «En cola» beside a disabled «En curso…».
     -->
-    <details class="ai-admin__section ai-admin__ops" [open]="anyRunNeedsAttention()">
-      <summary class="ai-admin__heading" id="ai-runs">{{ 'ai.admin.runs' | translate }}</summary>
-      <p class="ai-admin__muted">{{ 'ai.admin.runs_intro' | translate }}</p>
+    <details class="form-section ai-admin__ops" [open]="anyRunNeedsAttention()">
+      <summary class="form-section-title" id="ai-runs">{{ 'ai.admin.runs' | translate }}</summary>
+      <p class="section-note">{{ 'ai.admin.runs_intro' | translate }}</p>
       <div class="ai-admin__runs">
         @for (kind of runKinds; track kind) {
           @let r = runOf(kind);
@@ -93,18 +89,18 @@
             <h3 class="ai-admin__run-title">{{ k('ai.admin.run_kind', kind) | translate }}</h3>
             @if (r.latest; as latest) {
               <p>
-                <span [class]="'ai-admin__state ai-admin__state--run-' + latest.status.toLowerCase()">{{ k('ai.admin.run_status', latest.status) | translate }}</span>
+                <vx-badge [tone]="runTone(latest.status)">{{ k('ai.admin.run_status', latest.status) | translate }}</vx-badge>
                 · {{ (latest.finishedAt ?? latest.startedAt ?? latest.createdAt) | vxDate: 'dateTime' }}
               </p>
               @if (latest.status === 'QUEUED') {
-                <p class="ai-admin__muted">{{ 'ai.admin.run_waiting' | translate }}</p>
+                <p class="section-note">{{ 'ai.admin.run_waiting' | translate }}</p>
               } @else if (latest.status === 'RUNNING') {
-                <p class="ai-admin__muted">{{ 'ai.admin.run_working' | translate }}</p>
+                <p class="section-note">{{ 'ai.admin.run_working' | translate }}</p>
               } @else if (latest.status === 'FAILED') {
-                <p class="ai-admin__error-text">{{ failureKey(latest) | translate: { detail: latest.error ?? '' } }}</p>
+                <p class="field-error">{{ failureKey(latest) | translate: { detail: latest.error ?? '' } }}</p>
               }
             } @else {
-              <p class="ai-admin__muted">{{ 'ai.admin.never_ran' | translate }}</p>
+              <p class="section-note">{{ 'ai.admin.never_ran' | translate }}</p>
             }
             @if (r.lastSucceeded; as ok) {
               <dl class="ai-admin__facts">
@@ -123,13 +119,13 @@
               </dl>
             }
             <div class="ai-admin__run-actions">
-              <button type="button" class="btn-secondary"
+              <button type="button" class="secondary-button"
                       *appHasPermission="kind === 'forecast' ? 'ai_forecasts:run' : 'ai_anomalies:resolve'"
                       [disabled]="isActive(r.latest) || starting() !== null" (click)="run(kind)">
                 {{ (isActive(r.latest) ? 'ai.admin.running' : (r.latest?.status === 'FAILED' ? 'ai.admin.run_again' : 'ai.admin.run_now')) | translate }}
               </button>
               @if (isActive(r.latest)) {
-                <button type="button" class="ai-admin__link" (click)="load()">{{ 'ai.admin.refresh' | translate }}</button>
+                <button type="button" class="text-button" (click)="load()">{{ 'ai.admin.refresh' | translate }}</button>
               }
             </div>
           </article>
@@ -149,6 +145,6 @@
       </ul>
     </details>
   } @else {
-    <p class="ai-admin__muted" role="status">{{ 'common.loading' | translate }}</p>
+    <vx-spinner size="lg" withLabel />
   }
 </div>

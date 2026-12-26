@@ -39,7 +39,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  color: white;
+  color: var(--accent-on-solid);
 
   .company-logo {
     width: 100%;
@@ -70,6 +70,7 @@
   }
 
   .company-plan {
+    @include ds.truncate;
     font-size: var(--text-2xs);
     color: var(--text-tertiary);
     text-transform: uppercase;
@@ -96,6 +97,11 @@
   animation: dropdown-fade-in 0.2s ease-out;
   transform-origin: top left;
   @include ds.popover-surface;
+
+  //  En el cajón de un teléfono mide lo que su botón: con 280 px se salía de la ventana.
+  @include ds.bp-down('md') {
+    width: 100%;
+  }
 }
 
 .dropdown-header {
@@ -129,7 +135,7 @@
 
 .dropdown-body {
   padding: var(--space-2);
-  max-height: 240px;
+  max-height: min(240px, 40dvh);
   overflow-y: auto;
 
   .section-label {
@@ -167,7 +173,7 @@
 
     .org-icon {
       background: var(--accent-primary);
-      color: white;
+      color: var(--accent-on-solid);
     }
   }
 
@@ -269,7 +275,7 @@
 }
 
 .switch-status {
-  opacity: 0.7;
+  color: var(--content-secondary);
 }
 
 .switch-error {

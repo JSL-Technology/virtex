@@ -15,7 +15,6 @@ import { VxNameTranslationsComponent } from '../../../shared/components/name-tra
   standalone: true,
   imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, VxNameTranslationsComponent],
   templateUrl: './journal-form.page.html',
-  styleUrls: ['./journal-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class JournalFormPage implements OnInit {

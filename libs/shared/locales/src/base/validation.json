@@ -1347,9 +1347,7 @@
     "pt": "fornecedor"
   },
   "validation.fields.swift_bic": {
-    "es": "SWIFT/BIC",
-    "en": "SWIFT/BIC",
-    "pt": "SWIFT/BIC"
+    "literal": "SWIFT/BIC"
   },
   "validation.fields.symbol": {
     "es": "Símbolo",

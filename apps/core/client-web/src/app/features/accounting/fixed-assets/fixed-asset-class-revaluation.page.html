@@ -12,7 +12,7 @@
   <div class="form-body" [formGroup]="form">
     @if (category(); as cat) {
       @if (!revaluationModel()) {
-        <p class="form-hint" role="alert">{{ 'fixed_assets.class_not_revaluation_model' | translate: { code: cat.code } }}</p>
+        <p class="section-note" role="alert">{{ 'fixed_assets.class_not_revaluation_model' | translate: { code: cat.code } }}</p>
       }
     }
 
@@ -21,13 +21,13 @@
         <label class="field" for="fcr-date">
           <span>{{ 'fixed_assets.events.date' | translate }} <span aria-hidden="true">*</span></span>
           <vx-date-field inputId="fcr-date" formControlName="date" />
-          <small class="form-hint">{{ 'fixed_assets.class_revaluation.date_hint' | translate }}</small>
+          <small class="field-hint">{{ 'fixed_assets.class_revaluation.date_hint' | translate }}</small>
         </label>
         <label class="field" for="fcr-valuer">
           <span>{{ 'fixed_assets.events.valuer' | translate }}</span>
           <input id="fcr-valuer" type="text" maxlength="200" formControlName="valuer" />
         </label>
-        <label class="doc-check field--wide">
+        <label class="field--wide checkbox-field">
           <input type="checkbox" formControlName="valuerIndependent" />
           {{ 'fixed_assets.events.valuer_independent' | translate }}
         </label>
@@ -56,15 +56,15 @@
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'fixed_assets.class_revaluation.assets_title' | translate: { count: members().length } }}</h2>
-      <p class="form-hint">{{ 'fixed_assets.class_revaluation.assets_hint' | translate }}</p>
+      <p class="section-note">{{ 'fixed_assets.class_revaluation.assets_hint' | translate }}</p>
       @if (loading()) {
-        <p class="form-hint" role="status">{{ 'fixed_assets.class_revaluation.loading' | translate }}</p>
+        <p class="section-note" role="status">{{ 'fixed_assets.class_revaluation.loading' | translate }}</p>
       } @else if (members().length === 0) {
-        <p class="form-hint" role="status">{{ 'fixed_assets.class_revaluation.empty' | translate }}</p>
+        <p class="section-note" role="status">{{ 'fixed_assets.class_revaluation.empty' | translate }}</p>
       } @else {
-        <div class="table-wrapper">
+        <div class="lines-scroll">
           <table class="lines-table" formArrayName="lines">
-            <caption class="visually-hidden">{{ 'fixed_assets.class_revaluation.assets_title' | translate: { count: members().length } }}</caption>
+            <caption class="sr-only">{{ 'fixed_assets.class_revaluation.assets_title' | translate: { count: members().length } }}</caption>
             <thead>
               <tr>
                 <th>{{ 'fixed_assets.class_revaluation.asset' | translate }}</th>

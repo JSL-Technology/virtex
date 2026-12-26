@@ -1,13 +1,10 @@
-<div class="ov">
-  <header class="ov__head">
-    <div>
-      <h1 class="ov__title">{{ greetingKey() | translate }}@if (firstName()) {, {{ firstName() }}}</h1>
-      <p class="ov__date">{{ today | vxDate: 'weekday' }}</p>
-    </div>
-    <button type="button" class="icon-button" [attr.aria-label]="'overview.refresh' | translate" [title]="'overview.refresh' | translate" (click)="refresh()">
-      <lucide-icon [img]="RefreshIcon" size="16" aria-hidden="true"></lucide-icon>
-    </button>
-  </header>
+<vx-page-shell
+  [title]="(greetingKey() | translate) + (firstName() ? ', ' + firstName() : '')"
+  [subtitle]="today | vxDate: 'weekday'"
+>
+  <button pageActions type="button" class="icon-button" [attr.aria-label]="'overview.refresh' | translate" [title]="'overview.refresh' | translate" (click)="refresh()">
+    <lucide-icon [img]="RefreshIcon" size="16" aria-hidden="true"></lucide-icon>
+  </button>
 
   @if (quickActions().length) {
     <nav class="ov__quick" [attr.aria-label]="'overview.quick.title' | translate">
@@ -152,7 +149,7 @@
       }
     }
   </section>
-</div>
+</vx-page-shell>
 
 <ng-template #loadingRows>
   <div class="ov__rows" role="status">

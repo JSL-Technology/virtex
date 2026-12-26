@@ -9,9 +9,26 @@ import { NotificationService } from '../../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { AiAgentsPanelComponent } from '../../../ai/agents/agents-panel.component';
 import { AiPolicyPanelComponent } from '../../../ai/policy/ai-policy-panel.component';
+import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { VxSpinnerComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 
 type Availability = 'available' | 'not_in_plan' | 'provider_missing' | 'engine_offline';
+
+/** Whether a feature works: not in the plan is a fact, a missing piece is something to fix. */
+const AVAILABILITY_TONES: Record<Availability, VxTone> = {
+  available: 'ok',
+  not_in_plan: 'neutral',
+  provider_missing: 'warning',
+  engine_offline: 'warning',
+};
+
+const RUN_TONES: Record<AiRunSummary['status'], VxTone> = {
+  QUEUED: 'info',
+  RUNNING: 'info',
+  SUCCEEDED: 'ok',
+  FAILED: 'danger',
+};
 
 interface FeatureUsage {
   feature: string;
@@ -34,7 +51,7 @@ interface FeatureUsage {
 @Component({
   selector: 'app-ai-settings-page',
   standalone: true,
-  imports: [NonePipe, TranslateModule, RouterLink, HasPermissionDirective, ...FORMAT_PIPES, AiAgentsPanelComponent, AiPolicyPanelComponent],
+  imports: [VxBadgeComponent, VxSpinnerComponent, VxErrorStateComponent, NonePipe, TranslateModule, RouterLink, HasPermissionDirective, ...FORMAT_PIPES, AiAgentsPanelComponent, AiPolicyPanelComponent],
   templateUrl: './ai-settings.page.html',
   styleUrls: ['./ai-settings.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +75,8 @@ export class AiSettingsPage implements OnInit {
   );
 
   protected readonly k = composeKey;
+  protected readonly availabilityTone = (state: Availability): VxTone => AVAILABILITY_TONES[state];
+  protected readonly runTone = (status: AiRunSummary['status']): VxTone => RUN_TONES[status];
   protected readonly predictionsLink = computed(() => this.organization.urlFor('/inventory/predictions'));
   protected readonly anomaliesLink = computed(() => this.organization.urlFor('/reports/anomalies'));
 

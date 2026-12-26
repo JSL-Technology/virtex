@@ -38,8 +38,8 @@
     </ul>
     <div class="cp__my-data">
       <p class="cp__muted">{{ 'ai.copilot.my_data_help' | translate }}</p>
-      <button type="button" class="btn-secondary" (click)="downloadMyData()">{{ 'ai.copilot.download_my_data' | translate }}</button>
-      <button type="button" class="btn-secondary" (click)="deleteMyData()">{{ 'ai.copilot.delete_all' | translate }}</button>
+      <button type="button" class="secondary-button" (click)="downloadMyData()">{{ 'ai.copilot.download_my_data' | translate }}</button>
+      <button type="button" class="secondary-button" (click)="deleteMyData()">{{ 'ai.copilot.delete_all' | translate }}</button>
     </div>
   } @else {
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>

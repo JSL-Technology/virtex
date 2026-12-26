@@ -41,10 +41,7 @@
     (ngModelChange)="branchFilter.set($event); applyFilters()"
   />
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'accounts_payable.debit_notes.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'accounts_payable.debit_notes.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="accounts_payable.debit_notes.empty_title" descriptionKey="accounts_payable.debit_notes.empty_help" />
 
   <div class="table-container card">
     <table [appTableMenu]="notesMenu" class="data-table">

@@ -1,9 +1,6 @@
-@use '../../../../assets/styles/form-page' as form;
 @use '../../../../assets/styles/design-system' as ds;
 
 :host {
-  @include form.form-page;
-
   //  La zona de subida es la etiqueta entera, no un botón dentro de ella: el
   //  `<input type="file">` nativo se oculta porque su aspecto no se puede
   //  cambiar, y la etiqueta es lo que el navegador ya sabe que lo dispara.
@@ -40,13 +37,6 @@
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 2px;
   }
-}
-
-//  Existencias de un artículo ya creado: un dato, no un campo.
-.field-label {
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-  color: var(--text-secondary);
 }
 
 .readonly-value {
@@ -112,21 +102,9 @@
 
   ul { margin: var(--space-1) 0 0; padding-inline-start: var(--space-4); }
   a { color: var(--accent-text); }
-  .muted { color: var(--content-secondary); }
 }
 
 .ai-duplicates__title { margin: 0; font-weight: var(--font-semibold); }
-
-.link-button {
-  background: none;
-  border: none;
-  padding: 0;
-  margin-inline-start: var(--space-1);
-  color: var(--accent-text);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
 
 .attribute-list {
   display: flex;

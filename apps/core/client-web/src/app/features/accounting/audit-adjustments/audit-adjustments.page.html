@@ -22,10 +22,7 @@
     </select>
   </label>
 
-  <ng-container listEmpty>
-    <p class="ls__state-title">{{ 'audit_adjustments.empty_title' | translate }}</p>
-    <p class="ls__state-body">{{ 'audit_adjustments.empty_body' | translate }}</p>
-  </ng-container>
+  <vx-empty-state listEmpty titleKey="audit_adjustments.empty_title" descriptionKey="audit_adjustments.empty_body" />
 
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">
@@ -51,7 +48,7 @@
               @if (row.proposer) {
                 {{ row.proposer.firstName }} {{ row.proposer.lastName }}
               } @else {
-                <span class="muted">{{ 'audit_adjustments.account_deleted' | translate }}</span>
+                <span class="text-tertiary">{{ 'audit_adjustments.account_deleted' | translate }}</span>
               }
             </td>
             <td>
@@ -66,7 +63,7 @@
                   {{ row.evidence?.length }}
                 </span>
               } @else {
-                <span class="muted">—</span>
+                <span class="text-tertiary">—</span>
               }
             </td>
           </tr>

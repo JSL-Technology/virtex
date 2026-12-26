@@ -131,7 +131,7 @@ describe('ListShellComponent', () => {
     host.search.set('tornillo');
     fixture.detectChanges();
 
-    (el.querySelector('.ls__retry') as HTMLButtonElement).click();
+    (el.querySelector('vx-empty-state button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(host.search()).toBe('');

@@ -609,11 +609,6 @@
     "en": "The bill was not found.",
     "pt": "A fatura não foi encontrada."
   },
-  "accounts_payable.detail.bill_submitted_approval": {
-    "es": "La factura se envió a aprobación.",
-    "en": "The bill was submitted for approval.",
-    "pt": "A fatura foi enviada para aprovação."
-  },
   "accounts_payable.detail.cash": {
     "es": "Efectivo",
     "en": "Cash",
@@ -883,6 +878,21 @@
     "es": "Enviar a aprobación",
     "en": "Submit for approval",
     "pt": "Enviar para aprovação"
+  },
+  "accounts_payable.detail.submitted.on_hold": {
+    "es": "La factura quedó retenida: no coincide con lo recibido o con el precio de la orden.",
+    "en": "The bill is on hold: it does not match what was received, or the order's price.",
+    "pt": "A fatura ficou retida: não coincide com o recebido ou com o preço da ordem."
+  },
+  "accounts_payable.detail.submitted.open": {
+    "es": "La factura se contabilizó: no necesitaba aprobación.",
+    "en": "The bill was posted: it needed no approval.",
+    "pt": "A fatura foi contabilizada: não precisava de aprovação."
+  },
+  "accounts_payable.detail.submitted.pending_approval": {
+    "es": "La factura se envió a aprobación.",
+    "en": "The bill was sent for approval.",
+    "pt": "A fatura foi enviada para aprovação."
   },
   "accounts_payable.detail.supplier_bill": {
     "es": "Factura de proveedor",
@@ -2136,6 +2146,11 @@
     "en": "Copy to {{authority}}: it could not be sent",
     "pt": "Cópia para {{authority}}: não foi possível enviar"
   },
+  "accounts_payable.received.answer.authority_status.not_configured": {
+    "es": "Copia a {{authority}}: sin enviar, falta configuración",
+    "en": "Copy to {{authority}}: not sent, setup is missing",
+    "pt": "Cópia para {{authority}}: não enviada, falta configuração"
+  },
   "accounts_payable.received.answer.authority_status.pending": {
     "es": "Copia a {{authority}}: pendiente de enviar",
     "en": "Copy to {{authority}}: waiting to be sent",
@@ -2150,6 +2165,16 @@
     "es": "Copia a {{authority}}: enviada",
     "en": "Copy to {{authority}}: sent",
     "pt": "Cópia para {{authority}}: enviada"
+  },
+  "accounts_payable.received.answer.authority_status.unknown": {
+    "es": "Copia a {{authority}}: resultado desconocido",
+    "en": "Copy to {{authority}}: outcome unknown",
+    "pt": "Cópia para {{authority}}: resultado desconhecido"
+  },
+  "accounts_payable.received.answer.authority_status.withdrawn": {
+    "es": "Copia a {{authority}}: retirada sin enviar",
+    "en": "Copy to {{authority}}: withdrawn without sending",
+    "pt": "Cópia para {{authority}}: retirada sem enviar"
   },
   "accounts_payable.received.answer.confirm_accept": {
     "es": "Le dices a {{supplier}} que estás conforme con {{document}}, y {{authority}} recibe una copia. Una vez enviada, la respuesta no se puede cambiar.",

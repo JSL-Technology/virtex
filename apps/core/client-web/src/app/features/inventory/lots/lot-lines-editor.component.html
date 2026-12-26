@@ -2,7 +2,6 @@
   <div class="lots lots--identity">
     <label [for]="fieldId + '-lot'">{{ (serial() ? 'inventory.lots.serial' : 'inventory.lots.lot') | translate }}</label>
     <select
-      class="form-control"
       [id]="fieldId + '-lot'"
       [disabled]="disabled() || readonly()"
       [value]="chosen()"
@@ -23,7 +22,6 @@
       @let row = rows()[0];
       <div class="lots__new">
         <input
-          class="form-control"
           type="text"
           maxlength="80"
           [attr.aria-label]="(serial() ? 'inventory.lots.serial' : 'inventory.lots.code') | translate"
@@ -58,7 +56,7 @@
         ({{ row.quantity | vxNumber: '1.0-6' }})
       }@if (!last) {, }
     } @empty {
-      <span class="muted">{{ 'inventory.lots.editor.fefo_hint' | translate }}</span>
+      <span class="text-secondary">{{ 'inventory.lots.editor.fefo_hint' | translate }}</span>
     }
   </p>
 } @else if (tracked()) {
@@ -77,7 +75,6 @@
         </label>
         <div class="lots__scan-box">
           <input
-            class="form-control"
             type="text"
             autocomplete="off"
             [id]="fieldId + '-scan'"
@@ -115,7 +112,6 @@
             <tr>
               <td>
                 <input
-                  class="form-control"
                   type="text"
                   maxlength="80"
                   [attr.aria-label]="(serial() ? 'inventory.lots.serial' : 'inventory.lots.code') | translate"
@@ -128,7 +124,7 @@
               @if (!serial()) {
                 <td class="numeric">
                   <input
-                    class="form-control numeric"
+                    class="numeric"
                     type="number"
                     min="0"
                     step="any"
@@ -159,14 +155,14 @@
                 />
               </td>
               <td>
-                <button type="button" class="link-button" (click)="removeRow(i)">{{ 'inventory.lots.editor.remove' | translate }}</button>
+                <button type="button" class="text-button" (click)="removeRow(i)">{{ 'inventory.lots.editor.remove' | translate }}</button>
               </td>
             </tr>
           }
         </tbody>
       </table>
       @if (!readonly()) {
-        <button type="button" class="link-button" (click)="addRow()">
+        <button type="button" class="ghost-button" (click)="addRow()">
           {{ (serial() ? 'inventory.lots.editor.add_serial' : 'inventory.lots.editor.add_lot') | translate }}
         </button>
       }
@@ -209,7 +205,7 @@
                     />
                   } @else {
                     <input
-                      class="form-control numeric"
+                      class="numeric"
                       type="number"
                       min="0"
                       step="any"
@@ -226,7 +222,7 @@
           </tbody>
         </table>
         @if (rows().length && !readonly()) {
-          <button type="button" class="link-button" (click)="clear()">
+          <button type="button" class="ghost-button" (click)="clear()">
             {{ (serial() ? 'inventory.lots.editor.clear_serials' : 'inventory.lots.editor.back_to_fefo') | translate }}
           </button>
         }

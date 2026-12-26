@@ -11,6 +11,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
  */
 @Component({
   selector: 'vx-file-input',
+  host: { class: 'vx-control' },
   standalone: true,
   imports: [TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,

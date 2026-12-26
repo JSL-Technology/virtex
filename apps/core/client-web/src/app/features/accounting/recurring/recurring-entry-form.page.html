@@ -12,7 +12,7 @@
   <div class="form-body" [formGroup]="form">
     @if (current(); as entry) {
       @if (entry.pendingOccurrences > 0) {
-        <p class="form-hint re-pending" role="status">
+        <p class="section-note re-pending" role="status">
           {{ 'recurring_entries.form.pending_hint' | translate: { count: entry.pendingOccurrences } }}
         </p>
       }
@@ -50,18 +50,18 @@
           toLabelKey="recurring_entries.form.end_date"
           [presets]="validityPresets"
         />
-        <label class="doc-check">
+        <label class="checkbox-field">
           <input type="checkbox" formControlName="isActive" />
           {{ 'recurring_entries.form.active' | translate }}
         </label>
       </div>
-      <p class="form-hint">{{ 'recurring_entries.form.schedule_hint' | translate }}</p>
+      <p class="section-note">{{ 'recurring_entries.form.schedule_hint' | translate }}</p>
     </section>
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'recurring_entries.form.lines' | translate }}</h2>
-      <div class="table-wrapper">
-        <table class="lines-table">
+      <div class="lines-scroll">
+        <table class="lines-table re-lines">
           <thead>
             <tr>
               <th>{{ 'recurring_entries.form.account' | translate }} *</th>
@@ -152,7 +152,7 @@
             </tbody>
           </table>
         } @else {
-          <p class="muted">{{ 'recurring_entries.form.nothing_posted' | translate }}</p>
+          <p class="text-tertiary">{{ 'recurring_entries.form.nothing_posted' | translate }}</p>
         }
         <div class="re-actions">
           <button *appHasPermission="'journal_entries:edit'" type="button" class="danger-button" (click)="remove()">

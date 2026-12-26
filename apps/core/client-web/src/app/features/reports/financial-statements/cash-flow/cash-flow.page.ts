@@ -14,6 +14,7 @@ import { ACCOUNTING_PRESETS, DateRangeValue, VxDateRangeComponent, completeRange
 import { ExportLanguagePreference } from '../../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../../shared/components/export-language';
 import { NotificationService } from '../../../../core/services/notification';
+import { PageShellComponent } from '../../../../shared/components/gestures';
 
 /**
  * The statement of cash flows.
@@ -27,7 +28,7 @@ import { NotificationService } from '../../../../core/services/notification';
 @Component({
   selector: 'app-cash-flow-page',
   standalone: true,
-  imports: [VxExportLanguageComponent, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateRangeComponent],
+  imports: [PageShellComponent, VxExportLanguageComponent, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateRangeComponent],
   templateUrl: './cash-flow.page.html',
   styleUrls: ['../balance-sheet/balance-sheet.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -27,10 +27,7 @@
     (ngModelChange)="setBranch($event)"
   />
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'sales.history.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'sales.history.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="sales.history.empty_title" descriptionKey="sales.history.empty_help" />
 
   <div class="table-container card">
     <table [appTableMenu]="salesMenu" [appSort]="table.sort" class="data-table">
@@ -55,7 +52,7 @@
               @if (sale.fiscalNumber) {
                 <span class="fiscal-number">{{ sale.fiscalNumber }}</span><br>
               }
-              <code class="muted">{{ sale.id.slice(0, 8).toUpperCase() }}</code>
+              <code class="text-tertiary">{{ sale.id.slice(0, 8).toUpperCase() }}</code>
             </td>
             <td>{{ sale.createdAt | vxDate: 'dateTime' }}</td>
             <td>{{ sale.customerName || ('sales.history.walk_in' | translate) }}</td>

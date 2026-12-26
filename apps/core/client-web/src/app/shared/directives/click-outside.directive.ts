@@ -1,20 +1,18 @@
-import { Directive, ElementRef, EventEmitter, HostListener, Output, inject } from '@angular/core';
+import { Directive, ElementRef, HostListener, inject, output } from '@angular/core';
 
-@Directive({
-  selector: '[appClickOutside]',
-  standalone: true,
-})
+/** Says when a click lands elsewhere, so that a menu can close. */
+@Directive({ selector: '[appClickOutside]', standalone: true })
 export class ClickOutsideDirective {
-  @Output() clickOutside = new EventEmitter<void>();
+  readonly clickOutside = output<void>();
 
-  private elementRef = inject(ElementRef);
-@HostListener('document:click', ['$event.target'])
-  public onClick(target: EventTarget | null): void {
-    if (target instanceof HTMLElement) {
-      const clickedInside = this.elementRef.nativeElement.contains(target);
-      if (!clickedInside) {
-        this.clickOutside.emit();
-      }
-    }
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  /**
+   * By where the click went through, and not by what the target is now: an icon is no `HTMLElement` —a
+   * click on one closed nothing— and a button that redraws itself is no longer inside when this runs.
+   */
+  @HostListener('document:click', ['$event'])
+  onClick(event: Event): void {
+    if (!event.composedPath().includes(this.host)) this.clickOutside.emit();
   }
 }

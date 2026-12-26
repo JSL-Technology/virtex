@@ -60,6 +60,18 @@ describe('InvoiceDetailPage', () => {
     expect(component).toBeTruthy();
   });
 
+  // V-14: a Dominican B02 was labelled «e-NCF», which is what the electronic series is called.
+  it.each([
+    [{ fiscalNumber: 'B0200000045', electronic: false }, 'invoices.detail.fiscal_number_printed'],
+    [{ fiscalNumber: 'E320000000123', electronic: true }, 'invoices.detail.fiscal_number_electronic'],
+    [{ fiscalNumber: null }, 'invoices.detail.fiscal_number'],
+  ])('names the fiscal number by the type of its document: %p', (over, key) => {
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', type: 'INVOICE', status: 'Pending', total: 1, balance: 1, creditedTotal: 0, lineItems: [], ...over } as never);
+    fixture.detectChanges();
+    const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll('dt')].map((label) => label.textContent?.trim());
+    expect(labels).toContain(key);
+  });
+
   // FAC-INV-05: the screen offers a debit note only where the server would issue one.
   it('offers a debit note only in a market whose regime issues them', () => {
     component.invoice.set({ id: '1', invoiceNumber: 'INV-001', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
@@ -154,11 +166,11 @@ describe('InvoiceDetailPage', () => {
       component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
       component.submission.set(submission({ status: 'CONTINGENCY', notice, messages: [] }));
       fixture.detectChanges();
-      const panel = fixture.nativeElement.querySelector('.product-notice') as HTMLElement;
+      const panel = fixture.nativeElement.querySelector('[data-testid="product-notice"]') as HTMLElement;
       expect(panel.textContent).toContain('invoices.detail.regime.notice_from_product');
       expect(panel.textContent).toContain('einvoicing.transport.authority_unreachable');
       // The authority said nothing: no «Mensajes de …» list, and never our notice inside one.
-      expect(fixture.nativeElement.querySelector('.authority-messages')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="authority-messages"]')).toBeNull();
     });
   });
 
@@ -179,7 +191,7 @@ describe('InvoiceDetailPage', () => {
         history: [{ id: 'r1', fiscalNumber: 'E310000000004', rejectedAt: '2026-12-19T10:00:00Z', cause: 'REJECTED', resolution: null, messages: [said.text], authorityMessages: [said] }],
       } as never);
       fixture.detectChanges();
-      for (const where of ['.authority-messages', '.rejection-history']) {
+      for (const where of ['[data-testid="authority-messages"]', '[data-testid="rejection-history"]']) {
         const message = fixture.nativeElement.querySelector(`${where} vx-authority-message`) as HTMLElement;
         expect(message.querySelector('.vx-authority-message__text')?.textContent).toBe('Invalid certificate and/or signature.');
         expect(message.querySelector('q[lang="es"]')?.textContent).toBe('Certificado y/o firma inválida.');
@@ -191,7 +203,7 @@ describe('InvoiceDetailPage', () => {
 
   // R-16: an order of the online shop is looked up by the number the shop knows it by.
   it('states what the system that created it calls it, and nothing where no system did', () => {
-    const meta = () => (fixture.nativeElement as HTMLElement).querySelector('.invoice-meta')?.textContent ?? '';
+    const meta = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="invoice-facts"]')?.textContent ?? '';
     expect(meta()).not.toContain('invoices.detail.external_reference');
     component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [], externalReference: 'pedido-1042' } as never);
     fixture.detectChanges();
@@ -327,13 +339,13 @@ describe('InvoiceDetailPage', () => {
     component.loadCustomerAnswer();
     fixture.detectChanges();
 
-    const panel = fixture.nativeElement.querySelector('.customer-answer') as HTMLElement;
-    expect(panel.className).toContain('alert-warning');
+    const panel = fixture.nativeElement.querySelector('[role="status"][data-testid="customer-answer"]') as HTMLElement;
+    expect(panel.className).toContain('banner-warning');
     for (const key of ['rejected', 'reason', 'unverified', 'rejected_help']) expect(panel.textContent).toContain(`invoices.detail.customer_answer.${key}`);
 
     component.customerAnswer.set({ ...refused, verdict: 'ACCEPTED', reason: null, verified: true });
     fixture.detectChanges();
-    expect(panel.className).not.toContain('alert-warning');
+    expect(panel.className).not.toContain('banner-warning');
     expect(panel.textContent).toContain('invoices.detail.customer_answer.accepted');
     expect(panel.textContent).not.toContain('rejected_help');
 

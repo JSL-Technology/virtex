@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { POS_URL } from '../../../core/tokens/pos-url';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
+import { NoticeShellComponent } from '../../../shared/components/gestures';
 
 /**
  * The point of sale's place in the ERP: a door to the till, not the till.
@@ -17,42 +18,33 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-pos-launcher-page',
   standalone: true,
-  imports: [CanOpenDirective, LucideAngularModule, TranslateModule, RouterLink],
+  imports: [CanOpenDirective, LucideAngularModule, NoticeShellComponent, TranslateModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="launcher">
-      <div class="launcher__card">
-        <h1>{{ 'page_titles.point_of_sale' | translate }}</h1>
-        <p class="launcher__lead">{{ 'sales.pos_launcher.lead' | translate }}</p>
-        <ul class="launcher__features">
-          <li><lucide-icon [img]="ScanIcon" size="18" aria-hidden="true"></lucide-icon>{{ 'sales.pos_launcher.feature_scan' | translate }}</li>
-          <li><lucide-icon [img]="CashIcon" size="18" aria-hidden="true"></lucide-icon>{{ 'sales.pos_launcher.feature_payments' | translate }}</li>
-          <li><lucide-icon [img]="ShiftIcon" size="18" aria-hidden="true"></lucide-icon>{{ 'sales.pos_launcher.feature_shift' | translate }}</li>
-          <li><lucide-icon [img]="PrintIcon" size="18" aria-hidden="true"></lucide-icon>{{ 'sales.pos_launcher.feature_receipts' | translate }}</li>
-        </ul>
-        <div class="launcher__actions">
-          <a class="primary-button" [href]="posUrl" target="_blank" rel="noopener" data-testid="open-pos">
-            <lucide-icon [img]="OpenIcon" size="16" aria-hidden="true"></lucide-icon>
-            <span>{{ 'sales.pos_launcher.open' | translate }}</span>
-          </a>
-          <a class="secondary-button" appCanOpen routerLink="/sales/history">{{ 'page_titles.pos_tickets' | translate }}</a>
-        </div>
-        <p class="launcher__note">{{ 'sales.pos_launcher.same_session' | translate }}</p>
-      </div>
-    </section>
+    <vx-notice-shell [icon]="ScanIcon" titleKey="page_titles.point_of_sale">
+      <p>{{ 'sales.pos_launcher.lead' | translate }}</p>
+      <ul class="launcher__features">
+        <li><lucide-icon [img]="ScanIcon" size="18" aria-hidden="true"></lucide-icon>{{ 'sales.pos_launcher.feature_scan' | translate }}</li>
+        <li><lucide-icon [img]="CashIcon" size="18" aria-hidden="true"></lucide-icon>{{ 'sales.pos_launcher.feature_payments' | translate }}</li>
+        <li><lucide-icon [img]="ShiftIcon" size="18" aria-hidden="true"></lucide-icon>{{ 'sales.pos_launcher.feature_shift' | translate }}</li>
+        <li><lucide-icon [img]="PrintIcon" size="18" aria-hidden="true"></lucide-icon>{{ 'sales.pos_launcher.feature_receipts' | translate }}</li>
+      </ul>
+      <p class="section-note">{{ 'sales.pos_launcher.same_session' | translate }}</p>
+
+      <ng-container noticeActions>
+        <a class="primary-button" [href]="posUrl" target="_blank" rel="noopener" data-testid="open-pos">
+          <lucide-icon [img]="OpenIcon" size="16" aria-hidden="true"></lucide-icon>
+          <span>{{ 'sales.pos_launcher.open' | translate }}</span>
+        </a>
+        <a class="secondary-button" appCanOpen routerLink="/sales/history">{{ 'page_titles.pos_tickets' | translate }}</a>
+      </ng-container>
+    </vx-notice-shell>
   `,
   styles: [
     `
-      .launcher { display: grid; place-items: center; min-height: 100%; padding: var(--space-6); }
-      .launcher__card { max-width: 560px; width: 100%; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
-      h1 { margin: 0; font-size: var(--text-xl, 1.4rem); color: var(--text-primary); }
-      .launcher__lead { margin: 0; color: var(--text-secondary); }
-      .launcher__features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); color: var(--text-primary); }
+      .launcher__features { display: grid; gap: var(--space-2); margin: 0 auto; padding: 0; list-style: none; text-align: left; color: var(--content-primary); }
       .launcher__features li { display: flex; align-items: center; gap: var(--space-2); }
       .launcher__features lucide-icon { color: var(--accent-text); }
-      .launcher__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-      .launcher__actions a { text-decoration: none; }
-      .launcher__note { margin: 0; color: var(--text-tertiary); font-size: var(--text-sm); }
     `,
   ],
 })

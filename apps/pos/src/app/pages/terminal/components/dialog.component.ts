@@ -24,7 +24,8 @@ let nextId = 0;
   imports: [A11yModule, LucideAngularModule, TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="backdrop" (click)="dismissible() && closed.emit()"></div>
+    <!-- A way out for the finger; the keyboard has Escape and the close button. -->
+    <div class="backdrop" aria-hidden="true" (click)="dismissible() && closed.emit()"></div>
     <section
       class="dialog"
       [class.dialog--wide]="wide()"

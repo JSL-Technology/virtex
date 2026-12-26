@@ -7,6 +7,7 @@ import { NotificationService } from '../../../core/services/notification';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { DataQualityApiService, DuplicateEntityType, DuplicateList, DuplicateStatus, DuplicateSuggestion } from './data-quality.service';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * Master data › Data quality: customers, suppliers and products that are probably entered twice.
@@ -21,7 +22,7 @@ import { RecordLinkDirective } from '../../../shared/components/record-link';
 @Component({
   selector: 'app-data-quality-page',
   standalone: true,
-  imports: [RecordLinkDirective, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent],
+  imports: [VxEmptyStateComponent, RecordLinkDirective, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent],
   templateUrl: './data-quality.page.html',
   styleUrl: './data-quality.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

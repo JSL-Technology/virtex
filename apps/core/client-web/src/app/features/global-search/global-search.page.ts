@@ -10,6 +10,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SearchResultTextService } from '../../core/services/search-result-text.service';
 import { ListShellComponent } from '../../shared/components/gestures';
 import { RecordLinkDirective } from '../../shared/components/record-link';
+import { VxEmptyStateComponent } from '../../shared/components/feedback';
 
 interface SearchResultGroup extends BaseSearchResultGroup {
   icon: any;
@@ -18,7 +19,7 @@ interface SearchResultGroup extends BaseSearchResultGroup {
 @Component({
   selector: 'app-global-search-page',
   standalone: true,
-  imports: [RecordLinkDirective, LucideAngularModule, TranslatePipe, ListShellComponent],
+  imports: [VxEmptyStateComponent, RecordLinkDirective, LucideAngularModule, TranslatePipe, ListShellComponent],
   templateUrl: './global-search.page.html',
   styleUrls: ['./global-search.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

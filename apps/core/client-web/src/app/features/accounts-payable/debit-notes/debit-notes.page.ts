@@ -26,6 +26,7 @@ import {
   VendorDebitNoteStatus,
 } from '../../../core/services/accounts-payable';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 export const DEBIT_NOTE_TONE: Record<VendorDebitNoteStatus, VxTone> = { POSTED: 'ok', VOIDED: 'neutral' };
 
@@ -37,7 +38,7 @@ export const DEBIT_NOTE_TONE: Record<VendorDebitNoteStatus, VxTone> = { POSTED: 
 @Component({
   selector: 'app-vendor-debit-notes-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, 
+  imports: [VxEmptyStateComponent, ...VX_CONTEXT_MENU, 
     FormsModule, ...VX_FORM_A11Y,
     RouterLink,
     TranslateModule,
@@ -54,7 +55,6 @@ export const DEBIT_NOTE_TONE: Record<VendorDebitNoteStatus, VxTone> = { POSTED: 
     RowLinkDirective,
   ],
   templateUrl: './debit-notes.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorDebitNotesPage implements OnInit {

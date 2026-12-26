@@ -18,7 +18,6 @@ import { VxSpinnerComponent, VxEmptyStateComponent } from '../../../../shared/co
   standalone: true,
   imports: [VxNumberInputDirective, CommonModule, ReactiveFormsModule, LucideAngularModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, VxSpinnerComponent, VxEmptyStateComponent],
   templateUrl: './segment-configuration.page.html',
-  styleUrls: ['./segment-configuration.page.scss'],
 })
 export class SegmentConfigurationPage implements OnInit {
   private readonly translate = inject(TranslateService);

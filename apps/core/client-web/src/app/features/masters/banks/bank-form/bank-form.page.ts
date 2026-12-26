@@ -22,7 +22,6 @@ import { bicValidator } from '../../../../shared/validators/bank-identifiers.val
   standalone: true,
   imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y],
   templateUrl: './bank-form.page.html',
-  styleUrls: ['./bank-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BankFormPage implements OnInit {

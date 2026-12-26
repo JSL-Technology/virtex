@@ -183,9 +183,6 @@ const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
       .done td { color: var(--pos-faint); }
       td input { width: 7rem; text-align: right; }
       .grid { display: grid; grid-template-columns: minmax(160px, 1fr) 2fr; gap: 12px; margin: 12px 0; }
-      .kv { display: grid; gap: 4px; margin: 0; }
-      .kv div { display: flex; justify-content: space-between; }
-      .kv dd { margin: 0; }
       .strong { font-weight: 700; }
       .previous { list-style: none; padding: 0; margin: 0; }
       .previous li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 4px 0; }

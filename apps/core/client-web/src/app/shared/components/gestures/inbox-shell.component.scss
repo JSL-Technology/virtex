@@ -22,12 +22,10 @@
 
 // ── Encabezado ────────────────────────────────────────────────────
 .ib__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+  @include ds.window-header;
 }
+
+.ib__identity { @include ds.window-lead; }
 
 .ib__title {
   display: flex;

@@ -46,7 +46,6 @@ interface ReceiptLineValue {
   standalone: true,
   imports: [NonePipe, VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent, LotLinesEditorComponent],
   templateUrl: './receipt-new.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoodsReceiptNewPage implements OnInit {

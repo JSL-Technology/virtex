@@ -125,6 +125,7 @@ const CACHE_THRESHOLD = 60;
   template: `
     <f-flow
       fDraggable
+      data-canvas
       [fCache]="cache()"
       [fDraggableDisabled]="interactionDisabled()"
       [fDropToGroup]="!readonly()"
@@ -184,7 +185,7 @@ const CACHE_THRESHOLD = 60;
           >
             <span class="wf-lane__title">{{ group.name }}</span>
             @if (!readonly()) {
-              <div fResizeHandle [fResizeHandleType]="ResizeCorner" class="wf-lane__resize"></div>
+              <div fResizeHandle [fResizeHandleType]="ResizeCorner"></div>
             }
           </div>
         }

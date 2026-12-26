@@ -35,7 +35,7 @@ type CellMeta = Handsontable.CellProperties & { sheetType?: CellType };
   selector: 'app-datasheet-grid',
   standalone: true,
   imports: [HotTableComponent],
-  template: `<hot-table [settings]="settings"></hot-table>`,
+  template: `<hot-table data-canvas [settings]="settings"></hot-table>`,
   // The grid fills its container, in pixels (`fit`). Handsontable draws nothing without a sized host
   // (QA R3-A06: the editor opened onto a blank area), and «100 %» is a percentage of whatever wrappers
   // its version puts in between: 18 added four without a height, and the sheet was blank again.
@@ -103,6 +103,8 @@ export class DatasheetGridComponent implements OnInit, OnDestroy {
       readOnly: this.readOnly(),
       contextMenu: !this.readOnly(),
       renderer: (...cell: Parameters<typeof Handsontable.renderers.TextRenderer>) => this.draw(...cell),
+      // A six-figure amount on one line: at the default width it was cut in two.
+      colWidths: 96,
       manualColumnResize: true,
       manualRowResize: true,
       autoWrapRow: true,

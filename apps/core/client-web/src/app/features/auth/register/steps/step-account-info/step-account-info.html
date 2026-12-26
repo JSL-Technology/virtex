@@ -4,7 +4,7 @@
     <p class="step-subtitle">{{ 'register.steps.account.details_primary_administrator' | translate }}</p>
   </div>
 
-  <div class="form-grid">
+  <div class="step-fields">
     <app-auth-input
       formControlName="firstName"
       [label]="'register.first_name' | translate"
@@ -51,7 +51,7 @@
 
     <div class="full-width" formGroupName="passwordGroup">
       <div class="password-grid">
-        <div class="password-field-wrapper">
+        <div>
           <app-auth-input
             formControlName="password"
             type="password"

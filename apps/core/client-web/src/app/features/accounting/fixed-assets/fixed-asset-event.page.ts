@@ -66,7 +66,6 @@ type Problem = { problem: string; params?: Record<string, unknown> };
     CapitalizationFieldsComponent,
   ],
   templateUrl: './fixed-asset-event.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetEventPage implements OnInit {

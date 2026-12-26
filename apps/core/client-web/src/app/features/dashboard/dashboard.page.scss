@@ -1,20 +1,5 @@
 @use '../../../assets/styles/design-system' as ds;
 
-:host { display: block; min-height: 100%; background-color: var(--surface-canvas); }
-
-.db {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-6);
-
-  @include ds.bp-down('md') { padding: var(--space-4); }
-}
-
-.page-header { @include ds.page-header; }
-
-.db__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-
 .db__saving,
 .db__hint { margin: 0; font-size: var(--text-sm); color: var(--content-secondary); }
 

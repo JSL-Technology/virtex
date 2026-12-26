@@ -1,9 +1,3 @@
-@use '../../../../assets/styles/list-page' as list;
-
-:host {
-  @include list.list-page;
-}
-
 /* The registered name under the one people use: what a statement or a tax form calls the bank. */
 .bank-legal-name {
   margin-top: 2px;

@@ -17,7 +17,6 @@
     <label for="lots-search">{{ 'inventory.lots.search' | translate }}</label>
     <input
       id="lots-search"
-      class="form-control"
       type="search"
       autocomplete="off"
       [ngModel]="search()"
@@ -52,17 +51,14 @@
       }
     </select>
   </div>
-  <div listFilters class="doc-filter doc-filter--check">
+  <div listFilters class="doc-filter">
     <label>
       <input type="checkbox" [ngModel]="includeEmpty()" (ngModelChange)="includeEmpty.set($event); applyFilters()" />
       {{ 'inventory.lots.include_empty' | translate }}
     </label>
   </div>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'inventory.lots.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'inventory.lots.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="inventory.lots.empty_title" descriptionKey="inventory.lots.empty_help" />
 
   <div class="table-container card">
     <table class="data-table">
@@ -81,12 +77,12 @@
           <tr>
             <td>
               <a class="table-link" [routerLink]="['/inventory/lots', row.id]">{{ row.code }}</a>
-              <span class="muted"> · {{ trackingKey(row) | translate }}</span>
+              <span class="text-tertiary"> · {{ trackingKey(row) | translate }}</span>
             </td>
             <td>
               <a class="table-link" routerLink="/inventory/movements" [queryParams]="{ productId: row.productId }">{{ row.productName }}</a>
               @if (row.sku) {
-                <span class="muted"> · {{ row.sku }}</span>
+                <span class="text-tertiary"> · {{ row.sku }}</span>
               }
             </td>
             <td>{{ row.expiryDate ? (row.expiryDate | vxDate: 'date') : '—' }}</td>

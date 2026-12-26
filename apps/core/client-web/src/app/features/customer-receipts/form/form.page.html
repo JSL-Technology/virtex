@@ -68,10 +68,10 @@
             [max]="availableAdvance()"
             formControlName="advanceApplied"
           />
-          <small class="field__note">
+          <small class="field-hint">
             {{ 'customer_receipts.form.available_account' | translate }}:
             {{ availableAdvance() | vxMoney: form.get('currencyCode')?.value }}
-            <button class="link-button" type="button" (click)="applyFullAdvance()">
+            <button class="text-button" type="button" (click)="applyFullAdvance()">
               {{ 'customer_receipts.form.use_advance' | translate }}
             </button>
           </small>
@@ -81,7 +81,7 @@
       <label class="field">
         <span>{{ 'treasury.currency' | translate }}</span>
         <input type="text" formControlName="currencyCode" readonly />
-        <small class="field__note">{{ 'customer_receipts.form.bank_account_decides_currency' | translate }}</small>
+        <small class="field-hint">{{ 'customer_receipts.form.bank_account_decides_currency' | translate }}</small>
       </label>
 
       <label class="field">
@@ -121,7 +121,7 @@
       <div class="invoice-picker">
         @for (invoice of openInvoices(); track invoice.id) {
           <button
-            class="chip"
+            class="invoice-picker__item"
             type="button"
             (click)="addInvoice(invoice)"
             [attr.aria-label]="
@@ -137,7 +137,7 @@
     }
 
     @if (lines.length > 0) {
-      <div class="table-wrapper">
+      <div class="lines-scroll">
         <table class="lines-table" formArrayName="lines">
           <thead>
             <tr>
@@ -165,7 +165,7 @@
                   the authority on our behalf, plus any discount granted. Withholding relieves the
                   invoice without cash arriving, which is the case the old model could not express.
                 -->
-                <td class="numeric settled" [class.over]="settledBy(line.value) > line.value.balance">
+                <td class="numeric" [class.text-error]="settledBy(line.value) > line.value.balance">
                   <vx-amount [value]="settledBy(line.value)" />
                 </td>
                 <td>
@@ -181,12 +181,12 @@
     <div class="totals">
       <div class="totals__line">
         <span>{{ 'customer_receipts.form.applied_invoices' | translate }}</span>
-        <vx-amount class="amount" [value]="totals().applied" />
+        <vx-amount [value]="totals().applied" />
       </div>
       <!-- What the receipt will carry as a customer credit. Worth seeing before it is posted. -->
       <div class="totals__line" [class.totals__line--warn]="totals().unapplied !== 0">
         <span>{{ 'customer_receipts.form.unapplied_advance_overpayment' | translate }}</span>
-        <vx-amount class="amount" [value]="totals().unapplied" />
+        <vx-amount [value]="totals().unapplied" />
       </div>
     </div>
     </section>

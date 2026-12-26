@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { ViewportService } from '../../core/services/viewport.service';
 import { Toast, ToastAction, ToastType } from '../interfaces/toast.interface';
 
 /**
@@ -48,6 +49,8 @@ const ACTION_MIN_DURATION = 12_000;
  * the viewport, and the close buttons of the ones that matter go with them.
  */
 const MAX_VISIBLE = 4;
+/** On a phone four of them are most of the screen. */
+const MAX_VISIBLE_COMPACT = 2;
 
 /** A live countdown, tracked so it can be paused and resumed without losing the time already spent. */
 interface Countdown {
@@ -62,6 +65,8 @@ interface Countdown {
   providedIn: 'root'
 })
 export class ToastService {
+  private readonly viewport = inject(ViewportService);
+
   /**
    * List of active toasts managed as an Angular Signal.
    */
@@ -100,7 +105,7 @@ export class ToastService {
       const next = [...current, newToast];
       // Drop from the front: the oldest has been readable the longest, and a reader chasing a
       // message that is scrolling off the top is worse than losing the one they have already seen.
-      const overflow = next.length - MAX_VISIBLE;
+      const overflow = next.length - (this.viewport.compact() ? MAX_VISIBLE_COMPACT : MAX_VISIBLE);
       if (overflow > 0) {
         for (const dropped of next.slice(0, overflow)) this.clearTimer(dropped.id);
         return next.slice(overflow);

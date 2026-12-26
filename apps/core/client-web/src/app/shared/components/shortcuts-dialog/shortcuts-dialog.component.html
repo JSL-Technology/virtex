@@ -7,7 +7,7 @@
   <div class="ks">
     <!-- Toolbar: preset picker on the left, live filter on the right. -->
     <div class="ks__toolbar">
-      <div class="ks__preset">
+      <div>
         <span class="ks__preset-label">{{ 'main.shortcuts.use_from_other_apps' | translate }}</span>
         <div class="ks__preset-row">
           <select
@@ -88,7 +88,7 @@
                 } @else {
                   @if (shortcut.editable) {
                     <button
-                      class="ks__icon-btn ks__edit"
+                      class="ks__icon-btn"
                       type="button"
                       (click)="startEdit(shortcut.id)"
                       [title]="'main.shortcuts.edit' | translate"

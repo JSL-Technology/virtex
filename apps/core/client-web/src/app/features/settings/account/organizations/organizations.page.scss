@@ -1,31 +1,8 @@
-@use 'assets/styles/design-system' as ds;
-
-// Width and padding are the settings window's (`.sm-page`).
-.s-page { display: flex; flex-direction: column; gap: var(--space-5); }
-
-.s-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-4);
-  padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--border-default);
-  margin-bottom: var(--space-4);
-
-  &__title { @include ds.heading('xl'); margin-bottom: var(--space-1); }
-  &__subtitle { font-size: var(--text-sm); color: var(--content-secondary); }
-}
-
-.o-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-}
+.o-list { margin: 0; padding: 0; list-style: none; }
 
 .o-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -51,7 +28,7 @@
 }
 
 .o-text {
-  flex: 1;
+  flex: 1 1 10rem;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -62,9 +39,8 @@
 
 .o-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
   gap: var(--space-4);
-  margin-bottom: var(--space-4);
 }
 
 .o-choice {

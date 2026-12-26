@@ -270,9 +270,7 @@
     "pt": "Código"
   },
   "fixed_assets.categories.code_placeholder": {
-    "es": "VEH, EQ-COMP…",
-    "en": "VEH, EQ-COMP…",
-    "pt": "VEH, EQ-COMP…"
+    "literal": "VEH, EQ-COMP…"
   },
   "fixed_assets.categories.created": {
     "es": "Categoría {{code}} creada.",

@@ -11,7 +11,7 @@
     </div>
     <div class="card__body">
       @if (!receptor.baseUrl) {
-        <p class="empty">{{ 'settings.fiscal.receptor.no_address' | translate }}</p>
+        <p class="section-note">{{ 'settings.fiscal.receptor.no_address' | translate }}</p>
       } @else {
         <dl class="receptor-urls">
           @for (row of [
@@ -23,7 +23,7 @@
             <dt>{{ row.key | translate }}</dt>
             <dd>
               <code>{{ row.value }}</code>
-              <button type="button" class="link-button" (click)="copy(row.value)">
+              <button type="button" class="text-button" (click)="copy(row.value)">
                 {{ 'settings.fiscal.receptor.copy' | translate }}
               </button>
             </dd>

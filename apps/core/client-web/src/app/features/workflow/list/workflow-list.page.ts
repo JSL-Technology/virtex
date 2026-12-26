@@ -33,6 +33,7 @@ import { WorkflowDefinition, WorkflowDefinitionSummary, WorkflowInstance, Workfl
 import { StartRunDialogComponent } from '../shared/start-run-dialog.component';
 import { CreateWorkflowDialogComponent } from './create-workflow-dialog.component';
 import { saveFile } from '../../../core/files/browser-files';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 type StatusFilter = 'all' | 'published' | 'draft' | 'pending' | 'inactive';
 type TriggerFilter = 'all' | 'manual' | 'event';
@@ -49,6 +50,7 @@ type TriggerFilter = 'all' | 'manual' | 'event';
   selector: 'app-workflow-list-page',
   standalone: true,
   imports: [
+    VxEmptyStateComponent,
     TranslateModule,
     LucideAngularModule,
     RouterLink,
@@ -82,11 +84,11 @@ type TriggerFilter = 'all' | 'manual' | 'event';
       }
 
       <div listFilters class="wfl__filters">
-        <div class="wfl__chips" role="group" [attr.aria-label]="'workflow_engine.list.filter_status' | translate">
+        <div class="chips" role="group" [attr.aria-label]="'workflow_engine.list.filter_status' | translate">
           @for (option of statusOptions; track option) {
-            <button type="button" class="chip" [class.chip--active]="status() === option" [attr.aria-pressed]="status() === option" (click)="status.set(option)">
+            <button type="button" class="chip" [attr.aria-pressed]="status() === option" (click)="status.set(option)">
               {{ statusLabel(option) | translate }}
-              <span class="wfl__chip-count">{{ counts()[option] }}</span>
+              <span class="chip__count">{{ counts()[option] }}</span>
             </button>
           }
         </div>
@@ -100,18 +102,15 @@ type TriggerFilter = 'all' | 'manual' | 'event';
         </label>
       </div>
 
-      <div listEmpty class="wfl__empty">
-        @if (all().length === 0) {
-          <p class="ls__state-title">{{ 'workflow_engine.list.empty' | translate }}</p>
-          <p class="ls__state-help">{{ 'workflow_engine.list.empty_help' | translate }}</p>
-          @if (canDesign()) {
-            <button type="button" class="primary-button" (click)="creating.set(true)">{{ 'workflow_engine.new' | translate }}</button>
-          }
-        } @else {
-          <p class="ls__state-title">{{ 'workflow_engine.list.no_match' | translate }}</p>
-          <button type="button" class="secondary-button" (click)="resetFilters()">{{ 'workflow_engine.list.clear_filters' | translate }}</button>
+      <vx-empty-state listEmpty [titleKey]="all().length ? 'workflow_engine.list.no_match' : 'workflow_engine.list.empty'"
+        [descriptionKey]="all().length ? null : 'workflow_engine.list.empty_help'">
+        @if (all().length) {
+          <button action type="button" class="secondary-button" (click)="resetFilters()">{{ 'workflow_engine.list.clear_filters' | translate }}</button>
         }
-      </div>
+        @if (!all().length && canDesign()) {
+          <button action type="button" class="primary-button" (click)="creating.set(true)">{{ 'workflow_engine.new' | translate }}</button>
+        }
+      </vx-empty-state>
 
       <div class="table-container card">
         <table class="data-table wfl__table">

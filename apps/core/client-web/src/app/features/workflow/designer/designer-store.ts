@@ -11,6 +11,7 @@ import {
   WorkflowTrigger,
   WorkflowVariable,
 } from '../data/workflow.service';
+import { withPlaces } from '../data/workflow-placement';
 
 /** Everything the author can change, as one immutable value — what undo and redo move between. */
 export interface DesignerDocument {
@@ -600,10 +601,7 @@ function clean<T extends object>(value: T): T {
 function normalize(doc: DesignerDocument): DesignerDocument {
   return {
     ...doc,
-    nodes: (doc.nodes ?? []).map((node, index) => ({
-      ...node,
-      position: node.position ?? { x: 80 + (index % 4) * 280, y: 80 + Math.floor(index / 4) * 160 },
-    })),
+    nodes: withPlaces(doc.nodes ?? []),
     edges: doc.edges ?? [],
     groups: doc.groups ?? [],
     variables: doc.variables ?? [],

@@ -46,11 +46,11 @@ const REFRESH_MS = 60000;
       [itemActions]="actions"
       (reload)="load()"
     >
-      <div inboxActions class="wft__views" role="group" [attr.aria-label]="'workflow_engine.inbox.view' | translate">
-        <button type="button" class="chip" [class.chip--active]="view() === 'open'" [attr.aria-pressed]="view() === 'open'" (click)="setView('open')">
+      <div inboxActions class="segmented" role="group" [attr.aria-label]="'workflow_engine.inbox.view' | translate">
+        <button type="button" [attr.aria-pressed]="view() === 'open'" (click)="setView('open')">
           {{ 'workflow_engine.inbox.pending' | translate }}
         </button>
-        <button type="button" class="chip" [class.chip--active]="view() === 'done'" [attr.aria-pressed]="view() === 'done'" (click)="setView('done')">
+        <button type="button" [attr.aria-pressed]="view() === 'done'" (click)="setView('done')">
           {{ 'workflow_engine.inbox.done' | translate }}
         </button>
       </div>

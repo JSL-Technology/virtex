@@ -194,7 +194,7 @@ export class InvoicesController {
   @Get(':id')
   @HasPermission(PERMISSIONS.INVOICES_VIEW)
   findOne(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.invoicesService.findOne(id, user.organizationId, user.id);
+    return this.invoicesService.findForPage(id, user.organizationId, user.id);
   }
 
   @Post(':id/credit-note')

@@ -26,7 +26,6 @@ import { PriceList } from '../../../core/models/price-list.model';
   selector: 'app-customer-form-page',
   imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y],
   templateUrl: './customer-form.page.html',
-  styleUrls: ['./customer-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomerFormPage implements OnInit {

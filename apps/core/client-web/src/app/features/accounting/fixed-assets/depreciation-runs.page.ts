@@ -13,6 +13,7 @@ import { RowLinkDirective } from '../../../shared/directives/row-link.directive'
 import { NotificationService } from '../../../core/services/notification';
 import { DepreciationRunSummary, DepreciationRunTrigger, FixedAssetsService } from '../data/fixed-assets.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 export const DEPRECIATION_RUN_TRIGGERS: readonly DepreciationRunTrigger[] = ['SCHEDULE', 'PERIOD_CLOSE', 'MANUAL', 'DISPOSAL'];
 
@@ -37,6 +38,7 @@ export function depreciationRunTriggerKey(trigger: DepreciationRunTrigger): stri
   selector: 'app-depreciation-runs-page',
   standalone: true,
   imports: [
+    VxEmptyStateComponent,
     FormsModule,
     ...VX_FORM_A11Y,
     RouterLink,
@@ -51,7 +53,6 @@ export function depreciationRunTriggerKey(trigger: DepreciationRunTrigger): stri
     RowLinkDirective,
   ],
   templateUrl: './depreciation-runs.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DepreciationRunsPage implements OnInit {

@@ -34,10 +34,14 @@ export class SearchResultTextService {
    *
    * For a customer the `taxId` parameter is joined with the document's own name — falling back to a
    * neutral "tax id" label when the record carries no type.
+   *
+   * Empty when the record lacks what the sentence is about: a customer without a tax id read
+   * «Identificación fiscal: null».
    */
   describe(item: SearchResult): string {
     this.loadLabels();
     const params = { ...(item.descriptionParams ?? {}) };
+    if (Object.values(params).some((value) => value === null || value === undefined || value === '')) return '';
     params['documentLabel'] = item.documentTypeCode
       ? (this.documentLabels.get(item.documentTypeCode) ?? item.documentTypeCode)
       : this.translate.instant('search.result.tax_id_label');

@@ -1,40 +1,39 @@
-<section class="mr">
-  <header class="mr__header no-print">
-    <div>
-      <h1 class="mr__title">{{ 'ai.manager_report.title' | translate }}</h1>
-      <p class="mr__muted">{{ 'ai.manager_report.subtitle' | translate }}</p>
-    </div>
-    <div class="mr__controls">
-      @if (reports().length) {
-        <label class="field">
-          <span>{{ 'ai.manager_report.written' | translate }}</span>
-          <select [ngModel]="report()?.id" (ngModelChange)="open($event)">
-            @for (row of reports(); track row.id) {
-              <option [value]="row.id">{{ row.period }} · {{ ('ai.manager_report.status.' + row.status.toLowerCase()) | translate }}</option>
-            }
-          </select>
-        </label>
-      }
+<vx-page-shell
+  titleKey="ai.manager_report.title"
+  subtitleKey="ai.manager_report.subtitle"
+  [loading]="loading()"
+>
+  <ng-container pageControls>
+    @if (reports().length) {
       <label class="field">
-        <span>{{ 'ai.manager_report.month' | translate }}</span>
-        <input type="month" [max]="maxPeriod" [ngModel]="period()" (ngModelChange)="period.set($event)" />
+        <span>{{ 'ai.manager_report.written' | translate }}</span>
+        <select [ngModel]="report()?.id" (ngModelChange)="open($event)">
+          @for (row of reports(); track row.id) {
+            <option [value]="row.id">{{ row.period }} · {{ ('ai.manager_report.status.' + row.status.toLowerCase()) | translate }}</option>
+          }
+        </select>
       </label>
-      <button type="button" class="secondary-button" [disabled]="requesting() || writing() || !period()" (click)="write()">
-        <lucide-icon [img]="WriteIcon" size="16" aria-hidden="true"></lucide-icon>
-        <span>{{ 'ai.manager_report.write' | translate }}</span>
-      </button>
-      @if (content()) {
-        <button type="button" class="primary-button" (click)="print()">
-          <lucide-icon [img]="PrintIcon" size="16" aria-hidden="true"></lucide-icon>
-          <span>{{ 'ai.manager_report.print' | translate }}</span>
-        </button>
-      }
-    </div>
-  </header>
+    }
+    <label class="field">
+      <span>{{ 'ai.manager_report.month' | translate }}</span>
+      <input type="month" [max]="maxPeriod" [ngModel]="period()" (ngModelChange)="period.set($event)" />
+    </label>
+  </ng-container>
 
-  @if (loading()) {
-    <p class="mr__muted">{{ 'ai.manager_report.loading' | translate }}</p>
-  } @else if (!report()) {
+  <ng-container pageActions>
+    <button type="button" class="secondary-button" [disabled]="requesting() || writing() || !period()" (click)="write()">
+      <lucide-icon [img]="WriteIcon" size="16" aria-hidden="true"></lucide-icon>
+      <span>{{ 'ai.manager_report.write' | translate }}</span>
+    </button>
+    @if (content()) {
+      <button type="button" class="primary-button" (click)="print()">
+        <lucide-icon [img]="PrintIcon" size="16" aria-hidden="true"></lucide-icon>
+        <span>{{ 'ai.manager_report.print' | translate }}</span>
+      </button>
+    }
+  </ng-container>
+
+  @if (!report()) {
     <vx-empty-state class="card" titleKey="ai.manager_report.none_yet" descriptionKey="ai.manager_report.none_yet_help" />
   } @else {
     @switch (report()!.status) {
@@ -74,4 +73,4 @@
       </article>
     }
   }
-</section>
+</vx-page-shell>

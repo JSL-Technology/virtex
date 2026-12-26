@@ -16,7 +16,6 @@ import { VxNameTranslationsComponent } from '../../../../shared/components/name-
   standalone: true,
   imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, VxDateRangeComponent, ...VX_FORM_A11Y, VxNameTranslationsComponent],
   templateUrl: './tax-form.page.html',
-  styleUrls: ['./tax-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaxFormPage implements OnInit {

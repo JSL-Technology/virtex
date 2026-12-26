@@ -7,18 +7,15 @@
   </ng-template>
 
   <!-- The difference that the old «Sucursales» screen got wrong, stated where the confusion starts. -->
-  <p class="b-note">
+  <p class="section-note">
     {{ 'branches.settings.not_subsidiary' | translate }}
     <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/subsidiaries">{{ 'branches.settings.go_structure' | translate }}</a>
   </p>
 
   @if (loading()) {
-    <div class="s-state"><vx-spinner size="lg" withLabel labelKey="branches.settings.loading" /></div>
+    <vx-spinner size="lg" withLabel labelKey="branches.settings.loading" />
   } @else if (loadError(); as message) {
-    <div class="s-state" role="alert">
-      <p>{{ message }}</p>
-      <button type="button" class="secondary-button" (click)="load()">{{ 'common.retry' | translate }}</button>
-    </div>
+    <vx-error-state [detail]="message" (retry)="load()" />
   } @else if (branches().length === 0) {
     <vx-empty-state
       [icon]="MapPinIcon"
@@ -31,13 +28,13 @@
     </vx-empty-state>
   } @else {
     @if (inactiveCount() > 0) {
-      <label class="b-toggle">
+      <label class="checkbox-field">
         <input type="checkbox" [checked]="showInactive()" (change)="showInactive.set(!showInactive())" />
         <span>{{ 'branches.settings.show_inactive' | translate: { count: inactiveCount() } }}</span>
       </label>
     }
-    <div class="card">
-      <table class="b-table">
+    <div class="table-container card">
+      <table class="data-table">
         <thead>
           <tr>
             <th>{{ 'branches.settings.code' | translate }}</th>
@@ -45,8 +42,8 @@
             <th>{{ 'branches.settings.location' | translate }}</th>
             <th>{{ 'branches.settings.fiscal_codes' | translate }}</th>
             <th>{{ 'branches.settings.warehouse' | translate }}</th>
-            <th class="numeric">{{ 'branches.settings.restricted_users' | translate }}</th>
-            <th><span class="sr-only">{{ 'branches.settings.actions' | translate }}</span></th>
+            <th class="text-right">{{ 'branches.settings.restricted_users' | translate }}</th>
+            <th class="actions-column"><span class="sr-only">{{ 'branches.settings.actions' | translate }}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -71,17 +68,19 @@
                 }
               </td>
               <td>{{ warehouseName(branch.defaultWarehouseId) || '—' }}</td>
-              <td class="numeric">{{ branch.restrictedUserCount ?? 0 }}</td>
-              <td class="b-actions" *appHasPermission="'branches:manage'">
-                <button type="button" class="link-button" (click)="openEdit(branch)">{{ 'branches.settings.edit' | translate }}</button>
+              <td class="text-right">{{ branch.restrictedUserCount ?? 0 }}</td>
+              <td class="actions-column" *appHasPermission="'branches:manage'">
+                <div class="row-actions">
+                <button type="button" class="text-button" (click)="openEdit(branch)">{{ 'branches.settings.edit' | translate }}</button>
                 @if (!branch.isHeadquarters) {
                   @if (branch.isActive) {
-                    <button type="button" class="link-button" (click)="setActive(branch, false)">{{ 'branches.settings.deactivate' | translate }}</button>
+                    <button type="button" class="text-button" (click)="setActive(branch, false)">{{ 'branches.settings.deactivate' | translate }}</button>
                   } @else {
-                    <button type="button" class="link-button" (click)="setActive(branch, true)">{{ 'branches.settings.activate' | translate }}</button>
+                    <button type="button" class="text-button" (click)="setActive(branch, true)">{{ 'branches.settings.activate' | translate }}</button>
                   }
-                  <button type="button" class="link-button link-button--danger" (click)="remove(branch)">{{ 'branches.settings.delete' | translate }}</button>
+                  <button type="button" class="text-button text-button--danger" (click)="remove(branch)">{{ 'branches.settings.delete' | translate }}</button>
                 }
+                </div>
               </td>
             </tr>
           }
@@ -98,7 +97,7 @@
     [busy]="saving()"
     (dismissed)="closeForm()"
   >
-    <form id="branch-form" class="b-form" [formGroup]="form" (ngSubmit)="save()">
+    <form id="branch-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()">
       <div class="form-field">
         <label for="branch-code">{{ 'branches.settings.code' | translate }} *</label>
         <input id="branch-code" formControlName="code" maxlength="20" autocomplete="off" />
@@ -111,7 +110,7 @@
         <label for="branch-name">{{ 'branches.settings.name' | translate }} *</label>
         <input id="branch-name" formControlName="name" maxlength="120" />
       </div>
-      <div class="form-field form-field--wide">
+      <div class="form-field field--wide">
         <label for="branch-address">{{ 'branches.settings.address' | translate }}</label>
         <input id="branch-address" formControlName="address" maxlength="255" autocomplete="street-address" />
         <small class="field-hint">{{ 'branches.settings.address_hint' | translate }}</small>
@@ -133,10 +132,10 @@
         <input id="branch-phone" formControlName="phone" maxlength="40" type="tel" />
       </div>
 
-      <fieldset class="form-field--wide b-fieldset">
+      <fieldset class="field--wide b-fieldset">
         <legend>{{ 'branches.settings.fiscal_section' | translate }}</legend>
         <p class="field-hint">{{ 'branches.settings.fiscal_hint' | translate }}</p>
-        <div class="b-pair">
+        <div class="form-row">
           <div class="form-field">
             <label for="branch-establishment">{{ 'branches.settings.establishment_code' | translate }}</label>
             <input id="branch-establishment" formControlName="fiscalEstablishmentCode" maxlength="10" inputmode="numeric" />
@@ -151,7 +150,7 @@
         }
       </fieldset>
 
-      <div class="form-field form-field--wide">
+      <div class="form-field field--wide">
         <label for="branch-warehouse">{{ 'branches.settings.warehouse' | translate }}</label>
         <select id="branch-warehouse" formControlName="defaultWarehouseId">
           <option value="">{{ 'branches.settings.no_warehouse' | translate }}</option>
@@ -162,11 +161,11 @@
         <small class="field-hint">{{ 'branches.settings.warehouse_hint' | translate }}</small>
       </div>
 
-      <label class="b-check form-field--wide">
+      <label class="checkbox-field field--wide">
         <input type="checkbox" formControlName="isHeadquarters" />
         <span>{{ 'branches.settings.is_headquarters' | translate }}</span>
       </label>
-      <small class="field-hint form-field--wide">{{ 'branches.settings.headquarters_hint' | translate }}</small>
+      <small class="field-hint field--wide">{{ 'branches.settings.headquarters_hint' | translate }}</small>
     </form>
 
     <ng-container dialogActions>

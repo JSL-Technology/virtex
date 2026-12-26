@@ -1,16 +1,14 @@
-<vx-list-shell
+<vx-page-shell
   titleKey="budgets.variance.title"
   subtitleKey="budgets.variance.subtitle"
-  [count]="lines().length"
   [loading]="loading()"
   [error]="error()"
-  [empty]="empty()"
   (reload)="load()"
 >
-  <a listActions routerLink="/accounting/budgets" class="secondary-button">{{ 'budgets.variance.budgets' | translate }}</a>
+  <a pageActions routerLink="/accounting/budgets" class="secondary-button">{{ 'budgets.variance.budgets' | translate }}</a>
 
   <vx-date-range
-    listFilters
+    pageControls
     granularity="month"
     [required]="true"
     fromLabelKey="budgets.variance.from"
@@ -20,51 +18,50 @@
     (rangeChange)="onPeriodChange($event)"
   />
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'budgets.variance.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'budgets.variance.empty_help' | translate }}</p>
-  </div>
-
-  <div class="table-container card">
-    <table [appSort]="table.sort" class="data-table variance-table">
-      <thead>
-        <tr>
-          <th appSortHeader="account">{{ 'budgets.variance.account' | translate }}</th>
-          <th appSortHeader="budgetedAmount" class="numeric">{{ 'budgets.variance.budgeted' | translate }}</th>
-          <th appSortHeader="actualAmount" class="numeric">{{ 'budgets.variance.actual' | translate }}</th>
-          <th appSortHeader="difference" class="numeric">{{ 'budgets.variance.difference' | translate }}</th>
-          <th appSortHeader="consumedRatio" class="numeric">{{ 'budgets.variance.consumed' | translate }}</th>
-          <th appSortHeader="unbudgetedActual" class="numeric" [title]="'budgets.variance.outside_budget_hint' | translate">{{ 'budgets.variance.outside_budget' | translate }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of table.rows(); track $index) {
+  @if (empty()) {
+    <vx-empty-state titleKey="budgets.variance.empty_title" descriptionKey="budgets.variance.empty_help" />
+  } @else {
+    <div class="table-container card">
+      <table [appSort]="table.sort" class="data-table variance-table">
+        <thead>
           <tr>
-            <td>{{ line.accountCode }} — {{ name(line) }}</td>
-            <td class="numeric">{{ line.budgetedAmount | vxNumber: '1.2-2' }}</td>
-            <td class="numeric">{{ line.actualAmount | vxNumber: '1.2-2' }}</td>
-            <td class="numeric" [class.positive]="favourable(line)" [class.negative]="!favourable(line)">
-              <lucide-icon [img]="favourable(line) ? FavourableIcon : UnfavourableIcon" size="14" aria-hidden="true"></lucide-icon>
-              {{ line.difference | vxNumber: '1.2-2' }}
-              <span class="sr-only">{{ (favourable(line) ? 'budgets.variance.favourable' : 'budgets.variance.unfavourable') | translate }}</span>
-            </td>
-            <td class="numeric">{{ line.consumedRatio === null ? '—' : (line.consumedRatio | vxPercent) }}</td>
-            <td class="numeric">{{ line.unbudgetedActual === 0 ? '—' : (line.unbudgetedActual | vxNumber: '1.2-2') }}</td>
+            <th appSortHeader="account">{{ 'budgets.variance.account' | translate }}</th>
+            <th appSortHeader="budgetedAmount" class="numeric">{{ 'budgets.variance.budgeted' | translate }}</th>
+            <th appSortHeader="actualAmount" class="numeric">{{ 'budgets.variance.actual' | translate }}</th>
+            <th appSortHeader="difference" class="numeric">{{ 'budgets.variance.difference' | translate }}</th>
+            <th appSortHeader="consumedRatio" class="numeric">{{ 'budgets.variance.consumed' | translate }}</th>
+            <th appSortHeader="unbudgetedActual" class="numeric" [title]="'budgets.variance.outside_budget_hint' | translate">{{ 'budgets.variance.outside_budget' | translate }}</th>
           </tr>
+        </thead>
+        <tbody>
+          @for (line of table.rows(); track $index) {
+            <tr>
+              <td>{{ line.accountCode }} — {{ name(line) }}</td>
+              <td class="numeric">{{ line.budgetedAmount | vxNumber: '1.2-2' }}</td>
+              <td class="numeric">{{ line.actualAmount | vxNumber: '1.2-2' }}</td>
+              <td class="numeric" [class.positive]="favourable(line)" [class.negative]="!favourable(line)">
+                <lucide-icon [img]="favourable(line) ? FavourableIcon : UnfavourableIcon" size="14" aria-hidden="true"></lucide-icon>
+                {{ line.difference | vxNumber: '1.2-2' }}
+                <span class="sr-only">{{ (favourable(line) ? 'budgets.variance.favourable' : 'budgets.variance.unfavourable') | translate }}</span>
+              </td>
+              <td class="numeric">{{ line.consumedRatio === null ? '—' : (line.consumedRatio | vxPercent) }}</td>
+              <td class="numeric">{{ line.unbudgetedActual === 0 ? '—' : (line.unbudgetedActual | vxNumber: '1.2-2') }}</td>
+            </tr>
+          }
+        </tbody>
+        @if (report(); as r) {
+          <tfoot>
+            <tr>
+              <th>{{ 'budgets.variance.total' | translate }} @if (currency()) { ({{ currency() }}) }</th>
+              <th class="numeric">{{ r.totals.budgeted | vxNumber: '1.2-2' }}</th>
+              <th class="numeric">{{ r.totals.actual | vxNumber: '1.2-2' }}</th>
+              <th class="numeric">{{ r.totals.difference | vxNumber: '1.2-2' }}</th>
+              <th></th>
+              <th class="numeric">{{ r.totals.unbudgetedActual | vxNumber: '1.2-2' }}</th>
+            </tr>
+          </tfoot>
         }
-      </tbody>
-      @if (report(); as r) {
-        <tfoot>
-          <tr>
-            <th>{{ 'budgets.variance.total' | translate }} @if (currency()) { ({{ currency() }}) }</th>
-            <th class="numeric">{{ r.totals.budgeted | vxNumber: '1.2-2' }}</th>
-            <th class="numeric">{{ r.totals.actual | vxNumber: '1.2-2' }}</th>
-            <th class="numeric">{{ r.totals.difference | vxNumber: '1.2-2' }}</th>
-            <th></th>
-            <th class="numeric">{{ r.totals.unbudgetedActual | vxNumber: '1.2-2' }}</th>
-          </tr>
-        </tfoot>
-      }
-    </table>
-  </div>
-</vx-list-shell>
+      </table>
+    </div>
+  }
+</vx-page-shell>

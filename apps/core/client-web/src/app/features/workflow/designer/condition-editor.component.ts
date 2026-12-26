@@ -80,7 +80,6 @@ let nextId = 1;
               <div class="ce-leaf__row">
                 @if (item.custom) {
                   <input
-                    class="ce-leaf__var"
                     [attr.list]="listId"
                     [value]="item.var"
                     (input)="patch(item, { var: $any($event.target).value })"
@@ -89,7 +88,7 @@ let nextId = 1;
                     [disabled]="readonly()"
                   />
                 } @else {
-                  <select class="ce-leaf__var" (change)="chooseVariable(item, $any($event.target).value)" [attr.aria-label]="'workflow_engine.field.variable' | translate" [disabled]="readonly()">
+                  <select (change)="chooseVariable(item, $any($event.target).value)" [attr.aria-label]="'workflow_engine.field.variable' | translate" [disabled]="readonly()">
                     @if (!item.var) {
                       <option value="" selected disabled>{{ 'workflow_engine.condition.choose_variable' | translate }}</option>
                     }
@@ -109,7 +108,7 @@ let nextId = 1;
                 }
               </div>
               <div class="ce-leaf__row">
-                <select class="ce-leaf__op" (change)="patch(item, { op: $any($event.target).value })" [attr.aria-label]="'workflow_engine.condition.operator' | translate" [disabled]="readonly()">
+                <select (change)="patch(item, { op: $any($event.target).value })" [attr.aria-label]="'workflow_engine.condition.operator' | translate" [disabled]="readonly()">
                   @for (op of opsFor(item); track op) {
                     <option [value]="op" [selected]="op === item.op">{{ opKey(op) | translate }}</option>
                   }
@@ -117,14 +116,13 @@ let nextId = 1;
                 @if (!isUnary(item.op)) {
                   @switch (inputType(item)) {
                     @case ('boolean') {
-                      <select class="ce-leaf__value" [attr.aria-label]="'workflow_engine.field.value' | translate" (change)="patch(item, { value: $any($event.target).value })" [disabled]="readonly()">
+                      <select [attr.aria-label]="'workflow_engine.field.value' | translate" (change)="patch(item, { value: $any($event.target).value })" [disabled]="readonly()">
                         <option value="true" [selected]="item.value === 'true'">{{ 'workflow_engine.common.yes' | translate }}</option>
                         <option value="false" [selected]="item.value === 'false'">{{ 'workflow_engine.common.no' | translate }}</option>
                       </select>
                     }
                     @default {
                       <input
-                        class="ce-leaf__value"
                         [type]="inputType(item)"
                         [value]="item.value"
                         (input)="patch(item, { value: $any($event.target).value })"

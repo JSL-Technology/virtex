@@ -21,7 +21,7 @@
     </vx-dialog>
   }
 
-  <div class="login-view">
+  <div>
 
     @if (showSsoInput()) {
     <!--
@@ -180,13 +180,12 @@
     -->
     <section class="secondary-auth" [attr.aria-label]="'login.other_sign_in_methods' | translate">
       <app-passkey-button
-        class="provider-cell provider-cell--passkey"
+        class="provider-cell--passkey"
         [iconOnly]="true"
         [showLabel]="true"
         (clicked)="onLoginWithPasskey()"
         [loading]="isLoggingIn() || handoff.status() === 'waiting'"></app-passkey-button>
       <app-social-auth-buttons
-        class="provider-cell provider-cell--social"
         (login)="socialLogin($event)"></app-social-auth-buttons>
     </section>
 

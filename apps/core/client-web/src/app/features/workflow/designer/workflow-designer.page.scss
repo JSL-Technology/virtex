@@ -214,25 +214,6 @@
   }
 }
 
-.wd-select {
-  height: var(--control-height-sm);
-  width: 28px;
-  padding: 0;
-  border: 0;
-  border-start-end-radius: var(--radius-md);
-  border-end-end-radius: var(--radius-md);
-  background: transparent;
-  color: var(--content-secondary);
-  cursor: pointer;
-  appearance: none;
-  text-align: center;
-  @include ds.focus-ring;
-
-  &:hover {
-    background: var(--surface-sunken);
-  }
-}
-
 .wd-zoom {
   @include ds.button-ghost('sm');
   min-width: 52px;
@@ -642,10 +623,6 @@
     color: var(--content-secondary);
     text-align: end;
   }
-}
-
-.sr-only {
-  @include ds.visually-hidden;
 }
 
 // ── Narrow screens: panels overlay the canvas instead of squeezing it ───────

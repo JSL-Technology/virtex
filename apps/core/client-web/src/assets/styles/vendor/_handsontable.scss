@@ -1,0 +1,41 @@
+// =============================================================================
+//  VIRTEX — HANDSONTABLE
+// =============================================================================
+//  La hoja de cálculo trae su propio tema, y su hoja fija `color-scheme: light`: en el tema oscuro
+//  la rejilla seguía blanca dentro de una pantalla negra. Aquí sus variables salen de los tokens,
+//  así que sigue el tema claro, el oscuro y el de alto contraste sin una regla por cada uno.
+//
+//  Solo las variables de las que las demás se derivan; el resto las calcula la biblioteca. Se carga
+//  después de `ht-theme-main.min.css` (ver `styles` en `project.json`), que declara las suyas en el
+//  mismo selector.
+// =============================================================================
+
+.ht-theme-main {
+  //  El del tema de la aplicación, que es quien lo declara en la raíz.
+  color-scheme: inherit;
+
+  --ht-font-family: var(--font-sans);
+  --ht-accent-color: var(--accent-solid);
+  --ht-background-color: var(--surface-raised);
+  --ht-background-secondary-color: var(--surface-sunken);
+  --ht-border-color: var(--border-subtle);
+  --ht-foreground-color: var(--content-primary);
+  --ht-foreground-secondary-color: var(--content-secondary);
+  --ht-disabled-color: var(--content-disabled);
+  --ht-link-color: var(--accent-text);
+
+  --ht-cell-editor-foreground-color: var(--content-primary);
+  --ht-cell-selection-background-color: var(--accent-solid);
+  --ht-cell-error-background-color: var(--error-surface);
+  --ht-cell-success-background-color: var(--success-surface);
+
+  --ht-header-active-border-color: var(--accent-solid);
+  --ht-header-active-foreground-color: var(--accent-on-solid);
+  --ht-header-highlighted-background-color: var(--surface-hover);
+  --ht-header-highlighted-foreground-color: var(--content-primary);
+  --ht-header-row-active-foreground-color: var(--accent-on-solid);
+  --ht-header-row-highlighted-background-color: var(--surface-hover);
+  --ht-header-row-highlighted-foreground-color: var(--content-primary);
+
+  --ht-menu-item-hover-color: var(--content-primary);
+}

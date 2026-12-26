@@ -84,6 +84,10 @@ const ALLOWED_LITERALS = new Map([
     longitud sea la de un color real (3, 4, 6 u 8 dígitos). */
 const HEX = /(?<=[:,(\s])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![0-9a-zA-Z])/g;
 const FUNC_COLOR = /\b(?:rgba?|hsla?)\(\s*[0-9]/g;
+/*  Un color por su nombre, como valor de una propiedad que pinta. `color: white` sobre el acento se
+    lee con el violeta de fábrica y desaparece en la empresa cuya marca es amarilla: lo que va encima
+    de un relleno es `--accent-on-solid`, que se calcula con él. */
+const NAMED_COLOR = /(?:^|[\s;{"'`])(?:color|background(?:-color)?|border(?:-[a-z]+)*|outline(?:-color)?|fill|stroke|(?:box|text)-shadow)\s*:[^;{}\n]*?(?<![\w$-])(white|black|red|green|blue|yellow|orange|purple|pink|gr[ae]y|silver|gold|navy|teal|crimson|tomato|(?:light|dark)(?:gr[ae]y|blue|green|red))(?![\w-])/gim;
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir)) {
@@ -197,6 +201,7 @@ function main() {
 
     const hexes = [...body.matchAll(HEX)].map((m) => m[0]);
     const funcs = [...body.matchAll(FUNC_COLOR)].map((m) => m[0]);
+    hexes.push(...[...body.matchAll(NAMED_COLOR)].map((m) => m[1]));
 
     //  `rgba(var(--x-rgb), .1)` es la forma correcta de componer opacidad y no
     //  debe contarse: solo se marca rgba() con canales numéricos literales.

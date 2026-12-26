@@ -1,0 +1,60 @@
+@use '../../../../assets/styles/design-system' as ds;
+
+:host {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: var(--space-6);
+
+  @include ds.bp-down('md') { padding: var(--space-4); }
+}
+
+.ns {
+  @include ds.surface-card;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 36rem;
+  padding: var(--space-8);
+  text-align: center;
+
+  @include ds.bp-down('md') { padding: var(--space-6) var(--space-4); }
+}
+
+.ns__mark {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--radius-full);
+}
+
+//  El tono dice si puede pasar solo: aviso para un traslado, error para un cierre o una negativa.
+.ns__mark--info { background: var(--accent-surface); color: var(--accent-text); }
+.ns__mark--warning { background: var(--warning-surface); color: var(--warning-text); }
+.ns__mark--danger { background: var(--error-surface); color: var(--error-text); }
+
+.ns__title {
+  margin: 0;
+  @include ds.heading('2xl');
+}
+
+.ns__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  color: var(--content-secondary);
+  line-height: var(--leading-normal);
+}
+
+.ns__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+
+  &:not(:has(> *)) { display: none; }
+}

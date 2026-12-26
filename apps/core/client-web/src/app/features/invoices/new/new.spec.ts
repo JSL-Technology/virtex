@@ -469,7 +469,7 @@ describe('NewInvoicePage', () => {
     expect(invoicesService.previewIssue).toHaveBeenCalledWith('inv-1', component.invoiceForm.getRawValue().fiscalDocumentType || undefined);
     expect(invoicesService.issue).not.toHaveBeenCalled();
 
-    const confirm = document.querySelector<HTMLButtonElement>('app-transition-preview .btn-primary');
+    const confirm = document.querySelector<HTMLButtonElement>('app-transition-preview .primary-button');
     confirm?.click();
     expect(invoicesService.issue).toHaveBeenCalledWith('inv-1', agreedTo('issue_invoice'), component.invoiceForm.getRawValue().fiscalDocumentType || undefined);
     expect(component.issuePreview()).toBeNull();

@@ -14,6 +14,7 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../../shared/val
 import { UsersService } from '../../data/users.service';
 import { SettingsShellService } from '../../shell';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxSpinnerComponent, VxErrorStateComponent, VxEmptyStateComponent } from '../../../../shared/components/feedback';
 
 /** The action types the trail records (`ActionType` on the server). */
 export const AUDIT_ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT', 'LOGIN_FAILED', 'REFRESH', 'IMPERSONATE', 'READ', 'EXPORT'] as const;
@@ -87,7 +88,7 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'app-security-settings-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...VX_SELECT, VxDateRangeComponent, ...FORMAT_PIPES],
+  imports: [VxSpinnerComponent, VxErrorStateComponent, VxEmptyStateComponent, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...VX_SELECT, VxDateRangeComponent, ...FORMAT_PIPES],
   templateUrl: './security.page.html',
   styleUrls: ['./security.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

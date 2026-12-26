@@ -20,6 +20,8 @@ export interface DemoRecords {
   draftInvoice: string;
   quote: string;
   requisition: string;
+  rfq: string;
+  agreement: string;
   order: string;
   draftOrder: string;
   receipt: string;
@@ -44,6 +46,8 @@ export interface DemoRecords {
   budget: string;
   asset: string;
   assetCategory: string;
+  /** Una clase llevada a valor razonable, con un activo: es la única que se puede revaluar. */
+  revaluedCategory: string;
   depreciationRun: string;
 }
 
@@ -106,7 +110,12 @@ export async function fillDemoCompany(company: QaCompanySession): Promise<DemoRe
   await post(`/procurement/orders/${order.id}/send`);
   await post('/procurement/receipts', { orderId: order.id });
   const receipt = await one(`SELECT id FROM purchase_order_receipts WHERE organization_id = $1 LIMIT 1`);
-  await post('/procurement/rfqs', { title: 'QA Café para el trimestre', responseDueDate: inAMonth, supplierIds: [supplier.id], lines: [line] });
+  const rfq = await post('/procurement/rfqs', { title: 'QA Café para el trimestre', responseDueDate: inAMonth, supplierIds: [supplier.id], lines: [line] });
+  await post(`/procurement/rfqs/${rfq.id}/send`);
+  const [asked] = rfq['lines'] as { id: string }[];
+  await post(`/procurement/rfqs/${rfq.id}/quotes`, { supplierId: supplier.id, validUntil: inAMonth, leadTimeDays: 3, lines: [{ rfqLineId: asked.id, unitPrice: 205, taxRate: 0.18 }] });
+  const agreement = await post('/procurement/agreements', { title: 'QA Café del año', supplierId: supplier.id, validFrom: today, validTo: inAMonth, maxAmount: 50000, lines: [{ description: line.description, unitPrice: 205, taxRate: 0.18, maxQuantity: 100 }] });
+  await post(`/procurement/agreements/${agreement.id}/activate`);
   const expense = await accountOf('EXPENSE');
   const serviceFor = (total: number) => ({ vendorId: supplier.id, date: today, dueDate: inAMonth, lines: [{ product: 'QA Servicio de limpieza', quantity: 1, unitPrice: total, total, expenseAccountId: expense }] });
   const draftBill = await post('/accounts-payable', serviceFor(2300));
@@ -116,7 +125,7 @@ export async function fillDemoCompany(company: QaCompanySession): Promise<DemoRe
   const bankAccount = await one(`SELECT id FROM bank_accounts WHERE organization_id = $1 LIMIT 1`);
   await post('/auth/step-up', { scope: 'move_funds', password: QA_OWNER_PASSWORD });
   await post('/accounts-payable/payments', { paymentDate: today, bankAccountId: bankAccount, reference: 'QA-TR-1', lines: [{ vendorBillId: bill.id, amount: 500 }] });
-  const supplierPayment = await one(`SELECT p.id FROM vendor_payment p JOIN payment_batches b ON b.id = p.payment_batch_id WHERE b.organization_id = $1 LIMIT 1`);
+  const supplierPayment = await one(`SELECT id FROM payment_batches WHERE organization_id = $1 LIMIT 1`);
 
   // ── Personas ────────────────────────────────────────────────────────────────────────────────
   const department = await post('/hcm/departments', { name: 'QA Administración', costCenter: 'QA-01' });
@@ -148,17 +157,27 @@ export async function fillDemoCompany(company: QaCompanySession): Promise<DemoRe
   // Se deprecia un mes ya cerrado por el calendario.
   const lastMonth = company.day(-Number(today.slice(8))).slice(0, 7);
   const byCode = (code: string) => one(`SELECT id FROM accounts WHERE organization_id = $1 AND code = '${code}'`);
-  const asset = await post('/fixed-assets', {
-    name: 'QA Cafetera',
-    acquisitionDate: `${lastMonth}-01`,
-    inServiceDate: `${lastMonth}-01`,
-    cost: 60000,
-    usefulLifeMonths: 60,
-    assetAccountId: await byCode('1210'),
-    accumulatedDepreciationAccountId: await byCode('1220'),
-    depreciationExpenseAccountId: await byCode('5500'),
-    capitalization: { method: 'POSTED', offsetAccountId: cash, date: `${lastMonth}-01` },
+  const revaluedCategory = await post('/fixed-assets/categories', {
+    code: 'QA-INM',
+    name: 'QA Inmuebles',
+    measurementModel: 'REVALUATION',
+    revaluationSurplusAccountId: await byCode('3250'),
   });
+  const assetAt = async (name: string, cost: number, categoryId?: string) =>
+    post('/fixed-assets', {
+      name,
+      acquisitionDate: `${lastMonth}-01`,
+      inServiceDate: `${lastMonth}-01`,
+      cost,
+      usefulLifeMonths: 60,
+      assetAccountId: await byCode('1210'),
+      accumulatedDepreciationAccountId: await byCode('1220'),
+      depreciationExpenseAccountId: await byCode('5500'),
+      capitalization: { method: 'POSTED', offsetAccountId: cash, date: `${lastMonth}-01` },
+      ...(categoryId ? { categoryId } : {}),
+    });
+  const asset = await assetAt('QA Cafetera', 60000);
+  await assetAt('QA Local', 900000, revaluedCategory.id);
   await post('/fixed-assets/depreciation-runs', { period: lastMonth });
   const depreciationRun = await one(`SELECT id FROM fixed_asset_depreciation_runs WHERE organization_id = $1 LIMIT 1`);
 
@@ -189,6 +208,8 @@ export async function fillDemoCompany(company: QaCompanySession): Promise<DemoRe
     draftInvoice: draftInvoice.id,
     quote: quote.id,
     requisition: requisition.id,
+    rfq: rfq.id,
+    agreement: agreement.id,
     order: order.id,
     draftOrder: draftOrder.id,
     receipt,
@@ -213,6 +234,7 @@ export async function fillDemoCompany(company: QaCompanySession): Promise<DemoRe
     budget: budget.id,
     asset: asset.id,
     assetCategory,
+    revaluedCategory: revaluedCategory.id,
     depreciationRun,
   };
 }

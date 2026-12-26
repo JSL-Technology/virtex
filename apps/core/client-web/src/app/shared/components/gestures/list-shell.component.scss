@@ -25,14 +25,10 @@
 
 // ── Encabezado ────────────────────────────────────────────────────
 .ls__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+  @include ds.window-header;
 }
 
-.ls__identity { min-width: 0; }
+.ls__identity { @include ds.window-lead; }
 
 .ls__title-row {
   display: flex;
@@ -113,6 +109,7 @@
 .ls__search-input {
   flex: 1;
   min-width: 0;
+  padding: 0;
   border: 0;
   background: transparent;
   font-family: inherit;
@@ -208,20 +205,6 @@
   color: var(--content-tertiary);
 }
 
-
-.ls__state-title {
-  margin: 0;
-  font-size: var(--text-md);
-  color: inherit;
-  max-width: 32rem;
-}
-
-.ls__retry {
-  @include ds.button-secondary('md');
-  gap: var(--space-2);
-}
-
-// Inside a page that has its own heading, which names the list: no second heading, no canvas.
 //  Más que una lista: desplaza la página, y ningún bloque cede su alto a los demás.
 .ls--stacked {
   height: auto;
@@ -233,6 +216,7 @@
   }
 }
 
+// Inside a page that has its own heading, which names the list: no second heading, no canvas.
 .ls--embedded {
   height: auto;
   min-height: 0;
@@ -244,4 +228,3 @@
   .ls__header { justify-content: flex-end; }
   .ls__header:has(.ls__actions:empty) { display: none; }
 }
-

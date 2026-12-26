@@ -1,7 +1,9 @@
 import { BrandingService } from '../../core/services/branding';
 import { LanguageService } from '../../core/services/language';
 import { ThemeService } from '../../core/services/theme';
-import { SearchResultTextService } from '../../core/services/search-result-text.service';
+import { ViewportService } from '../../core/services/viewport.service';
+import { TabStateService } from '../../core/tabs/tab-state.service';
+import { TabSearchService } from '../../core/tabs/tab-search.service';
 import { RoleNamePipe } from '../../shared/pipes/role-name.pipe';
 // ../app/layout/main/main.layout.ts
 
@@ -13,14 +15,15 @@ import {
   ElementRef,
   HostBinding,
   OnInit,
-  WritableSignal,
+  afterRenderEffect,
   computed,
   effect,
+  linkedSignal,
   untracked,
   viewChild,
 } from '@angular/core';
-import { CommonModule, Location } from '@angular/common';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { Location } from '@angular/common';
+import { NavigationEnd, NavigationSkipped, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs/operators';
 import { SettingsModalComponent } from '../../features/settings/modal/settings-modal.component';
@@ -30,64 +33,33 @@ import { Notification, NotificationCenterService } from '../../core/services/not
 import { NotificationService } from '../../core/services/notification';
 import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle';
 import {
-  SearchService,
-  SearchResultGroup,
-} from '../../core/services/search.service';
-import { Subject, of } from 'rxjs';
-import {
-  debounceTime,
-  switchMap,
-  catchError,
-  distinctUntilChanged,
-  tap,
-} from 'rxjs/operators';
-import {
   LucideAngularModule,
-  Search,
   PlusCircle,
   Bell,
   User,
   Settings,
   LogOut,
   ChevronDown,
-  LayoutDashboard,
-  ShoppingCart,
   Receipt,
   Package,
   Users as ContactsIcon,
-  HardHat,
-  CheckSquare,
-  FolderArchive,
-  Database,
-  UploadCloud,
-  DownloadCloud,
-  BookCopy,
-  BarChartBig,
-  Truck,
   X,
-  ChevronRight,
   ArrowRight,
   FileText,
-  Building,
-  CreditCard,
-  Calendar,
   User as UserIcon2,
-  Box,
-  FileSearch,
-  UserPlus, // ✅ Icono añadido
-  Menu, // ✅ Toggle de sidebar (responsive)
+  UserPlus,
+  Menu,
   ArrowLeft,
-  HelpCircle, // ✅ Ayuda
-  Keyboard, // ✅ Atajos de teclado
-  MessageSquare, // ✅ Feedback (abre submenú)
-  Bug, // ✅ Reportar un problema
-  Lightbulb, // ✅ Sugerir una mejora
-  Sparkles, // Copiloto
-  Star, // ✅ Dejar una valoración
-  Minus, // ✅ Control de ventana: minimizar (escritorio)
-  Square, // ✅ Control de ventana: maximizar (escritorio)
-  Copy, // ✅ Control de ventana: restaurar, dos cuadros superpuestos (escritorio)
-  type LucideIconData,
+  HelpCircle,
+  Keyboard,
+  MessageSquare,
+  Bug,
+  Lightbulb,
+  Sparkles,
+  Star,
+  Minus,
+  Square,
+  Copy,
 } from 'lucide-angular';
 
 import { Sidebar } from '../sidebar/sidebar';
@@ -98,12 +70,12 @@ import { TabContainerComponent } from '../../core/tabs/components/tab-container.
 import { TabPersistenceService } from '../../core/tabs/tab-persistence.service';
 import { TabKeyboardService } from '../../core/tabs/tab-keyboard.service';
 import { TabRouterService } from '../../core/tabs/tab-router.service';
+import { ModalStackService } from '../../shared/components/dialog/modal-stack.service';
 import { DialogHostComponent } from '../../shared/components/dialog-host/dialog-host.component';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { StatusBarComponent } from '../status-bar/status-bar.component';
 import { ModuleRailComponent } from '../module-rail/module-rail.component';
 import { DesktopWindowService } from '../../core/windows/desktop-window.service';
-import { VxSpinnerComponent } from '../../shared/components/feedback';
 import { VxKbdComponent } from '../../shared/components/kbd';
 import { ShortcutsDialogComponent } from '../../shared/components/shortcuts-dialog';
 import { CopilotPanelComponent } from '../../features/ai/copilot/copilot-panel.component';
@@ -111,14 +83,18 @@ import { VxResizeHandleComponent } from '../../shared/components/resize-handle';
 import { ShortcutsService } from '../../core/keyboard/shortcuts.service';
 import { SidebarResizeService } from '../../core/services/sidebar-resize.service';
 
-import { ambientRead } from '../../core/http/reads/read-failure';
-import { RecordLinkDirective } from '../../shared/components/record-link';
+import { GlobalSearchComponent } from './components/global-search/global-search.component';
+
+/** The menus that hang from the top bar. Opening one closes the others. */
+type TopbarMenu = 'create' | 'notices' | 'account';
+
+const DRAWER_BUTTON = '[aria-controls="navigation"]';
 
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [RecordLinkDirective, RoleNamePipe,
-    CommonModule,
+  imports: [RoleNamePipe,
+    GlobalSearchComponent,
     RouterLink,
     ThemeToggle,
     LucideAngularModule,
@@ -132,7 +108,7 @@ import { RecordLinkDirective } from '../../shared/components/record-link';
     DialogHostComponent,
     StatusBarComponent,
     ModuleRailComponent,
-    ...FORMAT_PIPES, VxSpinnerComponent, VxKbdComponent, ShortcutsDialogComponent, VxResizeHandleComponent, CopilotPanelComponent], // ✅ Directiva añadida a los imports
+    ...FORMAT_PIPES, VxKbdComponent, ShortcutsDialogComponent, VxResizeHandleComponent, CopilotPanelComponent],
   templateUrl: './main.layout.html',
   styleUrls: ['./main.layout.scss'],
 })
@@ -165,28 +141,77 @@ export class MainLayout implements OnInit {
     return this.quickCreateIcons[route] ?? FileText;
   }
 
-  // ✅ Lógica para la Modal "Crear Nuevo"
-  isQuickCreateModalOpen: WritableSignal<boolean> = signal(false);
+  protected readonly viewport = inject(ViewportService);
+  protected readonly tabState = inject(TabStateService);
+  protected readonly tabSearch = inject(TabSearchService);
+  private readonly shell = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  toggleQuickCreateModal(): void {
-    this.isQuickCreateModalOpen.update((value) => !value);
-    this.isUserMenuOpen.set(false);
-    this.isNotificationMenuOpen.set(false);
+  /** The open menu of the top bar, if any. */
+  protected readonly openMenu = signal<TopbarMenu | null>(null);
+
+  toggleMenu(menu: TopbarMenu): void {
+    this.isFeedbackOpen.set(false);
+    this.openMenu.update((open) => (open === menu ? null : menu));
   }
 
-  closeQuickCreateModal(): void {
-    this.isQuickCreateModalOpen.set(false);
+  /** A click elsewhere: the focus goes where the person clicked. */
+  closeMenu(menu: TopbarMenu): void {
+    if (this.openMenu() === menu) this.toggleMenu(menu);
   }
-  // --- Fin de la lógica para la modal ---
+
+  /**
+   * Escape, or something chosen in the menu: it closes, and the focus returns to its button (QA B-02).
+   * A window opened from the menu gives the focus back there too, and not to an item that is gone.
+   */
+  leaveMenu(): void {
+    const menu = this.openMenu();
+    if (!menu) return;
+    this.shell.querySelector<HTMLElement>(`[data-menu="${menu}"]`)?.focus();
+    this.toggleMenu(menu);
+  }
+
+  // ── The navigation of a phone ───────────────────────────────────────────────
+  /** Closed whenever the window crosses to the other shell, where there is no drawer. */
+  protected readonly drawerOpen = linkedSignal({ source: this.viewport.compact, computation: () => false });
+  /** The search has the whole bar (a phone's only). */
+  protected readonly searchExpanded = linkedSignal({ source: this.viewport.compact, computation: () => false });
+  private readonly drawer = viewChild.required<ElementRef<HTMLElement>>('drawer');
+  private readonly search = viewChild(GlobalSearchComponent);
+
+  /** Where the focus goes when the drawer closes: its button, unless a screen was chosen in it. */
+  private afterDrawer = DRAWER_BUTTON;
+
+  private readonly modals = inject(ModalStackService);
+
+  /** Open, the drawer is a dialog: the focus inside, and nothing behind it answering. */
+  private readonly drawerIsModal = afterRenderEffect((onCleanup) => {
+    if (!this.drawerOpen()) return;
+    const drawer = this.drawer().nativeElement;
+    const leave = this.modals.enter(drawer);
+    drawer.focus();
+    onCleanup(() => {
+      leave();
+      // A window opened from the drawer has the focus already, and keeps it.
+      const active = document.activeElement;
+      if (active === document.body || drawer.contains(active)) this.shell.querySelector<HTMLElement>(this.afterDrawer)?.focus();
+      this.afterDrawer = DRAWER_BUTTON;
+    });
+  });
+
+  openDrawer(): void {
+    this.openMenu.set(null);
+    this.drawerOpen.set(true);
+  }
+
+  closeDrawer(): void {
+    this.drawerOpen.set(false);
+  }
 
   isGracePeriodActive(): boolean {
     const org = this.authService.currentUser()?.organization;
     if (!org?.gracePeriodEnd) return false;
     return new Date(org.gracePeriodEnd) > new Date();
   }
-
-  /** The bell's button, so closing its panel with Escape returns the focus there. */
-  private readonly notificationButton = viewChild<ElementRef<HTMLButtonElement>>('notificationButton');
 
   /**
    * The company's brand — colour, typeface, logo — comes from the server whenever a company opens,
@@ -209,53 +234,20 @@ export class MainLayout implements OnInit {
     this.tabPersistence.restoreState();
     this.tabKeyboard.init();
 
-    // Cierra el overlay del sidebar (móvil) al navegar a otra pestaña.
+    // Something was chosen in the drawer —even the screen already open—: it closes, and the focus goes
+    // to that screen.
     this.router.events
-      .pipe(filter((e) => e instanceof NavigationEnd))
-      .subscribe(() => this.closeSidebar());
-    this.searchQuery$
-      .pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        tap((query) => {
-          if (query.trim().length > 0) {
-            this.isSearchLoading.set(true);
-            this.isSearchOpen.set(true);
-          } else {
-            this.isSearchLoading.set(false);
-            this.isSearchOpen.set(false);
-            this.searchResults.set([]);
-          }
-        }),
-        switchMap((query) => {
-          if (query.trim().length > 0) {
-            return this.searchService
-              .search(query.trim(), ambientRead())
-              .pipe(
-                tap(() => this.searchFailed.set(false)),
-                catchError(() => {
-                  this.searchFailed.set(true);
-                  return of([] as SearchResultGroup[]);
-                }),
-              );
-          } else {
-            return of([] as SearchResultGroup[]);
-          }
-        }),
-      )
-      .subscribe((results) => {
-        this.searchResults.set(results);
-        this.isSearchLoading.set(false);
+      .pipe(filter((e) => (e instanceof NavigationEnd || e instanceof NavigationSkipped) && this.drawerOpen()))
+      .subscribe(() => {
+        this.afterDrawer = '#main-content';
+        this.drawerOpen.set(false);
       });
   }
-  private elementRef = inject(ElementRef);
+
   authService = inject(AuthService);
   //  El topbar HACE de barra de título en el escritorio. Este servicio dice si
   //  estamos ahí, en qué sistema, y ejecuta las acciones de ventana.
   readonly desktop = inject(DesktopWindowService);
-  private searchService = inject(SearchService);
-  /** Result text shared with the search page, so invoices read the same in both (QA A-19). */
-  protected readonly searchText = inject(SearchResultTextService);
   /** Language and theme in the user menu (QA M-10). */
   protected readonly languageService = inject(LanguageService);
   protected readonly themeService = inject(ThemeService);
@@ -299,33 +291,17 @@ export class MainLayout implements OnInit {
     this.router.navigateByUrl(path);
   }
 
-  isUserMenuOpen = signal(false);
-  isNotificationMenuOpen = signal(false);
-  isFeedbackOpen = signal(false); // acordeón de Feedback dentro del menú de usuario
-  isSidebarOpen = signal(false); // overlay de sidebar en móvil
-  isSearchOpen = signal(false);
+  /** The feedback actions, unfolded inside the account menu. */
+  protected readonly isFeedbackOpen = signal(false);
 
-  toggleSidebar(): void {
-    this.isSidebarOpen.update((v) => !v);
-  }
-
-  closeSidebar(): void {
-    this.isSidebarOpen.set(false);
-  }
-  searchResults = signal<SearchResultGroup[]>([]);
-  /** The last search did not come back: «no results» is not known. */
-  readonly searchFailed = signal(false);
-  isSearchLoading = signal(false);
-  private searchQuery$ = new Subject<string>();
-
-  //  Las clases del armazón, en un solo binding. Aparte del cajón móvil
-  //  (`sidebar-open`), marcan si el topbar actúa como barra de título del
+  //  Las clases del armazón, en un solo binding. Aparte del cajón del teléfono
+  //  (`drawer-open`), marcan si el topbar actúa como barra de título del
   //  escritorio y en qué sistema: el SCSS reordena la rejilla, activa el
   //  arrastre y reserva el hueco de los semáforos según estas clases.
   @HostBinding('class')
   get layoutClass(): string {
     const classes: string[] = [];
-    if (this.isSidebarOpen()) classes.push('sidebar-open');
+    if (this.drawerOpen()) classes.push('drawer-open');
     if (this.desktop.isDesktop()) classes.push('desktop');
     if (this.desktop.isMac()) classes.push('platform-mac');
     if (this.desktop.isWindows()) classes.push('platform-windows');
@@ -367,7 +343,6 @@ export class MainLayout implements OnInit {
   }
 
   // Íconos expuestos a la plantilla
-  protected readonly SearchIcon = Search;
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly BellIcon = Bell;
   protected readonly UserIcon = User;
@@ -375,31 +350,10 @@ export class MainLayout implements OnInit {
   protected readonly LogOutIcon = LogOut;
   protected readonly ChevronDownIcon = ChevronDown;
   protected readonly XIcon = X;
-  protected readonly ChevronRightIcon = ChevronRight;
   protected readonly ArrowRightIcon = ArrowRight;
   protected readonly ArrowLeftIcon = ArrowLeft;
-  protected readonly DashboardIcon = LayoutDashboard;
-  protected readonly MyWorkIcon = HardHat;
-  protected readonly ApprovalsIcon = CheckSquare;
-  protected readonly DocumentsIcon = FolderArchive;
-  protected readonly PackageIcon = Package;
-  protected readonly SalesIcon = ShoppingCart;
-  protected readonly InvoicesIcon = Receipt;
-  protected readonly InventoryIcon = Package;
   protected readonly ContactsIcon = ContactsIcon;
-  protected readonly MastersIcon = Database;
-  protected readonly DataImportsIcon = UploadCloud;
-  protected readonly DataExportsIcon = DownloadCloud;
-  protected readonly AccountingIcon = BookCopy;
-  protected readonly ReportsIcon = BarChartBig;
-  protected readonly PurchasingIcon = Truck;
-  protected readonly FileTextIcon = FileText;
-  protected readonly BuildingIcon = Building;
-  protected readonly CreditCardIcon = CreditCard;
-  protected readonly CalendarIcon = Calendar;
   protected readonly UserIcon2 = UserIcon2;
-  protected readonly BoxIcon = Box;
-  protected readonly FileSearchIcon = FileSearch;
   protected readonly MenuIcon = Menu; // ✅ Toggle de sidebar
   protected readonly HelpCircleIcon = HelpCircle;
   protected readonly KeyboardIcon = Keyboard;
@@ -412,18 +366,6 @@ export class MainLayout implements OnInit {
   protected readonly MaximizeIcon = Square; // Control de ventana
   protected readonly RestoreIcon = Copy; // Control de ventana (maximizada)
   protected readonly CloseWindowIcon = X; // Control de ventana
-
-  toggleUserMenu(): void {
-    this.isUserMenuOpen.update((isOpen) => !isOpen);
-    this.closeNotificationMenu();
-    this.closeQuickCreateModal();
-  }
-
-  toggleNotificationMenu(): void {
-    this.isNotificationMenuOpen.update((isOpen) => !isOpen);
-    this.closeUserMenu();
-    this.closeQuickCreateModal();
-  }
 
   toggleFeedback(): void {
     this.isFeedbackOpen.update((isOpen) => !isOpen);
@@ -438,8 +380,8 @@ export class MainLayout implements OnInit {
    * este método desaparecerá.
    */
   comingSoon(): void {
+    this.leaveMenu();
     this.notifications.showInfo('feedback.coming_soon');
-    this.closeUserMenu();
   }
 
   /**
@@ -454,7 +396,6 @@ export class MainLayout implements OnInit {
 
   toggleCopilot(): void {
     this.isCopilotOpen.update((open) => !open);
-    this.closeUserMenu();
   }
 
   closeCopilot(): void {
@@ -465,8 +406,8 @@ export class MainLayout implements OnInit {
   readonly isShortcutsOpen = signal(false);
 
   openShortcuts(): void {
+    this.leaveMenu();
     this.isShortcutsOpen.set(true);
-    this.closeUserMenu();
   }
 
   closeShortcuts(): void {
@@ -498,20 +439,10 @@ export class MainLayout implements OnInit {
     return false;
   }
 
-  /** Put the cursor in the top-bar search box and select what is there, ready to type over. */
   private focusSearch(): void {
-    const input = (this.elementRef.nativeElement as HTMLElement).querySelector(
-      '.global-search input',
-    ) as HTMLInputElement | null;
-    input?.focus();
-    input?.select();
-  }
-
-  closeUserMenu(): void {
-    this.isUserMenuOpen.set(false);
-    //  El acordeón de Feedback no debe quedar abierto la próxima vez que se
-    //  despliegue el menú de usuario.
-    this.isFeedbackOpen.set(false);
+    this.drawerOpen.set(false);
+    this.openMenu.set(null);
+    this.search()?.focus();
   }
 
   /**
@@ -536,7 +467,7 @@ export class MainLayout implements OnInit {
   //  `no-drag`, escrito aquí una vez para el guardado del doble clic.
   private readonly INTERACTIVE_TOPBAR_SELECTOR =
     'button, a, input, select, textarea, [role="button"], [contenteditable="true"],' +
-    '.global-search, .user-menu, .notification-menu, .quick-create-menu,' +
+    'app-global-search, .user-menu, .notification-menu, .quick-create-menu,' +
     'app-theme-toggle, .window-controls';
 
   goBack(): void {
@@ -547,87 +478,20 @@ export class MainLayout implements OnInit {
     this.location.forward();
   }
 
-  // ✅ Nuevo método para cerrar notificaciones (usado por clickOutside)
-  closeNotificationMenu(): void {
-    this.isNotificationMenuOpen.set(false);
-  }
-
   /** The notice opens what it is about; the panel closes behind it. */
   openNotification(notification: Notification): void {
-    this.closeNotificationMenu();
+    this.leaveMenu();
     this.notificationCenter.open(notification);
-  }
-
-  navigateToSearch(query: string): void {
-    if (query && query.trim().length > 0) {
-      // §2/§12 P0-2: la ruta real es /global-search (sin prefijo /app).
-      this.router.navigate(['/global-search'], {
-        queryParams: { q: query.trim() },
-      });
-      this.closeSearch();
-    }
-  }
-
-  onSearchInput(query: string): void {
-    this.searchQuery$.next(query);
-  }
-
-  onSearchFocus(): void {
-    if (this.searchResults().length > 0) {
-      this.isSearchOpen.set(true);
-    }
-  }
-
-  closeSearch(): void {
-    this.isSearchOpen.set(false);
-  }
-
-  getIconForType(type: string): LucideIconData {
-    if (!type) {
-      return this.FileSearchIcon;
-    }
-
-    const lowerCaseType = type.toLowerCase();
-    const iconMap: Record<string, LucideIconData> = {
-      customers: this.UserIcon2,
-      products: this.BoxIcon,
-      invoices: this.InvoicesIcon,
-      documents: this.FileTextIcon,
-      companies: this.BuildingIcon,
-      payments: this.CreditCardIcon,
-      events: this.CalendarIcon,
-      sales: this.SalesIcon,
-      dashboard: this.DashboardIcon,
-      inventory: this.PackageIcon,
-      contacts: this.ContactsIcon,
-      users: this.UserIcon2,
-      settings: this.SettingsIcon,
-      reports: this.ReportsIcon,
-      purchases: this.PurchasingIcon,
-    };
-
-    return iconMap[lowerCaseType] || this.FileSearchIcon;
-  }
-
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent): void {
-    const searchElement =
-      this.elementRef.nativeElement.querySelector('.global-search');
-    if (searchElement && !searchElement.contains(event.target as Node)) {
-      this.closeSearch();
-    }
   }
 
   @HostListener('document:keydown', ['$event'])
   onDocumentKeydown(event: KeyboardEvent): void {
-    // Escape closes the open header menu and gives the focus back to its button (QA B-02: the
-    // bell's panel stayed open). Only when one is open: Escape belongs to dialogs otherwise.
-    if (event.key === 'Escape' && (this.isNotificationMenuOpen() || this.isUserMenuOpen())) {
-      const notificationsWereOpen = this.isNotificationMenuOpen();
-      this.closeNotificationMenu();
-      this.closeUserMenu();
-      if (notificationsWereOpen) this.notificationButton()?.nativeElement.focus();
+    // Escape closes what the shell has open, and only that: a dialog or a menu inside the drawer takes
+    // its own first.
+    if (event.key === 'Escape' && !event.defaultPrevented && (this.openMenu() || this.drawerOpen())) {
       event.preventDefault();
+      if (this.openMenu()) this.leaveMenu();
+      else this.closeDrawer();
       return;
     }
     // The shortcuts editor owns the keyboard while capturing a new binding; stand down.
@@ -648,7 +512,7 @@ export class MainLayout implements OnInit {
     if (!match?.route) return;
 
     event.preventDefault();
-    this.closeQuickCreateModal();
+    this.openMenu.set(null);
     this.router.navigateByUrl(match.route);
   }
 

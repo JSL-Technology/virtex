@@ -19,24 +19,22 @@
     </div>
   }
 
-  <div listEmpty class="empty-copy">
+  <!--
+    Honest and specific (QA C-06): it used to tell a US company that «the product generates the DGII
+    formats (Dominican Republic) and the SAT electronic accounting (Mexico)» — true, and of no use
+    to it. It now names the company's own country and the reports to prepare with.
+  -->
+  <vx-empty-state listEmpty [params]="{ country: countryName() }"
+    [titleKey]="filesNothing() ? 'fiscal_returns.not_available_title' : 'fiscal_returns.future_year_title'"
+    [descriptionKey]="filesNothing() ? 'fiscal_returns.not_available_help' : null">
     @if (filesNothing()) {
-      <!--
-        Honest and specific (QA C-06): it used to tell a US company that «the product generates the
-        DGII formats (Dominican Republic) and the SAT electronic accounting (Mexico)» — true, and of
-        no use to it. It now names the company's own country and the reports to prepare with.
-      -->
-      <p class="ls__state-title">{{ 'fiscal_returns.not_available_title' | translate: { country: countryName() } }}</p>
-      <p class="ls__state-help">{{ 'fiscal_returns.not_available_help' | translate }}</p>
-      <ul class="fr-reports">
+      <ul action class="fr-reports">
         @for (report of prepareWith(); track report.labelKey) {
           <li><a [appRecordLink]="report.destination">{{ report.labelKey | translate }}</a></li>
         }
       </ul>
-    } @else {
-      <p class="ls__state-title">{{ 'fiscal_returns.future_year_title' | translate }}</p>
     }
-  </div>
+  </vx-empty-state>
 
   @if (!filesNothing()) {
     <p class="fr-hint">{{ 'fiscal_returns.generator_hint' | translate }}</p>

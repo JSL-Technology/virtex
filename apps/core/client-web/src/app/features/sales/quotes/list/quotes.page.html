@@ -13,17 +13,14 @@
 
   <app-inbound-mail-inbox listCreate purpose="ORDERS" />
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'sales.quotes.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'sales.quotes.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="sales.quotes.empty_title" descriptionKey="sales.quotes.empty_help" />
 
-  <div class="quotes__filters" role="group" [attr.aria-label]="'sales.quotes.filter' | translate">
-    <button type="button" class="chip" [class.chip--active]="filter() === null" (click)="setFilter(null)">
+  <div class="chips quotes__filters" role="group" [attr.aria-label]="'sales.quotes.filter' | translate">
+    <button type="button" class="chip" [attr.aria-pressed]="filter() === null" (click)="setFilter(null)">
       {{ 'sales.quotes.all' | translate }}
     </button>
     @for (status of statuses; track status) {
-      <button type="button" class="chip" [class.chip--active]="filter() === status" (click)="setFilter(status)">
+      <button type="button" class="chip" [attr.aria-pressed]="filter() === status" (click)="setFilter(status)">
         {{ 'sales.quotes.status.' + status.toLowerCase() | translate }}
       </button>
     }

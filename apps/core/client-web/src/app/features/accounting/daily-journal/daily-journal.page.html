@@ -43,16 +43,13 @@
     }
   </div>
 
-  <div listEmpty class="journal-empty">
+  <vx-empty-state listEmpty [titleKey]="hasFilters() ? 'accounting.daily_journal.no_entries_filtered' : 'accounting.daily_journal.no_entries_yet'">
     @if (hasFilters()) {
-      <p>{{ 'accounting.daily_journal.no_entries_filtered' | translate }}</p>
-      <button type="button" class="secondary-button" (click)="clearFilters()">
+      <button action type="button" class="secondary-button" (click)="clearFilters()">
         {{ 'accounting.daily_journal.clear_filters' | translate }}
       </button>
-    } @else {
-      <p>{{ 'accounting.daily_journal.no_entries_yet' | translate }}</p>
     }
-  </div>
+  </vx-empty-state>
 
   <div class="table-container card">
     <table class="data-table journal-table">

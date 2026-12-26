@@ -77,7 +77,7 @@
             [placeholder]="documentPlaceholder()"
             [attr.aria-describedby]="isNew() ? null : 'employee-document-help'" />
           @if (!isNew()) {
-            <small id="employee-document-help" class="field__note">{{ 'hcm.employees.form.document_help' | translate }}</small>
+            <small id="employee-document-help" class="field-hint">{{ 'hcm.employees.form.document_help' | translate }}</small>
           }
         </div>
         <!--
@@ -100,7 +100,7 @@
           <span>{{ 'hcm.employees.form.show_sensitive_fields' | translate }}</span>
         </button>
         @if (revealed()) {
-          <p class="revealed">
+          <p class="section-note">
             {{ 'hcm.employees.form.document' | translate }}: <strong>{{ revealed()!.identityDocument || '—' }}</strong>
             ·
             {{ 'hcm.employees.form.bank_account' | translate }}: <strong>{{ revealed()!.bankAccountNumber || '—' }}</strong>
@@ -185,7 +185,7 @@
         -->
         <p class="section-note">{{ 'hcm.employees.form.pay_history_help' | translate }}</p>
 
-        <div class="table-wrapper">
+        <div class="lines-scroll">
           <table class="lines-table">
             <thead>
               <tr>
@@ -202,7 +202,7 @@
                   <td>{{ 'hcm.employees.form.frequency_label.' + pay.payFrequency | translate }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="3" class="muted">{{ 'hcm.employees.form.no_pay' | vxNone }}</td></tr>
+                <tr><td colspan="3" class="text-tertiary">{{ 'hcm.employees.form.no_pay' | vxNone }}</td></tr>
               }
             </tbody>
           </table>
@@ -257,11 +257,11 @@
         </div>
 
         @if (severanceError()) {
-          <p class="section-note error">{{ severanceError()! | translate }}</p>
+          <p class="field-error">{{ severanceError()! | translate }}</p>
         }
 
         @if (severance(); as result) {
-          <div class="table-wrapper">
+          <div class="lines-scroll">
             <table class="lines-table">
               <tbody>
                 <tr>

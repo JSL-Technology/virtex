@@ -90,7 +90,7 @@ describe('CustomerQuickCreateComponent', () => {
     name.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    (inDialog('.quick-create__save') as HTMLButtonElement).click();
+    (inDialog('.primary-button') as HTMLButtonElement).click();
 
     expect(customers.createCustomer).not.toHaveBeenCalled();
   });
@@ -99,7 +99,7 @@ describe('CustomerQuickCreateComponent', () => {
     let answer: unknown = 'nada';
     fixture.componentInstance.resolved.subscribe((customer) => (answer = customer));
 
-    (inDialog('.quick-create__save') as HTMLButtonElement).click();
+    (inDialog('.primary-button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(customers.createCustomer).toHaveBeenCalledWith(
@@ -110,7 +110,7 @@ describe('CustomerQuickCreateComponent', () => {
 
   it('no manda una cadena vacía como documento fiscal', () => {
     //  El servidor validaría `''` COMO documento y respondería 422. Vacío es ausencia, no valor.
-    (inDialog('.quick-create__save') as HTMLButtonElement).click();
+    (inDialog('.primary-button') as HTMLButtonElement).click();
 
     const payload = customers.createCustomer.mock.calls[0][0];
     expect(payload.taxId).toBeUndefined();
@@ -125,11 +125,11 @@ describe('CustomerQuickCreateComponent', () => {
     let answered = false;
     fixture.componentInstance.resolved.subscribe(() => (answered = true));
 
-    (inDialog('.quick-create__save') as HTMLButtonElement).click();
+    (inDialog('.primary-button') as HTMLButtonElement).click();
     tick();
     fixture.detectChanges();
 
-    expect(inDialog('.quick-create__error')?.textContent).toContain(
+    expect(inDialog('.field-error')?.textContent).toContain(
       'El RNC no es válido.',
     );
     //  Y sobre todo: el diálogo NO se cierra, porque cerrarlo devolvería al usuario al formulario
@@ -142,7 +142,7 @@ describe('CustomerQuickCreateComponent', () => {
     let answer: unknown = 'nada';
     fixture.componentInstance.resolved.subscribe((customer) => (answer = customer));
 
-    (inDialog('.quick-create__cancel') as HTMLButtonElement).click();
+    (inDialog('.secondary-button') as HTMLButtonElement).click();
 
     expect(answer).toBeNull();
   });

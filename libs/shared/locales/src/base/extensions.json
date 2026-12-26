@@ -92,11 +92,6 @@
     "en": "Running arbitrary code requires a platform permission.",
     "pt": "Executar código arbitrário requer uma permissão de plataforma."
   },
-  "extensions.loading_runtime": {
-    "es": "Cargando extensiones…",
-    "en": "Loading extensions…",
-    "pt": "A carregar extensões…"
-  },
   "extensions.metered": {
     "es": "Medida",
     "en": "Metered",
@@ -113,9 +108,9 @@
     "pt": "Não encontrámos a extensão «{{pluginName}}»."
   },
   "extensions.none_enabled": {
-    "es": "Este inquilino no tiene ninguna extensión de interfaz habilitada.",
-    "en": "No UI extensions are enabled for this tenant.",
-    "pt": "Este inquilino não tem nenhuma extensão de interface ativada."
+    "es": "Tu empresa no tiene ninguna extensión de interfaz activada.",
+    "en": "Your company has no interface extension enabled.",
+    "pt": "Sua empresa não tem nenhuma extensão de interface ativada."
   },
   "extensions.none_registered_below": {
     "es": "Registra una en «Registrar extensión», debajo de esta lista.",

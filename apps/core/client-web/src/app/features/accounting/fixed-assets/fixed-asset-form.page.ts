@@ -96,7 +96,6 @@ const TAX_CONTROLS = ['keepTaxBook', 'taxCategoryCode', 'taxMethod', 'taxRatePer
     RouterLink,
   ],
   templateUrl: './fixed-asset-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', '../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetFormPage implements OnInit {

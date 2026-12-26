@@ -1,34 +1,23 @@
 {
   "$not_keys_note": "Dotted lower_snake strings that are NOT catalogue keys, even though they look exactly like one. `user.<column>` is a TypeORM sort expression and `invoice.<field>` is a property path in a report query; both share a prefix with a real namespace, so the composed-family check would otherwise ask for them to be declared. 'sales' is here for a third reason: it is a PERMISSION prefix in permissions.util.ts, where 'sales.*' matches 'sales.create'.",
-  "$note": "Key families whose LEAF is composed at runtime from a value the API returned, so no scan for string literals can find them. Two tools need the same list and must not keep separate copies: verify-catalogues.mjs treats them as USED (without this it reports them dead, and pruning would delete exactly the keys whose absence is hardest to see -- the badge that renders a stored English word because its translation is gone), and translation-coverage.spec asserts every value exists in every language.\n\nValues are written as the SOURCE spells them -- SCREAMING_SNAKE for a TypeORM enum, camelCase for a DTO field, kebab for a coverage level -- and normalised to the catalogue's spelling by normalizeKey, exactly as the runtime does. An empty array means the domain is open (any permission name, any DTO property), so the family is only registered as used and its completeness cannot be checked.",
+  "$note": "Key families whose LEAF is composed at runtime from a value the API returned, so no scan for string literals can find them. Two tools need the same list and must not keep separate copies: verify-catalogues.mjs treats them as USED (without this it reports them dead, and pruning would delete exactly the keys whose absence is hardest to see -- the badge that renders a stored English word because its translation is gone), and translation-coverage.spec asserts every value exists in every language.\n\nValues are written as the SOURCE spells them -- SCREAMING_SNAKE for a TypeORM enum, camelCase for a DTO field, kebab for a coverage level -- and normalised to the catalogue's spelling by normalizeKey, exactly as the runtime does. A family whose values a type declares says where instead of copying them: `{ \"from\": \"path#Name\" }`, an enum, a union, a constant or a field of an interface (`Run.trigger`), and `Name.*` for the values of a constant's properties. `and` adds what the screen composes besides; `without` leaves one out and says why. The hand-kept copies had fallen behind eleven of those types, and what was missing showed as a code between brackets.\n\nAn empty array means the domain is open (any permission name, any DTO property), so the family is only registered as used and its completeness cannot be checked.",
   "families": {
     "consequences": [],
-    "accounting.account_form.fx_treatment_option": [
-      "REVALUED",
-      "HISTORICAL"
-    ],
-    "accounting.account_nature": [
-      "DEBIT",
-      "CREDIT"
-    ],
-    "accounting.account_type": [
-      "ASSET",
-      "LIABILITY",
-      "EQUITY",
-      "REVENUE",
-      "EXPENSE"
-    ],
-    "accounting.annual_close.status": [
-      "OPEN",
-      "CLOSED",
-      "LOCKED"
-    ],
-    "accounting.cash_flow_category": [
-      "OPERATING",
-      "INVESTING",
-      "FINANCING",
-      "NONE"
-    ],
+    "accounting.account_form.fx_treatment_option": {
+      "from": "libs/shared/types/src/lib/accounting/fx-treatment.contract.ts#FX_TREATMENTS"
+    },
+    "accounting.account_nature": {
+      "from": "apps/backend/api/src/app/chart-of-accounts/enums/account-enums.ts#AccountNature"
+    },
+    "accounting.account_type": {
+      "from": "libs/shared/types/src/lib/accounting/account-classification.contract.ts#ACCOUNT_CATEGORIES_BY_TYPE"
+    },
+    "accounting.annual_close.status": {
+      "from": "apps/backend/api/src/app/accounting/entities/fiscal-year.entity.ts#FiscalYearStatus"
+    },
+    "accounting.cash_flow_category": {
+      "from": "apps/backend/api/src/app/chart-of-accounts/enums/account-enums.ts#CashFlowCategory"
+    },
     "accounting.categories": [
       "CURRENT_ASSET",
       "NON_CURRENT_ASSET",
@@ -52,106 +41,71 @@
       "STATUS_VOID",
       "STATUS_REJECTED"
     ],
-    "accounting.journal_type": [
-      "SALES",
-      "PURCHASES",
-      "CASH",
-      "BANK",
-      "GENERAL"
-    ],
+    "accounting.journal_type": {
+      "from": "apps/backend/api/src/app/journal-entries/entities/journal.entity.ts#JournalType"
+    },
     "accounting.periods": [
       "STATUS_OPEN",
       "STATUS_CLOSED"
     ],
-    "accounting.reconciliation.confidence": [
-      "safe",
-      "review"
-    ],
-    "accounting.reconciliation.import.structured_file": [
-      "ofx",
-      "camt053"
-    ],
-    "accounting.reconciliation.match_reason": [
-      "amount",
-      "same_day",
-      "near_date",
-      "reference",
-      "words",
-      "learned"
-    ],
-    "accounting.reconciliation.status": [
-      "IMPORTING",
-      "IMPORTED",
-      "FAILED",
-      "RECONCILED"
-    ],
+    "accounting.reconciliation.confidence": {
+      "from": "apps/core/client-web/src/app/features/accounting/data/reconciliation.service.ts#SuggestionConfidence",
+      "without": {
+        "none": "a transaction without a suggestion shows no badge"
+      }
+    },
+    "accounting.reconciliation.import.structured_file": {
+      "from": "apps/backend/api/src/app/reconciliation/parsers/bank-file-parsers.ts#BankFileFormat",
+      "without": {
+        "csv": "a CSV is the format that is mapped by hand, and this names the ones that are not"
+      }
+    },
+    "accounting.reconciliation.match_reason": {
+      "from": "apps/backend/api/src/app/reconciliation/reconciliation.service.ts#MatchReason"
+    },
+    "accounting.reconciliation.status": {
+      "from": "apps/backend/api/src/app/reconciliation/entities/bank-statement.entity.ts#StatementStatus"
+    },
     "accounts_payable.capture.arithmetic": [
       "lines_vs_subtotal",
       "subtotal_tax_vs_total"
     ],
-    "accounts_payable.capture.document_error": [
-      "format",
-      "unknown_type",
-      "check_digit"
-    ],
-    "accounts_payable.capture.document_warning": [
-      "no_tax_credit",
-      "credit_note_on_bill",
-      "sales_only_type"
-    ],
-    "accounts_payable.debit_notes.status": [
-      "POSTED",
-      "VOIDED"
-    ],
-    "accounts_payable.payments.status": [
-      "PENDING",
-      "PROCESSING",
-      "PAID",
-      "VOID"
-    ],
-    "accounts_payable.status": [
-      "DRAFT",
-      "PENDING_APPROVAL",
-      "ON_HOLD",
-      "OPEN",
-      "PARTIALLY_PAID",
-      "PAID",
-      "VOID",
-      "REJECTED"
-    ],
+    "accounts_payable.capture.document_error": {
+      "from": "apps/backend/api/src/app/markets/contracts/purchases.ts#ReceivedDocumentError"
+    },
+    "accounts_payable.capture.document_warning": {
+      "from": "apps/backend/api/src/app/markets/do/purchases.ts#ReceivedNcfWarning"
+    },
+    "accounts_payable.debit_notes.status": {
+      "from": "apps/backend/api/src/app/accounts-payable/entities/vendor-debit-note.entity.ts#VendorDebitNoteStatus"
+    },
+    "accounts_payable.payments.status": {
+      "from": "apps/backend/api/src/app/accounts-payable/entities/payment-batch.entity.ts#PaymentBatchStatus"
+    },
+    "accounts_payable.status": {
+      "from": "apps/backend/api/src/app/accounts-payable/entities/vendor-bill.entity.ts#VendorBillStatus"
+    },
     "ai.admin.feature": [
       "vision",
       "forecasting",
       "anomalies",
       "explanations"
     ],
-    "ai.admin.run_kind": [
-      "forecast",
-      "anomaly"
-    ],
-    "ai.admin.run_status": [
-      "QUEUED",
-      "RUNNING",
-      "SUCCEEDED",
-      "FAILED"
-    ],
-    "ai.admin.state": [
-      "available",
-      "not_in_plan",
-      "provider_missing"
-    ],
-    "ai.admin.usage_feature": [
-      "anomaly_narrative",
-      "bill_capture",
-      "column_mapping",
-      "compose",
-      "copilot",
-      "deep_analysis",
-      "order_intake",
-      "product_image_embedding",
-      "product_vision",
-      "reconcile_ambiguous"
-    ],
+    "ai.admin.run_kind": {
+      "from": "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.ts#AiSettingsPage.runKinds"
+    },
+    "ai.admin.run_status": {
+      "from": "apps/backend/api/src/app/ai/entities/ai-model-run.entity.ts#AiModelRunStatus"
+    },
+    "ai.admin.state": {
+      "from": "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.ts#Availability"
+    },
+    "ai.admin.usage_feature": {
+      "from": "apps/backend/api/src/app/ai/gateway/ai-models.ts#AiFeature",
+      "and": [
+        "product_image_embedding"
+      ]
+    },
     "ai.agents.agent": [
       "replenishment"
     ],
@@ -165,46 +119,21 @@
       "DRAFT",
       "PENDING_APPROVAL"
     ],
-    "ai.agents.status": [
-      "SUCCEEDED",
-      "FAILED",
-      "NOTHING_TO_DO"
-    ],
-    "ai.agents.trigger": [
-      "SCHEDULED",
-      "MANUAL",
-      "WORKFLOW"
-    ],
-    "ai.agents.verdict": [
-      "UP",
-      "DOWN",
-      "REPORT"
-    ],
-    "ai.anomalies.category_label": [
-      "sales",
-      "purchases",
-      "inventory",
-      "cash",
-      "security"
-    ],
-    "ai.anomalies.detector": [
-      "rule_duplicate_vendor_bill",
-      "rule_sale_below_cost",
-      "rule_pos_cancellations",
-      "rule_large_inventory_adjustment",
-      "timeseries_branch_sales",
-      "outlier_invoice",
-      "forensic_benford",
-      "rule_duplicate_customer_payment",
-      "rule_vendor_overpayment",
-      "rule_three_way_match",
-      "rule_returns_spike",
-      "rule_price_change",
-      "rule_invoiced_price",
-      "rule_discount",
-      "rule_post_issue_change",
-      "rule_off_hours"
-    ],
+    "ai.agents.status": {
+      "from": "apps/backend/api/src/app/ai/entities/ai-agent-run.entity.ts#AiAgentRun.status"
+    },
+    "ai.agents.trigger": {
+      "from": "apps/backend/api/src/app/ai/entities/ai-agent-run.entity.ts#AiAgentRun.trigger"
+    },
+    "ai.agents.verdict": {
+      "from": "apps/backend/api/src/app/ai/entities/ai-message-feedback.entity.ts#AiMessageVerdict"
+    },
+    "ai.anomalies.category_label": {
+      "from": "apps/core/client-web/src/app/features/ai/anomalies/anomalies.page.ts#AnomaliesPage.CATEGORIES"
+    },
+    "ai.anomalies.detector": {
+      "from": "apps/core/client-web/src/app/features/ai/anomalies/anomalies.page.ts#EVIDENCE_FIELDS"
+    },
     "ai.anomalies.evidence": [
       "fiscalNumber",
       "total",
@@ -271,17 +200,12 @@
       "shareOfActivityAtThoseHours",
       "timezone"
     ],
-    "ai.anomalies.severity_label": [
-      "LOW",
-      "MEDIUM",
-      "HIGH",
-      "CRITICAL"
-    ],
-    "ai.anomalies.status_label": [
-      "OPEN",
-      "CONFIRMED",
-      "DISMISSED"
-    ],
+    "ai.anomalies.severity_label": {
+      "from": "apps/backend/api/src/app/ai/entities/ai-anomaly.entity.ts#AiAnomalySeverity"
+    },
+    "ai.anomalies.status_label": {
+      "from": "apps/backend/api/src/app/ai/entities/ai-anomaly.entity.ts#AiAnomalyStatus"
+    },
     "ai.anomalies.value": [
       "same_fiscal_number",
       "same_amount_and_date",
@@ -315,27 +239,21 @@
       "payroll",
       "scenario"
     ],
-    "ai.cashflow.kind": [
-      "RECEIVABLE",
-      "PAYABLE"
-    ],
-    "ai.copilot.chart.unavailable": [
-      "not_allowed",
-      "failed"
-    ],
+    "ai.cashflow.kind": {
+      "from": "apps/backend/api/src/app/ai/entities/ai-cashflow-item.entity.ts#AiCashflowItemKind"
+    },
+    "ai.copilot.chart.unavailable": {
+      "from": "apps/backend/api/src/app/ai/copilot/copilot.service.ts#PublicChart.unavailable"
+    },
     "ai.copilot.proposal": [
       "draft_invoice",
       "draft_quote",
       "draft_purchase_order",
       "draft_payment_reminder"
     ],
-    "ai.copilot.proposal_status": [
-      "PROPOSED",
-      "CONFIRMED",
-      "REJECTED",
-      "FAILED",
-      "EXPIRED"
-    ],
+    "ai.copilot.proposal_status": {
+      "from": "apps/core/client-web/src/app/features/ai/copilot/copilot-api.service.ts#CopilotProposalStatus"
+    },
     "ai.copilot.tool": [
       "anomalies",
       "balance_sheet",
@@ -367,77 +285,36 @@
       "top_sellers_by_branch",
       "show_chart"
     ],
-    "ai.data_quality.reason": [
-      "same_tax_id",
-      "same_barcode",
-      "same_email",
-      "same_phone",
-      "same_code",
-      "similar_name",
-      "different_tax_id"
-    ],
-    "ai.data_quality.status": [
-      "OPEN",
-      "SAME",
-      "NOT_DUPLICATE",
-      "STALE"
-    ],
-    "ai.data_quality.type": [
-      "CUSTOMER",
-      "SUPPLIER",
-      "PRODUCT"
-    ],
-    "ai.manager_report.status": [
-      "queued",
-      "running",
-      "succeeded",
-      "failed"
-    ],
-    "ai.photo.match_reason": [
-      "barcode",
-      "name",
-      "image"
-    ],
-    "ai.policy.feature": [
-      "anomaly_narrative",
-      "bill_capture",
-      "column_mapping",
-      "compose",
-      "copilot",
-      "deep_analysis",
-      "order_intake",
-      "product_vision",
-      "reconcile_ambiguous"
-    ],
-    "ai.predictions.status_label": [
-      "STOCKOUT_RISK",
-      "REORDER",
-      "OVERSTOCK",
-      "DEAD_STOCK",
-      "OK"
-    ],
-    "ai.provenance.source": [
-      "AI_COPILOT",
-      "AI_CAPTURE",
-      "AI_AGENT",
-      "AI_RECONCILIATION",
-      "AI_MAIL",
-      "AI_MCP"
-    ],
-    "approvals.document_type": [
-      "VENDOR_BILL",
-      "PAYMENT_BATCH",
-      "JOURNAL_ENTRY",
-      "PERIOD_REOPENING",
-      "AUDIT_ADJUSTMENT",
-      "PURCHASE_ORDER",
-      "PURCHASE_REQUISITION"
-    ],
-    "billing.checkout": [
-      "applied",
-      "confirming",
-      "unconfirmed"
-    ],
+    "ai.data_quality.reason": {
+      "from": "apps/backend/api/src/app/ai/data-quality/duplicate-matching.ts#DuplicateReason"
+    },
+    "ai.data_quality.status": {
+      "from": "apps/backend/api/src/app/ai/entities/ai-duplicate-suggestion.entity.ts#DuplicateStatus"
+    },
+    "ai.data_quality.type": {
+      "from": "apps/backend/api/src/app/contracts/data-quality/duplicate-sources.contract.ts#DuplicateEntityType"
+    },
+    "ai.manager_report.status": {
+      "from": "apps/backend/api/src/app/ai/entities/ai-report.entity.ts#AiReportStatus"
+    },
+    "ai.photo.match_reason": {
+      "from": "apps/backend/api/src/app/inventory/contracts/product-catalog.contract.ts#ProductMatch.reason"
+    },
+    "ai.policy.feature": {
+      "from": "apps/backend/api/src/app/ai/gateway/ai-models.ts#AiFeature"
+    },
+    "ai.predictions.status_label": {
+      "from": "apps/backend/api/src/app/ai/entities/ai-inventory-insight.entity.ts#AiInventoryStatus"
+    },
+    "ai.provenance.source": {
+      "from": "apps/backend/api/src/app/contracts/ai/provenance.contract.ts#AiProvenanceSource"
+    },
+    "approvals.document_type": {
+      "from": "apps/backend/api/src/app/contracts/approvals/approval-documents.ts#APPROVAL_DOCUMENTS"
+    },
+    "billing.checkout": {
+      "from": "apps/core/client-web/src/app/features/settings/billing/billing.page.ts#Outcome.state"
+    },
     "billing.invoice_status": [
       "draft",
       "open",
@@ -445,11 +322,9 @@
       "uncollectible",
       "void"
     ],
-    "billing.plan_change": [
-      "applied",
-      "confirming",
-      "unconfirmed"
-    ],
+    "billing.plan_change": {
+      "from": "apps/core/client-web/src/app/features/settings/billing/billing.page.ts#Outcome.state"
+    },
     "billing.subscription_status": [
       "active",
       "trialing",
@@ -490,44 +365,21 @@
       "accounting.name",
       "accounting.description"
     ],
-    "collections.action": [
-      "call",
-      "firm_reminder",
-      "reminder",
-      "courtesy_reminder",
-      "await_promise",
-      "wait",
-      "none"
-    ],
-    "collections.kind": [
-      "REMINDER",
-      "CALL",
-      "PROMISE",
-      "NOTE"
-    ],
-    "collections.outcome_option": [
-      "reached",
-      "no_answer",
-      "promised",
-      "disputed",
-      "wrong_contact",
-      "paid_already"
-    ],
-    "collections.reason": [
-      "large_balance",
-      "unlikely_soon",
-      "doubtful",
-      "long_overdue",
-      "broken_promise",
-      "promise_in_date",
-      "recently_contacted",
-      "due_soon"
-    ],
-    "collections.tone_option": [
-      "cordial",
-      "formal",
-      "firm"
-    ],
+    "collections.action": {
+      "from": "apps/backend/api/src/app/collections/collection-priority.ts#CollectionAction"
+    },
+    "collections.kind": {
+      "from": "apps/backend/api/src/app/collections/entities/collection-activity.entity.ts#COLLECTION_ACTIVITY_KINDS"
+    },
+    "collections.outcome_option": {
+      "from": "apps/backend/api/src/app/collections/entities/collection-activity.entity.ts#CallOutcome"
+    },
+    "collections.reason": {
+      "from": "apps/backend/api/src/app/collections/collection-priority.ts#CollectionReason"
+    },
+    "collections.tone_option": {
+      "from": "apps/backend/api/src/app/invoices/dto/compose-invoice-message.dto.ts#MessageTone"
+    },
     "common.dependents": [
       "activities",
       "bin_locations",
@@ -549,40 +401,24 @@
       "timesheets",
       "vendor_bills"
     ],
-    "common.toast": [
-      "SUCCESS",
-      "ERROR",
-      "WARNING",
-      "INFO"
-    ],
-    "currencies.rates.methods": [
-      "IDENTITY",
-      "DIRECT",
-      "INVERSE",
-      "TRIANGULATED"
-    ],
-    "currencies.rates.scopes": [
-      "ALL",
-      "TENANT",
-      "SHARED"
-    ],
-    "currencies.rates.types": [
-      "OFFICIAL",
-      "MARKET",
-      "BUY",
-      "SELL"
-    ],
-    "customer_receipts.method": [
-      "CASH",
-      "BANK_TRANSFER",
-      "CHEQUE",
-      "CARD",
-      "OTHER"
-    ],
-    "customer_receipts.status": [
-      "POSTED",
-      "VOID"
-    ],
+    "common.toast": {
+      "from": "apps/core/client-web/src/app/shared/interfaces/toast.interface.ts#ToastType"
+    },
+    "currencies.rates.methods": {
+      "from": "apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract.ts#ResolvedRate.method"
+    },
+    "currencies.rates.scopes": {
+      "from": "apps/backend/api/src/app/currencies/dto/exchange-rate.dto.ts#RateScope"
+    },
+    "currencies.rates.types": {
+      "from": "apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract.ts#ExchangeRateType"
+    },
+    "customer_receipts.method": {
+      "from": "apps/backend/api/src/app/customers/entities/customer-payment.entity.ts#PaymentMethod"
+    },
+    "customer_receipts.status": {
+      "from": "apps/backend/api/src/app/customers/entities/customer-payment.entity.ts#CustomerPaymentStatus"
+    },
     "data_transfer.datasets": [
       "customers",
       "suppliers",
@@ -594,30 +430,19 @@
       "chart_of_accounts",
       "pos_sales"
     ],
-    "data_transfer.status": [
-      "COMPLETED",
-      "VALIDATED",
-      "FAILED",
-      "PARTIAL"
-    ],
-    "documents.templates.type": [
-      "NONE",
-      "INVOICE",
-      "QUOTE",
-      "EMAIL",
-      "CONTRACT",
-      "OTHER"
-    ],
+    "data_transfer.status": {
+      "from": "apps/backend/api/src/app/data-transfer/entities/data-transfer-run.entity.ts#DataTransferStatus"
+    },
+    "documents.templates.type": {
+      "from": "apps/backend/api/src/app/documents/entities/document-node.entity.ts#DocumentTemplateType"
+    },
     "errors": [],
-    "extensions.run_status": [
-      "success",
-      "execution_failed"
-    ],
-    "extensions.status": [
-      "ACTIVE",
-      "DISABLED",
-      "REVOKED"
-    ],
+    "extensions.run_status": {
+      "from": "apps/core/client-web/src/app/features/extensions/extensions.service.ts#ExecuteExtensionResult.status"
+    },
+    "extensions.status": {
+      "from": "apps/backend/api/src/app/extensions/entities/plugin.entity.ts#PluginStatus"
+    },
     "fiscal.ar": [],
     "fiscal.br": [],
     "fiscal.cl": [],
@@ -638,237 +463,119 @@
       "business_closure",
       "books_lost_or_stolen"
     ],
-    "fiscal_returns.states": [
-      "missing",
-      "overdue",
-      "generated",
-      "submitted",
-      "changed"
-    ],
-    "fixed_assets.capitalization.methods": [
-      "VENDOR_BILL",
-      "JOURNAL_ENTRY",
-      "POSTED",
-      "UNLINKED"
-    ],
-    "fixed_assets.conventions": [
-      "FULL_MONTH",
-      "NEXT_MONTH",
-      "MID_MONTH",
-      "DAILY"
-    ],
-    "fixed_assets.events.part_measures": [
-      "units",
-      "cost",
-      "share"
-    ],
-    "fixed_assets.events.subtitle": [
-      "ADDITION",
-      "IMPAIRMENT",
-      "IMPAIRMENT_REVERSAL",
-      "REVALUATION",
-      "PARTIAL_DISPOSAL",
-      "TRANSFER"
-    ],
-    "fixed_assets.events.title": [
-      "ADDITION",
-      "IMPAIRMENT",
-      "IMPAIRMENT_REVERSAL",
-      "REVALUATION",
-      "PARTIAL_DISPOSAL",
-      "TRANSFER"
-    ],
-    "fixed_assets.events.types": [
-      "ADDITION",
-      "IMPAIRMENT",
-      "IMPAIRMENT_REVERSAL",
-      "REVALUATION",
-      "PARTIAL_DISPOSAL",
-      "TRANSFER"
-    ],
-    "fixed_assets.measurement.models": [
-      "COST",
-      "REVALUATION"
-    ],
-    "fixed_assets.measurement.transfers": [
-      "ON_USE",
-      "ON_DISPOSAL",
-      "NONE"
-    ],
-    "fixed_assets.methods": [
-      "STRAIGHT_LINE",
-      "DOUBLE_DECLINING_BALANCE",
-      "SUM_OF_YEARS_DIGITS",
-      "DECLINING_BALANCE"
-    ],
-    "fixed_assets.reconciliation.reasons": [
-      "NEVER_LINKED",
-      "SOURCE_NOT_POSTED",
-      "SOURCE_REVERSED",
-      "SOURCE_LATER"
-    ],
-    "fixed_assets.reconciliation.roles": [
-      "COST",
-      "ACCUMULATED",
-      "IMPAIRMENT",
-      "BOTH",
-      "SURPLUS"
-    ],
-    "fixed_assets.run.skip_reasons": [
-      "missing_accounts",
-      "missing_retained_earnings"
-    ],
-    "fixed_assets.runs.trigger": [
-      "SCHEDULE",
-      "PERIOD_CLOSE",
-      "MANUAL",
-      "DISPOSAL"
-    ],
-    "fixed_assets.status": [
-      "IN_USE",
-      "SOLD",
-      "DISPOSED"
-    ],
-    "fixed_assets.tax_book.states": [
-      "posted",
-      "projected",
-      "partial"
-    ],
-    "fixed_assets.tax_methods": [
-      "STRAIGHT_LINE",
-      "DECLINING_BALANCE"
-    ],
-    "hcm.employees.form.frequency_label": [
-      "WEEKLY",
-      "BIWEEKLY",
-      "MONTHLY"
-    ],
-    "hcm.employees.status_label": [
-      "ACTIVE",
-      "SUSPENDED",
-      "TERMINATED"
-    ],
+    "fiscal_returns.states": {
+      "from": "apps/core/client-web/src/app/features/accounting/fiscal-returns/fiscal-returns.page.ts#CellState"
+    },
+    "fixed_assets.capitalization.methods": {
+      "from": "apps/backend/api/src/app/fixed-assets/entities/fixed-asset.entity.ts#FixedAssetCapitalization"
+    },
+    "fixed_assets.conventions": {
+      "from": "libs/shared/types/src/lib/accounting/depreciation-convention.contract.ts#DEPRECIATION_CONVENTIONS"
+    },
+    "fixed_assets.events.part_measures": {
+      "from": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset-event.page.ts#PartMeasure"
+    },
+    "fixed_assets.events.subtitle": {
+      "from": "apps/backend/api/src/app/fixed-assets/entities/fixed-asset-event.entity.ts#FixedAssetEventType"
+    },
+    "fixed_assets.events.title": {
+      "from": "apps/backend/api/src/app/fixed-assets/entities/fixed-asset-event.entity.ts#FixedAssetEventType"
+    },
+    "fixed_assets.events.types": {
+      "from": "apps/backend/api/src/app/fixed-assets/entities/fixed-asset-event.entity.ts#FixedAssetEventType"
+    },
+    "fixed_assets.measurement.models": {
+      "from": "apps/backend/api/src/app/fixed-assets/entities/fixed-asset-category.entity.ts#MeasurementModel"
+    },
+    "fixed_assets.measurement.transfers": {
+      "from": "apps/backend/api/src/app/fixed-assets/entities/fixed-asset-category.entity.ts#SurplusTransfer"
+    },
+    "fixed_assets.methods": {
+      "from": "apps/backend/api/src/app/fixed-assets/entities/fixed-asset.entity.ts#DepreciationMethod"
+    },
+    "fixed_assets.reconciliation.reasons": {
+      "from": "apps/backend/api/src/app/fixed-assets/capitalization.service.ts#UnlinkedReason"
+    },
+    "fixed_assets.reconciliation.roles": {
+      "from": "apps/backend/api/src/app/fixed-assets/capitalization.service.ts#ReconciliationRole"
+    },
+    "fixed_assets.run.skip_reasons": {
+      "from": "apps/backend/api/src/app/fixed-assets/depreciation.service.ts#DepreciationSkipReason"
+    },
+    "fixed_assets.runs.trigger": {
+      "from": "apps/backend/api/src/app/fixed-assets/entities/fixed-asset-depreciation-run.entity.ts#DepreciationRunTrigger"
+    },
+    "fixed_assets.status": {
+      "from": "apps/backend/api/src/app/fixed-assets/entities/fixed-asset.entity.ts#FixedAssetStatus"
+    },
+    "fixed_assets.tax_book.states": {
+      "from": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset.page.ts#TaxYear.state"
+    },
+    "fixed_assets.tax_methods": {
+      "from": "apps/core/client-web/src/app/features/accounting/data/fixed-assets.service.ts#TaxDepreciationMethod"
+    },
+    "hcm.employees.form.frequency_label": {
+      "from": "apps/backend/api/src/app/hcm/entities/employee-compensation.entity.ts#PayFrequency"
+    },
+    "hcm.employees.status_label": {
+      "from": "apps/backend/api/src/app/hcm/entities/employee.entity.ts#EmploymentStatus"
+    },
     "identity_document": [],
-    "inbound_mail.attachment_reason": [
-      "empty",
-      "too_large",
-      "not_allowed",
-      "macros",
-      "encrypted",
-      "unpacks_too_large",
-      "unreadable_image",
-      "infected",
-      "unscannable",
-      "count",
-      "not_in_plan",
-      "reader_unavailable"
-    ],
-    "inbound_mail.bill_reason": [
-      "unknown_supplier",
-      "other_buyer",
-      "not_a_bill",
-      "possible_duplicate",
-      "document_number",
-      "arithmetic",
-      "unmatched_lines",
-      "no_total",
-      "rejected_by_rules"
-    ],
-    "inbound_mail.inbox_title": [
-      "BILLS",
-      "ORDERS"
-    ],
-    "inbound_mail.order_reason": [
-      "unknown_customer",
-      "unmatched_items",
-      "no_items",
-      "rejected_by_rules"
-    ],
-    "inbound_mail.purpose": [
-      "BILLS",
-      "ORDERS"
-    ],
-    "inbound_mail.purpose_help": [
-      "BILLS",
-      "ORDERS"
-    ],
+    "inbound_mail.attachment_reason": {
+      "from": "apps/core/client-web/src/app/features/inbound-mail/inbound-mail.service.ts#AttachmentRefusal"
+    },
+    "inbound_mail.bill_reason": {
+      "from": "apps/backend/api/src/app/accounts-payable/inbox/bill-mail.handler.ts#BillReviewReason"
+    },
+    "inbound_mail.inbox_title": {
+      "from": "apps/backend/api/src/app/contracts/inbound-mail/inbound-mail.contract.ts#InboundMailPurpose"
+    },
+    "inbound_mail.order_reason": {
+      "from": "apps/backend/api/src/app/sales/inbox/order-mail.handler.ts#OrderReviewReason"
+    },
+    "inbound_mail.purpose": {
+      "from": "apps/backend/api/src/app/contracts/inbound-mail/inbound-mail.contract.ts#InboundMailPurpose"
+    },
+    "inbound_mail.purpose_help": {
+      "from": "apps/backend/api/src/app/contracts/inbound-mail/inbound-mail.contract.ts#InboundMailPurpose"
+    },
     "inbound_mail.record": [
       "vendor_bill",
       "quote"
     ],
-    "inbound_mail.status": [
-      "RECEIVED",
-      "PROCESSING",
-      "PROCESSED",
-      "NEEDS_REVIEW",
-      "REJECTED",
-      "FAILED",
-      "DISMISSED"
-    ],
-    "inflation_adjustment.page.index_source": [
-      "PLATFORM",
-      "COMPANY"
-    ],
-    "inflation_adjustment.page.run_status": [
-      "POSTED",
-      "REVERSED"
-    ],
-    "integrations.webhook_url": [
-      "invalid_url",
-      "scheme_not_allowed",
-      "credentials_in_url",
-      "port_not_allowed",
-      "too_long",
-      "host_unresolvable",
-      "private_address"
-    ],
-    "inventory.common.status": [
-      "DRAFT",
-      "POSTED",
-      "CANCELLED"
-    ],
-    "inventory.stock.level": [
-      "low",
-      "out"
-    ],
-    "inventory.movements.type": [
-      "OPENING",
-      "PURCHASE_RECEIPT",
-      "PURCHASE_RETURN",
-      "SALE_DISPATCH",
-      "SALE_RETURN",
-      "ADJUSTMENT",
-      "TRANSFER_OUT",
-      "TRANSFER_IN",
-      "PRODUCTION_ISSUE",
-      "PRODUCTION_RECEIPT"
-    ],
-    "inventory.lots.status": [
-      "ACTIVE",
-      "QUARANTINE",
-      "RECALLED"
-    ],
-    "inventory.lots.event": [
-      "QUARANTINED",
-      "RELEASED",
-      "RECALLED",
-      "DATES_CORRECTED"
-    ],
-    "pos.scale_label": [
-      "invalid_prefix",
-      "invalid_plu_digits",
-      "invalid_decimals",
-      "invalid_weight_unit",
-      "value_check_digit_needs_4_or_5_digits"
-    ],
-    "pos.scan": [
-      "scale_label_unreadable",
-      "scale_plu_unknown",
-      "scale_label_not_weighed",
-      "scale_label_no_price",
-      "gs1_unknown_gtin",
-      "gs1_expired"
-    ],
+    "inbound_mail.status": {
+      "from": "apps/backend/api/src/app/inbound-mail/entities/inbound-message.entity.ts#InboundMessageStatus"
+    },
+    "inflation_adjustment.page.index_source": {
+      "from": "apps/backend/api/src/app/currencies/price-indices.service.ts#PriceIndexSource"
+    },
+    "inflation_adjustment.page.run_status": {
+      "from": "apps/backend/api/src/app/accounting/entities/inflation-adjustment-run.entity.ts#InflationAdjustmentRunStatus"
+    },
+    "integrations.webhook_url": {
+      "from": "apps/backend/api/src/app/common/net/outbound-address.ts#EndpointRejection"
+    },
+    "inventory.common.status": {
+      "from": "apps/backend/api/src/app/inventory/entities/inventory-adjustment.entity.ts#InventoryAdjustmentStatus"
+    },
+    "inventory.stock.level": {
+      "from": "apps/backend/api/src/app/inventory/dto/stock-query.dto.ts#STOCK_LEVELS"
+    },
+    "inventory.movements.type": {
+      "from": "apps/backend/api/src/app/supply-chain/entities/stock-movement.entity.ts#StockMovementType"
+    },
+    "inventory.lots.status": {
+      "from": "apps/backend/api/src/app/inventory/entities/stock-lot.entity.ts#StockLotStatus"
+    },
+    "inventory.lots.event": {
+      "from": "apps/backend/api/src/app/inventory/entities/stock-lot-event.entity.ts#StockLotEventKind"
+    },
+    "pos.scale_label": {
+      "from": "libs/shared/types/src/lib/store-devices/scale-label.contract.ts#ScaleLabelLayoutProblem"
+    },
+    "pos.scan": {
+      "from": "apps/pos/src/app/domain/scan.ts#ScanRefusal"
+    },
     "pos.weigh.status": [
       "unstable",
       "overload",
@@ -877,35 +584,23 @@
       "unreadable",
       "stable"
     ],
-    "pos.devices": [
-      "device_timeout",
-      "device_unavailable",
-      "serial_unsupported",
-      "serial_port_missing",
-      "network_unsupported",
-      "network_refused"
-    ],
-    "pos.devices.printer_via": [
-      "browser",
-      "serial",
-      "network",
-      "simulator"
-    ],
-    "pos.devices.scale_via": [
-      "none",
-      "serial",
-      "simulator"
-    ],
+    "pos.devices": {
+      "from": "apps/pos/src/app/devices/byte-channel.ts#DeviceFailure"
+    },
+    "pos.devices.printer_via": {
+      "from": "apps/pos/src/app/devices/device-settings.service.ts#PrinterTransport"
+    },
+    "pos.devices.scale_via": {
+      "from": "apps/pos/src/app/devices/device-settings.service.ts#ScaleTransport"
+    },
     "pos.cash_count": [
       "unknown_denomination",
       "repeated_denomination",
       "invalid_quantity"
     ],
-    "inventory.product_form.tracking": [
-      "NONE",
-      "LOT",
-      "SERIAL_NUMBER"
-    ],
+    "inventory.product_form.tracking": {
+      "from": "apps/backend/api/src/app/inventory/entities/product.entity.ts#TrackingMethod"
+    },
     "inventory.reservations.reason": [
       "consumed",
       "issued",
@@ -917,78 +612,30 @@
       "quote",
       "invoice"
     ],
-    "inventory.reservations.status": [
-      "OPEN",
-      "FULFILLED",
-      "RELEASED",
-      "TRANSFERRED",
-      "ALL"
-    ],
-    "invoices.adjustment_reason": [
-      "ANNULMENT",
-      "GOODS_RETURN",
-      "PRICE_REDUCTION",
-      "DETAIL_CORRECTION",
-      "LATE_PAYMENT_INTEREST",
-      "ADDITIONAL_CHARGES",
-      "PRICE_INCREASE",
-      "PENALTY",
-      "OTHER"
-    ],
-    "invoices.detail.regime.hint": [
-      "PENDING",
-      "NOT_CONFIGURED",
-      "SENT",
-      "CONTINGENCY",
-      "ACCEPTED",
-      "ACCEPTED_WITH_OBSERVATIONS",
-      "REJECTED",
-      "ERROR",
-      "UNKNOWN",
-      "WITHDRAWN"
-    ],
-    "invoices.detail.regime.status": [
-      "PENDING",
-      "NOT_CONFIGURED",
-      "SENT",
-      "CONTINGENCY",
-      "ACCEPTED",
-      "ACCEPTED_WITH_OBSERVATIONS",
-      "REJECTED",
-      "ERROR",
-      "UNKNOWN",
-      "WITHDRAWN"
-    ],
-    "invoices.email.tone": [
-      "cordial",
-      "formal",
-      "firm"
-    ],
-    "invoices.payment_method": [
-      "CASH",
-      "CHECK",
-      "CREDIT_CARD",
-      "DEBIT_CARD",
-      "CREDIT",
-      "BANK_TRANSFER",
-      "GIFT_CARD",
-      "SWAP",
-      "OTHER"
-    ],
-    "invoices.status": [
-      "DRAFT",
-      "PENDING",
-      "PAID",
-      "PARTIALLY_PAID",
-      "VOID",
-      "CREDIT_NOTE"
-    ],
-    "ledger.adjustment_type": [
-      "accrual",
-      "deferral",
-      "provision",
-      "general"
-    ],
+    "inventory.reservations.status": {
+      "from": "apps/backend/api/src/app/inventory/dto/stock-query.dto.ts#RESERVATION_STATUSES"
+    },
+    "invoices.adjustment_reason": {
+      "from": "apps/backend/api/src/app/markets/contracts/documents.ts#AdjustmentReason"
+    },
+    "invoices.detail.regime.hint": {
+      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission.entity.ts#FiscalSubmissionStatus"
+    },
+    "invoices.detail.regime.status": {
+      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission.entity.ts#FiscalSubmissionStatus"
+    },
+    "invoices.email.tone": {
+      "from": "apps/backend/api/src/app/invoices/dto/compose-invoice-message.dto.ts#MessageTone"
+    },
+    "invoices.payment_method": {
+      "from": "apps/backend/api/src/app/invoices/entities/invoice.entity.ts#PaymentMethod"
+    },
+    "invoices.status": {
+      "from": "apps/backend/api/src/app/invoices/entities/invoice.entity.ts#InvoiceStatus"
+    },
+    "ledger.adjustment_type": {
+      "from": "apps/backend/api/src/app/journal-entries/dto/period-end-adjustment.dto.ts#AdjustmentType"
+    },
     "ledger.sales": [],
     "legal": [
       "terms.title",
@@ -1052,52 +699,24 @@
       "contact.title",
       "contact.lead"
     ],
-    "legal.contact.topics": [
-      "support",
-      "billing",
-      "privacy",
-      "security",
-      "sales"
-    ],
-    "masters.banks.kind": [
-      "multiple_bank",
-      "savings_credit_bank",
-      "savings_loan_association",
-      "credit_corporation",
-      "other"
-    ],
-    "masters.price_lists.status_label": [
-      "Draft",
-      "Active",
-      "Inactive"
-    ],
-    "masters.units_of_measure.category": [
-      "units",
-      "weight",
-      "length",
-      "area",
-      "volume",
-      "time"
-    ],
-    "notifications.document_type": [
-      "vendor_bill",
-      "journal_entry",
-      "audit_adjustment",
-      "period_reopening",
-      "payment_batch",
-      "purchase_order",
-      "purchase_requisition"
-    ],
-    "organizations.unavailable": [
-      "tenant_moving",
-      "tenant_suspended",
-      "tenant_closed",
-      "organization_suspended",
-      "organization_closed",
-      "other_cell",
-      "cell_closed",
-      "unknown_company"
-    ],
+    "legal.contact.topics": {
+      "from": "apps/core/client-web/src/app/features/legal/legal.page.ts#CONTACT_TOPICS"
+    },
+    "masters.banks.kind": {
+      "from": "apps/backend/api/src/app/treasury/entities/bank.entity.ts#BANK_KINDS"
+    },
+    "masters.price_lists.status_label": {
+      "from": "apps/backend/api/src/app/price-lists/entities/price-list.entity.ts#PriceListStatus"
+    },
+    "masters.units_of_measure.category": {
+      "from": "apps/backend/api/src/app/units-of-measure/dto/create-tenant-unit-of-measure.dto.ts#UNIT_CATEGORIES"
+    },
+    "notifications.document_type": {
+      "from": "apps/backend/api/src/app/contracts/approvals/approval-documents.ts#APPROVAL_DOCUMENTS"
+    },
+    "organizations.unavailable": {
+      "from": "libs/shared/types/src/lib/contracts/auth-user.contract.ts#COMPANY_UNAVAILABLE_REASONS"
+    },
     "overview.activity.item": [],
     "overview.events.item": [],
     "overview.events.kind": [],
@@ -1114,146 +733,74 @@
       "vendor_debit_note",
       "vendor_debit_note_void"
     ],
-    "payroll.concepts.calc_label": [
-      "FIXED",
-      "PERCENTAGE",
-      "HOURLY",
-      "STATUTORY"
-    ],
-    "payroll.concepts.type_label": [
-      "EARNING",
-      "DEDUCTION",
-      "EMPLOYER_CONTRIBUTION"
-    ],
-    "payroll.parameters.base_label": [
-      "SALARY_CAPPED",
-      "PAYROLL_UNCAPPED"
-    ],
-    "payroll.parameters.key_label": [
-      "MIN_WAGE_COTIZABLE",
-      "ISR_ANNUAL_EXEMPT",
-      "BONUS_EMPLOYEE_LEVY_RATE"
-    ],
-    "payroll.parameters.regime_label": [
-      "AFP",
-      "SFS",
-      "SRL",
-      "INFOTEP"
-    ],
-    "payroll.runs.status_label": [
-      "DRAFT",
-      "CALCULATED",
-      "APPROVED",
-      "PAID",
-      "CANCELLED"
-    ],
-    "payroll.runs.type_label": [
-      "REGULAR",
-      "CHRISTMAS_BONUS",
-      "ADJUSTMENT"
-    ],
+    "payroll.concepts.calc_label": {
+      "from": "apps/backend/api/src/app/payroll/entities/payroll-concept.entity.ts#ConceptCalculation"
+    },
+    "payroll.concepts.type_label": {
+      "from": "apps/backend/api/src/app/payroll/entities/payroll-concept.entity.ts#ConceptType"
+    },
+    "payroll.parameters.base_label": {
+      "from": "apps/backend/api/src/app/markets/contracts/payroll.ts#ContributionBase"
+    },
+    "payroll.parameters.key_label": {
+      "from": "apps/backend/api/src/app/payroll/entities/statutory-reference.entity.ts#StatutoryReferenceKey"
+    },
+    "payroll.parameters.regime_label": {
+      "from": "apps/backend/api/src/app/markets/do/payroll/engine.ts#DO_CONTRIBUTION"
+    },
+    "payroll.runs.status_label": {
+      "from": "apps/backend/api/src/app/payroll/entities/payroll-run.entity.ts#PayrollRunStatus"
+    },
+    "payroll.runs.type_label": {
+      "from": "apps/backend/api/src/app/payroll/entities/payroll-run.entity.ts#PayrollRunType"
+    },
     "permissions.actions": [],
     "permissions.groups": [],
-    "pos.discount.kind": [
-      "percent",
-      "amount"
-    ],
-    "pos.pay.method": [
-      "cash",
-      "card",
-      "transfer",
-      "mixed",
-      "other"
-    ],
-    "pos.sale_status": [
-      "PAID",
-      "PENDING",
-      "VOID",
-      "CANCELLED"
-    ],
-    "pos.ticket.document_type": [
-      "B01",
-      "B02",
-      "B04",
-      "E31",
-      "E32",
-      "E34"
-    ],
-    "purchasing.agreements.status": [
-      "DRAFT",
-      "ACTIVE",
-      "CLOSED",
-      "CANCELLED"
-    ],
-    "purchasing.landed_costs.method": [
-      "VALUE",
-      "QUANTITY",
-      "WEIGHT",
-      "VOLUME"
-    ],
-    "purchasing.orders.status_label": [
-      "DRAFT",
-      "PENDING_APPROVAL",
-      "APPROVED",
-      "SENT",
-      "PARTIALLY_RECEIVED",
-      "RECEIVED",
-      "CLOSED",
-      "CANCELLED"
-    ],
-    "purchasing.receipts.status": [
-      "POSTED",
-      "VOID"
-    ],
-    "purchasing.requisitions.status_label": [
-      "DRAFT",
-      "PENDING_APPROVAL",
-      "APPROVED",
-      "REJECTED",
-      "CONVERTED_TO_PO"
-    ],
-    "purchasing.rfqs.quote_status": [
-      "RECEIVED",
-      "AWARDED",
-      "DECLINED"
-    ],
-    "purchasing.rfqs.status": [
-      "DRAFT",
-      "SENT",
-      "AWARDED",
-      "CANCELLED"
-    ],
-    "recurring_entries.frequency": [
-      "DAILY",
-      "WEEKLY",
-      "MONTHLY",
-      "ANNUALLY"
-    ],
-    "register.industries": [
-      "technology",
-      "retail",
-      "manufacturing",
-      "services",
-      "healthcare",
-      "construction",
-      "other"
-    ],
-    "register.steps.plan.resources": [
-      "INVOICES",
-      "USERS",
-      "CUSTOMERS",
-      "SUPPLIERS",
-      "JOURNAL_ENTRIES",
-      "SUBSIDIARIES"
-    ],
-    "relationship_map.category": [
-      "flow",
-      "settlement",
-      "posting",
-      "reversal",
-      "correction",
-      "fiscal"
-    ],
+    "pos.discount.kind": {
+      "from": "apps/pos/src/app/domain/cart.ts#Discount.kind"
+    },
+    "pos.pay.method": {
+      "from": "apps/pos/src/app/domain/payment.ts#PayMethod",
+      "and": [
+        "other"
+      ]
+    },
+    "pos.sale_status": {
+      "from": "apps/backend/api/src/app/pos/entities/pos-sale.entity.ts#PosSaleStatus"
+    },
+    "pos.ticket.document_type": {
+      "from": "apps/pos/src/app/domain/receipt.ts#DO_DOCUMENT_TITLES"
+    },
+    "purchasing.agreements.status": {
+      "from": "apps/backend/api/src/app/procurement/entities/purchase-agreement.entity.ts#PurchaseAgreementStatus"
+    },
+    "purchasing.landed_costs.method": {
+      "from": "apps/backend/api/src/app/supply-chain/entities/landed-cost.entity.ts#LandedCostAllocationMethod"
+    },
+    "purchasing.orders.status_label": {
+      "from": "apps/backend/api/src/app/procurement/entities/purchase-order.entity.ts#PurchaseOrderStatus"
+    },
+    "purchasing.receipts.status": {
+      "from": "apps/backend/api/src/app/procurement/entities/purchase-order-receipt.entity.ts#GoodsReceiptStatus"
+    },
+    "purchasing.requisitions.status_label": {
+      "from": "apps/backend/api/src/app/procurement/entities/purchase-requisition.entity.ts#PurchaseRequisitionStatus"
+    },
+    "purchasing.rfqs.quote_status": {
+      "from": "apps/backend/api/src/app/procurement/entities/supplier-quote.entity.ts#SupplierQuoteStatus"
+    },
+    "purchasing.rfqs.status": {
+      "from": "apps/backend/api/src/app/procurement/entities/purchase-rfq.entity.ts#RfqStatus"
+    },
+    "recurring_entries.frequency": {
+      "from": "apps/backend/api/src/app/journal-entries/entities/recurring-journal-entry.entity.ts#Frequency"
+    },
+    "register.industries": {
+      "from": "apps/core/client-web/src/app/features/settings/company-profile/company-profile.page.ts#INDUSTRIES"
+    },
+    "relationship_map.category": {
+      "from": "apps/backend/api/src/app/relationship-map/contracts/document-flow.contracts.ts#FlowRelationCategory"
+    },
     "relationship_map.csv": [
       "type",
       "number",
@@ -1265,34 +812,12 @@
       "description",
       "depth"
     ],
-    "relationship_map.doc": [
-      "sales_opportunity",
-      "sales_quote",
-      "sales_invoice",
-      "customer_payment",
-      "pos_sale",
-      "fiscal_submission",
-      "purchase_requisition",
-      "purchase_order",
-      "goods_receipt",
-      "vendor_bill",
-      "vendor_debit_note",
-      "vendor_payment",
-      "journal_entry",
-      "bank_transfer",
-      "intercompany_transaction",
-      "inventory_adjustment",
-      "payroll_run",
-      "fixed_asset"
-    ],
-    "relationship_map.module": [
-      "sales",
-      "purchasing",
-      "finance",
-      "inventory",
-      "hr",
-      "assets"
-    ],
+    "relationship_map.doc": {
+      "from": "apps/backend/api/src/app/relationship-map/contracts/document-flow.contracts.ts#FlowDocumentType"
+    },
+    "relationship_map.module": {
+      "from": "apps/backend/api/src/app/relationship-map/contracts/document-flow.contracts.ts#FlowModule"
+    },
     "relationship_map.rel": [
       "quoted",
       "invoiced",
@@ -1312,18 +837,12 @@
       "reversed",
       "modified"
     ],
-    "relationship_map.status": [
-      "draft",
-      "pending",
-      "open",
-      "closed",
-      "cancelled",
-      "unknown"
-    ],
-    "relationship_map.subtype": [
-      "credit_note",
-      "debit_note"
-    ],
+    "relationship_map.status": {
+      "from": "apps/backend/api/src/app/relationship-map/contracts/document-flow.contracts.ts#FlowStatusKind"
+    },
+    "relationship_map.subtype": {
+      "from": "apps/backend/api/src/app/markets/cl/documents.ts#ADJUSTMENT_CODES"
+    },
     "returns.mx.option.tipo_envio": [
       "n",
       "c"
@@ -1334,75 +853,27 @@
       "de",
       "co"
     ],
-    "saas.features": [
-      "group_consolidation",
-      "enterprise_sso",
-      "ai_vision",
-      "ai_forecasting",
-      "ai_anomalies",
-      "ai_assistant",
-      "ai_cashflow",
-      "ai_reconciliation",
-      "ai_collections",
-      "ai_manager_reports",
-      "ai_agents"
-    ],
-    "saas.resources": [
-      "invoices",
-      "users",
-      "customers",
-      "suppliers",
-      "journal_entries",
-      "subsidiaries"
-    ],
-    "sales.quotes.status": [
-      "DRAFT",
-      "SENT",
-      "ACCEPTED",
-      "REJECTED",
-      "INVOICED",
-      "CANCELLED",
-      "EXPIRED"
-    ],
-    "search.group": [
-      "invoices",
-      "products",
-      "customers"
-    ],
-    "settings.fiscal.capability": [
-      "accounting",
-      "taxDetermination",
-      "electronicInvoicing",
-      "periodicReturns",
-      "electronicAccounting",
-      "withholding",
-      "payroll",
-      "debitNotes",
-      "documentCancellation"
-    ],
-    "settings.fiscal.level": [
-      "implemented",
-      "needs-credentials",
-      "needs-configuration",
-      "not-implemented",
-      "not-applicable"
-    ],
-    "settings.pages.withholding.capability": [
-      "accounting",
-      "taxDetermination",
-      "electronicInvoicing",
-      "periodicReturns",
-      "electronicAccounting",
-      "withholding",
-      "payroll"
-    ],
-    "settings.pages.withholding.coverage": [
-      "implemented",
-      "needs-credentials",
-      "needs-configuration",
-      "not-implemented",
-      "not-applicable"
-    ],
+    "saas.features": {
+      "from": "libs/shared/types/src/lib/contracts/plan-features.contract.ts#SAAS_FEATURE_KEYS"
+    },
+    "saas.resources": {
+      "from": "apps/backend/api/src/app/saas/enums/saas-resource.enum.ts#SaasResource"
+    },
+    "sales.quotes.status": {
+      "from": "apps/backend/api/src/app/sales/entities/quote.entity.ts#QuoteStatus",
+      "and": [
+        "EXPIRED"
+      ]
+    },
+    "search.group": {
+      "from": "apps/core/client-web/src/app/layout/main/components/global-search/global-search.component.ts#GROUP_ICONS"
+    },
+    "settings.fiscal.capability": {
+      "from": "apps/backend/api/src/app/markets/contracts/coverage.ts#CoverageCapability"
+    },
+    "settings.fiscal.level": {
+      "from": "apps/backend/api/src/app/markets/contracts/coverage.ts#CoverageLevel"
+    },
     "settings.permission_names": [
       "ai_settings_manage",
       "ai_usage_view",
@@ -1423,54 +894,27 @@
       "users_view",
       "workflows_manage"
     ],
-    "settings.profile.job_titles": [
-      "ceo",
-      "manager",
-      "accountant",
-      "admin",
-      "employee",
-      "other"
-    ],
-    "settings.scope": [
-      "personal",
-      "company",
-      "admin"
-    ],
-    "settings.sections.budget_control_mode": [
-      "block",
-      "warn",
-      "none"
-    ],
-    "settings.sections.inflation_policy": [
-      "NONE",
-      "YEAR_END",
-      "EVERY_PERIOD"
-    ],
-    "settings.sections.rate_type": [
-      "OFFICIAL",
-      "MARKET",
-      "BUY",
-      "SELL"
-    ],
-    "settings.sections.taxpayer_type": [
-      "COMPANY",
-      "INDIVIDUAL",
-      "WITHHOLDING_AGENT",
-      "GOVERNMENT",
-      "FOREIGN"
-    ],
-    "settings.security.action": [
-      "CREATE",
-      "UPDATE",
-      "DELETE",
-      "LOGIN",
-      "LOGOUT",
-      "LOGIN_FAILED",
-      "REFRESH",
-      "IMPERSONATE",
-      "READ",
-      "EXPORT"
-    ],
+    "settings.profile.job_titles": {
+      "from": "apps/backend/api/src/app/users/enums/job-title.enum.ts#JobTitle"
+    },
+    "settings.scope": {
+      "from": "apps/core/client-web/src/app/features/settings/shell/settings-registry.ts#SettingsScope"
+    },
+    "settings.sections.budget_control_mode": {
+      "from": "apps/backend/api/src/app/contracts/accounting/budget-control.contract.ts#BudgetControlMode"
+    },
+    "settings.sections.inflation_policy": {
+      "from": "libs/shared/types/src/lib/accounting/inflation-restatement.contract.ts#InflationAdjustmentPolicy"
+    },
+    "settings.sections.rate_type": {
+      "from": "apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract.ts#ExchangeRateType"
+    },
+    "settings.sections.taxpayer_type": {
+      "from": "apps/backend/api/src/app/markets/contracts/taxes.ts#TaxpayerType"
+    },
+    "settings.security.action": {
+      "from": "apps/backend/api/src/app/audit/entities/audit-log.entity.ts#ActionType"
+    },
     "settings.security.entity": [
       "accounting_periods",
       "ai_organization_settings",
@@ -1541,13 +985,9 @@
       "vendor_debit_note",
       "vendor_payment"
     ],
-    "settings.sequences.type": [
-      "CUSTOMER_INVOICE",
-      "QUOTE",
-      "CREDIT_NOTE",
-      "VENDOR_BILL",
-      "JOURNAL_ENTRY"
-    ],
+    "settings.sequences.type": {
+      "from": "apps/backend/api/src/app/shared/document-sequences/entities/document-sequence.entity.ts#DocumentType"
+    },
     "shared.date_range.day_count": [
       "one",
       "other"
@@ -1556,25 +996,9 @@
       "one",
       "other"
     ],
-    "shared.date_range.preset": [
-      "today",
-      "yesterday",
-      "this_week",
-      "last_week",
-      "last_7_days",
-      "last_30_days",
-      "this_month",
-      "last_month",
-      "next_month",
-      "this_quarter",
-      "last_quarter",
-      "next_quarter",
-      "this_year",
-      "last_year",
-      "next_year",
-      "year_to_date",
-      "last_12_months"
-    ],
+    "shared.date_range.preset": {
+      "from": "apps/core/client-web/src/app/shared/components/date/date-range-presets.ts#DATE_RANGE_PRESETS"
+    },
     "transition.line_count": [
       "one",
       "other"
@@ -1607,25 +1031,18 @@
       "tonne",
       "unit"
     ],
-    "user.role": [
-      "ADMINISTRATOR",
-      "MEMBER",
-      "SELLER",
-      "ACCOUNTANT",
-      "NO_ROLE"
-    ],
-    "user.status": [
-      "PENDING",
-      "ACTIVE",
-      "INACTIVE",
-      "ARCHIVED",
-      "BLOCKED"
-    ],
-    "user.theme_mode": [
-      "light",
-      "dark",
-      "system"
-    ],
+    "user.role": {
+      "from": "apps/backend/api/src/app/roles/enums/role.enum.ts#RoleEnum",
+      "and": [
+        "no_role"
+      ]
+    },
+    "user.status": {
+      "from": "libs/shared/types/src/lib/contracts/auth-user.contract.ts#UserStatusValue"
+    },
+    "user.theme_mode": {
+      "from": "apps/core/client-web/src/app/core/services/theme.ts#ThemeMode"
+    },
     "validation.constraints": [],
     "validation.fields": [],
     "workflow_engine.a11y": [
@@ -1653,17 +1070,12 @@
       "selection_cleared",
       "zoom"
     ],
-    "workflow_engine.connection_style": [
-      "segment",
-      "straight",
-      "bezier",
-      "adaptive-curve"
-    ],
-    "workflow_engine.definition_status": [
-      "DRAFT",
-      "PUBLISHED",
-      "ARCHIVED"
-    ],
+    "workflow_engine.connection_style": {
+      "from": "apps/core/client-web/src/app/features/workflow/data/workflow.service.ts#ConnectionStyle"
+    },
+    "workflow_engine.definition_status": {
+      "from": "apps/backend/api/src/app/workflow-engine/entities/workflow-definition.entity.ts#WorkflowDefinitionStatus"
+    },
     "workflow_engine.designer.branch_count": [
       "one",
       "other"
@@ -1700,11 +1112,9 @@
       "one",
       "other"
     ],
-    "workflow_engine.designer.scheme_hint": [
-      "default",
-      "select",
-      "scroll"
-    ],
+    "workflow_engine.designer.scheme_hint": {
+      "from": "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts#ControlScheme"
+    },
     "workflow_engine.designer.selected": [
       "one",
       "other"
@@ -1713,23 +1123,9 @@
       "one",
       "other"
     ],
-    "workflow_engine.event": [
-      "approval_decided",
-      "approval_requested",
-      "customer_created",
-      "customer_payment_received",
-      "goods_receipt_created",
-      "invoice_created",
-      "invoice_credit_note_created",
-      "invoice_issued",
-      "journal_entry_posted",
-      "purchase_order_created",
-      "quote_accepted",
-      "quote_created",
-      "quote_rejected",
-      "vendor_bill_posted",
-      "vendor_bill_voided"
-    ],
+    "workflow_engine.event": {
+      "from": "apps/backend/api/src/app/contracts/business-events/business-events.contract.ts#BUSINESS_EVENTS.*"
+    },
     "workflow_engine.event_field": [
       "amount",
       "balance",
@@ -1765,24 +1161,12 @@
       "supplier_name",
       "total"
     ],
-    "workflow_engine.event_group": [
-      "accounting",
-      "approvals",
-      "customers",
-      "integration",
-      "purchasing",
-      "sales"
-    ],
-    "workflow_engine.fact": [
-      "lastOutcome",
-      "lastComment",
-      "lastActorUserId",
-      "event",
-      "webhook",
-      "subprocess",
-      "document",
-      "parentInstanceId"
-    ],
+    "workflow_engine.event_group": {
+      "from": "apps/backend/api/src/app/workflow-engine/events/workflow-event.catalogue.ts#WorkflowEventDefinition.group"
+    },
+    "workflow_engine.fact": {
+      "from": "apps/backend/api/src/app/workflow-engine/validation/workflow-graph.validator.ts#ENGINE_VARIABLES"
+    },
     "workflow_engine.fact_field": [
       "ok",
       "status",
@@ -1796,17 +1180,12 @@
       "outcome",
       "comment"
     ],
-    "workflow_engine.fact_group": [
-      "data",
-      "steps",
-      "system"
-    ],
-    "workflow_engine.instance_status": [
-      "RUNNING",
-      "COMPLETED",
-      "CANCELLED",
-      "FAILED"
-    ],
+    "workflow_engine.fact_group": {
+      "from": "apps/core/client-web/src/app/features/workflow/instances/workflow-instance.page.ts#order"
+    },
+    "workflow_engine.instance_status": {
+      "from": "apps/backend/api/src/app/workflow-engine/entities/workflow-instance.entity.ts#WorkflowInstanceStatus"
+    },
     "workflow_engine.instances.open_tasks": [
       "one",
       "other"
@@ -1902,86 +1281,45 @@
       "trigger_event_shared",
       "variable_range_invalid"
     ],
-    "workflow_engine.list.status": [
-      "all",
-      "published",
-      "draft",
-      "pending",
-      "inactive"
-    ],
-    "workflow_engine.node": [
-      "start",
-      "end",
-      "task",
-      "approval",
-      "condition",
-      "action",
-      "timer"
-    ],
-    "workflow_engine.op": [
-      "contains",
-      "ends_with",
-      "eq",
-      "exists",
-      "falsy",
-      "gt",
-      "gte",
-      "in",
-      "lt",
-      "lte",
-      "ne",
-      "nin",
-      "not_contains",
-      "not_exists",
-      "starts_with",
-      "truthy"
-    ],
-    "workflow_engine.outcome": [
-      "approve",
-      "reject",
-      "done",
-      "ok",
-      "error",
-      "return",
-      "sent",
-      "drafted",
-      "skipped",
-      "ordered",
-      "nothing"
-    ],
-    "workflow_engine.palette.category": [
-      "people",
-      "logic",
-      "automation",
-      "flow",
-      "structure"
-    ],
-    "workflow_engine.palette.describe": [
-      "task",
-      "approval",
-      "condition",
-      "timer",
-      "action",
-      "end",
-      "lane"
-    ],
+    "workflow_engine.list.status": {
+      "from": "apps/core/client-web/src/app/features/workflow/list/workflow-list.page.ts#StatusFilter"
+    },
+    "workflow_engine.node": {
+      "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowNodeType"
+    },
+    "workflow_engine.op": {
+      "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowPredicateOp"
+    },
+    "workflow_engine.outcome": {
+      "from": "apps/core/client-web/src/app/features/workflow/data/workflow-labels.ts#KNOWN_OUTCOMES"
+    },
+    "workflow_engine.palette.category": {
+      "from": "apps/core/client-web/src/app/features/workflow/designer/designer-palette.component.ts#PaletteCategory"
+    },
+    "workflow_engine.palette.describe": {
+      "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowNodeType",
+      "and": [
+        "lane"
+      ],
+      "without": {
+        "start": "a process has one start, and it is there from the first moment: the palette does not offer it"
+      }
+    },
     "workflow_engine.publish_warnings.message": [
       "one",
       "other"
     ],
-    "workflow_engine.run_state": [
-      "done",
-      "active",
-      "waiting",
-      "failed",
-      "pending",
-      "cancelled"
-    ],
-    "workflow_engine.task_status": [
-      "OPEN",
-      "COMPLETED",
-      "CANCELLED"
-    ],
+    "workflow_engine.run_state": {
+      "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowToken.state",
+      "and": [
+        "failed",
+        "pending",
+        "cancelled"
+      ]
+    },
+    "workflow_engine.task_status": {
+      "from": "apps/backend/api/src/app/workflow-engine/entities/workflow-task.entity.ts#WorkflowTaskStatus"
+    },
     "workflow_engine.template": [],
     "workflow_engine.timeline": [
       "started_by",
@@ -2002,218 +1340,108 @@
       "cancelled_auto",
       "completed_plain"
     ],
-    "workflow_engine.transition": [
-      "started",
-      "enter",
-      "action",
-      "condition",
-      "task_created",
-      "task_completed",
-      "timer_set",
-      "timer_fired",
-      "completed",
-      "cancelled",
-      "error"
-    ],
-    "workflow_engine.variable_type": [
-      "string",
-      "text",
-      "number",
-      "boolean",
-      "date",
-      "select",
-      "user"
-    ],
-    "workflow_engine.webhook_result": [
-      "ok",
-      "http_error",
-      "timeout",
-      "network_error",
-      "invalid_url",
-      "scheme_not_allowed",
-      "port_not_allowed",
-      "credentials_in_url",
-      "host_unresolvable",
-      "private_address",
-      "method_not_allowed"
-    ],
+    "workflow_engine.variable_type": {
+      "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowVariableType"
+    },
+    "workflow_engine.webhook_result": {
+      "from": "apps/backend/api/src/app/workflow-engine/security/safe-webhook.ts#WebhookResult.reason",
+      "and": [
+        "ok",
+        "http_error"
+      ]
+    },
     "returns.do.option.cierre_fiscal": [
       "03",
       "06",
       "09",
       "12"
     ],
-    "returns.do.option.tipo_anulacion": [
-      "01",
-      "02",
-      "03",
-      "04",
-      "05",
-      "06",
-      "07",
-      "08",
-      "09",
-      "10"
-    ],
+    "returns.do.option.tipo_anulacion": {
+      "from": "apps/backend/api/src/app/markets/do/returns/annulled-608.ts#ANNULMENT_TYPES"
+    },
     "returns.do.option.tss_proceso": [
       "am",
       "ar"
     ],
-    "returns.do.option.tamano_empresa": [
-      "micro",
-      "pequena",
-      "mediana",
-      "grande"
-    ],
+    "returns.do.option.tamano_empresa": {
+      "from": "apps/backend/api/src/app/markets/do/returns/income-tax-advances.ts#CompanySize"
+    },
     "returns.do.option.agropecuario": [
       "si",
       "no"
     ],
-    "pos.journal.fiscal": [
-      "pending",
-      "error"
-    ],
-    "invoices.detail.rejection.cause": [
-      "REJECTED",
-      "NEVER_DELIVERED"
-    ],
-    "invoices.detail.rejection.resolution": [
-      "open",
-      "reissued",
-      "annulled"
-    ],
-    "accounts_payable.received.answer.authority_status": [
-      "PENDING",
-      "CONTINGENCY",
-      "SENT",
-      "ACCEPTED",
-      "ACCEPTED_WITH_OBSERVATIONS",
-      "REJECTED",
-      "ERROR"
-    ],
-    "settings.fiscal.contingency.state": [
-      "PENDING",
-      "IN_PROCESS",
-      "ATTENTION",
-      "REPLACED"
-    ],
-    "fiscal_archive.folder": [
-      "ISSUED",
-      "RECEIVED",
-      "DECLARED"
-    ],
-    "fiscal_archive.source": [
-      "ISSUED",
-      "RECEIVED",
-      "DECLARED"
-    ],
+    "pos.journal.fiscal": {
+      "from": "apps/pos/src/app/domain/fiscal-standing.ts#FiscalStanding"
+    },
+    "invoices.detail.rejection.cause": {
+      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission-rejection.entity.ts#UnreceivedCause"
+    },
+    "invoices.detail.rejection.resolution": {
+      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission-rejection.entity.ts#FiscalRejectionResolution",
+      "and": [
+        "OPEN"
+      ]
+    },
+    "accounts_payable.received.answer.authority_status": {
+      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission.entity.ts#FiscalSubmissionStatus"
+    },
+    "settings.fiscal.contingency.state": {
+      "from": "apps/backend/api/src/app/einvoicing/services/contingency-paper-documents.ts#ReplacementState"
+    },
+    "fiscal_archive.folder": {
+      "from": "apps/backend/api/src/app/einvoicing/services/fiscal-archive.service.ts#ArchiveSource"
+    },
+    "fiscal_archive.source": {
+      "from": "apps/backend/api/src/app/einvoicing/services/fiscal-archive.service.ts#ArchiveSource"
+    },
     "fiscal_archive.suffix": [
       "receipt",
       "rejected",
       "record"
     ],
-    "fiscal_archive.column": [
-      "source",
-      "type",
-      "number",
-      "day",
-      "counterparty_tax_id",
-      "counterparty_name",
-      "currency",
-      "total",
-      "status",
-      "tracking_id",
-      "sent_at",
-      "answered_at",
-      "file",
-      "digest"
-    ],
-    "fiscal_archive.status": [
-      "PENDING",
-      "NOT_CONFIGURED",
-      "SENT",
-      "CONTINGENCY",
-      "ACCEPTED",
-      "ACCEPTED_WITH_OBSERVATIONS",
-      "CONDITIONAL",
-      "REJECTED",
-      "ERROR",
-      "UNKNOWN",
-      "WITHDRAWN",
-      "RECEIVED",
-      "NOT_RECEIVED",
-      "NOT_FOUND"
-    ],
-    "settings.fiscal.unused.status": [
-      "PENDING",
-      "CONTINGENCY",
-      "SENT",
-      "ACCEPTED",
-      "ACCEPTED_WITH_OBSERVATIONS",
-      "REJECTED",
-      "ERROR"
-    ],
-    "settings.fiscal.offline_tills.state": [
-      "PENDING",
-      "AUTHORIZED",
-      "REVOKED"
-    ],
-    "settings.fiscal.offline_tills.dialog": [
-      "authorize",
-      "refuse",
-      "revoke",
-      "retire"
-    ],
-    "settings.integrations.api_keys.state": [
-      "ACTIVE",
-      "EXPIRED",
-      "REVOKED",
-      "OWNER_WITHOUT_ACCESS"
-    ],
-    "settings.integrations.webhooks.state": [
-      "ACTIVE",
-      "PAUSED",
-      "DISABLED"
-    ],
-    "settings.integrations.webhooks.delivery": [
-      "PENDING",
-      "DELIVERED",
-      "FAILED"
-    ],
-    "settings.fiscal.offline_tills.act": [
-      "authorize",
-      "refuse",
-      "revoke",
-      "retire"
-    ],
-    "settings.fiscal.offline_tills.done": [
-      "authorize",
-      "refuse",
-      "revoke",
-      "retire"
-    ],
-    "accounts_payable.received.answer.supplier_status": [
-      "PENDING",
-      "DELIVERED",
-      "NOT_RECEIVED",
-      "NOT_ELECTRONIC",
-      "SKIPPED",
-      "FAILED"
-    ],
-    "invoices.detail.delivery.status": [
-      "pending",
-      "delivered",
-      "not_received",
-      "not_electronic",
-      "skipped",
-      "failed"
-    ],
-    "invoices.detail.delivery.reason": [
-      "1",
-      "2",
-      "3",
-      "4"
-    ],
+    "fiscal_archive.column": {
+      "from": "apps/backend/api/src/app/einvoicing/services/fiscal-archive.service.ts#INDEX_COLUMNS"
+    },
+    "fiscal_archive.status": {
+      "from": [
+        "apps/backend/api/src/app/einvoicing/entities/fiscal-submission.entity.ts#FiscalSubmissionStatus",
+        "apps/backend/api/src/app/contracts/fiscal-records/received-document-verification.contract.ts#ReceivedAuthorityStatus",
+        "apps/backend/api/src/app/einvoicing/entities/received-fiscal-document.entity.ts#ReceivedFiscalDocumentStatus"
+      ]
+    },
+    "settings.fiscal.unused.status": {
+      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission.entity.ts#FiscalSubmissionStatus"
+    },
+    "settings.fiscal.offline_tills.state": {
+      "from": "apps/backend/api/src/app/pos/entities/pos-signing-device.entity.ts#PosSigningDeviceStatus"
+    },
+    "settings.fiscal.offline_tills.dialog": {
+      "from": "apps/core/client-web/src/app/features/settings/fiscal/shared/offline-till-dialog.component.ts#DeviceAct"
+    },
+    "settings.integrations.api_keys.state": {
+      "from": "apps/backend/api/src/app/integrations/api-keys/api-keys.service.ts#ApiKeyStatus"
+    },
+    "settings.integrations.webhooks.state": {
+      "from": "apps/backend/api/src/app/integrations/webhooks/webhook-endpoint.entity.ts#WebhookEndpointStatus"
+    },
+    "settings.integrations.webhooks.delivery": {
+      "from": "apps/backend/api/src/app/integrations/webhooks/webhook-delivery.entity.ts#WebhookDeliveryStatus"
+    },
+    "settings.fiscal.offline_tills.act": {
+      "from": "apps/core/client-web/src/app/features/settings/fiscal/shared/offline-till-dialog.component.ts#DeviceAct"
+    },
+    "settings.fiscal.offline_tills.done": {
+      "from": "apps/core/client-web/src/app/features/settings/fiscal/shared/offline-till-dialog.component.ts#DeviceAct"
+    },
+    "accounts_payable.received.answer.supplier_status": {
+      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-counterparty-delivery.entity.ts#CounterpartyDeliveryStatus"
+    },
+    "invoices.detail.delivery.status": {
+      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-counterparty-delivery.entity.ts#CounterpartyDeliveryStatus"
+    },
+    "invoices.detail.delivery.reason": {
+      "from": "apps/backend/api/src/app/einvoicing/regimes/do/dgii-receptor.service.ts#NotReceivedMotive"
+    },
     "einvoicing.delivery": [
       "endpoint_refused",
       "unreachable",
@@ -2221,76 +1449,9 @@
       "refused",
       "unreadable_answer"
     ],
-    "auth.step_up.action": [
-      "change_password",
-      "change_email",
-      "enable_2fa",
-      "disable_2fa",
-      "regenerate_backup_codes",
-      "register_passkey",
-      "remove_passkey",
-      "revoke_session",
-      "revoke_other_sessions",
-      "reveal_session_origin",
-      "impersonate",
-      "invite_user",
-      "resend_invitation",
-      "edit_user",
-      "delete_user",
-      "change_user_status",
-      "block_user",
-      "reset_user_password",
-      "force_logout",
-      "change_user_email",
-      "set_branch_access",
-      "create_role",
-      "clone_role",
-      "edit_role",
-      "delete_role",
-      "create_subsidiary",
-      "link_subsidiary",
-      "edit_subsidiary",
-      "grant_portal_account",
-      "create_identity_provider",
-      "edit_identity_provider",
-      "delete_identity_provider",
-      "add_sso_domain",
-      "verify_sso_domain",
-      "delete_sso_domain",
-      "pay_suppliers",
-      "transfer_funds",
-      "add_supplier_account",
-      "change_supplier_account",
-      "remove_supplier_account",
-      "edit_bank",
-      "create_bank_account",
-      "edit_bank_account",
-      "change_plan",
-      "open_billing_portal",
-      "approve_payroll",
-      "pay_payroll",
-      "view_payroll_inputs",
-      "edit_payroll_inputs",
-      "view_payslips",
-      "set_payroll_contribution",
-      "set_payroll_reference",
-      "replace_tax_scale",
-      "set_company_parameter",
-      "toggle_company_parameter",
-      "view_employee_sensitive",
-      "create_employee",
-      "change_payout_account",
-      "view_compensation",
-      "add_compensation",
-      "save_fiscal_credentials",
-      "change_fiscal_environment",
-      "resume_fiscal_sending",
-      "authorize_retransmission",
-      "record_authority_handle",
-      "register_extension",
-      "revoke_extension",
-      "rebuild_analytical_view"
-    ],
+    "auth.step_up.action": {
+      "from": "apps/core/client-web/src/app/core/services/step-up-actions.ts#STEP_UP_ACTIONS"
+    },
     "auth.step_up.detail": [
       "new_email",
       "passkey",
@@ -2320,16 +1481,12 @@
       "tracking",
       "extension"
     ],
-    "datasheets": [
-      "properties",
-      "import"
-    ],
-    "datasheets.cell_type": [
-      "currency",
-      "date",
-      "general",
-      "number"
-    ],
+    "datasheets": {
+      "from": "apps/core/client-web/src/app/features/datasheets/components/datasheet-sidebar.component.ts#DatasheetSidebarTab"
+    },
+    "datasheets.cell_type": {
+      "from": "apps/core/client-web/src/app/features/datasheets/components/datasheet-sidebar.component.ts#DatasheetSidebarComponent.cellTypes"
+    },
     "datasheets.column": [
       "cliente",
       "correo",
@@ -2393,18 +1550,9 @@
       "units_in_stock",
       "year_sales"
     ],
-    "datasheets.variable_module": [
-      "ap",
-      "ar",
-      "cashflow",
-      "costs",
-      "financial",
-      "fiscal",
-      "hr",
-      "inventory",
-      "sales",
-      "system"
-    ],
+    "datasheets.variable_module": {
+      "from": "apps/backend/api/src/app/datasheets/services/variable-registry.ts#VariableModule"
+    },
     "einvoicing.do.authority_message": [
       "signature_invalid",
       "xml_structure_invalid",
@@ -2442,7 +1590,10 @@
       "annulment_failed_detail",
       "number_not_for_rnc",
       "document_not_found"
-    ]
+    ],
+    "login.errors.social": {
+      "from": "libs/shared/types/src/lib/contracts/sign-in-refusal.contract.ts#SIGN_IN_REFUSALS"
+    }
   },
   "not_keys": [
     "ard",

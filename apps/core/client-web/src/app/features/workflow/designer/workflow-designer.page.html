@@ -10,7 +10,7 @@
   </div>
 } @else {
   @let def = definition()!;
-  <div class="wd" [class.wd--readonly]="readOnly()" [class.wd--no-palette]="!prefs().palette || readOnly()" [class.wd--no-inspector]="!prefs().inspector">
+  <div class="wd" [class.wd--no-palette]="!prefs().palette || readOnly()" [class.wd--no-inspector]="!prefs().inspector">
     <!-- ── Toolbar ─────────────────────────────────────────────────────────── -->
     <header class="wd-toolbar" role="toolbar" [attr.aria-label]="'workflow_engine.designer.toolbar' | translate">
       <div class="wd-toolbar__group wd-toolbar__title">
@@ -20,7 +20,7 @@
             <lucide-icon [img]="PaletteIcon" [size]="16" />
           </button>
         }
-        <h2 class="wd-name" [title]="store.doc().name">{{ store.doc().name || ('workflow_engine.designer.untitled' | translate) }}</h2>
+        <h1 class="wd-name" [title]="store.doc().name">{{ store.doc().name || ('workflow_engine.designer.untitled' | translate) }}</h1>
         <vx-badge [tone]="statusTone(def)">{{ statusKey(def) | translate }}</vx-badge>
         <span class="wd-version">{{ 'workflow_engine.version' | translate: { version: def.version } }}</span>
       </div>

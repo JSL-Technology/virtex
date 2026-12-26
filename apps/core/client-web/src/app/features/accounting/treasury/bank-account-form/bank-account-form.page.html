@@ -65,7 +65,7 @@
           }
         </select>
         @if (isEditMode()) {
-          <small class="field__note">{{ 'treasury.form.cannot_changed_movements_already_posted_measured' | translate }}</small>
+          <small class="field-hint">{{ 'treasury.form.cannot_changed_movements_already_posted_measured' | translate }}</small>
         }
       </label>
 
@@ -78,7 +78,7 @@
           }
         </select>
         @if (isEditMode()) {
-          <small class="field__note">{{ 'treasury.form.cannot_changed_movements_already_posted_measured' | translate }}</small>
+          <small class="field-hint">{{ 'treasury.form.cannot_changed_movements_already_posted_measured' | translate }}</small>
         }
       </label>
 
@@ -91,9 +91,9 @@
             used to be written and read by nothing, so a treasurer who typed a figure here saw a
             cash position of zero and had nothing to tell them why.
           -->
-          <small class="field__note">{{ 'treasury.form.posted_opening_journal_entry_against_account' | translate }}</small>
+          <small class="field-hint">{{ 'treasury.form.posted_opening_journal_entry_against_account' | translate }}</small>
           @if (negativeOpening()) {
-            <small class="field__note field__note--warning" role="status">{{ 'treasury.form.negative_opening_hint' | translate }}</small>
+            <small class="field-hint text-warning" role="status">{{ 'treasury.form.negative_opening_hint' | translate }}</small>
           }
         </label>
 
@@ -111,7 +111,7 @@
                 <option [value]="account.id">{{ account.code }} — {{ account.name | vxName }}</option>
               }
             </select>
-            <small class="field__note">{{ 'treasury.form.normally_opening_balance_equity_not_chosen' | translate }}</small>
+            <small class="field-hint">{{ 'treasury.form.normally_opening_balance_equity_not_chosen' | translate }}</small>
           </label>
         }
       }
@@ -132,7 +132,7 @@
       </label>
 
       @if (isEditMode()) {
-        <label class="field field--checkbox">
+        <label class="checkbox-field">
           <input type="checkbox" formControlName="isActive" />
           <span>{{ 'treasury.form.active_account' | translate }}</span>
         </label>

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
-import { LucideAngularModule, Calendar, RefreshCw } from 'lucide-angular';
+import { LucideAngularModule, RefreshCw } from 'lucide-angular';
 import { ActivatedRoute } from '@angular/router';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -12,8 +12,9 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { toCents } from '@virtex/shared/money';
+import { PageShellComponent } from '../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 export type AgingSide = 'payables' | 'receivables';
 
@@ -31,7 +32,7 @@ export type AgingSide = 'payables' | 'receivables';
 @Component({
   selector: 'app-aging-page',
   standalone: true,
-  imports: [NonePipe, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateFieldComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
+  imports: [PageShellComponent, VxEmptyStateComponent, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateFieldComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
   templateUrl: './aging.page.html',
   styleUrls: ['./aging.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,7 +55,6 @@ export class AgingPage {
   readonly side: AgingSide =
     (inject(ActivatedRoute).snapshot.data['side'] as AgingSide | undefined) ?? 'receivables';
 
-  protected readonly CalendarIcon = Calendar;
   protected readonly RefreshIcon = RefreshCw;
 
   readonly asOfDate = signal(toIsoDate(new Date()));

@@ -3,7 +3,7 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { translateOrLiteral, FormatService } from '@virtex/shared/ui-i18n';
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, ViewContainerRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, CreditCard, Download, CheckCircle, Info, Zap, ExternalLink, AlertTriangle, RefreshCw, Settings } from 'lucide-angular';
+import { LucideAngularModule, CreditCard, Download, CheckCircle, Info, Zap, ExternalLink, AlertTriangle } from 'lucide-angular';
 import type { Observable } from 'rxjs';
 import { BillingService, BillingOverview, BillingInvoice, UsageMetric } from '../../../core/services/billing';
 import { Arrival } from '../../../core/navigation/arrival';
@@ -12,7 +12,8 @@ import { formatPlanPrice, minorUnitFactorFor } from '../../../core/models/plan.m
 import { LanguageService } from '../../../core/services/language';
 import { TranslateService } from '@ngx-translate/core';
 import { composeKey } from '@virtex/shared/types';
-import { VxSpinnerComponent } from '../../../shared/components/feedback';
+import { VxEmptyStateComponent, VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
+import { VxBadgeComponent, type VxTone } from '../../../shared/components/badge';
 import { VxPaymentCardComponent } from '../../../shared/components/payment-card';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { authorization } from '../../../core/services/step-up-actions';
@@ -27,7 +28,7 @@ interface Outcome {
 @Component({
   selector: 'app-billing-page',
   standalone: true,
-  imports: [NonePipe, CommonModule, LucideAngularModule, TranslateModule, VxSpinnerComponent, VxPaymentCardComponent, ...FORMAT_PIPES],
+  imports: [NonePipe, CommonModule, LucideAngularModule, TranslateModule, VxSpinnerComponent, VxErrorStateComponent, VxEmptyStateComponent, VxBadgeComponent, VxPaymentCardComponent, ...FORMAT_PIPES],
   templateUrl: './billing.page.html',
   styleUrls: ['./billing.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,8 +49,6 @@ export class BillingPage implements OnInit {
   protected readonly ZapIcon = Zap;
   protected readonly ExternalLinkIcon = ExternalLink;
   protected readonly AlertTriangleIcon = AlertTriangle;
-  protected readonly RefreshCwIcon = RefreshCw;
-  protected readonly SettingsIcon = Settings;
 
   usageMetrics = signal<UsageMetric[]>([]);
 
@@ -254,6 +253,12 @@ export class BillingPage implements OnInit {
       undefined,
       status,
     );
+  }
+
+  /** Paying, or owed something: what a subscription's status asks of the reader. */
+  statusTone(status: string): VxTone {
+    if (status === 'active' || status === 'trialing') return 'ok';
+    return status === 'past_due' || status === 'unpaid' ? 'warning' : 'neutral';
   }
 
   /** What an invoice was for: the provider's own description, or the reader's words for one. */

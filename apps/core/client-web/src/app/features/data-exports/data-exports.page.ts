@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import { AlertCircle, CheckCircle, DownloadCloud, Loader, LucideAngularModule } from 'lucide-angular';
+import { DownloadCloud, LucideAngularModule } from 'lucide-angular';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import {
@@ -17,6 +17,7 @@ import { VxBadgeComponent } from '../../shared/components/badge';
 import { ListShellComponent } from '../../shared/components/gestures';
 import { transferStatusKey, transferStatusTone } from './transfer-status';
 import { VX_SORT, sortable } from '../../shared/components/sort';
+import { VxSpinnerComponent } from '../../shared/components/feedback';
 
 /**
  * Data export (QA A-10).
@@ -29,7 +30,7 @@ import { VX_SORT, sortable } from '../../shared/components/sort';
 @Component({
   selector: 'app-data-exports-page',
   standalone: true,
-  imports: [...VX_SORT, 
+  imports: [VxSpinnerComponent, ...VX_SORT, 
     ReactiveFormsModule,
     LucideAngularModule,
     TranslateModule,
@@ -52,9 +53,6 @@ export class DataExportsPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly DownloadIcon = DownloadCloud;
-  protected readonly SuccessIcon = CheckCircle;
-  protected readonly ErrorIcon = AlertCircle;
-  protected readonly ProcessingIcon = Loader;
   protected readonly statusTone = transferStatusTone;
   protected readonly statusKey = transferStatusKey;
 

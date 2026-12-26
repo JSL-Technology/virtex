@@ -41,7 +41,7 @@ export function restOfYear(period: string): string[] {
   standalone: true,
   imports: [VxNumberInputDirective, ReactiveFormsModule, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, HasPermissionDirective],
   templateUrl: './budget-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', '../../../shared/styles/document-list.scss', './budget-form.page.scss'],
+  styleUrls: ['./budget-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetFormPage implements OnInit {

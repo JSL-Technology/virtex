@@ -209,7 +209,7 @@ describe('StatementImportPage', () => {
     fixture.detectChanges();
     //  The page turns the requirement off without an event; the field follows all the same.
     expect(required()).toEqual([null, null]);
-    expect(root.querySelector('.vx-date-range__required')).toBeNull();
+    expect(root.querySelector('.vx-date-range__label [aria-hidden]')).toBeNull();
     httpMock.verify();
   });
 

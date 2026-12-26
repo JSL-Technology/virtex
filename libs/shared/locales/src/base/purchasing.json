@@ -9,10 +9,10 @@
     "en": "Agreement in force.",
     "pt": "Acordo em vigor."
   },
-  "purchasing.agreements.amount_used": {
-    "es": "usado {{used}} de {{max}}",
-    "en": "{{used}} used of {{max}}",
-    "pt": "usado {{used}} de {{max}}"
+  "purchasing.agreements.back": {
+    "es": "Volver a acuerdos de compra",
+    "en": "Back to purchase agreements",
+    "pt": "Voltar aos acordos de compra"
   },
   "purchasing.agreements.close": {
     "es": "Cerrar",
@@ -44,6 +44,11 @@
     "en": "There are no purchase agreements yet.",
     "pt": "Ainda não há acordos de compra."
   },
+  "purchasing.agreements.empty_help": {
+    "es": "Crea uno para comprar varias veces a los precios que pactaste con un proveedor.",
+    "en": "Create one to buy several times at the prices you agreed with a supplier.",
+    "pt": "Crie um para comprar várias vezes aos preços combinados com um fornecedor."
+  },
   "purchasing.agreements.how_it_works": {
     "es": "Otra persona lo pone en vigor. Lo usado se calcula de las órdenes emitidas que siguen en pie: anular una devuelve sus unidades.",
     "en": "Someone else puts it in force. What is used is computed from the releases still standing: cancelling one gives its units back.",
@@ -53,6 +58,11 @@
     "es": "No se pudieron cargar los acuerdos de compra.",
     "en": "The purchase agreements could not be loaded.",
     "pt": "Não foi possível carregar os acordos de compra."
+  },
+  "purchasing.agreements.load_one_failed": {
+    "es": "No se pudo cargar el acuerdo de compra.",
+    "en": "The purchase agreement could not be loaded.",
+    "pt": "Não foi possível carregar o acordo de compra."
   },
   "purchasing.agreements.max_amount": {
     "es": "Tope total (sin impuesto)",
@@ -199,6 +209,16 @@
     "en": "Date",
     "pt": "Data"
   },
+  "purchasing.landed_costs.empty": {
+    "es": "Todavía no hay costos aplicados.",
+    "en": "No costs have been applied yet.",
+    "pt": "Ainda não há custos aplicados."
+  },
+  "purchasing.landed_costs.empty_help": {
+    "es": "Aplica el flete, la aduana o el seguro a las recepciones que los causaron: se reparten entre su mercancía.",
+    "en": "Apply freight, customs or insurance to the receipts that caused them: they are spread over the goods.",
+    "pt": "Aplique o frete, a alfândega ou o seguro aos recebimentos que os causaram: são rateados entre as mercadorias."
+  },
   "purchasing.landed_costs.how_it_works": {
     "es": "Se prorratea sobre las líneas de inventario según el método del tipo: lo que sigue en almacén sube de costo promedio y lo ya vendido va al costo de ventas.",
     "en": "It is prorated over the stocked lines by the type’s method: what is still in the warehouse rises in average cost, and what was already sold goes to the cost of sales.",
@@ -233,6 +253,11 @@
     "es": "Método de prorrateo",
     "en": "Allocation method",
     "pt": "Método de rateio"
+  },
+  "purchasing.landed_costs.new_type": {
+    "es": "Nuevo tipo de costo",
+    "en": "New cost type",
+    "pt": "Novo tipo de custo"
   },
   "purchasing.landed_costs.no_receipts": {
     "es": "No hay recepciones contabilizadas.",
@@ -1113,6 +1138,16 @@
     "en": "Quotation awarded: review and send the purchase order.",
     "pt": "Cotação adjudicada: reveja e envie a ordem de compra."
   },
+  "purchasing.rfqs.awarded_order": {
+    "es": "Orden de compra",
+    "en": "Purchase order",
+    "pt": "Pedido de compra"
+  },
+  "purchasing.rfqs.back": {
+    "es": "Volver a solicitudes de cotización",
+    "en": "Back to requests for quotation",
+    "pt": "Voltar aos pedidos de cotação"
+  },
   "purchasing.rfqs.blocked": {
     "es": "Proveedor bloqueado",
     "en": "Supplier blocked",
@@ -1122,6 +1157,11 @@
     "es": "Anular",
     "en": "Cancel",
     "pt": "Anular"
+  },
+  "purchasing.rfqs.cancel_reason": {
+    "es": "Motivo de la anulación",
+    "en": "Reason for cancelling",
+    "pt": "Motivo do cancelamento"
   },
   "purchasing.rfqs.cancelled": {
     "es": "Solicitud anulada.",
@@ -1173,6 +1213,11 @@
     "en": "There are no requests for quotation yet.",
     "pt": "Ainda não há pedidos de cotação."
   },
+  "purchasing.rfqs.empty_help": {
+    "es": "Crea una para pedir precio a varios proveedores a la vez y comparar lo que respondan.",
+    "en": "Create one to ask several suppliers for a price at once and compare their answers.",
+    "pt": "Crie um para pedir preço a vários fornecedores de uma vez e comparar as respostas."
+  },
   "purchasing.rfqs.expired": {
     "es": "Vencida",
     "en": "Expired",
@@ -1187,6 +1232,11 @@
     "es": "Proveedores invitados",
     "en": "Invited suppliers",
     "pt": "Fornecedores convidados"
+  },
+  "purchasing.rfqs.invite_one": {
+    "es": "Busca un proveedor para invitarlo",
+    "en": "Search for a supplier to invite",
+    "pt": "Pesquise um fornecedor para convidar"
   },
   "purchasing.rfqs.invited": {
     "es": "Invitados",
@@ -1204,7 +1254,7 @@
     "pt": "Linhas"
   },
   "purchasing.rfqs.lines_from_requisition": {
-    "es": "Las líneas se toman de la solicitud de compra.",
+    "es": "Las líneas se toman de la requisición.",
     "en": "The lines are taken from the requisition.",
     "pt": "As linhas são tiradas da requisição."
   },
@@ -1212,6 +1262,21 @@
     "es": "No se pudieron cargar las solicitudes de cotización.",
     "en": "The requests for quotation could not be loaded.",
     "pt": "Não foi possível carregar os pedidos de cotação."
+  },
+  "purchasing.rfqs.load_one_failed": {
+    "es": "No se pudo cargar la solicitud de cotización.",
+    "en": "The request for quotation could not be loaded.",
+    "pt": "Não foi possível carregar o pedido de cotação."
+  },
+  "purchasing.rfqs.needs_line": {
+    "es": "Agrega al menos una línea.",
+    "en": "Add at least one line.",
+    "pt": "Adicione pelo menos uma linha."
+  },
+  "purchasing.rfqs.needs_supplier": {
+    "es": "Invita al menos a un proveedor.",
+    "en": "Invite at least one supplier.",
+    "pt": "Convide pelo menos um fornecedor."
   },
   "purchasing.rfqs.net": {
     "es": "Neto",
@@ -1242,11 +1307,6 @@
     "es": "Número",
     "en": "Number",
     "pt": "Número"
-  },
-  "purchasing.rfqs.open": {
-    "es": "Abrir",
-    "en": "Open",
-    "pt": "Abrir"
   },
   "purchasing.rfqs.quantity": {
     "es": "Cantidad",
@@ -1288,15 +1348,15 @@
     "en": "Supplier reference",
     "pt": "Referência do fornecedor"
   },
-  "purchasing.rfqs.remove": {
-    "es": "Quitar",
-    "en": "Remove",
-    "pt": "Remover"
-  },
   "purchasing.rfqs.requisition": {
-    "es": "Solicitud de compra aprobada",
+    "es": "Requisición aprobada",
     "en": "Approved requisition",
     "pt": "Requisição aprovada"
+  },
+  "purchasing.rfqs.requisitions_failed": {
+    "es": "No se pudieron cargar las requisiciones aprobadas.",
+    "en": "The approved requisitions could not be loaded.",
+    "pt": "Não foi possível carregar as requisições aprovadas."
   },
   "purchasing.rfqs.response_due": {
     "es": "Respuesta hasta",
@@ -1382,6 +1442,11 @@
     "es": "Total",
     "en": "Total",
     "pt": "Total"
+  },
+  "purchasing.rfqs.uninvite": {
+    "es": "Quitar a {{supplier}} de los invitados",
+    "en": "Remove {{supplier}} from the invited suppliers",
+    "pt": "Remover {{supplier}} dos convidados"
   },
   "purchasing.rfqs.unit_price": {
     "es": "Precio unitario",

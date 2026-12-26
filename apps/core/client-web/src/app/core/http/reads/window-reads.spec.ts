@@ -1,6 +1,6 @@
 import { HttpClient, HttpHeaders, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, signal } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { DraftShellComponent } from '../../../shared/components/gestures/draft-shell.component';
 import { ListShellComponent } from '../../../shared/components/gestures/list-shell.component';
@@ -30,7 +30,7 @@ const RECORD = '4a890000-0000-4000-8000-000000000001';
   template: `
     <app-window-reads-notice />
     <vx-list-shell titleKey="x.title" [error]="error()" [empty]="rows() === 0" (reload)="reloads = reloads + 1">
-      <p listEmpty class="nothing">No hay facturas</p>
+      <vx-empty-state listEmpty class="nothing" titleKey="No hay facturas" />
       <p class="rows">filas</p>
     </vx-list-shell>
     @if (panel()) { <vx-empty-state class="panel" titleKey="x.panel_empty" /> }
@@ -68,6 +68,7 @@ describe('what a window could not read (V-22)', () => {
     TestBed.configureTestingModule({
       imports: [SwallowingPage],
       providers: [
+        provideZonelessChangeDetection(),
         provideHttpClient(withInterceptors([readFailuresInterceptor, transientRetryInterceptor])),
         provideHttpClientTesting(),
         { provide: TabStateService, useValue: { activeTabId: active, tabs: signal([]) } },

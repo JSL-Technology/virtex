@@ -39,7 +39,7 @@
               <a [routerLink]="['/hcm/employees', employee.id, 'edit']" class="table-link">
                 {{ employee.lastName }}, {{ employee.firstName }}
               </a>
-              <div class="muted">{{ employee.email }}</div>
+              <div class="text-tertiary">{{ employee.email }}</div>
             </td>
             <td>{{ employee.jobTitle || '—' }}</td>
             <td>{{ departmentOf(employee) }}</td>

@@ -31,212 +31,200 @@
     [ariaLabel]="'invoices.detail.content' | translate"
   />
 
+  <div class="doc-view">
+  @if (inv.status === 'Draft') {
+    <div class="banner-info" role="status">
+      <div>
+        <strong>{{ 'invoices.detail.document_draft' | translate }}</strong>
+        {{ 'invoices.detail.has_no_fiscal_document_number_carries' | translate }}
+      </div>
+    </div>
+  }
+
   <div
-    class="invoice-document card"
+    class="doc-card"
     role="tabpanel"
     [id]="tabs.panelId('content')"
     [attr.aria-labelledby]="tabs.tabId('content')"
-    [class.hidden]="activeTab() !== 'content'"
+    [hidden]="activeTab() !== 'content'"
   >
-    <div class="card-body">
-      <!-- Invoice Header -->
-      <div class="invoice-header">
-        <div class="company-info">
-          @if (issuer(); as org) {
-            <h2>{{ org.legalName }}</h2>
-            @if (org.taxId) {
-              <p>{{ 'invoices.detail.tax_id_labelled' | translate: { label: issuerTaxIdLabel(), taxId: org.taxId } }}</p>
-            }
-          }
-        </div>
-        <div class="invoice-meta">
-          <div class="meta-item">
-            <span>{{ 'invoices.detail.date' | translate }}</span>
-            <strong>{{ inv.issueDate | vxDate: 'date' }}</strong>
-          </div>
-          <div class="meta-item">
-            <span>{{ 'invoices.detail.due' | translate }}</span>
-            <strong>{{ inv.dueDate | vxDate: 'date' }}</strong>
-          </div>
-          <div class="meta-item">
-            <span>{{ 'invoices.detail.fiscal_number' | translate }}</span>
-            <strong>{{ inv.fiscalNumber || ('invoices.detail.not_assigned' | translate) }}</strong>
-          </div>
-          @if (inv.externalReference; as reference) {
-            <div class="meta-item">
-              <span>{{ 'invoices.detail.external_reference' | translate }}</span>
-              <strong>{{ reference }}</strong>
-            </div>
-          }
-          @if (inv.consideration === 'GRATUITOUS') {
-            <!-- A delivery free of charge (F-07): its figures are a value and a tax, not a debt. -->
-            <div class="meta-item">
-              <vx-badge tone="info">{{ 'invoices.detail.gratuitous' | translate }}</vx-badge>
-            </div>
-          }
-          <div class="meta-item">
-            <span>{{ 'invoices.detail.currency' | translate }}</span>
-            <strong>{{ inv.currencyCode }}</strong>
-          </div>
-        </div>
-      </div>
+    @if (issuer(); as org) {
+      <h2 class="form-section-title">{{ org.legalName }}</h2>
+      @if (org.taxId) {
+        <p class="section-note">{{ 'invoices.detail.tax_id_labelled' | translate: { label: issuerTaxIdLabel(), taxId: org.taxId } }}</p>
+      }
+    }
 
-      <!-- Customer Section -->
-      <div class="customer-info">
-        <h3>{{ 'invoices.detail.bill' | translate }}</h3>
-        <p>
+    <dl class="doc-facts" data-testid="invoice-facts">
+      <div>
+        <dt>{{ 'invoices.detail.bill' | translate }}</dt>
+        <dd>
           <strong>{{ inv.customerName }}</strong><br />
           <!-- The buyer's tax id: a credit-tax invoice (E31) without it is not a valid one (QA A5). -->
           @if (inv.customerTaxId || inv.customer?.taxId; as buyerTaxId) {
             {{ 'invoices.detail.tax_id_labelled' | translate: { label: buyerTaxIdLabel(buyerTaxId, inv.customer?.identityDocumentTypeCode), taxId: buyerTaxId } }}<br />
           }
           {{ inv.customerAddress }}
-        </p>
+        </dd>
       </div>
+      <div>
+        <dt>{{ 'invoices.detail.date' | translate }}</dt>
+        <dd>{{ inv.issueDate | vxDate: 'date' }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'invoices.detail.due' | translate }}</dt>
+        <dd>{{ inv.dueDate | vxDate: 'date' }}</dd>
+      </div>
+      <div>
+        <dt>{{ fiscalNumberLabel(inv) | translate }}</dt>
+        <dd>{{ inv.fiscalNumber || ('invoices.detail.not_assigned' | translate) }}</dd>
+      </div>
+      @if (inv.externalReference; as reference) {
+        <div>
+          <dt>{{ 'invoices.detail.external_reference' | translate }}</dt>
+          <dd>{{ reference }}</dd>
+        </div>
+      }
+      <div>
+        <dt>{{ 'invoices.detail.currency' | translate }}</dt>
+        <dd>
+          {{ inv.currencyCode }}
+          @if (inv.consideration === 'GRATUITOUS') {
+            <!-- A delivery free of charge (F-07): its figures are a value and a tax, not a debt. -->
+            <vx-badge tone="info">{{ 'invoices.detail.gratuitous' | translate }}</vx-badge>
+          }
+        </dd>
+      </div>
+    </dl>
 
-      <!-- Line Items Table -->
-      <div class="line-items-toolbar">
-          <input #lineSearch type="search" [placeholder]="'invoices.detail.search_within_lines' | translate"
-                 [attr.aria-label]="'invoices.detail.search_within_lines' | translate"
-                 [ngModel]="lineItemSearch()" (ngModelChange)="lineItemSearch.set($event)">
-      </div>
-      <table class="line-items-table">
+    <input #lineSearch type="search" class="invoice-line-search" [placeholder]="'invoices.detail.search_within_lines' | translate"
+           [attr.aria-label]="'invoices.detail.search_within_lines' | translate"
+           [ngModel]="lineItemSearch()" (ngModelChange)="lineItemSearch.set($event)">
+    <div class="lines-scroll">
+      <table class="lines-table">
         <thead>
           <tr>
-            <th class="text-left">{{ 'invoices.detail.description' | translate }}</th>
-            <th class="text-center">{{ 'invoices.detail.qty' | translate }}</th>
-            <th class="text-right">{{ 'invoices.detail.price' | translate }}</th>
+            <th>{{ 'invoices.detail.description' | translate }}</th>
+            <th class="numeric">{{ 'invoices.detail.qty' | translate }}</th>
+            <th class="numeric">{{ 'invoices.detail.price' | translate }}</th>
             @if (hasLineDiscounts()) {
-              <th class="text-right">{{ 'invoices.detail.discount' | translate }}</th>
+              <th class="numeric">{{ 'invoices.detail.discount' | translate }}</th>
             }
-            <th class="text-right">{{ 'invoices.detail.tax' | translate }}</th>
-            <th class="text-right">{{ 'invoices.detail.total_label' | translate }}</th>
+            <th class="numeric">{{ 'invoices.detail.tax' | translate }}</th>
+            <th class="numeric">{{ 'invoices.detail.total_label' | translate }}</th>
           </tr>
         </thead>
         <tbody>
           @for (item of filteredLineItems(); track item.id) {
           <tr>
-            <td class="text-left">{{ item.description }}</td>
+            <td>{{ item.description }}</td>
             <!-- La cantidad en la unidad en que se vendió: «2 CJ», no «2» (INV-14). -->
-            <td class="text-center">{{ item.quantity | vxNumber: '1.0-6' }}@if (item.unitOfMeasure) { {{ item.unitOfMeasure }}}</td>
-            <td class="text-right"><vx-amount [value]="item.price" /></td>
+            <td class="numeric">{{ item.quantity | vxNumber: '1.0-6' }}@if (item.unitOfMeasure) { {{ item.unitOfMeasure }}}</td>
+            <td class="numeric"><vx-amount [value]="item.price" /></td>
             @if (hasLineDiscounts()) {
-              <td class="text-right"><vx-amount [value]="item.discountAmount || 0" /></td>
+              <td class="numeric"><vx-amount [value]="item.discountAmount || 0" /></td>
             }
-            <td class="text-right"><vx-amount [value]="item.taxAmount || 0" /></td>
+            <td class="numeric"><vx-amount [value]="item.taxAmount || 0" /></td>
             <!-- Net of the discount, as the document total and the PDF: the line used to add
                  quantity × price and tax, so a discounted line showed more than it charged (QA R3-M01). -->
-            <td class="text-right"><vx-amount [value]="lineTotal(item)" /></td>
+            <td class="numeric"><vx-amount [value]="lineTotal(item)" /></td>
           </tr>
           }
         </tbody>
       </table>
+    </div>
 
-      <!-- Footer Summary -->
-      <div class="invoice-summary">
-        <div class="summary-notes">
-          @if (inv.notes) {
-          <h4>{{ 'invoices.detail.notes' | translate }}</h4>
-          <p>{{ inv.notes }}</p>
-          }
-        </div>
-        <div class="summary-totals">
-          <div class="summary-row">
-            <span>{{ 'invoices.detail.subtotal' | translate }}</span>
-            <vx-amount [value]="inv.subtotal" />
-          </div>
-          <div class="summary-row">
-            <span>{{ 'invoices.detail.taxes' | translate }}</span>
-            <vx-amount [value]="inv.tax" />
-          </div>
-          <div class="summary-total">
-            <span>{{ 'invoices.detail.grand_total_label' | translate }}</span>
-            <vx-amount [value]="inv.total" [currency]="inv.currencyCode" />
-          </div>
-          @if (inv.balance > 0 && inv.balance < inv.total) {
-          <div class="summary-row balance-row">
-            <span>{{ 'invoices.detail.outstanding_balance' | translate }}</span>
-            <vx-amount [value]="inv.balance" [currency]="inv.currencyCode" />
-          </div>
-          }
-        </div>
+    <dl class="totals">
+      <div class="totals__line">
+        <dt>{{ 'invoices.detail.subtotal' | translate }}</dt>
+        <dd><vx-amount [value]="inv.subtotal" /></dd>
       </div>
-    </div>
+      <div class="totals__line">
+        <dt>{{ 'invoices.detail.taxes' | translate }}</dt>
+        <dd><vx-amount [value]="inv.tax" /></dd>
+      </div>
+      <div class="totals__line totals__line--grand">
+        <dt>{{ 'invoices.detail.grand_total_label' | translate }}</dt>
+        <dd><vx-amount [value]="inv.total" [currency]="inv.currencyCode" /></dd>
+      </div>
+      @if (inv.balance > 0 && inv.balance < inv.total) {
+        <div class="totals__line is-outstanding">
+          <dt>{{ 'invoices.detail.outstanding_balance' | translate }}</dt>
+          <dd><vx-amount [value]="inv.balance" [currency]="inv.currencyCode" /></dd>
+        </div>
+      }
+    </dl>
+
+    @if (inv.notes) {
+      <dl class="doc-facts">
+        <div>
+          <dt>{{ 'invoices.detail.notes' | translate }}</dt>
+          <dd>{{ inv.notes }}</dd>
+        </div>
+      </dl>
+    }
   </div>
 
-  <div
-    class="invoice-document card"
-    role="tabpanel"
-    [id]="tabs.panelId('logistics')"
-    [attr.aria-labelledby]="tabs.tabId('logistics')"
-    *ngIf="activeTab() === 'logistics'"
-  >
-    <div class="card-body">
-        <h3>{{ 'invoices.detail.logistics_delivery' | translate }}</h3>
-        <div class="detail-grid">
-            <div class="detail-item">
-                <span class="detail-label">{{ 'invoices.detail.shipping_address' | translate }}</span>
-                <p>{{ inv.customerAddress }}</p>
-            </div>
-            <div class="detail-item">
-                <span class="detail-label">{{ 'invoices.detail.shipping_method' | translate }}</span>
-                <p>{{ 'common.not_recorded' | translate }}</p>
-            </div>
-            <div class="detail-item">
-                <span class="detail-label">{{ 'invoices.detail.contact_person' | translate }}</span>
-                <!-- The customer's contact, not the company's name repeated. -->
-                <p>{{ inv.customer?.contactPerson || ('common.not_recorded' | translate) }}</p>
-            </div>
-        </div>
-    </div>
+  @if (activeTab() === 'logistics') {
+  <div class="doc-card" role="tabpanel" [id]="tabs.panelId('logistics')" [attr.aria-labelledby]="tabs.tabId('logistics')">
+    <h2 class="form-section-title">{{ 'invoices.detail.logistics_delivery' | translate }}</h2>
+    <dl class="doc-facts">
+      <div>
+        <dt>{{ 'invoices.detail.shipping_address' | translate }}</dt>
+        <dd>{{ inv.customerAddress }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'invoices.detail.shipping_method' | translate }}</dt>
+        <dd>{{ 'common.not_recorded' | translate }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'invoices.detail.contact_person' | translate }}</dt>
+        <!-- The customer's contact, not the company's name repeated. -->
+        <dd>{{ inv.customer?.contactPerson || ('common.not_recorded' | translate) }}</dd>
+      </div>
+    </dl>
   </div>
+  }
 
-  <div
-    class="invoice-document card"
-    role="tabpanel"
-    [id]="tabs.panelId('finance')"
-    [attr.aria-labelledby]="tabs.tabId('finance')"
-    *ngIf="activeTab() === 'finance'"
-  >
-    <div class="card-body">
-        <h3>{{ 'invoices.detail.financial_information' | translate }}</h3>
-        <div class="detail-grid">
-            <div class="detail-item">
-                <span class="detail-label">{{ 'invoices.detail.payment_terms' | translate }}</span>
-                <p>{{ termsKey(inv) | translate: { days: creditDays(inv) } }}</p>
-            </div>
-            <div class="detail-item">
-                <!-- The method was printed under «Payment terms», so a 30-day invoice read «Cash». -->
-                <span class="detail-label">{{ 'invoices.detail.payment_method' | translate }}</span>
-                <p>{{ paymentMethodKey(inv.paymentMethod) | translate }}</p>
-            </div>
-            <div class="detail-item">
-                <span class="detail-label">{{ 'invoices.detail.tax_indicator' | translate }}</span>
-                <p>{{ 'invoices.detail.tax_rate_applied' | translate: { rate: effectiveTaxRate(inv) | vxPercent } }}</p>
-            </div>
-        </div>
-    </div>
+  @if (activeTab() === 'finance') {
+  <div class="doc-card" role="tabpanel" [id]="tabs.panelId('finance')" [attr.aria-labelledby]="tabs.tabId('finance')">
+    <h2 class="form-section-title">{{ 'invoices.detail.financial_information' | translate }}</h2>
+    <dl class="doc-facts">
+      <div>
+        <dt>{{ 'invoices.detail.payment_terms' | translate }}</dt>
+        <dd>{{ termsKey(inv) | translate: { days: creditDays(inv) } }}</dd>
+      </div>
+      <div>
+        <!-- The method was printed under «Payment terms», so a 30-day invoice read «Cash». -->
+        <dt>{{ 'invoices.detail.payment_method' | translate }}</dt>
+        <dd>{{ paymentMethodKey(inv.paymentMethod) | translate }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'invoices.detail.tax_indicator' | translate }}</dt>
+        <dd>{{ 'invoices.detail.tax_rate_applied' | translate: { rate: effectiveTaxRate(inv) | vxPercent } }}</dd>
+      </div>
+    </dl>
   </div>
+  }
 
   @if (crediting()) {
-    <div appReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.credit_note_title' | translate">
-      <div class="card-body">
-        <h3>{{ 'invoices.detail.credit_note_title' | translate }}</h3>
-        <p class="hint">{{ 'invoices.detail.credit_note_message' | translate }}</p>
-        <table class="line-items-table">
+    <section appReveal class="doc-card" [attr.aria-label]="'invoices.detail.credit_note_title' | translate">
+        <h2 class="form-section-title">{{ 'invoices.detail.credit_note_title' | translate }}</h2>
+        <p class="section-note">{{ 'invoices.detail.credit_note_message' | translate }}</p>
+        <div class="lines-scroll"><table class="lines-table">
           <thead>
             <tr>
-              <th class="text-left">{{ 'invoices.detail.description' | translate }}</th>
-              <th class="text-right">{{ 'invoices.detail.credit_available' | translate }}</th>
-              <th class="text-right">{{ 'invoices.detail.credit_now' | translate }}</th>
+              <th>{{ 'invoices.detail.description' | translate }}</th>
+              <th class="numeric">{{ 'invoices.detail.credit_available' | translate }}</th>
+              <th class="numeric">{{ 'invoices.detail.credit_now' | translate }}</th>
             </tr>
           </thead>
           <tbody>
             @for (line of inv.lineItems; track line.id) {
               <tr>
                 <td>{{ line.description }}</td>
-                <td class="text-right">{{ creditable(line) | vxNumber: '1.0-6' }}</td>
-                <td class="text-right">
+                <td class="numeric">{{ creditable(line) | vxNumber: '1.0-6' }}</td>
+                <td class="numeric">
                   <input type="number" min="0" step="0.000001" [max]="creditable(line)"
                          [attr.aria-label]="('invoices.detail.credit_now' | translate) + ' — ' + line.description"
                          [value]="creditQuantities()[line.id!] ?? 0"
@@ -245,8 +233,8 @@
               </tr>
             }
           </tbody>
-        </table>
-        <label class="field">
+        </table></div>
+        <label class="form-field">
           <span>{{ 'invoices.detail.credit_note_reason_kind' | translate }}</span>
           <select [value]="creditAdjustmentReason()" (change)="setCreditAdjustmentReason($any($event.target).value)">
             @for (reason of creditReasons; track reason) {
@@ -254,27 +242,25 @@
             }
           </select>
         </label>
-        <label class="field">
+        <label class="form-field">
           <span>{{ 'invoices.detail.credit_note_reason' | translate }}</span>
           <textarea rows="2" maxlength="500" [value]="creditReason()" (input)="creditReason.set($any($event.target).value)"></textarea>
         </label>
-        <div class="draft-actions">
+        <div class="doc-actions">
           <button type="button" class="primary-button" [disabled]="documentBusy()" vxConsent="issue_credit_note" (given)="confirmCredit($event)">
             {{ 'invoices.detail.credit_note_issue' | translate }}
           </button>
           <button type="button" class="secondary-button" (click)="cancelCredit()">{{ 'common.cancel' | translate }}</button>
         </div>
-      </div>
-    </div>
+      </section>
   }
 
   @if (debiting()) {
     <!-- Una nota de débito: cada cargo declara su tratamiento fiscal; el servidor no lo supone (FAC-INV-05). -->
-    <div appReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.debit_note_title' | translate">
-      <div class="card-body">
-        <h3>{{ 'invoices.detail.debit_note_title' | translate }}</h3>
-        <p class="hint">{{ 'invoices.detail.debit_note_message' | translate }}</p>
-        <label class="field">
+    <section appReveal class="doc-card" [attr.aria-label]="'invoices.detail.debit_note_title' | translate">
+        <h2 class="form-section-title">{{ 'invoices.detail.debit_note_title' | translate }}</h2>
+        <p class="section-note">{{ 'invoices.detail.debit_note_message' | translate }}</p>
+        <label class="form-field">
           <span>{{ 'invoices.detail.debit_note_reason' | translate }}</span>
           <select [value]="debitReason()" (change)="setDebitReason($any($event.target).value)">
             @for (reason of debitReasons; track reason) {
@@ -282,16 +268,16 @@
             }
           </select>
         </label>
-        <label class="field">
+        <label class="form-field">
           <span>{{ 'invoices.detail.debit_note_description' | translate }}</span>
           <textarea rows="2" maxlength="500" [value]="debitDescription()" (input)="debitDescription.set($any($event.target).value)"></textarea>
         </label>
-        <table class="line-items-table">
+        <div class="lines-scroll"><table class="lines-table">
           <thead>
             <tr>
-              <th class="text-left">{{ 'invoices.detail.description' | translate }}</th>
-              <th class="text-right">{{ 'invoices.detail.debit_note_quantity' | translate }}</th>
-              <th class="text-right">{{ 'invoices.detail.debit_note_unit_price' | translate }}</th>
+              <th>{{ 'invoices.detail.description' | translate }}</th>
+              <th class="numeric">{{ 'invoices.detail.debit_note_quantity' | translate }}</th>
+              <th class="numeric">{{ 'invoices.detail.debit_note_unit_price' | translate }}</th>
               <th>{{ 'invoices.detail.debit_note_tax_treatment' | translate }}</th>
               <th>{{ 'invoices.detail.debit_note_is_service' | translate }}</th>
               <th></th>
@@ -304,11 +290,11 @@
                   <input type="text" maxlength="500" [attr.aria-label]="'invoices.detail.description' | translate"
                          [value]="line.description" (input)="patchDebitLine(i, { description: $any($event.target).value })" />
                 </td>
-                <td class="text-right">
+                <td class="numeric">
                   <input type="number" min="0" step="any" [attr.aria-label]="'invoices.detail.debit_note_quantity' | translate"
                          [value]="line.quantity" (input)="patchDebitLine(i, { quantity: +$any($event.target).value })" />
                 </td>
-                <td class="text-right">
+                <td class="numeric">
                   <input type="number" min="0" step="any" [attr.aria-label]="'invoices.detail.debit_note_unit_price' | translate"
                          [value]="line.unitPrice" (input)="patchDebitLine(i, { unitPrice: +$any($event.target).value })" />
                 </td>
@@ -325,31 +311,29 @@
                          [checked]="line.isService" (change)="patchDebitLine(i, { isService: $any($event.target).checked })" />
                 </td>
                 <td>
-                  <button type="button" class="danger-link" (click)="removeDebitLine(i)">{{ 'invoices.detail.debit_note_remove_line' | translate }}</button>
+                  <button type="button" class="text-button text-button--danger" (click)="removeDebitLine(i)">{{ 'invoices.detail.debit_note_remove_line' | translate }}</button>
                 </td>
               </tr>
             }
           </tbody>
-        </table>
-        <div class="draft-actions">
+        </table></div>
+        <div class="doc-actions">
           <button type="button" class="secondary-button" (click)="addDebitLine()">{{ 'invoices.detail.debit_note_add_line' | translate }}</button>
           <button type="button" class="primary-button" [disabled]="documentBusy()" vxConsent="issue_debit_note" (given)="confirmDebit($event)">{{ 'invoices.detail.debit_note_issue' | translate }}</button>
           <button type="button" class="secondary-button" (click)="cancelDebit()">{{ 'common.cancel' | translate }}</button>
         </div>
-      </div>
-    </div>
+      </section>
   }
 
   @if (cancelling(); as options) {
     <!-- Anular como lo permite el mercado de la factura: anulación comercial, o anulación declarada con el motivo de la autoridad. -->
-    <div appReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.cancel_title' | translate">
-      <div class="card-body">
-        <h3>{{ 'invoices.detail.cancel_title' | translate }}</h3>
-        <p class="hint">
+    <section appReveal class="doc-card" [attr.aria-label]="'invoices.detail.cancel_title' | translate">
+        <h2 class="form-section-title">{{ 'invoices.detail.cancel_title' | translate }}</h2>
+        <p class="section-note">
           {{ (options.route === 'REPORT' ? 'invoices.detail.cancel_message_report' : 'invoices.detail.cancel_message_void') | translate: { authority: options.authority } }}
         </p>
         @if (options.route === 'REPORT') {
-          <label class="field">
+          <label class="form-field">
             <span>{{ 'invoices.detail.cancel_reason_code' | translate }}</span>
             <select [value]="cancelReasonCode()" (change)="cancelReasonCode.set($any($event.target).value)">
               <option value="">{{ 'invoices.detail.cancel_choose_reason' | translate }}</option>
@@ -359,25 +343,15 @@
             </select>
           </label>
         }
-        <label class="field">
+        <label class="form-field">
           <span>{{ 'invoices.detail.credit_note_reason' | translate }}</span>
           <textarea rows="2" maxlength="500" [value]="cancelReason()" (input)="cancelReason.set($any($event.target).value)"></textarea>
         </label>
-        <div class="draft-actions">
+        <div class="doc-actions">
           <button type="button" class="danger-button" [disabled]="documentBusy()" vxConsent="void_invoice" (given)="confirmCancel($event)">{{ 'invoices.detail.void_invoice' | translate }}</button>
           <button type="button" class="secondary-button" (click)="closeCancel()">{{ 'common.cancel' | translate }}</button>
         </div>
-      </div>
-    </div>
-  }
-
-  @if (inv.status === 'Draft') {
-    <div class="alert alert-info draft-banner" role="status">
-      <div>
-        <strong>{{ 'invoices.detail.document_draft' | translate }}</strong>
-        {{ 'invoices.detail.has_no_fiscal_document_number_carries' | translate }}
-      </div>
-    </div>
+      </section>
   }
 
   <!--
@@ -386,53 +360,54 @@
     which one appeared was decided by whether the fiscal number started with an `E`.
   -->
   @if (submission(); as s) {
-    <div class="invoice-document card">
-      <div class="card-body">
-        <h3>{{ 'invoices.detail.regime.title' | translate: { regime: s.regime } }}</h3>
-        <div class="detail-grid">
+    <section class="doc-card">
+        <h2 class="form-section-title">{{ 'invoices.detail.regime.title' | translate: { regime: s.regime } }}</h2>
+        <dl class="doc-facts">
           @if (s.fiscalNumber) {
-            <div class="detail-item">
-              <span class="detail-label">{{ 'invoices.detail.fiscal_number' | translate }}</span>
-              <p><strong>{{ s.fiscalNumber }}</strong></p>
+            <div>
+              <dt>{{ 'invoices.detail.fiscal_number_electronic' | translate }}</dt>
+              <dd>{{ s.fiscalNumber }}</dd>
             </div>
           }
-          <div class="detail-item">
-            <span class="detail-label">{{ 'invoices.detail.authority_status' | translate: { authority: fiscalAuthority() } }}</span>
-            <vx-badge [tone]="submissionTone(s.status)">{{ 'invoices.detail.regime.status.' + s.status | translate }}</vx-badge>
-            @let hint = submissionHint(s);
-            <p class="detail-hint">{{ hint.key | translate: hint.params }}</p>
+          <div>
+            <dt>{{ 'invoices.detail.authority_status' | translate: { authority: fiscalAuthority() } }}</dt>
+            <dd>
+              <vx-badge [tone]="submissionTone(s.status)">{{ 'invoices.detail.regime.status.' + s.status | translate }}</vx-badge>
+              @let hint = submissionHint(s);
+              <p class="field-hint">{{ hint.key | translate: hint.params }}</p>
+            </dd>
           </div>
           @if (s.trackingId) {
-            <div class="detail-item">
-              <span class="detail-label">{{ 'invoices.detail.regime.tracking' | translate }}</span>
-              <p>{{ s.trackingId }}</p>
+            <div>
+              <dt>{{ 'invoices.detail.regime.tracking' | translate }}</dt>
+              <dd>{{ s.trackingId }}</dd>
             </div>
           }
           @if (s.documentKey) {
-            <div class="detail-item">
-              <span class="detail-label">{{ 'invoices.detail.regime.document_key' | translate }}</span>
-              <p>{{ s.documentKey }}</p>
+            <div>
+              <dt>{{ 'invoices.detail.regime.document_key' | translate }}</dt>
+              <dd>{{ s.documentKey }}</dd>
             </div>
           }
-        </div>
+        </dl>
 
         <!--
           Quién dice qué (QA-25): el aviso es de esta aplicación, una línea por causa, y se borra al
           resolverse; los mensajes son las palabras de la autoridad en su última respuesta.
         -->
         @if (submissionNotice(s); as notice) {
-          <div class="product-notice" role="status">
-            <span class="detail-label">{{ 'invoices.detail.regime.notice_from_product' | translate }}</span>
+          <div class="invoice-part invoice-part--notice" role="status" data-testid="product-notice">
+            <span class="field-label">{{ 'invoices.detail.regime.notice_from_product' | translate }}</span>
             <p>{{ notice.text }}</p>
             @if (notice.repeated) {
-              <p class="detail-hint">{{ notice.repeated }}</p>
+              <p class="field-hint">{{ notice.repeated }}</p>
             }
           </div>
         }
 
         @if (authoritySaid().length) {
-          <div class="authority-messages">
-            <span class="detail-label">{{ 'invoices.detail.messages_from_authority' | translate: { authority: fiscalAuthority() } }}</span>
+          <div class="invoice-part" data-testid="authority-messages">
+            <span class="field-label">{{ 'invoices.detail.messages_from_authority' | translate: { authority: fiscalAuthority() } }}</span>
             <ul>
               @for (message of authoritySaid(); track $index) {
                 <li><vx-authority-message [message]="message" [authority]="fiscalAuthority()" /></li>
@@ -442,10 +417,10 @@
         }
 
         @if (s.verificationUrl) {
-          <div class="authority-qr">
-            <span class="detail-label">{{ 'invoices.detail.authority_verification' | translate: { authority: fiscalAuthority() } }}</span>
+          <div class="invoice-part">
+            <span class="field-label">{{ 'invoices.detail.authority_verification' | translate: { authority: fiscalAuthority() } }}</span>
             <!-- The actual QR, not a link to it: it is what a customer scans off the printed document. -->
-            <qrcode [qrdata]="s.verificationUrl" [width]="180" [errorCorrectionLevel]="'M'" [margin]="0"></qrcode>
+            <qrcode class="invoice-qr" [qrdata]="s.verificationUrl" [width]="180" [errorCorrectionLevel]="'M'" [margin]="0"></qrcode>
             <a [href]="s.verificationUrl" target="_blank" rel="noopener">{{ 'invoices.detail.open_stamp_lookup' | translate }}</a>
           </div>
         }
@@ -453,12 +428,12 @@
         @if (rejection(); as r) {
           <!-- Rechazado por la autoridad: no es válido. Se reemite corregido o se anula (N-02). -->
           @if (r.cause === 'REJECTED') {
-            <div class="alert alert-danger rejection-panel" role="alert">
+            <div class="banner-error invoice-part" role="alert">
               <strong>{{ 'invoices.detail.rejection.title' | translate: { authority: fiscalAuthority() } }}</strong>
               <p>
                 {{ (r.numberReusable ? 'invoices.detail.rejection.number_reusable' : 'invoices.detail.rejection.number_spent') | translate: { number: s.fiscalNumber ?? '—' } }}
               </p>
-              <div class="draft-actions">
+              <div class="doc-actions">
                 <button *appHasPermission="'invoices:create'" type="button" class="primary-button" [disabled]="documentBusy() || !!r.reissueBlockedBy"
                   [attr.title]="r.reissueBlockedBy ? (r.reissueBlockedBy | translate) : null" (click)="openReissue(inv)">
                   {{ 'invoices.detail.rejection.reissue' | translate }}
@@ -469,7 +444,7 @@
                 </button>
               </div>
               @if (r.annulBlockedBy) {
-                <p class="detail-hint">{{ r.annulBlockedBy | translate }}</p>
+                <p class="field-hint">{{ r.annulBlockedBy | translate }}</p>
               }
             </div>
           }
@@ -480,18 +455,18 @@
             retira: se anula sin enviarse y su número vuelve al rango.
           -->
           @if (r.cause === 'NEVER_DELIVERED') {
-            <div class="alert alert-danger rejection-panel" role="alert">
+            <div class="banner-error invoice-part" role="alert">
               <strong>{{ 'invoices.detail.unreceived.title' | translate: { authority: fiscalAuthority() } }}</strong>
               <p>{{ 'invoices.detail.unreceived.explain' | translate: { number: s.fiscalNumber ?? '—' } }}</p>
               @if (refusalReasons().length) {
-                <span class="detail-label">{{ 'invoices.detail.unreceived.refusal' | translate: { authority: fiscalAuthority() } }}</span>
-                <ul class="refusal-reasons">
+                <span class="field-label">{{ 'invoices.detail.unreceived.refusal' | translate: { authority: fiscalAuthority() } }}</span>
+                <ul>
                   @for (reason of refusalReasons(); track $index) {
                     <li><code>{{ reason.field }}</code> {{ reason.text }}</li>
                   }
                 </ul>
               }
-              <div class="draft-actions">
+              <div class="doc-actions">
                 <button *appHasPermission="'invoices:create'" type="button" class="primary-button" [disabled]="documentBusy() || !!r.reissueBlockedBy"
                   [attr.title]="r.reissueBlockedBy ? (r.reissueBlockedBy | translate) : null" (click)="openReissue(inv)">
                   {{ 'invoices.detail.unreceived.reissue' | translate }}
@@ -502,17 +477,17 @@
                 </button>
               </div>
               @if (r.annulBlockedBy) {
-                <p class="detail-hint">{{ r.annulBlockedBy | translate }}</p>
+                <p class="field-hint">{{ r.annulBlockedBy | translate }}</p>
               }
             </div>
           }
 
           @if (reissuing()) {
-            <div appReveal class="credit-panel" role="region" [attr.aria-label]="(neverReceived() ? 'invoices.detail.unreceived.reissue_title' : 'invoices.detail.rejection.reissue_title') | translate">
-              <h4>{{ (neverReceived() ? 'invoices.detail.unreceived.reissue_title' : 'invoices.detail.rejection.reissue_title') | translate }}</h4>
-              <p class="hint">{{ (neverReceived() ? 'invoices.detail.unreceived.reissue_hint' : 'invoices.detail.rejection.reissue_hint') | translate }}</p>
+            <section appReveal class="action-box" [attr.aria-label]="(neverReceived() ? 'invoices.detail.unreceived.reissue_title' : 'invoices.detail.rejection.reissue_title') | translate">
+              <h3 class="action-box__title">{{ (neverReceived() ? 'invoices.detail.unreceived.reissue_title' : 'invoices.detail.rejection.reissue_title') | translate }}</h3>
+              <p class="section-note">{{ (neverReceived() ? 'invoices.detail.unreceived.reissue_hint' : 'invoices.detail.rejection.reissue_hint') | translate }}</p>
               @if (reissueTypes().length) {
-                <label class="field">
+                <label class="form-field">
                   <span>{{ 'invoices.detail.unreceived.document_type' | translate }}</span>
                   <select [value]="reissueType()" (change)="reissueType.set($any($event.target).value)">
                     <option value="">{{ 'invoices.detail.unreceived.document_type_unchanged' | translate: { type: inv.fiscalDocumentType ?? '—' } }}</option>
@@ -522,41 +497,41 @@
                   </select>
                 </label>
               }
-              <label class="field">
+              <label class="form-field">
                 <span>{{ 'invoices.detail.rejection.customer_tax_id' | translate }}</span>
                 <input type="text" maxlength="40" [value]="reissueTaxId()" (input)="reissueTaxId.set($any($event.target).value)" />
               </label>
-              <label class="field">
+              <label class="form-field">
                 <span>{{ 'invoices.detail.rejection.customer_name' | translate }}</span>
                 <input type="text" maxlength="255" [value]="reissueName()" (input)="reissueName.set($any($event.target).value)" />
               </label>
-              <label class="field">
+              <label class="form-field">
                 <span>{{ 'invoices.detail.rejection.customer_address' | translate }}</span>
                 <input type="text" maxlength="500" [value]="reissueAddress()" (input)="reissueAddress.set($any($event.target).value)" />
               </label>
-              <label class="field">
+              <label class="form-field">
                 <span>{{ 'invoices.detail.rejection.reason' | translate }}</span>
                 <textarea rows="2" maxlength="500" [value]="reissueReason()" (input)="reissueReason.set($any($event.target).value)"></textarea>
               </label>
-              <div class="draft-actions">
+              <div class="doc-actions">
                 <button type="button" class="primary-button" [disabled]="documentBusy()" vxConsent="reissue_rejected_invoice" (given)="confirmReissue($event)">{{ (neverReceived() ? 'invoices.detail.unreceived.reissue' : 'invoices.detail.rejection.reissue') | translate }}</button>
                 <button type="button" class="secondary-button" (click)="closeReissue()">{{ 'common.cancel' | translate }}</button>
               </div>
-            </div>
+            </section>
           }
 
           @if (r.history.length) {
-            <details class="rejection-history">
+            <details class="invoice-part" data-testid="rejection-history">
               <summary>{{ 'invoices.detail.rejection.history' | translate: { count: r.history.length } }}</summary>
               <ul>
                 @for (attempt of r.history; track attempt.id) {
                   <li>
-                    <strong>{{ attempt.fiscalNumber ?? '—' }}</strong> · {{ attempt.rejectedAt | date: 'short' }}
+                    <strong>{{ attempt.fiscalNumber ?? '—' }}</strong> · {{ attempt.rejectedAt | vxDate: 'dateTime' }}
                     · {{ ('invoices.detail.rejection.cause.' + ((attempt.cause ?? 'REJECTED') | lowercase)) | translate }}
                     · {{ ('invoices.detail.rejection.resolution.' + ((attempt.resolution ?? 'OPEN') | lowercase)) | translate: { number: attempt.resolvedFiscalNumber ?? '—' } }}
                     @if (attempt.resolutionReason) { — {{ attempt.resolutionReason }} }
                     @for (message of saidOf(attempt.authorityMessages, attempt.messages); track $index) {
-                      <div class="detail-hint"><vx-authority-message [message]="message" [authority]="fiscalAuthority()" /></div>
+                      <div class="field-hint"><vx-authority-message [message]="message" [authority]="fiscalAuthority()" /></div>
                     }
                   </li>
                 }
@@ -567,26 +542,25 @@
 
         @if (delivery(); as d) {
           <!-- Paso 3 del modelo emisor-receptor: el documento aceptado se entrega al comprador (N-01). -->
-          <div class="delivery-panel" [class.alert]="d.status === 'NOT_RECEIVED' || d.status === 'FAILED'"
-            [class.alert-warning]="d.status === 'NOT_RECEIVED' || d.status === 'FAILED'" role="status">
-            <span class="detail-label">{{ 'invoices.detail.delivery.title' | translate }}</span>
+          <div class="invoice-part" [class.banner-warning]="d.status === 'NOT_RECEIVED' || d.status === 'FAILED'" role="status">
+            <span class="field-label">{{ 'invoices.detail.delivery.title' | translate }}</span>
             <strong>{{ ('invoices.detail.delivery.status.' + (d.status | lowercase)) | translate: { buyer: d.counterpartyName ?? d.counterpartyTaxId ?? '—' } }}</strong>
             @if (d.status === 'NOT_RECEIVED' && d.reasonCode) {
               <p>{{ ('invoices.detail.delivery.reason.' + d.reasonCode) | translate }}</p>
             }
             @if (d.status === 'DELIVERED' && d.acknowledgementVerified === false) {
-              <p class="detail-hint">{{ 'invoices.detail.delivery.unverified' | translate }}</p>
+              <p class="field-hint">{{ 'invoices.detail.delivery.unverified' | translate }}</p>
             }
             @if (d.status === 'PENDING' && d.nextAttemptAt) {
-              <p class="detail-hint">{{ 'invoices.detail.delivery.next_attempt' | translate: { when: (d.nextAttemptAt | date: 'short'), attempts: d.attempts } }}</p>
+              <p class="field-hint">{{ 'invoices.detail.delivery.next_attempt' | translate: { when: (d.nextAttemptAt | vxDate: 'dateTime'), attempts: d.attempts } }}</p>
             }
             @if (d.lastError && d.status !== 'NOT_ELECTRONIC') {
-              <p class="detail-hint">{{ deliveryMessage(d.lastError) }}</p>
+              <p class="field-hint">{{ deliveryMessage(d.lastError) }}</p>
             }
             @for (message of d.messages; track $index) {
-              <div class="detail-hint">{{ deliveryMessage(message) }}</div>
+              <div class="field-hint">{{ deliveryMessage(message) }}</div>
             }
-            <div class="draft-actions">
+            <div class="doc-actions">
               @if (d.hasAcknowledgement) {
                 <button type="button" class="secondary-button" (click)="downloadAcknowledgement()">{{ 'invoices.detail.delivery.download_acknowledgement' | translate }}</button>
               }
@@ -602,8 +576,8 @@
         @if (customerAnswer(); as answer) {
           <!-- Paso 5: lo que el comprador respondió. Se guardaba y ninguna pantalla lo mostraba (QA-16). -->
           @let buyer = inv.customerName || delivery()?.counterpartyName || answer.customerTaxId || '—';
-          <div class="delivery-panel customer-answer" [class.alert]="answer.verdict === 'REJECTED'" [class.alert-warning]="answer.verdict === 'REJECTED'" role="status">
-            <span class="detail-label">{{ 'invoices.detail.customer_answer.title' | translate }}</span>
+          <div class="invoice-part" [class.banner-warning]="answer.verdict === 'REJECTED'" role="status" data-testid="customer-answer">
+            <span class="field-label">{{ 'invoices.detail.customer_answer.title' | translate }}</span>
             <strong>{{
               (answer.verdict === 'ACCEPTED' ? 'invoices.detail.customer_answer.accepted' : 'invoices.detail.customer_answer.rejected')
                 | translate: { buyer: buyer, when: (answer.receivedAt | vxDate: 'dateTime') }
@@ -612,15 +586,15 @@
               <p>{{ 'invoices.detail.customer_answer.reason' | translate: { reason: answer.reason } }}</p>
             }
             @if (!answer.verified) {
-              <p class="detail-hint">{{ 'invoices.detail.customer_answer.unverified' | translate }}</p>
+              <p class="field-hint">{{ 'invoices.detail.customer_answer.unverified' | translate }}</p>
             }
             @if (answer.verdict === 'REJECTED' && !rejection()) {
-              <p class="detail-hint">{{ 'invoices.detail.customer_answer.rejected_help' | translate }}</p>
+              <p class="field-hint">{{ 'invoices.detail.customer_answer.rejected_help' | translate }}</p>
             }
           </div>
         }
 
-        <div class="authority-actions">
+        <div class="doc-actions">
           <button type="button" class="secondary-button" (click)="downloadSubmissionXml()">{{ 'invoices.detail.download_signed_xml' | translate }}</button>
           @if (s.status !== 'ACCEPTED' && s.status !== 'ACCEPTED_WITH_OBSERVATIONS' && s.status !== 'REJECTED' && s.status !== 'WITHDRAWN') {
             <!-- Un documento que sus reglas rechazan no se «reenvía»: se vuelve a comprobar (QA-05). -->
@@ -646,9 +620,9 @@
             </button>
           }
         </div>
-      </div>
-    </div>
+    </section>
   }
+  </div>
 </vx-document-shell>
 } @else {
 <vx-document-shell [title]="'page_titles.invoices' | translate" [loading]="true"></vx-document-shell>

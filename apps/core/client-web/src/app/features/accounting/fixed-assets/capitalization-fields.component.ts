@@ -66,11 +66,11 @@ export function capitalizationOf(value: Partial<CapitalizationControls>): { inpu
     <div class="form-grid" [formGroup]="group()">
       <fieldset class="field field--wide">
         <legend>{{ 'fixed_assets.capitalization.how' | translate }}</legend>
-        <label class="doc-check">
+        <label class="checkbox-field">
           <input type="radio" formControlName="mode" value="POSTED" />
           {{ 'fixed_assets.capitalization.mode_posted' | translate }}
         </label>
-        <label class="doc-check">
+        <label class="checkbox-field">
           <input type="radio" formControlName="mode" value="SOURCE" />
           {{ 'fixed_assets.capitalization.mode_source' | translate }}
         </label>
@@ -81,13 +81,13 @@ export function capitalizationOf(value: Partial<CapitalizationControls>): { inpu
           <vx-select [inputId]="idPrefix() + '-offset'" formControlName="offsetAccountId" [search]="searchOffsetAccounts"
                      [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
                      placeholderKey="fixed_assets.form.select_account" />
-          <small class="form-hint">{{ 'fixed_assets.capitalization.offset_hint' | translate }}</small>
+          <small class="field-hint">{{ 'fixed_assets.capitalization.offset_hint' | translate }}</small>
         </label>
         @if (withDate()) {
           <label class="field" [for]="idPrefix() + '-date'">
             <span>{{ 'fixed_assets.capitalization.date' | translate }}</span>
             <vx-date-field [inputId]="idPrefix() + '-date'" formControlName="date" />
-            <small class="form-hint">{{ 'fixed_assets.capitalization.date_hint' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.capitalization.date_hint' | translate }}</small>
           </label>
         }
       } @else {
@@ -96,7 +96,7 @@ export function capitalizationOf(value: Partial<CapitalizationControls>): { inpu
           <vx-select [inputId]="idPrefix() + '-source'" formControlName="source" [search]="searchSources"
                      [resolveWith]="resolveSource" [displayWith]="sourceLabel" [valueWith]="sourceValue"
                      placeholderKey="fixed_assets.capitalization.source_placeholder" emptyLabelKey="fixed_assets.capitalization.no_sources" />
-          <small class="form-hint">{{ 'fixed_assets.capitalization.source_hint' | translate }}</small>
+          <small class="field-hint">{{ 'fixed_assets.capitalization.source_hint' | translate }}</small>
         </label>
       }
     </div>

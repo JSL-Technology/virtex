@@ -27,7 +27,7 @@
           <textarea id="fac-description" rows="2" maxlength="2000" formControlName="description"></textarea>
         </label>
         @if (current()) {
-          <label class="doc-check">
+          <label class="checkbox-field">
             <input type="checkbox" formControlName="isActive" />
             {{ 'fixed_assets.categories.active_label' | translate }}
           </label>
@@ -37,7 +37,7 @@
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'fixed_assets.categories.defaults' | translate }}</h2>
-      <p class="form-hint">{{ 'fixed_assets.categories.defaults_hint' | translate }}</p>
+      <p class="section-note">{{ 'fixed_assets.categories.defaults_hint' | translate }}</p>
       <div class="form-grid">
         <label class="field" for="fac-life">
           <span>{{ 'fixed_assets.form.useful_life' | translate }}</span>
@@ -118,7 +118,7 @@
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'fixed_assets.measurement.title' | translate }}</h2>
-      <p class="form-hint">{{ 'fixed_assets.measurement.hint' | translate }}</p>
+      <p class="section-note">{{ 'fixed_assets.measurement.hint' | translate }}</p>
       <div class="form-grid">
         <label class="field" for="fac-model">
           <span>{{ 'fixed_assets.measurement.model' | translate }}</span>
@@ -134,7 +134,7 @@
             <vx-select inputId="fac-surplus-account" formControlName="revaluationSurplusAccountId" [search]="searchSurplusAccounts"
                        [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
                        placeholderKey="fixed_assets.form.select_account" />
-            <small class="form-hint">{{ 'fixed_assets.measurement.surplus_account_hint' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.measurement.surplus_account_hint' | translate }}</small>
           </label>
           <label class="field field--wide" for="fac-transfer">
             <span>{{ 'fixed_assets.measurement.transfer' | translate }}</span>
@@ -143,7 +143,7 @@
                 <option [value]="transfer">{{ 'fixed_assets.measurement.transfers.' + transfer | translate }}</option>
               }
             </select>
-            <small class="form-hint">{{ 'fixed_assets.measurement.transfer_hint' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.measurement.transfer_hint' | translate }}</small>
           </label>
         }
       </div>
@@ -151,7 +151,7 @@
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'fixed_assets.tax_book.title' | translate }}</h2>
-      <p class="form-hint">{{ 'fixed_assets.tax_book.category_hint' | translate }}</p>
+      <p class="section-note">{{ 'fixed_assets.tax_book.category_hint' | translate }}</p>
       <div class="form-grid">
         @if (catalogue(); as tax) {
           <label class="field field--wide" for="fac-tax-category">
@@ -163,7 +163,7 @@
               }
             </select>
             @if (taxEntry(); as entry) {
-              <small class="form-hint">{{ entry.legalBasis }}</small>
+              <small class="field-hint">{{ entry.legalBasis }}</small>
             }
           </label>
         } @else {
@@ -187,7 +187,7 @@
         </label>
       </div>
       @if (catalogue(); as tax) {
-        <p class="form-hint" role="note">{{ tax.caveatKey | translate }}</p>
+        <p class="section-note" role="note">{{ tax.caveatKey | translate }}</p>
       }
     </section>
   </div>

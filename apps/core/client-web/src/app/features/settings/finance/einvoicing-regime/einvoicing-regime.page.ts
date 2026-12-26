@@ -33,6 +33,7 @@ import { NotificationService } from '../../../../core/services/notification';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { RouterLink } from '@angular/router';
+import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 
 /**
@@ -74,9 +75,9 @@ import { NonePipe } from '../../../../core/http/reads/none.pipe';
     FiscalRangesCardComponent,
     SigningCertificateCardComponent,
     AuthorityConductCardComponent,
+    VxBadgeComponent,
   ],
   templateUrl: './einvoicing-regime.page.html',
-  styleUrls: ['./einvoicing-regime.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EinvoicingRegimePage implements OnInit {

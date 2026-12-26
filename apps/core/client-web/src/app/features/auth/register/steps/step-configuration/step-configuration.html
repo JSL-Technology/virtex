@@ -14,7 +14,7 @@
     {{ 'auth.step_configuration.we_couldn_load_tax_settings_country' | translate }}
   </div>
 
-  <div class="form-grid">
+  <div class="step-fields">
     <!-- Country -->
     <div class="form-field">
       <label class="input-label" for="country">{{ 'register.country' | translate }}</label>
@@ -101,7 +101,7 @@
     <!-- Coded catalogue where the country publishes one, free text where it does not. -->
     <!-- Marked invalid like every other field when left empty (QA A-12): the select alone stayed
          neutral while the inputs around it turned red, so it read as the one field that was fine. -->
-    <div class="form-field" [class.error-state]="!!errorFor('state')" *ngIf="divisions() as divisionList; else freeTextDivision">
+    <div class="form-field" *ngIf="divisions() as divisionList; else freeTextDivision">
       <label class="input-label" for="state">{{ divisionLabel() }}</label>
       <div class="custom-select-wrapper">
         <select id="state" formControlName="state" class="custom-select"
@@ -166,7 +166,7 @@
             empty and rejected the signup with "Tipo de ingreso es obligatorio". Keeping the two
             controls apart is what guarantees each gets the right accessor.
           -->
-          <div class="custom-select-wrapper" [class.custom-select-wrapper--multi]="field.multiple">
+          <div class="custom-select-wrapper">
             <select *ngIf="!field.multiple" [id]="'fiscal-' + field.key"
                     [formControlName]="field.key" class="custom-select"
                     [class.error]="!!errorForFiscalField(field.key)"

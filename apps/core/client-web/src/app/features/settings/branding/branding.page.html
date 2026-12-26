@@ -1,15 +1,14 @@
 @if (view() === 'personal') {
   <!-- Preferences: this person's, on this device, applied as they are chosen. -->
-  <div class="settings-page-container">
-    <p class="branding-note" role="note">{{ 'settings.branding.personal_note' | translate }}</p>
+  <div class="s-page">
+    <p class="banner-info" role="note">{{ 'settings.branding.personal_note' | translate }}</p>
 
     <div class="form-section">
-      <h2 class="section-title">{{ 'settings.branding.language_preferences' | translate }}</h2>
+      <h2 class="form-section-title">{{ 'settings.branding.language_preferences' | translate }}</h2>
       <app-language-selector />
-      <small class="field-hint">{{ 'settings.branding.language_hint' | translate }}</small>
       @if (locale.booksLanguageDiffers()) {
         <div class="form-field">
-          <label class="switch-field" for="books-view">
+          <label class="checkbox-field" for="books-view">
             <input id="books-view" type="checkbox" [checked]="locale.booksView()" (change)="locale.setBooksView(!locale.booksView())">
             <span>{{ 'settings.branding.books_view' | translate: { language: booksLanguageName() } }}</span>
           </label>
@@ -19,21 +18,21 @@
     </div>
 
     <div class="form-section">
-      <h2 class="section-title">{{ 'settings.branding.appearance' | translate }}</h2>
+      <h2 class="form-section-title">{{ 'settings.branding.appearance' | translate }}</h2>
       <div class="form-field">
-        <span class="input-label" id="ui-mode-label">{{ 'settings.branding.theme' | translate }}</span>
-        <div class="button-group three-cols" role="radiogroup" aria-labelledby="ui-mode-label">
-          <button type="button" role="radio" [class.active]="themeService.mode() === 'light'" [attr.aria-checked]="themeService.mode() === 'light'"
+        <span class="field-label" id="ui-mode-label">{{ 'settings.branding.theme' | translate }}</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="ui-mode-label">
+          <button type="button" role="radio" [attr.aria-checked]="themeService.mode() === 'light'"
             (click)="themeService.setMode('light')">{{ 'settings.branding.light' | translate }}</button>
-          <button type="button" role="radio" [class.active]="themeService.mode() === 'dark'" [attr.aria-checked]="themeService.mode() === 'dark'"
+          <button type="button" role="radio" [attr.aria-checked]="themeService.mode() === 'dark'"
             (click)="themeService.setMode('dark')">{{ 'settings.branding.dark' | translate }}</button>
-          <button type="button" role="radio" [class.active]="themeService.mode() === 'system'" [attr.aria-checked]="themeService.mode() === 'system'"
+          <button type="button" role="radio" [attr.aria-checked]="themeService.mode() === 'system'"
             (click)="themeService.setMode('system')">{{ 'settings.branding.system_settings' | translate }}</button>
         </div>
       </div>
 
       <div class="form-field">
-        <label class="switch-field" for="branding-contrast">
+        <label class="checkbox-field" for="branding-contrast">
           <input id="branding-contrast" type="checkbox" [checked]="themeService.contrast() === 'high'"
             (change)="themeService.setContrast(themeService.contrast() === 'high' ? 'normal' : 'high')">
           <span>{{ 'settings.branding.high_contrast' | translate }}</span>
@@ -41,22 +40,22 @@
         <small class="field-hint">{{ 'settings.branding.strengthens_borders_secondary_text_works_with' | translate }}</small>
       </div>
 
-      <div class="form-row">
+      <div class="form-grid">
         <div class="form-field">
-          <span class="input-label" id="branding-density">{{ 'settings.branding.density' | translate }}</span>
-          <div class="button-group" role="radiogroup" aria-labelledby="branding-density">
-            <button type="button" role="radio" [class.active]="brandingService.settings().density === 'compact'" [attr.aria-checked]="brandingService.settings().density === 'compact'"
+          <span class="field-label" id="branding-density">{{ 'settings.branding.density' | translate }}</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="branding-density">
+            <button type="button" role="radio" [attr.aria-checked]="brandingService.settings().density === 'compact'"
               (click)="setDensity('compact')">{{ 'settings.branding.compact' | translate }}</button>
-            <button type="button" role="radio" [class.active]="brandingService.settings().density === 'comfy'" [attr.aria-checked]="brandingService.settings().density === 'comfy'"
+            <button type="button" role="radio" [attr.aria-checked]="brandingService.settings().density === 'comfy'"
               (click)="setDensity('comfy')">{{ 'settings.branding.comfortable' | translate }}</button>
           </div>
         </div>
         <div class="form-field">
-          <span class="input-label" id="branding-width">{{ 'settings.branding.content_width' | translate }}</span>
-          <div class="button-group" role="radiogroup" aria-labelledby="branding-width">
-            <button type="button" role="radio" [class.active]="brandingService.settings().contentWidth === 'normal'" [attr.aria-checked]="brandingService.settings().contentWidth === 'normal'"
+          <span class="field-label" id="branding-width">{{ 'settings.branding.content_width' | translate }}</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="branding-width">
+            <button type="button" role="radio" [attr.aria-checked]="brandingService.settings().contentWidth === 'normal'"
               (click)="setContentWidth('normal')">{{ 'settings.branding.normal' | translate }}</button>
-            <button type="button" role="radio" [class.active]="brandingService.settings().contentWidth === 'wide'" [attr.aria-checked]="brandingService.settings().contentWidth === 'wide'"
+            <button type="button" role="radio" [attr.aria-checked]="brandingService.settings().contentWidth === 'wide'"
               (click)="setContentWidth('wide')">{{ 'settings.branding.wide' | translate }}</button>
           </div>
         </div>
@@ -73,12 +72,12 @@
       <button type="button" class="secondary-button" (click)="resetBranding()">{{ 'settings.branding.reset' | translate }}</button>
     </ng-template>
   }
-  <div class="settings-page-container">
+  <div class="s-page">
     <form [formGroup]="brandingForm" (ngSubmit)="saveBranding()">
       <div class="branding-grid">
         <div class="controls-column">
           <div class="form-section">
-            <h2 class="section-title">{{ 'settings.branding.company_logo' | translate }}</h2>
+            <h2 class="form-section-title">{{ 'settings.branding.company_logo' | translate }}</h2>
             <div class="logo-row">
               <div class="logo-frame">
                 @if (brandingService.logoUrl(); as logo) {
@@ -94,7 +93,7 @@
                   </label>
                   <input type="file" id="logoFile" class="sr-only" (change)="onFileSelected($event)" accept="image/png, image/jpeg, image/webp" [disabled]="uploading()">
                   @if (brandingService.logoUrl()) {
-                    <button type="button" class="ghost-button" (click)="removeLogo()">
+                    <button type="button" class="text-button text-button--danger" (click)="removeLogo()">
                       <lucide-icon [img]="RemoveIcon" size="14" aria-hidden="true" />
                       <span>{{ 'settings.branding.remove_logo' | translate }}</span>
                     </button>
@@ -106,7 +105,7 @@
           </div>
 
           <div class="form-section">
-            <h2 class="section-title">{{ 'settings.branding.accent_colour' | translate }}</h2>
+            <h2 class="form-section-title">{{ 'settings.branding.accent_colour' | translate }}</h2>
             <div class="color-row">
               <input type="color" id="accentColor" formControlName="accentColor" [attr.aria-label]="'settings.branding.accent_colour' | translate">
               <div class="presets" role="group" [attr.aria-label]="'settings.branding.presets' | translate">
@@ -121,7 +120,7 @@
           </div>
 
           <div class="form-section">
-            <h2 class="section-title">{{ 'settings.branding.typography_shape' | translate }}</h2>
+            <h2 class="form-section-title">{{ 'settings.branding.typography_shape' | translate }}</h2>
             <div class="form-field">
               <label for="fontFamily">{{ 'settings.branding.typeface' | translate }}</label>
               <select id="fontFamily" formControlName="fontFamily">
@@ -138,7 +137,7 @@
         </div>
 
         <div class="preview-column">
-          <h2 class="section-title">{{ 'settings.branding.live_preview' | translate }}</h2>
+          <h2 class="form-section-title">{{ 'settings.branding.live_preview' | translate }}</h2>
           <app-live-preview />
           <small class="field-hint">{{ 'settings.branding.preview_hint' | translate }}</small>
         </div>

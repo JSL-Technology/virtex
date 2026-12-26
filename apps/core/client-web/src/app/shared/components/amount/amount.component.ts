@@ -31,10 +31,8 @@ import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
   styleUrls: ['./amount.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-amount',
     '[class.vx-amount--negative]': 'isNegative()',
     '[class.vx-amount--zero]': 'isZero()',
-    '[class.vx-amount--plain]': '!currency()',
   },
 })
 export class VxAmountComponent {

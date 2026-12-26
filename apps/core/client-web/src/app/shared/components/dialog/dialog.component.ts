@@ -215,6 +215,9 @@ export class VxDialogComponent implements AfterViewInit, OnDestroy {
     //  La otra mitad del trato. Sin esto, cerrar un diálogo deja a quien navega con teclado al
     //  principio de la página, buscando otra vez el botón que acaba de pulsar.
     if (this.opener?.isConnected) this.opener.focus();
+    //  Quien abrió puede haberse ocultado —el menú de un teléfono, que se cierra al elegir—: entonces,
+    //  al contenido, y no al principio de la página.
+    if (document.activeElement !== this.opener) document.getElementById('main-content')?.focus();
     this.opener = null;
   }
 

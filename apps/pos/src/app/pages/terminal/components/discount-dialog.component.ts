@@ -214,10 +214,6 @@ const QUICK_PERCENTS = [5, 10, 15, 20] as const;
         background: var(--pos-bg);
         font-size: 1.05rem;
       }
-      .field-hint,
-      .alert {
-        margin: 0;
-      }
     `,
   ],
 })

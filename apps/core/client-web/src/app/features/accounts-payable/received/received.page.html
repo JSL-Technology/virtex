@@ -7,19 +7,16 @@
   [empty]="empty()"
   (reload)="load()"
 >
-  <label listFilters class="doc-check">
+  <label listFilters class="checkbox-field">
     <input type="checkbox" [checked]="onlyPending()" (change)="togglePending()" />
     <span>{{ 'accounts_payable.received.only_pending' | translate }}</span>
   </label>
 
   @if (anyTakesAnswer()) {
-    <p listFilters class="doc-check">{{ 'accounts_payable.received.answer.optional' | translate }}</p>
+    <p listFilters class="section-note">{{ 'accounts_payable.received.answer.optional' | translate }}</p>
   }
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'accounts_payable.received.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'accounts_payable.received.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="accounts_payable.received.empty_title" descriptionKey="accounts_payable.received.empty_help" />
 
   <div class="table-container card">
     <table class="data-table">
@@ -42,7 +39,7 @@
             <td>
               {{ row.supplier?.name ?? row.issuerName ?? row.issuerTaxId }}
               @if (row.supplier || row.issuerName) {
-                <div class="muted">{{ row.issuerTaxId }}</div>
+                <div class="text-tertiary">{{ row.issuerTaxId }}</div>
               }
             </td>
             <td class="numeric">
@@ -58,7 +55,7 @@
               @if (row.billId) {
                 <a class="table-link" [routerLink]="['/accounts-payable', row.billId]">{{ 'accounts_payable.received.view_bill' | translate }}</a>
               } @else if (!toEnter(row)) {
-                <span class="muted">{{ 'accounts_payable.received.refused_not_a_purchase' | translate }}</span>
+                <span class="text-tertiary">{{ 'accounts_payable.received.refused_not_a_purchase' | translate }}</span>
               } @else {
                 <vx-badge tone="warning">{{ 'accounts_payable.received.pending' | translate }}</vx-badge>
                 <a

@@ -45,7 +45,7 @@
         <vx-branch-picker class="field" inputId="branchId" formControlName="branchId" />
       </div>
 
-      <h4 class="section-heading">{{ 'accounts_payable.payment.invoices_pay' | translate }}</h4>
+      <h2 class="form-section-title">{{ 'accounts_payable.payment.invoices_pay' | translate }}</h2>
 
       @if (payableBills().length === 0) {
         <!--
@@ -56,7 +56,7 @@
       } @else {
         <div class="invoice-picker">
           @for (bill of payableBills(); track bill.id) {
-            <button class="chip" type="button" (click)="addBill(bill)">
+            <button class="invoice-picker__item" type="button" (click)="addBill(bill)">
               {{ billReference(bill) }} · {{ bill.vendor?.name }} ·
               {{ bill.balance | vxMoney: bill.currencyCode }}
             </button>
@@ -65,7 +65,7 @@
       }
 
       @if (lines.length > 0) {
-        <div class="table-wrapper">
+        <div class="lines-scroll">
           <table class="lines-table" formArrayName="lines">
             <thead>
               <tr>
@@ -93,7 +93,7 @@
                   <td class="numeric"><input type="number" step="0.01" formControlName="taxWithheld" [attr.aria-label]="'accounts_payable.payment.consumption_tax_withheld' | translate" /></td>
                   <td class="numeric"><input type="number" step="0.01" formControlName="incomeTaxWithheld" [attr.aria-label]="'accounts_payable.payment.income_tax_withheld' | translate" /></td>
                   <td class="numeric"><input type="number" step="0.01" formControlName="discount" [attr.aria-label]="'accounts_payable.payment.discount' | translate" /></td>
-                  <td class="numeric settled" [class.over]="exceedsBalance(line.value)"><vx-amount [value]="settledBy(line.value)" /></td>
+                  <td class="numeric" [class.text-error]="exceedsBalance(line.value)"><vx-amount [value]="settledBy(line.value)" /></td>
                   <td>
                     <button class="icon-button" type="button" (click)="removeLine(i)" [attr.aria-label]="'common.delete' | translate">×</button>
                   </td>
@@ -106,19 +106,19 @@
         <div class="totals">
           <div class="totals__line">
             <span>{{ 'accounts_payable.payment.cash' | translate }}</span>
-            <vx-amount class="amount" [value]="totals().cash" />
+            <vx-amount [value]="totals().cash" />
           </div>
           <div class="totals__line">
             <span>{{ 'accounts_payable.payment.withholdings' | translate }}</span>
-            <vx-amount class="amount" [value]="totals().withheld" />
+            <vx-amount [value]="totals().withheld" />
           </div>
           <div class="totals__line">
             <span>{{ 'accounts_payable.payment.discount' | translate }}</span>
-            <vx-amount class="amount" [value]="totals().discount" />
+            <vx-amount [value]="totals().discount" />
           </div>
-          <div class="totals__line totals__line--total">
+          <div class="totals__line totals__line--grand">
             <span>{{ 'accounts_payable.payment.settles' | translate }}</span>
-            <vx-amount class="amount" [value]="totals().settled" />
+            <vx-amount [value]="totals().settled" />
           </div>
           @if (available(); as funds) {
             <p class="totals__funds" [class.totals__funds--short]="overdraws()" [attr.role]="overdraws() ? 'alert' : null">

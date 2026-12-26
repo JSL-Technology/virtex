@@ -47,10 +47,7 @@
     </select>
   </div>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'ai.anomalies.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'ai.anomalies.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="ai.anomalies.empty_title" descriptionKey="ai.anomalies.empty_help" />
 
   @if (lastRun(); as run) {
     <p class="an-run">

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Lock, RotateCcw, TriangleAlert } from 'lucide-angular';
 import { injectMissingReads } from '../../../core/http/reads/window-surface';
@@ -46,7 +46,7 @@ import { injectMissingReads } from '../../../core/http/reads/window-surface';
   `,
   styleUrls: ['./error-state.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-error-state', role: 'alert', '[class.vx-error-state--denied]': 'denied()' },
+  host: { role: 'alert', '[class.vx-error-state--denied]': 'denied()' },
 })
 export class VxErrorStateComponent {
   /** What failed: a catalogue key, or a sentence the API already localised — the pipe leaves it as it is. */
@@ -70,6 +70,6 @@ export class VxErrorStateComponent {
   protected readonly RetryIcon = RotateCcw;
 
   constructor() {
-    this.reads.explainWhile(() => true);
+    this.reads.explainWhileDrawn(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
   }
 }

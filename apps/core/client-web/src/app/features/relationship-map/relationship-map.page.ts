@@ -39,6 +39,7 @@ import { FlowCanvasComponent, FlowCanvasEdge, FlowCanvasNode, layeredLayout } fr
 import { relationshipMapPath } from '../../shared/components/relationship-map-link';
 import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
 import { NotificationService } from '../../core/services/notification';
+import { ViewportService } from '../../core/services/viewport.service';
 import { TAB_CONTEXT } from '../../core/tabs/tab-context';
 import {
   DocumentFlowMap,
@@ -57,6 +58,7 @@ import {
 import { flowDestination, presentationOf } from './data/relationship-map.registry';
 import { downloadCsv, toCsv } from '../../core/export/csv-export';
 import { Destinations } from '../../core/navigation/destinations.service';
+import { PageShellComponent } from '../../shared/components/gestures';
 import { NonePipe } from '../../core/http/reads/none.pipe';
 
 /** One card as the canvas draws it: the document plus how it sits relative to the selection. */
@@ -84,7 +86,8 @@ const PREFS_KEY = 'vx-relationship-map.prefs.v1';
 
 interface Prefs {
   showPostings: boolean;
-  view: ViewMode;
+  /** Absent until chosen: what a phone shows first is not what a desk does. */
+  view?: ViewMode;
   depth: number;
 }
 
@@ -108,7 +111,7 @@ interface Prefs {
 @Component({
   selector: 'app-relationship-map-page',
   standalone: true,
-  imports: [NonePipe, TranslateModule, LucideAngularModule, FlowCanvasComponent],
+  imports: [NonePipe, TranslateModule, LucideAngularModule, FlowCanvasComponent, PageShellComponent],
   templateUrl: './relationship-map.page.html',
   styleUrls: ['./relationship-map.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -156,7 +159,8 @@ export class RelationshipMapPage {
   // ── Preferences (per viewer, best effort) ──
   private readonly prefs = readPrefs();
   readonly showPostings = signal(this.prefs.showPostings);
-  readonly view = signal<ViewMode>(this.prefs.view);
+  /** On a phone, the list until the person asks for the diagram: three documents side by side are unreadable at 320 px. */
+  readonly view = signal<ViewMode>(this.prefs.view ?? (inject(ViewportService).compact() ? 'list' : 'diagram'));
   readonly depth = signal<number>(this.prefs.depth);
   readonly limit = signal<number>(FLOW_DEFAULT_LIMIT);
 
@@ -539,13 +543,13 @@ export class RelationshipMapPage {
 }
 
 function readPrefs(): Prefs {
-  const fallback: Prefs = { showPostings: true, view: 'diagram', depth: FLOW_DEFAULT_DEPTH };
+  const fallback: Prefs = { showPostings: true, depth: FLOW_DEFAULT_DEPTH };
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null') as Partial<Prefs> | null;
     if (!raw) return fallback;
     return {
       showPostings: typeof raw.showPostings === 'boolean' ? raw.showPostings : fallback.showPostings,
-      view: raw.view === 'list' ? 'list' : 'diagram',
+      view: raw.view === 'list' || raw.view === 'diagram' ? raw.view : undefined,
       depth: (FLOW_DEPTH_CHOICES as readonly number[]).includes(Number(raw.depth)) ? Number(raw.depth) : fallback.depth,
     };
   } catch {

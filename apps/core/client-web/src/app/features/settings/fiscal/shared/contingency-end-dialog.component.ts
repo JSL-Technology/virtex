@@ -17,7 +17,6 @@ import { Contingency, ContingencyOverview, FiscalContingencyService } from '../.
   standalone: true,
   imports: [TranslateModule, ...FORMAT_PIPES, VxDialogComponent, VxMomentFieldComponent, ConsentDirective],
   templateUrl: './contingency-end-dialog.component.html',
-  styleUrls: ['./contingency-dialogs.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ContingencyEndDialogComponent {

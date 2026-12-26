@@ -255,11 +255,6 @@
     "en": "From",
     "pt": "De"
   },
-  "reports.common.loading": {
-    "es": "Cargando…",
-    "en": "Loading…",
-    "pt": "Carregando…"
-  },
   "reports.common.no_posted_movements_range": {
     "es": "No hay movimientos contabilizados en este rango.",
     "en": "No posted movements in this range.",
@@ -282,11 +277,6 @@
   },
   "reports.common.total": {
     "literal": "Total"
-  },
-  "reports.common.try_again": {
-    "es": "Reintentar",
-    "en": "Try again",
-    "pt": "Tentar novamente"
   },
   "reports.count_accounts_requested_maximum_per_report": {
     "es": "Se solicitaron {{count}} cuentas y el máximo por informe es {{max}}.",

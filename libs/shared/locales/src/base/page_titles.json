@@ -191,8 +191,8 @@
   },
   "page_titles.datasheet": {
     "es": "Hoja de datos",
-    "en": "Datasheet",
-    "pt": "Folha de dados"
+    "en": "Data sheet",
+    "pt": "Planilha de dados"
   },
   "page_titles.datasheet_new": {
     "es": "Nuevo libro",
@@ -201,8 +201,8 @@
   },
   "page_titles.datasheets": {
     "es": "Hojas de datos",
-    "en": "DataSheets",
-    "pt": "Planilhas"
+    "en": "Data sheets",
+    "pt": "Planilhas de dados"
   },
   "page_titles.departments": {
     "es": "Departamentos",
@@ -569,6 +569,16 @@
     "en": "Profitability by product",
     "pt": "Rentabilidade por produto"
   },
+  "page_titles.purchase_agreement": {
+    "es": "Acuerdo de compra",
+    "en": "Purchase agreement",
+    "pt": "Acordo de compra"
+  },
+  "page_titles.purchase_agreement_new": {
+    "es": "Nuevo acuerdo de compra",
+    "en": "New purchase agreement",
+    "pt": "Novo acordo de compra"
+  },
   "page_titles.purchase_agreements": {
     "es": "Acuerdos de compra",
     "en": "Purchase agreements",
@@ -603,6 +613,16 @@
     "es": "Requisiciones de compra",
     "en": "Purchase requisitions",
     "pt": "Requisições de compra"
+  },
+  "page_titles.purchase_rfq": {
+    "es": "Solicitud de cotización",
+    "en": "Request for quotation",
+    "pt": "Pedido de cotação"
+  },
+  "page_titles.purchase_rfq_new": {
+    "es": "Nueva solicitud de cotización",
+    "en": "New request for quotation",
+    "pt": "Novo pedido de cotação"
   },
   "page_titles.purchase_rfqs": {
     "es": "Solicitudes de cotización",

@@ -246,7 +246,7 @@ describe('DraftShellComponent — whoever may only look', () => {
   it('reads the record under its own name, with its fields locked and nothing to save', () => {
     const { el, form, save } = setup(['customers:view']);
     expect(el.querySelector('.dr__title')?.textContent).toBe('Colmado La Esquina');
-    expect(el.querySelector('.dr__looking')?.textContent).toContain('shell.read_only');
+    expect(el.querySelector('vx-badge')?.textContent).toContain('shell.read_only');
     expect(el.querySelector('.dr__status')).toBeNull();
     expect(save()).toBeNull();
     expect(form.disabled).toBe(true);

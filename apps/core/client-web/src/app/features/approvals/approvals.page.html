@@ -18,7 +18,7 @@
     @if (decision.canDecide) {
       <button
         type="button"
-        class="secondary-button decide decide--reject"
+        class="secondary-button decide"
         [disabled]="deciding() === item.id"
         (click)="reject(item.id)"
       >
@@ -27,7 +27,7 @@
       </button>
       <button
         type="button"
-        class="primary-button decide decide--approve"
+        class="primary-button decide"
         [disabled]="deciding() === item.id"
         (click)="approve(item.id)"
       >

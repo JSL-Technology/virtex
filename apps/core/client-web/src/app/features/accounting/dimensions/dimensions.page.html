@@ -12,13 +12,10 @@
     <span>{{ 'dimensions.page.new' | translate }}</span>
   </button>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'dimensions.page.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'dimensions.page.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="dimensions.page.empty_title" descriptionKey="dimensions.page.empty_help" />
 
   <div class="dm-layout">
-    <div class="table-container card dm-list">
+    <div class="table-container card">
       <table class="data-table">
         <thead>
           <tr>
@@ -51,13 +48,13 @@
             <input id="dm-name" type="text" maxlength="64" [ngModel]="edit.name" (ngModelChange)="patch({ name: $event })"
                    [disabled]="edit.inUse || !canManage()" [placeholder]="'dimensions.page.name_placeholder' | translate" />
             @if (edit.inUse) {
-              <small class="form-hint">{{ 'dimensions.page.name_locked' | translate }}</small>
+              <small class="field-hint">{{ 'dimensions.page.name_locked' | translate }}</small>
             }
           </label>
           <!-- How the name reads in other languages: it changes even in use — lines carry the name, not these. -->
           <vx-name-translations class="field--wide" idPrefix="dm-name" [ngModel]="edit.nameTranslations"
                                 (ngModelChange)="patch({ nameTranslations: $event })" [disabled]="!canManage()" />
-          <label class="doc-check">
+          <label class="checkbox-field">
             <input type="checkbox" [ngModel]="edit.isActive" (ngModelChange)="patch({ isActive: $event })" [disabled]="!canManage()" />
             {{ 'dimensions.page.active' | translate }}
           </label>
@@ -69,8 +66,8 @@
         </div>
 
         <h2 class="form-section-title">{{ 'dimensions.page.values' | translate }}</h2>
-        <p class="form-hint">{{ 'dimensions.page.values_hint' | translate }}</p>
-        <div class="table-wrapper">
+        <p class="section-note">{{ 'dimensions.page.values_hint' | translate }}</p>
+        <div class="table-container">
           <table class="data-table dm-values">
             <thead>
               <tr>
@@ -158,7 +155,7 @@
 
   <section class="card dm-rules" [attr.aria-label]="'dimensions.rules.title' | translate">
     <h2 class="form-section-title">{{ 'dimensions.rules.title' | translate }}</h2>
-    <p class="form-hint">{{ 'dimensions.rules.hint' | translate }}</p>
+    <p class="section-note">{{ 'dimensions.rules.hint' | translate }}</p>
     @if (canManage()) {
       <div class="dm-rule-form">
         <div class="doc-filter doc-filter--wide">
@@ -207,7 +204,7 @@
         </tbody>
       </table>
     } @else {
-      <p class="muted">{{ 'dimensions.rules.none' | translate }}</p>
+      <p class="text-tertiary">{{ 'dimensions.rules.none' | translate }}</p>
     }
   </section>
 </vx-list-shell>

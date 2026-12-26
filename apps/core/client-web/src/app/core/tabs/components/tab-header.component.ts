@@ -24,7 +24,6 @@ import { resolveTabIcon } from './tab-icon';
       <div
         class="tab-header"
         [class.is-dirty]="t.isDirty"
-        [class.is-pinned]="t.isPinned"
         [class.is-preview]="t.isPreview"
         [title]="t.title"
         (auxclick)="onAuxClick($event)"

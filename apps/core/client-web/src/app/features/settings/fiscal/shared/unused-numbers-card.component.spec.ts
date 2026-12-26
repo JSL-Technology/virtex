@@ -63,7 +63,7 @@ describe('UnusedNumbersCardComponent', () => {
     fixture.detectChanges();
   };
   const understand = () => {
-    const box = dialog()?.querySelector<HTMLInputElement>('.unused__understood input') as HTMLInputElement;
+    const box = dialog()?.querySelector<HTMLInputElement>('.checkbox-field input') as HTMLInputElement;
     box.checked = true;
     box.dispatchEvent(new Event('change'));
     fixture.detectChanges();

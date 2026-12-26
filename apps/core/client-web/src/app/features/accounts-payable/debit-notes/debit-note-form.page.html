@@ -27,7 +27,7 @@
           />
         </label>
         @if (bill(); as current) {
-          <p class="form-hint field--wide">
+          <p class="section-note field--wide">
             {{ 'accounts_payable.debit_notes.bill_owes' | translate }}
             <vx-amount [value]="current.balance" [currency]="current.currencyCode" />
             @if (deductibleTax() > 0) {
@@ -74,7 +74,7 @@
                     [placeholder]="'accounts_payable.debit_notes.reason_placeholder' | translate"></textarea>
         </label>
       </div>
-      <p class="form-hint">{{ 'accounts_payable.debit_notes.effect' | translate }}</p>
+      <p class="section-note">{{ 'accounts_payable.debit_notes.effect' | translate }}</p>
     </section>
   </div>
 </vx-draft-shell>

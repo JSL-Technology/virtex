@@ -24,6 +24,7 @@ export * from './lib/contracts/plan-features.contract';
 export * from './lib/contracts/product-catalog.contract';
 export * from './lib/contracts/remedy.contract';
 export * from './lib/contracts/request-notices.contract';
+export * from './lib/contracts/sign-in-refusal.contract';
 export * from './lib/contracts/step-up-scope.contract';
 export * from './lib/contracts/transition-preview.contract';
 export * from './lib/money/cash-denominations.contract';

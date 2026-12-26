@@ -34,7 +34,6 @@ import { CardBrand, cardBrandLabel, normalizeCardBrand } from './card-brand.util
   styleUrls: ['./card-brand.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-card-brand',
     '[class]': "'vx-card-brand vx-card-brand--' + normalized()",
     '[style.width.px]': 'size()',
     // Decorative inside a larger labelled control (the card face announces itself as a whole);

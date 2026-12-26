@@ -18,21 +18,21 @@
       </thead>
       <tbody>
         @for (payslip of table.rows(); track payslip.id) {
-          <tr class="is-clickable" (click)="toggle(payslip.id)">
+          <tr>
             <td>
-              <span class="name-cell">
+              <button type="button" class="text-button" [attr.aria-expanded]="open() === payslip.id" (click)="toggle(payslip.id)">
                 <lucide-icon [img]="FileIcon" size="16" aria-hidden="true"></lucide-icon>
                 <span>
                   @if (payslip.period; as period) {
                     {{ period.start | vxDate: 'monthYear' : true }}
                     @if (period.runType !== 'REGULAR') {
-                      <span class="muted">· {{ 'payroll.runs.type_label.' + period.runType | translate }}</span>
+                      <span class="text-secondary">· {{ 'payroll.runs.type_label.' + period.runType | translate }}</span>
                     }
                   } @else {
                     {{ payslip.employeeName }}
                   }
                 </span>
-              </span>
+              </button>
             </td>
             <td class="numeric">{{ payslip.grossEarnings | vxMoney: payslip.period?.currencyCode }}</td>
             <td class="numeric">{{ payslip.totalEmployeeDeductions | vxMoney: payslip.period?.currencyCode }}</td>

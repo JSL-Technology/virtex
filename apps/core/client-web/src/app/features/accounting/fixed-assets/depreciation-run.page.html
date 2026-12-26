@@ -21,14 +21,11 @@
     <input id="dr-period" type="month" [ngModel]="month()" (ngModelChange)="setPeriod($event)" />
   </div>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'fixed_assets.run.nothing_due_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'fixed_assets.run.nothing_due_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="fixed_assets.run.nothing_due_title" descriptionKey="fixed_assets.run.nothing_due_help" />
 
   @if (posted(); as done) {
     <!-- Slotted: once posted nothing is left due, the list is empty and the shell hid the summary. -->
-    <p listCreate class="ls__state-help" role="status">
+    <p listCreate class="section-note" role="status">
       {{ (done.assets.length === 0 && done.tax.assets.length > 0 ? 'fixed_assets.run.posted_tax_only' : 'fixed_assets.run.posted_summary') | translate: { count: done.assets.length || done.tax.assets.length } }}
       @if (done.runId) {
         <a [routerLink]="['/accounting/fixed-assets/depreciation-runs', done.runId]">{{ 'fixed_assets.run.view_run' | translate }}</a>
@@ -40,7 +37,7 @@
 
   @if (notPostable(); as blocked) {
     <!-- The preview of a month still running shows what it will charge; posting waits for its end. -->
-    <p listCreate class="ls__state-help" role="status">{{ blocked.key | translate: blocked.params }}</p>
+    <p listCreate class="section-note" role="status">{{ blocked.key | translate: blocked.params }}</p>
   }
 
   @if (preview()?.skipped?.length) {

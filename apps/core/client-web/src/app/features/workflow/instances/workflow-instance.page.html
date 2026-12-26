@@ -26,20 +26,20 @@
         }
       </div>
       <div class="wri__actions">
-        <button type="button" class="secondary-button wri__button" (click)="toggleReplay()" [attr.aria-pressed]="replayCursor() !== null">
+        <button type="button" class="secondary-button" (click)="toggleReplay()" [attr.aria-pressed]="replayCursor() !== null">
           <lucide-icon [img]="replayCursor() === null ? PlayIcon : PauseIcon" [size]="16" aria-hidden="true" />
           {{ (replayCursor() === null ? 'workflow_engine.instance.replay' : 'workflow_engine.instance.stop_replay') | translate }}
         </button>
-        <button type="button" class="wri__icon" (click)="load(id())" [attr.aria-label]="'workflow_engine.instance.refresh' | translate" [title]="'workflow_engine.instance.refresh' | translate">
+        <button type="button" class="icon-button" (click)="load(id())" [attr.aria-label]="'workflow_engine.instance.refresh' | translate" [title]="'workflow_engine.instance.refresh' | translate">
           <lucide-icon [img]="RefreshIcon" [size]="16" />
         </button>
         @if (canRun() && run.status === 'FAILED') {
-          <button type="button" class="primary-button wri__button" [disabled]="busy()" (click)="retry()">
+          <button type="button" class="primary-button" [disabled]="busy()" (click)="retry()">
             <lucide-icon [img]="RetryIcon" [size]="16" aria-hidden="true" /> {{ 'workflow_engine.instance.retry' | translate }}
           </button>
         }
         @if (canRun() && run.status === 'RUNNING') {
-          <button type="button" class="secondary-button wri__button wri__button--danger" [disabled]="busy()" (click)="cancel()">
+          <button type="button" class="danger-button" [disabled]="busy()" (click)="cancel()">
             <lucide-icon [img]="CancelIcon" [size]="16" aria-hidden="true" /> {{ 'workflow_engine.cancel_run' | translate }}
           </button>
         }

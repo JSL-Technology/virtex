@@ -30,23 +30,26 @@ import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
 /**
  * The gestures.
  *
- * Every interaction in the ERP is one of these, and the first three have one canonical treatment in
- * the shared layer — `vx-list-shell`, `vx-document-shell`, `vx-draft-shell`. The point is not
- * taxonomy for its own sake: it is that a user who learns how a list behaves in Sales has learned
- * how it behaves in Purchasing, and a developer arriving in a year cannot invent a second way to
- * show a list, because `gesture-conformance.spec.ts` names the file that tried.
+ * Every interaction in the ERP is one of these, and each has one canonical frame in the shared layer
+ * — `vx-list-shell`, `vx-document-shell`, `vx-draft-shell`, `vx-inbox-shell`, `vx-page-shell`,
+ * `vx-notice-shell`. The
+ * point is not taxonomy for its own sake: it is that a user who learns how a list behaves in Sales
+ * has learned how it behaves in Purchasing, and a developer arriving in a year cannot invent a
+ * second way to show a list, because `gesture-conformance.spec.ts` names the file that tried.
  *
- * ## Why two of them impose no shell
+ * ## What an `OVERVIEW` shares
  *
- * `OVERVIEW` and `CANVAS` deliberately have none, and saying so is more honest than a shell nobody
- * fits into. A balance sheet is a hierarchy of accounts and a cash-flow statement a time series;
- * the common mould between them would be empty. A spreadsheet, a point-of-sale terminal and a
- * three-step import wizard are surfaces the user composes on, where the shape belongs to the
- * content.
+ * Not its content: a balance sheet is a hierarchy of accounts and a cash-flow statement a time
+ * series. What it shares is everything around it — the title, its margins, where the period is
+ * chosen, how it says that it is loading or that it could not be read. It had no frame until V-16
+ * counted what that cost: seven screens with no margins at all, titles of 20, 24 and 30 pixels, and
+ * a failed report that looked like an empty one. `vx-page-shell` draws that and imposes nothing on
+ * the body.
  *
- * The distinction earns its keep the moment it is used to tell the truth rather than to escape:
- * `data-imports` and the datasheet editor were both declared `LIST`, which is how a wizard and a
- * spreadsheet ended up being measured against a list's anatomy.
+ * ## Why one of them has no frame
+ *
+ * `CANVAS` is a surface the user composes on: a spreadsheet, a graph. A header that stays and a body
+ * that scrolls would be in the way, and saying so is more honest than a frame it does not fit.
  */
 export enum WindowKind {
   /** Find a set of records: saved views, configurable columns, virtualised rows. */
@@ -57,14 +60,19 @@ export enum WindowKind {
   DRAFT = 'DRAFT',
   /** A module's inbox: what needs attention here, ordered by what blocks. */
   INBOX = 'INBOX',
-  /** Cross-module aggregate, dashboard or report. Its shape is its own; no shell is imposed. */
-  OVERVIEW = 'OVERVIEW',
   /**
-   * A surface the user composes on: a spreadsheet, a till, a multi-step wizard.
+   * A dashboard, a report, or a task in steps such as an import. The frame is common; the body is
+   * the page's own.
+   */
+  OVERVIEW = 'OVERVIEW',
+  /** One message and what to do about it: no access, an agent asking for permission, a door elsewhere. */
+  NOTICE = 'NOTICE',
+  /**
+   * A surface the user composes on: a spreadsheet, the workflow designer, the relationship map.
    *
    * Narrow on purpose. It is not the escape hatch for a screen that has not been thought about —
-   * a list that "feels different" is still a list. It is for the handful of screens whose whole
-   * value is a free surface, where a fixed header and a fixed body would be in the way.
+   * a list that "feels different" is still a list, and a wizard is an `OVERVIEW`. The conformance
+   * test counts these screens by name.
    */
   CANVAS = 'CANVAS',
 }

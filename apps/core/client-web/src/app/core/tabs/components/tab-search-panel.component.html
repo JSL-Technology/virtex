@@ -1,4 +1,11 @@
-<div class="tsp" role="dialog" [attr.aria-label]="'main.shortcuts.search_tabs' | translate">
+<div
+  #panel
+  class="tsp"
+  role="dialog"
+  tabindex="-1"
+  [attr.aria-label]="'main.shortcuts.search_tabs' | translate"
+  (keydown.escape)="dismiss($event)"
+>
   <!-- Search box with the ⇧⌘A hint, like Chrome. -->
   <div class="tsp__search">
     <lucide-icon [img]="SearchIcon" size="16" class="tsp__search-icon" aria-hidden="true" />
@@ -14,7 +21,9 @@
       autocomplete="off"
       spellcheck="false"
     />
-    <vx-kbd class="tsp__search-kbd" [chord]="searchChord()" />
+    @if (!viewport.compact()) {
+      <vx-kbd class="tsp__search-kbd" [chord]="searchChord()" />
+    }
   </div>
 
   <div class="tsp__scroll">

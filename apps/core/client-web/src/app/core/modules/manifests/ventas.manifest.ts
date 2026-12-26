@@ -200,7 +200,7 @@ export const VENTAS_MODULE: ModuleManifest = {
       //  sesión. Se queda en `sales/pos` para que el menú, los marcadores y las pestañas guardadas
       //  sigan llevando a algún sitio.
       path: 'sales/pos',
-      kind: WindowKind.OVERVIEW,
+      kind: WindowKind.NOTICE,
       permission: 'pos:view',
       titleKey: 'page_titles.point_of_sale',
       icon: 'Store',

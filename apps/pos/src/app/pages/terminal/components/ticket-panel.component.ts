@@ -123,7 +123,13 @@ import { roundTyped } from '@virtex/shared/money';
           (click)="till.selectedId.set(line.productId)"
         >
           <div class="line__info">
-            <span class="line__name">{{ line.name }}</span>
+            <!-- The + and − keys act on the chosen line, so the keyboard has to be able to choose it. -->
+            <button
+              type="button"
+              class="line__name"
+              [attr.aria-pressed]="till.selectedId() === line.productId"
+              (click)="till.selectedId.set(line.productId)"
+            >{{ line.name }}</button>
             <span class="line__unit num"
               >{{ line.price | vxMoney: till.currency() }}
               @if (line.taxRate === 0 && till.standardRate() > 0) {
@@ -192,7 +198,7 @@ import { roundTyped } from '@virtex/shared/money';
             @if (till.discountsOffered()) {
               <button
                 type="button"
-                class="icon-btn discount"
+                class="icon-btn"
                 [class.discount--on]="!!line.discount"
                 (click)="
                   discountRequested.emit({ kind: 'line', productId: line.productId });
@@ -354,7 +360,7 @@ import { roundTyped } from '@virtex/shared/money';
               <!-- The float counted note by note (V5): required by the company, or the cashier's choice. -->
               <button
                 type="button"
-                class="btn btn-sm open-shift__count"
+                class="btn btn-sm"
                 (click)="countingFloat.set(true)"
                 data-testid="pos-count-float"
               >
@@ -551,6 +557,13 @@ import { roundTyped } from '@virtex/shared/money';
         min-width: 0;
       }
       .line__name {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
         font-weight: 600;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -689,9 +702,6 @@ import { roundTyped } from '@virtex/shared/money';
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
         gap: 10px;
-      }
-      .alert {
-        margin: 0;
       }
       .actions {
         display: flex;

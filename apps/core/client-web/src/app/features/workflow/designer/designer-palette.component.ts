@@ -51,7 +51,7 @@ const CATEGORY_ORDER: PaletteCategory[] = ['people', 'logic', 'automation', 'flo
 
     <div class="pal__groups">
       @for (group of groups(); track group.category) {
-        <section class="pal__group">
+        <section>
           <button type="button" class="pal__group-head" [attr.aria-expanded]="!collapsed().has(group.category)" (click)="toggle(group.category)">
             <span>{{ categoryKey(group.category) | translate }}</span>
             <lucide-icon [img]="ChevronIcon" [size]="14" [class.pal__chevron--closed]="collapsed().has(group.category)" />

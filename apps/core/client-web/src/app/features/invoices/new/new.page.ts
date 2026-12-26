@@ -57,7 +57,7 @@ import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payme
 import { VxFiscalFieldsComponent, answeredFiscalFields, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
-import { FileUp, LucideAngularModule } from 'lucide-angular';
+import { FileUp, LucideAngularModule, Trash2 } from 'lucide-angular';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { OpensDirective } from '../../../shared/components/record-link';
 
@@ -103,6 +103,7 @@ import { OpensDirective } from '../../../shared/components/record-link';
 })
 export class NewInvoicePage implements OnInit {
   protected readonly CopyFromIcon = FileUp;
+  protected readonly RemoveIcon = Trash2;
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
   private readonly translate = inject(TranslateService);

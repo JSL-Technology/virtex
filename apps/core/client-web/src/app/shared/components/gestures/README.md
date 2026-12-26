@@ -1,6 +1,6 @@
-# Los cinco gestos
+# Los siete gestos
 
-Toda interacción del ERP es una de cinco, y cada una tiene **un** tratamiento
+Toda pantalla del ERP es una de siete, y cada una tiene **un** tratamiento
 canónico aquí:
 
 | Gesto | Componente | Qué hace el usuario |
@@ -9,8 +9,15 @@ canónico aquí:
 | `DOCUMENT` | `vx-document-shell` | Leer uno, con su estado y su historia |
 | `DRAFT` | `vx-draft-shell` | Cambiar un borrador y confirmarlo |
 | `INBOX` | `vx-inbox-shell` | Ver qué le toca, ordenado por lo que bloquea |
-| `OVERVIEW` | — | Agregado; su forma la define el propio informe |
-| `CANVAS` | — | Una superficie sobre la que compone: hoja de cálculo, terminal, asistente |
+| `OVERVIEW` | `vx-page-shell` | Leer un informe o un tablero, o seguir un asistente |
+| `NOTICE` | `vx-notice-shell` | Leer un solo mensaje y decidir qué hacer con él |
+| `CANVAS` | — | Componer: hoja de cálculo, diseñador de flujos, mapa de relaciones |
+
+`gesture-conformance.spec.ts` lee el manifiesto y falla si una ventana no usa el
+armazón de su gesto. Lo que va dentro —campos, tablas, totales, notas— sale del
+vocabulario común (`assets/styles/_list-page.scss`, `_form-page.scss` y
+`_document-page.scss`), y `npm run verify:style-classes` falla si una plantilla
+usa una clase que nadie define o una hoja conserva una regla que nadie usa.
 
 ## Por qué esto es un componente y no una guía de estilo
 
@@ -33,15 +40,19 @@ filas de una tabla —son cosas que esperan, con un porqué, un desde cuándo y 
 acción que las resuelve— y esa acción viaja en una plantilla que la página
 aporta, porque aprobar no es navegar.
 
-## Por qué `OVERVIEW` y `CANVAS` no tienen armazón
+## Qué comparte un informe con otro
 
-Un informe financiero no comparte anatomía con otro: un balance es una jerarquía
-de cuentas, un flujo de caja es una serie temporal. Forzarlos a un molde común
-produciría un molde vacío. Lo mismo vale para una hoja de cálculo, un terminal de
-punto de venta o un asistente de importación: son superficies sobre las que el
-usuario compone, y una cabecera fija estorbaría. El gesto sigue declarado en el
-manifiesto —sirve para el título de la ventana y para su identidad— pero no
-impone una forma.
+Lo de dentro, nada: un balance es una jerarquía de cuentas y un flujo de caja,
+una serie temporal. Por eso `OVERVIEW` no tuvo armazón durante mucho tiempo. Pero
+sin él también se inventaba lo de fuera: siete pantallas salían sin margen, el
+título medía 20, 24 o 30 px y un informe que no se había podido leer se veía igual
+que uno vacío (auditoría V-16). `vx-page-shell` se queda con eso —el margen, el
+título, de qué se habla (período, sucursal, libro), las acciones, la carga y el
+error— y no impone nada sobre el cuerpo.
 
-`CANVAS` es deliberadamente estrecho. No es la salida para una pantalla que no se
-ha pensado: una lista que «se siente distinta» sigue siendo una lista.
+## Por qué `CANVAS` no tiene armazón
+
+Es una superficie sobre la que el usuario compone, y una cabecera fija con un
+cuerpo que se desplaza estorbaría. Es deliberadamente estrecho: una lista que «se
+siente distinta» sigue siendo una lista, y un asistente es un `OVERVIEW`. La
+prueba de conformidad cuenta estas pantallas por su nombre.

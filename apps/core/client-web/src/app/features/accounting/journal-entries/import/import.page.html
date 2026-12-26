@@ -1,213 +1,196 @@
-<div class="view-container">
-  <div class="view-header">
-    <a routerLink="/accounting/journal-entries" class="icon-button" [attr.aria-label]="'common.back' | translate">
-      <lucide-icon [name]="BackIcon" [size]="24"></lucide-icon>
-    </a>
-    <h1>{{ 'accounting.import.import_journal_entries' | translate }}</h1>
+<vx-page-shell titleKey="accounting.import.import_journal_entries" width="reading" backLabelKey="common.back" (back)="leave()">
+  <!-- Step 1: the file -->
+  <div class="doc-card">
+    <h2 class="form-section-title">{{ 'accounting.import.step_select_file' | translate }}</h2>
+    <div>
+      <div
+        class="upload-box"
+        (click)="fileInput.click()"
+        tabindex="0"
+        role="button"
+        (keydown.enter)="fileInput.click()"
+        (keydown.space)="$event.preventDefault(); fileInput.click()"
+      >
+        <input
+          #fileInput
+          type="file"
+          (change)="onFileSelected($event)"
+          hidden
+          accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
+        />
+        <lucide-icon [name]="UploadIcon" [size]="48"></lucide-icon>
+        @if (selectedFile(); as file) {
+          <p>{{ 'accounting.import.selected_file' | translate }} <strong>{{ file.name }}</strong></p>
+        } @else {
+          <p>{{ 'accounting.import.click_here_choose_file_csv_excel' | translate }}</p>
+        }
+      </div>
+    </div>
   </div>
 
-  <div class="view-content">
-    <!-- Step 1: the file -->
-    <div class="card">
-      <div class="card-header">
-        <h2>{{ 'accounting.import.step_select_file' | translate }}</h2>
-      </div>
-      <div class="card-body">
-        <div
-          class="upload-box"
-          (click)="fileInput.click()"
-          tabindex="0"
-          role="button"
-          (keydown.enter)="fileInput.click()"
-          (keydown.space)="$event.preventDefault(); fileInput.click()"
-        >
-          <input
-            #fileInput
-            type="file"
-            (change)="onFileSelected($event)"
-            hidden
-            accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
-          />
-          <lucide-icon [name]="UploadIcon" [size]="48"></lucide-icon>
-          @if (selectedFile(); as file) {
-            <p>{{ 'accounting.import.selected_file' | translate }} <strong>{{ file.name }}</strong></p>
-          } @else {
-            <p>{{ 'accounting.import.click_here_choose_file_csv_excel' | translate }}</p>
+  <!--
+    Step 2: the mapping.
+
+    This step did not exist. The client posted the file alone — "For now, we just send the file"
+    — and the server requires a column mapping, so every preview came back 400 and the screen
+    blamed the file's format.
+  -->
+  @if (headers().length > 0) {
+    <div class="doc-card">
+      <h2 class="form-section-title">{{ 'accounting.import.step_say_which_column_which' | translate }}</h2>
+      <div>
+        <div class="mapping-grid">
+          @for (field of fields; track field.key) {
+            <label class="field">
+              <span>
+                {{ field.label | translate }}
+                @if (field.required) {
+                  <abbr class="text-error" title="{{ 'accounting.import.required' | translate }}">*</abbr>
+                }
+              </span>
+              <select
+                [value]="mapping()[field.key] ?? ''"
+                (change)="setMapping(field.key, $any($event.target).value)"
+              >
+                <option value="">{{ 'accounting.import.not_mapped' | translate }}</option>
+                @for (header of headers(); track header) {
+                  <option [value]="header" [selected]="header === (mapping()[field.key] ?? '')">{{ header }}</option>
+                }
+              </select>
+            </label>
           }
+
+          <!--
+            No default is safe here. `03/04/2026` is 4 March in the United States and 3 April
+            almost everywhere else, and the file states which nowhere; the importer used to hand
+            the string to `new Date()` and take whatever it got.
+          -->
+          <label class="field">
+            <span>{{ 'accounting.import.file_date_format' | translate }}</span>
+            <select [value]="dateFormat()" (change)="dateFormat.set($any($event.target).value)">
+              @for (format of dateFormats; track format) {
+                <option [value]="format" [selected]="format === (dateFormat())">{{ format }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="field">
+            <span>{{ 'accounting.import.file_decimal_separator' | translate }}</span>
+            <select
+              [value]="decimalSeparator()"
+              (change)="decimalSeparator.set($any($event.target).value)"
+            >
+              <option value=",">{{ 'accounting.import.decimal_separator_comma' | translate }}</option>
+              <option value=".">{{ 'accounting.import.decimal_separator_period' | translate }}</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="primary-button"
+            [disabled]="!isMappingComplete() || isLoading()"
+            (click)="previewImport()"
+          >
+            {{ 'accounting.import.preview_import' | translate }}
+          </button>
         </div>
       </div>
     </div>
+  }
 
-    <!--
-      Step 2: the mapping.
+  @if (isLoading()) {
+    <p class="section-note" role="status">{{ 'accounting.import.analysing_file' | translate }}</p>
+  }
 
-      This step did not exist. The client posted the file alone — "For now, we just send the file"
-      — and the server requires a column mapping, so every preview came back 400 and the screen
-      blamed the file's format.
-    -->
-    @if (headers().length > 0) {
-      <div class="card">
-        <div class="card-header">
-          <h2>{{ 'accounting.import.step_say_which_column_which' | translate }}</h2>
-        </div>
-        <div class="card-body">
-          <div class="mapping-grid">
-            @for (field of fields; track field.key) {
-              <label class="field">
-                <span>
-                  {{ field.label | translate }}
-                  @if (field.required) {
-                    <abbr class="required" title="{{ 'accounting.import.required' | translate }}">*</abbr>
+  @if (failed()) {
+    <vx-error-state titleKey="accounting.import.file_could_not_processed_check_format" [retryable]="false" />
+  }
+
+  <!-- Step 3: what would actually be posted, and what would not -->
+  @if (preview(); as data) {
+    <div class="doc-card">
+      <h2 class="form-section-title">{{ 'accounting.import.step_preview_confirm' | translate }}</h2>
+      <div>
+        <p class="section-note">
+          {{
+            'accounting.import.total_entries_read_valid_will_imported'
+              | translate
+                : {
+                    total: data.totalEntries,
+                    valid: data.validEntriesCount,
+                    invalid: data.invalidEntriesCount
                   }
-                </span>
-                <select
-                  [value]="mapping()[field.key] ?? ''"
-                  (change)="setMapping(field.key, $any($event.target).value)"
-                >
-                  <option value="">{{ 'accounting.import.not_mapped' | translate }}</option>
-                  @for (header of headers(); track header) {
-                    <option [value]="header" [selected]="header === (mapping()[field.key] ?? '')">{{ header }}</option>
-                  }
-                </select>
-              </label>
-            }
+          }}
+        </p>
 
-            <!--
-              No default is safe here. `03/04/2026` is 4 March in the United States and 3 April
-              almost everywhere else, and the file states which nowhere; the importer used to hand
-              the string to `new Date()` and take whatever it got.
-            -->
-            <label class="field">
-              <span>{{ 'accounting.import.file_date_format' | translate }}</span>
-              <select [value]="dateFormat()" (change)="dateFormat.set($any($event.target).value)">
-                @for (format of dateFormats; track format) {
-                  <option [value]="format" [selected]="format === (dateFormat())">{{ format }}</option>
-                }
-              </select>
-            </label>
-
-            <label class="field">
-              <span>{{ 'accounting.import.file_decimal_separator' | translate }}</span>
-              <select
-                [value]="decimalSeparator()"
-                (change)="decimalSeparator.set($any($event.target).value)"
-              >
-                <option value=",">{{ 'accounting.import.decimal_separator_comma' | translate }}</option>
-                <option value=".">{{ 'accounting.import.decimal_separator_period' | translate }}</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="form-actions">
-            <button
-              type="button"
-              class="primary-button"
-              [disabled]="!isMappingComplete() || isLoading()"
-              (click)="previewImport()"
-            >
-              {{ 'accounting.import.preview_import' | translate }}
-            </button>
-          </div>
-        </div>
-      </div>
-    }
-
-    @if (isLoading()) {
-      <p class="report-state">{{ 'accounting.import.analysing_file' | translate }}</p>
-    }
-
-    @if (failed()) {
-      <p class="report-state report-state--error">
-        {{ 'accounting.import.file_could_not_processed_check_format' | translate }}
-      </p>
-    }
-
-    <!-- Step 3: what would actually be posted, and what would not -->
-    @if (preview(); as data) {
-      <div class="card">
-        <div class="card-header">
-          <h2>{{ 'accounting.import.step_preview_confirm' | translate }}</h2>
-        </div>
-        <div class="card-body">
-          <p class="import-summary">
-            {{
-              'accounting.import.total_entries_read_valid_will_imported'
-                | translate
-                  : {
-                      total: data.totalEntries,
-                      valid: data.validEntriesCount,
-                      invalid: data.invalidEntriesCount
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ 'accounting.import.entry' | translate }}</th>
+                <th class="text-right">{{ 'accounting.import.debit' | translate }}</th>
+                <th class="text-right">{{ 'accounting.import.credit' | translate }}</th>
+                <th>{{ 'accounting.import.status' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of data.previews; track entry.entryId) {
+                <tr [class.row--invalid]="entry.errors.length > 0">
+                  <td>{{ entry.entryId }}</td>
+                  <td class="text-right"><vx-amount [value]="entry.totalDebit" /></td>
+                  <td class="text-right"><vx-amount [value]="entry.totalCredit" /></td>
+                  <td>
+                    @if (entry.errors.length === 0 && entry.isBalanced) {
+                      <span class="status status--ok">
+                        <lucide-icon [img]="CheckIcon" size="14"></lucide-icon>
+                        {{ 'accounting.import.will_import' | translate }}
+                      </span>
+                    } @else {
+                      <span class="status status--error">
+                        <lucide-icon [img]="WarningIcon" size="14"></lucide-icon>
+                        {{ 'accounting.import.will_not_import' | translate }}
+                      </span>
                     }
-            }}
-          </p>
-
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>{{ 'accounting.import.entry' | translate }}</th>
-                  <th class="text-right">{{ 'accounting.import.debit' | translate }}</th>
-                  <th class="text-right">{{ 'accounting.import.credit' | translate }}</th>
-                  <th>{{ 'accounting.import.status' | translate }}</th>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                @for (entry of data.previews; track entry.entryId) {
-                  <tr [class.row--invalid]="entry.errors.length > 0">
-                    <td>{{ entry.entryId }}</td>
-                    <td class="text-right"><vx-amount [value]="entry.totalDebit" /></td>
-                    <td class="text-right"><vx-amount [value]="entry.totalCredit" /></td>
-                    <td>
-                      @if (entry.errors.length === 0 && entry.isBalanced) {
-                        <span class="status status--ok">
-                          <lucide-icon [img]="CheckIcon" size="14"></lucide-icon>
-                          {{ 'accounting.import.will_import' | translate }}
-                        </span>
-                      } @else {
-                        <span class="status status--error">
-                          <lucide-icon [img]="WarningIcon" size="14"></lucide-icon>
-                          {{ 'accounting.import.will_not_import' | translate }}
-                        </span>
-                      }
-                    </td>
-                  </tr>
 
-                  <!--
-                    Every reason, on the row it belongs to. The previous screen printed the whole
-                    response as raw JSON and left the reader to find it.
-                  -->
-                  @for (error of entry.errors; track error.messageKey) {
+                <!--
+                  Every reason, on the row it belongs to. The previous screen printed the whole
+                  response as raw JSON and left the reader to find it.
+                -->
+                @for (error of entry.errors; track error.messageKey) {
+                  <tr class="row--detail">
+                    <td colspan="4">{{ error.messageKey | translate: (error.params | vxParams) }}</td>
+                  </tr>
+                }
+                @for (row of entry.rows; track row.lineNumber) {
+                  @if (row.error; as rowError) {
                     <tr class="row--detail">
-                      <td colspan="4">{{ error.messageKey | translate: (error.params | vxParams) }}</td>
+                      <td colspan="4">
+                        {{ 'accounting.import.line_line' | translate: { line: row.lineNumber } }}
+                        — {{ rowError.messageKey | translate: (rowError.params | vxParams) }}
+                      </td>
                     </tr>
                   }
-                  @for (row of entry.rows; track row.lineNumber) {
-                    @if (row.error; as rowError) {
-                      <tr class="row--detail">
-                        <td colspan="4">
-                          {{ 'accounting.import.line_line' | translate: { line: row.lineNumber } }}
-                          — {{ rowError.messageKey | translate: (rowError.params | vxParams) }}
-                        </td>
-                      </tr>
-                    }
-                  }
                 }
-              </tbody>
-            </table>
-          </div>
+              }
+            </tbody>
+          </table>
+        </div>
 
-          <div class="form-actions">
-            <button
-              type="button"
-              class="primary-button"
-              [disabled]="!hasPostableEntries() || isLoading()"
-              (click)="confirmImport()"
-            >
-              {{ 'accounting.import.confirm_import' | translate }}
-            </button>
-          </div>
+        <div class="form-actions">
+          <button
+            type="button"
+            class="primary-button"
+            [disabled]="!hasPostableEntries() || isLoading()"
+            (click)="confirmImport()"
+          >
+            {{ 'accounting.import.confirm_import' | translate }}
+          </button>
         </div>
       </div>
-    }
-  </div>
-</div>
+    </div>
+  }
+</vx-page-shell>
