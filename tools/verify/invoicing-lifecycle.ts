@@ -43,9 +43,10 @@ import { InvoiceStatus } from '../../apps/backend/api/src/app/invoices/entities/
 import { adjustmentCodeFor } from '../../apps/backend/api/src/app/markets';
 import { TaxTreatment } from '../../apps/backend/api/src/app/invoices/entities/invoice-line-item.entity';
 import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
+import { InvoicingSettingsService } from '../../apps/backend/api/src/app/invoices/settings/invoicing-settings.service';
 import { FiscalContingencyService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-contingency.service';
 import { FiscalContingencyScope } from '../../apps/backend/api/src/app/einvoicing/entities/fiscal-contingency.entity';
-import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { asCompany } from './support/as-company';
 import { makeTestCertificate } from './support/test-certificate';
 import { grantProbeSubscription } from './support/probe-subscription';
 
@@ -92,6 +93,7 @@ async function main(): Promise<void> {
   const certificates = app.get(SigningCertificateService, { strict: false });
   const contingencies = app.get(FiscalContingencyService, { strict: false });
   const inventory = app.get(InventoryService, { strict: false });
+  const invoicingSettings = app.get(InvoicingSettingsService, { strict: false });
 
   const stamp = Date.now();
   const region = await localization.findRegionByCountryCode('DO');
@@ -111,7 +113,7 @@ async function main(): Promise<void> {
   });
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
-  await localization.applyFiscalPackage(org, ds.manager);
+  await organizations.provisionFiscalPackage(org, ds.manager);
   const orgId = org.id;
 
   // ── The tenant is ready the moment it exists, save its fiscal numbering ─────
@@ -439,9 +441,8 @@ async function main(): Promise<void> {
   await contingencies.end(orgId, contingency.id, null, { note: 'Sonda: conectividad restablecida' });
 
   // A company that issues only electronic comprobantes cannot be handed a B by mistake.
-  await ds.query(
-    `UPDATE organization_settings SET fiscal_emission_mode = 'ELECTRONIC' WHERE organization_id = $1`, [orgId],
-  );
+  // Through invoicing's own settings, which own the emission mode since ARQ-03.
+  await asCompany(app, orgId, () => invoicingSettings.change(orgId, { fiscalEmissionMode: 'ELECTRONIC' }));
   let traditionalRefused = false;
   try {
     await invoices.create(
@@ -455,12 +456,11 @@ async function main(): Promise<void> {
     traditionalRefused = true;
   }
   check('en modalidad electrónica, un B02 se rechaza', traditionalRefused);
-  await ds.query(
-    `UPDATE organization_settings SET fiscal_emission_mode = 'BOTH' WHERE organization_id = $1`, [orgId],
-  );
+  // Through invoicing's own settings, which own the emission mode since ARQ-03.
+  await asCompany(app, orgId, () => invoicingSettings.change(orgId, { fiscalEmissionMode: 'BOTH' }));
 
   const certificate = makeTestCertificate('SONDA FACTURACION', 30, org.taxId as string);
-  await runAsTenantJob(ds, orgId, () =>
+  await asCompany(app, orgId, () =>
     certificates.upload(orgId, { pfx: certificate.pfx, password: certificate.password, alias: 'Sonda' }),
   );
   const readyWithRanges = await invoices.invoicingContext(orgId);
@@ -470,8 +470,56 @@ async function main(): Promise<void> {
     readyWithRanges.missing.join('; '),
   );
 
+  // The whole tenant, before and after: every table with the company's rows and every sequence.
+  // Not a list of the tables the preview is known to touch — the bug was a write through a path
+  // nobody listed (AUDIT-001).
+  const tenantTables: Array<{ table: string }> = await ds.query(
+    `SELECT c.table_name AS "table" FROM information_schema.columns c
+       JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+      WHERE c.table_schema = 'public' AND c.column_name = 'organization_id' AND t.table_type = 'BASE TABLE'
+      ORDER BY 1`,
+  );
+  const fingerprint = async (): Promise<Map<string, string>> => {
+    const prints = new Map<string, string>();
+    for (const { table } of tenantTables) {
+      const [{ print }] = await ds.query(
+        `SELECT count(*) || ':' || coalesce(md5(string_agg(x::text, ',' ORDER BY x::text)), '') AS print
+           FROM "${table}" x WHERE x.organization_id = $1`,
+        [orgId],
+      );
+      prints.set(table, print);
+    }
+    // The trail of row changes (ADR-0044) is part of the tenant's footprint: the preview's rolled-back
+    // writes must not leave a row of it either.
+    const [{ trail }] = await ds.query(
+      `SELECT count(*)::text AS trail FROM audit_row_changes WHERE organization_id = $1`,
+      [orgId],
+    );
+    prints.set('audit_row_changes', trail);
+    for (const { name, value } of await ds.query(
+      `SELECT schemaname || '.' || sequencename AS name, coalesce(last_value, 0)::text AS value FROM pg_sequences`,
+    )) {
+      // Except the trail's own surrogate key. The preview runs the real issue in a transaction that is
+      // always rolled back, so the audit triggers write their rows and those rows roll back with it;
+      // the identity values they took do not, because PostgreSQL never returns a value to a sequence.
+      // That is a number nobody reads, not a trace: the rows themselves are checked just above.
+      if (name === 'public.audit_row_changes_id_seq') continue;
+      prints.set(`sequence ${name}`, value);
+    }
+    return prints;
+  };
+  const beforePreview = await fingerprint();
+
   const preview = await invoices.previewIssue(draft.id, orgId);
   check('la previsualización dice que se puede emitir', preview.canExecute);
+
+  const afterPreviewPrint = await fingerprint();
+  const changedByPreview = [...beforePreview.keys()].filter((k) => beforePreview.get(k) !== afterPreviewPrint.get(k));
+  check(
+    `previsualizar no deja huella en ninguna de las ${tenantTables.length} tablas del inquilino ni en las secuencias`,
+    changedByPreview.length === 0,
+    changedByPreview.join(', '),
+  );
 
   const previewLedger = preview.effects.find((e) => e.kind === 'ledger');
   check('la previsualización muestra el asiento', Boolean(previewLedger));
@@ -662,7 +710,7 @@ async function main(): Promise<void> {
   check('y devuelve la mercancía al almacén', stockAfterCancel === stockBeforeSale, `antes ${stockBeforeSale}, después ${stockAfterCancel}`);
   const [reversal] = await ds.query(
     `SELECT
-       (SELECT COALESCE(SUM(debit - credit), 0)::float FROM journal_entry_lines WHERE journal_entry_id = ANY($1::uuid[]) AND account_id = (SELECT default_accounts_receivable_id FROM organization_settings WHERE organization_id = $3)) AS receivable,
+       (SELECT COALESCE(SUM(debit - credit), 0)::float FROM journal_entry_lines WHERE journal_entry_id = ANY($1::uuid[]) AND account_id = (SELECT default_accounts_receivable_id FROM account_defaults WHERE organization_id = $3)) AS receivable,
        (SELECT count(*)::int FROM journal_entries WHERE id = ANY($2::uuid[])) AS entries`,
     [[toCancel.journalEntryId, cancelled.cancellationJournalEntryId], [cancelled.cancellationJournalEntryId, cancelled.cancellationCostJournalEntryId], orgId],
   );
@@ -774,7 +822,7 @@ async function main(): Promise<void> {
   const [annulReversal] = await ds.query(
     `SELECT COALESCE(SUM(debit - credit), 0)::float AS receivable FROM journal_entry_lines
       WHERE journal_entry_id = ANY($1::uuid[])
-        AND account_id = (SELECT default_accounts_receivable_id FROM organization_settings WHERE organization_id = $2)`,
+        AND account_id = (SELECT default_accounts_receivable_id FROM account_defaults WHERE organization_id = $2)`,
     [[toAnnul.journalEntryId, rejectedAnnulled.cancellationJournalEntryId], orgId],
   );
   check('sus asientos se revierten', Math.abs(Number(annulReversal.receivable)) < 0.005, `CxC neta ${annulReversal.receivable}`);
@@ -907,7 +955,7 @@ async function main(): Promise<void> {
     `SELECT COALESCE(SUM(l."debit" - l."credit"), 0)::numeric AS balance
      FROM "journal_entry_lines" l
      JOIN "journal_entries" e ON e."id" = l."journal_entry_id"
-     JOIN "organization_settings" s ON s."organization_id" = e."organization_id"
+     JOIN "account_defaults" s ON s."organization_id" = e."organization_id"
      WHERE e."organization_id" = $1 AND l."account_id" = s."default_accounts_receivable_id"`,
     [orgId],
   );
@@ -1025,7 +1073,7 @@ async function main(): Promise<void> {
        COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.account_id = s.default_giveaway_expense_account_id), 0)::float AS giveaway,
        COALESCE(SUM(l.credit - l.debit) FILTER (WHERE l.account_id = s.default_sales_tax_id), 0)::float AS tax
      FROM journal_entry_lines l
-     JOIN organization_settings s ON s.organization_id = $2
+     JOIN account_defaults s ON s.organization_id = $2
      WHERE l.journal_entry_id = ANY($1::uuid[])`,
     [[gift.journalEntryId, gift.costJournalEntryId], orgId],
   );
@@ -1061,7 +1109,7 @@ async function main(): Promise<void> {
        COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.account_id = s.default_accounts_receivable_id), 0)::float AS receivable,
        COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.account_id = s.default_giveaway_expense_account_id), 0)::float AS giveaway
      FROM journal_entry_lines l
-     JOIN organization_settings s ON s.organization_id = $2
+     JOIN account_defaults s ON s.organization_id = $2
      WHERE l.journal_entry_id = ANY($1::uuid[])`,
     [[gift.journalEntryId, gift.costJournalEntryId, giftNote.journalEntryId, giftNote.costJournalEntryId], orgId],
   );
@@ -1105,7 +1153,7 @@ async function main(): Promise<void> {
     });
     // Subscribed where the product keeps it: the control plane (M4).
     await grantProbeSubscription(app, coOrg.id, plan?.id);
-    await localization.applyFiscalPackage(coOrg, ds.manager);
+    await organizations.provisionFiscalPackage(coOrg, ds.manager);
     const coContext = await invoices.invoicingContext(coOrg.id);
     check('en Colombia, los comprobantes electrónicos piden certificado', coContext.certificateRequired === true);
     check('en Colombia no hay modalidad que elegir: todo es electrónico', coContext.emissionModeApplies === false);
@@ -1117,7 +1165,7 @@ async function main(): Promise<void> {
 
     let dominicanRefused = false;
     try {
-      await runAsTenantJob(ds, coOrg.id, () =>
+      await asCompany(app, coOrg.id, () =>
         certificates.upload(coOrg.id, { pfx: certificate.pfx, password: certificate.password, alias: 'RD' }),
       );
     } catch {
@@ -1126,7 +1174,7 @@ async function main(): Promise<void> {
     check('un certificado de una empresa dominicana se rechaza para la colombiana', dominicanRefused);
 
     const coCertificate = makeTestCertificate('SONDA COLOMBIA', 30, nitBase);
-    const stored = await runAsTenantJob(ds, coOrg.id, () =>
+    const stored = await asCompany(app, coOrg.id, () =>
       certificates.upload(coOrg.id, { pfx: coCertificate.pfx, password: coCertificate.password, alias: 'Sonda CO' }),
     );
     check('el certificado colombiano se guarda para el régimen de la DIAN', stored.regime === 'DIAN', stored.regime);
@@ -1152,7 +1200,7 @@ async function main(): Promise<void> {
     });
     // Subscribed where the product keeps it: the control plane (M4).
     await grantProbeSubscription(app, usOrg.id, plan?.id);
-    await localization.applyFiscalPackage(usOrg, ds.manager);
+    await organizations.provisionFiscalPackage(usOrg, ds.manager);
     const usCustomer: { id: string } = await customers.create(
       { companyName: 'Probe Customer LLC', email: `customer-us${stamp}@example.com`, phone: '5125550101', address: '1 Elm St', country: 'US' } as never,
       usOrg.id,

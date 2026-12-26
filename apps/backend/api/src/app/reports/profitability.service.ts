@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
@@ -7,6 +6,7 @@ import { BadRequestError } from '../i18n/localized.exception';
 import { daysBetween, IsoDate, toIsoDate } from '../common/dates';
 import { roundAmount, sumAmounts } from '../common/money';
 import { applyBranchScope, loadBranchScope } from '../organizations/contracts/branch.contract';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** One product or one customer, with what it sold and what it cost. */
@@ -76,9 +76,9 @@ const MAX_PROFITABILITY_DAYS = 1_150;
 @Injectable()
 export class ProfitabilityService {
   constructor(
-    @InjectRepository(InvoiceLineItem)
+    @InjectTenantRepository(InvoiceLineItem)
     private readonly lineRepository: Repository<InvoiceLineItem>,
-    @InjectRepository(Invoice)
+    @InjectTenantRepository(Invoice)
     private readonly invoiceRepository: Repository<Invoice>,
   ) {}
 

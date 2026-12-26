@@ -18,6 +18,7 @@
 import { DataSource } from 'typeorm';
 import { NOTICES_HEADER, parseRequestNotices } from '@virtex/shared/types';
 import { bootApplication, qaCompanySession } from './support/qa-company-session';
+import { asPerson } from './support/as-company';
 import { OfficialRatesTransport } from '../../apps/backend/api/src/app/currencies/official-rates.transport';
 
 /**
@@ -196,8 +197,13 @@ async function main() {
   );
 
   const activated = await operator.call('PUT', '/api/v1/exchange-rate-feeds/CO-TRM/status', { status: 'ACTIVE' });
-  const [feedTrail] = await ds.query(
-    `SELECT user_id, previous_value, new_value FROM audit_logs WHERE entity = 'exchange_rate_feeds' AND entity_id = 'CO-TRM' ORDER BY created_at DESC LIMIT 1`,
+  // A feed is the platform's, not a company's: its event has no company, and only the person who
+  // made it reads it (`audit_logs_own_reads`). Read as the operator, as they would read it.
+  const operatorId = (await operator.call('GET', '/api/v1/auth/session')).json<{ user?: { id?: string } }>().user?.id ?? '';
+  const [feedTrail] = await asPerson(app, operatorId, (db) =>
+    db.query(
+      `SELECT user_id, previous_value, new_value FROM audit_logs WHERE entity = 'exchange_rate_feeds' AND entity_id = 'CO-TRM' ORDER BY created_at DESC LIMIT 1`,
+    ),
   );
   check(
     'a platform operator activates it, and the trail records who and from what',

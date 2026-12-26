@@ -164,6 +164,11 @@
     "en": "Nothing can be received against an order in {{status}}; send it to the supplier first.",
     "pt": "Não é possível receber contra uma ordem em {{status}}; envie-a ao fornecedor primeiro."
   },
+  "procurement.order_pending_approval_not_editable": {
+    "es": "La orden {{number}} está pendiente de aprobación y no se puede modificar. Retírala a borrador para editarla y vuelve a enviarla.",
+    "en": "Order {{number}} is awaiting approval and cannot be changed. Withdraw it to draft to edit it, then submit it again.",
+    "pt": "A ordem {{number}} aguarda aprovação e não pode ser alterada. Retire-a para rascunho para editá-la e envie-a novamente."
+  },
   "procurement.order_terms_from_source_document": {
     "es": "La orden {{number}} lleva los términos de su cotización o acuerdo: su proveedor, moneda y líneas no se editan.",
     "en": "Order {{number}} carries the terms of its quotation or agreement: its supplier, currency and lines are not edited.",

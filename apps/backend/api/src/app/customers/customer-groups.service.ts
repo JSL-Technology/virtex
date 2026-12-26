@@ -1,17 +1,17 @@
 
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CustomerGroup } from './entities/customer-group.entity';
 import { CreateCustomerGroupDto } from './dto/create-customer-group.dto';
 import { UpdateCustomerGroupDto } from './dto/update-customer-group.dto';
 import { NotFoundError } from '../i18n/localized.exception';
 import { assertNotInUse } from '../common/database/dependents';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class CustomerGroupsService {
   constructor(
-    @InjectRepository(CustomerGroup)
+    @InjectTenantRepository(CustomerGroup)
     private readonly customerGroupRepository: Repository<CustomerGroup>,
   ) {}
 

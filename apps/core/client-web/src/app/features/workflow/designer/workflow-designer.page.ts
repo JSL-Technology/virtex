@@ -1,4 +1,4 @@
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, PERMISSIONS } from '@virtex/shared/types';
 import { TranslateModule, VxDatePipe, VxPluralKeyPipe } from '@virtex/shared/ui-i18n';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -266,7 +266,7 @@ export class WorkflowDesignerPage {
   readonly hasLiveVersion = signal(true);
   private pendingRollback = false;
 
-  readonly canDesign = computed(() => this.auth.hasPermissions(['workflow_engine:design']));
+  readonly canDesign = computed(() => this.auth.hasPermissions([PERMISSIONS.WORKFLOW_DESIGN]));
   readonly readOnly = computed(() => {
     const definition = this.definition();
     return !definition || definition.status !== 'DRAFT' || !this.canDesign();

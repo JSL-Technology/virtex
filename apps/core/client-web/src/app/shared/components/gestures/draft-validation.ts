@@ -37,6 +37,8 @@ const MESSAGE_BY_ERROR: Record<string, string> = {
   //  grupo, precisamente para que el resumen pueda nombrar un campo en vez de decir que el
   //  formulario está mal en algún sitio.
   dateOrder: 'shell.problem_date_order',
+  //  A rate kept within limits stated in percent, the unit the field shows (`rateRange`, QA-009).
+  rateRange: 'shell.problem_rate_range',
 };
 
 /**
@@ -86,8 +88,26 @@ const LINE_MESSAGE: Record<string, string> = {
   'shell.field_not_expected_format': 'shell.field_not_expected_format_line',
   'shell.problem_number': 'shell.problem_number_line',
   'shell.problem_date_order': 'shell.problem_date_order_line',
+  'shell.problem_rate_range': 'shell.problem_rate_range_line',
   'shell.problem_invalid': 'shell.problem_invalid_line',
 };
+
+/**
+ * La misma frase dicha dentro de una celda de tabla, donde el encabezado de la columna ya nombra el
+ * campo: «Entre 0 % y 99,99 %» en lugar de «"Descuento (%)" debe estar entre…», que en una columna
+ * estrecha se partía en ocho renglones y estiraba la fila. Literal, por la misma razón que arriba.
+ */
+const CELL_MESSAGE: Record<string, string> = {
+  'shell.problem_required': 'shell.problem_required_cell',
+  'shell.problem_min': 'shell.problem_min_cell',
+  'shell.problem_max': 'shell.problem_max_cell',
+  'shell.problem_rate_range': 'shell.problem_rate_range_cell',
+};
+
+/** La clave «de celda» de un mensaje, o el mismo mensaje si no la tiene. */
+export function cellMessage(message: string): string {
+  return CELL_MESSAGE[message] ?? message;
+}
 
 /** La clave «de línea» de un mensaje, o el mismo mensaje si no la tiene. */
 export function lineMessage(message: string): string {

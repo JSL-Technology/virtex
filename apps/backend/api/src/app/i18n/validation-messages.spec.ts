@@ -15,7 +15,7 @@ import {
   humanizeProperty,
 } from './validation-messages';
 import { OpenShiftDto } from '../pos/dto/open-shift.dto';
-import { RegisterUserDto } from '../auth/dto/register-user.dto';
+import { RegisterUserDto } from '../control-plane/onboarding/dto/register-user.dto';
 
 /**
  * Eleven hundred validation rules answered in two languages, neither necessarily the reader's:

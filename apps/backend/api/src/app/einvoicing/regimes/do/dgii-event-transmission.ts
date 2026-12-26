@@ -1,6 +1,5 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { FiscalDocumentEvent, TAKEN_BY_THE_AUTHORITY } from '../../entities/fiscal-document-event.entity';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import { FiscalNotice, FiscalSubmissionStatus, noticeAfter } from '../../entities/fiscal-submission.entity';
@@ -17,6 +16,7 @@ import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { DgiiSession } from './dgii-session';
 import type { DgiiReceptionResult } from './dgii-transport.service';
 import { dgiiStatus, isTerminalStatus } from './dgii-estado';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 /** What this market's signing certificates are filed under (`signing_certificates.regime`). */
 const DGII_REGIME = 'DGII';
@@ -50,15 +50,15 @@ export class DgiiEventTransmission {
   private readonly logger = new Logger(DgiiEventTransmission.name);
 
   constructor(
-    @InjectRepository(FiscalDocumentEvent)
+    @InjectTenantRepository(FiscalDocumentEvent)
     private readonly events: Repository<FiscalDocumentEvent>,
-    @InjectRepository(SigningCertificate)
+    @InjectTenantRepository(SigningCertificate)
     private readonly certificates: Repository<SigningCertificate>,
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizations: Repository<Organization>,
     private readonly vault: CertificateVaultService,
     private readonly auth: DgiiAuthService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -97,7 +97,7 @@ export class DgiiEventTransmission {
 
   /** Take the lease of a declaration's transmission; false when one is in flight, or it was taken. */
   async claim(event: Pick<FiscalDocumentEvent, 'id' | 'organizationId'>): Promise<boolean> {
-    const claimed: unknown[] = await this.dataSource.query(
+    const claimed: unknown[] = await this.db.query(
       `UPDATE "fiscal_document_events"
           SET "in_flight_until" = now() + make_interval(secs => $3), "updated_at" = now()
         WHERE "id" = $1 AND "organization_id" = $2

@@ -53,7 +53,10 @@ import { VX_SELECT } from '../../../shared/components/select';
 import { Supplier } from '../../../core/models/supplier.model';
 import { Account } from '../../../core/models/account.model';
 import { AiService } from '../../ai/data/ai.service';
-import { composeKey } from '@virtex/shared/types';
+import { addDaysToIsoDate, composeKey, minorUnitsFor, roundToCurrency, termCreditDays, PERMISSIONS } from '@virtex/shared/types';
+import { PaymentTermOption, PaymentTermsService } from '../../../core/api/payment-terms.service';
+import { VxPaymentTermSelectComponent } from '../../../shared/components/payment-term-select';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../core/services/auth';
 import { InboundMailService } from '../../inbound-mail/inbound-mail.service';
 import { FileViewer } from '../../../core/files/file-viewer.service';
@@ -73,6 +76,7 @@ import {
   statedFigures,
   taxIsTyped,
   uniformRateOf,
+  minorUnitOf,
 } from './bill-figures';
 import { roundTyped } from '@virtex/shared/money';
 
@@ -122,7 +126,7 @@ function isoOf(value: string | Date): string {
     TranslateModule,
     ...FORMAT_PIPES,
     DraftShellComponent,
-    ...VX_FORM_A11Y, VxDateFieldComponent, ...VX_SELECT, RouterLink, BillTaxSectionComponent, ReadingBadgeComponent, HasPermissionDirective, VxOptionCodePipe],
+    ...VX_FORM_A11Y, VxDateFieldComponent, ...VX_SELECT, RouterLink, BillTaxSectionComponent, ReadingBadgeComponent, HasPermissionDirective, VxOptionCodePipe, VxPaymentTermSelectComponent],
   providers: [BillQuoteStore],
   templateUrl: './form.page.html',
   styleUrls: ['./form.page.scss'],
@@ -553,7 +557,7 @@ export class VendorBillFormPage implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.auth.hasPermissions(['ai_bill_capture:use'])) {
+    if (this.auth.hasPermissions([PERMISSIONS.AI_BILL_CAPTURE_USE])) {
       this.ai.status().pipe(catchError(() => of(null))).subscribe((status) => this.visionAvailable.set(!!status?.vision.available));
     }
     this.initForm();
@@ -636,6 +640,8 @@ export class VendorBillFormPage implements OnInit {
       supplierInvoiceNumber: ['', [Validators.maxLength(60)]],
       date: [today, [Validators.required]],
       dueDate: [today, [Validators.required]],
+      // A term chosen on the bill (ARQ-11). Empty: the supplier's, else the company default.
+      paymentTermId: [null as string | null],
       //  Filled in once the books' base currency is known — see `loadBaseCurrency`. Not from
       //  `LocaleStore.currency()`, which is the currency this READER's numbers are formatted in
       //  and is a different fact: this tenant's locale says USD while its books are kept in DOP,
@@ -675,6 +681,76 @@ export class VendorBillFormPage implements OnInit {
     this.form.get('issuer')?.valueChanges.subscribe(() => this.form.get('selfIssuedDocumentType')?.updateValueAndValidity());
     this.form.valueChanges.subscribe(() => this.syncFigures());
     this.syncFigures();
+
+    //  El vencimiento sale de la condición de pago (ARQ-11): la elegida en la factura, la del
+    //  proveedor o la predeterminada. Este formulario nacía con vencimiento = hoy y lo enviaba
+    //  siempre, así que la condición del proveedor nunca llegaba a aplicarse desde la pantalla.
+    this.form.get('vendorId')!.valueChanges.subscribe((id: string) => this.loadSupplierTerm(id));
+    this.form.get('date')!.valueChanges.subscribe(() => this.applyPaymentTerm());
+    this.form.get('paymentTermId')!.valueChanges.subscribe((id: string | null) => {
+      if (id) this.dueDateTouched = false;
+      this.applyPaymentTerm();
+    });
+    this.form.get('dueDate')!.valueChanges.subscribe(() => {
+      if (this.settingDueDate) return;
+      // A date typed (or read from the photo) is the bill's own: one installment, no term.
+      this.dueDateTouched = true;
+      this.form.get('paymentTermId')!.setValue(null, { emitEvent: false });
+    });
+  }
+
+  /** The company's payment terms (ARQ-11). */
+  readonly paymentTermOptions = toSignal(
+    inject(PaymentTermsService).options().pipe(catchError(() => of([] as PaymentTermOption[]))),
+    { initialValue: [] as PaymentTermOption[] },
+  );
+  /**
+   * The terms arrive after the form is built. Until then the due date is the issue date, so the
+   * default or the party's term is applied again once they are here; a typed date is left alone.
+   */
+  private readonly applyTermsOnArrival = effect(() => {
+    this.paymentTermOptions();
+    untracked(() => {
+      if (this.form) this.applyPaymentTerm();
+    });
+  });
+  /** The chosen supplier's own term, for the due date and the selector's empty option. */
+  readonly supplierTermId = signal<string | null>(null);
+  /** True once the due date was set by hand; the term stops deciding it. */
+  private dueDateTouched = false;
+  private settingDueDate = false;
+
+  private loadSupplierTerm(id: string): void {
+    this.supplierTermId.set(null);
+    if (!id) return;
+    this.suppliers.getSupplierById(id).pipe(catchError(() => of(null))).subscribe((supplier) => {
+      this.supplierTermId.set(supplier?.paymentTermId ?? null);
+      this.applyPaymentTerm();
+    });
+  }
+
+  /** The term the bill falls due under, as the server will resolve it; null for a typed date. */
+  termInForce(): PaymentTermOption | null {
+    const chosen = this.form?.get('paymentTermId')?.value as string | null;
+    if (this.dueDateTouched && !chosen) return null;
+    const options = this.paymentTermOptions();
+    return (
+      options.find((term) => term.id === chosen) ??
+      options.find((term) => term.id === this.supplierTermId()) ??
+      options.find((term) => term.isDefault) ??
+      null
+    );
+  }
+
+  private applyPaymentTerm(): void {
+    if (this.dueDateTouched) return;
+    const date = this.form.get('date')!.value as string;
+    if (!date) return;
+    const term = this.termInForce();
+    const outer = this.settingDueDate;
+    this.settingDueDate = true;
+    this.form.get('dueDate')!.setValue(term ? addDaysToIsoDate(date, termCreditDays(term)) : date);
+    this.settingDueDate = outer;
   }
 
   /** Take note of what is typed and ask the server what the bill would be recorded with. */
@@ -737,8 +813,9 @@ export class VendorBillFormPage implements OnInit {
     if (stated?.value === null || stated?.value === undefined) return false;
     const lines = this.lines.getRawValue() as BillLineValue[];
     if (lines.some((line) => line.taxRate !== null)) return false;
-    const totals = lines.map((line) => lineTotal(line));
-    const rate = uniformRateOf(totals, Number(stated.value), rates);
+    const currency = this.currencyCode();
+    const totals = lines.map((line) => lineTotal(line, currency));
+    const rate = uniformRateOf(totals, Number(stated.value), rates, currency);
     if (rate === null) return false;
     for (const line of this.lines.controls) line.get('taxRate')?.setValue(rate, { emitEvent: false });
     this.settleReadTax(null);
@@ -754,10 +831,12 @@ export class VendorBillFormPage implements OnInit {
     const stated = this.form.get('taxAmount')?.value as number | null;
     if (stated === null || stated === undefined) return;
     const lines = this.lines.getRawValue() as BillLineValue[];
-    const difference = round2(Math.abs(lines.reduce((sum, line) => sum + round2(lineTotal(line) * (line.taxRate ?? 0)), 0) - Number(stated)));
+    const currency = this.currencyCode();
+    const round = (amount: number) => roundToCurrency(amount, currency);
+    const difference = round(Math.abs(lines.reduce((sum, line) => sum + round(lineTotal(line, currency) * (line.taxRate ?? 0)), 0) - Number(stated)));
     const exact = difference === 0;
     const reason = this.form.get('taxOverrideReason');
-    if (difference > round2(lines.length * 0.01) && document && !reason?.value) {
+    if (difference > round(lines.length * minorUnitOf(currency)) && document && !reason?.value) {
       reason?.setValue(this.translate.instant('accounts_payable.capture.tax_as_stated', { document }), { emitEvent: false });
     }
     this.form.patchValue({ taxStated: !exact, ...(exact ? { taxAmount: null } : {}) }, { emitEvent: false });
@@ -896,8 +975,19 @@ export class VendorBillFormPage implements OnInit {
     this.lines.removeAt(index);
   }
 
+  /** The bill's currency, in which every amount is rounded; empty (two decimals) until it is known. */
+  private currencyCode(): string {
+    return this.form?.get('currencyCode')?.value || '';
+  }
+
+  /** `1.0-0` for a currency without minor units, `1.2-2` for most: the amounts' own precision. */
+  readonly amountFormat = computed(() => {
+    const digits = minorUnitsFor(this.typed()?.currencyCode ?? '');
+    return `1.${digits}-${digits}`;
+  });
+
   lineTotal(index: number): number {
-    return lineTotal(this.lines.at(index).value as BillLineValue);
+    return lineTotal(this.lines.at(index).value as BillLineValue, this.currencyCode());
   }
 
   private loadPickers(): void {
@@ -967,6 +1057,10 @@ export class VendorBillFormPage implements OnInit {
           if (!bill) return;
           this.recordedAttributes.set({ ...(bill.fiscalAttributes ?? {}) });
           this.syncFiscalFields();
+          // The bill's dates are its own: a bill under a term keeps following it (the same term
+          // gives the same dates), one with a typed date keeps that date (ARQ-11).
+          this.dueDateTouched = !bill.paymentTermId;
+          this.settingDueDate = true;
           if (bill.issuedElsewhere) this.ownPaperNumber.set(bill.supplierFiscalNumber?.trim().toUpperCase() ?? null);
           this.form.patchValue({
             vendorId: bill.vendorId,
@@ -977,6 +1071,7 @@ export class VendorBillFormPage implements OnInit {
             supplierInvoiceNumber: bill.supplierInvoiceNumber ?? '',
             date: isoOf(bill.date),
             dueDate: isoOf(bill.dueDate),
+            paymentTermId: bill.paymentTermId ?? null,
             currencyCode: bill.currencyCode,
             branchId: bill.branchId ?? null,
             fiscalAttributes: { ...(bill.fiscalAttributes ?? {}) },
@@ -988,6 +1083,7 @@ export class VendorBillFormPage implements OnInit {
             otherTaxes: bill.otherTaxes,
             serviceCharge: bill.serviceCharge,
           });
+          this.settingDueDate = false;
 
           this.lines.clear();
           for (const line of bill.lines ?? []) {
@@ -1061,13 +1157,16 @@ export class VendorBillFormPage implements OnInit {
     const dto: CreateVendorBillDto = {
       vendorId: value.vendorId,
       date: value.date,
-      dueDate: value.dueDate,
+      // A typed date travels alone; otherwise the term does, and the server gives the dates shown.
+      ...(this.dueDateTouched && !value.paymentTermId
+        ? { dueDate: value.dueDate }
+        : { paymentTermId: value.paymentTermId || undefined }),
       purchaseOrderId: this.sourceOrder()?.id,
       lines: (value.lines ?? []).map((line: BillLineValue & { product: string; expenseAccountId: string; purchaseOrderLineId: string }) => ({
         product: line.product,
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
-        total: lineTotal(line),
+        total: lineTotal(line, this.currencyCode()),
         expenseAccountId: line.expenseAccountId || undefined,
         productId: line.productId || undefined,
         purchaseOrderLineId: line.purchaseOrderLineId || undefined,

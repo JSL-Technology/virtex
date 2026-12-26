@@ -1,14 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { DataSource } from 'typeorm';
 import { LanguageCode, matchLanguage } from '@virtex/shared/types';
 import { AI_RUN_FINDINGS, AiRunFindingsEvent } from '../../contracts/ai-insights/ai-run-findings.contract';
 import { AI_REPORT_READY, AiReportReadyEvent } from '../../contracts/ai-insights/ai-report-ready.contract';
 import { AI_BUDGET_THRESHOLD, AiBudgetThresholdEvent } from '../../contracts/ai-insights/ai-budget.contract';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { AI_PERMISSIONS } from '@virtex/shared/types';
 import { NotificationsService } from '../notifications.service';
 import { holdsAll, loadMembersAccess } from '../../roles/contracts/member-access.contract';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The AI speaking first: products about to run out, and new serious anomalies, in the bell.
@@ -24,13 +23,13 @@ export class AiNotificationsListener {
 
   constructor(
     private readonly notifications: NotificationsService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @OnEvent(AI_RUN_FINDINGS, { async: true })
   async onFindings(event: AiRunFindingsEvent): Promise<void> {
     try {
-      await runAsTenantJob(this.dataSource, event.organizationId, async () => {
+      await this.db.run(event.organizationId, async () => {
         if (event.stockouts?.count) await this.stockouts(event);
         if (event.anomalies?.count) await this.anomalies(event);
         if (event.cashflow) await this.cashflow(event);
@@ -47,12 +46,12 @@ export class AiNotificationsListener {
   @OnEvent(AI_REPORT_READY, { async: true })
   async onReportReady(event: AiReportReadyEvent): Promise<void> {
     try {
-      await runAsTenantJob(this.dataSource, event.organizationId, async () => {
+      await this.db.run(event.organizationId, async () => {
         // Told only to those who may read it: the requester of a personal report; for a company-wide
         // one, members holding every source permission and limited to no branch. The same rule as
         // reading it (`canReadReport`), so a notice never points at a report its reader cannot open.
         const required = [AI_PERMISSIONS.AI_REPORTS_VIEW, ...(event.requiredPermissions ?? [])];
-        const members = await loadMembersAccess(this.dataSource, event.organizationId);
+        const members = await loadMembersAccess(this.db, event.organizationId);
         const recipients = members
           .filter((member) => holdsAll(member, required))
           .filter((member) =>
@@ -90,8 +89,8 @@ export class AiNotificationsListener {
   @OnEvent(AI_BUDGET_THRESHOLD, { async: true })
   async onBudgetThreshold(event: AiBudgetThresholdEvent): Promise<void> {
     try {
-      await runAsTenantJob(this.dataSource, event.organizationId, async () => {
-        const members = await loadMembersAccess(this.dataSource, event.organizationId);
+      await this.db.run(event.organizationId, async () => {
+        const members = await loadMembersAccess(this.db, event.organizationId);
         for (const member of members.filter((candidate) => holdsAll(candidate, [AI_PERMISSIONS.AI_USAGE_VIEW]))) {
           const language = languageOf(member.language);
           await this.notifications.createLocalizedNotification(member.userId, language, {
@@ -118,7 +117,7 @@ export class AiNotificationsListener {
    * limited to some branches does not see them on screen and is not told them in the bell either.
    */
   private async companyWideReaders(organizationId: string, required: string[]) {
-    const members = await loadMembersAccess(this.dataSource, organizationId);
+    const members = await loadMembersAccess(this.db, organizationId);
     return members
       .filter((member) => holdsAll(member, required) && member.branches === null)
       .map((member) => ({ id: member.userId, language: member.language }));

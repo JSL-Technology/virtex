@@ -1,11 +1,11 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
 import { DataTransferDataset } from '../contracts/data-transfer/data-transfer.contract';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import { PERMISSIONS } from '../shared/permissions';
 import { Invoice, InvoiceStatus } from './entities/invoice.entity';
 import { InvoiceLineItem } from './entities/invoice-line-item.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** A draft is not a document; it does not belong in an exported register. */
 const ISSUED = Not(In([InvoiceStatus.DRAFT]));
@@ -38,7 +38,7 @@ export class InvoicesDataTransferProvider implements DataTransferDataset, OnModu
 
   constructor(
     private readonly registry: DataTransferRegistry,
-    @InjectRepository(Invoice) private readonly invoices: Repository<Invoice>,
+    @InjectTenantRepository(Invoice) private readonly invoices: Repository<Invoice>,
   ) {}
 
   onModuleInit(): void {
@@ -86,7 +86,7 @@ export class SalesLinesDataTransferProvider implements DataTransferDataset, OnMo
 
   constructor(
     private readonly registry: DataTransferRegistry,
-    @InjectRepository(InvoiceLineItem) private readonly lines: Repository<InvoiceLineItem>,
+    @InjectTenantRepository(InvoiceLineItem) private readonly lines: Repository<InvoiceLineItem>,
   ) {}
 
   onModuleInit(): void {

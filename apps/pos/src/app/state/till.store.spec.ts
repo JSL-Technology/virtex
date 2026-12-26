@@ -90,7 +90,7 @@ describe('TillStore', () => {
   it('sends the same idempotency key when the same cart is charged again after a failure', async () => {
     till.add(coffee);
     till
-      .charge({ ...startTender(118), cash: 200 })
+      .charge({ ...startTender(118, 'DOP'), cash: 200 })
       .subscribe({ error: () => void 0 });
     const first = http.expectOne(`${POS}/sales`);
     const key = first.request.headers.get('Idempotency-Key');
@@ -106,7 +106,7 @@ describe('TillStore', () => {
     await settle();
     expect(toast['error']).toHaveBeenCalledWith('pos.offline_sale.no_numbers', {});
 
-    till.charge({ ...startTender(118), cash: 200 }).subscribe();
+    till.charge({ ...startTender(118, 'DOP'), cash: 200 }).subscribe();
     const retry = http.expectOne(`${POS}/sales`);
     expect(retry.request.headers.get('Idempotency-Key')).toBe(key);
     retry.flush({
@@ -127,13 +127,13 @@ describe('TillStore', () => {
 
   it('a new cart gets a new key', async () => {
     till.add(coffee);
-    till.charge(startTender(118)).subscribe({ error: () => void 0 });
+    till.charge(startTender(118, 'DOP')).subscribe({ error: () => void 0 });
     const first = http.expectOne(`${POS}/sales`);
     const key = first.request.headers.get('Idempotency-Key');
     first.error(new ProgressEvent('error'), { status: 0 });
     await settle();
     till.increment('p1', 1);
-    till.charge(startTender(236)).subscribe({ error: () => void 0 });
+    till.charge(startTender(236, 'DOP')).subscribe({ error: () => void 0 });
     const second = http.expectOne(`${POS}/sales`);
     expect(second.request.headers.get('Idempotency-Key')).not.toBe(key);
     second.error(new ProgressEvent('error'), { status: 0 });
@@ -162,7 +162,7 @@ describe('TillStore', () => {
       localStorage.setItem('virtex.pos.offline.holding.main', JSON.stringify({ ...holding, contingencyCoveredUntil: null }));
       till.add(coffee);
       let failed: unknown = null;
-      till.charge({ ...startTender(118), cash: 200 }).subscribe({ error: (error) => (failed = error) });
+      till.charge({ ...startTender(118, 'DOP'), cash: 200 }).subscribe({ error: (error) => (failed = error) });
       http.expectOne(`${POS}/sales`).error(new ProgressEvent('error'), unreachable);
       await settle();
       expect(failed).toMatchObject({ messageKey: 'pos.offline_sale.contingency_not_declared' });
@@ -173,7 +173,7 @@ describe('TillStore', () => {
 
       await offline.attestContingency('OV-2026-000123');
       let sale: unknown = null;
-      till.charge({ ...startTender(118), cash: 200 }).subscribe((value) => (sale = value));
+      till.charge({ ...startTender(118, 'DOP'), cash: 200 }).subscribe((value) => (sale = value));
       http.expectOne(`${POS}/sales`).error(new ProgressEvent('error'), unreachable);
       await settle();
       expect(sale).toMatchObject({ fiscalNumber: 'B0200000051' });
@@ -185,7 +185,7 @@ describe('TillStore', () => {
     it('rings an unreachable sale as one of its own, that says which request it stands in for', async () => {
       till.add(coffee);
       let sale: { id: string } | null = null;
-      till.charge({ ...startTender(118), cash: 200 }).subscribe((value) => (sale = value));
+      till.charge({ ...startTender(118, 'DOP'), cash: 200 }).subscribe((value) => (sale = value));
       const attempt = http.expectOne(`${POS}/sales`);
       const attemptKey = attempt.request.headers.get('Idempotency-Key');
       attempt.error(new ProgressEvent('error'), unreachable);
@@ -209,7 +209,7 @@ describe('TillStore', () => {
       till.catalogue.set([coffee]);
       till.add(coffee);
       offline['connectivity'].online.set(false);
-      till.charge(startTender(118)).subscribe();
+      till.charge(startTender(118, 'DOP')).subscribe();
       await settle();
       cutOff();
       expect(stored('queue.main')[1].payload.offline).not.toHaveProperty('attemptKey');
@@ -219,7 +219,7 @@ describe('TillStore', () => {
     it('remembers the lost request while the ticket is changed, and forgets it once answered', async () => {
       localStorage.setItem('virtex.pos.offline.holding.main', JSON.stringify({ ...holding, contingencyCoveredUntil: null }));
       till.add(coffee);
-      till.charge(startTender(118)).subscribe({ error: () => void 0 });
+      till.charge(startTender(118, 'DOP')).subscribe({ error: () => void 0 });
       const lost = http.expectOne(`${POS}/sales`);
       lost.error(new ProgressEvent('error'), unreachable);
       await settle();
@@ -227,7 +227,7 @@ describe('TillStore', () => {
       await offline.attestContingency('OV-1');
       till.increment('p1', 1);
       offline['connectivity'].online.set(false);
-      till.charge(startTender(236)).subscribe();
+      till.charge(startTender(236, 'DOP')).subscribe();
       await settle();
       expect(stored('queue.main')[0].payload.offline.attemptKey).toBe(lost.request.headers.get('Idempotency-Key'));
     });
@@ -237,14 +237,14 @@ describe('TillStore', () => {
       till.add(coffee);
       till.customer.set('Comprador SRL');
       till.customerTaxId.set('131246753');
-      till.charge(startTender(118)).subscribe({ error: () => void 0 });
+      till.charge(startTender(118, 'DOP')).subscribe({ error: () => void 0 });
       http.expectOne(`${POS}/sales`).error(new ProgressEvent('error'), unreachable);
       await settle();
       expect(toast['error']).toHaveBeenCalledWith('pos.offline_buyer_tax_id', {});
       expect(stored('queue.main')).toBeNull();
 
       till.customerTaxId.set('');
-      till.charge(startTender(118)).subscribe({ error: () => void 0 });
+      till.charge(startTender(118, 'DOP')).subscribe({ error: () => void 0 });
       http.expectOne(`${POS}/sales`).flush({ messageKey: 'pos.no_open_shift' }, { status: 400, statusText: 'Bad Request' });
       http.match(`${POS}/shifts/active?terminalId=main`).forEach((request) => request.flush(null));
       await settle();
@@ -255,7 +255,7 @@ describe('TillStore', () => {
       till.add(coffee);
       const kept = jest.spyOn(offline['store'], 'writeAll').mockRejectedValue(new Error('QuotaExceededError'));
       let sale: unknown = null;
-      till.charge(startTender(118)).subscribe({ next: (value) => (sale = value), error: () => void 0 });
+      till.charge(startTender(118, 'DOP')).subscribe({ next: (value) => (sale = value), error: () => void 0 });
       http.expectOne(`${POS}/sales`).error(new ProgressEvent('error'), unreachable);
       await settle();
       expect(sale).toBeNull();
@@ -296,7 +296,7 @@ describe('TillStore', () => {
 
   it('when the server says prices moved, the catalogue is reloaded and the ticket re-priced', () => {
     till.add(coffee);
-    till.charge(startTender(118)).subscribe({ error: () => void 0 });
+    till.charge(startTender(118, 'DOP')).subscribe({ error: () => void 0 });
     http
       .expectOne(`${POS}/sales`)
       .flush(
@@ -310,7 +310,7 @@ describe('TillStore', () => {
 
   it('a ticket the regime refuses says why, in the till’s language (QA-05)', () => {
     till.add(coffee);
-    till.charge(startTender(118)).subscribe({ error: () => void 0 });
+    till.charge(startTender(118, 'DOP')).subscribe({ error: () => void 0 });
     http.expectOne(`${POS}/sales`).flush(
       {
         messageKey: 'einvoicing.document_refused_before_numbering',
@@ -343,7 +343,7 @@ describe('TillStore', () => {
       till.add(coffee);
       till.customer.set('Comprador SRL');
       till.customerTaxId.set(' 101-23456-3 ');
-      till.charge(startTender(118)).subscribe();
+      till.charge(startTender(118, 'DOP')).subscribe();
       const sale = http.expectOne(`${POS}/sales`);
       expect(sale.request.body).toMatchObject({ customerName: 'Comprador SRL', customerTaxId: '101-23456-3' });
       sale.flush({ id: 'sale-1', total: 118, items: [], payments: [], changeDue: 0, status: 'PAID', createdAt: '' });
@@ -355,7 +355,7 @@ describe('TillStore', () => {
       context(false);
       till.add(coffee);
       till.customerTaxId.set('101234563');
-      till.charge(startTender(118)).subscribe({ error: () => void 0 });
+      till.charge(startTender(118, 'DOP')).subscribe({ error: () => void 0 });
       const sale = http.expectOne(`${POS}/sales`);
       expect(sale.request.body.customerTaxId).toBeUndefined();
       sale.error(new ProgressEvent('error'), { status: 0 });

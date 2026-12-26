@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { AppLinkPipe } from '../../../core/tenancy/app-link.pipe';
 import { RouterLink } from '@angular/router';
@@ -36,7 +37,7 @@ export class CloseAssistantComponent {
   readonly plan = signal<AiReport | null>(null);
   readonly requesting = signal(false);
   // Writing the plan is the assistant's: the permission, and a plan that includes it.
-  readonly canWrite = this.auth.hasPermissions(['ai_reports:view']) && this.auth.hasFeature('ai_assistant');
+  readonly canWrite = this.auth.hasPermissions([PERMISSIONS.AI_REPORTS_VIEW]) && this.auth.hasFeature('ai_assistant');
   protected readonly DoneIcon = CheckCircle2;
   protected readonly TodoIcon = Circle;
   protected readonly AiIcon = Sparkles;

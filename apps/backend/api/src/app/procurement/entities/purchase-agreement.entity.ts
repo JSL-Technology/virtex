@@ -1,3 +1,4 @@
+import { NotAudited, Audited } from '../../audit/audited.decorator';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -21,6 +22,7 @@ export enum PurchaseAgreementStatus {
  * still stand — the quantity ordered, or what was received of an order closed short — read under a
  * lock on the agreement, so two releases at once cannot both take the last units.
  */
+@Audited()
 @Entity('purchase_agreements')
 @Index('UQ_purchase_agreements_org_number', ['organizationId', 'number'], { unique: true })
 @Index('IDX_purchase_agreements_org_status', ['organizationId', 'status'])
@@ -82,7 +84,10 @@ export class PurchaseAgreement extends BaseEntity {
   organization?: TenantRef;
 }
 
+@NotAudited('a line of an audited document: audited through the document, as one business event')
 @Entity('purchase_agreement_lines')
+// The partial index the tax link is read through (ARQ-05): only a line that names its tax.
+@Index('IDX_purchase_agreement_lines_tax', ['taxId'], { where: '"tax_id" IS NOT NULL' })
 @Index('IDX_purchase_agreement_lines_agreement', ['agreementId'])
 @Check('CHK_purchase_agreement_lines_amounts', `"unit_price" >= 0 AND "tax_rate" >= 0 AND "tax_rate" <= 1 AND ("max_quantity" IS NULL OR "max_quantity" > 0)`)
 export class PurchaseAgreementLine extends BaseEntity {
@@ -105,6 +110,18 @@ export class PurchaseAgreementLine extends BaseEntity {
 
   @Column('decimal', { name: 'unit_price', precision: 18, scale: 6, transformer: numericTransformerNotNull })
   unitPrice: number;
+
+  /**
+   * The tax of the company's catalogue the line bears (ARQ-05). The rate below is derived from it
+   * when it is named, and checked against the rates in force when it is not. Named, not imported:
+   * the purchase does not depend on Taxes' classes to hold the reference.
+   */
+  @Column({ name: 'tax_id', type: 'uuid', nullable: true })
+  taxId?: string | null;
+
+  @ManyToOne('Tax', { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'tax_id', foreignKeyConstraintName: 'FK_purchase_agreement_lines_tax' })
+  tax?: unknown;
 
   @Column('decimal', { name: 'tax_rate', precision: 9, scale: 6, default: 0, transformer: numericTransformerNotNull })
   taxRate: number;

@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { FiscalDocumentEvent, FiscalDocumentEventKind, TAKEN_BY_THE_AUTHORITY } from '../../entities/fiscal-document-event.entity';
 import { FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
 import { fiscalNumberText, isElectronicDocumentType } from '../../../markets';
@@ -21,6 +20,7 @@ import { AuthorityServiceNotOfferedError } from '../fiscal-regime.types';
 import type { NumberRangeVoidsPort, SequenceVoidRequest } from '../fiscal-document-events.port';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { BadRequestError, ConflictError, NotFoundError, UnprocessableEntityError } from '../../../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Declaring to the DGII the numbers of an authorized range that will never be used (ANECF).
@@ -34,7 +34,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
   private readonly logger = new Logger(DgiiRangeVoidService.name);
 
   constructor(
-    @InjectRepository(FiscalDocumentEvent)
+    @InjectTenantRepository(FiscalDocumentEvent)
     private readonly events: Repository<FiscalDocumentEvent>,
     private readonly transmission: DgiiEventTransmission,
     private readonly signer: EcfSignerService,
@@ -42,7 +42,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
     private readonly transport: DgiiTransportService,
     /** The tenant's authorised ranges, the DGII's among every market's. */
     private readonly ranges: FiscalRangeService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /** Checks each message against its official XSD before it is signed. */
     private readonly schema: DgiiSchemaValidatorService,
   ) {}
@@ -84,7 +84,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
     const limitation = await this.limitation(organizationId);
     if (limitation) throw new UnprocessableEntityError(limitation.messageKey, limitation.params);
 
-    const prepared = await this.dataSource.transaction(async (manager) => {
+    const prepared = await this.db.transaction(async (manager) => {
       const events = manager.getRepository(FiscalDocumentEvent);
       // Locked first, so two requests for one stretch are answered one after the other.
       const range = await this.ranges.lockContaining(manager, { organizationId, countryCode, documentType: type, series: '', number: request.from });

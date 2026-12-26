@@ -1,12 +1,18 @@
 import { DataSource } from 'typeorm';
 import { PRODUCT_DEFINITIONS } from '../catalog/product-definitions';
 import { PLATFORM_MODULES } from '../../shared/product-scope/product-scope';
-import { createTestOrganization, describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 import { grantTestSubscription } from '../../common/database/testing/subscriptions';
 import { SaasCacheKeyFactory } from '../../saas/utils/saas-cache-key.factory';
 import { CatalogController } from '../catalog/catalog.controller';
 import { ProductCatalogService } from '../catalog/product-catalog.service';
 import { isInService, ProductEntitlementsReader } from './product-entitlements.reader';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * What a company may use, read from the control plane — the reading the product guard decides with,
@@ -15,7 +21,13 @@ import { isInService, ProductEntitlementsReader } from './product-entitlements.r
 describeWithDb('what each company may use, from the control plane', () => {
   jest.setTimeout(120_000);
 
+  // AUDIT-005: `ds` is the application role (RLS on), `admin` writes the fixtures.
+
+  let db: AppRoleHarness;
+
   let ds: DataSource;
+
+  let admin: DataSource;
   let companyId: string;
   const store = new Map<string, unknown>();
   const cache = {
@@ -26,7 +38,7 @@ describeWithDb('what each company may use, from the control plane', () => {
 
   /** The cell: the suite at FRONTEND_URL, Retail deployed too. */
   const catalogue = (productUrls: string | undefined) =>
-    new ProductCatalogService(ds, {
+    new ProductCatalogService(new TenantUnitOfWork(ds), {
       get: (key: string) => (key === 'PRODUCT_URLS' ? productUrls : key === 'CELL_CODE' ? 'primary' : undefined),
       getOrThrow: () => 'https://app.example.com',
     } as never);
@@ -34,15 +46,16 @@ describeWithDb('what each company may use, from the control plane', () => {
   const bump = () => store.set(SaasCacheKeyFactory.limitVersion(companyId), ((store.get(SaasCacheKeyFactory.limitVersion(companyId)) as number) || 0) + 1);
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
-    reader = new ProductEntitlementsReader(ds, cache as never);
-    companyId = await createTestOrganization(ds, 'QA derechos por producto');
+    db = await openAppRoleHarness();
+    ({ app: ds, admin } = db);
+    reader = new ProductEntitlementsReader(new TenantUnitOfWork(ds), cache as never);
+    companyId = await createTestOrganization(admin, 'QA derechos por producto');
   });
 
   afterAll(async () => {
     if (!ds?.isInitialized) return;
-    await ds.query(`DELETE FROM "organizations" WHERE "id" = $1`, [companyId]);
-    await ds.destroy();
+    await admin.query(`DELETE FROM "organizations" WHERE "id" = $1`, [companyId]);
+    await db?.close();
   });
 
   it('a platform module is what the boundaries gate calls one', () => {

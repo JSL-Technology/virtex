@@ -1,22 +1,7 @@
 
-import { CreateAccountDto } from "../../chart-of-accounts/dto/create-account.dto";
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from "typeorm";
 import type { LocalizationTemplate } from "./localization-template.entity";
 import type { FiscalRegion } from "./fiscal-region.entity";
-
-
-
-
-export interface AccountTemplateDto extends Omit<CreateAccountDto, 'parentId' | 'inflationAdjustmentAccountId'> {
-    children?: AccountTemplateDto[];
-    /**
-     * The code of the account this one's inflation restatement is posted to (capital → «Ajuste de
-     * capital»): a code, because no account has an id when the template is written. The template
-     * lists the target first, so it exists when this one is created and names it.
-     */
-    restatementAccountCode?: string;
-}
-
 
 @Entity({ name: 'coa_templates' })
 export class CoaTemplate {
@@ -26,8 +11,13 @@ export class CoaTemplate {
     @Column()
     countryCode: string;
 
+    /**
+     * The accounts, as a JSON document. Opaque here: the shape is the chart of accounts'
+     * (`chart-of-accounts/templates/account-template.ts`), and new tenants are provisioned from the
+     * code-defined template, not from this table (ARQ-01).
+     */
     @Column({ type: 'jsonb' })
-    accounts: AccountTemplateDto[];
+    accounts: ReadonlyArray<Record<string, unknown>>;
 
     @ManyToOne('LocalizationTemplate', 'coaTemplate')
     template: LocalizationTemplate;

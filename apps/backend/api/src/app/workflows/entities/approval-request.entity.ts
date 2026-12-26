@@ -1,4 +1,5 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { NotAudited } from '../../audit/audited.decorator';
+import { Column, Entity, Index, PrimaryGeneratedColumn, JoinColumn, ManyToOne } from 'typeorm';
 import { DocumentTypeForApproval } from './approval-policy.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { WorkflowInstance } from '../../workflow-engine/contracts/managed-process';
@@ -9,12 +10,11 @@ export enum ApprovalStatus {
   REJECTED = 'REJECTED',
 }
 
+@NotAudited("the workflow's own trail: each step records who decided and when")
 @Entity({ name: 'approval_requests' })
 // Every read of this table is "the requests of this tenant", and there was no index at all.
 @Index('IDX_approval_requests_org_status', ['organizationId', 'status'])
 @Index('IDX_approval_requests_document', ['organizationId', 'documentType', 'documentId'])
-// Asked on every reading, and empty except after the previous version wrote (see `instanceId`).
-@Index('IDX_approval_requests_without_run', ['organizationId'], { where: '"instance_id" IS NULL' })
 export class ApprovalRequest {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -37,28 +37,17 @@ export class ApprovalRequest {
   /**
    * The run of the policy on the workflow engine: its path, the step it waits on and every decision
    * taken. This row keeps what the engine does not know —which document was submitted and how it
-   * ended— and nothing it does.
-   *
-   * Null only on what the previous version of the product wrote: a request it raised, or one whose
-   * step it decided. `WorkflowsService.adopt` gives it a run before anyone reads it. The next version
-   * makes it NOT NULL (tools/db/awaiting-removal.json).
+   * ended— and nothing it does. Every request has one (ApprovalsOnlyOnTheEngine1790202400000).
    */
   @Index('UQ_approval_requests_instance', { unique: true })
-  @Column({ name: 'instance_id', type: 'uuid', nullable: true })
-  instanceId: string | null;
+  @Column({ name: 'instance_id', type: 'uuid' })
+  instanceId: string;
 
   // NO ACTION, so that erasing a tenant may delete both rows in either order. One run per request is
   // the unique index above: a one-to-one would add a second, with a name of TypeORM's making.
   @ManyToOne('WorkflowInstance', { onDelete: 'NO ACTION' })
   @JoinColumn({ name: 'instance_id', foreignKeyConstraintName: 'FK_approval_requests_instance' })
   instance?: WorkflowInstance;
-
-  /**
-   * The step now open, or the last one decided. The run is what says it: the column is a copy for the
-   * previous version, which decides on it. Dropped with the next one.
-   */
-  @Column({ name: 'currentStep', type: 'int' })
-  currentStep: number | null;
 
   /**
    * Who asked for the approval.

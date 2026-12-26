@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -26,6 +27,8 @@ import { AccountHierarchyVersion } from './account-hierarchy-version.entity';
 
 
 export * from '../enums/account-enums';
+
+@Audited()
 
 @Entity({ name: 'accounts' })
 @Index(['organizationId'])

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { NotFoundError } from '../i18n/localized.exception';
 import { WorkflowDefinition } from './entities/workflow-definition.entity';
@@ -8,6 +7,7 @@ import { WorkflowTask, WorkflowTaskStatus } from './entities/workflow-task.entit
 import { TaskActor, WorkflowEngineService } from './workflow-engine.service';
 import { WorkflowDirectoryService } from './workflow-directory.service';
 import { CompleteTaskDto } from './dto/workflow.dto';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** A task as the inbox shows it: with what it is about and enough data to decide without digging. */
 export interface InboxTask extends WorkflowTask {
@@ -39,11 +39,11 @@ const NOT_MANAGED = `NOT EXISTS (SELECT 1 FROM workflow_instances mi JOIN workfl
 @Injectable()
 export class WorkflowTasksService {
   constructor(
-    @InjectRepository(WorkflowTask)
+    @InjectTenantRepository(WorkflowTask)
     private readonly tasks: Repository<WorkflowTask>,
-    @InjectRepository(WorkflowInstance)
+    @InjectTenantRepository(WorkflowInstance)
     private readonly instances: Repository<WorkflowInstance>,
-    @InjectRepository(WorkflowDefinition)
+    @InjectTenantRepository(WorkflowDefinition)
     private readonly definitions: Repository<WorkflowDefinition>,
     private readonly engine: WorkflowEngineService,
     private readonly directory: WorkflowDirectoryService,

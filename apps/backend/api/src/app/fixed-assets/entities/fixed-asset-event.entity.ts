@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -66,6 +67,7 @@ const EVENT_PARTS = `(("type" = 'PARTIAL_DISPOSAL') = ("fraction" IS NOT NULL)) 
  * An event of an asset: a document of the register, with the entry it posted and the asset as it
  * stood before it. Never edited: the latest one is voided while nothing was charged after it.
  */
+@NotAudited("the asset's event log: append-only, each row names who and when")
 @Entity({ name: 'fixed_asset_events' })
 @Index('IDX_fixed_asset_events_asset', ['organizationId', 'fixedAssetId', 'date'])
 @Index('IDX_fixed_asset_events_source_entry', ['sourceEntryId'], { where: `"source_entry_id" IS NOT NULL` })

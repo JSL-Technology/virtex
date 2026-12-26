@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import {
   AccountCategory,
@@ -18,6 +18,7 @@ import {
 } from '../chart-of-accounts/account-balances.service';
 import { roundAmount, sumAmounts, toCents } from '../common/money';
 import type { LocalizedName } from '@virtex/shared/types';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 export type DimensionFilters = Record<string, string>;
 
@@ -286,7 +287,7 @@ export function expenseAccounts(report: IncomeStatementReport): ReportAccountLin
 @Injectable()
 export class FinancialReportingService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly balances: AccountBalancesService,
     private readonly orgSettings: OrgSettingsService,
   ) {}
@@ -300,7 +301,7 @@ export class FinancialReportingService {
     ledgerId?: string,
     manager?: EntityManager,
   ): Promise<Ledger> {
-    const repo = (manager ?? this.dataSource.manager).getRepository(Ledger);
+    const repo = (manager ?? this.db.manager).getRepository(Ledger);
     const ledger = ledgerId
       ? await repo.findOneBy({ id: ledgerId, organizationId })
       : await repo.findOneBy({ organizationId, isDefault: true });
@@ -323,7 +324,7 @@ export class FinancialReportingService {
     organizationId: string,
     manager?: EntityManager,
   ): Promise<Map<string, Account>> {
-    const accounts = await (manager ?? this.dataSource.manager).find(Account, {
+    const accounts = await (manager ?? this.db.manager).find(Account, {
       where: { organizationId },
     });
     return new Map(accounts.map((account) => [account.id, account]));
@@ -1024,7 +1025,7 @@ export class FinancialReportingService {
     role: AccountRole,
     settingsKey?: keyof OrganizationSettings,
   ): Promise<string | null> {
-    const account = await this.dataSource.manager.findOne(Account, {
+    const account = await this.db.manager.findOne(Account, {
       where: { organizationId, systemRole: role },
     });
     if (account) return account.id;

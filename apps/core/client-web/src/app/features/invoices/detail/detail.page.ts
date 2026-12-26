@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { CountryService } from '../../../core/services/country.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
@@ -279,6 +280,7 @@ export class InvoiceDetailPage implements OnInit {
       'credit-note': () => this.createCreditNote(),
       void: () => this.withInvoice((invoice) => this.voidInvoice(invoice)),
       'delete-draft': () => this.discardDraft(),
+      edit: () => this.editDraft(),
     },
   });
 
@@ -724,7 +726,7 @@ export class InvoiceDetailPage implements OnInit {
   /** The send dialog: to whom, and a personal note the assistant can draft. */
   readonly isEmailOpen = signal(false);
   // The note is the assistant's: the permission, and a plan that includes it (`ai_assistant`).
-  readonly canComposeEmail = computed(() => this.auth.hasPermissions(['ai_copilot:use']) && this.auth.hasFeature('ai_assistant'));
+  readonly canComposeEmail = computed(() => this.auth.hasPermissions([PERMISSIONS.AI_COPILOT_USE]) && this.auth.hasFeature('ai_assistant'));
 
   /** Send the document to the customer, with its PDF attached. */
   emailInvoice(): void {
@@ -1178,8 +1180,8 @@ export class InvoiceDetailPage implements OnInit {
   }
 
   /** Each correction under the permission the server checks for it: void for credits, create for debits. */
-  readonly mayCredit = computed(() => this.auth.hasPermissions(['invoices:void']));
-  readonly mayDebit = computed(() => this.auth.hasPermissions(['invoices:create']));
+  readonly mayCredit = computed(() => this.auth.hasPermissions([PERMISSIONS.INVOICES_VOID]));
+  readonly mayDebit = computed(() => this.auth.hasPermissions([PERMISSIONS.INVOICES_CREATE]));
 
   /**
    * A charge added to the invoice. Each charge states its tax treatment and whether it is a

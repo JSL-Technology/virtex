@@ -1,5 +1,5 @@
-import { DataSource } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
+import type { DataAccess } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface Recipient {
   id: string;
@@ -12,7 +12,7 @@ export interface Recipient {
  * minute ago is no longer notified.
  */
 export async function membersWithPermission(
-  dataSource: DataSource,
+  dataSource: DataAccess,
   organizationId: string,
   permission: string,
   excludeUserId: string | null = null,

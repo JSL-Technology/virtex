@@ -59,7 +59,7 @@ export class ReplenishmentAgentController {
 
   @Post('run')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.AI_AGENTS_MANAGE, PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.AI_AGENTS_MANAGE, PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @ApiOperation({ summary: 'Draft purchase orders from the forecast now.' })

@@ -7,7 +7,7 @@
   [empty]="empty()"
   (reload)="load()"
 >
-  <a listActions *appHasPermission="'procurement:manage'" routerLink="/purchasing/receipts/new" class="primary-button">
+  <a listActions routerLink="/purchasing/receipts/new" class="primary-button">
     <lucide-icon [img]="NewIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'purchasing.receipts.new' | translate }}</span>
   </a>

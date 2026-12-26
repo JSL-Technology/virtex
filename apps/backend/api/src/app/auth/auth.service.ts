@@ -18,7 +18,8 @@ import { TokenService } from './services/token.service';
 import { MfaOrchestratorService } from './services/mfa-orchestrator.service';
 import { TwoFactorAuthService } from './services/two-factor-auth.service';
 import { PasswordService } from './services/password.service';
-import { AccountUnlockService } from './services/account-unlock.service';
+import { AccountUnlockService, type LockedPerson } from './services/account-unlock.service';
+import { CredentialStore } from '../users/persistence/credential-store';
 import {
   AuthAccountLockedEvent,
   AuthEvents,
@@ -80,13 +81,18 @@ export class AuthService extends SessionSwitchPort {
     private readonly accountUnlockService: AccountUnlockService,
     private readonly activeCompany: ActiveCompanyResolver,
     // The narrow port, not OrgSettingsService: `auth` must not depend on `organizations`.
+    // The hash upgrade after a verified password, as the person (`UserSecurityRowSecurity1790201800000`).
+    private readonly credentials: CredentialStore,
   ) { super(); }
 
   async login(loginUserDto: LoginUserDto & { twoFactorCode?: string }, ipAddress?: string, userAgent?: string): Promise<LoginResult> {
     const { email, password, twoFactorCode, rememberMe } = loginUserDto;
     const correlationId = crypto.randomUUID();
 
-    const user = await this.usersService.findUserForAuth(email);
+    // The identity and its security only: nothing is proven yet. Its roles and companies are read
+    // once the credential is (`principal` below), so the look-up costs a real address what it costs
+    // an unknown one.
+    const user = await this.usersService.findCredentialsForSignIn(email);
 
     // ------------------------------------------------------------------------------------
     // ACCOUNT ENUMERATION, AND THE LOCKOUT ORACLE
@@ -112,13 +118,13 @@ export class AuthService extends SessionSwitchPort {
     // password was wrong while it was right, reset it, and was still locked out. See
     // `assertNotLockedOut` for why that disclosure is accepted and what bounds it.
     // ------------------------------------------------------------------------------------
-    const isLockedOut = Boolean(
-      user?.security?.lockoutUntil && new Date() < user.security.lockoutUntil,
-    );
+    const lockoutUntil = user?.credential?.lockoutUntil ?? null;
+    const isLockedOut = Boolean(lockoutUntil && new Date() < lockoutUntil);
 
+    const storedHash = user?.credential?.passwordHash ?? null;
     let isPasswordValid = false;
-    if (user?.security?.passwordHash) {
-        isPasswordValid = await this.passwordService.verify(user.security.passwordHash, password);
+    if (storedHash) {
+        isPasswordValid = await this.passwordService.verify(storedHash, password);
     } else {
         // Equalise timing so an unknown address is not measurably faster than a real one.
         await this.passwordService.verifyDummy(password);
@@ -126,7 +132,7 @@ export class AuthService extends SessionSwitchPort {
 
     if (!user || !isPasswordValid) {
           if (user) {
-              const { lockedNow } = await this.securityAnalysisService.handleFailedLoginAttempt(user);
+              const { lockedNow } = await this.securityAnalysisService.handleFailedLoginAttempt(user.id);
               // This attempt is the one that locked the account: tell the owner, at the address on
               // the account, and give them a way back in that does not involve waiting (QA C-09).
               // Not awaited into the reply's timing: the email is queued either way.
@@ -144,15 +150,21 @@ export class AuthService extends SessionSwitchPort {
 
     // The password is right. That is still not enough while the account is locked, and saying so
     // is what leaked it — so this says nothing the wrong-password branch above does not.
-    await this.assertNotLockedOut(user, isLockedOut, ipAddress, userAgent, correlationId);
+    await this.assertNotLockedOut(user, lockoutUntil, isLockedOut, ipAddress, userAgent, correlationId);
 
-    if (user.status !== UserStatus.ACTIVE) {
+    // The credential is proven: now the person's principal — their status, every role they hold and
+    // the companies they may act in, read as them (`UsersService.findUserByIdForAuth`). Their
+    // status is theirs to read once they are proven, not before (`UserRowSecurity1790201900000`).
+    const principal = await this.usersService.findUserByIdForAuth(user.id);
+    if (!principal) throw new AuthException(AuthError.INVALID_CREDENTIALS);
+
+    if (principal.status !== UserStatus.ACTIVE) {
        this.eventEmitter.emit(
            AuthEvents.LOGIN_FAILED,
            new AuthLoginFailedEvent(user.id, user.email, 'User Inactive/Blocked', ipAddress, userAgent, correlationId)
        );
 
-       if (user.status === UserStatus.BLOCKED) {
+       if (principal.status === UserStatus.BLOCKED) {
            throw new AuthException(AuthError.USER_BLOCKED);
        } else {
            throw new AuthException(AuthError.USER_INACTIVE);
@@ -161,18 +173,18 @@ export class AuthService extends SessionSwitchPort {
 
     // Login is the only moment the plaintext is legitimately available, so it is the only
     // chance to transparently upgrade a hash created under weaker Argon2 parameters.
-    await this.upgradePasswordHashIfNeeded(user, password);
+    if (storedHash) await this.upgradePasswordHashIfNeeded(user.id, storedHash, password);
 
     // 2FA Check
-    if (user.security && user.security.isTwoFactorEnabled) {
+    if (principal.security && principal.security.isTwoFactorEnabled) {
       if (!twoFactorCode) {
          // H-03 FIX: Store pending 2FA state server-side in cache; never return a bearer
          // tempToken to JavaScript. The pendingId is delivered only via an httpOnly cookie,
          // eliminating XSS-based session-hijacking (OWASP MFA Cheat Sheet; OWASP ASVS 2.8/3.4; CWE-922).
-         const pendingId = await this.create2faPendingSession(user, ipAddress, userAgent, Boolean(rememberMe));
+         const pendingId = await this.create2faPendingSession(principal, ipAddress, userAgent, Boolean(rememberMe));
 
-         if (user.isPhoneVerified && user.phone) {
-             await this.mfaOrchestratorService.sendLoginOtp(user);
+         if (principal.isPhoneVerified && principal.phone) {
+             await this.mfaOrchestratorService.sendLoginOtp(principal);
          }
 
          return {
@@ -182,8 +194,8 @@ export class AuthService extends SessionSwitchPort {
          };
       }
 
-      const result = await this.mfaOrchestratorService.complete2faLogin(user, twoFactorCode, ipAddress, userAgent, Boolean(rememberMe));
-      await this.securityAnalysisService.checkImpossibleTravel(user.id, ipAddress);
+      const result = await this.mfaOrchestratorService.complete2faLogin(principal, twoFactorCode, ipAddress, userAgent, Boolean(rememberMe));
+      await this.securityAnalysisService.checkImpossibleTravel(principal.id, ipAddress);
 
     // Explicitly construct the result to satisfy type system without casting
     return {
@@ -194,7 +206,7 @@ export class AuthService extends SessionSwitchPort {
     };
     }
 
-    await this.securityAnalysisService.checkImpossibleTravel(user.id, ipAddress);
+    await this.securityAnalysisService.checkImpossibleTravel(principal.id, ipAddress);
 
     // `resetLoginAttempts` is deliberately NOT called here any more. It was called here and only
     // here, which is exactly why an account with a second factor never had its budget cleared —
@@ -203,7 +215,7 @@ export class AuthService extends SessionSwitchPort {
 
     this.eventEmitter.emit(
         AuthEvents.LOGIN_SUCCESS,
-        new AuthLoginSuccessEvent(user.id, user.email, ipAddress, userAgent, correlationId)
+        new AuthLoginSuccessEvent(principal.id, principal.email, ipAddress, userAgent, correlationId)
     );
 
     // Reaching here means the account has no second factor — the 2FA branch above returned
@@ -216,7 +228,7 @@ export class AuthService extends SessionSwitchPort {
     // step-up path documents, where federated accounts were told to enable two-step verification
     // for an action that itself required two-step verification.
     const authResponse = await this.tokenService.generateAuthResponse(
-      user,
+      principal,
       {},
       ipAddress,
       userAgent,
@@ -266,7 +278,8 @@ export class AuthService extends SessionSwitchPort {
    * counting it slid the lock forward every time the owner checked whether it had expired.
    */
   private async assertNotLockedOut(
-    user: User,
+    user: LockedPerson,
+    lockoutUntil: Date | null,
     isLockedOut: boolean,
     ipAddress?: string,
     userAgent?: string,
@@ -283,7 +296,7 @@ export class AuthService extends SessionSwitchPort {
       new AuthAccountLockedEvent(
         user.id,
         user.email,
-        user.security?.lockoutUntil ?? null,
+        lockoutUntil,
         true,
         ipAddress,
         userAgent,
@@ -295,7 +308,6 @@ export class AuthService extends SessionSwitchPort {
     // the service, so retrying the form does not flood it.
     await this.accountUnlockService.notifyLocked(user);
 
-    const lockoutUntil = user.security?.lockoutUntil ?? null;
     const minutes = AccountUnlockService.minutesRemaining(lockoutUntil) || 1;
     const retryAfterSeconds = lockoutUntil
       ? Math.max(1, Math.ceil((lockoutUntil.getTime() - Date.now()) / 1000))
@@ -543,14 +555,15 @@ export class AuthService extends SessionSwitchPort {
    * configured. Failures are swallowed: an upgrade is an optimisation, never a reason to fail a
    * login the user has already legitimately passed.
    */
-  private async upgradePasswordHashIfNeeded(user: User, plainPassword: string): Promise<void> {
+  private async upgradePasswordHashIfNeeded(userId: string, currentHash: string, plainPassword: string): Promise<void> {
     try {
-      const hash = user.security?.passwordHash;
-      if (!hash || !this.passwordService.needsRehash(hash)) return;
+      if (!this.passwordService.needsRehash(currentHash)) return;
 
-      user.security.passwordHash = await this.passwordService.hash(plainPassword);
-      await this.usersService.save(user);
-      this.logger.log({ event: 'password_hash_upgraded', userId: user.id }, 'Password hash upgraded to current Argon2 parameters');
+      // As the person, whose password was just verified; only over the hash that verified it.
+      const upgraded = await this.credentials.upgradePasswordHash(userId, currentHash, await this.passwordService.hash(plainPassword));
+      if (upgraded) {
+        this.logger.log({ event: 'password_hash_upgraded', userId }, 'Password hash upgraded to current Argon2 parameters');
+      }
     } catch (error) {
       this.logger.warn(`Password hash upgrade failed: ${(error as Error).message}`);
     }

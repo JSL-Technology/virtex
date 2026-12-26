@@ -1,10 +1,10 @@
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { createHash } from 'crypto';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { FiscalReportFiling, FiscalReportFilingStatus } from './entities/fiscal-report-filing.entity';
 import { NotFoundError } from '../i18n/localized.exception';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Which returns are tracked month by month is each market's to declare
@@ -55,7 +55,7 @@ export interface FilingPeriod {
 @Injectable()
 export class FiscalReportFilingsService {
   constructor(
-    @InjectRepository(FiscalReportFiling)
+    @InjectTenantRepository(FiscalReportFiling)
     private readonly filings: Repository<FiscalReportFiling>,
   ) {}
 

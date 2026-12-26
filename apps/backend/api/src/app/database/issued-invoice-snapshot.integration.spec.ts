@@ -13,6 +13,7 @@ import {
  * (IssuedInvoiceSnapshotImmutable1790131200000). Every statement here is plain SQL on purpose:
  * the guard must hold whatever path writes, not only the service that already refuses.
  */
+// AUDIT-005: administrator by design — the subject is the trigger that freezes an issued invoice, which must hold against every path that writes, the schema's owner included; plain SQL as the owner is the strongest writer there is.
 describeWithDb('an issued invoice is an immutable snapshot', () => {
   let ds: DataSource;
   let organizationId: string;

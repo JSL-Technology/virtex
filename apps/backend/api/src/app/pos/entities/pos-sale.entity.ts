@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Check,
   Column,
@@ -53,6 +54,7 @@ export interface PosPayment {
  * invoice when one is issued for the sale, and is null for a plain till receipt.
  */
 @Index('IDX_pos_sales_org_branch', ['organizationId', 'branchId'])
+@Audited()
 @Entity({ name: 'pos_sales' })
 @Check('CHK_pos_sales_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Check('CHK_pos_sales_buyer_named', `"customer_tax_id" IS NULL OR "customerName" IS NOT NULL`)

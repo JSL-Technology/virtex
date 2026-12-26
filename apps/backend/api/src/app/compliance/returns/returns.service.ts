@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import type { MarketReturnFiling, MarketReturnOption, ReturnDispensation, ReturnDispensationFacts, ReturnFiler, ReturnPeriod } from '../../markets/contracts';
-import { organizationEmissionMode, organizationReturnDispensations } from '../../organizations/contracts/fiscal-emission-mode.contract';
+import { organizationEmissionMode } from '../../invoices/settings/fiscal-emission-mode';
+import { organizationReturnDispensations } from '../settings/return-dispensations';
 import { parseReturnAmount, parseReturnPercent, returnFilingFor, returnFilingsOf } from '../../markets';
 import { Organization } from '../../organizations/entities/organization.entity';
 import {
@@ -14,6 +14,7 @@ import {
 } from '../../i18n/localized.exception';
 import { ReturnDatasetFactory, returnFilerOf } from './return-dataset';
 import { addNotice } from '../../i18n/request-notices';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** One of a market's filings, as the client lists them. */
 export interface ReturnFilingView {
@@ -60,7 +61,7 @@ export interface GeneratedReturn {
 @Injectable()
 export class ReturnsService {
   constructor(
-    @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
+    @InjectTenantRepository(Organization) private readonly organizations: Repository<Organization>,
     private readonly datasets: ReturnDatasetFactory,
   ) {}
 

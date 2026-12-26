@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import {
   SelfIssuedCorrection,
   SelfIssuedDocument,
@@ -19,6 +19,7 @@ import { FiscalRangeService } from './fiscal-range.service';
 import { FiscalRejectionService, UnreceivedCause } from './fiscal-rejection.service';
 import { FiscalSubmissionService } from './fiscal-submission.service';
 import { SigningReadinessService } from './signing-readiness.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A document the authority has given its verdict on, and keeps: corrected with a note, never voided. */
 const RECEIVED_FOR_GOOD: ReadonlySet<FiscalSubmissionStatus> = new Set([
@@ -51,7 +52,7 @@ export class SelfIssuedPurchaseDocumentsService implements SelfIssuedPurchaseIss
   private readonly logger = new Logger(SelfIssuedPurchaseDocumentsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly registry: SelfIssuedPurchaseRegistry,
     private readonly ranges: FiscalRangeService,
     private readonly signing: SigningReadinessService,
@@ -141,7 +142,7 @@ export class SelfIssuedPurchaseDocumentsService implements SelfIssuedPurchaseIss
   transmit(organizationId: string, purchaseId: string): void {
     // On its own connection and tenant context, once the purchase is committed: an authority's outage
     // never undoes a purchase already in the books, and the reconciler finishes what this does not.
-    runAsTenantJob(this.dataSource, organizationId, () => this.submissions.processPurchase(purchaseId, organizationId)).catch((error) =>
+    this.db.run(organizationId, () => this.submissions.processPurchase(purchaseId, organizationId)).catch((error) =>
       this.logger.error(`Fiscal transmission for the document of purchase ${purchaseId} failed: ${(error as Error).message}`),
     );
   }
@@ -150,7 +151,7 @@ export class SelfIssuedPurchaseDocumentsService implements SelfIssuedPurchaseIss
     const unique = [...new Set(purchaseIds)];
     const out = new Map<string, SelfIssuedStanding>();
     if (!unique.length) return out;
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const rows = await manager.find(FiscalSubmission, { where: { organizationId, vendorBillId: In(unique) } });
     if (!rows.length) return out;
     const today = await organizationToday(manager, organizationId);
@@ -159,7 +160,7 @@ export class SelfIssuedPurchaseDocumentsService implements SelfIssuedPurchaseIss
   }
 
   async document(organizationId: string, purchaseId: string): Promise<SelfIssuedDocument | null> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const row = await manager.findOne(FiscalSubmission, { where: { organizationId, vendorBillId: purchaseId } });
     if (!row) return null;
     const standing = await this.standingOf(manager, row, await organizationToday(manager, organizationId));

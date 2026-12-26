@@ -23,7 +23,7 @@ import { FiscalRegimeSettingsService } from '../../apps/backend/api/src/app/einv
 import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
 import { PublicApiContract } from '../../apps/backend/api/src/app/integrations/public-api/openapi.controller';
 import { OrganizationsService } from '../../apps/backend/api/src/app/organizations/organizations.service';
-import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { asCompany } from './support/as-company';
 import { WebhookDispatcher } from '../../apps/backend/api/src/app/integrations/webhooks/webhook-dispatcher.service';
 import { WebhookTransport } from '../../apps/backend/api/src/app/integrations/webhooks/webhook-transport';
 import { makeTestCertificate } from './support/test-certificate';
@@ -256,7 +256,7 @@ async function main(): Promise<void> {
   // ── Invoices ─────────────────────────────────────────────────────────────────
   await app.get(OrganizationsService, { strict: false }).update(organizationId, { fiscalProfile: { tipoIngreso: '01' } } as never);
   const [{ taxId }] = await company.query<{ taxId: string }>(`SELECT tax_id AS "taxId" FROM organizations WHERE id = $1`, [organizationId]);
-  await runAsTenantJob(ds, organizationId, async () => {
+  await asCompany(app, organizationId, async () => {
     const ranges = app.get(FiscalRegimeSettingsService, { strict: false });
     await ranges.registerRange(organizationId, { documentType: 'E32', startsAt: 1, endsAt: 100, validUntil: `${new Date().getFullYear() + 1}-12-31` });
     await ranges.registerRange(organizationId, { documentType: 'E34', startsAt: 1, endsAt: 100, validUntil: `${new Date().getFullYear() + 1}-12-31` });

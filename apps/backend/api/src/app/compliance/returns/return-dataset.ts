@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Between, DataSource, EntityManager, IsNull, Not } from 'typeorm';
+import { Between, EntityManager, IsNull, Not } from 'typeorm';
 import type {
   ReturnAccountRecord,
   ReturnAuthorityStanding,
@@ -30,6 +30,7 @@ import type { PurchaseFiscalDocument } from '../../contracts/fiscal-records/purc
 import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { convert, roundAmount } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** What one period's dataset is built for. */
 export interface ReturnDatasetScope {
@@ -67,7 +68,7 @@ export function returnFilerOf(organization: Organization): ReturnFiler {
 @Injectable()
 export class ReturnDatasetFactory {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /** The ledger's own figures, so a bookkeeping filing and the statements cannot disagree. */
     private readonly balances: AccountBalancesService,
     /** Purchasing's answer for the purchases returns, without importing its tables. */
@@ -112,7 +113,7 @@ export class ReturnDatasetFactory {
    * twice. Only one voided any other way is annulled.
    */
   private async sales(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnSalesRecord[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const organizationId = scope.organization.id;
 
     const documents = await manager.find(Invoice, {
@@ -241,7 +242,7 @@ export class ReturnDatasetFactory {
       void_reason: string | null;
       fiscal_attributes: Record<string, string> | null;
       submission_status: string | null;
-    }> = await this.dataSource.query(
+    }> = await this.db.query(
       // pos_sales mixes naming conventions: "createdAt" and "paymentMethod" are camelCase columns.
       // Written as snake_case they made this query fail, so the Dominican returns answered 500 for
       // every tenant (audit 2026-11-07, FAC-CMP-01). `compliance-till-sales.spec.ts` runs it
@@ -337,7 +338,7 @@ export class ReturnDatasetFactory {
       fiscal_attributes: Record<string, string> | null;
       submission_status: string | null;
       modifies_rejected: boolean;
-    }> = await this.dataSource.query(
+    }> = await this.db.query(
       `SELECT r.fiscal_number, r.fiscal_document_type,
               to_char(r.created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS return_date,
               r.subtotal, r.tax, r.total, r.refund_method, r.reason, r.items, r.late, r.fiscal_attributes,
@@ -486,7 +487,7 @@ export class ReturnDatasetFactory {
       method: string;
       reference: string | null;
       bank_name: string | null;
-    }> = await this.dataSource.manager.query(
+    }> = await this.db.manager.query(
       `SELECT c."taxId" AS payer_tax_id,
               c."companyName" AS payer_name,
               c.taxpayer_type AS payer_type,
@@ -549,7 +550,7 @@ export class ReturnDatasetFactory {
   // ── What the books say ────────────────────────────────────────────────────
 
   private async accounts(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnAccountRecord[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const organizationId = scope.organization.id;
     const ledgerId = await this.ledgerOf(scope);
     const language = booksLanguageOf(scope.organization);
@@ -584,7 +585,7 @@ export class ReturnDatasetFactory {
   }
 
   private async journals(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnJournalRecord[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const ledgerId = await this.ledgerOf(scope);
     const language = booksLanguageOf(scope.organization);
 
@@ -643,7 +644,7 @@ export class ReturnDatasetFactory {
 
   private async ledgerOf(scope: ReturnDatasetScope): Promise<string> {
     if (scope.ledgerId) return scope.ledgerId;
-    const ledger = await this.dataSource.manager.findOneBy(Ledger, {
+    const ledger = await this.db.manager.findOneBy(Ledger, {
       organizationId: scope.organization.id,
       isDefault: true,
     });

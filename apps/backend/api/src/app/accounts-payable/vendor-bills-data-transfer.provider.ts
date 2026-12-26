@@ -1,7 +1,8 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { supplierInvoiceKey } from './supplier-invoice-key';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import {
   DataTransferContext,
   DataTransferDataset,
@@ -17,6 +18,7 @@ import { AccountsPayableService } from './accounts-payable.service';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { VendorBillImportRowDto } from './dto/vendor-bill-import-row.dto';
 import { VendorBill } from './entities/vendor-bill.entity';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** What a tax id and a document number are compared on: no spaces, no dashes, upper case. */
 const normalize = (value: string | undefined | null) => (value ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
@@ -79,8 +81,10 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
     private readonly registry: DataTransferRegistry,
     private readonly service: AccountsPayableService,
     private readonly suppliers: SuppliersService,
-    private readonly dataSource: DataSource,
-    @InjectRepository(VendorBill) private readonly bills: Repository<VendorBill>,
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(VendorBill) private readonly bills: Repository<VendorBill>,
+    /** The payables control account, by the rule the bills post with (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
   ) {}
 
   onModuleInit(): void {
@@ -99,7 +103,7 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
     const codes = new Map<string, string>(
       accountIds.length
         ? (
-            await this.dataSource.query(`SELECT id, code FROM accounts WHERE organization_id = $1 AND id = ANY($2)`, [
+            await this.db.query(`SELECT id, code FROM accounts WHERE organization_id = $1 AND id = ANY($2)`, [
               organizationId,
               accountIds,
             ])
@@ -136,12 +140,13 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
     if (!supplier) {
       throw new BadRequestError('data_transfer.vendor_bills.unknown_supplier', { taxId: row.vendorTaxId });
     }
-    const [account] = await this.dataSource.query(
+    const payables = await this.accountDetermination.accountFor(this.db.manager, organizationId, AccountRole.ACCOUNTS_PAYABLE);
+    const [account] = await this.db.query(
       `SELECT a.id, a."isPostable" AS "isPostable", a."isActive" AS "isActive", a.is_blocked_for_posting AS "blocked",
-              (a.id = s.default_accounts_payable_id) AS "isPayables"
-         FROM accounts a LEFT JOIN organization_settings s ON s.organization_id = a.organization_id
+              (a.id IS NOT DISTINCT FROM $3::uuid) AS "isPayables"
+         FROM accounts a
         WHERE a.organization_id = $1 AND a.code = $2`,
-      [organizationId, row.expenseAccountCode],
+      [organizationId, row.expenseAccountCode, payables],
     );
     if (!account) {
       throw new BadRequestError('data_transfer.vendor_bills.unknown_account', { code: row.expenseAccountCode });
@@ -178,7 +183,7 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
    * — a Dominican RNC and a Dominican comprobante — in a file a Mexican or Chilean company imports.
    */
   private async marketExample(organizationId: string): Promise<Record<string, string>> {
-    const [organization] = await this.dataSource.query<Array<{ country: string | null; base_currency: string | null }>>(
+    const [organization] = await this.db.query<Array<{ country: string | null; base_currency: string | null }>>(
       `SELECT "country", "base_currency" FROM "organizations" WHERE "id" = $1`,
       [organizationId],
     );

@@ -1,4 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
+import { READ_BACK_UNIT_OF_WORK_SQL, RESET_UNIT_OF_WORK_SQL, STAMP_TENANT_SQL } from './tenant-connection';
 import type { AuthenticatedUser } from '../../security/principal';
 import { GroupScope } from './group-scope';
 import { fakeTenantDataSource } from './testing';
@@ -130,8 +131,10 @@ describe('GroupScope', () => {
       const seen = await groupScope.read(SUBSIDIARY, async () => currentTenantStore()?.organizationId);
       expect(seen).toBe(SUBSIDIARY);
       expect(dataSource.tenantQueries).toEqual([
-        "SELECT set_config('app.current_organization', $1, false)",
-        'RESET app.current_organization',
+        STAMP_TENANT_SQL,
+        RESET_UNIT_OF_WORK_SQL,
+        // The reset is verified before the connection goes back to the pool (AUDIT-007).
+        READ_BACK_UNIT_OF_WORK_SQL,
       ]);
     });
 

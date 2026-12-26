@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Column,
   CreateDateColumn,
@@ -26,6 +27,7 @@ export enum WorkflowDefinitionStatus {
  * process never rewrites the path of something already running — the control an auditor needs and
  * the one a live ERP cannot do without.
  */
+@Audited()
 @Entity({ name: 'workflow_definitions' })
 @Index('IDX_workflow_definitions_org_key', ['organizationId', 'key'])
 // At most one published and one draft version per process key (WorkflowEngineHardening).

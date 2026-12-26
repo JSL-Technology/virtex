@@ -1,11 +1,14 @@
-import { DataSource } from 'typeorm';
+import { setCompanySettings } from '../common/database/testing/company-settings';
 import {
+  AppRoleHarness,
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
-  openTestDataSource,
+  openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
+import { AccountDeterminationGateway, AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { DataTransferContext } from '../contracts/data-transfer/data-transfer.contract';
 import { ConflictError } from '../i18n/localized.exception';
 import { SuppliersService } from '../suppliers/suppliers.service';
@@ -19,10 +22,39 @@ import { VendorBillsDataTransferProvider } from './vendor-bills-data-transfer.pr
  * Supplier bills from a file: each row becomes the one-line bill the form would have sent, and is
  * held to the same service — so the rules on the supplier, the NCF and the account are the form's.
  */
+/**
+ * The account determination contract, answering the one question the import asks of it: which
+ * account is the company's payables (a bill's expense line may not be it). Which account that is —
+ * the settings column, else the chart's role — is accounting's rule, proven against PostgreSQL in its
+ * own suite; this purchasing suite depends on the contract and not on accounting
+ * (`verify:boundaries`). Any other question, or this one for another company, fails loudly.
+ */
+function payablesAccountIs(accountId: string): AccountDeterminationRegistry {
+  const registry = new AccountDeterminationRegistry();
+  const unexpected = (what: string) => () => Promise.reject(new Error(`unexpected account determination: ${what}`));
+  registry.provide({
+    accountFor: async (_manager, organizationId, role) => {
+      if (role !== AccountRole.ACCOUNTS_PAYABLE || organizationId !== companyUnderTest) {
+        throw new Error(`unexpected account determination: ${role} of ${organizationId}`);
+      }
+      return accountId;
+    },
+    accountsFor: unexpected('accountsFor'),
+    account: unexpected('account'),
+    configuredAccount: unexpected('configuredAccount'),
+    accounts: unexpected('accounts'),
+    taggedAccounts: unexpected('taggedAccounts'),
+  } as AccountDeterminationGateway);
+  return registry;
+}
+
+/** The company the suite imports for; set in `beforeAll`. */
+let companyUnderTest = '';
+
 describeWithDb('vendor bills import', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let organizationId: string;
   let provider: VendorBillsDataTransferProvider;
   let context: DataTransferContext;
@@ -52,10 +84,11 @@ describeWithDb('vendor bills import', () => {
     provider.import.check(row, context).then(() => null, (error) => error.messageKey as string);
 
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
-    organizationId = await createTestOrganization(dataSource, 'CxP import');
+    db = await openAppRoleHarness();
+    organizationId = await createTestOrganization(db.admin, 'CxP import');
+    companyUnderTest = organizationId;
     const account = async (code: string) => {
-      const [row] = await dataSource.query(
+      const [row] = await db.admin.query(
         `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable")
          VALUES ($1, $2, '{"es":"Cuenta"}', 'EXPENSE', 'OPERATING_EXPENSE', 'DEBIT', 1, true) RETURNING id`,
         [organizationId, code],
@@ -64,10 +97,7 @@ describeWithDb('vendor bills import', () => {
     };
     expenseId = await account('6105');
     const payables = await account('2101');
-    await dataSource.query(
-      `INSERT INTO organization_settings (organization_id, base_currency, default_accounts_payable_id) VALUES ($1, 'DOP', $2)`,
-      [organizationId, payables],
-    );
+    await setCompanySettings(db.admin, organizationId, { baseCurrency: 'DOP', defaultAccountsPayableId: payables });
 
     // The service's own suite covers what it enforces; here it stands in, with one of its refusals.
     const payablesService = {
@@ -89,8 +119,9 @@ describeWithDb('vendor bills import', () => {
       new DataTransferRegistry(),
       payablesService,
       suppliers,
-      dataSource,
-      dataSource.getRepository(VendorBill),
+      db.uow,
+      db.uow.getRepository(VendorBill),
+      payablesAccountIs(payables),
     );
     context = { organizationId, userId: actor };
   });
@@ -99,63 +130,68 @@ describeWithDb('vendor bills import', () => {
     created.length = 0;
   });
 
-  afterAll(() => dropTestOrganization(dataSource, organizationId));
+  afterAll(() => dropTestOrganization(db.admin, organizationId));
 
-  it('creates each row as the one-line bill the form would send, by the person who imported it', async () => {
-    const [row] = rows('131-12345-7,B0100000123,2026-01-15,2026-02-14,Mantenimiento enero,6105,10000,1800,11800');
-    expect(await refusalOf(row)).toBeNull();
+  afterAll(() => db?.close());
 
-    await provider.import.create(row, context);
+  it('creates each row as the one-line bill the form would send, by the person who imported it', () =>
+    db.asTenant(organizationId, async () => {
+      const [row] = rows('131-12345-7,B0100000123,2026-01-15,2026-02-14,Mantenimiento enero,6105,10000,1800,11800');
+      expect(await refusalOf(row)).toBeNull();
 
-    expect(created).toEqual([
-      {
-        actor,
-        dto: expect.objectContaining({
-          vendorId: '44444444-4444-4444-8444-444444444444',
-          supplierFiscalNumber: 'B0100000123',
-          date: '2026-01-15',
-          dueDate: '2026-02-14',
-          taxAmount: 1800,
-          lines: [{ product: 'Mantenimiento enero', quantity: 1, unitPrice: 10000, total: 10000, expenseAccountId: expenseId }],
-        }),
-      },
-    ]);
-  });
+      await provider.import.create(row, context);
 
-  it('names each row that cannot be a bill, and why', async () => {
-    const refusals = await Promise.all(
-      rows(
-        '000-00000-0,B0100000201,2026-01-15,2026-02-14,Sin proveedor,6105,100,,',
-        '131-12345-7,B0100000202,2026-01-15,2026-02-14,Total mal,6105,100,18,120',
-        '131-12345-7,B0100000203,2026-01-15,2026-02-14,Cuenta por pagar,2101,100,,',
-        '131-12345-7,B0100000999,2026-01-15,2026-02-14,Ya registrada,6105,100,,',
-        '131-12345-7,B0100000204,2026-02-15,2026-01-14,Vence antes,6105,100,,',
-        '131-12345-7,B0100000205,2026-01-15,2026-02-14,Correcta,6105,100,,',
-      ).map(refusalOf),
-    );
+      expect(created).toEqual([
+        {
+          actor,
+          dto: expect.objectContaining({
+            vendorId: '44444444-4444-4444-8444-444444444444',
+            supplierFiscalNumber: 'B0100000123',
+            date: '2026-01-15',
+            dueDate: '2026-02-14',
+            taxAmount: 1800,
+            lines: [{ product: 'Mantenimiento enero', quantity: 1, unitPrice: 10000, total: 10000, expenseAccountId: expenseId }],
+          }),
+        },
+      ]);
+    }));
 
-    expect(refusals).toEqual([
-      'data_transfer.vendor_bills.unknown_supplier',
-      'data_transfer.vendor_bills.total_mismatch',
-      'data_transfer.vendor_bills.account_not_usable',
-      'accounts_payable.supplier_document_already_recorded',
-      'data_transfer.vendor_bills.due_before_date',
-      null,
-    ]);
-    expect(created).toEqual([]);
-  });
+  it('names each row that cannot be a bill, and why', () =>
+    db.asTenant(organizationId, async () => {
+      const refusals = await Promise.all(
+        rows(
+          '000-00000-0,B0100000201,2026-01-15,2026-02-14,Sin proveedor,6105,100,,',
+          '131-12345-7,B0100000202,2026-01-15,2026-02-14,Total mal,6105,100,18,120',
+          '131-12345-7,B0100000203,2026-01-15,2026-02-14,Cuenta por pagar,2101,100,,',
+          '131-12345-7,B0100000999,2026-01-15,2026-02-14,Ya registrada,6105,100,,',
+          '131-12345-7,B0100000204,2026-02-15,2026-01-14,Vence antes,6105,100,,',
+          '131-12345-7,B0100000205,2026-01-15,2026-02-14,Correcta,6105,100,,',
+        ).map(refusalOf),
+      );
 
-  it('refuses the same supplier\'s same document twice in one file, however it is written', async () => {
-    const problems = await provider.import.checkFile(
-      rows(
-        '131-12345-7,B0100000301,2026-01-15,2026-02-14,Primera,6105,100,,',
-        '131 12345 7,b01-00000301,2026-01-15,2026-02-14,Repetida,6105,100,,',
-        '131-12345-7,B0100000302,2026-01-15,2026-02-14,Otra,6105,100,,',
-      ),
-    );
+      expect(refusals).toEqual([
+        'data_transfer.vendor_bills.unknown_supplier',
+        'data_transfer.vendor_bills.total_mismatch',
+        'data_transfer.vendor_bills.account_not_usable',
+        'accounts_payable.supplier_document_already_recorded',
+        'data_transfer.vendor_bills.due_before_date',
+        null,
+      ]);
+      expect(created).toEqual([]);
+    }));
 
-    expect(problems).toEqual([
-      { index: 1, column: 'numero_fiscal', key: 'data_transfer.duplicate_in_file', params: { value: 'b01-00000301', first: 2 } },
-    ]);
-  });
+  it('refuses the same supplier\'s same document twice in one file, however it is written', () =>
+    db.asTenant(organizationId, async () => {
+      const problems = await provider.import.checkFile(
+        rows(
+          '131-12345-7,B0100000301,2026-01-15,2026-02-14,Primera,6105,100,,',
+          '131 12345 7,b01-00000301,2026-01-15,2026-02-14,Repetida,6105,100,,',
+          '131-12345-7,B0100000302,2026-01-15,2026-02-14,Otra,6105,100,,',
+        ),
+      );
+
+      expect(problems).toEqual([
+        { index: 1, column: 'numero_fiscal', key: 'data_transfer.duplicate_in_file', params: { value: 'b01-00000301', first: 2 } },
+      ]);
+    }));
 });

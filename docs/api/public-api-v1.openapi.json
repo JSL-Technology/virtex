@@ -2146,7 +2146,7 @@
             ]
           },
           "paymentTermDays": {
-            "description": "Days after issue its invoices fall due; null when the company’s own term applies.",
+            "description": "Days after issue its invoices fall due, when the customer has a single-installment payment term; null when the company’s own term applies or the customer’s term has several installments.",
             "type": [
               "integer",
               "null"

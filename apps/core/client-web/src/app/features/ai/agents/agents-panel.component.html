@@ -18,7 +18,7 @@
         <span>{{ 'ai.agents.replenishment.limit' | translate }}</span>
         <input type="number" min="0" step="0.01" [ngModel]="s.maxOrderAmount" (change)="setLimit($any($event.target).value)" [placeholder]="'ai.agents.replenishment.no_limit' | translate" />
       </label>
-      <div class="ag__actions" *appHasPermission="'procurement:manage'">
+      <div class="ag__actions" *appHasPermission="['ai_agents:manage', 'purchase_orders:manage']">
         <button type="button" class="btn-secondary" [disabled]="running()" (click)="runNow()">
           {{ (running() ? 'ai.agents.replenishment.running' : 'ai.agents.replenishment.run_now') | translate }}
         </button>

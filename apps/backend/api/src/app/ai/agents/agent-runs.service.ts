@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { AgentRunEntry, AgentRunLogPort } from '../../contracts/ai/agent-runs.contract';
 import { AiAgentRun } from '../entities/ai-agent-run.entity';
 import { recordAiProvenance } from '../../contracts/ai/provenance.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -15,8 +15,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 @Injectable()
 export class AgentRunsService extends AgentRunLogPort {
   constructor(
-    private readonly dataSource: DataSource,
-    @InjectRepository(AiAgentRun) private readonly runs: Repository<AiAgentRun>,
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(AiAgentRun) private readonly runs: Repository<AiAgentRun>,
   ) {
     super();
   }
@@ -39,7 +39,7 @@ export class AgentRunsService extends AgentRunLogPort {
     // Each record an agent raised says so, and which run raised it.
     for (const proposal of entry.proposals.slice(0, 200)) {
       if (!UUID.test(proposal.id)) continue;
-      await recordAiProvenance(this.dataSource.manager, {
+      await recordAiProvenance(this.db.manager, {
         organizationId: entry.organizationId,
         entityType: proposal.kind,
         entityId: proposal.id,
@@ -66,7 +66,7 @@ export class AgentRunsService extends AgentRunLogPort {
    */
   async copilotFeedback(organizationId: string, limit = 50) {
     const rows: Array<{ id: string; verdict: string; comment: string | null; created_at: Date; user_id: string; tools_used: string[] }> =
-      await this.dataSource.query(
+      await this.db.query(
         `SELECT f."id", f."verdict", f."comment", f."created_at", f."user_id", m."tools_used"
            FROM "ai_message_feedback" f JOIN "ai_messages" m ON m."id" = f."message_id"
           WHERE f."organization_id" = $1
@@ -74,7 +74,7 @@ export class AgentRunsService extends AgentRunLogPort {
           LIMIT $2`,
         [organizationId, Math.min(Math.max(limit, 1), 200)],
       );
-    const [totals] = (await this.dataSource.query(
+    const [totals] = (await this.db.query(
       `SELECT COUNT(*) FILTER (WHERE "verdict" = 'UP')::int AS "up", COUNT(*) FILTER (WHERE "verdict" = 'DOWN')::int AS "down",
               COUNT(*) FILTER (WHERE "verdict" = 'REPORT')::int AS "reported"
          FROM "ai_message_feedback" WHERE "organization_id" = $1 AND "created_at" >= now() - interval '30 days'`,
@@ -96,7 +96,7 @@ export class AgentRunsService extends AgentRunLogPort {
   /** The copilot's proposals: what it drafted for whom, and what became of each. */
   async copilotProposals(organizationId: string, limit = 30) {
     const rows: Array<{ id: string; tool: string; summary: string; status: string; created_at: Date; decided_at: Date | null; user_id: string; result: Record<string, unknown> | null }> =
-      await this.dataSource.query(
+      await this.db.query(
         `SELECT a."id", a."tool", a."summary", a."status", a."created_at", a."decided_at", a."user_id", a."result"
            FROM "ai_pending_actions" a
           WHERE a."organization_id" = $1

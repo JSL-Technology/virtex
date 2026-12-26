@@ -1,9 +1,8 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
-import { DataSource } from 'typeorm';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { AI_REPORTS_QUEUE, ReportsService } from './reports.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Writes queued reports, each inside its own tenant's context (row-level security applies). */
 @Processor(AI_REPORTS_QUEUE)
@@ -12,7 +11,7 @@ export class ReportsProcessor extends WorkerHost {
 
   constructor(
     private readonly reports: ReportsService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {
     super();
   }
@@ -21,7 +20,7 @@ export class ReportsProcessor extends WorkerHost {
     const attempts = Number(job.opts?.attempts ?? 1);
     const finalAttempt = job.attemptsMade + 1 >= attempts;
     try {
-      await runAsTenantJob(this.dataSource, job.data.organizationId, () =>
+      await this.db.run(job.data.organizationId, () =>
         this.reports.generate(job.data.organizationId, job.data.reportId, finalAttempt),
       );
     } catch (error) {

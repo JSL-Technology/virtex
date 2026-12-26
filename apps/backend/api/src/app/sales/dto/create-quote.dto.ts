@@ -1,3 +1,4 @@
+import { IsRate } from '../../shared/validation/is-rate.decorator';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -9,7 +10,6 @@ import {
   IsString,
   IsUUID,
   Length,
-  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -43,9 +43,7 @@ export class QuoteLineDto {
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   unitPrice?: number;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(0.999999)
+  @IsRate('discount')
   @IsOptional()
   discountRate?: number;
 }
@@ -75,9 +73,7 @@ export class CreateQuoteDto {
   @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
   currencyCode?: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(0.999999)
+  @IsRate('discount')
   @IsOptional()
   documentDiscountRate?: number;
 

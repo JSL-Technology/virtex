@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { DepreciationPort } from '../fixed-assets/depreciation.port';
+import { DepreciationPeriodOutcome, DepreciationPort } from '../fixed-assets/depreciation.port';
 import { CurrencyRevaluationService } from './services/currency-revaluation.service';
 import { InflationAdjustmentService } from './inflation-adjustment.service';
 import { AccountingPeriod } from './entities/accounting-period.entity';
@@ -15,8 +15,11 @@ export interface PreClosingOutcome {
   /** False when the task was already claimed for this period, or had nothing to do. */
   performed: boolean;
   messageKey?: string;
-  /** For the revaluation: open foreign-currency positions found, and how many were restated. */
-  detail?: { positions: number; adjusted: number };
+  /**
+   * For the revaluation: open foreign-currency positions found, and how many were restated.
+   * For depreciation: the assets charged and the total.
+   */
+  detail?: { positions: number; adjusted: number } | { assets: number; total: number };
 }
 
 /**
@@ -70,14 +73,14 @@ export class ClosingAutomationService {
 
     const outcomes: PreClosingOutcome[] = [];
 
+    let depreciation: DepreciationPeriodOutcome;
     try {
-      await this.depreciationService.runForPeriod(
+      depreciation = await this.depreciationService.runForPeriod(
         organizationId,
         { startDate: toIsoDate(period.startDate), endDate: periodEnd },
         manager,
         closedByUserId,
       );
-      outcomes.push({ task: 'depreciation', ranAt: periodEnd, performed: true });
     } catch (error) {
       this.logger.error(
         `Depreciación fallida en el cierre de ${period.name}: ${(error as Error).message}`,
@@ -91,6 +94,30 @@ export class ClosingAutomationService {
         period: period.name,
       });
     }
+
+    // An asset due a charge that could not be charged is expense missing from this period. The
+    // close refuses — inside its transaction, so what the run did charge is rolled back with it —
+    // and names every asset and why, instead of recording «performed» (AUDIT-004).
+    if (depreciation.skipped.length > 0) {
+      this.logger.warn(
+        `Cierre de ${period.name} rechazado: ${depreciation.skipped.length} activos sin depreciar ` +
+          `(${depreciation.skipped.map((s) => `${s.number}:${s.reason}`).join(', ')}).`,
+      );
+      throw new UnprocessableEntityError('accounting.period_close.depreciation_incomplete', {
+        period: period.name,
+        count: depreciation.skipped.length,
+        assets: depreciation.skipped.map((s) => `${s.number} ${s.name}`).join(', '),
+        missingAccounts: depreciation.skipped.filter((s) => s.reason === 'missing_accounts').length,
+        missingRetainedEarnings: depreciation.skipped.filter((s) => s.reason === 'missing_retained_earnings').length,
+      });
+    }
+    // «Performed» means something was charged; a period with nothing due says so (as FX does).
+    outcomes.push({
+      task: 'depreciation',
+      ranAt: periodEnd,
+      performed: depreciation.chargedAssets > 0,
+      detail: { assets: depreciation.chargedAssets, total: depreciation.total },
+    });
 
     try {
       const results = await this.currencyRevaluationService.run(periodEnd, organizationId, undefined, manager);

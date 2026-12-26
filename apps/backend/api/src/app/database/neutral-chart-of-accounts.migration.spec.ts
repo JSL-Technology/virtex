@@ -12,6 +12,7 @@ import { NeutralChartOfAccounts1789470000000 } from './migrations/1789470000000-
  * the account (audit 2026-11-07, FIN-COA-03, LOC-02, I18N-05). Runs the migration's `up` against the
  * migrated schema with rows written the way the old template wrote them; `up` is idempotent.
  */
+// AUDIT-005: administrator by design — runs a migration's `up`, which only the schema owner runs in production.
 describeWithDb('NeutralChartOfAccounts migration', () => {
   let ds: DataSource;
   const orgs: Record<string, string> = {};

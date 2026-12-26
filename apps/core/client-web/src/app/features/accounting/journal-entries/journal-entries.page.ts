@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
@@ -66,7 +67,7 @@ export class JournalEntriesPage {
               label: 'accounting.journal_entries.reverse',
               icon: Undo2,
               danger: true,
-              permission: 'journal_entries:create',
+              permission: PERMISSIONS.JOURNAL_ENTRIES_CREATE,
               // Only a posted entry a person wrote: one a document posted is voided through it.
               visible: () => entry.status === 'Posted' && !entry.isReversed && !entry.systemReason,
               run: () => this.reverseEntry(entry),

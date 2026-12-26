@@ -1,15 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
-import { UserSecurity } from '../../users/entities/user-security.entity';
-import { User } from '../../users/entities/user.entity/user.entity';
-import { MailService } from '../../mail/mail.service';
+import { MailService, type MailRecipient } from '../../mail/mail.service';
+import { CredentialStore } from '../../users/persistence/credential-store';
 import { UserCacheService } from '../modules/user-cache.service';
 import { UnauthorizedError } from '../../i18n/localized.exception';
-import { returnedRows } from '../../shared/database/returned-rows';
 
 /** How long an unlock link stays usable. Longer than the lockout: it is read when it is read. */
 const UNLOCK_LINK_TTL_MS = 24 * 60 * 60 * 1000;
@@ -44,12 +40,17 @@ function hashToken(token: string): string {
  * would have done, sooner. If the lock was somebody else guessing, the email says so and points to
  * a password reset.
  */
+/** Whose account is locked: who to tell, and where. */
+export type LockedPerson = MailRecipient & { readonly id: string };
+
 @Injectable()
 export class AccountUnlockService {
   private readonly logger = new Logger(AccountUnlockService.name);
 
   constructor(
-    @InjectRepository(UserSecurity) private readonly securityRepository: Repository<UserSecurity>,
+    // Nobody is signed in: the link is written and redeemed by its functions
+    // (`UserSecurityRowSecurity1790201800000`).
+    private readonly credentials: CredentialStore,
     private readonly mailService: MailService,
     private readonly userCacheService: UserCacheService,
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
@@ -68,28 +69,27 @@ export class AccountUnlockService {
    * Never throws: a mail outage must not change what the sign-in answers. The failure is logged
    * for the operator, and the lockout still expires on its own.
    */
-  async notifyLocked(user: User, options: { force?: boolean } = {}): Promise<void> {
-    if (!user.security?.id || !user.email) return;
-    const cooldownKey = `account-unlock-notice:${user.id}`;
+  async notifyLocked(person: LockedPerson, options: { force?: boolean } = {}): Promise<void> {
+    if (!person.email) return;
+    const cooldownKey = `account-unlock-notice:${person.id}`;
     try {
       if (!options.force && (await this.cache.get(cooldownKey))) return;
       await this.cache.set(cooldownKey, 1, NOTICE_COOLDOWN_MS);
 
       const rawToken = crypto.randomBytes(32).toString('base64url');
-      await this.securityRepository.update(
-        { id: user.security.id },
-        { unlockToken: hashToken(rawToken), unlockTokenExpires: new Date(Date.now() + UNLOCK_LINK_TTL_MS) },
-      );
+      // Written only while the account is locked; the lockout's end is the database's.
+      const lockedUntil = await this.credentials.issueUnlockLink(person.id, hashToken(rawToken), Math.round(UNLOCK_LINK_TTL_MS / 1000));
+      if (!lockedUntil) return;
 
       await this.mailService.sendAccountLockedEmail(
-        user,
+        person,
         rawToken,
-        AccountUnlockService.minutesRemaining(user.security.lockoutUntil) || 1,
+        AccountUnlockService.minutesRemaining(lockedUntil) || 1,
         Math.round(UNLOCK_LINK_TTL_MS / 3_600_000),
       );
     } catch (error) {
       this.logger.error(
-        { event: 'account_unlock_notice_failed', userId: user.id },
+        { event: 'account_unlock_notice_failed', userId: person.id },
         `Could not send the lockout notice: ${(error as Error).message}`,
       );
     }
@@ -106,22 +106,7 @@ export class AccountUnlockService {
     if (!token || token.length > 256) {
       throw new UnauthorizedError('auth.unlock_link_invalid_or_expired');
     }
-    const [row] = returnedRows<{ user_id: string }>(
-      await this.securityRepository.query(
-        `
-        UPDATE "user_security"
-           SET "failed_login_attempts" = 0,
-               "lockout_until" = NULL,
-               "unlock_token" = NULL,
-               "unlock_token_expires" = NULL
-         WHERE "unlock_token" = $1
-           AND "unlock_token_expires" > now()
-         RETURNING "user_id"
-        `,
-        [hashToken(token)],
-      ),
-    );
-    const userId = row?.user_id;
+    const userId = await this.credentials.redeemUnlockLink(hashToken(token));
     if (!userId) {
       throw new UnauthorizedError('auth.unlock_link_invalid_or_expired');
     }

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { EngineRunsService } from '../engine/engine-runs.service';
 import { AiInventoryStatus } from '../entities/ai-inventory-insight.entity';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export interface InsightQuery {
   branchId?: string;
@@ -40,14 +40,14 @@ const STATUS_ORDER = `CASE i."status"
 @Injectable()
 export class ForecastingService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly runs: EngineRunsService,
   ) {}
 
   async summary(organizationId: string, branches: BranchLimit) {
     const params: unknown[] = [organizationId];
     const where = ['"organization_id" = $1', ...branchCondition('"branch_id"', branches, params)];
-    const counts: Array<{ status: string; n: string }> = await this.dataSource.query(
+    const counts: Array<{ status: string; n: string }> = await this.db.query(
       `SELECT "status", COUNT(*) AS "n" FROM "ai_inventory_insights"
         WHERE ${where.join(' AND ')} GROUP BY "status"`,
       params,
@@ -101,7 +101,7 @@ export class ForecastingService {
     const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
     const offset = Math.max(query.offset ?? 0, 0);
 
-    const rows = await this.dataSource.query(
+    const rows = await this.db.query(
       `SELECT i."product_id" AS "productId", p."name" AS "productName", p."sku",
               i."warehouse_id" AS "warehouseId", w."name" AS "warehouseName",
               i."branch_id" AS "branchId", b."name" AS "branchName",
@@ -131,7 +131,7 @@ export class ForecastingService {
     const limit = Math.min(Math.max(perBranch, 1), 50);
     const params: unknown[] = [organizationId];
     const where = ['i."organization_id" = $1', ...branchCondition('i."branch_id"', branches, params)];
-    return this.dataSource.query(
+    return this.db.query(
       `SELECT * FROM (
          SELECT b."id" AS "branchId", COALESCE(b."name", '') AS "branchName",
                 p."id" AS "productId", p."name" AS "productName", p."sku",
@@ -158,7 +158,7 @@ export class ForecastingService {
   async supplierLeadTimes(organizationId: string, branches: BranchLimit) {
     const params: unknown[] = [organizationId];
     const scoped = branchCondition('r."branch_id"', branches, params).map((condition) => ` AND ${condition}`).join('');
-    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+    const rows: Array<Record<string, unknown>> = await this.db.query(
       `WITH receipts AS (
          SELECT r."id", o."supplier_id", r."received_at",
                 GREATEST(r."received_at"::date - o."order_date", 0) AS "days",
@@ -190,14 +190,14 @@ export class ForecastingService {
     const days = Math.min(Math.max(historyDays, 7), 730);
     if (branches !== null) {
       // A warehouse outside the reader's branches is not theirs to chart.
-      const [warehouse] = await this.dataSource.query(
+      const [warehouse] = await this.db.query(
         `SELECT 1 FROM "warehouses" WHERE "id" = $1 AND "organization_id" = $2 AND "branch_id" = ANY($3::uuid[])`,
         [warehouseId, organizationId, branches],
       );
       if (!warehouse) return { history: [], forecast: [] };
     }
     const [history, forecast] = await Promise.all([
-      this.dataSource.query(
+      this.db.query(
         `SELECT to_char("day", 'YYYY-MM-DD') AS "date", ("qty_sold" - "qty_returned")::float AS "quantity"
            FROM "ai_src_daily_demand"
           WHERE "organization_id" = $1 AND "product_id" = $2 AND "warehouse_id" = $3
@@ -205,7 +205,7 @@ export class ForecastingService {
           ORDER BY "day"`,
         [organizationId, productId, warehouseId, days],
       ),
-      this.dataSource.query(
+      this.db.query(
         `SELECT to_char(f."forecast_date", 'YYYY-MM-DD') AS "date",
                 f."p10"::float AS "p10", f."p50"::float AS "p50", f."p90"::float AS "p90", f."model"
            FROM "ai_forecasts" f

@@ -1,5 +1,5 @@
 import type { PosPayment } from '../core/pos-api.service';
-import { round2 } from './money';
+import { roundMoney } from './money';
 
 /** How the customer pays: one tender, or a card part plus a cash part. */
 export type PayMethod = 'cash' | 'card' | 'transfer' | 'mixed';
@@ -14,28 +14,28 @@ export interface TenderDraft {
   reference: string;
 }
 
-export function startTender(total: number): TenderDraft {
-  return { method: 'cash', cash: round2(total), card: null, reference: '' };
+export function startTender(total: number, currency: string): TenderDraft {
+  return { method: 'cash', cash: roundMoney(total, currency), card: null, reference: '' };
 }
 
 /** What has been tendered so far. Card and transfer are charged for the exact total. */
-export function paidSoFar(draft: TenderDraft, total: number): number {
+export function paidSoFar(draft: TenderDraft, total: number, currency: string): number {
   switch (draft.method) {
     case 'cash':
-      return round2(draft.cash ?? 0);
+      return roundMoney(draft.cash ?? 0, currency);
     case 'mixed':
-      return round2((draft.cash ?? 0) + (draft.card ?? 0));
+      return roundMoney((draft.cash ?? 0) + (draft.card ?? 0), currency);
     default:
-      return round2(total);
+      return roundMoney(total, currency);
   }
 }
 
-export function changeDue(draft: TenderDraft, total: number): number {
-  return round2(Math.max(paidSoFar(draft, total) - total, 0));
+export function changeDue(draft: TenderDraft, total: number, currency: string): number {
+  return roundMoney(Math.max(paidSoFar(draft, total, currency) - total, 0), currency);
 }
 
-export function stillOwed(draft: TenderDraft, total: number): number {
-  return round2(Math.max(total - paidSoFar(draft, total), 0));
+export function stillOwed(draft: TenderDraft, total: number, currency: string): number {
+  return roundMoney(Math.max(total - paidSoFar(draft, total, currency), 0), currency);
 }
 
 /**
@@ -43,33 +43,33 @@ export function stillOwed(draft: TenderDraft, total: number): number {
  * part larger than the total is a keying mistake. The server applies the same two rules
  * (`pos.payment_short`, `pos.payment_overpaid_non_cash`).
  */
-export function paymentError(draft: TenderDraft, total: number): string | null {
+export function paymentError(draft: TenderDraft, total: number, currency: string): string | null {
   if (draft.method === 'mixed' && (draft.card ?? 0) > total)
     return 'pos.pay.card_exceeds_total';
-  if (stillOwed(draft, total) > 0) return 'pos.pay.not_enough';
+  if (stillOwed(draft, total, currency) > 0) return 'pos.pay.not_enough';
   return null;
 }
 
 /** The tenders as the server expects them. */
-export function tenders(draft: TenderDraft, total: number): PosPayment[] {
+export function tenders(draft: TenderDraft, total: number, currency: string): PosPayment[] {
   const reference = draft.reference.trim() || undefined;
   switch (draft.method) {
     case 'cash':
-      return [{ method: 'cash', amount: round2(draft.cash ?? 0) }];
+      return [{ method: 'cash', amount: roundMoney(draft.cash ?? 0, currency) }];
     case 'card':
-      return [{ method: 'card', amount: round2(total), reference }];
+      return [{ method: 'card', amount: roundMoney(total, currency), reference }];
     case 'transfer':
-      return [{ method: 'transfer', amount: round2(total), reference }];
+      return [{ method: 'transfer', amount: roundMoney(total, currency), reference }];
     case 'mixed': {
       const parts: PosPayment[] = [];
       if ((draft.card ?? 0) > 0)
         parts.push({
           method: 'card',
-          amount: round2(draft.card ?? 0),
+          amount: roundMoney(draft.card ?? 0, currency),
           reference,
         });
       if ((draft.cash ?? 0) > 0)
-        parts.push({ method: 'cash', amount: round2(draft.cash ?? 0) });
+        parts.push({ method: 'cash', amount: roundMoney(draft.cash ?? 0, currency) });
       return parts;
     }
   }
@@ -82,9 +82,9 @@ const NOTE_STEPS = [1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000];
  * Cash amounts a cashier is likely handed for this total: the exact amount, then the next round
  * notes above it — at most five, smallest first.
  */
-export function cashSuggestions(total: number): number[] {
+export function cashSuggestions(total: number, currency: string): number[] {
   if (total <= 0) return [];
-  const options = new Set<number>([round2(total)]);
+  const options = new Set<number>([roundMoney(total, currency)]);
   for (const step of NOTE_STEPS) {
     const rounded = Math.ceil(total / step) * step;
     if (rounded > total && rounded / total < 25) options.add(rounded);

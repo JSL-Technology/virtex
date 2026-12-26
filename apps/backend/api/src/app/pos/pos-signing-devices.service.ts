@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { OfflineSigningKit, deviceVerificationCode } from '@virtex/shared/offline-signing';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { OfflineSigningKitService } from '../einvoicing/services/offline-signing-kit.service';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
@@ -12,6 +12,7 @@ import { PosSigningDevice, PosSigningDeviceStatus } from './entities/pos-signing
 import { PosSigningLease } from './entities/pos-signing-lease.entity';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import { PosOfflinePolicyService } from './pos-offline-policy.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How many revoked devices the administrator's list keeps showing. */
 const REVOKED_SHOWN = 20;
@@ -63,7 +64,7 @@ export interface TerminalSigningState {
 @Injectable()
 export class PosSigningDevicesService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly policies: PosOfflinePolicyService,
     private readonly kits: OfflineSigningKitService,
     private readonly numbers: PosOfflineNumbersService,
@@ -71,7 +72,7 @@ export class PosSigningDevicesService {
   ) {}
 
   async state(organizationId: string, terminalId: string, fingerprint: string | null): Promise<TerminalSigningState> {
-    const { manager } = this.dataSource;
+    const { manager } = this.db;
     const [policy, country] = await Promise.all([this.policies.policyOf(manager, organizationId), this.policies.countryOf(manager, organizationId)]);
     const device = fingerprint
       ? await manager.findOne(PosSigningDevice, { where: { organizationId, terminalId, keyFingerprint: fingerprint } })
@@ -97,7 +98,7 @@ export class PosSigningDevicesService {
    */
   async request(organizationId: string, actorUserId: string, dto: RequestSigningDeviceDto): Promise<TerminalSigningState> {
     const key = this.kits.inspectDeviceKey(dto.publicKey);
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       await this.assertAvailable(manager, organizationId);
       const known = await manager.findOne(PosSigningDevice, { where: { organizationId, keyFingerprint: key.fingerprint } });
       if (known?.status === PosSigningDeviceStatus.REVOKED) throw new ConflictError('pos.offline_signing.device_revoked');
@@ -124,7 +125,7 @@ export class PosSigningDevicesService {
 
   /** The company's devices: those waiting, those authorised, and the last ones revoked. */
   async list(organizationId: string): Promise<SigningDeviceView[]> {
-    const { manager } = this.dataSource;
+    const { manager } = this.db;
     const find = (status: PosSigningDeviceStatus, take?: number) =>
       manager.find(PosSigningDevice, {
         where: { organizationId, status },
@@ -147,7 +148,7 @@ export class PosSigningDevicesService {
    * the meantime is another device's. The terminal's previous device, if any, stops being it.
    */
   async authorize(organizationId: string, actorUserId: string, id: string, fingerprint: string): Promise<SigningDeviceView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await this.assertAvailable(manager, organizationId);
       const device = await this.lockDevice(manager, organizationId, { id });
       if (!device) throw new NotFoundError('pos.offline_signing.device_not_found');
@@ -168,7 +169,7 @@ export class PosSigningDevicesService {
 
   /** Stop delivering the key to a device. What it was already handed is worth until its lease ends. */
   async revoke(organizationId: string, actorUserId: string, id: string, reason: string): Promise<SigningDeviceView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const device = await this.lockDevice(manager, organizationId, { id });
       if (!device) throw new NotFoundError('pos.offline_signing.device_not_found');
       if (device.status !== PosSigningDeviceStatus.REVOKED) await this.withdraw(manager, device, actorUserId, reason.trim());
@@ -182,7 +183,7 @@ export class PosSigningDevicesService {
    * more — revoked, and past the end of its last lease.
    */
   async retireNumbers(organizationId: string, actorUserId: string, id: string): Promise<SigningDeviceView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const device = await this.lockDevice(manager, organizationId, { id });
       if (!device) throw new NotFoundError('pos.offline_signing.device_not_found');
       const leaseEnd = (await this.leaseEnds(manager, organizationId, [id])).get(id) ?? null;
@@ -210,7 +211,7 @@ export class PosSigningDevicesService {
    * is, with a shift open. Whoever else asked would receive something they cannot open.
    */
   async kit(organizationId: string, actorUserId: string, dto: OfflineSigningKitDto): Promise<OfflineSigningKit> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const { policy, country } = await this.assertAvailable(manager, organizationId);
       const device = await this.authorizedDevice(manager, organizationId, dto.terminalId, dto.deviceId);
       if (!device) throw new ForbiddenError('pos.offline_signing.device_not_authorized');

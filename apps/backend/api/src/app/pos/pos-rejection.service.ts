@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { PosSale } from './entities/pos-sale.entity';
 import { PosSaleReturn } from './entities/pos-sale-return.entity';
 import { FiscalRejectionService, RejectedDocumentRef, UnreceivedCause, VisibleRejection } from '../einvoicing/services/fiscal-rejection.service';
@@ -10,6 +10,7 @@ import { NotFoundError } from '../i18n/localized.exception';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { ReissueRejectedPosDto } from './dto/pos-rejection.dto';
 import { AuthorityMessageView, authorityMessagesOf } from '../markets';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** What the till's screens offer for a document the authority rejected or never received. */
 export interface PosRejectionState {
@@ -44,13 +45,13 @@ export class PosRejectionService {
   private readonly logger = new Logger(PosRejectionService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly rejections: FiscalRejectionService,
     private readonly fiscalSubmissions: FiscalSubmissionService,
   ) {}
 
   async state(organizationId: string, ref: { posSaleId: string } | { posSaleReturnId: string }): Promise<PosRejectionState> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const submission = await manager.findOne(FiscalSubmission, { where: { organizationId, ...ref } });
     const history = await this.rejections.history(organizationId, ref, manager);
     const cause = submission ? await this.rejections.causeOf(manager, submission) : null;
@@ -70,7 +71,7 @@ export class PosRejectionService {
 
   /** A rejected till sale, corrected (the buyer it names) and sent again. */
   async reissueSale(organizationId: string, saleId: string, dto: ReissueRejectedPosDto, actorUserId: string | null): Promise<PosSale> {
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const saved = await this.db.transaction(async (manager) => {
       const sale = await this.lock(manager, PosSale, organizationId, saleId);
       if (dto.customerTaxId !== undefined) sale.customerTaxId = dto.customerTaxId?.replace(/[\s-]+/g, '') || null;
       if (dto.customerName !== undefined) sale.customerName = dto.customerName?.trim() || null;
@@ -85,7 +86,7 @@ export class PosRejectionService {
 
   /** A rejected till return's credit note, sent again. */
   async reissueReturn(organizationId: string, returnId: string, dto: ReissueRejectedPosDto, actorUserId: string | null): Promise<PosSaleReturn> {
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const saved = await this.db.transaction(async (manager) => {
       const saleReturn = await this.lock(manager, PosSaleReturn, organizationId, returnId);
       // The note names the buyer of the sale it credits; it is not corrected on its own.
       const [sale] = await manager.query(`SELECT "customer_tax_id" FROM "pos_sales" WHERE "id" = $1 AND "organization_id" = $2`, [
@@ -190,7 +191,7 @@ export class PosRejectionService {
   }
 
   private transmit(organizationId: string, label: string, run: () => Promise<unknown>): void {
-    runAsTenantJob(this.dataSource, organizationId, run).catch((error) =>
+    this.db.run(organizationId, run).catch((error) =>
       this.logger.error(`Fiscal transmission for ${label} failed: ${(error as Error).message}`),
     );
   }

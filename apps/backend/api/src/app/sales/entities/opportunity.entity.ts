@@ -1,9 +1,11 @@
 
+import { NotAudited } from '../../audit/audited.decorator';
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { Customer } from '../../customers/entities/customer.entity';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 
+@NotAudited('a sales pipeline record, not a financial one')
 @Entity({ name: 'opportunities' })
 export class Opportunity {
   @PrimaryGeneratedColumn('uuid')

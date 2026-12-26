@@ -27,7 +27,7 @@ export class ApprovalsInboxController {
     'Decidir exige el permiso de la fuente del documento, comprobado en ApprovalsInboxService; la fuente aplica además sus propias reglas (segregación de funciones, rol del paso, estado).',
   )
   async approve(@Param() params: DecisionParamsDto, @Body() dto: ApproveDecisionDto, @CurrentUser() user: AuthenticatedUser) {
-    await this.inbox.approve(user, params.source, params.id, dto.comment);
+    await this.inbox.approve(user, params.source, params.id, { comment: dto.comment, expectedVersion: dto.expectedVersion });
     return { ok: true };
   }
 
@@ -38,7 +38,7 @@ export class ApprovalsInboxController {
     'Rechazar exige el permiso de la fuente del documento, comprobado en ApprovalsInboxService; la fuente exige el motivo y aplica sus propias reglas sobre quién puede decidir.',
   )
   async reject(@Param() params: DecisionParamsDto, @Body() dto: RejectDecisionDto, @CurrentUser() user: AuthenticatedUser) {
-    await this.inbox.reject(user, params.source, params.id, dto.reason);
+    await this.inbox.reject(user, params.source, params.id, { reason: dto.reason, expectedVersion: dto.expectedVersion });
     return { ok: true };
   }
 }

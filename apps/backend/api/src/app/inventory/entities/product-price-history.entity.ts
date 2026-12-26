@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, CreateDateColumn } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { numericTransformer } from '../../common/database/numeric.transformer';
@@ -10,6 +11,7 @@ import type { Product } from './product.entity';
  * nor the anomaly engine could answer "when did this get 60 % cheaper, and who did it". Written by
  * `InventoryService.update` in the same transaction as the change; never edited afterwards.
  */
+@NotAudited('the price history itself is the trail of price changes')
 @Entity({ name: 'product_price_history' })
 @Index('IDX_product_price_history_org_product_changed', ['organizationId', 'productId', 'changedAt'])
 export class ProductPriceHistory {

@@ -1,4 +1,4 @@
-import { DataSource } from 'typeorm';
+import { numberSeriesFor } from '../../shared/number-series/number-series.testing';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Ledger } from '../entities/ledger.entity';
 import { Journal } from '../../journal-entries/entities/journal.entity';
@@ -7,6 +7,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { FiscalYear } from '../entities/fiscal-year.entity';
 import { AccountingPeriod } from '../entities/accounting-period.entity';
 import { SYSTEM_JOURNALS } from '../../contracts/ledger-posting/system-journals';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 /**
  * What a tenant's own books are named in.
@@ -19,53 +20,41 @@ import { SYSTEM_JOURNALS } from '../../contracts/ledger-posting/system-journals'
  * The *code* is a different matter and stays Spanish: `VENTAS` is what `InvoicePostingService`
  * looks up, the way a column name is looked up, and translating it would break every posting path
  * in the product. The name is the part a person reads, and it is the part that follows the books.
+ *
+ * Provisioned as the application's role, in the new company's unit of work, as the signup handler
+ * does it; the company rows and what the suite reads back are the administrator's.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
 describeWithDb('tenant bookkeeping provisioning', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let provisioner: TenantBookkeepingProvisioner;
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
-    provisioner = new TenantBookkeepingProvisioner(new I18nService());
+    db = await openAppRoleHarness();
+    provisioner = new TenantBookkeepingProvisioner(new I18nService(), numberSeriesFor(db.uow));
   });
 
   afterAll(async () => {
-    await dataSource?.destroy();
+    await db?.close();
   });
 
   const provision = async (booksLanguage: 'es' | 'en' | 'pt', country: string | null = null) => {
-    const organization = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
+    const organization = await db.admin.getRepository(Organization).save(
+      db.admin.getRepository(Organization).create({
         legalName: `PROV ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
         booksLanguage,
         country,
       }),
     );
-    await dataSource.transaction((manager) =>
-      provisioner.provision(organization, 'DOP', manager),
-    );
+    await db.asTenant(organization.id, (unit) => unit.transaction((manager) => provisioner.provision(organization, 'DOP', manager)));
     const [ledger, journals] = await Promise.all([
-      dataSource
+      db.admin
         .getRepository(Ledger)
         .findOneBy({ organizationId: organization.id, isDefault: true }),
-      dataSource.getRepository(Journal).findBy({ organizationId: organization.id }),
+      db.admin.getRepository(Journal).findBy({ organizationId: organization.id }),
     ]);
     return { organization, organizationId: organization.id, ledger, journals };
   };
@@ -138,20 +127,52 @@ describeWithDb('tenant bookkeeping provisioning', () => {
   it('opens the calendar year as a fiscal year together with its twelve periods', async () => {
     const { organizationId } = await provision('es');
     const year = new Date().getUTCFullYear();
-    const years = await dataSource.getRepository(FiscalYear).findBy({ organizationId });
+    const years = await db.admin.getRepository(FiscalYear).findBy({ organizationId });
     expect(years.map((y) => [String(y.startDate).slice(0, 10), String(y.endDate).slice(0, 10)])).toEqual([
       [`${year}-01-01`, `${year}-12-31`],
     ]);
-    expect(await dataSource.getRepository(AccountingPeriod).countBy({ organizationId })).toBe(12);
+    expect(await db.admin.getRepository(AccountingPeriod).countBy({ organizationId })).toBe(12);
   });
 
   /** The working defaults a company starts with (task: initial seeding). */
   const countOf = async (sql: string, organizationId: string) =>
-    Number((await dataSource.query(sql, [organizationId]))[0].count);
+    Number((await db.admin.query(sql, [organizationId]))[0].count);
+
+  it("starts an Argentine company restated at the year end by the FACPCE series, and keeps the policy it chose", async () => {
+    const policyOf = async (organizationId: string) =>
+      (
+        await db.admin.query(
+          `SELECT ls.inflation_adjustment_policy AS ledger, ls.inflation_index_series_code AS series,
+                  os.inflation_adjustment_policy AS "previousVersionColumn"
+             FROM ledger_settings ls JOIN organization_settings os USING (organization_id) WHERE ls.organization_id = $1`,
+          [organizationId],
+        )
+      )[0];
+    const organization = await db.admin.getRepository(Organization).save(
+      db.admin.getRepository(Organization).create({
+        legalName: `PROV AR ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        timezone: 'America/Argentina/Buenos_Aires',
+        booksLanguage: 'es',
+        country: 'AR',
+      }),
+    );
+    const provisionIt = () =>
+      db.asTenant(organization.id, (unit) => unit.transaction((manager) => provisioner.provision(organization, 'ARS', manager)));
+    await provisionIt();
+    // Both copies: the domain table, and the column the previous version still reads.
+    expect(await policyOf(organization.id)).toEqual({ ledger: 'YEAR_END', series: 'AR-FACPCE', previousVersionColumn: 'YEAR_END' });
+
+    // A company that chose not to restate keeps its choice when it is provisioned again.
+    await db.asTenant(organization.id, (unit) =>
+      unit.query(`UPDATE ledger_settings SET inflation_adjustment_policy = 'NONE' WHERE organization_id = $1`, [organization.id]),
+    );
+    await provisionIt();
+    expect(await policyOf(organization.id)).toEqual({ ledger: 'NONE', series: 'AR-FACPCE', previousVersionColumn: 'NONE' });
+  });
 
   it('starts a company with its tax authority\'s depreciation categories, in its books language and translated — once', async () => {
     const categoriesOf = (organizationId: string) =>
-      dataSource.query(
+      db.admin.query(
         `SELECT "code", "name", "name_translations" AS "translations", "tax_category_code" AS "taxCode",
                 "tax_method" AS "method", "tax_annual_rate"::float AS "rate"
            FROM "fixed_asset_categories" WHERE "organization_id" = $1 ORDER BY "code"`,
@@ -172,8 +193,8 @@ describeWithDb('tenant bookkeeping provisioning', () => {
       translations: { en: expect.stringMatching(/^Category 2 — /), pt: expect.stringMatching(/^Categoria 2 — /) },
     });
     // Re-provisioning adds none, and keeps a name the company gave one.
-    await dataSource.query(`UPDATE "fixed_asset_categories" SET "name" = 'Vehículos y equipo' WHERE "organization_id" = $1 AND "code" = 'DO-2'`, [dominican.organizationId]);
-    await dataSource.transaction((manager) => provisioner.provision(dominican.organization, 'DOP', manager));
+    await db.admin.query(`UPDATE "fixed_asset_categories" SET "name" = 'Vehículos y equipo' WHERE "organization_id" = $1 AND "code" = 'DO-2'`, [dominican.organizationId]);
+    await db.asTenant(dominican.organization.id, (unit) => unit.transaction((manager) => provisioner.provision(dominican.organization, 'DOP', manager)));
     const again = await categoriesOf(dominican.organizationId);
     expect(again).toHaveLength(3);
     expect(again[1].name).toBe('Vehículos y equipo');
@@ -194,14 +215,14 @@ describeWithDb('tenant bookkeeping provisioning', () => {
   it('seeds a final consumer, a category and the Dominican payroll concepts — once', async () => {
     const { organization, organizationId } = await provision('es', 'DO');
 
-    const consumers = await dataSource.query(
+    const consumers = await db.admin.query(
       `SELECT "companyName", "status" FROM "customers" WHERE "organization_id" = $1 AND "is_final_consumer"`,
       [organizationId],
     );
     expect(consumers).toEqual([{ companyName: 'Consumidor final', status: 'ACTIVE' }]);
     expect(await countOf(`SELECT count(*) FROM "product_categories" WHERE "organization_id" = $1`, organizationId)).toBe(1);
 
-    const concepts = await dataSource.query(
+    const concepts = await db.admin.query(
       `SELECT "code", "is_system" FROM "payroll_concepts" WHERE "organization_id" = $1 ORDER BY "sort_order"`,
       [organizationId],
     );
@@ -211,26 +232,26 @@ describeWithDb('tenant bookkeeping provisioning', () => {
     expect(concepts.filter((c: { is_system: boolean }) => c.is_system).map((c: { code: string }) => c.code)).toEqual(['AFP', 'SFS', 'ISR']);
 
     // Re-provisioning (Settings › Reprovision, a retried signup) adds nothing.
-    await dataSource.transaction((manager) => provisioner.provision(organization, 'DOP', manager));
+    await db.asTenant(organization.id, (unit) => unit.transaction((manager) => provisioner.provision(organization, 'DOP', manager)));
     expect(await countOf(`SELECT count(*) FROM "customers" WHERE "organization_id" = $1`, organizationId)).toBe(1);
     expect(await countOf(`SELECT count(*) FROM "payroll_concepts" WHERE "organization_id" = $1`, organizationId)).toBe(10);
   });
 
   it('adopts a «Consumidor final» the company already created instead of adding a second', async () => {
-    const organization = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
+    const organization = await db.admin.getRepository(Organization).save(
+      db.admin.getRepository(Organization).create({
         legalName: `PROV ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
         booksLanguage: 'es',
         country: 'DO',
       }),
     );
-    await dataSource.query(
+    await db.admin.query(
       `INSERT INTO "customers" ("organization_id", "companyName", "status") VALUES ($1, 'consumidor final', 'ACTIVE')`,
       [organization.id],
     );
-    await dataSource.transaction((manager) => provisioner.provision(organization, 'DOP', manager));
-    const rows = await dataSource.query(
+    await db.asTenant(organization.id, (unit) => unit.transaction((manager) => provisioner.provision(organization, 'DOP', manager)));
+    const rows = await db.admin.query(
       `SELECT "is_final_consumer" FROM "customers" WHERE "organization_id" = $1`,
       [organization.id],
     );
@@ -239,7 +260,7 @@ describeWithDb('tenant bookkeeping provisioning', () => {
 
   it('writes the seeded names in the language of the books, and the market’s own payroll concepts', async () => {
     const { organizationId } = await provision('en', 'US');
-    const [consumer] = await dataSource.query(
+    const [consumer] = await db.admin.query(
       `SELECT "companyName" FROM "customers" WHERE "organization_id" = $1 AND "is_final_consumer"`,
       [organizationId],
     );
@@ -247,7 +268,7 @@ describeWithDb('tenant bookkeeping provisioning', () => {
     expect(consumer.companyName).toBe('Walk-in customer');
     // The United States pack carries its own payroll (federal and state withholding, FICA); none of
     // the Dominican TSS concepts may leak into it.
-    const concepts: { code: string }[] = await dataSource.query(`SELECT "code" FROM "payroll_concepts" WHERE "organization_id" = $1`, [organizationId]);
+    const concepts: { code: string }[] = await db.admin.query(`SELECT "code" FROM "payroll_concepts" WHERE "organization_id" = $1`, [organizationId]);
     const codes = concepts.map((row) => row.code);
     expect(codes).toEqual(expect.arrayContaining(['SS', 'MEDICARE', 'FIT']));
     expect(codes).not.toEqual(expect.arrayContaining(['AFP']));

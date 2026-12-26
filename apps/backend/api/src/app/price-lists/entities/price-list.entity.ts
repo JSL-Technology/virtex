@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import {
   Entity,
@@ -18,6 +19,8 @@ export enum PriceListStatus {
   ACTIVE = 'Active',
   INACTIVE = 'Inactive',
 }
+
+@Audited()
 
 @Entity({ name: 'price_lists' })
 @Index('IDX_price_lists_org_status', ['organizationId', 'status'])

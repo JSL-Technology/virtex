@@ -10,6 +10,7 @@ import { KeyManagementService } from './key-management.service';
 import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 /**
  * S-4: an impersonated session used to stop being one at its first rotation. The refresh path
@@ -20,13 +21,14 @@ import { JwtPayload } from '../interfaces/jwt-payload.interface';
  * Proven against Postgres with the real TokenService and SessionService, because the facts now
  * live in `refresh_tokens` and the point is what the rotation reads back from there.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('impersonation survives token rotation', () => {
   jest.setTimeout(120_000);
 
   const REFRESH_SECRET = 'rotation-spec-refresh-secret-rotation-spec';
+  // AUDIT-005: everything, fixtures included, as the application role (RLS on). Organizations and
+  // identities are global; the company's role and its assignments are written as the company, the
+  // way signup writes them (RoleRowSecurity1790201100000, UserRoleRowSecurity1790201200000).
+  let db: AppRoleHarness;
   let ds: DataSource;
   let tokens: TokenService;
   let sessions: SessionService;
@@ -36,46 +38,42 @@ describeWithDb('impersonation survives token rotation', () => {
   let target: User;
 
   const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  /** A person's principal as the real loader reads it: as them (`UsersService.findUserByIdForAuth`). */
+  const principalOf = (id: string) =>
+    db.asPerson(id, async (m) => (await m.getRepository(User).findOne({ where: { id }, relations: ['roles', 'security'] })) ?? null);
 
   beforeAll(async () => {
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await ds.initialize();
+    db = await openAppRoleHarness();
+    ({ app: ds } = db);
 
     keys = new KeyManagementService({ get: () => undefined } as never);
     keys.onModuleInit();
 
     org = await ds.getRepository(Organization).save({ legalName: `ROT ${unique()}` } as Organization);
-    const role = await ds.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:view'], organizationId: org.id } as Role);
+    const role = await db.asTenant(org.id, (m) =>
+      m.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:view'], organizationId: org.id } as Role),
+    );
     const mk = (name: string) =>
-      ds.getRepository(User).save({
+      db.asTenant(org.id, (m) => m.getRepository(User).save({
         firstName: name, lastName: 'X', email: `${name}-${unique()}@example.test`,
         organizationId: org.id, status: UserStatus.ACTIVE, roles: [role],
-        security: Object.assign(new UserSecurity(), { tokenVersion: 0 }),
-      } as unknown as User);
+        // Their credentials row is the database's to create with them (`users_open_credential`).
+      } as unknown as User));
     operator = await mk('operator');
     target = await mk('target');
 
+    // Read as the real loader reads it: in the person's unit of work, where their roles are theirs
+    // (`UsersService.findUserByIdForAuth`).
     const usersService = {
-      findUserByIdForAuth: async (id: string) => {
-        const user = await ds.getRepository(User).findOne({ where: { id }, relations: ['roles', 'security'] });
-        return user ?? null;
-      },
+      findUserByIdForAuth: principalOf,
     };
     const securityAnalysis = {
       resetLoginAttempts: jest.fn(),
       parseUserAgent: () => ({ browser: 'Chrome', os: 'Linux', deviceType: 'desktop' }),
     };
-    const refreshRepo = ds.getRepository(RefreshToken);
+    // The service's repository, as production injects it: it answers on the unit of work in play,
+    // which for a session is its person's.
+    const refreshRepo = db.uow.getRepository(RefreshToken);
     const jwtService = new JwtService({});
     const config = { getOrThrow: () => REFRESH_SECRET, get: () => undefined };
 
@@ -91,6 +89,7 @@ describeWithDb('impersonation survives token rotation', () => {
       {} as never,
       { encrypt: (v: string) => `enc:${v}` } as never,
       securityAnalysis as never,
+      db.uow,
     );
     sessions = new SessionService(
       usersService as never,
@@ -106,17 +105,20 @@ describeWithDb('impersonation survives token rotation', () => {
       { encrypt: (v: string) => `enc:${v}` } as never,
       { isRevoked: async () => false, revoke: jest.fn() } as never,
       keys,
+      // Revocation is its own service (ARQ-01); these tests only see that it is announced.
+      { announce: jest.fn(), terminateAllSessions: jest.fn() } as never,
+      db.uow,
     );
   });
 
   afterAll(async () => {
-    await ds?.destroy();
+    await db?.close();
   });
 
   const claimsOf = (accessToken: string) => jwt.decode(accessToken) as JwtPayload;
 
   async function impersonate() {
-    const full = (await ds.getRepository(User).findOne({ where: { id: target.id }, relations: ['roles', 'security'] }))!;
+    const full = (await principalOf(target.id))!;
     return tokens.generateAuthResponse(full, {
       isImpersonating: true,
       originalUserId: operator.id,
@@ -146,7 +148,7 @@ describeWithDb('impersonation survives token rotation', () => {
     const first = await sessions.refreshAccessToken(start.refreshToken);
     await sessions.refreshAccessToken(first.refreshToken);
 
-    const rows = await ds.getRepository(RefreshToken).find({
+    const rows = await db.admin.getRepository(RefreshToken).find({
       where: { sessionId: start.sessionId },
       order: { createdAt: 'ASC' },
     });
@@ -161,7 +163,7 @@ describeWithDb('impersonation survives token rotation', () => {
   });
 
   it('a normal session cannot be turned into an impersonation by a rotation', async () => {
-    const full = (await ds.getRepository(User).findOne({ where: { id: target.id }, relations: ['roles', 'security'] }))!;
+    const full = (await principalOf(target.id))!;
     const start = await tokens.generateAuthResponse(full);
     const rotated = await sessions.refreshAccessToken(start.refreshToken);
     expect(claimsOf(rotated.accessToken).isImpersonating).toBeUndefined();
@@ -170,15 +172,17 @@ describeWithDb('impersonation survives token rotation', () => {
 
   it('ends the impersonated session at rotation once its operator is blocked', async () => {
     const start = await impersonate();
-    await ds.getRepository(User).update({ id: operator.id }, { status: UserStatus.BLOCKED });
+    // Blocked as a fixture: whoever blocks them is not what is in question. The application's role
+    // acting for nobody changes nobody's row (`UserRowSecurity1790201900000`).
+    await db.admin.getRepository(User).update({ id: operator.id }, { status: UserStatus.BLOCKED });
     try {
       await expect(sessions.refreshAccessToken(start.refreshToken)).rejects.toThrow();
-      const live = await ds.getRepository(RefreshToken).count({
+      const live = await db.admin.getRepository(RefreshToken).count({
         where: { sessionId: start.sessionId, isRevoked: false },
       });
       expect(live).toBe(0);
     } finally {
-      await ds.getRepository(User).update({ id: operator.id }, { status: UserStatus.ACTIVE });
+      await db.admin.getRepository(User).update({ id: operator.id }, { status: UserStatus.ACTIVE });
     }
   });
 });

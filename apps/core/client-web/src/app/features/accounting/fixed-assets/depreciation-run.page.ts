@@ -25,10 +25,11 @@ export function previousMonth(today = new Date()): string {
  * late. Running it twice charges nothing twice. A month that has not ended can be previewed — what
  * it will charge — but not posted (FINB-13).
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-depreciation-run-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxAmountComponent, HasPermissionDirective],
+  imports: [CanOpenDirective, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxAmountComponent, HasPermissionDirective],
   templateUrl: './depreciation-run.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

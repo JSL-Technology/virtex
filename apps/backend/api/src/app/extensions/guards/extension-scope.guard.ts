@@ -1,7 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import {
   EXTENSION_ALLOWED_METHODS,
   EXTENSION_REQUEST_HEADER,
@@ -10,9 +9,9 @@ import {
 } from '@virtex/shared/util-auth';
 import { AuthenticatedUser } from '../../security/principal';
 import { ForbiddenError } from '../../i18n/localized.exception';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { TenantConsent } from '../entities/tenant-consent.entity';
 import { PluginStatus } from '../entities/plugin.entity';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 interface ExtensionRequest {
   method?: string;
@@ -44,9 +43,9 @@ export class ExtensionScopeGuard implements CanActivate {
   private readonly logger = new Logger(ExtensionScopeGuard.name);
 
   constructor(
-    @InjectRepository(TenantConsent)
+    @InjectTenantRepository(TenantConsent)
     private readonly consents: Repository<TenantConsent>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly config: ConfigService,
   ) {}
 
@@ -82,7 +81,7 @@ export class ExtensionScopeGuard implements CanActivate {
     if (!normalized) return deny('path_not_canonical');
 
     const organizationId = request.user.organizationId;
-    const consent = await runAsTenantJob(this.dataSource, organizationId, () =>
+    const consent = await this.db.run(organizationId, () =>
       this.consents
         .createQueryBuilder('consent')
         .innerJoinAndSelect('consent.plugin', 'plugin')

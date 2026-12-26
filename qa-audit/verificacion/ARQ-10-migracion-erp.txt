@@ -1,0 +1,23 @@
+# ARQ-10 · Paso A — API anterior al cambio (2026-12-09)
+$ node v_perm_a.js
+step-up manage_roles -> 200
+POST roles (legacy) -> 201 {"id":"6552cd6d-879f-4254-b9fd-9795dc79b74c","permissions":["procurement:view","procurement:manage","bills:view"]}
+
+# Roles con procurement en erp ANTES de migrar
+             name             |                  permissions                   
+------------------------------+------------------------------------------------
+ QA ARQ-10 Comprador heredado | procurement:view,procurement:manage,bills:view
+(1 row)
+
+
+# Migración en erp (npm run migration:run)
+Migration SplitProcurementManage1789970000000 has been executed successfully.
+
+# El mismo rol DESPUÉS de migrar: la palabra retirada se sustituye en su sitio por los seis permisos
+             name             |                                                                       permissions                                                                       
+------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------
+ QA ARQ-10 Comprador heredado | procurement:view,requisitions:manage,purchase_orders:manage,goods_receipts:manage,rfqs:manage,purchase_agreements:manage,landed_costs:manage,bills:view
+(1 row)
+
+# Roles que aún contienen procurement:manage
+0

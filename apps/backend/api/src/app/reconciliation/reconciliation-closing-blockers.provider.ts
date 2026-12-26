@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import {
   ClosingBlocker,
@@ -8,6 +7,7 @@ import {
 } from '../contracts/closing-blockers/closing-blocker.contract';
 import { ClosingBlockerRegistry } from '../contracts/closing-blockers/closing-blocker.registry';
 import { BankTransaction, TransactionStatus } from './entities/bank-transaction.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Lo que Finanzas aporta al checklist de cierre: líneas de extracto sin conciliar.
@@ -22,7 +22,7 @@ export class ReconciliationClosingBlockersProvider implements ClosingBlockerProv
   readonly providerName = 'reconciliation';
 
   constructor(
-    @InjectRepository(BankTransaction)
+    @InjectTenantRepository(BankTransaction)
     private readonly bankTransactions: Repository<BankTransaction>,
     private readonly registry: ClosingBlockerRegistry,
   ) {}

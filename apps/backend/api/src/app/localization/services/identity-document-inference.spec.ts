@@ -1,5 +1,8 @@
-import { DataSource } from 'typeorm';
-import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 import { IdentityDocumentType } from '../entities/identity-document-type.entity';
 import { IdentityDocumentService } from './identity-document.service';
 
@@ -11,15 +14,15 @@ import { IdentityDocumentService } from './identity-document.service';
  * catalogue — pattern and check digit — decides now, for any country.
  */
 describeWithDb('IdentityDocumentService type inference', () => {
-  let ds: DataSource;
+  let db: AppRoleHarness;
   let service: IdentityDocumentService;
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
-    service = new IdentityDocumentService(ds.getRepository(IdentityDocumentType));
+    db = await openAppRoleHarness();
+    service = new IdentityDocumentService(db.uow.getRepository(IdentityDocumentType));
     await service.onModuleInit();
   });
-  afterAll(async () => ds?.destroy());
+  afterAll(async () => db?.close());
 
   const resolve = (value: string, typeCode?: string) =>
     service.resolveParty({ value, typeCode, documentCountry: 'DO', fallbackCountry: 'DO', appliesTo: 'both', usedFor: 'invoicing' });

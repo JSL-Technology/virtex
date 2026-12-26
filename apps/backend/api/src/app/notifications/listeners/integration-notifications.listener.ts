@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { DataSource } from 'typeorm';
 import { matchLanguage } from '@virtex/shared/types';
 import { API_KEY_EXPIRING, ApiKeyExpiringEvent, WEBHOOK_DISABLED, WEBHOOK_FAILING, WebhookTroubleEvent } from '../../contracts/business-events/integration-health.events';
 import { PERMISSIONS } from '../../shared/permissions';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { NotificationsService } from '../notifications.service';
 import { membersWithPermission } from '../recipients';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const INTEGRATIONS_LINK = '#settings/integrations';
 
@@ -20,7 +20,7 @@ export class IntegrationNotificationsListener {
 
   constructor(
     private readonly notifications: NotificationsService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @OnEvent(API_KEY_EXPIRING, { async: true })
@@ -52,8 +52,8 @@ export class IntegrationNotificationsListener {
 
   private async tell(organizationId: string, message: { titleKey: string; bodyKey: string; params: Record<string, unknown> }): Promise<void> {
     try {
-      await runAsTenantJob(this.dataSource, organizationId, async () => {
-        for (const recipient of await membersWithPermission(this.dataSource, organizationId, PERMISSIONS.INTEGRATIONS_MANAGE)) {
+      await this.db.run(organizationId, async () => {
+        for (const recipient of await membersWithPermission(this.db, organizationId, PERMISSIONS.INTEGRATIONS_MANAGE)) {
           await this.notifications.createLocalizedNotification(recipient.id, matchLanguage(recipient.language) ?? 'es', {
             ...message,
             link: INTEGRATIONS_LINK,

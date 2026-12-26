@@ -10,3 +10,4 @@
  * primitives, and nothing else.
  */
 export * from './lib/invalid-field.directive';
+export * from './lib/column-header-label.directive';

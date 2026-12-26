@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { OutboundAnswer, OutboundRequestError } from '../../common/net/public-request';
 import { WEBHOOK_DISABLED, WEBHOOK_FAILING, WebhookTroubleEvent } from '../../contracts/business-events/integration-health.events';
 import { INTEGRATION_EVENTS_VERSION } from '../../contracts/integration-events/integration-events.contract';
@@ -16,6 +16,7 @@ import { WebhookDisabledReason, WebhookEndpoint, WebhookEndpointStatus } from '.
 import { nextDelay, retryAfterMs } from './webhook-schedule';
 import { signedHeaders } from './webhook-signature';
 import { WebhookTransport } from './webhook-transport';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const BATCH = 40;
 /** Of one endpoint at a time: one with thousands waiting must not keep the others waiting. */
@@ -55,7 +56,7 @@ export class WebhookDispatcher {
   private readonly logger = new Logger(WebhookDispatcher.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly transport: WebhookTransport,
     private readonly events: EventEmitter2,
   ) {}
@@ -73,7 +74,7 @@ export class WebhookDispatcher {
     const held = new Set<string>();
     // Seen and still due: something failed before it could be taken. Not again in this run.
     const tried = new Set<string>();
-    while (Date.now() < until && !processIsEnding() && this.dataSource.isInitialized) {
+    while (Date.now() < until && !processIsEnding() && this.db.isInitialized) {
       const due = (await this.due([...held])).filter(({ organizationId }) => !only || organizationId === only);
       const newlyHeld = await this.unservable(due.map(({ organizationId }) => organizationId));
       newlyHeld.forEach((organizationId) => held.add(organizationId));
@@ -92,14 +93,14 @@ export class WebhookDispatcher {
   }
 
   private async due(except: string[]): Promise<Due[]> {
-    return this.dataSource.query(
+    return this.db.query(
       `SELECT "organization_id" AS "organizationId", "delivery_id" AS "deliveryId" FROM "virtex_due_webhook_deliveries"($1, $2, $3::uuid[])`,
       [BATCH, PER_ENDPOINT, except],
     );
   }
 
   private async unservable(organizationIds: string[]): Promise<string[]> {
-    const placements = new Map((await readPlacements(this.dataSource, organizationIds)).map((placement) => [placement.legalEntityId, placement]));
+    const placements = new Map((await readPlacements(this.db, organizationIds)).map((placement) => [placement.legalEntityId, placement]));
     return [...new Set(organizationIds)].filter((id) => {
       const placement = placements.get(id);
       return !placement || !availabilityOf(placement, placement.cellCode).available;
@@ -116,7 +117,7 @@ export class WebhookDispatcher {
 
   /** On one connection from beginning to end: as many lanes as the pool has, each waiting for a second, wait for ever. */
   private asCompany<T>(organizationId: string, work: (manager: EntityManager) => Promise<T>): Promise<T> {
-    return runAsTenantJob(this.dataSource, organizationId, () => work((currentTenantStore() as { manager: EntityManager }).manager));
+    return this.db.run(organizationId, () => work((currentTenantStore() as { manager: EntityManager }).manager));
   }
 
   /** Takes the delivery for as long as an attempt lasts, unless someone else did or it is no longer wanted. */

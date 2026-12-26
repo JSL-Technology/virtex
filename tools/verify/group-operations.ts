@@ -22,7 +22,7 @@
  */
 import { DataSource } from 'typeorm';
 import { bootApplication, MARKET_FIXTURES, QA_OWNER_PASSWORD, qaCompanySession, qaMemberSession } from './support/qa-company-session';
-import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { asCompany } from './support/as-company';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -68,7 +68,7 @@ async function main() {
     freshKey(),
   );
   const subsidiaryId = created.statusCode === 201 ? created.json<{ subsidiaryOrganizationId: string }>().subsidiaryOrganizationId : '';
-  const inSubsidiary = <T>(sql: string, params: unknown[] = []) => runAsTenantJob(ds, subsidiaryId, () => ds.query(sql, params)) as Promise<T[]>;
+  const inSubsidiary = <T>(sql: string, params: unknown[] = []) => asCompany(app, subsidiaryId, (db) => db.query(sql, params)) as Promise<T[]>;
   const [provisioned] = subsidiaryId
     ? await inSubsidiary<{ accounts: number; journals: number }>(
         `SELECT (SELECT count(*) FROM accounts WHERE organization_id = $1)::int AS accounts,
@@ -93,7 +93,7 @@ async function main() {
 
   // ── Each company's opening capital, posted in its own books ────────────────────────────────
   const accountsOf = async (organizationId: string, headers: Record<string, string> = {}) => {
-    const read = (sql: string) => runAsTenantJob(ds, organizationId, () => ds.query(sql, [organizationId]));
+    const read = (sql: string) => asCompany(app, organizationId, (db) => db.query(sql, [organizationId]));
     const [cash] = await read(`SELECT id FROM accounts WHERE organization_id = $1 AND system_role = 'CASH'`);
     const [bank] = await read(`SELECT id FROM accounts WHERE organization_id = $1 AND system_role = 'BANK'`);
     const [capital] = await read(`SELECT id FROM accounts WHERE organization_id = $1 AND code = '3100'`);
@@ -194,7 +194,10 @@ async function main() {
   // The receiving company's half is posted by its own job, in its own context.
   let landed: { destination_journal_entry_id: string | null; status: string } | undefined;
   for (let attempt = 0; attempt < 40 && transactionId; attempt++) {
-    [landed] = await ds.query(`SELECT destination_journal_entry_id, status FROM intercompany_transactions WHERE id = $1`, [transactionId]);
+    // Read by the issuer, one of its two parties (`intercompany_transactions` policies).
+    [landed] = await asCompany(app, parent.organizationId, (db) =>
+      db.query(`SELECT destination_journal_entry_id, status FROM intercompany_transactions WHERE id = $1`, [transactionId]),
+    );
     if (landed?.destination_journal_entry_id) break;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }

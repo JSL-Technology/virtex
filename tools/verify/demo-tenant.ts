@@ -2,7 +2,7 @@
  * Provisiona un inquilino de demostración con un usuario con el que se puede entrar.
  *
  * Existe para poder VER la aplicación: arranca el mismo camino que usa el webhook de pago
- * —`RegistrationService.completePendingRegistration`—, así que la empresa que crea tiene su
+ * —`TenantOnboardingService.completePendingRegistration`—, así que la empresa que crea tiene su
  * catálogo de cuentas, sus impuestos y sus roles como los tendría un cliente real. No es un
  * atajo que escribe filas a mano: si ese camino se rompe, esto se rompe con él.
  *
@@ -19,14 +19,11 @@ import { DataSource } from 'typeorm';
 import * as argon2 from 'argon2';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
-import { RegistrationService } from '../../apps/backend/api/src/app/auth/services/registration.service';
-import {
-  PendingRegistration,
-  PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
+import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { isDevLikeEnvironment } from '../../apps/backend/api/src/app/config/environment';
+import { openProbeSignup } from './support/probe-signup';
 
 const EMAIL = process.env.DEMO_EMAIL ?? 'demo@virtex.test';
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo1234!';
@@ -52,11 +49,12 @@ async function main() {
   await app.init();
 
   const ds = app.get(DataSource);
-  const registration = app.get(RegistrationService);
+  const registration = app.get(TenantOnboardingService);
   const localization = app.get(LocalizationService);
   const saas = app.get(SaasService);
 
-  const existing = await ds.query('SELECT id FROM users WHERE email = $1', [EMAIL]);
+  // Whom the address names, as the application asks it before anyone is signed in.
+  const existing = await ds.query('SELECT id FROM public.user_mail_recipient($1)', [EMAIL]);
   if (existing.length > 0) {
     console.log(`El usuario ${EMAIL} ya existe. Nada que hacer.`);
     await app.close();
@@ -69,9 +67,7 @@ async function main() {
   const [plan] = await saas.getPlans();
   if (!plan) throw new Error('No hay planes sembrados.');
 
-  const repo = ds.getRepository(PendingRegistration);
-  const pending = await repo.save(
-    repo.create({
+  const pending = await openProbeSignup(app, {
       email: EMAIL,
       firstName: 'Ana',
       lastName: 'Demostración',
@@ -91,10 +87,7 @@ async function main() {
       postalCode: '10101',
       countryCode: 'DO',
       planSlug: plan.slug,
-      status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + 3_600_000),
-    } as never),
-  );
+  });
 
   // Unique per demo: a provider subscription bills one subscription of ours, so a second demo
   // tenant reusing the first one's references would be refused, correctly.

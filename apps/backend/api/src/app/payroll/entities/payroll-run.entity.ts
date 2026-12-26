@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn, Check } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -53,6 +54,8 @@ export interface PayrollRunWarning {
   amount: number;
   monthlyBaseSalary: number;
 }
+
+@Audited()
 
 @Check('CHK_payroll_runs_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity('payroll_runs')

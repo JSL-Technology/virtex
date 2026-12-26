@@ -34,6 +34,7 @@ describe('SaaS usage report', () => {
     { get: jest.fn() } as never, { emit: jest.fn() } as never, {} as never,
     { query } as never,
     {} as never, {} as never, {} as never,
+    { runAfterCommit: async (_m: unknown, _d: string, run: () => Promise<unknown>) => { await run(); } } as never,
   );
 
   it('counts lifetime resources from the rows: there is no counter for them', async () => {

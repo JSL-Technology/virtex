@@ -144,8 +144,8 @@ export async function seedTenantWorkingDefaults(
     [organizationId, finalConsumerName],
   );
   await runner.query(
-    `INSERT INTO "customers" ("organization_id", "companyName", "country", "status", "is_final_consumer", "payment_term_days")
-     SELECT $1, $2, $3, 'ACTIVE', true, 0
+    `INSERT INTO "customers" ("organization_id", "companyName", "country", "status", "is_final_consumer")
+     SELECT $1, $2, $3, 'ACTIVE', true
       WHERE NOT EXISTS (SELECT 1 FROM "customers" WHERE "organization_id" = $1 AND "is_final_consumer")`,
     [organizationId, finalConsumerName, country],
   );
@@ -271,3 +271,4 @@ export async function seedCompanyPayrollParameters(
     );
   }
 }
+

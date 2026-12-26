@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import * as forge from 'node-forge';
 import { loadTrustAnchors, verifyCertificateChain } from './certificate-trust';
 import { isDevLikeEnvironment } from '../../config/environment';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { SigningCertificate } from '../entities/signing-certificate.entity';
 import { CertificateVaultService } from './certificate-vault.service';
@@ -12,6 +11,7 @@ import { assessCertificate } from './certificate-inspector';
 import { certificatePolicyFor, certificatePolicyForRegime } from '../contracts/certificate-policy';
 import { TaxpayerKind, identityDocumentLabel } from '../../markets';
 import { organizationFiscalIdentity } from '../../organizations/contracts/fiscal-identity.contract';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Certificate view without any encrypted material — safe to return over the API. */
 export interface SigningCertificateView {
@@ -50,7 +50,7 @@ export interface SigningCertificateView {
 @Injectable()
 export class SigningCertificateService {
   constructor(
-    @InjectRepository(SigningCertificate)
+    @InjectTenantRepository(SigningCertificate)
     private readonly repo: Repository<SigningCertificate>,
     private readonly vault: CertificateVaultService,
     private readonly config: ConfigService,

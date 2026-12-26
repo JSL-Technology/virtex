@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { IdentityDocumentType } from '../../localization/entities/identity-document-type.entity';
@@ -58,6 +59,7 @@ export enum ContractType {
  * ({@link EmploymentStatus.TERMINATED} + `terminationDate`); removal is a soft delete
  * (`@DeleteDateColumn`). The register's default scope hides deleted rows; history still resolves them.
  */
+@Audited()
 @Entity('employees')
 // An employee's e-mail is unique WITHIN the tenant. The bare `unique: true` made it global, so two
 // companies could never employ the same person, and a consultant on two tenants' payrolls was

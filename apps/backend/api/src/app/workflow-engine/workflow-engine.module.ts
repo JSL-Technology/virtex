@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowInstance } from './entities/workflow-instance.entity';
@@ -20,6 +19,7 @@ import { BuiltinWorkflowActions, WorkflowSubprocessStarter } from './actions/bui
 import { DocumentWorkflowActions } from './actions/document-actions';
 import { WorkflowDomainEventsListener } from './events/workflow-domain-events.listener';
 import { WorkflowEngineController } from './workflow-engine.controller';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * The SAP-style Business Workflow engine.
@@ -37,7 +37,7 @@ import { WorkflowEngineController } from './workflow-engine.controller';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([WorkflowDefinition, WorkflowInstance, WorkflowTask, WorkflowTransition]),
+    TenantDataModule.forFeature([WorkflowDefinition, WorkflowInstance, WorkflowTask, WorkflowTransition]),
     NotificationsModule,
   ],
   providers: [

@@ -8,16 +8,7 @@ import { AccountRole } from '../../contracts/accounting/account-role.contract';
  * charged to the giveaway expense instead of the cost of sales. Its cancellation is the exact mirror.
  */
 describe('InvoicePostingService — delivery free of charge', () => {
-  const settings = {
-    baseCurrency: 'DOP',
-    defaultAccountsReceivableId: 'acc-ar',
-    defaultSalesRevenueId: 'acc-rev',
-    defaultSalesTaxId: 'acc-itbis',
-    defaultCostOfGoodsSoldId: 'acc-cogs',
-    defaultInventoryId: 'acc-inv',
-    defaultGiveawayExpenseAccountId: 'acc-giveaway',
-    defaultExciseTaxPayableId: 'acc-isc',
-  };
+  const settings = { baseCurrency: 'DOP' };
 
   const gift = {
     id: 'inv-1',
@@ -43,45 +34,50 @@ describe('InvoicePostingService — delivery free of charge', () => {
     costOfSale: 600,
   };
 
-  function service(overrides: { settings?: Record<string, unknown>; roleAccounts?: Partial<Record<AccountRole, string>> } = {}) {
-    const createWithManager = jest.fn(async (_m: unknown, dto: { lines: unknown[] }, _org: string, meta: { idempotencyKey: string }) => ({
-      id: meta.idempotencyKey,
-      dto,
+  /** The accounts the determination resolves for a sale (ARQ-02): the settings column, else the chart role. */
+  const resolved: Partial<Record<AccountRole, string | null>> = {
+    [AccountRole.ACCOUNTS_RECEIVABLE]: 'acc-ar',
+    [AccountRole.SALES_REVENUE]: 'acc-rev',
+    [AccountRole.TAX_PAYABLE]: 'acc-itbis',
+    [AccountRole.COST_OF_GOODS_SOLD]: 'acc-cogs',
+    [AccountRole.INVENTORY]: 'acc-inv',
+    [AccountRole.GIVEAWAY_EXPENSE]: 'acc-giveaway',
+    [AccountRole.EXCISE_TAX_PAYABLE]: 'acc-isc',
+  };
+
+  function service(overrides: { accounts?: Partial<Record<AccountRole, string | null>> } = {}) {
+    const post = jest.fn(async (_manager: unknown, _organizationId: string, request: { lines: unknown[] }, context: { idempotencyKey: string }) => ({
+      id: context.idempotencyKey,
+      request,
     }));
-    const narrative = {
+    const ledgerPosting = {
+      post,
+      hasJournal: jest.fn(async () => true),
+      defaultLedger: jest.fn(async () => ({ id: 'ledger-1', name: 'Principal' })),
       describe: jest.fn(async () => ({ description: 'texto' })),
       describeAll: jest.fn(async () => ({ cost: { description: 'costo' }, giveaway: { description: 'obsequio' }, stock: { description: 'inventario' } })),
     };
-    const orgSettings = { getForOrg: jest.fn(async () => ({ ...settings, ...overrides.settings })) };
-    const ledgerLookup = { findDefault: jest.fn(async () => ({ id: 'ledger-1' })) };
-    const journalLookup = { findByCode: jest.fn(async (_o: string, code: string) => ({ id: `journal-${code}` })) };
-    const manager = {
-      findOne: jest.fn(async (_entity: unknown, options: { where: { systemRole: AccountRole } }) => {
-        const id = overrides.roleAccounts?.[options.where.systemRole];
-        return id ? { id } : null;
-      }),
+    const accounts = { ...resolved, ...overrides.accounts };
+    const accountDetermination = {
+      accountsFor: jest.fn(async (_manager: unknown, _organizationId: string, roles: readonly AccountRole[]) =>
+        Object.fromEntries(roles.map((role) => [role, accounts[role] ?? null])),
+      ),
     };
-    const svc = new InvoicePostingService(
-      { createWithManager } as never,
-      narrative as never,
-      orgSettings as never,
-      ledgerLookup as never,
-      journalLookup as never,
-      {} as never,
-    );
-    return { svc, createWithManager, manager };
+    const orgSettings = { getForOrg: jest.fn(async () => settings) };
+    const svc = new InvoicePostingService(ledgerPosting as never, accountDetermination as never, orgSettings as never);
+    return { svc, post, manager: {} };
   }
 
   const linesOf = (call: unknown[]) =>
-    (call[1] as { lines: Array<{ accountId: string; debit: number; credit: number }> }).lines.map(
+    (call[2] as { lines: Array<{ accountId: string; debit: number; credit: number }> }).lines.map(
       ({ accountId, debit, credit }) => ({ accountId, debit, credit }),
     );
 
   it('charges the tax to the giveaway expense, with no receivable and no revenue', async () => {
-    const { svc, createWithManager, manager } = service();
+    const { svc, post, manager } = service();
     await svc.post({ ...gift } as never, manager as never);
 
-    const [revenue, cost] = createWithManager.mock.calls;
+    const [revenue, cost] = post.mock.calls;
     expect(linesOf(revenue)).toEqual([
       { accountId: 'acc-giveaway', debit: 180, credit: 0 },
       { accountId: 'acc-itbis', debit: 0, credit: 180 },
@@ -98,11 +94,11 @@ describe('InvoicePostingService — delivery free of charge', () => {
   });
 
   it('credits the excise to its own payable and bears it with the tax', async () => {
-    const { svc, createWithManager, manager } = service();
+    const { svc, post, manager } = service();
     await svc.post({ ...gift, excise: 50, costOfSale: 0 } as never, manager as never);
 
-    expect(createWithManager).toHaveBeenCalledTimes(1);
-    expect(linesOf(createWithManager.mock.calls[0])).toEqual([
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(linesOf(post.mock.calls[0])).toEqual([
       { accountId: 'acc-giveaway', debit: 230, credit: 0 },
       { accountId: 'acc-itbis', debit: 0, credit: 180 },
       { accountId: 'acc-isc', debit: 0, credit: 50 },
@@ -110,10 +106,10 @@ describe('InvoicePostingService — delivery free of charge', () => {
   });
 
   it('posts the exact mirror when the gift is cancelled, under keys of its own', async () => {
-    const { svc, createWithManager, manager } = service();
+    const { svc, post, manager } = service();
     await svc.postCancellation({ ...gift } as never, '2026-12-20', manager as never);
 
-    const [revenue, cost] = createWithManager.mock.calls;
+    const [revenue, cost] = post.mock.calls;
     expect(linesOf(revenue)).toEqual([
       { accountId: 'acc-giveaway', debit: 0, credit: 180 },
       { accountId: 'acc-itbis', debit: 180, credit: 0 },
@@ -127,43 +123,34 @@ describe('InvoicePostingService — delivery free of charge', () => {
   });
 
   it('reverses a credit note of the gift', async () => {
-    const { svc, createWithManager, manager } = service();
+    const { svc, post, manager } = service();
     await svc.post({ ...gift, type: InvoiceType.CREDIT_NOTE } as never, manager as never);
-    expect(linesOf(createWithManager.mock.calls[0])).toEqual([
+    expect(linesOf(post.mock.calls[0])).toEqual([
       { accountId: 'acc-giveaway', debit: 0, credit: 180 },
       { accountId: 'acc-itbis', debit: 180, credit: 0 },
     ]);
   });
 
-  it('falls back to the chart account of the giveaway role when the settings name none', async () => {
-    const { svc, createWithManager, manager } = service({
-      settings: { defaultGiveawayExpenseAccountId: null },
-      roleAccounts: { [AccountRole.GIVEAWAY_EXPENSE]: 'acc-role-giveaway' },
-    });
+  // Which account is the giveaway's — the column a person chose, else the chart's role — is the
+  // determination's rule, proven against PostgreSQL in account-determination.integration.spec.
+  it('charges the giveaway to the account the determination resolves for its role', async () => {
+    const { svc, post, manager } = service({ accounts: { [AccountRole.GIVEAWAY_EXPENSE]: 'acc-role-giveaway' } });
     await svc.post({ ...gift, costOfSale: 0 } as never, manager as never);
-    expect(linesOf(createWithManager.mock.calls[0])[0]).toEqual({ accountId: 'acc-role-giveaway', debit: 180, credit: 0 });
-  });
-
-  it('prefers the account the settings point at over the chart account of the role', async () => {
-    const { svc, createWithManager, manager } = service({
-      roleAccounts: { [AccountRole.GIVEAWAY_EXPENSE]: 'acc-role-giveaway' },
-    });
-    await svc.post({ ...gift, costOfSale: 0 } as never, manager as never);
-    expect(linesOf(createWithManager.mock.calls[0])[0].accountId).toBe('acc-giveaway');
+    expect(linesOf(post.mock.calls[0])[0]).toEqual({ accountId: 'acc-role-giveaway', debit: 180, credit: 0 });
   });
 
   it('refuses by name when the company has no giveaway account at all', async () => {
-    const { svc, createWithManager, manager } = service({ settings: { defaultGiveawayExpenseAccountId: null } });
+    const { svc, post, manager } = service({ accounts: { [AccountRole.GIVEAWAY_EXPENSE]: null } });
     await expect(svc.post({ ...gift } as never, manager as never)).rejects.toMatchObject({
       messageKey: 'invoices.gratuitous.no_giveaway_account',
     });
-    expect(createWithManager).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('keeps a sale on the cost of sales', async () => {
-    const { svc, createWithManager, manager } = service();
+    const { svc, post, manager } = service();
     await svc.post({ ...gift, consideration: 'ONEROUS', netReceivable: 1180 } as never, manager as never);
-    const [revenue, cost] = createWithManager.mock.calls;
+    const [revenue, cost] = post.mock.calls;
     expect(linesOf(revenue).map((l) => l.accountId)).toEqual(['acc-ar', 'acc-rev', 'acc-itbis']);
     expect(linesOf(cost)[0]).toEqual({ accountId: 'acc-cogs', debit: 600, credit: 0 });
   });

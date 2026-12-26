@@ -1,4 +1,5 @@
 import { TransmissionConfigService } from './transmission-config.service';
+import { ProcessFiscalBinding } from './process-fiscal-binding';
 import { checkPublicHttpsEndpoint, isBlockedAddress } from '../../common/net/outbound-address';
 
 /**
@@ -49,7 +50,14 @@ describe('TransmissionConfigService', () => {
     // A reversible stand-in for the at-rest cipher: the service must store only what it returns.
     const crypto = { encrypt: (plain: string) => `enc(${plain})`, decrypt: (cipher: string) => cipher.slice(4, -1) };
     const config = { get: (key: string) => env[key] };
-    const service = new TransmissionConfigService(repository as never, crypto as never, config as never);
+    // The directory the binding reads: one company, whose tax id is 130-45678-1.
+    const directory = {
+      query: jest.fn(async (sql: string) =>
+        sql.includes('count(') ? [{ n: Number(env['COMPANIES'] ?? 1) }] : [{ tax_id: '130-45678-1', found: 1 }],
+      ),
+    };
+    const binding = new ProcessFiscalBinding(config as never, directory as never);
+    const service = new TransmissionConfigService(repository as never, crypto as never, config as never, binding);
     return { service, repository, stored: () => stored };
   };
 
@@ -82,10 +90,44 @@ describe('TransmissionConfigService', () => {
     expect(repository.save).not.toHaveBeenCalled();
   });
 
-  it('a shared process credential is used only when the deployment opts in', async () => {
-    const env = { EINVOICE_MX_ENDPOINT: 'https://8.8.8.8/stamp', EINVOICE_MX_TOKEN: 'shared' };
-    await expect(build(null, env).service.resolve('org-1', 'MX')).resolves.toBeNull();
-    await expect(build(null, { ...env, EINVOICE_PROCESS_CREDENTIALS: 'allow' }).service.resolve('org-1', 'MX')).resolves.toMatchObject({ source: 'PROCESS' });
+  describe('the process credential belongs to one company and one taxpayer (AUDIT-012)', () => {
+    const env = { EINVOICE_MX_ENDPOINT: 'https://8.8.8.8/stamp', EINVOICE_MX_TOKEN: 'shared', EINVOICE_MX_TAXPAYER_ID: '130456781' };
+
+    it('is not used unless the deployment binds it', async () => {
+      await expect(build(null, env).service.resolve('org-1', 'MX')).resolves.toBeNull();
+    });
+
+    it('serves the bound company, and no other', async () => {
+      const bound = { ...env, EINVOICE_PROCESS_TENANT: 'org-1' };
+      await expect(build(null, bound).service.resolve('org-1', 'MX')).resolves.toMatchObject({ source: 'PROCESS' });
+      await expect(build(null, bound).service.resolve('org-2', 'MX')).resolves.toBeNull();
+    });
+
+    it('is not used when the declared taxpayer is missing or is not the company’s', async () => {
+      const { EINVOICE_MX_TAXPAYER_ID: _unset, ...undeclared } = env;
+      await expect(build(null, { ...undeclared, EINVOICE_PROCESS_TENANT: 'org-1' }).service.resolve('org-1', 'MX')).resolves.toBeNull();
+      await expect(
+        build(null, { ...env, EINVOICE_MX_TAXPAYER_ID: '101000001', EINVOICE_PROCESS_TENANT: 'org-1' }).service.resolve('org-1', 'MX'),
+      ).resolves.toBeNull();
+    });
+
+    it('the deprecated switch serves only a database of one company', async () => {
+      const legacy = { ...env, EINVOICE_PROCESS_CREDENTIALS: 'allow' };
+      await expect(build(null, legacy).service.resolve('org-1', 'MX')).resolves.toMatchObject({ source: 'PROCESS' });
+      await expect(build(null, { ...legacy, COMPANIES: '2' }).service.resolve('org-1', 'MX')).resolves.toBeNull();
+    });
+
+    it('a company’s own channel always wins over the process one', async () => {
+      const own = {
+        transmissionEndpoint: 'https://1.1.1.1/own',
+        credentialScheme: 'BEARER',
+        credentialCiphertext: 'enc(own-token)',
+      };
+      await expect(build(own, { ...env, EINVOICE_PROCESS_TENANT: 'org-1' }).service.resolve('org-1', 'MX')).resolves.toMatchObject({
+        source: 'TENANT',
+        authorization: 'Bearer own-token',
+      });
+    });
   });
 
   it('BASIC needs user:password, and a credential needs its scheme', async () => {

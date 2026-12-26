@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
@@ -14,7 +15,6 @@ import { VxPagerComponent } from '../../../shared/components/pager';
 import { VX_SELECT } from '../../../shared/components/select';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
-import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { BranchesService } from '../../../core/tenancy/branches.service';
@@ -34,10 +34,11 @@ export const DEBIT_NOTE_TONE: Record<VendorDebitNoteStatus, VxTone> = { POSTED: 
  * each one reducing what one bill owes. Odoo lists them as *Refunds*, NetSuite as *Vendor
  * Credits*. The server had them; nothing on screen did.
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-vendor-debit-notes-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, 
+  imports: [CanOpenDirective, ...VX_CONTEXT_MENU, 
     FormsModule, ...VX_FORM_A11Y,
     RouterLink,
     TranslateModule,
@@ -50,7 +51,6 @@ export const DEBIT_NOTE_TONE: Record<VendorDebitNoteStatus, VxTone> = { POSTED: 
     VxAmountComponent,
     VxBranchPickerComponent,
     VxBranchLabelComponent,
-    HasPermissionDirective,
     RowLinkDirective,
   ],
   templateUrl: './debit-notes.page.html',
@@ -78,7 +78,7 @@ export class VendorDebitNotesPage implements OnInit {
         {
           id: 'corrections',
           items: [
-            { id: 'void', label: 'accounts_payable.debit_notes.void', icon: Ban, danger: true, permission: 'accounts_payable:void', visible: () => note.status === 'POSTED', run: () => ask('void') },
+            { id: 'void', label: 'accounts_payable.debit_notes.void', icon: Ban, danger: true, permission: PERMISSIONS.ACCOUNTS_PAYABLE_VOID, visible: () => note.status === 'POSTED', run: () => ask('void') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },

@@ -12,7 +12,6 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { DataSource } from 'typeorm';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { ShortLivedConnections } from '../shared/tenancy/short-lived-connections.decorator';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -43,6 +42,7 @@ import {
 } from './dto/ai-queries.dto';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
 import { InModule } from '../shared/product-scope/product-scope';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The AI features, over HTTP.
@@ -66,7 +66,7 @@ export class AiController {
     private readonly gateway: AiGatewayService,
     private readonly embeddings: EmbeddingsService,
     private readonly entitlements: EntitlementsPort,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   // ── Status ─────────────────────────────────────────────────────────────────────
@@ -101,7 +101,7 @@ export class AiController {
   @HasPermission(PERMISSIONS.AI_USAGE_VIEW)
   @ApiOperation({ summary: 'AI calls this month: count, credits and estimated cost, by feature.' })
   async usage(@CurrentUser() user: AuthenticatedUser) {
-    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+    const rows: Array<Record<string, unknown>> = await this.db.query(
       `SELECT "feature", "status", COUNT(*)::int AS "calls", COALESCE(SUM("credits"), 0)::int AS "credits",
               COALESCE(SUM("cost_micro_usd"), 0)::bigint AS "costMicroUsd",
               COALESCE(SUM("input_tokens"), 0)::bigint AS "inputTokens",
@@ -139,7 +139,7 @@ export class AiController {
       this.runs.latestSucceeded(organizationId, 'FORECAST'),
       this.runs.latest(organizationId, 'ANOMALY'),
       this.runs.latestSucceeded(organizationId, 'ANOMALY'),
-      this.dataSource.query(
+      this.db.query(
         `SELECT
            (SELECT COUNT(*) FROM "ai_anomalies"
              WHERE "organization_id" = $1 AND "status" = 'OPEN' AND "severity" IN ('HIGH', 'CRITICAL'))::int AS "seriousAnomalies",
@@ -318,7 +318,7 @@ export class AiController {
 
   /** The branches this person is limited to (`user_branch_access`), or `null` for every branch. */
   private async branchesOf(user: AuthenticatedUser): Promise<string[] | null> {
-    return (await loadBranchScope(this.dataSource.manager, user.organizationId, user.id)).allowed;
+    return (await loadBranchScope(this.db.manager, user.organizationId, user.id)).allowed;
   }
 
   /** The reader of the anomaly inbox: their branch scope, and whether findings about people are theirs to see. */

@@ -1,21 +1,21 @@
 
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager } from 'typeorm';
+import { Repository, EntityManager } from 'typeorm';
 import { AccountSegmentDefinition } from './entities/account-segment-definition.entity';
 import { ConfigureAccountSegmentsDto } from './dto/account-segment-definition.dto';
 import { Account } from './entities/account.entity';
-import { coaSegmentsFor } from '../localization/fiscal/coa-builder';
+import { coaSegmentsFor } from './templates/coa-builder';
 import { BadRequestError } from '../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class AccountSegmentsService {
   private readonly logger = new Logger(AccountSegmentsService.name);
 
   constructor(
-    @InjectRepository(AccountSegmentDefinition)
+    @InjectTenantRepository(AccountSegmentDefinition)
     private readonly segmentDefinitionRepository: Repository<AccountSegmentDefinition>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   findByOrg(organizationId: string): Promise<AccountSegmentDefinition[]> {
@@ -29,7 +29,7 @@ export class AccountSegmentsService {
     dto: ConfigureAccountSegmentsDto,
     organizationId: string,
   ): Promise<AccountSegmentDefinition[]> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const repo = manager.getRepository(AccountSegmentDefinition);
       const accountRepo = manager.getRepository(Account);
 

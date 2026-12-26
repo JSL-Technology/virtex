@@ -1,4 +1,5 @@
 import { hasPermission } from '@virtex/shared/util-auth';
+import { readStoredPermissions } from './stored-permissions';
 
 /** Anything that can run a parameterised query: a DataSource, an EntityManager, a QueryRunner. */
 export interface Queryable {
@@ -42,7 +43,7 @@ export async function loadMemberAccess(db: Queryable, organizationId: string, us
   return {
     userId,
     active: true,
-    permissions: [...new Set(members.flatMap((row) => splitPermissions(row.permissions)))],
+    permissions: [...new Set(members.flatMap((row) => readStoredPermissions(row.permissions)))],
     branches: branches.length ? branches.map((row) => row.branch_id) : null,
     language: members[0].language,
   };
@@ -66,7 +67,7 @@ export async function loadMembersAccess(db: Queryable, organizationId: string): 
   const byUser = new Map<string, MemberAccess>();
   for (const row of members) {
     const entry = byUser.get(row.id) ?? { userId: row.id, active: true, permissions: [], branches: null, language: row.language };
-    entry.permissions.push(...splitPermissions(row.permissions));
+    entry.permissions.push(...readStoredPermissions(row.permissions));
     byUser.set(row.id, entry);
   }
   for (const row of branches) {
@@ -82,9 +83,3 @@ export function holdsAll(access: Pick<MemberAccess, 'active' | 'permissions'>, r
   return required.length === 0 || hasPermission(access.permissions, [...required]);
 }
 
-function splitPermissions(raw: string | null): string[] {
-  return (raw ?? '')
-    .split(',')
-    .map((permission) => permission.trim())
-    .filter(Boolean);
-}

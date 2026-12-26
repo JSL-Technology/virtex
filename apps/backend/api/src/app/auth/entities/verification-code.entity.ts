@@ -8,7 +8,14 @@ export enum VerificationType {
   EMAIL_VERIFY = 'EMAIL_VERIFY',
 }
 
+/**
+ * One-time codes: a person's (confirming their email or phone, the second factor of their sign-in)
+ * or an address's or phone's that nobody holds yet (the sign-up). The application reaches them only
+ * through `VerificationCodeStore`, by kind and owner (`VerificationCodeRowSecurity1790201400000`).
+ */
 @Entity({ name: 'verification_codes' })
+@Index('IDX_verification_codes_person_kind', ['userId', 'type'], { where: '"user_id" IS NOT NULL' })
+@Index('IDX_verification_codes_target_kind', ['target', 'type'], { where: '"user_id" IS NULL' })
 export class VerificationCode {
   @PrimaryGeneratedColumn('uuid')
   id: string;

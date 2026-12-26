@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BadRequestError } from '../i18n/localized.exception';
 import { WorkflowDefinition, WorkflowDefinitionStatus } from './entities/workflow-definition.entity';
@@ -8,6 +7,7 @@ import { evaluatePredicate } from './contracts/workflow-predicate';
 import { sanitizeContext } from './contracts/workflow-context';
 import { eventDefinition, isKnownWorkflowEvent } from './events/workflow-event.catalogue';
 import { WorkflowEngineService } from './workflow-engine.service';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface WorkflowEventPayload {
   context?: Record<string, unknown>;
@@ -29,7 +29,7 @@ export class WorkflowTriggerService {
   private readonly logger = new Logger(WorkflowTriggerService.name);
 
   constructor(
-    @InjectRepository(WorkflowDefinition)
+    @InjectTenantRepository(WorkflowDefinition)
     private readonly definitions: Repository<WorkflowDefinition>,
     private readonly engine: WorkflowEngineService,
   ) {}

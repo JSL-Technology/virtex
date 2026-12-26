@@ -1,7 +1,8 @@
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
+import { isSimulating } from '../shared/transactions/simulation';
 import { LIFETIME_USAGE_SOURCES, PERIOD_USAGE_SOURCES } from './usage-sources';
 import { monthlyQuotaWindow } from './quota-window';
 import { Injectable, OnModuleInit, Logger, Inject } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager, DataSource } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
@@ -27,6 +28,7 @@ import { SaasCacheKeyFactory } from './utils/saas-cache-key.factory';
 import { knownMarket } from '../markets';
 import { UserCacheService } from '../auth/modules/user-cache.service';
 import type { ResourceQuota } from './contracts/entitlements.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** One row of the usage report: a metered quota, or a capability the plan includes or not. */
 export type UsageRow =
@@ -41,18 +43,20 @@ export class SaasService implements OnModuleInit {
   private static readonly CACHE_GENERATION_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000;
 
   constructor(
-    @InjectRepository(Plan) private planRepository: Repository<Plan>,
-    @InjectRepository(PlanLimit) private limitRepository: Repository<PlanLimit>,
-    @InjectRepository(PlanFeature) private featureRepository: Repository<PlanFeature>,
-    @InjectRepository(Organization) private orgRepository: Repository<Organization>,
-    @InjectRepository(UsageMetric) private usageRepository: Repository<UsageMetric>,
+    @InjectTenantRepository(Plan) private planRepository: Repository<Plan>,
+    @InjectTenantRepository(PlanLimit) private limitRepository: Repository<PlanLimit>,
+    @InjectTenantRepository(PlanFeature) private featureRepository: Repository<PlanFeature>,
+    @InjectTenantRepository(Organization) private orgRepository: Repository<Organization>,
+    @InjectTenantRepository(UsageMetric) private usageRepository: Repository<UsageMetric>,
     private configService: ConfigService,
     private eventEmitter: EventEmitter2,
     private usageMetricRepository: UsageMetricRepository,
-    private dataSource: DataSource,
+    private db: TenantUnitOfWork,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private metricsService: MetricsService,
     private userCacheService: UserCacheService,
+    /** Notifications about usage wait for the transaction that changed the usage (AUDIT-001). */
+    private readonly afterCommit: AfterCommit,
   ) {}
 
   /**
@@ -76,7 +80,7 @@ export class SaasService implements OnModuleInit {
 
     // Guard: if the table doesn't exist, the migrations haven't been run. Fail with a clear
     // message instead of a raw Postgres error that gives no hint about the fix.
-    const tableExists = await this.dataSource.query(
+    const tableExists = await this.db.query(
       `SELECT EXISTS (
         SELECT FROM information_schema.tables
         WHERE table_schema = current_schema()
@@ -367,7 +371,7 @@ export class SaasService implements OnModuleInit {
    * hand this one its `EntityManager` (see `EntitlementsPort.consume`).
    */
   async consume(organizationId: string, resource: SaasResource, increment = 1): Promise<void> {
-    await this.dataSource.transaction((manager) =>
+    await this.db.transaction((manager) =>
       this.enforceLimit(manager, organizationId, resource, increment),
     );
   }
@@ -455,20 +459,29 @@ export class SaasService implements OnModuleInit {
         if (!isUnlimited && limitDef.limit > 0) {
             const percentage = result.count / limitDef.limit;
             if (percentage >= 0.8 && percentage < 1.0) {
-                this.emitLimitWarningEvent(organizationId, resource, result.count, limitDef.limit, percentage);
+                // The usage this warns about is the caller's transaction's: it becomes true when that
+                // commits, and never if it rolls back — a rolled-back issue or a preview (AUDIT-001).
+                await this.afterCommit.runAfterCommit(manager, 'saas.limit_warning', async () =>
+                    this.emitLimitWarningEvent(organizationId, resource, result.count, limitDef.limit, percentage),
+                );
             }
         }
     }
 
     if (result.limitReached) {
-        // Ensure cache is blocked
-        await this.cacheManager.set(cacheKey, false, 5 * 60 * 1000);
-        this.metricsService.limitHitCounter.labels(resource).inc();
-        this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit);
+        // A simulation (the issue preview) reports the refusal through its precondition; it must
+        // not block the cache, count a hit or notify anyone about an attempt that never happened.
+        if (!isSimulating()) {
+            await this.cacheManager.set(cacheKey, false, 5 * 60 * 1000);
+            this.metricsService.limitHitCounter.labels(resource).inc();
+            this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit);
+        }
         throw new SaasLimitReachedException(resource);
     } else {
         if (allowOverage && !isUnlimited && result.count > limitDef.limit) {
-            this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit);
+            await this.afterCommit.runAfterCommit(manager, 'saas.limit_reached', async () =>
+                this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit),
+            );
         }
     }
   }
@@ -591,11 +604,11 @@ export class SaasService implements OnModuleInit {
     const windowed = PERIOD_USAGE_SOURCES.find((source) => source.resource === resource);
     try {
       if (period === QuotaPeriod.LIFETIME && lifetime) {
-        return this.countExisting(this.dataSource, organizationId, resource);
+        return this.countExisting(this.db, organizationId, resource);
       }
       if (period === QuotaPeriod.MONTHLY && windowed) {
         const { from, to } = this.quotaWindow(org);
-        const rows = await this.dataSource.query(windowed.sql, [organizationId, from, to]);
+        const rows = await this.db.query(windowed.sql, [organizationId, from, to]);
         return Number(rows?.[0]?.n ?? 0);
       }
     } catch (error) {
@@ -700,7 +713,18 @@ export class SaasService implements OnModuleInit {
     };
   }
 
+  /**
+   * Whether the company may consume `increment` more of `resource`, without consuming it.
+   *
+   * In the company's own unit of work: its callers include `PlanLimitCheckGuard`, which runs before
+   * the request's unit of work is opened. Read outside one, the usage tables answered zero rows
+   * under row-level security, every check said «room left», and that answer was cached for a minute.
+   */
   async checkLimit(organizationId: string, resource: SaasResource, increment: number): Promise<boolean> {
+    return this.db.within(organizationId, () => this.checkLimitInTenant(organizationId, resource, increment));
+  }
+
+  private async checkLimitInTenant(organizationId: string, resource: SaasResource, increment: number): Promise<boolean> {
     const cacheKey = await this.getCacheKey(organizationId, resource);
     const cached = await this.cacheManager.get<boolean>(cacheKey);
     if (cached !== undefined) {
@@ -747,7 +771,7 @@ export class SaasService implements OnModuleInit {
     if (limitDef.period === QuotaPeriod.LIFETIME) {
         // What exists, counted the way enforcement counts it — and not cached: a deletion frees the
         // unit at once, and a cached «no» would keep refusing it.
-        const existing = await this.countExisting(this.dataSource, organizationId, resource);
+        const existing = await this.countExisting(this.db, organizationId, resource);
         return existing !== null && existing + increment <= limitDef.limit;
     }
 

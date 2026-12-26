@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ProductionOrder, ProductionStatus } from './entities/production-order.entity';
 import { BillOfMaterial } from './entities/bill-of-material.entity';
@@ -16,6 +15,7 @@ import { assertNotInUse } from '../common/database/dependents';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { BadRequestError } from '../i18n/localized.exception';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Manufacturing master data and production orders.
@@ -35,13 +35,13 @@ import { BadRequestError } from '../i18n/localized.exception';
 @Injectable()
 export class ManufacturingService {
   constructor(
-    @InjectRepository(ProductionOrder)
+    @InjectTenantRepository(ProductionOrder)
     private readonly productionOrderRepository: Repository<ProductionOrder>,
-    @InjectRepository(BillOfMaterial)
+    @InjectTenantRepository(BillOfMaterial)
     private readonly bomRepository: Repository<BillOfMaterial>,
-    @InjectRepository(BillOfMaterialItem)
+    @InjectTenantRepository(BillOfMaterialItem)
     private readonly bomItemRepository: Repository<BillOfMaterialItem>,
-    @InjectRepository(WorkCenter)
+    @InjectTenantRepository(WorkCenter)
     private readonly workCenterRepository: Repository<WorkCenter>,
   ) {}
 

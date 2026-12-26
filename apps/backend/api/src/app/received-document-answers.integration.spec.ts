@@ -1,11 +1,11 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { DataSource } from 'typeorm';
 import {
+  AppRoleHarness,
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
-  openTestDataSource,
+  openAppRoleHarness,
   purgeFiscalRecords,
 } from './common/database/testing/integration-db';
 import { ReceivedDocumentAnswerRegistry } from './contracts/fiscal-records/received-document-answer.contract';
@@ -65,7 +65,7 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
   const lookup = jest.fn();
   const verify = jest.fn<Promise<ReceivedVerification>, [string, string]>();
 
-  let ds: DataSource;
+  let db: AppRoleHarness;
   let organizationId: string;
   let supplierId: string;
   let answers: ReceivedDocumentAnswersService;
@@ -74,10 +74,10 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
   let counter = 0;
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
-    organizationId = await createTestOrganization(ds, 'QA-ACECF');
-    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = $2, timezone = 'America/Santo_Domingo' WHERE id = $1`, [organizationId, COMPANY]);
-    await ds.getRepository(SigningCertificate).save({
+    db = await openAppRoleHarness();
+    organizationId = await createTestOrganization(db.admin, 'QA-ACECF');
+    await db.admin.query(`UPDATE organizations SET country = 'DO', tax_id = $2, timezone = 'America/Santo_Domingo' WHERE id = $1`, [organizationId, COMPANY]);
+    await db.admin.getRepository(SigningCertificate).save({
       organizationId,
       regime: 'DGII',
       alias: 'Firma de prueba',
@@ -86,14 +86,14 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
       isActive: true,
       notAfter: new Date(Date.now() + 86_400_000),
     } as Partial<SigningCertificate>);
-    [{ id: supplierId }] = await ds.query(
+    [{ id: supplierId }] = await db.admin.query(
       `INSERT INTO suppliers (organization_id, name, "taxId", country) VALUES ($1, 'Ferretería Pérez & Hijos', $2, 'DO') RETURNING id`,
       [organizationId, SUPPLIER],
     );
 
     const registry = new ReceivedDocumentAnswerRegistry();
     const deliveries = new DgiiCounterpartyDeliveryService(
-      ds,
+      db.uow,
       vault,
       { lookup } as never,
       { deliverApproval: toSupplier } as never,
@@ -102,15 +102,15 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
       { get: () => undefined } as never,
     );
     dgii = new DgiiReceivedAnswersService(
-      ds.getRepository(FiscalDocumentEvent),
-      ds.getRepository(ReceivedFiscalDocument),
+      db.uow.getRepository(FiscalDocumentEvent),
+      db.uow.getRepository(ReceivedFiscalDocument),
       new DgiiEventTransmission(
-        ds.getRepository(FiscalDocumentEvent),
-        ds.getRepository(SigningCertificate),
-        ds.getRepository('Organization') as never,
+        db.uow.getRepository(FiscalDocumentEvent),
+        db.uow.getRepository(SigningCertificate),
+        db.uow.getRepository('Organization') as never,
         vault,
         { getToken: async () => 'token', invalidate: async () => undefined } as never,
-        ds,
+        db.uow,
       ),
       signer,
       new DgiiEventXmlBuilder(),
@@ -118,18 +118,18 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
       { sendCommercialApproval: toDgii } as never,
       deliveries,
       registry,
-      ds,
+      db.uow,
     );
     answers = new ReceivedDocumentAnswersService(
-      ds.getRepository(FiscalDocumentEvent),
-      ds.getRepository(FiscalCounterpartyDelivery),
-      ds.getRepository(ReceivedFiscalDocument),
+      db.uow.getRepository(FiscalDocumentEvent),
+      db.uow.getRepository(FiscalCounterpartyDelivery),
+      db.uow.getRepository(ReceivedFiscalDocument),
       { forCountry: (country: string) => (country === 'DO' ? { receivedAnswers: dgii } : null) } as never,
       { verify } as never,
       registry,
     );
     answers.onModuleInit();
-    bills = new ReceivedBillsService(ds, {} as never, {} as never, new ReceivedDocumentVerifierRegistry(), registry);
+    bills = new ReceivedBillsService(db.uow, {} as never, {} as never, new ReceivedDocumentVerifierRegistry(), registry);
     bills.onModuleInit();
   });
 
@@ -147,21 +147,21 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
   });
 
   afterAll(async () => {
-    if (ds?.isInitialized) {
-      await purgeFiscalRecords(ds, [
+    if (db?.admin.isInitialized) {
+      await purgeFiscalRecords(db.admin, [
         ['DELETE FROM fiscal_counterparty_deliveries WHERE organization_id = $1', [organizationId]],
         ['DELETE FROM fiscal_document_events WHERE organization_id = $1', [organizationId]],
         ['DELETE FROM received_fiscal_documents WHERE organization_id = $1', [organizationId]],
         ['DELETE FROM vendor_bills WHERE organization_id = $1', [organizationId]],
       ]);
     }
-    await dropTestOrganization(ds, organizationId);
+    await dropTestOrganization(db.admin, organizationId);
   });
 
   /** An e-CF the receptor accepted from the supplier; returns its id and number. */
   async function received({ type = '31', buyer = COMPANY }: { type?: string; buyer?: string } = {}): Promise<{ id: string; number: string }> {
     const number = `E${type}${String(++counter).padStart(10, '0')}`;
-    const [row] = await ds.query(
+    const [row] = await db.admin.query(
       `INSERT INTO received_fiscal_documents (organization_id, country_code, kind, issuer_tax_id, issuer_name, buyer_tax_id, document_number,
                                               document_type, issue_date, total, status, payload)
        VALUES ($1, 'DO', 'FISCAL_DOCUMENT', $2, 'Ferretería Pérez & Hijos', $3, $4, $5, '2026-09-05', 1180.50, 'RECEIVED', '<ECF/>') RETURNING id`,
@@ -171,173 +171,186 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
   }
 
   const recordBill = (number: string) =>
-    ds.query(
+    db.admin.query(
       `INSERT INTO vendor_bills (organization_id, vendor_id, supplier_fiscal_number, date, "dueDate", total, total_in_base_currency,
                                  version, status, services_amount, goods_amount, tax_amount, fiscal_attributes, currency_code)
        VALUES ($1, $2, $3, '2026-09-05', '2026-09-05', 1180.50, 1180.50, 1, 'OPEN', 0, 1000, 180.50, '{}'::jsonb, 'DOP')`,
       [organizationId, supplierId, number],
     );
-  const eventOf = async (receivedId: string) => ds.getRepository(FiscalDocumentEvent).findOneByOrFail({ organizationId, receivedDocumentId: receivedId });
+  const eventOf = async (receivedId: string) => db.admin.getRepository(FiscalDocumentEvent).findOneByOrFail({ organizationId, receivedDocumentId: receivedId });
   const tag = (xml: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1];
   const accept = (id: string) => answers.answer(organizationId, id, { verdict: CounterpartyVerdict.ACCEPTED, reason: null, declaredBy: null });
   const reject = (id: string, reason: string | null = 'Mercancía no recibida') =>
     answers.answer(organizationId, id, { verdict: CounterpartyVerdict.REJECTED, reason, declaredBy: null });
   const outage = () => new DgiiTransportError('einvoicing.transport.authority_unreachable', FiscalDelivery.NOT_DELIVERED, null, 'ECONNREFUSED');
 
-  it('delivers the same signed ACECF to the supplier and to the DGII, read from the document it answers', async () => {
-    const { id, number } = await received();
+  it('delivers the same signed ACECF to the supplier and to the DGII, read from the document it answers', () =>
+    db.asTenant(organizationId, async () => {
+      const { id, number } = await received();
 
-    const answer = await accept(id);
+      const answer = await accept(id);
 
-    expect(answer).toMatchObject({ verdict: 'ACCEPTED', reason: null, authority: { status: 'ACCEPTED' }, supplier: { status: 'DELIVERED' }, resendable: false });
-    expect(toDgii).toHaveBeenCalledTimes(1);
-    expect(toSupplier).toHaveBeenCalledTimes(1);
-    const [, , copy] = toDgii.mock.calls[0];
-    const [, target, delivered, fileName] = toSupplier.mock.calls[0];
-    expect(delivered).toBe(copy);
-    expect(target).toMatchObject({ approvalUrl: 'https://proveedor.example.do' });
-    // «RNCComprador + e-NCF» names the file (*Descripción Técnica Emisores Electrónicos*).
-    expect(fileName).toBe(`${COMPANY}${number}.xml`);
-    expect({
-      issuer: tag(copy, 'RNCEmisor'), buyer: tag(copy, 'RNCComprador'), number: tag(copy, 'eNCF'),
-      date: tag(copy, 'FechaEmision'), total: tag(copy, 'MontoTotal'), verdict: tag(copy, 'Estado'),
-    }).toEqual({ issuer: SUPPLIER, buyer: COMPANY, number, date: '05-09-2026', total: '1180.50', verdict: '1' });
-    expect(await schema.validate(copy, 'ACECF v.1.0.xsd')).toEqual([]);
-    expect(signer.verify(copy)).toBe(true);
-  });
+      expect(answer).toMatchObject({ verdict: 'ACCEPTED', reason: null, authority: { status: 'ACCEPTED' }, supplier: { status: 'DELIVERED' }, resendable: false });
+      expect(toDgii).toHaveBeenCalledTimes(1);
+      expect(toSupplier).toHaveBeenCalledTimes(1);
+      const [, , copy] = toDgii.mock.calls[0];
+      const [, target, delivered, fileName] = toSupplier.mock.calls[0];
+      expect(delivered).toBe(copy);
+      expect(target).toMatchObject({ approvalUrl: 'https://proveedor.example.do' });
+      // «RNCComprador + e-NCF» names the file (*Descripción Técnica Emisores Electrónicos*).
+      expect(fileName).toBe(`${COMPANY}${number}.xml`);
+      expect({
+        issuer: tag(copy, 'RNCEmisor'), buyer: tag(copy, 'RNCComprador'), number: tag(copy, 'eNCF'),
+        date: tag(copy, 'FechaEmision'), total: tag(copy, 'MontoTotal'), verdict: tag(copy, 'Estado'),
+      }).toEqual({ issuer: SUPPLIER, buyer: COMPANY, number, date: '05-09-2026', total: '1180.50', verdict: '1' });
+      expect(await schema.validate(copy, 'ACECF v.1.0.xsd')).toEqual([]);
+      expect(signer.verify(copy)).toBe(true);
+    }));
 
-  it('states the reason of a rejection to both, and refuses one without it before anything is kept', async () => {
-    const { id } = await received();
-    await expect(reject(id, '   ')).rejects.toMatchObject({ messageKey: 'einvoicing.do.commercial_rejection_must_state_reason_dgii' });
-    expect(await ds.getRepository(FiscalDocumentEvent).countBy({ organizationId, receivedDocumentId: id })).toBe(0);
+  it('states the reason of a rejection to both, and refuses one without it before anything is kept', () =>
+    db.asTenant(organizationId, async () => {
+      const { id } = await received();
+      await expect(reject(id, '   ')).rejects.toMatchObject({ messageKey: 'einvoicing.do.commercial_rejection_must_state_reason_dgii' });
+      expect(await db.admin.getRepository(FiscalDocumentEvent).countBy({ organizationId, receivedDocumentId: id })).toBe(0);
 
-    const answer = await reject(id, 'Precio & cantidad distintos');
+      const answer = await reject(id, 'Precio & cantidad distintos');
 
-    expect(answer).toMatchObject({ verdict: 'REJECTED', reason: 'Precio & cantidad distintos' });
-    expect(tag(toSupplier.mock.calls[0][2], 'DetalleMotivoRechazo')).toBe('Precio &amp; cantidad distintos');
-  });
+      expect(answer).toMatchObject({ verdict: 'REJECTED', reason: 'Precio & cantidad distintos' });
+      expect(tag(toSupplier.mock.calls[0][2], 'DetalleMotivoRechazo')).toBe('Precio &amp; cantidad distintos');
+    }));
 
-  it('says so when the DGII refuses the copy, and signs it again with the moment it was given', async () => {
-    const { id } = await received();
-    toDgii.mockResolvedValueOnce(REFUSED);
+  it('says so when the DGII refuses the copy, and signs it again with the moment it was given', () =>
+    db.asTenant(organizationId, async () => {
+      const { id } = await received();
+      toDgii.mockResolvedValueOnce(REFUSED);
 
-    const answer = await accept(id);
+      const answer = await accept(id);
 
-    // It was recorded as sent, and nobody learned that the DGII had turned it away.
-    expect(answer).toMatchObject({ authority: { status: 'REJECTED' }, supplier: { status: 'DELIVERED' }, resendable: true });
-    expect(answer.authority.messages.map((message) => message.text)).toEqual(['Certificado y/o firma inválida.']);
+      // It was recorded as sent, and nobody learned that the DGII had turned it away.
+      expect(answer).toMatchObject({ authority: { status: 'REJECTED' }, supplier: { status: 'DELIVERED' }, resendable: true });
+      expect(answer.authority.messages.map((message) => message.text)).toEqual(['Certificado y/o firma inválida.']);
 
-    const again = await answers.resend(organizationId, id);
+      const again = await answers.resend(organizationId, id);
 
-    expect(again).toMatchObject({ authority: { status: 'ACCEPTED' }, resendable: false });
-    const [first, second] = toDgii.mock.calls.map((call) => call[2]);
-    expect(tag(second, 'FechaHoraAprobacionComercial')).toBe(tag(first, 'FechaHoraAprobacionComercial'));
-    // The supplier holds it already: it is not told twice.
-    expect(toSupplier).toHaveBeenCalledTimes(1);
-  });
+      expect(again).toMatchObject({ authority: { status: 'ACCEPTED' }, resendable: false });
+      const [first, second] = toDgii.mock.calls.map((call) => call[2]);
+      expect(tag(second, 'FechaHoraAprobacionComercial')).toBe(tag(first, 'FechaHoraAprobacionComercial'));
+      // The supplier holds it already: it is not told twice.
+      expect(toSupplier).toHaveBeenCalledTimes(1);
+    }));
 
-  it('sends the DGII the same signed copy by itself once an outage is over', async () => {
-    const { id } = await received();
-    toDgii.mockRejectedValueOnce(outage());
+  it('sends the DGII the same signed copy by itself once an outage is over', () =>
+    db.asTenant(organizationId, async () => {
+      const { id } = await received();
+      toDgii.mockRejectedValueOnce(outage());
 
-    const answer = await accept(id);
-    expect(answer).toMatchObject({ authority: { status: 'CONTINGENCY' }, supplier: { status: 'DELIVERED' }, resendable: true });
+      const answer = await accept(id);
+      expect(answer).toMatchObject({ authority: { status: 'CONTINGENCY' }, supplier: { status: 'DELIVERED' }, resendable: true });
 
-    expect(await dgii.resendOwed(organizationId)).toBe(1);
+      expect(await dgii.resendOwed(organizationId)).toBe(1);
 
-    expect((await answers.answersOf(organizationId, [id])).get(id)).toMatchObject({ authority: { status: 'ACCEPTED', notice: null }, resendable: false });
-    expect(toDgii.mock.calls[1][2]).toBe(toDgii.mock.calls[0][2]);
-    expect(await dgii.resendOwed(organizationId)).toBe(0);
-  });
+      expect((await answers.answersOf(organizationId, [id])).get(id)).toMatchObject({ authority: { status: 'ACCEPTED', notice: null }, resendable: false });
+      expect(toDgii.mock.calls[1][2]).toBe(toDgii.mock.calls[0][2]);
+      expect(await dgii.resendOwed(organizationId)).toBe(0);
+    }));
 
-  it('keeps the supplier’s copy owed when its service does not answer, without holding the DGII’s', async () => {
-    const { id } = await received();
-    toSupplier.mockRejectedValueOnce(new CounterpartyServiceError('unreachable', 'timeout', true));
+  it('keeps the supplier’s copy owed when its service does not answer, without holding the DGII’s', () =>
+    db.asTenant(organizationId, async () => {
+      const { id } = await received();
+      toSupplier.mockRejectedValueOnce(new CounterpartyServiceError('unreachable', 'timeout', true));
 
-    const answer = await accept(id);
+      const answer = await accept(id);
 
-    expect(answer).toMatchObject({ authority: { status: 'ACCEPTED' }, supplier: { status: 'PENDING' }, resendable: true });
-    expect(answer.supplier.error).toContain('einvoicing.delivery.unreachable');
-    const [owed] = await ds.query(`SELECT attempts, next_attempt_at > now() AS later FROM fiscal_counterparty_deliveries WHERE event_id = $1`, [(await eventOf(id)).id]);
-    expect(owed).toEqual({ attempts: 1, later: true });
+      expect(answer).toMatchObject({ authority: { status: 'ACCEPTED' }, supplier: { status: 'PENDING' }, resendable: true });
+      expect(answer.supplier.error).toContain('einvoicing.delivery.unreachable');
+      const [owed] = await db.admin.query(`SELECT attempts, next_attempt_at > now() AS later FROM fiscal_counterparty_deliveries WHERE event_id = $1`, [(await eventOf(id)).id]);
+      expect(owed).toEqual({ attempts: 1, later: true });
 
-    expect(await answers.resend(organizationId, id)).toMatchObject({ supplier: { status: 'DELIVERED' }, resendable: false });
-    expect(toDgii).toHaveBeenCalledTimes(1);
-  });
+      expect(await answers.resend(organizationId, id)).toMatchObject({ supplier: { status: 'DELIVERED' }, resendable: false });
+      expect(toDgii).toHaveBeenCalledTimes(1);
+    }));
 
-  it('tells the person to answer by other means a supplier with no service, and still copies the DGII', async () => {
-    const notElectronic = await received();
-    lookup.mockResolvedValueOnce(null);
-    expect(await accept(notElectronic.id)).toMatchObject({ authority: { status: 'ACCEPTED' }, supplier: { status: 'NOT_ELECTRONIC' }, resendable: false });
+  it('tells the person to answer by other means a supplier with no service, and still copies the DGII', () =>
+    db.asTenant(organizationId, async () => {
+      const notElectronic = await received();
+      lookup.mockResolvedValueOnce(null);
+      expect(await accept(notElectronic.id)).toMatchObject({ authority: { status: 'ACCEPTED' }, supplier: { status: 'NOT_ELECTRONIC' }, resendable: false });
 
-    const noService = await received();
-    lookup.mockResolvedValueOnce({ rnc: SUPPLIER, name: null, receptionUrl: 'https://proveedor.example.do', approvalUrl: null, authenticationUrl: null });
-    expect(await accept(noService.id)).toMatchObject({ authority: { status: 'ACCEPTED' }, supplier: { status: 'SKIPPED' } });
-    expect(toSupplier).not.toHaveBeenCalled();
-  });
+      const noService = await received();
+      lookup.mockResolvedValueOnce({ rnc: SUPPLIER, name: null, receptionUrl: 'https://proveedor.example.do', approvalUrl: null, authenticationUrl: null });
+      expect(await accept(noService.id)).toMatchObject({ authority: { status: 'ACCEPTED' }, supplier: { status: 'SKIPPED' } });
+      expect(toSupplier).not.toHaveBeenCalled();
+    }));
 
-  it('gives one answer: the same one again sends nothing, and another is refused once somebody holds it', async () => {
-    const { id } = await received();
-    await accept(id);
-    expect(await accept(id)).toMatchObject({ verdict: 'ACCEPTED' });
-    expect(toDgii).toHaveBeenCalledTimes(1);
-    expect(toSupplier).toHaveBeenCalledTimes(1);
-    await expect(reject(id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.answer_already_given' });
-    await expect(answers.resend(organizationId, id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.answer_already_delivered' });
-  });
+  it('gives one answer: the same one again sends nothing, and another is refused once somebody holds it', () =>
+    db.asTenant(organizationId, async () => {
+      const { id } = await received();
+      await accept(id);
+      expect(await accept(id)).toMatchObject({ verdict: 'ACCEPTED' });
+      expect(toDgii).toHaveBeenCalledTimes(1);
+      expect(toSupplier).toHaveBeenCalledTimes(1);
+      await expect(reject(id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.answer_already_given' });
+      await expect(answers.resend(organizationId, id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.answer_already_delivered' });
+    }));
 
-  it('lets an answer that reached nobody be corrected', async () => {
-    const { id } = await received();
-    lookup.mockResolvedValue(null);
-    toDgii.mockRejectedValueOnce(outage());
-    const first = await accept(id);
-    expect(first.authority.status).toBe('CONTINGENCY');
+  it('lets an answer that reached nobody be corrected', () =>
+    db.asTenant(organizationId, async () => {
+      const { id } = await received();
+      lookup.mockResolvedValue(null);
+      toDgii.mockRejectedValueOnce(outage());
+      const first = await accept(id);
+      expect(first.authority.status).toBe('CONTINGENCY');
 
-    const corrected = await reject(id);
+      const corrected = await reject(id);
 
-    expect(corrected).toMatchObject({ verdict: 'REJECTED', reason: 'Mercancía no recibida', authority: { status: 'ACCEPTED' } });
-    // It is dated when this answer was given, not the one nobody received.
-    expect(corrected.answeredAt.getTime()).toBeGreaterThan(first.answeredAt.getTime());
-    expect(await ds.getRepository(FiscalDocumentEvent).countBy({ organizationId, receivedDocumentId: id })).toBe(1);
-  });
+      expect(corrected).toMatchObject({ verdict: 'REJECTED', reason: 'Mercancía no recibida', authority: { status: 'ACCEPTED' } });
+      // It is dated when this answer was given, not the one nobody received.
+      expect(corrected.answeredAt.getTime()).toBeGreaterThan(first.answeredAt.getTime());
+      expect(await db.admin.getRepository(FiscalDocumentEvent).countBy({ organizationId, receivedDocumentId: id })).toBe(1);
+    }));
 
-  it('does not reject what is recorded as a purchase, nor lets a rejected one be entered', async () => {
-    const recorded = await received();
-    await recordBill(recorded.number);
-    await expect(reject(recorded.id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.recorded_as_purchase' });
-    expect(toDgii).not.toHaveBeenCalled();
-    expect(toSupplier).not.toHaveBeenCalled();
-    // Accepting it says what entering it already did.
-    expect(await accept(recorded.id)).toMatchObject({ verdict: 'ACCEPTED' });
+  it('does not reject what is recorded as a purchase, nor lets a rejected one be entered', () =>
+    db.asTenant(organizationId, async () => {
+      const recorded = await received();
+      await recordBill(recorded.number);
+      await expect(reject(recorded.id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.recorded_as_purchase' });
+      expect(toDgii).not.toHaveBeenCalled();
+      expect(toSupplier).not.toHaveBeenCalled();
+      // Accepting it says what entering it already did.
+      expect(await accept(recorded.id)).toMatchObject({ verdict: 'ACCEPTED' });
 
-    const refused = await received();
-    await reject(refused.id);
-    await expect(bills.suggest(organizationId, null, refused.id)).rejects.toMatchObject({
-      messageKey: 'accounts_payable.supplier_document_refused_by_company',
-    });
-    const listed = (await bills.list(organizationId)).items.find((row) => row.id === refused.id);
-    expect(listed).toMatchObject({ issuerName: 'Ferretería Pérez & Hijos', takesAnswer: true, answer: { verdict: 'REJECTED' } });
-  });
+      const refused = await received();
+      await reject(refused.id);
+      await expect(bills.suggest(organizationId, null, refused.id)).rejects.toMatchObject({
+        messageKey: 'accounts_payable.supplier_document_refused_by_company',
+      });
+      const listed = (await bills.list(organizationId)).items.find((row) => row.id === refused.id);
+      expect(listed).toMatchObject({ issuerName: 'Ferretería Pérez & Hijos', takesAnswer: true, answer: { verdict: 'REJECTED' } });
+    }));
 
-  it('answers only a valid document, addressed to this company, of a type that takes one', async () => {
-    const another = await received({ buyer: '130456781' });
-    await expect(accept(another.id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.addressed_to_another' });
+  it('answers only a valid document, addressed to this company, of a type that takes one', () =>
+    db.asTenant(organizationId, async () => {
+      const another = await received({ buyer: '130456781' });
+      await expect(accept(another.id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.addressed_to_another' });
 
-    const consumo = await received({ type: '32' });
-    await expect(accept(consumo.id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.type_takes_no_answer' });
+      const consumo = await received({ type: '32' });
+      await expect(accept(consumo.id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.type_takes_no_answer' });
 
-    const annulled = await received();
-    verify.mockResolvedValueOnce({ checked: true, status: ReceivedAuthorityStatus.REJECTED, checkedAt: new Date() });
-    await expect(accept(annulled.id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.not_accepted_by_authority' });
-    expect(toDgii).not.toHaveBeenCalled();
-    expect(toSupplier).not.toHaveBeenCalled();
-  });
+      const annulled = await received();
+      verify.mockResolvedValueOnce({ checked: true, status: ReceivedAuthorityStatus.REJECTED, checkedAt: new Date() });
+      await expect(accept(annulled.id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.not_accepted_by_authority' });
+      expect(toDgii).not.toHaveBeenCalled();
+      expect(toSupplier).not.toHaveBeenCalled();
+    }));
 
   it('sends one answer when two people give it at once', async () => {
-    const { id } = await received();
-    const results = await Promise.allSettled([accept(id), reject(id)]);
+    const { id } = await db.asTenant(organizationId, () => received());
+    // Two people at once are two connections, each in the company's own unit of work.
+    const results = await Promise.allSettled([db.asTenant(organizationId, () => accept(id)), db.asTenant(organizationId, () => reject(id))]);
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(toDgii).toHaveBeenCalledTimes(1);
     expect(toSupplier).toHaveBeenCalledTimes(1);
   });
+
+  afterAll(() => db?.close());
 });

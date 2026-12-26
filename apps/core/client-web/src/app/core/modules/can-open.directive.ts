@@ -1,4 +1,5 @@
 import { Directive, computed, inject, input } from '@angular/core';
+import type { RequiredPermission } from '@virtex/shared/types';
 import { AuthService } from '../services/auth';
 import { pathWithoutOrganization } from '../tenancy/organization-url';
 import { canAccess } from './route-access';
@@ -36,7 +37,7 @@ export class CanOpenDirective {
    * The permission an in-place action needs — "New warehouse" opens a row, not a screen, so there
    * is no route to ask. The same string the API's `@HasPermission` declares for that write.
    */
-  readonly appRequires = input<string | null | undefined>(undefined);
+  readonly appRequires = input<RequiredPermission | null | undefined>(undefined);
 
   protected readonly allowed = computed(() => {
     const required = this.appRequires();

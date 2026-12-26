@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
+import { APPLICATION_ROLE, describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
 import { statutoryTaxRatesOn } from '../contracts/statutory-tax-rates.contract';
 import { allMarkets } from '../../markets';
 
@@ -9,7 +9,8 @@ import { allMarkets } from '../../markets';
  */
 describeWithDb('statutory_tax_rates', () => {
   let ds: DataSource;
-  beforeAll(async () => (ds = await openTestDataSource()));
+  // Global reference data: the application reads it with no company (AUDIT-005).
+  beforeAll(async () => (ds = await openTestDataSource({ asRole: APPLICATION_ROLE })));
   afterAll(async () => ds?.destroy());
 
   it('names the legal instrument of every rate', async () => {

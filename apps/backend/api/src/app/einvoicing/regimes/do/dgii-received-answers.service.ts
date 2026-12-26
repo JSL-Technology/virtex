@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { CounterpartyVerdict, FiscalDocumentEvent, FiscalDocumentEventKind, TAKEN_BY_THE_AUTHORITY } from '../../entities/fiscal-document-event.entity';
 import { CounterpartyDeliveryStatus } from '../../entities/fiscal-counterparty-delivery.entity';
 import { FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
@@ -28,6 +27,7 @@ import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { DgiiTransportService } from './dgii-transport.service';
 import { EcfSignerService } from './ecf-signer.service';
 import { elementTexts } from './xml-scan';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * How long the person who answers waits for the supplier's own service once the DGII has its copy.
@@ -68,9 +68,9 @@ export class DgiiReceivedAnswersService implements ReceivedAnswersPort {
   private readonly logger = new Logger(DgiiReceivedAnswersService.name);
 
   constructor(
-    @InjectRepository(FiscalDocumentEvent)
+    @InjectTenantRepository(FiscalDocumentEvent)
     private readonly events: Repository<FiscalDocumentEvent>,
-    @InjectRepository(ReceivedFiscalDocument)
+    @InjectTenantRepository(ReceivedFiscalDocument)
     private readonly received: Repository<ReceivedFiscalDocument>,
     private readonly transmission: DgiiEventTransmission,
     private readonly signer: EcfSignerService,
@@ -80,7 +80,7 @@ export class DgiiReceivedAnswersService implements ReceivedAnswersPort {
     private readonly deliveries: DgiiCounterpartyDeliveryService,
     /** Whether Purchasing has already recorded a purchase from the document. */
     private readonly documents: ReceivedDocumentAnswerRegistry,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -212,7 +212,7 @@ export class DgiiReceivedAnswersService implements ReceivedAnswersPort {
 
   private async record(document: ReceivedFiscalDocument, request: ReceivedAnswerRequest & { reason: string | null }, payload: string): Promise<FiscalDocumentEvent> {
     const { organizationId, issuerTaxId, documentNumber } = document;
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await lockSupplierDocument(manager, organizationId, documentKey(issuerTaxId), documentKey(documentNumber));
       if (
         request.verdict === CounterpartyVerdict.REJECTED &&
@@ -321,7 +321,7 @@ export class DgiiReceivedAnswersService implements ReceivedAnswersPort {
    * supplier whose service is slow holds neither the DGII's copy nor, past a moment, the person.
    */
   private async send(org: DgiiTaxpayer, event: FiscalDocumentEvent, { claimed }: { claimed: boolean }): Promise<FiscalDocumentEvent> {
-    const supplier = runAsTenantJob(this.dataSource, org.id, () => this.deliveries.deliverVerdict(org.id, event.id)).catch((error: unknown) =>
+    const supplier = this.db.run(org.id, () => this.deliveries.deliverVerdict(org.id, event.id)).catch((error: unknown) =>
       this.logger.warn(`Respuesta comercial ${event.id}: la entrega al proveedor no se pudo intentar (${(error as Error).message}); queda en cola.`),
     );
     const copy = TAKEN_BY_THE_AUTHORITY.includes(event.status) ? event : await this.copyToAuthority(org, event, claimed);

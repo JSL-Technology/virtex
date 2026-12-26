@@ -1,6 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import {
   BillingInvoice,
@@ -21,6 +20,7 @@ import { BadRequestError, ServiceUnavailableError } from '../../i18n/localized.e
 import { isDevLikeEnvironment } from '../../config/environment';
 import { BillingStateService } from '../billing-state.service';
 import { overviewFromRecord } from '../billing-overview';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** What a simulated checkout session carries. Signed, so a client cannot mint or alter one. */
 interface SimulatedSessionClaims {
@@ -64,10 +64,10 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
   private readonly signingKey = randomBytes(32);
 
   constructor(
-    @InjectRepository(Organization) private readonly organizationRepository: Repository<Organization>,
+    @InjectTenantRepository(Organization) private readonly organizationRepository: Repository<Organization>,
     private readonly saasService: SaasService,
     private readonly billingState: BillingStateService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   onModuleInit(): void {
@@ -164,7 +164,7 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
     const session = await this.getCheckoutSession(sessionId);
     const plan = await this.saasService.getPlanBySlug(claims.planSlug);
 
-    const stale = await this.dataSource.transaction(async (manager) => {
+    const stale = await this.db.transaction(async (manager) => {
       const billed = await this.billingState.subscriptionFor(manager, organizationId);
       return this.billingState.record(
         manager,

@@ -1,15 +1,17 @@
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
-import { DepreciationPort } from './depreciation.port';
+import { EntityManager } from 'typeorm';
+import { DepreciationPeriodOutcome, DepreciationPort } from './depreciation.port';
 import { REGISTER_REASON } from './register-reasons';
 import { FixedAsset, FixedAssetStatus } from './entities/fixed-asset.entity';
 import { FixedAssetCategory, SurplusTransfer } from './entities/fixed-asset-category.entity';
 import { FixedAssetDepreciation } from './entities/fixed-asset-depreciation.entity';
 import { DepreciationRunTrigger, FixedAssetDepreciationRun } from './entities/fixed-asset-depreciation-run.entity';
 import { AssetPostingService } from './asset-posting.service';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
+import { loadDomainSettings } from '../shared/settings/entity-settings.store';
+import { FixedAssetSettings } from './settings/fixed-asset-settings.entity';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Cron } from '@nestjs/schedule';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -38,7 +40,8 @@ import { FiscalYearCalendar, yearOpenings } from './fiscal-year-calendar';
 import { revaluationShares } from './revaluation-shares';
 import { valuationOrigin } from './valuation-origin';
 import { KEPT_SHARE_SQL } from './kept-share';
-import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Why an asset due a charge was left out of a run: no accounts to charge it to; or a revalued asset
@@ -195,8 +198,7 @@ export class DepreciationService extends DepreciationPort {
   constructor(
     private readonly assetPosting: AssetPostingService,
     private readonly schedulerLock: SchedulerLockService,
-    private readonly dataSource: DataSource,
-    private readonly orgSettings: OrgSettingsService,
+    private readonly db: TenantUnitOfWork,
     private readonly journalLookup: JournalLookupService,
     /** The assets' tax books, charged by the same runs (FINB-16). */
     private readonly taxBooks: TaxBookService,
@@ -227,9 +229,7 @@ export class DepreciationService extends DepreciationPort {
     await this.schedulerLock.runOnce('monthly-depreciation', monthJustEnded, async () => {
       // Each tenant in its own context: the assets are behind the row-level policies, and a run
       // with no tenant set found none and depreciated nothing.
-      await forEachTenant(
-        this.dataSource,
-        (organizationId) => this.chargeLastEndedMonth(organizationId),
+      await this.db.forEachTenant((organizationId) => this.chargeLastEndedMonth(organizationId),
         undefined,
         (organizationId, error) =>
           this.logger.error(`Depreciation failed for organization ${organizationId}: ${(error as Error).message}`),
@@ -239,7 +239,7 @@ export class DepreciationService extends DepreciationPort {
 
   /** The monthly job for one company: through the last month ended in its own calendar. */
   private async chargeLastEndedMonth(organizationId: string): Promise<void> {
-    const today = await organizationToday(this.dataSource.manager, organizationId);
+    const today = await organizationToday(this.db.manager, organizationId);
     await this.runMonthlyDepreciation(organizationId, endOfLastEndedMonth(today), {
       trigger: DepreciationRunTrigger.SCHEDULE,
       ranByUserId: null,
@@ -252,13 +252,19 @@ export class DepreciationService extends DepreciationPort {
     period: { startDate: IsoDate; endDate: IsoDate },
     manager?: EntityManager,
     closedByUserId: string | null = null,
-  ): Promise<void> {
-    await this.runMonthlyDepreciation(
+  ): Promise<DepreciationPeriodOutcome> {
+    const result = await this.runMonthlyDepreciation(
       organizationId,
       period.endDate,
       { trigger: DepreciationRunTrigger.PERIOD_CLOSE, ranByUserId: closedByUserId },
       manager,
     );
+    return {
+      runId: result.runId,
+      chargedAssets: result.assets.length,
+      total: result.total,
+      skipped: result.skipped,
+    };
   }
 
   /**
@@ -286,13 +292,13 @@ export class DepreciationService extends DepreciationPort {
       });
       return this.charge(em, organizationId, assets, periodEnd, { ...origin, fixedAssetId: null });
     };
-    return manager ? execute(manager) : this.dataSource.transaction(execute);
+    return manager ? execute(manager) : this.db.transaction(execute);
   }
 
   /** What a run for the month would charge, without posting anything. */
   async preview(organizationId: string, depreciationDate: Date | string): Promise<DepreciationRunResult> {
     const periodEnd = endOfMonthIso(toIsoDate(depreciationDate));
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const assets = await manager.find(FixedAsset, {
       where: { organizationId, status: FixedAssetStatus.IN_USE },
       order: { number: 'ASC' },
@@ -654,21 +660,28 @@ export class DepreciationService extends DepreciationPort {
     if (asset.depreciationExpenseAccountId && asset.accumulatedDepreciationAccountId) {
       return { expenseAccountId: asset.depreciationExpenseAccountId, accumulatedAccountId: asset.accumulatedDepreciationAccountId };
     }
-    const settings = await this.settingsOf(em, organizationId);
-    const expenseAccountId = asset.depreciationExpenseAccountId ?? settings?.defaultDepreciationExpenseAccountId ?? null;
-    const accumulatedAccountId = asset.accumulatedDepreciationAccountId ?? settings?.defaultAccumulatedDepreciationAccountId ?? null;
+    const defaults = await this.defaultAccountsOf(em, organizationId);
+    const expenseAccountId = asset.depreciationExpenseAccountId ?? defaults.expense;
+    const accumulatedAccountId = asset.accumulatedDepreciationAccountId ?? defaults.accumulated;
     return expenseAccountId && accumulatedAccountId ? { expenseAccountId, accumulatedAccountId } : null;
   }
 
   /** The convention a new asset of the company follows unless it says otherwise (FINB-12). */
   async defaultConvention(manager: EntityManager, organizationId: string): Promise<DepreciationConvention> {
-    const settings = await this.settingsOf(manager, organizationId);
-    return settings?.defaultDepreciationConvention ?? DEFAULT_DEPRECIATION_CONVENTION;
+    const settings = await loadDomainSettings(manager, FixedAssetSettings, organizationId);
+    return settings.defaultDepreciationConvention ?? DEFAULT_DEPRECIATION_CONVENTION;
   }
 
-  /** The company's settings, on the caller's transaction: its default accounts and convention. */
-  private settingsOf(em: EntityManager, organizationId: string): ReturnType<OrgSettingsService['getForOrg']> {
-    return this.orgSettings.getForOrg(organizationId, em);
+  /**
+   * The company's depreciation accounts, on the caller's transaction, by the one posting rule
+   * (ARQ-02): the column a person set, else the account the chart tags with the role.
+   */
+  private async defaultAccountsOf(em: EntityManager, organizationId: string): Promise<{ expense: string | null; accumulated: string | null }> {
+    const accounts = await determineAccounts(em, organizationId, [
+      AccountRole.DEPRECIATION_EXPENSE,
+      AccountRole.ACCUMULATED_DEPRECIATION,
+    ]);
+    return { expense: accounts[AccountRole.DEPRECIATION_EXPENSE], accumulated: accounts[AccountRole.ACCUMULATED_DEPRECIATION] };
   }
 
   /** Which assets are due what, and to which accounts. */
@@ -680,7 +693,7 @@ export class DepreciationService extends DepreciationPort {
   ): Promise<{ planned: PlannedAsset[]; skipped: DepreciationRunResult['skipped'] }> {
     const planned: PlannedAsset[] = [];
     const skipped: DepreciationRunResult['skipped'] = [];
-    let settings: Awaited<ReturnType<OrgSettingsService['getForOrg']>> | undefined;
+    let defaults: { expense: string | null; accumulated: string | null } | undefined;
     let retainedEarnings: string | null | undefined;
     const depreciables = await this.depreciables(em, organizationId, assets);
     const policies = await this.revaluationPolicies(em, organizationId, assets);
@@ -689,10 +702,9 @@ export class DepreciationService extends DepreciationPort {
       const charges = chargesDue(depreciables.get(asset.id) ?? asset, periodEnd);
       if (charges.length === 0) continue;
 
-      if (settings === undefined) settings = await this.settingsOf(em, organizationId);
-      const expenseAccountId = asset.depreciationExpenseAccountId ?? settings?.defaultDepreciationExpenseAccountId ?? null;
-      const accumulatedAccountId =
-        asset.accumulatedDepreciationAccountId ?? settings?.defaultAccumulatedDepreciationAccountId ?? null;
+      if (defaults === undefined) defaults = await this.defaultAccountsOf(em, organizationId);
+      const expenseAccountId = asset.depreciationExpenseAccountId ?? defaults.expense;
+      const accumulatedAccountId = asset.accumulatedDepreciationAccountId ?? defaults.accumulated;
       if (!expenseAccountId || !accumulatedAccountId) {
         skipped.push({ id: asset.id, number: asset.number, name: asset.name, reason: 'missing_accounts' });
         continue;
@@ -706,7 +718,7 @@ export class DepreciationService extends DepreciationPort {
         const shares = revaluationShares(asset, charges, onUse);
         if (shares.transfers.some((transfer) => toCents(transfer) > 0)) {
           if (retainedEarnings === undefined) {
-            retainedEarnings = (await organizationDefaultAccounts(em, organizationId, ['defaultRetainedEarningsAccountId'])).defaultRetainedEarningsAccountId;
+            retainedEarnings = (await determineAccounts(em, organizationId, [AccountRole.RETAINED_EARNINGS]))[AccountRole.RETAINED_EARNINGS];
           }
           if (!retainedEarnings || !policy?.revaluationSurplusAccountId) {
             skipped.push({ id: asset.id, number: asset.number, name: asset.name, reason: 'missing_retained_earnings' });
@@ -799,7 +811,7 @@ export class DepreciationService extends DepreciationPort {
   /** The runs that charged something, newest first — by what set them going, or for one asset. */
   async listRuns(organizationId: string, query: DepreciationRunsQueryDto = {}): Promise<Page<DepreciationRunSummary>> {
     const paging = resolvePaging(query.page, query.pageSize);
-    const qb = this.dataSource
+    const qb = this.db
       .getRepository(FixedAssetDepreciationRun)
       .createQueryBuilder('run')
       .leftJoinAndSelect('run.fixedAsset', 'asset')
@@ -820,13 +832,13 @@ export class DepreciationService extends DepreciationPort {
       .skip(paging.skip)
       .take(paging.take)
       .getManyAndCount();
-    const people = await personDisplayNames(this.dataSource.manager, runs.map((run) => run.ranByUserId));
+    const people = await personDisplayNames(this.db.manager, runs.map((run) => run.ranByUserId));
     return toPage(runs.map((run) => summariseRun(run, people)), total, paging);
   }
 
   /** One run: each asset-month it charged, and the entries that carry them. */
   async findRun(id: string, organizationId: string): Promise<DepreciationRunDetail> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const run = await manager.findOne(FixedAssetDepreciationRun, {
       where: { id, organizationId },
       relations: { fixedAsset: true },

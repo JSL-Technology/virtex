@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
 import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
 import { PosSaleReturn, PosSaleReturnItem } from './entities/pos-sale-return.entity';
@@ -25,6 +25,7 @@ import { fiscalDate } from '../shared/fiscal-clock';
 import { roundAmount, sumAmounts } from '../common/money';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { AuthenticatedUser } from '../security/principal';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Below this, two quantities are the same: quantities carry six decimals. */
 const QUANTITY_EPSILON = 1e-7;
@@ -101,7 +102,7 @@ export class PosReturnsService {
   private readonly logger = new Logger(PosReturnsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly inventory: GoodsOfSaleService,
     private readonly postingService: PosPostingService,
     private readonly numbering: FiscalAdapterFactory,
@@ -112,7 +113,7 @@ export class PosReturnsService {
 
   async returnSale(organizationId: string, saleId: string, dto: ReturnSaleDto, actor: AuthenticatedUser): Promise<PosSaleReturnView> {
     let owedCountry: string | null = null;
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const saved = await this.db.transaction(async (manager) => {
       const sale = await manager
         .createQueryBuilder(PosSale, 'sale')
         .where('sale.organizationId = :organizationId', { organizationId })
@@ -267,7 +268,7 @@ export class PosReturnsService {
 
     if (owedCountry) {
       await sealThenTransmit(
-        this.dataSource,
+        this.db,
         organizationId,
         (sealOnly, onSealed) => this.fiscalSubmissions.processPosReturn(saved.id, organizationId, onSealed, { sealOnly }),
         this.logger,
@@ -280,9 +281,9 @@ export class PosReturnsService {
 
   /** A sale's returns, oldest first, each with its credit note's verification. */
   async listReturns(organizationId: string, saleId: string): Promise<PosSaleReturnView[]> {
-    const sale = await this.dataSource.getRepository(PosSale).findOne({ where: { id: saleId, organizationId }, select: ['id'] });
+    const sale = await this.db.getRepository(PosSale).findOne({ where: { id: saleId, organizationId }, select: ['id'] });
     if (!sale) throw new NotFoundError('pos.sale_not_found');
-    const returns = await this.dataSource
+    const returns = await this.db
       .getRepository(PosSaleReturn)
       .find({ where: { organizationId, posSaleId: saleId }, order: { createdAt: 'ASC' } });
     return Promise.all(returns.map((saleReturn) => this.withFiscalStamp(organizationId, saleReturn)));

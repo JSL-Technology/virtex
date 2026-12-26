@@ -1,5 +1,7 @@
-import { EntityManager } from 'typeorm';
+import { EntityManager, EntityTarget, FindOptionsWhere, ObjectLiteral } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { User } from '../entities/user.entity/user.entity';
+import { UserSecurity } from '../entities/user-security.entity';
 import { Role } from '../../roles/entities/role.entity';
 
 /**
@@ -26,22 +28,83 @@ import { Role } from '../../roles/entities/role.entity';
  */
 
 /**
- * Guarda los atributos de una identidad (y su `security`, en cascada) SIN tocar sus roles.
+ * Guarda los atributos de una identidad, y los de su `security` si viene cargada, SIN tocar sus
+ * roles.
  *
- * La relación se retira del objeto durante el `save` —con `undefined` TypeORM no la sincroniza— y
- * se restaura después, de modo que quien llama sigue teniendo el objeto tal como lo cargó.
+ * Escribe solo las columnas que difieren de lo guardado, con un UPDATE por fila que cuenta las filas
+ * que cambió. Un `save` de TypeORM no sirve aquí, por dos motivos:
+ *
+ *   - sincroniza la relación `roles` (el defecto de arriba);
+ *   - bajo las políticas de `users` (`UserRowSecurity1790201900000`), una fila que la unidad de
+ *     trabajo ve pero no puede cambiar —un miembro de la empresa cuya casa es otra, la fila propia de
+ *     una cuenta que no está activa— se queda como estaba, y el `save` responde como si la hubiera
+ *     escrito. Probado en PostgreSQL: desde una empresa de la que la persona es miembro, el `save`
+ *     de su nombre terminó sin error y el nombre guardado no cambió.
+ *
+ * La aplicación decide antes si puede escribir (`assertHomeOrganization`, `isHomeOrganization`). Una
+ * escritura que la base de datos no admite de todos modos es un desacuerdo entre las dos, y se dice
+ * como el invariante roto que es: no se da por hecha.
  */
 export async function saveIdentity(manager: EntityManager, user: User): Promise<User> {
-  const holder = user as { roles?: Role[] };
-  const hadRoles = Object.prototype.hasOwnProperty.call(holder, 'roles');
-  const roles = holder.roles;
-  delete holder.roles;
-  try {
-    await manager.save(User, user);
-  } finally {
-    if (hadRoles) holder.roles = roles;
-  }
+  await writeChangedColumns(manager, User, user);
+  if (user.security) await writeChangedColumns(manager, UserSecurity, user.security);
   return user;
+}
+
+/**
+ * Writes the columns of `entity` that differ from its row as this unit of work reads it, and fails
+ * unless exactly that row changed. Its relations are not written; its update date is the database's.
+ */
+async function writeChangedColumns<T extends ObjectLiteral>(manager: EntityManager, target: EntityTarget<T>, entity: T): Promise<void> {
+  const metadata = manager.connection.getMetadata(target);
+  const key = metadata.getEntityIdMap(entity);
+  if (!key) throw new Error(`An identity write names its row: a ${metadata.tableName} row without its key was given.`);
+  const stored = await manager.findOne(target, { where: key as FindOptionsWhere<T> });
+  if (!stored) {
+    throw new Error(`The ${metadata.tableName} row ${JSON.stringify(key)} is not one this unit of work reads, and so not one it may write.`);
+  }
+
+  const changes: Record<string, unknown> = {};
+  for (const column of metadata.columns) {
+    if (column.isPrimary || column.isCreateDate || column.isUpdateDate || column.isVersion || column.isVirtual || column.isGenerated) continue;
+    const next = column.getEntityValue(entity);
+    if (next === undefined) continue;
+    if (!sameStoredValue(column.getEntityValue(stored), next)) changes[column.propertyPath] = next;
+  }
+  if (Object.keys(changes).length === 0) return;
+
+  // tenant-scope-guard-allow: la fila que esta unidad de trabajo acaba de leer, por su clave; la acotan las políticas de su tabla y se comprueba que cambió.
+  const update = manager.createQueryBuilder().update(target).set(changes as QueryDeepPartialEntity<T>).where(key);
+  const updateDate = metadata.updateDateColumn;
+  if (updateDate) update.returning([updateDate.propertyPath]);
+  const result = await update.execute();
+  if (result.affected !== 1) {
+    throw new Error(
+      `The ${metadata.tableName} row ${JSON.stringify(key)} was read but not changed (${Object.keys(changes).join(', ')}): ` +
+        `its policies do not let this unit of work change it, and the application believed they did.`,
+    );
+  }
+  if (updateDate) {
+    const [written] = result.raw as Array<Record<string, unknown>>;
+    updateDate.setEntityValue(entity, written[updateDate.databaseName]);
+  }
+}
+
+/** Whether two values of one column are the same value, as the column keeps them. */
+function sameStoredValue(stored: unknown, next: unknown): boolean {
+  if (stored === null || next === null) return stored === next;
+  if (stored instanceof Date || next instanceof Date) return new Date(stored as Date).getTime() === new Date(next as Date).getTime();
+  if (typeof stored === 'object' || typeof next === 'object') return canonical(stored) === canonical(next);
+  return stored === next;
+}
+
+/** JSON with its keys sorted at every level: how `jsonb` compares two documents. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(Object.entries(inner as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
+      : inner,
+  );
 }
 
 /**

@@ -1,4 +1,4 @@
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -292,8 +292,8 @@ export class WorkflowListPage {
   readonly creating = signal(false);
   readonly starting = signal<WorkflowDefinition | null>(null);
 
-  readonly canDesign = computed(() => this.auth.hasPermissions(['workflow_engine:design']));
-  readonly canRun = computed(() => this.auth.hasPermissions(['workflow_engine:run']));
+  readonly canDesign = computed(() => this.auth.hasPermissions([PERMISSIONS.WORKFLOW_DESIGN]));
+  readonly canRun = computed(() => this.auth.hasPermissions([PERMISSIONS.WORKFLOW_RUN]));
 
   readonly counts = computed(() => {
     const list = this.all();

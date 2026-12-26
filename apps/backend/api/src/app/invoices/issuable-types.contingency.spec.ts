@@ -1,5 +1,7 @@
 import { Invoice, InvoiceType } from './entities/invoice.entity';
 import { InvoicesService } from './invoices.service';
+import { invoicesServiceWith } from './testing/invoices-service';
+import { unitOfWorkOver } from '../shared/tenancy/testing';
 
 /**
  * What the issuing form offers a Dominican electronic issuer, with and without a declared
@@ -12,11 +14,11 @@ describe('issuable types under the e-CF contingency rule (DO)', () => {
   const DO_SALES = ['B01', 'B02', 'B14', 'B15', 'B16', 'E31', 'E32', 'E44', 'E45', 'E46'];
 
   const serviceWith = (options: { mode?: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL'; paper: { declarationRequired: boolean; covered: boolean } }) => {
-    const service = Object.create(InvoicesService.prototype) as InvoicesService;
     const paperIssuing = jest.fn(async () => options.paper);
-    Object.assign(service, {
-      dataSource: { manager: {} },
-      orgSettings: { getForOrg: async () => ({ fiscalEmissionMode: options.mode ?? 'BOTH' }) },
+    const service = invoicesServiceWith({
+      db: unitOfWorkOver(),
+      // How the company issues: invoicing's own settings (ARQ-03), not the general row.
+      invoicingSettings: { load: async () => ({ fiscalEmissionMode: options.mode ?? 'BOTH' }) },
       fiscalAdapterFactory: {
         forCountry: () => ({
           availableSalesTypes: () => DO_SALES.map((code) => ({ code, labelKey: `fiscal.do.${code}`, requiresBuyerTaxId: false })),

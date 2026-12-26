@@ -1,22 +1,22 @@
+import { actAsTenantWithin, stampTenantOnTransaction } from '../shared/tenancy/tenant-job';
 import { provisionTenantRoles } from '../roles/tenant-roles.provisioning';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import type { OrganizationCreatedEvent } from '../accounting/handlers/organization-provisioning.handler';
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { CreateSubsidiaryDto, LinkSubsidiaryDto, UpdateSubsidiaryDto } from './dto/create-subsidiary.dto';
-import { AccountSegmentsService } from '../chart-of-accounts/account-segments.service';
+import {
+  FiscalRegionDirectory,
+  TenantProvisioningPhase,
+  TenantProvisioningRegistry,
+} from '../contracts/tenant-provisioning/tenant-provisioning.contract';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
-import { LocalizationProvisioningPort } from '../localization/localization-provisioning.port';
 import { MembershipService } from './services/membership.service';
 import {
   TaxpayerKind,
   canonicalizeTaxId,
-  coaSegmentsFor,
   fiscalAuthorityOf,
   fiscalIdentifierLabel,
   knownMarket,
@@ -28,25 +28,25 @@ import {
   nextFreeSlug,
   slugifyOrganizationName,
 } from '../shared/tenancy/organization-slug';
-import { stampTenantOnTransaction } from '../shared/tenancy/tenant-job';
 import { organizationTimeZone } from '../shared/fiscal-clock';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
 import { PlanChangeReason } from '../saas/plan-change';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class OrganizationsService {
   constructor(
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
-    @InjectRepository(OrganizationSubsidiary)
+    @InjectTenantRepository(OrganizationSubsidiary)
     private readonly subsidiaryRepository: Repository<OrganizationSubsidiary>,
-    private readonly accountSegmentsService: AccountSegmentsService,
     private readonly saasService: SaasService,
-    private readonly localizationService: LocalizationProvisioningPort,
+    /** Each owner's share of setting a company up (ARQ-01): Identity runs it without knowing who answers. */
+    private readonly provisioning: TenantProvisioningRegistry,
+    private readonly fiscalRegions: FiscalRegionDirectory,
     private readonly membershipService: MembershipService,
-    private readonly eventEmitter: EventEmitter2,
     private readonly controlPlane: ControlPlaneService,
     private readonly subscriptions: SubscriptionsService,
   ) {}
@@ -265,10 +265,16 @@ export class OrganizationsService {
       );
       if (ancestor?.cycle) throw new BadRequestError('organizations.subsidiary_would_create_cycle');
 
-      const [controlled] = await manager.query(
-        `SELECT parent_organization_id FROM organization_subsidiaries
-          WHERE subsidiary_organization_id = $1 AND control_ended_on IS NULL`,
-        [targetId],
+      // Read AS the company being linked: its links live in its own tenant, which is not the
+      // parent's when it belongs to another customer, and the policy shows a link only inside the
+      // tenant of the company asking (AUDIT-008). The person administers it (checked above). The
+      // unique index on one active parent holds the rule even if a check ever misses a row.
+      const [controlled]: Array<{ parent_organization_id: string }> = await actAsTenantWithin(manager, targetId, () =>
+        manager.query(
+          `SELECT parent_organization_id FROM organization_subsidiaries
+            WHERE subsidiary_organization_id = $1 AND control_ended_on IS NULL`,
+          [targetId],
+        ),
       );
       if (controlled?.parent_organization_id === parentOrganizationId) {
         throw new ConflictError('organizations.subsidiary_already_linked');
@@ -288,8 +294,10 @@ export class OrganizationsService {
 
       const moved = await this.controlPlane.joinGroup(manager, parentOrganizationId, targetId, actorUserId);
 
-      // The person who linked it must be able to act in it from the parent too.
-      await this.membershipService.grant(actorUserId, targetId, manager);
+      // The person who linked it must be able to act in it from the parent too. Written AS the
+      // company linked, whose membership it is: a company grants memberships in itself only
+      // (AUDIT-008), and the person administers this one (checked above).
+      await actAsTenantWithin(manager, targetId, () => this.membershipService.grant(actorUserId, targetId, manager));
 
       const saved = await manager.save(
         manager.create(OrganizationSubsidiary, {
@@ -342,8 +350,8 @@ export class OrganizationsService {
     }
 
     const taxId = canonicalizeTaxId(country, createSubsidiaryDto.taxId);
-    const region = await this.localizationService.findRegionByCountryCode(country);
-    if (!region) {
+    const fiscalRegionId = await this.fiscalRegions.regionIdFor(country);
+    if (!fiscalRegionId) {
       throw new InternalServerError('organizations.tax_configuration_country_not_available_right');
     }
 
@@ -369,7 +377,7 @@ export class OrganizationsService {
 
       // Same rule the signup applies: one fiscal identity per market.
       const duplicate = await manager.findOne(Organization, {
-        where: { taxId, fiscalRegionId: region.id },
+        where: { taxId, fiscalRegionId },
       });
       if (duplicate) {
         throw new ConflictError('organizations.organization_already_registered_with_label', { label: fiscalIdentifierLabel(country) });
@@ -380,7 +388,7 @@ export class OrganizationsService {
           legalName: createSubsidiaryDto.legalName,
           taxId,
           country,
-          fiscalRegionId: region.id,
+          fiscalRegionId,
           taxIdVerifiedAt: new Date(),
           timezone: parent.timezone,
           tenantId,
@@ -388,25 +396,29 @@ export class OrganizationsService {
         manager,
       );
 
-      // Billed through the parent: it works under every subscription the parent works under, with
-      // the plan's history recorded for it. One contract, not a copy of it to keep in step.
-      await this.subscriptions.enableUnder(manager, savedOrg.id, parentOrganizationId, {
-        reason: PlanChangeReason.BILLED_THROUGH_PARENT,
-        changedBy: createdByUserId,
+      // What the subsidiary needs is written as the subsidiary, in the parent's transaction; the
+      // link after it, as the parent, which is the only one that may write it.
+      await actAsTenantWithin(manager, savedOrg.id, async () => {
+        // Billed through the parent: it works under every subscription the parent works under, with
+        // the plan's history recorded for it. One contract, not a copy of it to keep in step.
+        await this.subscriptions.enableUnder(manager, savedOrg.id, parentOrganizationId, {
+          reason: PlanChangeReason.BILLED_THROUGH_PARENT,
+          changedBy: createdByUserId,
+        });
+
+        // Chart of accounts and taxes, in the same transaction that created the books they belong
+        // to. A subsidiary without them is exactly the empty tenant a signup used to produce.
+        await this.provisionFiscalPackage(savedOrg, manager);
+
+        // Without this the creator cannot switch into the tenant they just created:
+        // `resolveOrganizationContext` validates the target against `user_organizations`.
+        await this.membershipService.grant(createdByUserId, savedOrg.id, manager);
+
+        // And without roles, switching in is all they could do: a subsidiary used to be created
+        // with none, so its owner held no permission inside it. The same default roles a signup
+        // gets, and its creator — the parent's owner, past a step-up — as the first administrator.
+        await provisionTenantRoles(manager, savedOrg.id, createdByUserId);
       });
-
-      // Chart of accounts and taxes, in the same transaction that created the books they belong
-      // to. A subsidiary without them is exactly the empty tenant a signup used to produce.
-      await this.localizationService.applyFiscalPackage(savedOrg, manager);
-
-      // Without this the creator cannot switch into the tenant they just created:
-      // `resolveOrganizationContext` validates the target against `user_organizations`.
-      await this.membershipService.grant(createdByUserId, savedOrg.id, manager);
-
-      // And without roles, switching in is all they could do: a subsidiary used to be created with
-      // none, so its owner held no permission inside it. The same default roles a signup gets, and
-      // its creator — the parent's owner, past a step-up — as the first administrator.
-      await provisionTenantRoles(manager, savedOrg.id, createdByUserId);
 
       const subsidiary = manager.create(OrganizationSubsidiary, {
         parentOrganizationId: parentOrganizationId,
@@ -421,16 +433,14 @@ export class OrganizationsService {
   /**
    * Create an organization together with the account-code structure its chart of accounts needs.
    *
-   * The structure is derived from the country — `coaSegmentsFor` is declared beside the country's
-   * chart-of-accounts template — rather than from a fixed 1-2-2-3 default that no template could
-   * satisfy. See `AccountSegmentsService.initializeDefault`.
+   * The structure is the `STRUCTURE` phase of `contracts/tenant-provisioning`: the chart of accounts
+   * answers it with the country's code structure (`AccountStructureProvisioning`), derived from the
+   * country rather than from a fixed default no template could satisfy.
    */
   async create(
     createOrganizationDto: Partial<Organization>,
     manager?: EntityManager,
   ): Promise<Organization> {
-    const segments = coaSegmentsFor(createOrganizationDto.country ?? '');
-
     // The column defaulted to 'UTC' and nothing ever wrote it, so every tenant in every market
     // looked like it kept books in UTC — and every fiscal timestamp was produced accordingly. Santo
     // Domingo is four hours behind it: a sale made at 20:30 was dated the following day. The zone
@@ -453,32 +463,57 @@ export class OrganizationsService {
         slug: attributes.slug ?? (await this.nextSlug(m, attributes)),
       });
       const savedOrg = await m.save(org);
-      // Desde aquí la transacción actúa COMO la empresa que acaba de crear. Sin esto, todo lo que
-      // se escribe a continuación —los segmentos del catálogo, y después el catálogo entero y los
-      // impuestos— lo rechazan las políticas de aislamiento: son filas de un inquilino que no
-      // existía cuando la petición empezó, así que no había contexto que heredar. El alta fallaba
-      // con «new row violates row-level security policy», que es la respuesta correcta a escribir
-      // sin contexto y la razón por la que hay que darlo explícitamente.
-      await stampTenantOnTransaction(m, savedOrg.id);
-      await this.accountSegmentsService.initializeDefault(savedOrg.id, m, segments);
+      // Los segmentos del catálogo se escriben COMO la empresa que acaba de crearse: son filas de
+      // un inquilino que no existía cuando la petición empezó, y sin su contexto las políticas
+      // las rechazan («new row violates row-level security policy»).
+      //
+      // Solo mientras se escriben: después la transacción vuelve a actuar como actuaba. Antes se
+      // quedaba actuando como la empresa nueva para siempre, y quien la había abierto seguía como
+      // otra sin saberlo. Al crear una filial, la transacción de la matriz pasaba a ser la de la
+      // filial, y el enlace entre ambas, que solo escribe la matriz, se rechazaba. La transacción
+      // la reclama para la empresa nueva quien la posee: el alta (`actAsCreatedTenant`).
+      await actAsTenantWithin(m, savedOrg.id, () =>
+        this.provisioning.provision(TenantProvisioningPhase.STRUCTURE, provisionedTenant(savedOrg), m),
+      );
       return savedOrg;
     };
 
-    const savedOrg = manager
-      ? await save(manager)
-      : await this.organizationRepository.manager.transaction(save);
+    // What a company needs to operate is not set up here, after the fact: the fiscal package
+    // (`provisionFiscalPackage`) runs every owner's step on the caller's transaction, so a company
+    // either has its books, taxes and terms or is not created.
+    return manager ? save(manager) : this.organizationRepository.manager.transaction(save);
+  }
 
-    // Post-commit: modules that need to set up per-org state (bookkeeping, locale defaults)
-    // listen to this event instead of being called directly from here. The provisioning is
-    // non-transactional by design — if it fails the org still exists and can be re-provisioned
-    // from the settings screen.
-    const event: OrganizationCreatedEvent = {
-      organizationId: savedOrg.id,
-      country: savedOrg.country ?? '',
+  /**
+   * Make a company able to operate: its taxes, its chart of accounts and its books — the
+   * `FISCAL_PACKAGE` phase of `contracts/tenant-provisioning`, each step from the module that owns
+   * it (ARQ-01). Applied for the region the company was registered under, which is authoritative
+   * over any country typed elsewhere.
+   *
+   * On `manager` when the caller has a transaction (the signup, a subsidiary): a company is either
+   * able to keep books or is not created. Without one, in a transaction of its own that acts as the
+   * company, so its rows pass the isolation policies.
+   */
+  async provisionFiscalPackage(organization: Organization, manager?: EntityManager): Promise<void> {
+    if (!organization.fiscalRegionId) {
+      throw new InternalServerError('localization.organization_id_has_no_tax_region', { id: organization.id });
+    }
+    const run = async (m: EntityManager): Promise<void> => {
+      const countryCode = await this.fiscalRegions.countryOf(organization.fiscalRegionId as string, m);
+      if (!countryCode) {
+        throw new NotFoundError('localization.tax_region_fiscal_region_id_not', { fiscalRegionId: organization.fiscalRegionId });
+      }
+      await this.provisioning.provision(
+        TenantProvisioningPhase.FISCAL_PACKAGE,
+        { id: organization.id, countryCode: countryCode.toUpperCase(), fiscalRegionId: organization.fiscalRegionId },
+        m,
+      );
     };
-    this.eventEmitter.emit('organization.created', event);
-
-    return savedOrg;
+    if (manager) return run(manager);
+    return this.organizationRepository.manager.transaction(async (m) => {
+      await stampTenantOnTransaction(m, organization.id);
+      await run(m);
+    });
   }
 
   /**
@@ -521,4 +556,13 @@ export class OrganizationsService {
     const found = await this.organizationRepository.findOne({ where, select: { id: true } });
     return found?.id ?? null;
   }
+}
+
+/** What a provisioning step is told about a company it sets up. */
+function provisionedTenant(organization: Organization) {
+  return {
+    id: organization.id,
+    countryCode: (organization.country ?? '').toUpperCase(),
+    fiscalRegionId: organization.fiscalRegionId ?? null,
+  };
 }

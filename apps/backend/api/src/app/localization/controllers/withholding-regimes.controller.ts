@@ -23,9 +23,9 @@ import {
 } from '../dto/withholding-regime.dto';
 import { coverageFor } from '../../markets';
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
-import { DataSource } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { InModule } from '../../shared/product-scope/product-scope';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The withholding regimes a tenant maintains, and what this product covers in their market.
@@ -41,7 +41,7 @@ import { InModule } from '../../shared/product-scope/product-scope';
 export class WithholdingRegimesController {
   constructor(
     private readonly regimes: WithholdingRegimesService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -59,7 +59,7 @@ export class WithholdingRegimesController {
   )
   @ApiOperation({ summary: 'Qué cubre el producto en el mercado del contribuyente.' })
   async coverage(@CurrentUser() user: AuthenticatedUser) {
-    const org = await this.dataSource.manager.findOne(Organization, {
+    const org = await this.db.manager.findOne(Organization, {
       where: { id: user.organizationId },
       select: ['id', 'country'],
     });

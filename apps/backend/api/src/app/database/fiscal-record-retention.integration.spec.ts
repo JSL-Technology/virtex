@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import { createTestOrganization, deleteTestOrganizations, describeWithDb, dropTestOrganization, newId, openTestDataSource } from '../common/database/testing/integration-db';
 
 /** Audit 2026-12-12, H-07: issued fiscal records are kept for the market's period (DO: ten years). */
+// AUDIT-005: administrator by design — the subject is the database's own guard on fiscal records, which must refuse a deletion from whoever runs it, the schema's owner included; what the application role may do is asserted from its privileges.
 describeWithDb('fiscal records cannot be deleted while they must be kept', () => {
   let ds: DataSource;
   let organizationId: string;

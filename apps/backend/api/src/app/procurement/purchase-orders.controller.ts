@@ -1,3 +1,4 @@
+import { PurchaseTaxPreviewDto } from '../contracts/tax-calculation/purchase-tax-preview.dto';
 import { BranchScoped } from '../organizations/contracts/branch-scope.interceptor';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import {
@@ -25,6 +26,8 @@ import {
   CreatePurchaseOrderDto,
   PurchaseOrderQueryDto,
   ReceivePurchaseOrderDto,
+  ApproveDto,
+  ReasonDto,
   RejectDto,
   UpdatePurchaseOrderDto,
 } from './dto/purchase-order.dto';
@@ -62,9 +65,20 @@ export class PurchaseOrdersController {
     return this.orders.findOne(id, user.organizationId, user.id);
   }
 
+  /**
+   * What the order would come to, priced by the tax engine (ARQ-05). Reads only, so no idempotency
+   * key; the permission is creation's, because it discloses the company's tax catalogue.
+   */
+  @Post('preview')
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
+  preview(@Body() dto: PurchaseTaxPreviewDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.orders.previewTotals(dto, user.organizationId);
+  }
+
   @Post()
   @Idempotent()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   @ApiOperation({ summary: 'Crea una orden de compra en borrador.' })
   create(@Body() dto: CreatePurchaseOrderDto, @CurrentUser() user: AuthenticatedUser) {
     return this.orders.create(dto, user.organizationId, user.id);
@@ -72,7 +86,7 @@ export class PurchaseOrdersController {
 
   @Post('from-requisition/:requisitionId')
   @Idempotent()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   @ApiOperation({ summary: 'Convierte una requisición aprobada en una orden a un proveedor.' })
   fromRequisition(
     @Param('requisitionId', UuidParamPipe) requisitionId: string,
@@ -88,7 +102,7 @@ export class PurchaseOrdersController {
   }
 
   @Patch(':id')
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   update(
     @Param('id', UuidParamPipe) id: string,
     @Body() dto: UpdatePurchaseOrderDto,
@@ -99,7 +113,7 @@ export class PurchaseOrdersController {
 
   @Post(':id/submit')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   submit(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.orders.submit(id, user.organizationId, user.id);
   }
@@ -107,8 +121,12 @@ export class PurchaseOrdersController {
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
-  approve(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.orders.approve(id, user.organizationId, user.id);
+  approve(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ApproveDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.orders.approve(id, user.organizationId, user.id, dto.expectedVersion);
   }
 
   /** Send it back to its author with the reason (QA A-11). */
@@ -120,7 +138,7 @@ export class PurchaseOrdersController {
     @Body() dto: RejectDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.orders.reject(id, user.organizationId, user.id, dto.reason);
+    return this.orders.reject(id, user.organizationId, user.id, dto.reason, dto.expectedVersion);
   }
 
   @Post(':id/reopen')
@@ -132,7 +150,7 @@ export class PurchaseOrdersController {
 
   @Post(':id/send')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   @ApiOperation({ summary: 'Marca la orden como enviada al proveedor.' })
   send(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.orders.send(id, user.organizationId);
@@ -142,7 +160,7 @@ export class PurchaseOrdersController {
   @Post(':id/receive')
   @Idempotent()
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.GOODS_RECEIPTS_MANAGE)
   @ApiOperation({ summary: 'Registra lo recibido contra la orden, línea por línea.' })
   receive(
     @Param('id', UuidParamPipe) id: string,
@@ -168,7 +186,7 @@ export class PurchaseOrdersController {
   @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
   close(
     @Param('id', UuidParamPipe) id: string,
-    @Body() dto: RejectDto,
+    @Body() dto: ReasonDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.orders.close(id, user.organizationId, dto.reason);
@@ -179,7 +197,7 @@ export class PurchaseOrdersController {
   @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
   cancel(
     @Param('id', UuidParamPipe) id: string,
-    @Body() dto: RejectDto,
+    @Body() dto: ReasonDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.orders.cancel(id, user.organizationId, dto.reason);
@@ -187,7 +205,7 @@ export class PurchaseOrdersController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.PURCHASE_ORDERS_MANAGE)
   remove(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.orders.remove(id, user.organizationId);
   }

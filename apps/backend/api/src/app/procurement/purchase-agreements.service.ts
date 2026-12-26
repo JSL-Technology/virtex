@@ -1,14 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { PurchaseAgreement, PurchaseAgreementLine, PurchaseAgreementStatus } from './entities/purchase-agreement.entity';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
 import { CreateAgreementDto, ReleaseAgreementDto } from './dto/purchase-agreement.dto';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
+import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 const QUANTITY_EPSILON = 0.000001;
@@ -47,26 +49,38 @@ export class PurchaseAgreementsService {
   private readonly logger = new Logger(PurchaseAgreementsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly orders: PurchaseOrdersService,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
+    /** The tax engine each line's tax is resolved by (ARQ-05). */
+    private readonly taxes: TaxCalculation,
   ) {}
 
   list(organizationId: string): Promise<PurchaseAgreement[]> {
-    return this.dataSource.manager.find(PurchaseAgreement, { where: { organizationId }, order: { createdAt: 'DESC' }, take: 200 });
+    return this.db.manager.find(PurchaseAgreement, { where: { organizationId }, order: { createdAt: 'DESC' }, take: 200 });
   }
 
   findOne(id: string, organizationId: string): Promise<AgreementView> {
-    return this.view(this.dataSource.manager, id, organizationId);
+    return this.view(this.db.manager, id, organizationId);
   }
 
   async create(dto: CreateAgreementDto, organizationId: string, actorUserId: string): Promise<AgreementView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const supplier = await manager.findOneBy(Supplier, { id: dto.supplierId, organizationId });
       if (!supplier) throw new BadRequestError('procurement.supplier_not_found');
       const validFrom = dto.validFrom.slice(0, 10);
       const validTo = dto.validTo.slice(0, 10);
       if (validTo < validFrom) throw new BadRequestError('procurement.agreement_validity_inverted');
-      const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_AGREEMENT, 'CTR', Number(validFrom.slice(0, 4)));
+      const number = await this.numberSeries.allocate(manager, organizationId, 'PURCHASE_AGREEMENT', { year: Number(validFrom.slice(0, 4)) });
+      const currencyCode = (dto.currencyCode ?? (await this.baseCurrency(manager, organizationId))).toUpperCase();
+      // Each line's tax, resolved by the tax engine on the day the agreement takes effect (ARQ-05):
+      // a catalogue tax it names, or a rate in force then. Per unit: an agreement has no quantity.
+      const taxed = await this.taxes.computePurchase(manager, organizationId, {
+        date: validFrom,
+        currencyCode,
+        lines: dto.lines.map((line) => ({ quantity: 1, unitPrice: line.unitPrice, taxId: line.taxId, taxRate: line.taxRate })),
+      });
       const saved = await manager.save(
         manager.create(PurchaseAgreement, {
           organizationId,
@@ -76,7 +90,7 @@ export class PurchaseAgreementsService {
           status: PurchaseAgreementStatus.DRAFT,
           validFrom,
           validTo,
-          currencyCode: (dto.currencyCode ?? (await this.baseCurrency(manager, organizationId))).toUpperCase(),
+          currencyCode,
           maxAmount: dto.maxAmount ?? null,
           notes: dto.notes ?? null,
           createdByUserId: actorUserId,
@@ -86,7 +100,8 @@ export class PurchaseAgreementsService {
               productId: line.productId ?? null,
               description: line.description.trim(),
               unitPrice: line.unitPrice,
-              taxRate: line.taxRate ?? 0,
+              taxId: taxed.lines[index].taxId,
+              taxRate: taxed.lines[index].taxRate,
               maxQuantity: line.maxQuantity ?? null,
               unitOfMeasure: line.unitOfMeasure ?? 'UND',
               sortOrder: index,
@@ -103,7 +118,7 @@ export class PurchaseAgreementsService {
    * wrote it, while the company has someone else who could (the purchase order's own rule).
    */
   async activate(id: string, organizationId: string, actorUserId: string): Promise<AgreementView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const agreement = await this.lock(manager, id, organizationId);
       if (agreement.status !== PurchaseAgreementStatus.DRAFT) {
         throw new ConflictError('procurement.agreement_not_draft', { number: agreement.number, status: agreement.status });
@@ -126,7 +141,7 @@ export class PurchaseAgreementsService {
 
   /** End it early. What was released stands; nothing more can be. A draft is cancelled instead. */
   async close(id: string, organizationId: string, reason: string): Promise<AgreementView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const agreement = await this.lock(manager, id, organizationId);
       const to =
         agreement.status === PurchaseAgreementStatus.DRAFT
@@ -146,7 +161,7 @@ export class PurchaseAgreementsService {
    * a ceiling — counted against every release still standing.
    */
   async release(id: string, dto: ReleaseAgreementDto, organizationId: string, actorUserId: string): Promise<PurchaseOrder> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const agreement = await this.lock(manager, id, organizationId);
       if (agreement.status !== PurchaseAgreementStatus.ACTIVE) {
         throw new ConflictError('procurement.agreement_not_active', { number: agreement.number, status: agreement.status });
@@ -204,7 +219,9 @@ export class PurchaseAgreementsService {
               description: line.description,
               quantity,
               unitPrice: Number(line.unitPrice),
-              taxRate: Number(line.taxRate),
+              // The agreed catalogue tax, priced again on the order's date; or the agreed rate.
+              taxId: line.taxId ?? undefined,
+              taxRate: line.taxId ? undefined : Number(line.taxRate),
               unitOfMeasure: line.unitOfMeasure,
             };
           }),

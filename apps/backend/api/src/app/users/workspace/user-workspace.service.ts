@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { UserWorkspace } from './user-workspace.entity';
 import { returnedRows } from '../../shared/database/returned-rows';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Lo que el cliente manda al guardar. */
 export interface WorkspaceWrite {
@@ -30,7 +30,7 @@ export interface WorkspaceConflict {
 @Injectable()
 export class UserWorkspaceService {
   constructor(
-    @InjectRepository(UserWorkspace)
+    @InjectTenantRepository(UserWorkspace)
     private readonly repository: Repository<UserWorkspace>,
   ) {}
 

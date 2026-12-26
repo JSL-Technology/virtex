@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, Entity, Index } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformer } from '../../common/database/numeric.transformer';
@@ -40,6 +41,7 @@ export type PayrollParameterSource = 'STATUTORY_DEFAULT' | 'COMPANY';
  * Columns are typed rather than a free key/value bag so a rate is always a fraction and a wage base
  * always an amount, which is what lets the screen render and validate them without guessing.
  */
+@Audited()
 @Entity('payroll_company_parameters')
 @Index('IDX_payroll_company_parameters_lookup', ['organizationId', 'code', 'effectiveFrom'])
 @Index('UQ_payroll_company_parameters_version', ['organizationId', 'code', 'jurisdiction', 'effectiveFrom'], { unique: true })

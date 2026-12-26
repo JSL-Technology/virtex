@@ -1,24 +1,24 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Customer } from './entities/customer.entity';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
-import { DataSource } from 'typeorm';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { ForbiddenError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
 import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime.contract';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
-import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
 import { publishIntegrationEvent } from '../shared/integration-events/publish-integration-event';
-import { toPublicCustomer } from './public-api/public-customer.dto';
+import { publicCustomersOf, toPublicCustomer } from './public-api/public-customer.dto';
 import { CursorQueryDto, cursorPage } from '../common/public-api/cursor-page';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
+import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Everything that names a customer and must outlive a change of mind about the customer record.
@@ -37,12 +37,14 @@ const CUSTOMER_DEPENDENTS: readonly DependentReference[] = [
 @Injectable()
 export class CustomersService {
   constructor(
-    @InjectRepository(Customer)
+    @InjectTenantRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly saasService: SaasService,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
+    /** The company's payment terms: a customer may only be given an active one of its own (ARQ-11). */
+    private readonly paymentTerms: PaymentTerms,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -151,12 +153,15 @@ export class CustomersService {
     const identity = await this.resolveIdentityDocument(createCustomerDto, organizationId);
     await this.assertTaxRegime(createCustomerDto.taxRegime, organizationId);
 
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.CUSTOMERS);
       await assertTenantOwns(manager, 'price_lists', createCustomerDto.priceListId, organizationId, {
         errorKey: 'customers.price_list_not_found',
         field: 'priceListId',
       });
+      if (createCustomerDto.paymentTermId) {
+        await this.paymentTerms.assertAssignable(organizationId, createCustomerDto.paymentTermId, manager);
+      }
 
       const customer = manager.create(Customer, {
         ...createCustomerDto,
@@ -164,7 +169,7 @@ export class CustomersService {
         organizationId,
       });
       const saved = await manager.save(customer);
-      await publishIntegrationEvent(manager, organizationId, 'customer.created', () => toPublicCustomer(saved));
+      await publishIntegrationEvent(manager, organizationId, 'customer.created', async () => (await publicCustomersOf([saved], organizationId, this.paymentTerms))[0]);
       return saved;
     });
     // After the commit: a listener reacting to it must find the row.
@@ -258,10 +263,15 @@ export class CustomersService {
     }
     // Answered here, not by the deferred same-tenant trigger at COMMIT, so a foreign or unknown
     // list is a 404 on the field instead of a failed transaction.
-    await assertTenantOwns(this.dataSource.manager, 'price_lists', updateCustomerDto.priceListId, organizationId, {
+    await assertTenantOwns(this.db.manager, 'price_lists', updateCustomerDto.priceListId, organizationId, {
       errorKey: 'customers.price_list_not_found',
       field: 'priceListId',
     });
+    // Only a change is checked: a term deactivated since stays on the customers that have it until
+    // someone picks another, as an inactive price list does.
+    if (updateCustomerDto.paymentTermId && updateCustomerDto.paymentTermId !== customer.paymentTermId) {
+      await this.paymentTerms.assertAssignable(organizationId, updateCustomerDto.paymentTermId);
+    }
 
     // Re-validate when either half moves. Changing only the TYPE — correcting an RNC filed as a
     // cédula — has to re-check the value against the new rule, which a guard on `taxId` alone
@@ -289,11 +299,11 @@ export class CustomersService {
         ),
       );
     }
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const saved = await manager.save(updatedCustomer);
       // Which prices they buy at, or whether they are reminded, is the company's own business.
       if (shownOf(saved) !== shownBefore) {
-        await publishIntegrationEvent(manager, organizationId, 'customer.updated', () => toPublicCustomer(saved));
+        await publishIntegrationEvent(manager, organizationId, 'customer.updated', async () => (await publicCustomersOf([saved], organizationId, this.paymentTerms))[0]);
       }
       return saved;
     });
@@ -316,7 +326,7 @@ export class CustomersService {
    */
   async dependents(id: string, organizationId: string): Promise<{ dependents: DependentCount[]; isFinalConsumer: boolean }> {
     const record = await this.findOne(id, organizationId);
-    const dependents = await this.dataSource.transaction((manager) =>
+    const dependents = await this.db.transaction((manager) =>
       countDependents(manager, record.id, CUSTOMER_DEPENDENTS),
     );
     return { dependents, isFinalConsumer: record.isFinalConsumer };
@@ -329,7 +339,7 @@ export class CustomersService {
     if (customer.isFinalConsumer) {
       throw new UnprocessableEntityError('customers.final_consumer_cannot_be_deleted');
     }
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       // A customer with documents is deactivated, never deleted (QA C-03). Deleting used to
       // cascade into its invoices — issued e-NCF included — and its receipts, orphaning their
       // journal entries and leaving receivables out of balance with the ledger. The database now
@@ -341,9 +351,12 @@ export class CustomersService {
   }
 }
 
-/** What other programs see of a customer, to tell whether an edit changed any of it. */
+/**
+ * What other programs see of a customer, to tell whether an edit changed any of it. The term by its
+ * id: the days it shows follow from it, and a change of term is a change they see.
+ */
 function shownOf(customer: Customer): string {
-  return JSON.stringify({ ...toPublicCustomer(customer), updatedAt: null });
+  return JSON.stringify({ ...toPublicCustomer(customer, null), paymentTermId: customer.paymentTermId ?? null, updatedAt: null });
 }
 
 /** Who may change which price list a customer buys at. */

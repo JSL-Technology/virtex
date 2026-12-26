@@ -31,17 +31,19 @@ def load(conn: psycopg.Connection, organization_id: str, params: model.Params, t
     recent = (today - pd.Timedelta(days=182)).date()
     receivables = frame(
         conn,
-        """SELECT id::text AS document_id, customer_id::text AS party_id, customer_name AS party_name,
+        # One row per installment still owed, on its own date: the second half of a 50/50 invoice
+        # is not projected to arrive with the first (ARQ-11).
+        """SELECT document_id::text AS document_id, customer_id::text AS party_id, customer_name AS party_name,
                   invoice_number AS number, due_date, balance_in_base_currency::float AS amount
-             FROM ai_src_issued_invoices
+             FROM ai_src_open_receivable_installments
             WHERE organization_id = %s AND type <> 'CREDIT_NOTE' AND balance > 0.005""",
         (org,),
     )
     payables = frame(
         conn,
-        """SELECT id::text AS document_id, vendor_id::text AS party_id, vendor_name AS party_name,
+        """SELECT document_id::text AS document_id, vendor_id::text AS party_id, vendor_name AS party_name,
                   supplier_fiscal_number AS number, due_date, balance_in_base_currency::float AS amount
-             FROM ai_src_posted_bills
+             FROM ai_src_open_payable_installments
             WHERE organization_id = %s AND balance > 0.005""",
         (org,),
     )

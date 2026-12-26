@@ -1,3 +1,5 @@
+import { Audited } from '../../audit/audited.decorator';
+import type { EarlyPaymentDiscountOffer, PaymentScheduleLine } from '@virtex/shared/types';
 
 import {
   Entity,
@@ -59,6 +61,9 @@ export interface MatchException {
   unique: true,
   where: `"issuer_tax_key" IS NOT NULL AND "supplier_fiscal_key" IS NOT NULL AND "status" NOT IN ('VOID', 'REJECTED')`,
 })
+@Index('IDX_vendor_bills_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
+@Check('CHK_vendor_bills_payment_schedule', `"payment_schedule" IS NULL OR (jsonb_typeof("payment_schedule") = 'array' AND jsonb_array_length("payment_schedule") >= 1)`)
+@Audited()
 // The documents the company issues itself for a purchase (QA-01): one live bill per consecutive, a
 // consecutive only on such a bill, and none of them in the books without its number — nor with one
 // that was typed instead of drawn.
@@ -196,6 +201,27 @@ export class VendorBill {
 
   @Column({ type: 'date' })
   dueDate: string;
+
+  /**
+   * The payment term the document was issued under, and what it gave (ARQ-11). The schedule is a
+   * snapshot — one line per installment, the amounts summing to the total — so editing the term
+   * later does not move the dates of a document already issued; `dueDate` is its last line. Null on
+   * documents issued before terms existed: those are one installment on `dueDate`.
+   */
+  @Column({ name: 'payment_term_id', type: 'uuid', nullable: true })
+  paymentTermId?: string | null;
+
+  // By name: the term is the payment-terms module's (verify:boundaries).
+  @ManyToOne('PaymentTerm', { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'payment_term_id', foreignKeyConstraintName: 'FK_vendor_bills_payment_term' })
+  paymentTerm?: unknown;
+
+  @Column({ name: 'payment_schedule', type: 'jsonb', nullable: true })
+  paymentSchedule?: PaymentScheduleLine[] | null;
+
+  /** The discount for paying early the term offered on this document, if any. */
+  @Column({ name: 'early_payment_discount', type: 'jsonb', nullable: true })
+  earlyPaymentDiscount?: EarlyPaymentDiscountOffer | null;
 
   @OneToMany(() => VendorBillLine, (line) => line.vendorBill, { cascade: true })
   lines: VendorBillLine[];

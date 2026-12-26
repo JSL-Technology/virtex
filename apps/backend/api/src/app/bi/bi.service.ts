@@ -1,6 +1,5 @@
 
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TimeDimension } from './entities/time-dimension.entity';
 import { SalesCubeView } from './entities/sales-cube-view.entity';
@@ -16,6 +15,7 @@ import {
   getDay,
 } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 interface SalesQueryOptions {
   dimensions: string[];
@@ -28,9 +28,9 @@ interface SalesQueryOptions {
 @Injectable()
 export class BiService {
   constructor(
-    @InjectRepository(TimeDimension)
+    @InjectTenantRepository(TimeDimension)
     private readonly timeDimensionRepository: Repository<TimeDimension>,
-    @InjectRepository(SalesCubeView)
+    @InjectTenantRepository(SalesCubeView)
     private readonly salesCubeViewRepository: Repository<SalesCubeView>,
   ) {}
 

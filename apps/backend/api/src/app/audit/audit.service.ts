@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
+import { InjectTenantRepository, storeFor } from '../shared/tenancy/tenant-unit-of-work';
 import { currentApiKeyId } from '../shared/tenancy/tenant-context';
+import { fullNameOf, namesOfCompanyPeople } from '../shared/tenancy/company-people';
 
 /**
  * A trail row as read: the log plus what a reader needs to recognise it — the actor's display name,
@@ -39,12 +40,86 @@ export function recordLabelOf(log: Pick<AuditLog, 'newValue' | 'previousValue'>)
   return (number ?? name)?.slice(0, 160) ?? null;
 }
 
+/** An event as the trail writes it. */
+export interface TrailEvent {
+  userId: string | null;
+  /** The API key the change was made with, when it was (R-16): the person is then its owner. */
+  apiKeyId?: string | null;
+  /** The company whose trail it belongs to; `null` for an event of no company (ADR-0043). */
+  organizationId: string | null;
+  entity: string;
+  entityId: string;
+  actionType: ActionType;
+  newValue?: object;
+  previousValue?: object;
+  ipAddress?: string;
+}
+
+/**
+ * The one way to write an event that belongs to no company (a sign-in, a platform change):
+ * `audit_append_without_company`, a SECURITY DEFINER function that only inserts, always with no
+ * company (`AuditLogsRowSecurity1790200200000`). The policies of `audit_logs` let a connection append
+ * rows of its own company and nothing else.
+ */
+export const APPEND_WITHOUT_COMPANY_SQL = 'SELECT public.audit_append_without_company($1::jsonb) AS appended';
+
+/** Events per call of the function, sent as one JSON parameter: a month of rates is a few calls. */
+const EVENTS_PER_APPEND = 1000;
+
+/** The company a unit of work on `manager`'s data source acts for, if any. */
+export function companyOf(manager: EntityManager): string | null {
+  return storeFor(manager.connection)?.organizationId ?? null;
+}
+
+/**
+ * Writes events on `manager`, each where it belongs: a company's rows through the policy (which
+ * admits only the company the connection acts for), the rest through `audit_append_without_company`.
+ * In the caller's transaction when there is one. Throws when a row cannot be written.
+ */
+export async function appendTrailEvents(manager: EntityManager, events: readonly TrailEvent[]): Promise<void> {
+  const ofCompany = events.filter((event) => event.organizationId);
+  const ofNoCompany = events.filter((event) => !event.organizationId);
+  for (let start = 0; start < ofCompany.length; start += 500) {
+    await manager.insert(AuditLog, ofCompany.slice(start, start + 500).map(rowOf));
+  }
+  for (let start = 0; start < ofNoCompany.length; start += EVENTS_PER_APPEND) {
+    await manager.query(APPEND_WITHOUT_COMPANY_SQL, [
+      JSON.stringify(
+        ofNoCompany.slice(start, start + EVENTS_PER_APPEND).map((event) => ({
+          user_id: event.userId ?? null,
+          api_key_id: event.apiKeyId ?? null,
+          entity: event.entity,
+          entity_id: event.entityId,
+          action: event.actionType,
+          ip_address: event.ipAddress ?? null,
+          previous_value: event.previousValue ?? null,
+          new_value: event.newValue ?? null,
+        })),
+      ),
+    ]);
+  }
+}
+
+function rowOf(event: TrailEvent): Partial<AuditLog> {
+  return {
+    userId: event.userId ?? null,
+    apiKeyId: event.apiKeyId ?? null,
+    entity: event.entity,
+    entityId: event.entityId,
+    actionType: event.actionType,
+    newValue: event.newValue,
+    previousValue: event.previousValue,
+    ipAddress: event.ipAddress,
+    organizationId: event.organizationId,
+  };
+}
+
 @Injectable()
 export class AuditTrailService {
   private readonly logger = new Logger(AuditTrailService.name);
 
   constructor(
-    @InjectRepository(AuditLog)
+    @InjectTenantRepository(AuditLog)
     private readonly auditLogRepository: Repository<AuditLog>,
   ) {}
 
@@ -52,18 +127,33 @@ export class AuditTrailService {
    * Record something that is not a financial mutation — a session event, an access, an
    * administrative change.
    *
-   * **Not for financial mutations.** Those use `recordWithManager`, so the row commits with the
-   * change or rolls back with it; a change to the books that is recorded outside their transaction
+   * **Not for financial mutations.** Those go through `ChangeAuditPort.recordChangesWithin`
+   * (`contracts/audit`), so the row commits with the change or rolls back with it; a change to the books that is recorded outside their transaction
    * can survive a rollback or be lost while the change commits, and both leave the trail lying.
    * The financial document tables write their rows automatically through
    * `FinancialAuditSubscriber`, which does exactly that.
    *
-   * This one awaits its save. It used to return before the row was written and swallow the failure
-   * into `console.error`, on the reasoning that logging should not hold up a request — which meant
-   * a login, a permission change or a data export could be dropped from the trail with no signal
-   * anywhere. Awaiting costs one insert; the failure is logged at error level with its context and
-   * still does not break the caller, because refusing a login because its audit row failed is not
-   * an improvement either.
+   * This one awaits its save, and its failure is logged at error level with its context and does
+   * not break the caller: refusing a login because its audit row failed is not an improvement.
+   *
+   * ## Whose trail
+   *
+   * `organizationId` names the company; left out, the event belongs to the company the unit of work
+   * acts for. It used to default to none, so blocking an account for posting and merging two
+   * accounts wrote rows that the company's trail never showed. `null` says the event belongs to no
+   * company (a sign-in, a platform change): it is written through `audit_append_without_company`.
+   * Whether a connection may write a company's row is the database's decision (the policy admits
+   * only the company it acts for); a failure is logged with both companies.
+   *
+   * ## Inside a transaction
+   *
+   * When the connection is already in a transaction, the row is written in a savepoint of it. A
+   * failed INSERT aborts the whole transaction in PostgreSQL, and the caller's COMMIT then answers
+   * ROLLBACK without raising anything: logging the failure and carrying on, as this did, could
+   * silently undo the caller's work after it had been reported as done. The savepoint keeps the
+   * failure to this row, so «does not break the caller» is true; it is not what makes the trail
+   * reliable, which is why a financial change is recorded within its transaction and fails with
+   * its row.
    */
   async record(
     // Null for work no person started: a scheduled report, a system job.
@@ -76,8 +166,11 @@ export class AuditTrailService {
     ipAddress?: string,
     organizationId?: string | null,
   ): Promise<void> {
-    const auditLog = this.auditLogRepository.create({
+    const manager = this.auditLogRepository.manager;
+    const actingFor = companyOf(manager);
+    const event: TrailEvent = {
       userId,
+      organizationId: organizationId === undefined ? actingFor : organizationId,
       apiKeyId: currentApiKeyId(),
       entity,
       entityId,
@@ -85,14 +178,18 @@ export class AuditTrailService {
       newValue,
       previousValue,
       ipAddress,
-      organizationId: organizationId ?? null,
-    });
+    };
     try {
-      await this.auditLogRepository.save(auditLog);
+      if (manager.queryRunner?.isTransactionActive) {
+        await manager.transaction((savepoint) => appendTrailEvents(savepoint, [event]));
+      } else {
+        await appendTrailEvents(manager, [event]);
+      }
     } catch (error) {
       this.logger.error(
         `No se pudo registrar la auditoría de ${entity}/${entityId} (${actionType}) ` +
-          `para el usuario ${userId}: ${(error as Error).message}`,
+          `para el usuario ${userId}, de la empresa ${event.organizationId ?? 'ninguna'} ` +
+          `desde una unidad de trabajo de ${actingFor ?? 'ninguna'}: ${(error as Error).message}`,
       );
     }
   }
@@ -109,78 +206,30 @@ export class AuditTrailService {
   }
 
   /**
-   * An audit row that shares the fate of the thing it describes.
+   * Rows that share the fate of the change they describe, written through the caller's
+   * `EntityManager`: they commit with it or roll back with it, and a row that cannot be written
+   * (another company's, under the policy) fails the caller's transaction. For an accounting event the
+   * trade `record` makes is the wrong way round: if the row is dropped, the posting it accounts for
+   * still happened and the book has a movement nobody is answerable for.
    *
-   * `record` above deliberately does not await its own save, so an HTTP request is never held up
-   * by logging and a logging failure never breaks the operation. For an accounting event that
-   * trade is the wrong way round: if the row is dropped, the posting it accounts for still
-   * happened and the book has a movement nobody is answerable for. Written through the caller's
-   * `EntityManager`, this row commits with the entry or rolls back with it.
+   * Other modules reach this through `ChangeAuditPort.recordChangesWithin` (`contracts/audit`), never
+   * by injecting this service: the transaction then crosses a declared contract rather than another
+   * module's service (`verify:boundaries`, `cross-module-transaction`). One row per record changed,
+   * not one for the batch, so "who set this figure" has an answer for each of them; inserted in
+   * chunks to stay within the driver's parameter limit. An event of no company
+   * (`organizationId: null`) is written in the same transaction through
+   * `audit_append_without_company`.
    */
-  async recordWithManager(
-    manager: EntityManager,
-    event: {
-      userId: string | null;
-      organizationId: string | null;
-      entity: string;
-      entityId: string;
-      actionType: ActionType;
-      newValue: object;
-      previousValue?: object;
-      ipAddress?: string;
-    },
-  ): Promise<void> {
-    await manager.save(
-      manager.create(AuditLog, {
+  async recordManyWithManager(manager: EntityManager, events: readonly TrailEvent[]): Promise<void> {
+    await appendTrailEvents(
+      manager,
+      events.map((event) => ({
+        ...event,
         userId: event.userId ?? null,
-        apiKeyId: currentApiKeyId(),
-        entity: event.entity,
-        entityId: event.entityId,
-        actionType: event.actionType,
-        newValue: event.newValue,
-        previousValue: event.previousValue,
-        ipAddress: event.ipAddress,
+        apiKeyId: event.apiKeyId ?? currentApiKeyId(),
         organizationId: event.organizationId ?? null,
-      }),
+      })),
     );
-  }
-
-  /**
-   * Many rows at once, through the caller's transaction — what a bulk write (an import, an upsert of
-   * a month of rates) records: one row per record it changed, not one for the batch, so "who set
-   * this figure" has an answer for each of them. Inserted in chunks to stay within the driver's
-   * parameter limit.
-   */
-  async recordManyWithManager(
-    manager: EntityManager,
-    events: Array<Parameters<AuditTrailService['recordWithManager']>[1]>,
-  ): Promise<void> {
-    const rows = events.map((event) => ({
-      userId: event.userId ?? null,
-      apiKeyId: currentApiKeyId(),
-      entity: event.entity,
-      entityId: event.entityId,
-      actionType: event.actionType,
-      newValue: event.newValue,
-      previousValue: event.previousValue,
-      ipAddress: event.ipAddress,
-      organizationId: event.organizationId ?? null,
-    }));
-    for (let start = 0; start < rows.length; start += 500) {
-      await manager.insert(AuditLog, rows.slice(start, start + 500));
-    }
-  }
-
-  async getLastLogin(userId: string): Promise<AuditLog | null> {
-    return this.auditLogRepository.findOne({
-      where: {
-        userId,
-        actionType: ActionType.LOGIN, // Filtramos solo eventos de login
-      },
-      order: {
-        timestamp: 'DESC', // Obtenemos el más reciente
-      },
-    });
   }
 
   /**
@@ -248,19 +297,13 @@ export class AuditTrailService {
     const [logs, total] = await query.getManyAndCount();
 
     // The trail stores the actor's id; a reader needs a name. Read here rather than asking the
-    // client to resolve ids against the user list, which an auditor may not be allowed to read.
-    const ids = [...new Set(logs.map((log) => log.userId).filter((id): id is string => !!id))];
-    const names = new Map<string, string>();
-    if (ids.length > 0) {
-      const people: { id: string; name: string }[] = await this.auditLogRepository.manager.query(
-        `SELECT id, trim(concat_ws(' ', "firstName", "lastName")) AS name FROM users WHERE id = ANY($1::uuid[])`,
-        [ids],
-      );
-      for (const person of people) names.set(person.id, person.name);
-    }
+    // client to resolve ids against the user list, which an auditor may not be allowed to read —
+    // and which no longer lists whoever has left the company. Their name stays the company's to
+    // show (`organization_people_names`, UserRowSecurity1790201900000).
+    const names = await namesOfCompanyPeople(this.auditLogRepository.manager, logs.map((log) => log.userId));
     const rows = logs.map((log) => ({
       ...log,
-      actorName: log.userId ? names.get(log.userId) ?? null : null,
+      actorName: log.userId ? fullNameOf(names.get(log.userId)) : null,
       recordLabel: recordLabelOf(log),
     }));
 

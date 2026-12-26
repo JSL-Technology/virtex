@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { toIsoDate } from '../../common/dates';
 import { StatutoryContribution } from '../entities/statutory-contribution.entity';
 import { IncomeTaxBracket } from '../entities/income-tax-bracket.entity';
@@ -12,6 +11,7 @@ import {
   UpsertContributionDto,
   UpsertReferenceDto,
 } from '../dto/upsert-parameters.dto';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The write side of the versioned statutory parameters.
@@ -30,13 +30,13 @@ import {
 @Injectable()
 export class PayrollParametersAdminService {
   constructor(
-    @InjectRepository(StatutoryContribution)
+    @InjectTenantRepository(StatutoryContribution)
     private readonly contributions: Repository<StatutoryContribution>,
-    @InjectRepository(StatutoryReference)
+    @InjectTenantRepository(StatutoryReference)
     private readonly references: Repository<StatutoryReference>,
-    @InjectRepository(IncomeTaxBracket)
+    @InjectTenantRepository(IncomeTaxBracket)
     private readonly brackets: Repository<IncomeTaxBracket>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   listContributions(countryCode: string): Promise<StatutoryContribution[]> {
@@ -134,7 +134,7 @@ export class PayrollParametersAdminService {
   async replaceTaxScale(dto: ReplaceTaxScaleDto): Promise<IncomeTaxBracket[]> {
     const country = dto.countryCode.toUpperCase();
     const effectiveFrom = toIsoDate(dto.effectiveFrom);
-    return this.dataSource.transaction(async (em) => {
+    return this.db.transaction(async (em) => {
       await em.delete(IncomeTaxBracket, { countryCode: country, effectiveFrom });
       const rows = dto.brackets.map((b) =>
         em.create(IncomeTaxBracket, {

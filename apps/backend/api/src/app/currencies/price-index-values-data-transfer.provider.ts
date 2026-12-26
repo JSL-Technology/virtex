@@ -1,7 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
-import { DataSource } from 'typeorm';
 import { ISO_MONTH_PATTERN } from '@virtex/shared/types';
 import {
   DataTransferContext,
@@ -14,6 +13,7 @@ import { inflationAccountingOf } from '../markets';
 import { addMonthsIso, todayIso, toIsoMonth } from '../common/dates';
 import { PriceIndicesService, trimLevel } from './price-indices.service';
 import { IsIsoDate } from '../common/validators/is-iso-date.validator';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** A date cell (`2026-03-01`) is the month it falls in; a month (`2026-03`) is itself. */
 function monthOfCell({ obj, key }: { obj: Record<string, unknown>; key: string }): unknown {
@@ -92,7 +92,7 @@ export class PriceIndexValuesDataTransferProvider implements DataTransferDataset
 
   constructor(
     private readonly registry: DataTransferRegistry,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly indices: PriceIndicesService,
   ) {}
 
@@ -106,9 +106,9 @@ export class PriceIndexValuesDataTransferProvider implements DataTransferDataset
         FROM "tenant_price_index_values"
        WHERE "organization_id" = $1
        ORDER BY "series_code", "period", "revision" DESC`;
-    const [{ total }] = await this.dataSource.query(`SELECT COUNT(*)::int AS total FROM (${latest}) months`, [organizationId]);
+    const [{ total }] = await this.db.query(`SELECT COUNT(*)::int AS total FROM (${latest}) months`, [organizationId]);
     const rows: Array<{ series_code: string; period: string; value: string; published_on: string | null; reference: string | null }> =
-      await this.dataSource.query(
+      await this.db.query(
         `SELECT "series_code", to_char("period", 'YYYY-MM') AS "period", "value"::text AS "value",
                 to_char("published_on", 'YYYY-MM-DD') AS "published_on", "reference"
            FROM (${latest}) months
@@ -153,7 +153,7 @@ export class PriceIndexValuesDataTransferProvider implements DataTransferDataset
   private async importAll(rows: readonly PriceIndexImportRowDto[], context: DataTransferContext): Promise<void> {
     const bySeries = new Map<string, PriceIndexImportRowDto[]>();
     for (const row of rows) bySeries.set(row.seriesCode, [...(bySeries.get(row.seriesCode) ?? []), row]);
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       for (const [series, entries] of bySeries) {
         await this.indices.recordForCompany(context.organizationId, series, entries, context.userId, manager);
       }
@@ -162,7 +162,7 @@ export class PriceIndexValuesDataTransferProvider implements DataTransferDataset
 
   /** The company's own series and last month, so the sample row is one it could keep. */
   private async example(context: DataTransferContext): Promise<Record<string, string>> {
-    const [organization]: Array<{ country: string | null }> = await this.dataSource.query(
+    const [organization]: Array<{ country: string | null }> = await this.db.query(
       `SELECT "country" FROM "organizations" WHERE "id" = $1`,
       [context.organizationId],
     );

@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { IdempotencyRecord } from './idempotency-record.entity';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
+import { TenantDataModule } from '../tenancy/tenant-data.module';
 import { IdempotencyRetentionService } from './idempotency-retention.service';
 
 /**
@@ -14,8 +14,8 @@ import { IdempotencyRetentionService } from './idempotency-retention.service';
  */
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([IdempotencyRecord])],
+  imports: [TenantDataModule.forFeature([IdempotencyRecord])],
   providers: [IdempotencyInterceptor, IdempotencyRetentionService],
-  exports: [IdempotencyInterceptor, TypeOrmModule],
+  exports: [IdempotencyInterceptor, TenantDataModule],
 })
 export class IdempotencyModule {}

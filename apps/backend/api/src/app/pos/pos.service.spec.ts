@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { PosService } from './pos.service';
+import { taxCalculationAt } from '../taxes/contracts/tax-calculation.testing';
 import { PosShiftStatus } from './entities/pos-shift.entity';
 import { PosSaleStatus } from './entities/pos-sale.entity';
 
@@ -26,6 +27,9 @@ const noPictures = {
   urlsFor: async (_org: string, products: Array<{ id: string; imageUrl?: string | null }>) =>
     new Map(products.map((product) => [product.id, product.imageUrl ?? null])),
 } as never;
+
+/** The real tax engine, at the rates a Dominican company's catalogue holds: 18 % and exempt. */
+const tillTaxes = taxCalculationAt({ countryCode: 'DO', tenantTaxRates: [0.18] });
 
 describe('PosService', () => {
   const WIDGET = '11111111-1111-4111-8111-111111111111';
@@ -90,11 +94,12 @@ describe('PosService', () => {
       // The tenant's standard rate, for a product marked taxed with no rate of its own (QA C-08).
       query: jest.fn(async () => [{ rate: 18 }]),
     };
+    // The unit of work: the sale's transaction, then the company's own unit of work the e-CF is
+    // sealed on (`within`, the request's) and sent on (`run`, a job of its own) once the sale commits.
     const dataSource: any = {
       transaction: jest.fn(async (cb) => cb(manager)),
-      // The tenant-scoped connection the e-CF is sent on, after the sale commits.
-      createQueryRunner: jest.fn(() => ({ connect: jest.fn(), query: jest.fn(), release: jest.fn() })),
-      createEntityManager: jest.fn(() => manager),
+      within: jest.fn(async (_organizationId: string, work: () => Promise<unknown>) => work()),
+      run: jest.fn(async (_organizationId: string, work: () => Promise<unknown>) => work()),
     };
     const posting: any = { post: jest.fn().mockResolvedValue(undefined), reverse: jest.fn().mockResolvedValue(undefined) };
     // The market's numbering. By default a market whose till hands out no authority receipt.
@@ -107,7 +112,7 @@ describe('PosService', () => {
       paperIssuing: jest.fn(async () => ({ declarationRequired: false, covered: true })),
       assertPaperAllowed: jest.fn(async () => undefined),
     };
-    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never, {} as never);
+    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, tillTaxes, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never, {} as never);
     return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting, submissions, signing, contingencies };
   };
 
@@ -814,7 +819,7 @@ describe('PosService — reports and voids', () => {
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
     const submissions: any = { handles: jest.fn(() => true) };
-    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never, {} as never);
+    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, tillTaxes, submissions, {} as never, {} as never, {} as never, {} as never);
     return { service, inventory, manager, posting };
   };
 

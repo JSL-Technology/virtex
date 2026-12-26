@@ -1,4 +1,5 @@
 import { LEDGER_STATUSES_SQL } from '../contracts/accounting/ledger-statuses.contract';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
 
 import { Injectable, Inject, Logger } from '@nestjs/common';
@@ -17,8 +18,7 @@ import { NetMarginDto } from './dto/net-margin.dto';
 import { EbitdaDto } from './dto/ebitda.dto';
 import { FcfDto } from './dto/fcf.dto';
 import { Ledger } from '../accounting/entities/ledger.entity';
-import { DataSource, Repository } from 'typeorm';
-import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import {
   AccountBalancesService,
@@ -29,6 +29,7 @@ import { FinancialReportingService } from '../financial-reporting/financial-repo
 import { CashFlowWaterfallDto } from './dto/cash-flow-waterfall.dto';
 import { startOfYear, endOfDay, format } from 'date-fns';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class DashboardService {
@@ -38,15 +39,17 @@ export class DashboardService {
     private readonly chartOfAccountsService: ChartOfAccountsService,
     private readonly inventoryService: InventoryService,
     @Inject(CACHE_MANAGER) private cacheManager: cacheManager_1.Cache,
-    private readonly dataSource: DataSource,
-    @InjectRepository(Organization)
+    private readonly db: TenantUnitOfWork,
+    @InjectTenantRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
     private readonly financialReportingService: FinancialReportingService,
     private readonly accountBalances: AccountBalancesService,
+    /** The company's cash and bank accounts, by the rule its subledgers post with (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
   ) {}
 
   private async getFinancialMetrics(organizationId: string) {
-    const defaultLedger = await this.dataSource.getRepository(Ledger).findOneBy({ organizationId, isDefault: true });
+    const defaultLedger = await this.db.getRepository(Ledger).findOneBy({ organizationId, isDefault: true });
     if (!defaultLedger) {
         throw new BadRequestError('dashboard.no_default_ledger_has_configured_organization');
     }
@@ -68,7 +71,7 @@ export class DashboardService {
     // a margin or a ROE over every year at once describes no period anyone reports on (audit
     // 2026-11-07, IA-B04). Closing entries are left out so a closed year does not net to zero.
     const today = asOf.toISOString().slice(0, 10);
-    const [fiscalYear] = await this.dataSource.query(
+    const [fiscalYear] = await this.db.query(
       `SELECT to_char(start_date, 'YYYY-MM-DD') AS start FROM fiscal_years
         WHERE organization_id = $1 AND start_date <= $2 AND end_date >= $2
         ORDER BY start_date DESC LIMIT 1`,
@@ -266,20 +269,20 @@ export class DashboardService {
       return cachedData;
     }
 
-    const defaultLedger = await this.dataSource.getRepository(Ledger).findOneBy({ organizationId, isDefault: true });
+    const defaultLedger = await this.db.getRepository(Ledger).findOneBy({ organizationId, isDefault: true });
     if (!defaultLedger) {
       throw new BadRequestError('dashboard.no_default_ledger_has_configured_organization');
     }
 
     const today = new Date();
     const periodStart = startOfYear(today);
-    const [row]: Array<{ fcf: string | null }> = await this.dataSource.query(
+    const cash = await this.accountDetermination.accountsFor(this.db.manager, organizationId, [AccountRole.CASH, AccountRole.BANK]);
+    const cashAccounts = [cash[AccountRole.CASH], cash[AccountRole.BANK]].filter((id): id is string => !!id);
+    const [row]: Array<{ fcf: string | null }> = await this.db.query(
       `WITH cash AS (
          SELECT gl_account_id AS id FROM bank_accounts WHERE organization_id = $1
          UNION
-         SELECT default_cash_id FROM organization_settings WHERE organization_id = $1 AND default_cash_id IS NOT NULL
-         UNION
-         SELECT default_bank_id FROM organization_settings WHERE organization_id = $1 AND default_bank_id IS NOT NULL
+         SELECT id FROM unnest($5::uuid[]) AS id
        ),
        entries AS (
          SELECT je.id,
@@ -295,7 +298,7 @@ export class DashboardService {
           GROUP BY je.id
        )
        SELECT SUM(cash_delta) FILTER (WHERE NOT financing) AS fcf FROM entries`,
-      [organizationId, defaultLedger.id, format(periodStart, 'yyyy-MM-dd'), format(today, 'yyyy-MM-dd')],
+      [organizationId, defaultLedger.id, format(periodStart, 'yyyy-MM-dd'), format(today, 'yyyy-MM-dd'), cashAccounts],
     );
     const freeCashFlow = Number(row?.fcf ?? 0);
 
@@ -422,7 +425,7 @@ export class DashboardService {
     };
 
     for (const orgId of organizationIds) {
-      const defaultLedger = await this.dataSource
+      const defaultLedger = await this.db
         .getRepository(Ledger)
         .findOneBy({ organizationId: orgId, isDefault: true });
       if (!defaultLedger) {

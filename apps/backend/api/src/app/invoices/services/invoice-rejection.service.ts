@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { InvoiceLineItem } from '../entities/invoice-line-item.entity';
 import { InvoicesService } from '../invoices.service';
@@ -16,6 +16,7 @@ import { roundAmount, roundToCurrency } from '../../common/money';
 import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dto';
 import { CustomersService } from '../../customers/customers.service';
 import { AuthorityMessageView, authorityMessagesOf } from '../../markets';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** What the screen offers for a document the authority holds no valid document for. */
 export interface InvoiceRejectionState {
@@ -68,7 +69,7 @@ export class InvoiceRejectionService {
   private readonly logger = new Logger(InvoiceRejectionService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly invoices: InvoicesService,
     private readonly rejections: FiscalRejectionService,
     private readonly fiscalSubmissions: FiscalSubmissionService,
@@ -79,7 +80,7 @@ export class InvoiceRejectionService {
 
   /** Where the document stands with the authority, and what may be done with it. */
   async state(invoiceId: string, organizationId: string): Promise<InvoiceRejectionState> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const invoice = await manager.findOne(Invoice, { where: { id: invoiceId, organizationId } });
     if (!invoice) throw new NotFoundError('invoices.invoice_id_not_found', { id: invoiceId });
     const submission = await manager.findOne(FiscalSubmission, { where: { invoiceId, organizationId } });
@@ -103,7 +104,7 @@ export class InvoiceRejectionService {
 
   /** Send the corrected document again, as a new e-CF of the same sale. */
   async reissue(invoiceId: string, dto: ReissueRejectedDto, organizationId: string, actorUserId: string | null): Promise<Invoice> {
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const saved = await this.db.transaction(async (manager) => {
       const invoice = await this.lockInvoice(manager, invoiceId, organizationId);
       const locked = await this.rejections.lockUnreceived(manager, organizationId, { invoiceId });
       const { submission, cause } = locked;
@@ -172,7 +173,7 @@ export class InvoiceRejectionService {
 
     this.eventEmitter.emit('invoice.fiscal-reissued', { invoice: saved, actorUserId });
     this.logger.log(`Documento ${saved.invoiceNumber} reemitido corregido como ${saved.fiscalNumber ?? '—'}.`);
-    runAsTenantJob(this.dataSource, organizationId, () => this.fiscalSubmissions.process(saved.id, organizationId)).catch((error) =>
+    this.db.run(organizationId, () => this.fiscalSubmissions.process(saved.id, organizationId)).catch((error) =>
       this.logger.error(`Fiscal transmission for ${saved.invoiceNumber} failed: ${(error as Error).message}`),
     );
     return saved;
@@ -183,7 +184,7 @@ export class InvoiceRejectionService {
    * never received is withdrawn — annulled without being sent.
    */
   async annul(invoiceId: string, dto: AnnulRejectedDto, organizationId: string, actorUserId: string | null): Promise<Invoice> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const invoice = await this.lockInvoice(manager, invoiceId, organizationId);
       const locked = await this.rejections.lockUnreceived(manager, organizationId, { invoiceId });
       const { submission, cause } = locked;

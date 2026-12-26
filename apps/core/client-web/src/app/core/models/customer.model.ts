@@ -34,16 +34,11 @@ export interface Customer {
   taxpayerType?: string | null;
   /** The tax regime of its own they are under, by a code of the market's; null under the ordinary one. */
   taxRegime?: string | null;
-  /** The terms as they are printed on the document: "Neto 30", "Contado". */
-  paymentTerms?: string | null;
   /**
-   * How many days after issue this customer's invoices fall due.
-   *
-   * Null leaves the organization's default in force; zero means due on receipt. Without it every
-   * invoice opened due on the day it was issued, and the ageing report called it overdue the next
-   * morning.
+   * The company payment term this customer's documents fall due under (ARQ-11); null: the company
+   * default. It replaces a sentence and a number of days that nothing kept consistent.
    */
-  paymentTermDays?: number | null;
+  paymentTermId?: string | null;
   /** The price list this customer buys at; null: the default list for the currency (FAC-PL-01). */
   priceListId?: string | null;
   /** Whether the company's automatic payment reminders go to this customer. */

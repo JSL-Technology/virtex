@@ -2,6 +2,7 @@ import { InvoiceRejectionService } from './invoice-rejection.service';
 import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../../einvoicing/entities/fiscal-submission.entity';
 import { UnreceivedCause } from '../../einvoicing/services/fiscal-rejection.service';
+import { unitOfWorkOver } from '../../shared/tenancy/testing';
 
 /**
  * QA-05 (QA 2026-12-19): the E440000000001 charged ITBIS, its regime's rules refused to build it
@@ -63,7 +64,8 @@ describe('InvoiceRejectionService — a document the authority never received (Q
       }),
       save: jest.fn(async (value: unknown) => value),
     };
-    const dataSource: any = { transaction: jest.fn(async (work: (m: unknown) => unknown) => work(manager)), manager };
+    // The application's unit of work over this manager: `transaction` and `run` are its own.
+    const db = unitOfWorkOver(manager);
     const rejections: any = {
       lockUnreceived: jest.fn(async () => locked),
       archive: jest.fn(async () => ({ id: 'rej-1', organizationId: 'org-1' })),
@@ -84,7 +86,7 @@ describe('InvoiceRejectionService — a document the authority never received (Q
     const posting: any = { postCancellation: jest.fn(async () => ({ revenueEntryId: 'je-1', costEntryId: null })) };
     const events: any = { emit: jest.fn() };
     const customers: any = { resolveIdentityDocument: jest.fn() };
-    const service = new InvoiceRejectionService(dataSource, invoices, rejections, submissions, posting, events, customers);
+    const service = new InvoiceRejectionService(db, invoices, rejections, submissions, posting, events, customers);
     return { service, document, locked, manager, rejections, invoices, submissions, posting };
   };
 

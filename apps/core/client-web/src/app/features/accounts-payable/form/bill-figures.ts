@@ -1,5 +1,5 @@
 import type { VendorBillQuoteRequest } from '../../../core/services/accounts-payable';
-import { roundTyped } from '@virtex/shared/money';
+import { minorUnitsFor, roundToCurrency, roundTyped } from '@virtex/shared/types';
 
 /** The parts of the bill form its figures depend on, as the form holds them. */
 export interface BillFormValue {
@@ -130,18 +130,28 @@ export interface BillTotals {
  * typed, and the withholding it last gave. Shown, never sent — the bill is recorded with the server's.
  */
 export function estimatedTotals(value: BillFormValue, stated: StatedFigures, suggested: { taxWithheld: number; incomeTaxWithheld: number }): BillTotals {
-  const totals = value.lines.map((line) => lineTotal(line));
-  const subtotal = round2(totals.reduce((sum, total) => sum + total, 0));
-  const taxAmount = round2(
-    taxIsTyped(value) ? (stated.taxAmount ?? 0) : totals.reduce((sum, total, index) => sum + round2(total * (value.lines[index].taxRate ?? 0)), 0),
+  // In the bill's currency's minor units, as the server rounds them (ARQ-05); two decimals until
+  // the currency is known.
+  const currency = value.currencyCode ?? '';
+  const round = (amount: number) => roundToCurrency(amount, currency);
+  const totals = value.lines.map((line) => lineTotal(line, currency));
+  const subtotal = round(totals.reduce((sum, total) => sum + total, 0));
+  const taxAmount = round(
+    taxIsTyped(value) ? (stated.taxAmount ?? 0) : totals.reduce((sum, total, index) => sum + round(total * (value.lines[index].taxRate ?? 0)), 0),
   );
-  const withheld = round2((stated.taxWithheld ?? suggested.taxWithheld) + (stated.incomeTaxWithheld ?? suggested.incomeTaxWithheld));
-  const total = round2(subtotal + taxAmount + (stated.exciseAmount ?? 0) + (stated.otherTaxes ?? 0) + (stated.serviceCharge ?? 0));
-  return { subtotal, taxAmount, withheld, total, payable: round2(total - withheld) };
+  const withheld = round((stated.taxWithheld ?? suggested.taxWithheld) + (stated.incomeTaxWithheld ?? suggested.incomeTaxWithheld));
+  const total = round(subtotal + taxAmount + (stated.exciseAmount ?? 0) + (stated.otherTaxes ?? 0) + (stated.serviceCharge ?? 0));
+  return { subtotal, taxAmount, withheld, total, payable: round(total - withheld) };
 }
 
-export function lineTotal(line: Pick<BillLineValue, 'quantity' | 'unitPrice'>): number {
-  return round2(Number(line.quantity ?? 0) * Number(line.unitPrice ?? 0));
+/** A line's amount, rounded to `currency`'s minor units as the server rounds it. */
+export function lineTotal(line: Pick<BillLineValue, 'quantity' | 'unitPrice'>, currency = ''): number {
+  return roundToCurrency(Number(line.quantity ?? 0) * Number(line.unitPrice ?? 0), currency);
+}
+
+/** The smallest amount `currency` writes: 0.01 for most, 1 for a currency without minor units. */
+export function minorUnitOf(currency = ''): number {
+  return 10 ** -minorUnitsFor(currency);
 }
 
 /**
@@ -149,11 +159,11 @@ export function lineTotal(line: Pick<BillLineValue, 'quantity' | 'unitPrice'>): 
  * rates: 180 on 1,000 is 18 % on every line. Null when no single rate gives it — a mix of taxed and
  * exempt lines, which only a person can tell apart.
  */
-export function uniformRateOf(lineTotals: readonly number[], taxAmount: number, rates: readonly number[]): number | null {
+export function uniformRateOf(lineTotals: readonly number[], taxAmount: number, rates: readonly number[], currency = ''): number | null {
   if (lineTotals.length === 0 || lineTotals.every((total) => total === 0)) return null;
-  const tolerance = lineTotals.length * 0.01 + 1e-9;
+  const tolerance = lineTotals.length * minorUnitOf(currency) + 1e-9;
   const matching = rates.filter((rate) => {
-    const tax = lineTotals.reduce((sum, total) => sum + round2(total * rate), 0);
+    const tax = lineTotals.reduce((sum, total) => sum + roundToCurrency(total * rate, currency), 0);
     return Math.abs(tax - taxAmount) <= tolerance;
   });
   return matching.length === 1 ? matching[0] : null;

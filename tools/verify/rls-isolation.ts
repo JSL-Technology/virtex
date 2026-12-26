@@ -9,6 +9,7 @@ import {
   GLOBAL_TABLES,
   INHERITED_TENANT_TABLES,
   MATERIALIZED_VIEWS,
+  SCOPED_TABLES,
   classifiedName,
   coverageGaps,
 } from '../../apps/backend/api/src/app/shared/tenancy/tenant-table-classification';
@@ -40,6 +41,11 @@ const APP = { ...OWNER, user: 'virtex_app', password: process.env['APP_DB_PASSWO
 
 const ORG_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+/** Two people, for the tables whose rows are a person's (AUDIT-008); `verify:rls-runtime` uses them. */
+const PERSON_A = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+const PERSON_B = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
+const ROLE_OF_B = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
+const ROLE_OF_A = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
 
 let failures = 0;
 
@@ -61,6 +67,40 @@ async function main() {
     INSERT INTO organizations (id, legal_name, slug)
     VALUES ($1,'Empresa A','empresa-a-rls'), ($2,'Empresa B','empresa-b-rls')
     ON CONFLICT (id) DO NOTHING`, [ORG_A, ORG_B]);
+  // The application can delete no notice (no DELETE policy), so the previous run's go here.
+  await owner.query(`DELETE FROM notification WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  await owner.query(`
+    INSERT INTO users (id, email, "firstName", "lastName")
+    VALUES ($1, 'persona-a-rls@example.com', 'Persona', 'A'), ($2, 'persona-b-rls@example.com', 'Persona', 'B')
+    ON CONFLICT (id) DO NOTHING`, [PERSON_A, PERSON_B]);
+  // Each a member of one company, and of no other: what a company's reach over its members' rows is
+  // measured by. A run against a database without the policies may have left one more behind.
+  await owner.query(
+    `DELETE FROM user_organizations
+      WHERE (user_id = $1 AND organization_id <> $2) OR (user_id = $3 AND organization_id <> $4)`,
+    [PERSON_A, ORG_A, PERSON_B, ORG_B],
+  );
+  await owner.query(`
+    INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($3, $4)
+    ON CONFLICT (user_id, organization_id) DO NOTHING`, [PERSON_A, ORG_A, PERSON_B, ORG_B]);
+  await owner.query(`DELETE FROM push_subscription WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  // The passkey `verify:rls-runtime` signs in with and manages: `PERSON_A`'s, and nobody else's.
+  await owner.query(`DELETE FROM passkeys WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  await owner.query(
+    `INSERT INTO passkeys ("credentialID", "publicKey", counter, transports, "userId", name) VALUES ('cred-rls-a', 'a2V5', 0, 'internal', $1, 'Llave de A')`,
+    [PERSON_A],
+  );
+  // A role of B for the invitations `verify:rls-runtime` sends, and none of theirs left from before.
+  await owner.query(`DELETE FROM organization_invitations WHERE user_id IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  // The acceptances `verify:rls-runtime` records: the application may not delete them.
+  await owner.query(`DELETE FROM legal_acceptances WHERE user_id IN ($1, $2)`, [PERSON_A, PERSON_B]);
+  await owner.query(`
+    INSERT INTO roles (id, name, permissions, organization_id) VALUES ($1, 'Lector RLS', 'invoices:read', $2), ($3, 'Contador RLS', 'invoices:read', $4)
+    ON CONFLICT (id) DO NOTHING`, [ROLE_OF_B, ORG_B, ROLE_OF_A, ORG_A]);
+  // `PERSON_A` holds a role in each company, for the principal `verify:rls-runtime` builds.
+  await owner.query(`
+    INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2), ($1, $3)
+    ON CONFLICT (user_id, role_id) DO NOTHING`, [PERSON_A, ROLE_OF_A, ROLE_OF_B]);
 
   for (const [org, tag] of [[ORG_A, 'A'], [ORG_B, 'B']] as const) {
     await owner.query(
@@ -147,7 +187,9 @@ async function main() {
   // relaciona a una persona con varias empresas (`user_organizations`) o que lee su destinatario
   // desde otra empresa (`organization_invitations`) lleva `organization_id` obligatorio y aun así
   // no puede llevar la política — se la ocultaría a quien debe verla —.
-  const declaredCrossTenant = new Set(CROSS_TENANT_TABLES.map((entry) => entry.table));
+  // Y las de políticas propias (AUDIT-008), cuya fila es de dos empresas o de una persona: su
+  // aislamiento lo comprueba 6-ter, política por política.
+  const declaredCrossTenant = new Set([...CROSS_TENANT_TABLES, ...SCOPED_TABLES].map((entry) => entry.table));
   check('ninguna tabla con empresa obligatoria queda sin política',
     unprotected.rows
       .map((r: { table_schema: string; table_name: string }) => classifiedName(r.table_schema, r.table_name))
@@ -165,6 +207,29 @@ async function main() {
      ORDER BY 1`);
   check('el dueño del esquema puede mantener toda tabla con política (SELECT virtex_let_owner_maintain() al final de la migración)',
     closedToOwner.rows.map((r: { name: string }) => r.name), []);
+
+  // 6-ter. Lo que `virtex_app` puede hacer en una tabla con RLS lo dicen sus políticas: un permiso
+  // que ninguna usa no alcanza ninguna fila, o la alcanza por una política que no es de esta versión.
+  // Así quedaron, por ejemplo, los cuatro de `verification_codes` cuando la tabla pasó a sus
+  // funciones: solo los usaba `previous_version_sessions`, y un `SET` bastaba para usarlos (F-17).
+  // `virtex_app` recibe los cuatro en toda tabla nueva por omisión, así que la migración que la
+  // protege retira los que sus políticas no usan.
+  const unusedPrivileges = await owner.query(`
+    SELECT c.oid::regclass::text AS name, string_agg(p.privilege, ',' ORDER BY p.privilege) AS privileges
+      FROM pg_class c
+      CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS p(privilege)
+     WHERE c.relkind IN ('r', 'p') AND c.relrowsecurity
+       AND c.relnamespace::regnamespace::text = ANY($1::text[])
+       AND (has_table_privilege('virtex_app', c.oid, p.privilege)
+            OR (p.privilege <> 'DELETE' AND has_any_column_privilege('virtex_app', c.oid, p.privilege)))
+       AND NOT EXISTS (
+         SELECT 1 FROM pg_policy pol
+          WHERE pol.polrelid = c.oid
+            AND pol.polcmd IN ('*', CASE p.privilege WHEN 'SELECT' THEN 'r' WHEN 'INSERT' THEN 'a' WHEN 'UPDATE' THEN 'w' ELSE 'd' END)
+            AND (pol.polroles @> ARRAY[0::oid] OR pol.polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'virtex_app')]))
+     GROUP BY 1 ORDER BY 1`, [APPLICATION_SCHEMAS]);
+  check('todo permiso de virtex_app en una tabla con RLS lo usa alguna política suya',
+    unusedPrivileges.rows.map((r: { name: string; privileges: string }) => `${r.name} ${r.privileges}`), []);
 
   // 6-bis. La comprobación de arriba solo puede ver las columnas que se llaman
   // `organization_id`. Catorce tablas se llamaban `"organizationId"` —sus entidades no declaraban
@@ -218,12 +283,44 @@ async function main() {
   check('la clasificación no nombra tablas que ya no existen', stale, []);
 
   // Y una tabla declarada «sin inquilino» que ADEMÁS lleva política es una contradicción: o la
-  // clasificación miente o la política sobra. En ambos casos alguien tiene que mirar.
+  // clasificación miente o la política sobra. En ambos casos alguien tiene que mirar. Cualquier
+  // política, no solo `tenant_isolation`, y también RLS activado sin ninguna: una tabla con
+  // políticas propias se declara en SCOPED_TABLES, donde se comprueba que rijan.
+  const byName = new Map(baseTables.map((row) => [classifiedName(row.schema, row.table), row]));
   const contradictory = [...GLOBAL_TABLES, ...CROSS_TENANT_TABLES]
     .map((entry) => entry.table)
-    .filter((table) => protectedTables.has(table))
+    .filter((table) => {
+      const row = byName.get(table);
+      return Boolean(row && (row.protected || row.rls || (row.policies ?? []).length));
+    })
     .sort();
   check('ninguna tabla declarada sin inquilino lleva política', contradictory, []);
+
+  // Las de políticas propias: RLS activado y forzado, cada política declarada instalada, y ninguna
+  // que no se declare: toda política es permisiva, y una de más abriría por OR lo que las suyas
+  // acotan. `tenant_isolation` incluida, salvo donde se declara.
+  check('toda tabla con políticas propias tiene instaladas las suyas y ninguna más, con RLS forzado', gaps.scopedUnenforced, []);
+  // Donde se declara (el rastro de filas, que la versión anterior reconoce por ella como tabla de
+  // empresa), solo lee: la de una tabla de empresa normal es FOR ALL y le dejaría escribir.
+  const scopedTenantPolicies = await owner.query(
+    `SELECT CASE WHEN schemaname = 'public' THEN tablename ELSE schemaname || '.' || tablename END AS name, cmd
+       FROM pg_policies WHERE policyname = 'tenant_isolation'`,
+  );
+  const declaresTenantPolicy = new Set(
+    SCOPED_TABLES.filter((entry) => entry.companyReadNamedTenantIsolation).map((entry) => entry.table),
+  );
+  check(
+    'una tabla con políticas propias que declara tenant_isolation la lleva solo para leer',
+    scopedTenantPolicies.rows
+      .filter((row: { name: string; cmd: string }) => declaresTenantPolicy.has(row.name) && row.cmd !== 'SELECT')
+      .map((row: { name: string }) => row.name),
+    [],
+  );
+  check(
+    'toda tabla con políticas propias que lleva tenant_isolation la declara',
+    SCOPED_TABLES.map((entry) => entry.table).filter((table) => protectedTables.has(table) && !declaresTenantPolicy.has(table)),
+    [],
+  );
 
   // Toda hija declarada tiene que tener política de verdad: declararla y no instalarla es
   // exactamente el silencio que esto viene a eliminar.
@@ -265,6 +362,7 @@ async function main() {
 
   console.log(
     `  · ${protectedTables.size} tabla(s) con política; ` +
+    `${SCOPED_TABLES.length} con políticas propias; ` +
     `${INHERITED_TENANT_TABLES.length} heredan de un padre declarado; ` +
     `${GLOBAL_TABLES.length} globales por diseño; ` +
     `${CROSS_TENANT_TABLES.length} de identidad/tenencia; ` +

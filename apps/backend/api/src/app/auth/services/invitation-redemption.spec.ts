@@ -2,7 +2,10 @@ import { DataSource } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { PasswordRecoveryService } from './password-recovery.service';
+import { CredentialStore } from '../../users/persistence/credential-store';
+import { PeopleDirectory } from '../../users/persistence/people-directory';
 import { createHash } from 'node:crypto';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 /**
  * Redeeming an invitation, against a real Postgres: what was wrong lived in what TypeORM writes.
@@ -11,52 +14,51 @@ import { createHash } from 'node:crypto';
  *    the hash stayed in the row after it had served its purpose.
  *  - Two concurrent redemptions of the same link could both find the pending row and both set a
  *    password. The token is now consumed by one conditional UPDATE, which exactly one wins.
+ *  - The password they chose is theirs: written as them, in the transaction that consumes the
+ *    link, into the credentials row the database opened with them (`UserSecurityRowSecurity1790201800000`).
+ *  - Nobody is signed in to find whose link it is, and the person's row is theirs: the holder is
+ *    found and the invitation spent through bounded functions (`UserRowSecurity1790201900000`).
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('invitation redemption', () => {
   jest.setTimeout(120_000);
 
+  // AUDIT-005: everything, fixtures included, as the application role (RLS on): the company is
+  // created as signup creates it, and the invited person as the company that invites them.
+  let db: AppRoleHarness;
   let ds: DataSource;
   let org: Organization;
   let service: PasswordRecoveryService;
 
   beforeAll(async () => {
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await ds.initialize();
+    db = await openAppRoleHarness();
+    ({ app: ds } = db);
     org = await ds.getRepository(Organization).save({ legalName: `INV ${Date.now()}` } as Organization);
 
     const passwordService = {
       assertNotBreached: jest.fn().mockResolvedValue(undefined),
       hash: jest.fn().mockResolvedValue('argon2id$test'),
     };
+    // The repository production injects: it follows the unit of work's connection, so the link is
+    // consumed in the transaction that writes the password.
     service = new PasswordRecoveryService(
-      ds.getRepository(User),
+      db.uow.getRepository(User),
       {} as never,
-      {} as never,
+      { invalidate: jest.fn().mockResolvedValue(undefined) } as never,
       passwordService as never,
       {} as never,
       {} as never,
+      db.uow,
+      new CredentialStore(db.uow),
+      new PeopleDirectory(db.uow),
     );
   });
 
   afterAll(async () => {
-    await ds?.destroy();
+    await db?.close();
   });
 
   async function invited(rawToken: string): Promise<User> {
-    return ds.getRepository(User).save({
+    return db.asTenant(org.id, (manager) => manager.getRepository(User).save({
       firstName: 'Invitada',
       lastName: 'Prueba',
       email: `inv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`,
@@ -64,22 +66,39 @@ describeWithDb('invitation redemption', () => {
       status: UserStatus.PENDING,
       invitationToken: createHash('sha256').update(rawToken).digest('hex'),
       invitationTokenExpires: new Date(Date.now() + 60 * 60 * 1000),
-    } as unknown as User);
+    } as unknown as User));
   }
 
   it('clears the token in the database once redeemed', async () => {
     const raw = `tok-${Math.random().toString(36).slice(2)}`;
     const user = await invited(raw);
 
-    await service.setPasswordFromInvitation({ token: raw, password: 'Una-clave-larga-1' } as never);
+    expect(await service.setPasswordFromInvitation({ token: raw, password: 'Una-clave-larga-1' } as never)).toBe(user.id);
 
-    const [row] = await ds.query(
-      `SELECT "invitationToken", "invitationTokenExpires", status FROM users WHERE id = $1`,
+    const [row] = await db.admin.query(
+      `SELECT "invitationToken", "invitationTokenExpires", status, is_email_verified FROM users WHERE id = $1`,
       [user.id],
     );
     expect(row.invitationToken).toBeNull();
     expect(row.invitationTokenExpires).toBeNull();
     expect(row.status).toBe(UserStatus.ACTIVE);
+    expect(row.is_email_verified).toBe(true);
+    const [credentials] = await db.admin.query(`SELECT password_hash FROM user_security WHERE user_id = $1`, [user.id]);
+    expect(credentials).toEqual({ password_hash: 'argon2id$test' });
+  });
+
+  it('gives the link back when the password cannot be written', async () => {
+    const raw = `tok-${Math.random().toString(36).slice(2)}`;
+    const user = await invited(raw);
+    // A person whose credentials row is missing: the invariant broken on purpose, by the owner.
+    await db.admin.query(`DELETE FROM user_security WHERE user_id = $1`, [user.id]);
+
+    await expect(service.setPasswordFromInvitation({ token: raw, password: 'Una-clave-larga-1' } as never)).rejects.toThrow(
+      /every person has a row/,
+    );
+
+    const [row] = await db.admin.query(`SELECT "invitationToken" IS NOT NULL AS pending, status FROM users WHERE id = $1`, [user.id]);
+    expect(row).toEqual({ pending: true, status: UserStatus.PENDING });
   });
 
   it('lets exactly one of two concurrent redemptions through', async () => {

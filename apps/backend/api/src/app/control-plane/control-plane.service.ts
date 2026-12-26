@@ -1,12 +1,13 @@
+import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
 import { Injectable } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { TenantDirectoryPort } from '../shared/tenancy/ports/tenant-directory.port';
 import { ConflictError, ForbiddenError, InternalServerError } from '../i18n/localized.exception';
 import { PlanChangeReason } from '../saas/plan-change';
 import { OrganizationMemberRole } from './entities/organization-member.entity';
 import { TenantStatus } from './entities/tenant.entity';
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Where a legal entity is: its tenant, that tenant's state and cell, and the customer it belongs to. */
 export interface LegalEntityPlacement {
@@ -36,12 +37,12 @@ const CONTRACT_ADMINISTRATORS: readonly OrganizationMemberRole[] = [Organization
 @Injectable()
 export class ControlPlaneService implements TenantDirectoryPort {
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly subscriptions: SubscriptionsService,
   ) {}
 
   async tenantsOf(legalEntityIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
-    const placements = await this.placementsOf(this.dataSource.manager, legalEntityIds);
+    const placements = await this.placementsOf(this.db.manager, legalEntityIds);
     return new Map(placements.map((placement) => [placement.legalEntityId, placement.tenantId]));
   }
 
@@ -137,17 +138,23 @@ export class ControlPlaneService implements TenantDirectoryPort {
     }
 
     // The company and those it controls today — the part of its old tenant that is its group.
-    const moving: Array<{ id: string }> = await manager.query(
-      `WITH RECURSIVE "below" ("id") AS (
-         SELECT $1::uuid
-         UNION
-         SELECT s."subsidiary_organization_id"
-           FROM "organization_subsidiaries" s
-           JOIN "below" b ON s."parent_organization_id" = b."id"
-          WHERE s."control_ended_on" IS NULL OR s."control_ended_on" > CURRENT_DATE
-       )
-       SELECT o."id" FROM "below" b JOIN "organizations" o ON o."id" = b."id" WHERE o."tenant_id" = $2`,
-      [subsidiaryId, subsidiary.tenantId],
+    // Read AS the company that moves: its links live in its own tenant, and the structure is
+    // visible only inside the tenant of the company asking (AUDIT-008), so read from the parent's
+    // context the companies below it would not be found and would stay behind in the old tenant,
+    // splitting the group. The person administers it (`linkSubsidiary` checked that first).
+    const moving: Array<{ id: string }> = await actAsTenantWithin(manager, subsidiaryId, () =>
+      manager.query(
+        `WITH RECURSIVE "below" ("id") AS (
+           SELECT $1::uuid
+           UNION
+           SELECT s."subsidiary_organization_id"
+             FROM "organization_subsidiaries" s
+             JOIN "below" b ON s."parent_organization_id" = b."id"
+            WHERE s."control_ended_on" IS NULL OR s."control_ended_on" > CURRENT_DATE
+         )
+         SELECT o."id" FROM "below" b JOIN "organizations" o ON o."id" = b."id" WHERE o."tenant_id" = $2`,
+        [subsidiaryId, subsidiary.tenantId],
+      ),
     );
     const movingIds = moving.map((row) => row.id);
     // Their subscriptions first: the move releases the tenant it empties, and with it the customer

@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 import { authorityMessagesOf } from '../../markets';
@@ -19,6 +18,7 @@ import { ReceivedAuthorityStatus } from '../../contracts/fiscal-records/received
 import { ReceivedDocumentVerificationService } from './received-document-verification.service';
 import type { ReceivedAnswersPort } from '../regimes/fiscal-document-events.port';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A customer's answer to a document the company issued to it. */
 export interface CustomerAnswer {
@@ -54,11 +54,11 @@ const NOT_DELIVERED: readonly string[] = [
 @Injectable()
 export class ReceivedDocumentAnswersService implements ReceivedDocumentAnswers, OnModuleInit {
   constructor(
-    @InjectRepository(FiscalDocumentEvent)
+    @InjectTenantRepository(FiscalDocumentEvent)
     private readonly events: Repository<FiscalDocumentEvent>,
-    @InjectRepository(FiscalCounterpartyDelivery)
+    @InjectTenantRepository(FiscalCounterpartyDelivery)
     private readonly deliveries: Repository<FiscalCounterpartyDelivery>,
-    @InjectRepository(ReceivedFiscalDocument)
+    @InjectTenantRepository(ReceivedFiscalDocument)
     private readonly received: Repository<ReceivedFiscalDocument>,
     private readonly regimes: FiscalRegimeRegistry,
     private readonly verification: ReceivedDocumentVerificationService,

@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { ClusterGauges } from '../../../shared/observability/cluster-gauges';
 import { processIsEnding } from '../../../shared/process/ending';
 import { ExclusiveJob } from '../../../shared/scheduling/exclusive-job';
@@ -10,6 +9,7 @@ import { externalEffectAllowed, ExternalEffect } from '../../../config/external-
 import { DgiiCounterpartyDeliveryService } from './dgii-counterparty-delivery.service';
 import '../../services/fiscal-metrics';
 import { reconcilerConcurrency } from '../../services/fiscal-submission.reconciler';
+import { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const EVERY_MINUTES = 2;
@@ -29,7 +29,7 @@ export class DgiiCounterpartyDeliveryReconciler {
 
   constructor(
     private readonly deliveries: DgiiCounterpartyDeliveryService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly schedulerLock: SchedulerLockService,
     private readonly gauges: ClusterGauges,
   ) {}
@@ -42,9 +42,7 @@ export class DgiiCounterpartyDeliveryReconciler {
     let authorityUnreachable = false;
     const open = new Map<string, number>();
     await this.schedulerLock.runOnce('fiscal-counterparty-deliveries', slot(EVERY_MINUTES), () =>
-      forEachTenant(
-        this.dataSource,
-        async (organizationId) => {
+      this.db.forEachTenant(async (organizationId) => {
           await this.tally(organizationId, open);
           if (authorityUnreachable || processIsEnding()) return;
           const added = await this.deliveries.enqueue(organizationId);
@@ -74,7 +72,7 @@ export class DgiiCounterpartyDeliveryReconciler {
 
   /** This tenant's open deliveries, counted before the pass works on them. */
   private async tally(organizationId: string, open: Map<string, number>): Promise<void> {
-    const rows: Array<{ country_code: string; status: string; n: number }> = await this.dataSource.query(
+    const rows: Array<{ country_code: string; status: string; n: number }> = await this.db.query(
       `SELECT country_code, status, count(*)::int AS n FROM fiscal_counterparty_deliveries
         WHERE organization_id = $1 AND status IN ('PENDING', 'NOT_RECEIVED', 'FAILED')
         GROUP BY country_code, status`,

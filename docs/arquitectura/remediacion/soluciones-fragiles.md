@@ -1,0 +1,776 @@
+# Soluciones frágiles: hallazgos con evidencia y corrección de raíz
+
+Una solución frágil es la que funciona por una razón distinta de la que dice. Por ejemplo, una
+comprobación que pasa por accidente, un valor por defecto que esconde un caso no resuelto o un
+`catch` que se traga lo que debía detener. Este documento recoge las que se encontraron después de
+integrar `main`.
+
+Cada hallazgo trae:
+
+- el archivo y la línea;
+- el fragmento;
+- la prueba que lo demuestra;
+- la corrección de raíz y la prueba que la sostiene.
+
+Estado: I = implementado, P = probado, PG = probado en PostgreSQL real, CI = verificado en CI.
+
+## F-01 · El guard de alcance por empresa juzgaba una búsqueda por las 40 líneas siguientes
+
+**Evidencia.** `tools/verify/tenant-scope-guard.mjs` (antes de esta corrección) leía, para cada
+`findOne`/`findOneBy`, las 40 líneas a partir de la llamada:
+
+```js
+const forward = code.slice(index, index + WINDOW).join(' ');
+// …
+if ((UNSCOPED_BY_ID.test(forward) || UNSCOPED_BY_ID_SHORTHAND.test(forward)) && !MENTIONS_TENANT.test(forward))
+```
+
+Así, una búsqueda por id sin empresa pasaba si cualquier código dentro de esas 40 líneas mencionaba
+`organizationId`, aunque fuera otro método. Caso real: `UsersService.setOnlineStatus` hacía
+`this.userRepository.findOneBy({ id: userId })` y pasaba porque el método siguiente leía
+`user.organizationId`. Al mover ese método (5d-6), el guard empezó a fallar en una línea que nadie
+había tocado. Medido: el guard pasaba en el commit anterior. Acotado a la llamada, falla en 8
+sitios.
+
+**Corrección.** Cada búsqueda se juzga por sus propios argumentos. Los lee el parser de TypeScript,
+la alternativa oficial que `where-precedence` ya usaba en este repositorio, y se imprimen sin
+comentarios. No cuenta el receptor (`this.tenantRepository`) ni un comentario dentro de la llamada.
+Sí cuenta `where: { id: organizationId }`, porque ese id es la empresa. La cadena de un query
+builder sigue con su ventana, porque no tiene sintaxis que diga dónde acaba: el builder se crea en
+una sentencia y recibe su `where` en otra. Ese es el límite conocido del guard, documentado en él,
+y allí manda la RLS.
+
+**Los 8 sitios.**
+
+| Sitio | Qué era | Corrección |
+|---|---|---|
+| `workflows.service.ts`, `announcePending` | Una solicitud de aprobación buscada por id sin empresa | Recibe la empresa y busca dentro de ella. Los cuatro llamadores ya la tenían. |
+| `datasheet-variables.service.ts`, tres variables | La fila de la propia empresa por su id, que es la empresa, con una variable llamada `org` | Un solo lector, `ownCompany(organizationId, columnas)`. |
+| `users.service.ts`, `setOnlineStatus` | Escribía la presencia de cualquier persona por id | No tenía ningún llamador en `apps`, `libs` ni `tools`; se retira, con su oyente `user.status.changed`. |
+| `users.service.ts`, `findBasicById` | `users` es global | Marca con la razón: una identidad sin roles ni empresa, para el código de un solo uso. |
+| `is-organization-owner.policy.ts` | Pregunta si el id es una persona | Marca: la autoridad la decide la pertenencia, consultada justo debajo como la empresa del actor. |
+| `impersonation.service.ts` | La persona a suplantar, por id | Marca: debajo se rechaza a quien no sea miembro vivo de la empresa, con la misma respuesta que «no existe». |
+| `tenant-onboarding.service.ts` | `pending_registrations` por id | Marca: es del plano de control, anterior a toda empresa. |
+
+**Pruebas.**
+
+- `tools/verify/tenant-scope-guard.test.mjs`, 5 pruebas: el caso de `setOnlineStatus` se informa,
+  y los casos acotados no. Un comentario o el receptor no acotan nada. Se informa la línea del
+  método, que es donde se busca la marca. `npm run verify:tenant-scope` ejecuta estas pruebas
+  antes del guard.
+- `approval-flow.spec.ts`, «announces a request only to the company that raised it»: nombrada
+  como otra empresa dentro de la unidad de la que la creó, la solicitud no se anuncia. Nombrada
+  como la suya, sí. PostgreSQL, `virtex_app`.
+- `audit-adjustments.spec.ts` comprueba que el anuncio lleva la empresa.
+
+**Limitación que queda.** `users.is_online` no la escribe nadie, ni antes ni ahora: lo que llegaba a
+escribirla era `setOnlineStatus`, sin llamadores. La presencia en vivo viaja por el socket
+(`user-status-update`). Guardarla exige decidir qué significa con varias pestañas y varias
+instancias, y queda como trabajo de producto.
+
+Estado: I · P · PG.
+
+## F-02 · El límite de intentos de un código de un solo uso se contaba en memoria
+
+**Evidencia.** `auth/services/mfa-orchestrator.service.ts`, `verifyPublicCode` (lo mismo en
+`verifyEmailOtp`, `verifyPhoneOtp` y en `security-analysis.service.ts`, `validateTwoFactorCode`):
+
+```ts
+const record = await this.verificationCodeRepository.findOne({ where: { target, type } });
+// …
+record.attempts += 1;
+if (record.attempts > 5) { /* borra y rechaza */ }
+await this.verificationCodeRepository.save(record);
+const isValid = await argon2.verify(record.code, code);
+```
+
+Cada intento lee la fila, suma uno en memoria y guarda. Los intentos simultáneos leen todos la
+misma cuenta. Medido en PostgreSQL 16 como `virtex_app`, con el servicio real y antes de la
+corrección: 30 intentos simultáneos con un código erróneo contra un límite de 5 se evaluaron los
+30 (`auth.invalid_verification_code` ×30), y la fila quedó en `attempts = 1`. El límite de fuerza
+bruta (CWE-307, NIST SP 800-63B §5.2.2) se saltaba con concurrencia. El mismo código estaba copiado
+en cuatro sitios.
+
+Del mismo patrón:
+
+- emitir era un DELETE y luego un INSERT, así que dos envíos simultáneos dejaban dos códigos vivos;
+- nada borraba un código que no se usaba, y la tabla guardaba la dirección o el teléfono para
+  siempre;
+- las dos búsquedas no tenían índice.
+
+**Corrección.** La migración `1790201400000-VerificationCodeRowSecurity` (5e-2) hace que la base de
+datos cuente:
+
+- `verification_code_attempt` suma el intento en un solo UPDATE y devuelve la cuenta que cada uno
+  deja. Dos intentos nunca ven la misma.
+- `verification_code_issue` sustituye el código del dueño bajo un bloqueo consultivo de la
+  transacción, por dueño y tipo.
+- `verification_codes_purge_expired`, cada hora (`VerificationCodeRetentionService`), borra lo
+  caducado hace más de una hora.
+- Dos índices parciales, uno por cada búsqueda.
+
+El límite y la caducidad se deciden en un solo sitio, `VerificationCodeStore`. Los cuatro sitios
+llaman a él.
+
+**Pruebas.**
+
+- `verification-code-row-security.integration.spec.ts`, como `virtex_app`: 30 intentos simultáneos
+  dan exactamente 5 `invalid`, y después ni el código correcto entra. Diez envíos simultáneos dejan
+  una sola fila.
+- `verify:rls-runtime`, con el servicio real del alta: de 12 intentos simultáneos, se evalúan 5.
+
+Estado: I · P · PG.
+
+## F-03 · El corte del barrido de sesiones dependía de la zona horaria del servidor
+
+**Evidencia.** `auth/services/session.service.ts`, `runTokenCleanup`, antes de 5e-3:
+
+```ts
+const expirationDate = new Date();
+expirationDate.setDate(expirationDate.getDate() - retentionPeriod);
+const utcExpiration = new Date(Date.UTC(
+    expirationDate.getFullYear(),
+    expirationDate.getMonth(),
+    expirationDate.getDate()
+));
+```
+
+`getFullYear`, `getMonth` y `getDate` son de la fecha local. `Date.UTC` los toma como UTC. El
+corte cambia con la zona horaria del servidor y con el horario de verano. Además lo calcula el reloj
+de la aplicación, y se compara con `"expiresAt"` y `revoked_at` en la base de datos. Medido con
+Node, para el mismo instante (`2026-11-20T04:30:00Z`):
+
+| `TZ` | Corte | Horas hacia atrás |
+|---|---|---|
+| `UTC` | `2026-10-21T00:00:00Z` | 724,5 |
+| `America/New_York` | `2026-10-20T00:00:00Z` | 748,5 |
+
+Un día de diferencia según dónde corra, y ninguno es «hace 30 días» (720 h). Para
+`2026-12-26T05:00:00Z`, `Pacific/Pago_Pago` da `2026-11-25` y `UTC` da `2026-11-26`.
+
+**Corrección.** El corte lo calcula la base de datos, con el mismo reloj contra el que se compara:
+`refresh_tokens_purge(now() - make_interval(days => 30), 1000)`. La función rechaza un corte futuro.
+
+**Pruebas.** `refresh-token-row-security.integration.spec.ts`: el barrido real
+(`SessionService.handleTokenCleanup`) borra lo terminado hace 40 días y deja lo revocado hace una
+hora y lo vivo. La purga rechaza un corte futuro.
+
+Estado: I · P · PG.
+
+## F-04 · Una rotación cuya familia no aparecía se convertía en una sesión normal
+
+**Evidencia.** `auth/services/token.service.ts`, `familyFacts`, antes de 5e-3:
+
+```ts
+const first = await this.refreshTokenRepository.findOne({ where: { sessionId }, order: { createdAt: 'ASC' } });
+return {
+  impersonatorId: first?.impersonatorId ?? null,
+  impersonationOrganizationId: first?.impersonationOrganizationId ?? null,
+  openedAt: first?.createdAt ?? new Date(),
+  rememberMe: Boolean(first?.rememberMe),
+};
+```
+
+Una rotación hereda lo que la sesión es (una suplantación, con su empresa fija y su ventana de 30
+minutos desde que empezó). Si la familia no aparecía, los valores por defecto la convertían en una
+sesión normal de un mes, abierta ahora. Pasaba con una familia purgada, o leída en una unidad de
+trabajo que no la ve. Con RLS en `refresh_tokens`, esto último es lo que pasaría si una rotación
+corriera fuera de la persona: la suplantación dejaría de serlo, sin error.
+
+**Corrección.** Una rotación sin familia se rechaza (`AuthError.SESSION_EXPIRED`). `generateAuthResponse`
+corre en la unidad de trabajo de la persona que autentica (`withinPerson`), y ahí lee la familia.
+
+**Pruebas.** `refresh-token-row-security.integration.spec.ts`: una rotación de una familia que no
+existe se rechaza y no escribe ninguna fila. `impersonation-rotation.spec.ts` (como `virtex_app`):
+cada rotación de una suplantación conserva el suplantador, la empresa y la ventana.
+
+Estado: I · P · PG.
+
+## F-05 · Los códigos OAuth de los agentes no caducaban nunca de la tabla
+
+**Evidencia.** Un código sirve un minuto (`CODE_TTL_MS = 60_000`, `ai/mcp/mcp-oauth.service.ts`).
+En el commit `68fe4523`, ninguna línea del código de la aplicación borra de `mcp_oauth_codes`:
+
+```text
+$ git grep -n "codes\.delete\|DELETE FROM mcp_oauth_codes\|mcp_oauth_codes" 68fe4523 -- 'apps/backend/api/src/app/**/*.ts'
+#   (sin migraciones, pruebas ni la clasificación)
+apps/backend/api/src/app/ai/mcp/entities/mcp-oauth-code.entity.ts:4:@Entity({ name: 'mcp_oauth_codes' })
+…
+```
+
+Solo aparece la entidad. Cada consentimiento dejaba para siempre una fila con la persona, la empresa
+y la dirección del agente, usada o no. Datos personales sin finalidad (RGPD art. 5.1.e, LGPD art.
+16, Ley 172-13).
+
+**Corrección.** `mcp_oauth_codes_purge_expired()` (`McpOAuthCodeRowSecurity1790201600000`) borra los
+códigos caducados hace más de una hora. La llama cada hora `McpOAuthRetentionService`
+(`@ExclusiveJob`, una réplica). La hora conserva la respuesta «caducado» para quien llega tarde.
+
+**Pruebas.** `mcp-oauth-row-security.integration.spec.ts`: el servicio de retención real borra el
+código caducado hace dos horas y deja el caducado hace 30 minutos y el vivo.
+
+Estado: I · P · PG.
+
+## F-06 · Una reutilización concurrente de un token de refresco de agente dejaba vivo el par nuevo
+
+**Evidencia.** `ai/mcp/mcp-oauth.service.ts`, `refresh`, en `b228d573`:
+
+```ts
+const claimed = await this.tokens.update({ id: row.id, revokedAt: IsNull() }, { revokedAt: new Date() });
+if (!claimed.affected) {
+  await this.revokeFamily(row.familyId);
+  throw new OAuthError('invalid_grant', 'The refresh token was already used; the authorisation has been revoked.');
+}
+// …
+return this.issueTokens(row.clientId, row.userId, row.organizationId, scope, row.familyId);
+```
+
+Reclamar el token y escribir el par nuevo eran dos sentencias. Una reutilización que revocaba la
+familia entre las dos no veía el par que el ganador escribía después. La autorización que una
+reutilización debe terminar seguía viva (RFC 9700 §4.14.2). Medido en PostgreSQL 16 con el servicio
+real y `b228d573`: 20 carreras de 10 renovaciones simultáneas del mismo token. En las 20 hubo una
+rotación y 9 reutilizaciones. En **10 de las 20** la familia conservó 2 tokens vivos después de
+detectar la reutilización.
+
+Del mismo patrón: un alcance más amplio se comprobaba después de reclamar, así que una petición
+inválida gastaba el token.
+
+**Corrección.** `mcp_oauth_token_rotate` (`McpOAuthTokenRowSecurity1790201700000`) bloquea el token,
+comprueba el alcance antes de gastarlo, y lo gasta y escribe el par en la misma sentencia. Una
+reutilización concurrente espera el bloqueo y, con READ COMMITTED, su UPDATE de la familia ve el
+par ya confirmado.
+
+**Pruebas.** Las mismas 20 carreras con la corrección: **0 de 20** con tokens vivos.
+`mcp-oauth-row-security.integration.spec.ts` lo comprueba en cada ejecución: una rotación, 9
+reutilizaciones, ningún token vivo en la familia, y el token de acceso del ganador ya no se
+resuelve.
+
+Estado: I · P · PG.
+
+## F-07 · Los tokens de los agentes no se borraban nunca
+
+**Evidencia.** En el commit `68fe4523`, ninguna línea de la aplicación borra de `mcp_oauth_tokens`:
+
+```text
+$ git grep -n "tokens\.delete\|DELETE FROM mcp_oauth_tokens" 68fe4523 -- 'apps/backend/api/src/app/**/*.ts'
+apps/backend/api/src/app/einvoicing/regimes/do/dgii-counterparty-client.ts:137:        this.tokens.delete(tokenKey(organizationId, authBase));
+```
+
+La única coincidencia es un mapa en memoria de otro módulo. Cada autorización dada a un agente
+quedaba para siempre, con la persona, la empresa y el agente.
+
+**Corrección.** `mcp_oauth_tokens_purge_expired()` borra las autorizaciones cuyo último token caducó
+hace más de un día. Mientras viva alguno se quedan todos, también los gastados, porque son los que
+detectan una reutilización. La llama cada hora `McpOAuthRetentionService`.
+
+**Pruebas.** `mcp-oauth-row-security.integration.spec.ts`: se borra la autorización caducada hace
+dos días y queda entera la que tiene un token vivo, aunque su otro token caducara hace dos días.
+
+Estado: I · P · PG.
+
+## F-08 · Completar el segundo factor devolvía a la base de datos un código de respaldo ya gastado
+
+**Evidencia.** `auth/services/mfa-orchestrator.service.ts:363-368`, en `035ef052`:
+
+```ts
+// Reset attempts on successful 2FA
+if (user.security && (user.security.failedLoginAttempts > 0 || user.security.lockoutUntil)) {
+   user.security.failedLoginAttempts = 0;
+   user.security.lockoutUntil = null;
+   await this.userSecurityRepository.save(user.security);
+}
+```
+
+`user.security` es la copia que se leyó antes de comprobar el código. `save` escribe la fila
+entera desde esa copia, y con ella los códigos de respaldo y el último paso TOTP. Lo que otra
+petición hubiera cambiado mientras tanto se perdía. Además era redundante:
+`TokenService.generateAuthResponse` limpia el contador con una sentencia condicional
+(`resetLoginAttempts`).
+
+Medido en PostgreSQL 16 con el servicio real y `035ef052`. Una cuenta con 2 intentos fallidos y los
+códigos `[X, Y]`. Otra petición gasta `Y`. Esta completa el segundo factor con `X`:
+
+```text
+F08 {"spentByTheOtherRequest":"h:YYYY-YYYY","spentByThisOne":"h:XXXX-XXXX","leftInTheDatabase":["h:YYYY-YYYY"]}
+```
+
+El código `Y`, que ya se había usado, volvió a ser válido.
+
+**Corrección.** Se quitó el `save`. El contador lo limpia `resetLoginAttempts` con un UPDATE de sus
+dos columnas, como la persona, y los códigos de respaldo los gasta `burnBackupCode` con su propio
+UPDATE condicional. Ningún camino guarda ya la fila entera de credenciales desde una copia
+(`UserSecurityRowSecurity1790201800000`).
+
+**Pruebas.** `user-security-row-security.integration.spec.ts`, «F-08»: mismo escenario con el
+servicio real. Después queda `[]`.
+
+Estado: I · P · PG.
+
+## F-09 · Un enlace para restablecer la contraseña servía dos veces
+
+**Evidencia.** `auth/services/password-recovery.service.ts`, `resetPassword`, en `035ef052`. La
+persona se buscaba por el enlace (líneas 93-100) y la fila se guardaba entera al final (línea 153).
+En medio están la verificación del segundo factor, la comparación con la contraseña anterior, la
+consulta de contraseñas filtradas y el hash Argon2id, que juntas tardan decenas de milisegundos:
+
+```ts
+const user = await this.userRepository
+  .createQueryBuilder('user')
+  .innerJoinAndSelect('user.security', 'security')
+  .where('security.passwordResetToken = :tokenHash', { tokenHash })
+  .andWhere('security.passwordResetExpires > :now', { now: new Date() })
+  .getOne();
+// …
+user.security.passwordHash = await this.passwordService.hash(password);
+user.security.passwordResetToken = null;
+// …
+const saved = await saveIdentity(this.userRepository.manager, user);
+```
+
+Medido con el servicio real y `035ef052`, con 80 ms en el hash, la verificación y la consulta de
+filtradas (lo que tardan en producción). Dos restablecimientos simultáneos con el mismo enlace:
+
+```text
+F09 {"outcomes":["reset","reset"],"kept":"h:second-new-password"}
+```
+
+Los dos respondieron «contraseña cambiada». La primera persona cree que su contraseña es la suya,
+y la que queda es la de la otra petición.
+
+**Corrección.** `user_password_reset_holder` dice de quién es un enlace vivo, y nada más. El resto
+se hace como esa persona. El hash nuevo y el consumo del enlace van en una sola sentencia,
+condicionada al enlace (`CredentialStore.resetPassword`): de varias peticiones con el mismo enlace,
+escribe exactamente una. Las demás reciben `auth.verification_token_invalid_or_expired`.
+
+**Pruebas.** `user-security-row-security.integration.spec.ts`, «F-09»: tres restablecimientos
+simultáneos, uno escribe y dos se rechazan. El hash que queda es el del que escribió, el enlace se
+borra y la versión de token sube una vez.
+
+Estado: I · P · PG.
+
+## F-10 · La caducidad del enlace de restablecimiento dependía de la zona horaria de quien lo escribía
+
+**Evidencia.** `users/entities/user-security.entity.ts:45`, en `035ef052`:
+
+```ts
+@Column({ name: 'password_reset_expires', type: 'timestamp', nullable: true })
+```
+
+La columna era `timestamp without time zone`. El controlador de `pg` serializa un `Date` en la hora
+local del proceso, y la columna descarta el desplazamiento. Ninguna parte de la aplicación ni del
+`Dockerfile` fija `TZ`. Medido con el servicio real y `035ef052`: el mismo enlace de 15 minutos,
+escrito por procesos en tres zonas y leído contra `now()` en UTC:
+
+| `TZ` del proceso | Valor guardado | Segundos que le quedan |
+|---|---|---|
+| `UTC` | `2026-12-26 14:40:09` | 900 |
+| `America/Santo_Domingo` | `2026-12-26 10:40:20` | **−13 500** (nace caducado) |
+| `Asia/Tokyo` | `2026-12-26 23:40:31` | **33 300** (vive 9 h 15 min) |
+
+En un solo proceso con una zona fija la comparación de la aplicación coincidía consigo misma, y por
+eso no se veía. Se rompe en cuanto escriben y leen dos procesos con zonas distintas, o cambia la zona
+de la imagen, o compara la base de datos.
+
+**Corrección.** La columna pasa a `timestamptz`. La migración la convierte en una transacción con
+`TimeZone = UTC`, que coincide con lo que escribió el despliegue actual. Así PostgreSQL 12+ no
+reescribe la tabla. La caducidad la calcula la base de datos (`now() + make_interval(…)`) y se
+compara con el mismo reloj.
+
+**Pruebas.** `user-security-row-security.integration.spec.ts`, «F-10»: el tipo es
+`timestamp with time zone`. Leído en tres zonas de sesión, la diferencia de segundos restantes es de
+como mucho 1. La spec completa pasa también con el proceso en `America/Santo_Domingo` y en
+`Asia/Tokyo` (11/11 en cada una).
+
+Estado: I · P · PG.
+
+## F-11 · En una ráfaga de intentos fallidos, varios se creían el que bloqueó la cuenta
+
+**Evidencia.** `auth/services/security-analysis.service.ts:203-227`, en `035ef052`:
+
+```ts
+// `was_locked` is read from the row as it was BEFORE this statement (the `FROM` subquery sees
+// the pre-update snapshot), so the caller can tell the attempt that ENGAGED the lock from the
+// ones made while it was already on. Only the first deserves an email to the owner (QA C-09);
+UPDATE "user_security" us
+   SET "failed_login_attempts" = us."failed_login_attempts" + 1, "lockout_until" = CASE … END
+  FROM (SELECT "id", ("lockout_until" IS NOT NULL AND "lockout_until" > now()) AS was_locked
+          FROM "user_security" WHERE "id" = $1) prev
+ WHERE us."id" = $1 AND prev."id" = us."id"
+RETURNING us."failed_login_attempts", us."lockout_until", prev.was_locked
+```
+
+El comentario solo vale sin concurrencia. En READ COMMITTED, un UPDATE que espera el bloqueo de la
+fila vuelve a evaluar esa fila con su versión nueva, pero la subconsulta del `FROM` conserva la
+instantánea de antes de esperar. Todos los intentos que se pusieron en cola detrás del que bloqueó
+leyeron «no estaba bloqueada». El contador sí era exacto (`col = col + 1` usa la versión nueva).
+
+Cada intento que se cree «el que bloqueó» envía un correo de desbloqueo con un enlace nuevo, y
+cada enlace sustituye al anterior. Medido con el servicio real y `035ef052`: 10 ráfagas de 10
+intentos fallidos simultáneos. Las 10 contaron exactamente 10, y esto es cuántos dijeron «bloqueé
+yo» en cada ráfaga:
+
+```text
+F11 {"lockedNowPerBurst":[3,6,6,6,6,6,6,5,6,6]}
+```
+
+Son de 3 a 6 correos por bloqueo, y en todos menos el último el enlace ya no sirve. La espera del
+caché de `notifyLocked` (leer y luego escribir) no lo evitaba, porque compite igual.
+
+**Corrección.** `user_sign_in_failed` (`UserSecurityRowSecurity1790201800000`) primero bloquea la
+fila con `SELECT … FOR UPDATE` y lee su bloqueo, y después hace el UPDATE. Un intento concurrente
+espera el bloqueo y luego ve el que engendró el anterior. La primera versión de esta misma función
+copiaba la subconsulta, y la prueba nueva la detectó antes del commit (6 en una ráfaga).
+
+**Pruebas.** `user-security-row-security.integration.spec.ts`: 5 ráfagas de 10 intentos
+simultáneos. En cada una, exactamente un intento dice que bloqueó y el contador llega a 10. Con el
+cuerpo anterior de la función, la misma prueba falla («Received length: 6»).
+
+Estado: I · P · PG.
+
+## F-12 · La pertenencia de la empresa de casa la escribía el inicio de sesión
+
+**Evidencia.** `organizations/services/membership.service.ts:161-198`, en `01b6b1c9`:
+
+```ts
+// Self-heal only a MISSING row. A row that exists but is suspended is a decision, and
+// re-adding it here would silently undo it.
+!(await this.hasMembershipRow(userId, activeOrganizationId))
+…
+this.logger.warn(
+  { event: 'membership_row_missing', userId, organizationId: activeOrganizationId },
+  'Active organization has no user_organizations row; including it and self-healing.',
+);
+// `user_organizations` tiene política de aislamiento, y este remiendo se ejecuta durante
+// el INICIO DE SESIÓN …
+await this.db.run(activeOrganizationId, () => this.grant(userId, activeOrganizationId));
+```
+
+El propio comentario lo llama remiendo. Que una persona perteneciera a su casa dependía de que la
+escribiera el camino que la creó. El alta por SSO (`auth/services/enterprise-sso.service.ts:203-234`)
+no la escribía. La pertenencia aparecía en el primer inicio de sesión, desde una lectura, y hasta
+entonces nada la tenía.
+
+Medido con el código de `01b6b1c9` y el esquema anterior, como `virtex_app`: una persona dada de alta
+por SSO y su primer inicio de sesión.
+
+```text
+{"E2_ssoProvisioning":{"membershipRowsNow":1,"writtenBySignInSelfHeal":[{"event":"membership_row_missing",…}]}}
+```
+
+La única pertenencia que tenía la escribió el inicio de sesión.
+
+**Corrección.** `users_join_home` (`UserRowSecurity1790201900000`) escribe la pertenencia de la casa
+al crear a la persona o al cambiarle la casa, si falta. La migración escribe las que faltaban.
+`MembershipService.listFor` ya no escribe nada: la empresa activa que no figura en sus pertenencias
+no aparece.
+
+**Pruebas.** `users-row-security.integration.spec.ts`: una persona creada por su empresa tiene su
+pertenencia y su fila en el libro, y la aplicación no puede escribir el libro. Con el esquema
+anterior la prueba falla («Expected - 3 / Received + 1»).
+
+Estado: I · P · PG.
+
+## F-13 · Una empresa borraba de la plataforma a una persona cuya casa era otra
+
+**Evidencia.** `users/users.service.ts:468-474`, en `01b6b1c9`:
+
+```ts
+if ((await this.membershipService.leave(id, organizationId, manager)) === 'gone') {
+  // Nothing else refers to this person; the identity itself goes.
+  await manager.delete(User, { id });
+}
+```
+
+`membership_leave` respondía `gone` cuando a la persona no le quedaba ninguna pertenencia, sin mirar
+su casa. Una persona con casa en otra empresa y sin pertenencia allí era justo lo que dejaba el alta
+por SSO hasta el primer inicio de sesión (F-12). Si una empresa de la que era miembro la quitaba, el
+servicio borraba su identidad de toda la plataforma, y con ella su cuenta en su propia empresa.
+
+Medido con el código de `01b6b1c9` y el esquema anterior: la empresa A quita a una persona con casa
+en otra empresa.
+
+```text
+{"E3_removedByCompanyA":{"personHomedIn":"another company","personRowsLeft":0}}
+```
+
+**Corrección.** `membership_leave` decide con la persona bloqueada:
+
+- si le queda otra pertenencia, mueve allí la casa cuando era esta empresa y responde `stays`;
+- si no le queda ninguna y la casa era esta empresa o ninguna, borra a la persona y responde `gone`;
+- si no le queda ninguna pero la casa es otra empresa, responde `stays`.
+
+Borra la base de datos. Ninguna política de esta versión admite un `DELETE` sobre `users`: el permiso
+se conserva solo para la versión anterior, y se retira con ella (`tools/db/awaiting-removal.json`).
+`UsersService.remove` llama a `MembershipService.leave` y no borra nada.
+
+**Pruebas.** `users-row-security.integration.spec.ts`: la persona con casa en otra empresa se queda.
+Dos bajas simultáneas de la misma persona, en tres rondas: una espera a la otra y responden
+`['stays', 'gone']`. Con el esquema anterior fallan las dos («Received: "gone"» y el bloqueo que no
+espera).
+
+Estado: I · P · PG.
+
+## F-14 · Al terminar una suplantación, y al dar de alta una segunda empresa, el token salía con versión 0
+
+**Evidencia.** `auth/auth.facade.ts:90-96`, en `01b6b1c9`:
+
+```ts
+async stopImpersonation(impersonatingUser: AuthenticatedUser) {
+  const adminUser = await this.impersonationService.validateStopImpersonation(impersonatingUser);
+  …
+  return await this.tokenService.generateAuthResponse(adminUser);
+}
+```
+
+`adminUser` se leía sin sus credenciales, y el token toma la versión de ellas
+(`auth/services/token.service.ts:388`):
+
+```ts
+tokenVersion: user.security?.tokenVersion || 0,
+```
+
+Lo mismo pasaba con el fundador de una segunda empresa: la identidad ya existía y el alta la leía
+sin credenciales. Sin credenciales, el token se firma con versión 0. La renovación
+(`session.service.ts:109-110`) y el acceso comparan esa versión con la guardada, así que una persona
+que alguna vez cambió su contraseña o cerró todas sus sesiones recibía un token rechazado en su
+primera petición. El `|| 0` convertía «no lo cargué» en «versión 0».
+
+Medido con los servicios reales de `01b6b1c9`, con una versión guardada de 2:
+
+```text
+{"stored":2,"stopImpersonation":{"credentialsLoaded":false,"tokenVersion":0},
+ "secondCompanySignup":{"isNewIdentity":false,"credentialsLoaded":false,"tokenVersion":0}}
+```
+
+**Corrección.** El principal de quien termina una suplantación y el del fundador se leen como en
+cualquier inicio de sesión, con `UsersService.findUserByIdForAuth`, que trae las credenciales como
+la persona. Si la persona ya no existe, se dice (`auth.original_administrator_account_not_found`).
+
+**Pruebas.** `principal-token-version.integration.spec.ts`, con los servicios reales y como
+`virtex_app`: los dos caminos emiten la versión guardada (2).
+
+Estado: I · P · PG.
+
+## F-15 · `saveIdentity` no comprobaba que la fila hubiera cambiado
+
+**Evidencia.** `users/persistence/identity-writes.ts:34-45`, en `01b6b1c9`:
+
+```ts
+export async function saveIdentity(manager: EntityManager, user: User): Promise<User> {
+  …
+  delete holder.roles;
+  try {
+    await manager.save(User, user);
+  } finally { … }
+```
+
+El `save` de TypeORM emite el UPDATE y no mira cuántas filas cambió. Con las políticas de `users`, una
+fila que la unidad de trabajo ve pero no puede cambiar cambia cero filas sin error. Es el caso de un
+miembro de la empresa cuya casa es otra, o de la fila propia de una cuenta que no está activa. El
+`save` responde como si la hubiera escrito.
+
+Probado en PostgreSQL con el cuerpo anterior, desde una empresa de la que la persona es miembro, con
+casa en otra empresa:
+
+```text
+{"outcome":"saved without error","stored":"P"}
+```
+
+El nombre guardado seguía siendo el anterior. Los caminos de la aplicación comprueban antes la casa
+(`assertHomeOrganization`, `isHomeOrganization`), así que el defecto no se veía. Pero un desacuerdo
+entre la aplicación y la base de datos acababa en un éxito falso, no en un error.
+
+**Corrección.** `saveIdentity` lee la fila como la unidad de trabajo y escribe solo las columnas que
+difieren, con un UPDATE por fila. Hace lo mismo con `security` si viene cargada. Falla si la fila no
+es una que la unidad de trabajo lea, o si el UPDATE no cambió exactamente una fila. Nunca escribe una
+relación, así que el defecto original del archivo (los roles de las demás empresas) no puede volver.
+La fecha de actualización la pone la base de datos y vuelve al objeto de quien llama.
+
+**Pruebas.** `identity-writes.spec.ts`, como `virtex_app`:
+
+- desde la casa, el cambio se escribe, `jsonb` incluido, y los roles de las dos empresas siguen;
+- desde la otra empresa, el escritor falla («was read but not changed (firstName)») y nada cambia;
+- sin cambios no escribe nada (`xmin` igual);
+- una fila que la empresa no ve no se escribe.
+
+Estado: I · P · PG.
+
+## F-16 · La carrera entre el webhook y la confirmación reembolsaba un alta pagada que sí se completó
+
+**Evidencia.** `control-plane/onboarding/tenant-onboarding.service.ts:785-822` y `:748-767`, en
+`f08b0f9b`:
+
+```ts
+private async materializePaidRegistration(pendingId, subscription) {
+  return this.db.transaction(async (manager) => {
+    const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId } });
+    …
+    if (pending.organizationId) { … return already; }
+    const { user, organization } = await this.materializeAccount(…);
+```
+
+```ts
+await this.pendingRegistrationRepository.update(
+  { id: pendingId, status: PendingRegistrationStatus.PENDING }, { status: FAILED, … });
+…
+if (subscription.subscriptionId) {
+  await this.paymentService.voidOrphanedSubscription(subscription.subscriptionId, …);
+}
+```
+
+El webhook de Stripe y la confirmación del navegador completan la misma alta a la vez, por diseño.
+Las dos leían la fila sin bloquearla, las dos veían que aún no había empresa y las dos la creaban.
+La perdedora fallaba en la identidad fiscal única. Su compensación no miraba si la otra había
+terminado:
+
+- el `UPDATE … WHERE status = 'pending'` no cambiaba nada (ya estaba `completed`), sin error;
+- a continuación cancelaba y reembolsaba la suscripción, que era la que la ganadora acababa de
+  ligar a la empresa nueva;
+- y escribía al cliente que su registro había fallado.
+
+El comentario del método prometía «Idempotent: … (e.g. webhook + redirect race)», y eso solo es
+verdad si las dos llamadas no se solapan.
+
+Medido en PostgreSQL real como `virtex_app`, con la aplicación entera (`AppModule`) y dos
+`completePendingRegistration` simultáneas sobre la misma alta, 3 veces de 3:
+
+```text
+{"trial":1,"webhook":"duplicate key value violates unique constraint \"IDX_60302f0898f68a820446bedd7d\"","confirm":"account",
+ "voidedThePaidSubscription":true,"toldTheCustomerItFailed":1,"row":{"status":"completed","hasCompany":true,"orphaned":null},"companies":1}
+```
+
+Había dos huecos más en la misma compensación:
+
+- **Un alta ya reembolsada se volvía a materializar.** La materialización no miraba el estado
+  `failed`: un reintento del webhook creaba la cuenta de una suscripción ya cancelada.
+- **Una fila ausente se reembolsaba siempre.** Una vez barrida la fila completada (a las 24 h), un
+  reintento tardío del proveedor no la encontraba, y el pago se trataba como huérfano aunque la
+  suscripción ya tuviera empresa.
+
+**Corrección** (`PendingRegistrationRowSecurity1790202100000`, 5e-9).
+
+- **Reclamar con bloqueo.** `pending_registration_claim` toma el alta con `FOR UPDATE` dentro de la
+  transacción de la materialización. La segunda llamada espera a que la primera confirme y encuentra
+  la empresa hecha. `PendingRegistrationStore.claim` se niega a correr fuera de una transacción.
+- **Completar una sola vez.** `pending_registration_complete` solo pasa a `completed` un alta que
+  espera su pago, y se niega a todo lo demás.
+- **Qué queda por deshacer lo decide quien tiene la fila.** `pending_registration_fail` devuelve:
+  - `recorded`, con la dirección y el nombre: el alta esperaba su pago y ahora está fallida. Se
+    reembolsa y se avisa.
+  - `settled`: el alta se completó, o ya no está y su suscripción pertenece a una empresa. No se
+    deshace nada, y la llamada responde «ya está completo».
+  - `already_failed`: su fallo ya se registró y se deshizo. No se deshace dos veces.
+  - `absent`: no hay alta y ninguna empresa tiene la suscripción. Es un cobro sin nada detrás: se
+    reembolsa, sin aviso, porque no hay dirección.
+- **Un alta fallida no se vuelve a materializar.** Responde `auth.registration_already_failed`.
+- **Si el fallo no se puede registrar, no se reembolsa.** No se puede saber si la otra llamada
+  completó el alta. Un reembolso a una cuenta viva no tiene vuelta atrás, y el registro de error
+  deja el caso para resolverlo a mano.
+- **El webhook confirma un alta ya resuelta** (`RegistrationAlreadySettledError`) en vez de pedir
+  reintentos.
+
+**Pruebas.**
+
+- `pending-registration-row-security.integration.spec.ts`, como `virtex_app`:
+  - con el alta reclamada y sin confirmar, la segunda reclamación espera (`55P03` con
+    `lock_timeout`);
+  - tras confirmar, la segunda ve `completed` con la empresa;
+  - completarla otra vez se rechaza;
+  - los cuatro desenlaces de `pending_registration_fail`, incluido el de una suscripción que ya
+    tiene empresa.
+- `tenant-onboarding.service.spec.ts`: 6 casos nuevos, uno por desenlace, más el alta fallida que no
+  se rematerializa y el error que confirma el webhook.
+- `verify:provisioning` (CI): dos finalizaciones simultáneas devuelven la misma persona y producen
+  una empresa.
+- La misma medición de arriba con la corrección, 3 veces de 3:
+
+```text
+{"trial":1,"webhook":"account","confirm":"account","voidedThePaidSubscription":false,
+ "toldTheCustomerItFailed":0,"row":{"status":"completed","hasCompany":true,"orphaned":null},"companies":1}
+```
+
+Estado: I · P · PG. Pendiente: CI.
+
+## F-17 · Un `SET` convertía una conexión de esta versión en la versión anterior
+
+**Evidencia.** common/database/session-declarations.ts, líneas 13-21 y 28-29, en `c3e46169` (el archivo se borra con la corrección):
+
+```ts
+ * So each connection says which it is, once, as a startup parameter: before any statement can run
+ * on it, and kept by `RESET` and `DISCARD ALL`, which return a setting to its value at connection.
+ …
+export const DECLARES_PERSON_SETTING = 'app.declares_person';
+…
+  const options = [`-c ${DECLARES_PERSON_SETTING}=on`];
+```
+
+y la política que lo leía, en dieciséis tablas (`1790200200000-AuditLogsRowSecurity.ts:139-154` y
+las migraciones de 5d y 5e):
+
+```sql
+CREATE FUNCTION public.virtex_session_declares_person() RETURNS boolean …
+  SELECT COALESCE(pg_catalog.current_setting('app.declares_person', true), '') OPERATOR(pg_catalog.=) 'on'
+CREATE POLICY previous_version_sessions ON "audit_logs" TO virtex_app
+  USING (NOT public.virtex_session_declares_person())
+  WITH CHECK (NOT public.virtex_session_declares_person());
+```
+
+El diseño distinguía las conexiones de la versión anterior por un ajuste que se fijaba al conectar.
+Suponía que nadie lo cambiaba después, y eso no lo garantiza nada. `RESET` y `DISCARD ALL` lo
+devuelven a su valor de arranque, pero cualquier `SET` lo cambia, porque es un ajuste más de la
+sesión. Medido en PostgreSQL real como `virtex_app`, con la conexión exacta de esta versión
+(`sessionStartupOptions()`), sin nadie estampado, en una transacción:
+
+```text
+{"declared":{"user_security":0,"refresh_tokens":0,"passkeys":0,"verification_codes":0,"users":0,"user_roles":0,"audit_logs":0},
+ "afterOneSet":{"user_security":433,"refresh_tokens":414,"passkeys":1,"verification_codes":0,"users":440,"user_roles":276,"audit_logs":10838},
+ "passwordHashesReadable":65}
+```
+
+**Alcance.** Hace falta ejecutar SQL arbitrario como `virtex_app`. Quien pueda hacerlo también puede
+fijar con `SET` el claim de una empresa o de una persona: es el límite conocido de la RLS por ajustes
+de sesión, documentado en ADR-0043. Esta política lo ampliaba. Bastaba una sentencia, sin conocer
+ningún id, para leer y escribir todas las filas de dieciséis tablas: identidades, hashes de
+contraseña, tokens de renovación, passkeys, roles y el rastro de auditoría. La versión a la que
+servía (`de0f62de`) nunca se publicó.
+
+**Corrección** (`RetirePreviousVersionSessions1790202200000`, contracción). El software no está en
+producción y no hay imagen anterior a la que volver, así que se retira el mecanismo entero, no solo
+la puerta:
+
+- las dieciséis políticas `previous_version_sessions` y `virtex_session_declares_person()`;
+- la declaración de todas las conexiones (session-declarations.ts) y su comprobación al arrancar
+  en `TenantIsolationCheck`;
+- la excepción del disparador `user_home_moves_by_leaving` para las conexiones sin declaración:
+  ahora la casa solo se mueve al salir de ella, conecte quien conecte;
+- los permisos de `virtex_app` que ninguna política suya usa, en diez tablas:
+  - los cuatro en `pending_registrations` y en `verification_codes`, y tres en `market_waitlist`;
+  - `DELETE` en `users`, `user_security`, `notification`, `organization_invitations`,
+    `intercompany_transactions` y `organization_subsidiaries`;
+  - `INSERT` y `UPDATE` en `push_subscription`.
+
+  Una escritura que ninguna política admite ahora falla, en vez de no cambiar nada.
+- `verify:previous-version` se mide contra la última versión publicada (una etiqueta `v*`). Antes
+  caía al commit del que partía la rama, que nunca se desplegó.
+
+**Regla general**, para que no vuelva. `verify:rls` exige que todo permiso de `virtex_app` en una
+tabla con RLS lo use alguna política suya. `virtex_app` recibe los cuatro permisos en toda tabla
+nueva por omisión, así que la migración que protege una tabla retira los que sus políticas no usan.
+ADR-0043 añade la regla de que ninguna política distingue conexiones por un ajuste que la conexión
+pueda cambiar.
+
+**Pruebas.**
+
+- `session-settings-open-nothing.integration.spec.ts`, como `virtex_app`, con 3 pruebas:
+  - sin nadie estampado, las dieciséis tablas no muestran ninguna fila de nadie, digan lo que digan
+    los ajustes (`app.declares_person` a `off` o vacío). Solo se ve el catálogo de roles de la
+    plataforma, que es de todos (5d-6);
+  - no queda política, función ni permiso de la versión anterior;
+  - la casa no se mueve con un UPDATE de la fila, tampoco desde la conexión del administrador.
+
+  Contra el esquema anterior fallan las tres: 414 tokens y 434 filas de `user_security` visibles.
+- `verify:rls`: la regla de permisos y políticas, sobre todo el esquema.
+- La ida y vuelta de la migración: el mismo esquema. Solo cambia el orden de dos entradas de ACL con
+  los mismos permisos.
+
+Estado: I · P · PG. Pendiente: CI.

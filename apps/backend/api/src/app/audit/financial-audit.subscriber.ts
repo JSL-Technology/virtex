@@ -1,4 +1,5 @@
 import {
+  EntityMetadata,
   EntitySubscriberInterface,
   EventSubscriber,
   InsertEvent,
@@ -6,11 +7,14 @@ import {
   UpdateEvent,
 } from 'typeorm';
 import { Logger } from '@nestjs/common';
-import { currentActor, currentOrganizationId } from '../shared/tenancy/tenant-context';
-import { ActionType, AuditLog } from './entities/audit-log.entity';
+import { currentActor } from '../shared/tenancy/tenant-context';
+import { ActionType } from './entities/audit-log.entity';
+import { isAudited } from './audited.decorator';
+import { appendTrailEvents, companyOf } from './audit.service';
 
 /**
- * Every change to a financial document leaves a row, in the transaction that made it.
+ * A change to a financial document made through its entity (`save`, `insert`, `remove`) leaves a row
+ * in `audit_logs`, in the transaction that made it.
  *
  * ## What was there
  *
@@ -41,25 +45,34 @@ import { ActionType, AuditLog } from './entities/audit-log.entity';
  * what they posted and why, which is more than a diff of columns can say. And it records nothing
  * for a change made with no request behind it beyond the fact that the system made it, because
  * inventing an author is worse than admitting there is none.
+ *
+ * ## Beside the database's own capture (AUDIT-010, ADR-0044)
+ *
+ * Entity events are all it sees. An update or a delete by criteria, the query builder and SQL
+ * written by hand changed documents and left no row here. Every `@Audited()` table now also has a
+ * trigger that records each row changed, whatever wrote it, in `audit_row_changes`
+ * (`RowChangeAudit1790200300000`). This subscriber stays until that capture has been compared with
+ * it through a CI cycle (`row-change-audit.integration.spec.ts`); then it goes, and the trail the
+ * product shows is read from there.
  */
 @EventSubscriber()
 export class FinancialAuditSubscriber implements EntitySubscriberInterface {
   private readonly logger = new Logger(FinancialAuditSubscriber.name);
 
   listenTo(): typeof Object {
-    // Every entity reaches here and `shouldAudit` decides. TypeORM's per-entity subscription would
-    // mean one class per table, and a list of tables in one place is the point.
+    // Every entity reaches here and its own declaration decides (`@Audited()`): a list of tables
+    // kept here was forgotten by whoever moved a table elsewhere (AUDIT-009).
     return Object;
   }
 
   async afterInsert(event: InsertEvent<unknown>): Promise<void> {
-    await this.record(ActionType.CREATE, event.metadata.tableName, event.entity, null, event);
+    await this.record(ActionType.CREATE, event.metadata, event.entity, null, event);
   }
 
   async afterUpdate(event: UpdateEvent<unknown>): Promise<void> {
     await this.record(
       ActionType.UPDATE,
-      event.metadata.tableName,
+      event.metadata,
       event.entity,
       event.databaseEntity,
       event,
@@ -69,7 +82,7 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
   async afterRemove(event: RemoveEvent<unknown>): Promise<void> {
     await this.record(
       ActionType.DELETE,
-      event.metadata.tableName,
+      event.metadata,
       event.databaseEntity ?? event.entity,
       null,
       event,
@@ -78,57 +91,69 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
 
   private async record(
     actionType: ActionType,
-    tableName: string,
+    metadata: EntityMetadata,
     entity: unknown,
     previous: unknown,
-    event: { manager: InsertEvent<unknown>['manager'] },
+    event: { manager: InsertEvent<unknown>['manager']; queryRunner: InsertEvent<unknown>['queryRunner'] },
   ): Promise<void> {
-    if (!AUDITED_TABLES.has(tableName)) return;
+    // The entity declares it (`@Audited()`, inherited by every `DomainSettingsEntity`), AUDIT-009.
+    if (!isAudited(metadata.target)) return;
+    const tableName = metadata.tableName;
 
     const record = entity as Record<string, unknown> | null | undefined;
-    const entityId = record?.['id'];
+    // The row's own key: `id` for a document, `organization_id` for a domain's settings row, whose
+    // key is the company (ARQ-03). Reading only `id` left every settings change unaudited.
+    const primary = metadata.primaryColumns.length === 1 ? metadata.primaryColumns[0] : undefined;
+    const entityId = record?.['id'] ?? (record && primary ? primary.getEntityValue(record) : undefined);
     // A bulk update through the query builder carries no entity. There is nothing to identify, and
     // a row saying "some rows in this table changed" is not an audit trail. Those paths write
-    // their own rows through `AuditTrailService.recordWithManager`.
+    // their own rows through `ChangeAuditPort.recordChangesWithin`, and the table's trigger records
+    // every row they change (ADR-0044).
     if (typeof entityId !== 'string') return;
 
     // The request's actor, from the context the tenant interceptor opens around every request.
     // `RequestContext` (nestjs-request-context) was read here but its module was never
     // registered, so it was always empty and every automatic audit row had no author and no IP.
     const actor = currentActor();
-    const request = actor
-      ? { user: { id: actor.userId ?? undefined, organizationId: currentOrganizationId() }, ip: actor.ipAddress ?? undefined }
-      : undefined;
 
+    // The row's own company; for a row that carries none (a statement's lines, a movement between
+    // two companies), the company the unit of work acts as — which, inside `actAsTenantWithin`, is
+    // the one the connection was switched to. A row of no company in a unit of work of none (a
+    // platform table) is written through `audit_append_without_company` (AUDIT-008).
+    const actingFor = companyOf(event.manager);
     const organizationId =
-      (typeof record?.['organizationId'] === 'string'
-        ? (record['organizationId'] as string)
-        : undefined) ?? request?.user?.organizationId ?? null;
+      (typeof record?.['organizationId'] === 'string' ? (record['organizationId'] as string) : undefined) ??
+      actingFor;
+    const trail = {
+      userId: actor?.userId ?? null,
+      apiKeyId: actor?.apiKeyId ?? null,
+      organizationId,
+      entity: tableName,
+      entityId,
+      actionType,
+      ipAddress: actor?.ipAddress ?? undefined,
+      newValue: this.payload(record ?? {}),
+      previousValue: previous ? this.payload(previous as Record<string, unknown>) : undefined,
+    };
 
     try {
-      await event.manager.save(
-        event.manager.create(AuditLog, {
-          userId: request?.user?.id ?? null,
-          apiKeyId: actor?.apiKeyId ?? null,
-          organizationId,
-          entity: tableName,
-          entityId,
-          actionType,
-          ipAddress: request?.ip,
-          newValue: this.payload(record ?? {}),
-          previousValue: previous ? this.payload(previous as Record<string, unknown>) : undefined,
-        }),
-      );
+      await appendTrailEvents(event.manager, [trail]);
     } catch (error) {
-      // Deliberately not swallowed into silence: the trail failing is a defect, and a financial
-      // change that cannot be audited should not be treated as routine. It is logged rather than
-      // rethrown because a subscriber that aborts the transaction turns an audit problem into a
-      // refused invoice, and the reconciliation of audit rows against documents is the control
-      // that catches the gap.
+      // Whether this connection may write that company's row is the policy's decision, not this
+      // code's: a script run as the migration role writes any company's, the application only its own.
       this.logger.error(
-        `No se pudo registrar la auditoría de ${tableName}/${entityId} (${actionType}): ` +
+        `No se pudo registrar la auditoría de ${tableName}/${entityId} (${actionType}), ` +
+          `de la empresa ${organizationId ?? 'ninguna'} desde una unidad de trabajo de ${actingFor ?? 'ninguna'}: ` +
           `${(error as Error).message}`,
       );
+      // Inside a transaction the change and its row commit together or neither does. Swallowing
+      // the failure here, as this did, did not keep the change: a failed INSERT has already
+      // aborted the transaction in PostgreSQL, and the caller's COMMIT then answers ROLLBACK
+      // without raising anything, so a change reported as saved could be gone, trail and all.
+      // Outside one (an `insert()` in autocommit) the change is already committed and throwing
+      // would only tell the caller it failed when it did not, so the failure is logged with the
+      // table and the record it concerns.
+      if (event.queryRunner?.isTransactionActive) throw error;
     }
   }
 
@@ -180,82 +205,3 @@ function isPlainJson(value: unknown): boolean {
   return proto === Object.prototype || proto === null;
 }
 
-const AUDITED_TABLES: ReadonlySet<string> = new Set([
-  // Payables
-  'vendor_bills',
-  'vendor_payment',
-  'vendor_debit_note',
-  'payment_batches',
-  // Receivables and sales
-  'invoices',
-  'customer_payments',
-  'customers',
-  'quotes',
-  // Purchasing and the catalogue
-  'suppliers',
-  // A product is a financial record, not a label: its on-hand quantity and unit cost are what the
-  // inventory account on the balance sheet is worth, and changing either now posts an entry. While
-  // this was absent, the one change that could move an asset by hand left no trace of who made it.
-  'products',
-  // An inventory adjustment moves the same asset by hand: who drafted, posted, cancelled or
-  // reversed it — and what it said at each step — is the trail a stock count is audited by. Its
-  // lines are audited through the document, like an invoice's.
-  'inventory_adjustments',
-  // Treasury
-  'bank_accounts',
-  'bank_transfers',
-  // Reconciliation
-  'bank_statements',
-  'bank_transactions',
-  'reconciliation_rules',
-  // Fixed assets
-  'fixed_asset',
-  // Budgets
-  'budgets',
-  'budget_lines',
-  // Payroll: the run is the document (its status changes are calculate/approve/pay/cancel); the
-  // people and their pay; and the shared statutory parameters, whose change moves every filing.
-  // Payslips and payroll_inputs are the run's lines, audited through the run, not row by row.
-  'payroll_runs',
-  'employees',
-  'employee_compensations',
-  'payroll_concepts',
-  'payroll_statutory_contributions',
-  'payroll_statutory_references',
-  'payroll_income_tax_brackets',
-  // The configuration that decides where money is posted, which is a financial change even though
-  // it is not a document: moving the receivables account moves every future posting.
-  'organization_settings',
-  'tenant_withholding_regimes',
-  // Business processes are internal controls: publishing a new version of an approval workflow
-  // changes who must sign off what, and an auditor must be able to see who did it and when.
-  'workflow_definitions',
-  'accounting_periods',
-  'ledgers',
-  'document_sequences',
-  // Access control (audit 2026-10-31, AUD-03): who may do what. A role's permissions changing is
-  // the most sensitive configuration change in the product; branch access decides which documents
-  // a person sees.
-  'roles',
-  'user_branch_access',
-  'branches',
-  'organization_domains',
-  // What a document is taxed and posted with.
-  'taxes',
-  'tax_jurisdictions',
-  'accounts',
-  'journals',
-  'payment_methods',
-  'banks',
-  'price_lists',
-  // Purchasing documents: a requisition approved, an order sent, a delivery received or voided.
-  'purchase_requisitions',
-  'purchase_orders',
-  'purchase_order_receipts',
-  'warehouses',
-  // The point of sale: a shift opened, closed with its count, a sale voided by a supervisor.
-  'pos_shifts',
-  'pos_sales',
-  // Stored documents: uploaded, moved, deleted.
-  'document_nodes',
-]);

@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { AuditLog } from './entities/audit-log.entity';
 import { AuditTrailService } from './audit.service';
 import { ChangeAuditAdapter } from './access-audit.adapter';
-import { describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
+import { APPLICATION_ROLE, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 
 /**
  * The trail of a write that bypasses the audit subscriber — an upsert, a delete by criteria, an
@@ -10,24 +10,29 @@ import { describeWithDb, openTestDataSource } from '../common/database/testing/i
  * in the caller's transaction, so it commits with the change or rolls back with it.
  */
 describeWithDb('ChangeAuditAdapter.recordChangesWithin', () => {
+  // Platform changes (exchange rates, catalogues) are written by the application with no company:
+  // the trail must take them from virtex_app, not only from the owner of the table (AUDIT-005).
   let ds: DataSource;
+  let admin: DataSource;
   let adapter: ChangeAuditAdapter;
   // The trail is append-only (a trigger refuses deletions), so each test writes under ids of its own.
   const entityId = () => `qa-change-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const rowsFor = (id: string) =>
-    ds.query(
+    admin.query(
       `SELECT "actionType" AS action, user_id AS "userId", organization_id AS "organizationId", new_value AS "newValue", previous_value AS "previousValue"
          FROM audit_logs WHERE entity = 'qa_change_adapter' AND entity_id = $1 ORDER BY created_at, id`,
       [id],
     );
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
+    admin = await openTestDataSource();
+    ds = await openTestDataSource({ asRole: APPLICATION_ROLE });
     adapter = new ChangeAuditAdapter(new AuditTrailService(ds.getRepository(AuditLog)));
   });
 
   afterAll(async () => {
     if (ds?.isInitialized) await ds.destroy();
+    if (admin?.isInitialized) await admin.destroy();
   });
 
   it('writes one row per change, with its action, author, before and after', async () => {
@@ -64,7 +69,7 @@ describeWithDb('ChangeAuditAdapter.recordChangesWithin', () => {
         ids.map((id) => ({ userId: null, organizationId: null, entity: 'qa_change_adapter', entityId: id, action: 'CREATE' as const, before: null, after: { id } })),
       ),
     );
-    const [{ count }] = await ds.query(`SELECT COUNT(*)::int AS count FROM audit_logs WHERE entity = 'qa_change_adapter' AND entity_id = ANY($1)`, [ids]);
+    const [{ count }] = await admin.query(`SELECT COUNT(*)::int AS count FROM audit_logs WHERE entity = 'qa_change_adapter' AND entity_id = ANY($1)`, [ids]);
     expect(count).toBe(1200);
   });
 });

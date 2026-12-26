@@ -1,6 +1,8 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
+import { DocumentLifecycleService } from '../../../core/lifecycle/document-lifecycle.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -49,6 +51,11 @@ export class RequisitionsPage {
   private readonly menuIntents = inject(DocumentIntentService);
   private readonly menuNavigation = inject(NavigationActionsService);
 
+  /** The row menu offers each step when the declared lifecycle allows it, as the form does. */
+  private readonly lifecycles = inject(DocumentLifecycleService);
+  /** Started with the page, so the rules are there by the time a menu is opened. */
+  private readonly lifecyclesLoaded = this.lifecycles.load();
+
   readonly requisitionsMenu: ListMenuConfig<PurchaseRequisition> = {
     resource: 'purchase-requisitions',
     relationshipMapType: 'PURCHASE_REQUISITION',
@@ -56,20 +63,21 @@ export class RequisitionsPage {
       const req = ctx.entity as PurchaseRequisition;
       const path = `/purchasing/requisitions/${req.id}/edit`;
       const ask = (action: string) => this.menuIntents.request(path, action);
+      const allows = (to: string) => this.lifecycles.allows('purchase-requisition', req.status, to);
       return [
         {
           id: 'document',
           items: [
-            { id: 'submit', label: 'purchasing.requisitions.form.submit', icon: Send, permission: 'procurement:manage', visible: () => req.status === 'DRAFT', run: () => ask('submit') },
-            { id: 'approve', label: 'purchasing.requisitions.form.approve', icon: CheckCircle, permission: 'procurement:approve', visible: () => req.status === 'PENDING_APPROVAL', run: () => ask('approve') },
-            { id: 'convert', label: 'purchasing.requisitions.form.convert_to_order', icon: ShoppingCart, permission: 'procurement:manage', visible: () => req.status === 'APPROVED', run: () => ask('convert') },
-            { id: 'reopen', label: 'purchasing.requisitions.form.reopen', icon: RotateCcw, permission: 'procurement:manage', visible: () => ['REJECTED', 'PENDING_APPROVAL'].includes(req.status), run: () => ask('reopen') },
+            { id: 'submit', label: 'purchasing.requisitions.form.submit', icon: Send, permission: PERMISSIONS.REQUISITIONS_MANAGE, visible: () => allows('PENDING_APPROVAL'), run: () => ask('submit') },
+            { id: 'approve', label: 'purchasing.requisitions.form.approve', icon: CheckCircle, permission: PERMISSIONS.PROCUREMENT_APPROVE, visible: () => allows('APPROVED'), run: () => ask('approve') },
+            { id: 'convert', label: 'purchasing.requisitions.form.convert_to_order', icon: ShoppingCart, permission: PERMISSIONS.PURCHASE_ORDERS_MANAGE, visible: () => allows('CONVERTED_TO_PO'), run: () => ask('convert') },
+            { id: 'reopen', label: 'purchasing.requisitions.form.reopen', icon: RotateCcw, permission: PERMISSIONS.REQUISITIONS_MANAGE, visible: () => ['REJECTED', 'PENDING_APPROVAL'].includes(req.status), run: () => ask('reopen') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'reject', label: 'purchasing.requisitions.form.reject', icon: XCircle, danger: true, permission: 'procurement:approve', visible: () => req.status === 'PENDING_APPROVAL', run: () => ask('reject') },
+            { id: 'reject', label: 'purchasing.requisitions.form.reject', icon: XCircle, danger: true, permission: PERMISSIONS.PROCUREMENT_APPROVE, visible: () => allows('REJECTED'), run: () => ask('reject') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.refresh() }] },

@@ -1,11 +1,10 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { AccountingPeriod, ModuleSlug } from '../entities/accounting-period.entity';
 import { AccountPeriodLock } from '../entities/account-period-lock.entity';
 import { ConflictError } from '../../i18n/localized.exception';
 import { resolvePostingPeriod } from '../period-status';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Refuses a request whose document date falls in a closed period or touches a locked account.
@@ -32,11 +31,11 @@ import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 @Injectable()
 export class PeriodLockGuard implements CanActivate {
   constructor(
-    @InjectRepository(AccountingPeriod)
+    @InjectTenantRepository(AccountingPeriod)
     private readonly periodRepo: Repository<AccountingPeriod>,
-    @InjectRepository(AccountPeriodLock)
+    @InjectTenantRepository(AccountPeriodLock)
     private readonly lockRepo: Repository<AccountPeriodLock>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -84,7 +83,7 @@ export class PeriodLockGuard implements CanActivate {
     // of a perfectly provisioned company. The same shape a background job faces, solved the same
     // way (see `extension-scope.guard.ts`): establish the tenant on a dedicated connection for the
     // span of this check.
-    return runAsTenantJob(this.dataSource, organizationId, async () => {
+    return this.db.run(organizationId, async () => {
       const period = await resolvePostingPeriod(
         this.periodRepo.manager,
         organizationId,

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 
 import { UserNavigationFavorite } from './user-navigation-favorite.entity';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** How many favourites a person may keep in one company. The client enforces the same number. */
 export const MAX_FAVORITES = 50;
@@ -23,9 +23,9 @@ export const MAX_FAVORITES = 50;
 @Injectable()
 export class UserNavigationFavoritesService {
   constructor(
-    @InjectRepository(UserNavigationFavorite)
+    @InjectTenantRepository(UserNavigationFavorite)
     private readonly repository: Repository<UserNavigationFavorite>,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async list(userId: string, organizationId: string): Promise<string[]> {
@@ -108,7 +108,7 @@ export class UserNavigationFavoritesService {
     organizationId: string,
     work: (manager: EntityManager) => Promise<T>,
   ): Promise<T> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
         `navigation-favorites:${organizationId}:${userId}`,
       ]);

@@ -5,6 +5,7 @@ import { AiAssistContent } from '../../contracts/ai/ai-assist.contract';
 import { UploadInspector } from '../../common/uploads/upload-inspector';
 import { sampleExe, sampleHeic, sampleHtml, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const message: InboundMailMessage = {
   id: 'msg-1',
@@ -46,7 +47,7 @@ function build(customers: unknown[], items: Array<{ description: string; code: s
     })),
   };
   const quotes = { create: jest.fn(async () => ({ id: 'q-1', quoteNumber: 'COT-9' })) };
-  const handler = new OrderMailHandler(new InboundMailHandlerRegistry(), ai as never, quotes as never, new UploadInspector(), dataSource);
+  const handler = new OrderMailHandler(new InboundMailHandlerRegistry(), ai as never, quotes as never, new UploadInspector(), new TenantUnitOfWork(dataSource));
   return { handler, quotes, ai, dataSource };
 }
 

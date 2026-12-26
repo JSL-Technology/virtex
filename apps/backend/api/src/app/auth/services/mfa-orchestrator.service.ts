@@ -1,13 +1,12 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { randomInt, randomUUID } from 'crypto';
 import { User } from '../../users/entities/user.entity/user.entity';
-import { VerificationCode, VerificationType } from '../entities/verification-code.entity';
+import { VerificationType } from '../entities/verification-code.entity';
+import { CodeRedemption, VerificationCodeStore } from './verification-code-store';
 import { MailService } from '../../mail/mail.service';
 import { AbstractSmsProvider } from './abstract-sms.provider';
 import { SecurityAnalysisService } from './security-analysis.service';
@@ -15,7 +14,6 @@ import { AuditTrailService } from '../../audit/audit.service';
 import { ActionType } from '../../audit/entities/audit-log.entity';
 import { TokenService } from './token.service';
 import { UsersService } from '../../users/users.service';
-import { UserSecurity } from '../../users/entities/user-security.entity';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { FrontendUrlService } from '../../mail/frontend-url.service';
 import { SmsAbuseGuardService } from './sms-abuse.guard.service';
@@ -24,6 +22,7 @@ import { BadRequestError, InternalServerError, ServiceUnavailableError, Unauthor
 import { I18nService } from '../../i18n/i18n.service';
 import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
 import { currentLanguage } from '../../i18n/request-locale';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A stable, non-identifying handle for a verification destination, for logs. */
 function hashTarget(target: string): string {
@@ -47,10 +46,7 @@ export class MfaOrchestratorService {
   private readonly logger = new Logger(MfaOrchestratorService.name);
 
   constructor(
-    @InjectRepository(VerificationCode)
-    private readonly verificationCodeRepository: Repository<VerificationCode>,
-    @InjectRepository(UserSecurity)
-    private readonly userSecurityRepository: Repository<UserSecurity>,
+    private readonly codes: VerificationCodeStore,
     private readonly smsProvider: AbstractSmsProvider,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
@@ -63,6 +59,9 @@ export class MfaOrchestratorService {
     private readonly links: FrontendUrlService,
     private readonly smsAbuseGuard: SmsAbuseGuardService,
     private readonly i18n: I18nService,
+    // The second factor is checked as the person the first one proved: their TOTP step, their
+    // backup codes and their budget are theirs (`UserSecurityRowSecurity1790201800000`).
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async sendEmailOtp(userId: string, email: string) {
@@ -74,53 +73,18 @@ export class MfaOrchestratorService {
     const code = randomInt(100000, 999999).toString();
     const hash = await argon2.hash(code);
 
-    await this.verificationCodeRepository.delete({ userId, type: VerificationType.EMAIL_VERIFY });
-
-    const verificationCode = this.verificationCodeRepository.create({
-      userId,
-      code: hash,
+    await this.codes.issue(VerificationType.EMAIL_VERIFY, { person: userId }, hash, {
       target: email,
-      type: VerificationType.EMAIL_VERIFY,
       expiresAt: new Date(Date.now() + AuthConfig.MFA_CODE_EXPIRATION),
     });
-
-    await this.verificationCodeRepository.save(verificationCode);
 
     await this.mailService.sendVerificationCodeEmail(email, code, user.firstName);
   }
 
   async verifyEmailOtp(userId: string, code: string) {
-    const record = await this.verificationCodeRepository.findOne({
-      where: { userId, type: VerificationType.EMAIL_VERIFY },
-    });
-
-    if (!record) {
-      throw new BadRequestError('auth.no_verification_code_found_or_expired');
-    }
-
-    if (new Date() > record.expiresAt) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.verification_code_expired');
-    }
-
-    // 10/10 SECURITY: Brute force protection for OTP
-    record.attempts += 1;
-    record.lastAttemptAt = new Date();
-
-    if (record.attempts > 5) {
-        await this.verificationCodeRepository.delete(record.id);
-        throw new BadRequestError('auth.too_many_attempts_please_request_new_code');
-    }
-
-    await this.verificationCodeRepository.save(record);
-
-    const isValid = await argon2.verify(record.code, code);
-    if (!isValid) {
-      throw new BadRequestError('auth.invalid_verification_code');
-    }
-
-    await this.verificationCodeRepository.delete(record.id);
-
+    // Counted, bounded and spent once it matches (CWE-307, NIST SP 800-63B §5.2.2):
+    // `VerificationCodeStore.redeem`.
+    this.assertRedeemed(await this.codes.redeem(VerificationType.EMAIL_VERIFY, { person: userId }, code));
     return { messageKey: 'auth.email_verified_successfully' };
   }
 
@@ -131,17 +95,10 @@ export class MfaOrchestratorService {
     const code = randomInt(100000, 999999).toString();
     const hash = await argon2.hash(code);
 
-    await this.verificationCodeRepository.delete({ userId, type: VerificationType.PHONE_VERIFY });
-
-    const verificationCode = this.verificationCodeRepository.create({
-      userId,
-      code: hash,
+    await this.codes.issue(VerificationType.PHONE_VERIFY, { person: userId }, hash, {
       target: phoneNumber, // Bind code to specific phone number
-      type: VerificationType.PHONE_VERIFY,
       expiresAt: new Date(Date.now() + AuthConfig.MFA_CODE_EXPIRATION),
     });
-
-    await this.verificationCodeRepository.save(verificationCode);
 
     await this.smsProvider.send(phoneNumber, this.verificationSms(code, currentLanguage()));
   }
@@ -161,59 +118,38 @@ export class MfaOrchestratorService {
   }
 
   async verifyPhoneOtp(userId: string, code: string, phoneNumber: string) {
-    const record = await this.verificationCodeRepository.findOne({
-      where: { userId, type: VerificationType.PHONE_VERIFY },
-    });
+    // Only a code issued for this specific phone number (stored in `target`) counts.
+    this.assertRedeemed(await this.codes.redeem(VerificationType.PHONE_VERIFY, { person: userId }, code, { sentTo: phoneNumber }));
 
-    if (!record) {
-      throw new BadRequestError('auth.no_verification_code_found_or_expired');
-    }
-
-    if (new Date() > record.expiresAt) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.verification_code_expired');
-    }
-
-    // Brute-force protection — mirrors verifyEmailOtp (CWE-307, NIST SP 800-63B §5.2.2)
-    record.attempts += 1;
-    record.lastAttemptAt = new Date();
-    if (record.attempts > 5) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.too_many_attempts_please_request_new_code');
-    }
-    await this.verificationCodeRepository.save(record);
-
-    // Validate that the OTP was issued for this specific phone number (stored in `target`)
-    if (record.target && record.target !== phoneNumber) {
-      throw new BadRequestError('auth.invalid_phone_number_for_this_verification_code');
-    }
-
-    const isValid = await argon2.verify(record.code, code);
-    if (!isValid) {
-      throw new BadRequestError('auth.invalid_verification_code');
-    }
-
-    await this.usersService.update(userId, {
-      phone: phoneNumber,
-      isPhoneVerified: true
-    });
-
-    await this.verificationCodeRepository.delete(record.id);
+    await this.usersService.recordVerifiedPhone(userId, phoneNumber);
 
     return { messageKey: 'auth.phone_number_verified_successfully' };
+  }
+
+  /** The answer to a typed code that did not verify, as the screens have always shown it. */
+  private assertRedeemed(outcome: CodeRedemption): void {
+    switch (outcome) {
+      case 'valid':
+        return;
+      case 'missing':
+        throw new BadRequestError('auth.no_verification_code_found_or_expired');
+      case 'expired':
+        throw new BadRequestError('auth.verification_code_expired');
+      case 'exhausted':
+        throw new BadRequestError('auth.too_many_attempts_please_request_new_code');
+      case 'wrong-target':
+        throw new BadRequestError('auth.invalid_phone_number_for_this_verification_code');
+      case 'invalid':
+        throw new BadRequestError('auth.invalid_verification_code');
+    }
   }
 
   async sendLoginOtp(user: User) {
       const code = randomInt(100000, 999999).toString();
       const hash = await argon2.hash(code);
 
-      await this.verificationCodeRepository.delete({ userId: user.id, type: VerificationType.LOGIN_2FA });
-
-      await this.verificationCodeRepository.save({
-          userId: user.id,
-          code: hash,
-          type: VerificationType.LOGIN_2FA,
-          expiresAt: new Date(Date.now() + AuthConfig.MFA_CODE_EXPIRATION)
+      await this.codes.issue(VerificationType.LOGIN_2FA, { person: user.id }, hash, {
+          expiresAt: new Date(Date.now() + AuthConfig.MFA_CODE_EXPIRATION),
       });
 
       if (user.phone) {
@@ -237,22 +173,15 @@ export class MfaOrchestratorService {
     const code = randomInt(100000, 999999).toString();
     const hash = await argon2.hash(code);
 
-    await this.verificationCodeRepository.delete({ target, type });
-
     let magicLinkNonce: string | undefined;
     if (type === VerificationType.EMAIL_VERIFY) {
       magicLinkNonce = randomUUID();
     }
 
-    const verificationCode = this.verificationCodeRepository.create({
-      target,
-      code: hash,
-      type,
+    await this.codes.issue(type, { target }, hash, {
       payload: magicLinkNonce,
       expiresAt: new Date(Date.now() + AuthConfig.MFA_CODE_EXPIRATION),
     });
-
-    await this.verificationCodeRepository.save(verificationCode);
 
     if (type === VerificationType.EMAIL_VERIFY) {
       const magicLinkToken = this.jwtService.sign(
@@ -319,34 +248,7 @@ export class MfaOrchestratorService {
 
   async verifyPublicCode(rawTarget: string, type: VerificationType, code: string) {
     const target = normalizeTarget(rawTarget);
-    const record = await this.verificationCodeRepository.findOne({
-      where: { target, type },
-    });
-
-    if (!record) {
-      throw new BadRequestError('auth.no_verification_code_found_or_expired');
-    }
-
-    if (new Date() > record.expiresAt) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.verification_code_expired');
-    }
-
-    // Brute force protection
-    record.attempts += 1;
-    record.lastAttemptAt = new Date();
-    if (record.attempts > 5) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.too_many_attempts_please_request_new_code');
-    }
-    await this.verificationCodeRepository.save(record);
-
-    const isValid = await argon2.verify(record.code, code);
-    if (!isValid) {
-      throw new BadRequestError('auth.invalid_verification_code');
-    }
-
-    await this.verificationCodeRepository.delete(record.id);
+    this.assertRedeemed(await this.codes.redeem(type, { target }, code));
 
     // Key separation: pre-verification tokens use their own secret (NIST SP 800-57 §5.2, CWE-321)
     const preVerifiedToken = this.jwtService.sign(
@@ -378,24 +280,20 @@ export class MfaOrchestratorService {
     // pre-verification `sub` are re-normalised so a token signed before this change still resolves.
     const email = normalizeTarget(payload.email);
 
-    const record = await this.verificationCodeRepository.findOne({
-      where: { target: email, type: VerificationType.EMAIL_VERIFY },
-    });
-
-    if (!record) {
-      throw new BadRequestError('auth.verification_link_has_already_used_has');
+    // The link counts as one attempt at the address's code, like a typed one.
+    const attempt = await this.codes.attempt(VerificationType.EMAIL_VERIFY, { target: email });
+    switch (attempt.state) {
+      case 'missing':
+        throw new BadRequestError('auth.verification_link_has_already_used_has');
+      case 'expired':
+        throw new BadRequestError('auth.verification_link_has_expired');
+      case 'exhausted':
+        throw new BadRequestError('auth.too_many_attempts_please_request_new_code');
     }
-
-    if (new Date() > record.expiresAt) {
-      await this.verificationCodeRepository.delete(record.id);
-      throw new BadRequestError('auth.verification_link_has_expired');
-    }
-
-    if (record.payload !== payload.nonce) {
+    if (!attempt.codes.some((open) => open.payload === payload.nonce)) {
       throw new BadRequestError('auth.verification_link_not_valid');
     }
-
-    await this.verificationCodeRepository.delete(record.id);
+    await this.codes.discard(VerificationType.EMAIL_VERIFY, { target: email });
 
     // Key separation: pre-verification tokens use their own secret (NIST SP 800-57 §5.2, CWE-321)
     const preVerifiedToken = this.jwtService.sign(
@@ -407,6 +305,12 @@ export class MfaOrchestratorService {
   }
 
   async complete2faLogin(user: User, code: string, ipAddress?: string, userAgent?: string, rememberMe = false) {
+    // The first factor proved who this is (a verified password, a federated assertion, a pending
+    // session the server issued for them): the second is checked as them.
+    return this.db.withinPerson(user.id, () => this.checkSecondFactor(user, code, ipAddress, userAgent, rememberMe));
+  }
+
+  private async checkSecondFactor(user: User, code: string, ipAddress: string | undefined, userAgent: string | undefined, rememberMe: boolean) {
       // A locked account cannot complete a second factor either.
       //
       // The lockout was only ever consulted on the password step, so once an attacker had the
@@ -442,7 +346,7 @@ export class MfaOrchestratorService {
          // that would never lock. Counting the attempt here covers every route that completes a
          // second factor, because they all arrive through this method.
          // (NIST SP 800-63B §5.2.2; OWASP ASVS 2.2.1; CWE-307.)
-         await this.securityAnalysisService.handleFailedLoginAttempt(user);
+         await this.securityAnalysisService.handleFailedLoginAttempt(user.id);
 
          await this.auditService.record(
             user.id,
@@ -458,12 +362,10 @@ export class MfaOrchestratorService {
          throw new UnauthorizedError('auth.invalid_two_step_recovery_code');
       }
 
-    // Reset attempts on successful 2FA
-    if (user.security && (user.security.failedLoginAttempts > 0 || user.security.lockoutUntil)) {
-       user.security.failedLoginAttempts = 0;
-       user.security.lockoutUntil = null;
-       await this.userSecurityRepository.save(user.security);
-    }
+    // The budget is cleared by `generateAuthResponse` below, with a conditional UPDATE of its two
+    // columns (`SecurityAnalysisService.resetLoginAttempts`). This used to save the whole row from
+    // the copy read before the code was checked, which wrote back a backup code another request
+    // had spent meanwhile, and its TOTP step (F-08).
 
     // H-13 FIX: Minimize PII in audit payloads. Store userId as primary identifier;
     // use hashed email (not plain-text) and truncated UA to reduce exposure in logs

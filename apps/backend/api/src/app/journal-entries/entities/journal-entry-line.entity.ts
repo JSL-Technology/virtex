@@ -1,4 +1,5 @@
 
+import { NotAudited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -35,6 +36,7 @@ import type { NarrativeRef } from '@virtex/shared/types';
   'CHK_journal_entry_lines_description_narrative',
   `("description_key" IS NULL AND "description_params" IS NULL) OR ("description_key" IS NOT NULL AND "description_params" IS NOT NULL AND "description_key" ~ '^[a-z0-9][a-z0-9_]*(\\.[a-z0-9_]+)+$' AND jsonb_typeof("description_params") = 'object')`,
 )
+@NotAudited('journal entries keep their own purposeful trail (who posted, reversed, why)')
 @Entity({ name: 'journal_entry_lines' })
 @Index('IDX_journal_entry_lines_account', ['accountId'])
 export class JournalEntryLine {

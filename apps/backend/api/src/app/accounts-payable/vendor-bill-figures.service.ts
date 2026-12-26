@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { roundAmount, sumAmounts, toCents } from '../common/money';
+import { roundAmount, roundToCurrency, sumAmounts, sumInCurrency, toCents } from '../common/money';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { BadRequestError } from '../i18n/localized.exception';
-import { WithholdingResolverService, type ResolvedWithholding } from '../invoices/services/withholding-resolver.service';
-import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
+import { WithholdingResolution, type ResolvedWithholding } from '../contracts/withholding/withholding.contract';
+import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import {
   checkReceivedDocument,
   creditsPurchaseTax,
@@ -26,6 +26,8 @@ export interface BillFigureLine {
   productId?: string | null;
   nature?: VendorBillLineNature | null;
   taxRate?: number | null;
+  /** The catalogue tax the line names, whose rate it then takes (ARQ-05). */
+  taxId?: string | null;
 }
 
 /** What a bill's figures follow from: the facts, and what whoever entered it stated of them. */
@@ -123,8 +125,10 @@ export class VendorBillFiguresService {
      * What is withheld from a supplier follows from who they are, not from what the request says.
      * The same resolver the sales side uses, with payer and payee the other way round.
      */
-    private readonly withholding: WithholdingResolverService,
+    private readonly withholding: WithholdingResolution,
     private readonly exchangeRates: ExchangeRates,
+    /** The rates in force and the arithmetic of every document's tax: the one engine (ARQ-05). */
+    private readonly taxes: TaxCalculation,
   ) {}
 
   async compute<Line extends BillFigureLine>(manager: EntityManager, organizationId: string, facts: BillFacts<Line>): Promise<BillFigures<Line>> {
@@ -141,12 +145,14 @@ export class VendorBillFiguresService {
       ...line,
       nature: line.nature ?? natureOf(line, kinds),
       taxRate: line.taxRate ?? (exempt ? 0 : undefined),
-      total: roundAmount(line.quantity * line.unitPrice),
+      taxId: line.taxId ?? null,
+      // In the bill's currency's minor units (ARQ-05): a yen bill has none, a dinar bill three.
+      total: roundToCurrency(line.quantity * line.unitPrice, facts.currencyCode),
     }));
-    const subtotal = sumAmounts(lines.map((line) => line.total));
+    const subtotal = sumInCurrency(lines.map((line) => line.total), facts.currencyCode);
 
-    const allowedTaxRates = await this.taxRatesOn(manager, organizationId, facts.country, facts.date);
-    const tax = this.taxOf(facts, lines, subtotal, allowedTaxRates, problems);
+    const allowedTaxRates = await this.taxRatesOn(manager, organizationId, facts.date);
+    const tax = await this.taxOf(manager, organizationId, facts, lines, subtotal, allowedTaxRates, problems);
     const { goodsAmount, servicesAmount } = this.baseSplit(facts, lines, subtotal, problems);
 
     const base = { tax: tax.amount, services: servicesAmount, goods: goodsAmount, subtotal };
@@ -168,7 +174,7 @@ export class VendorBillFiguresService {
       fiscalAttributes: withAnswersFromWithholding(facts.country, facts.fiscalAttributes, applied.map((regime) => regime.code)),
       allowedTaxRates,
       usualTaxRate: this.usualTaxRate(facts, exempt, allowedTaxRates),
-      total: roundAmount(subtotal + tax.amount + facts.exciseAmount + facts.otherTaxes + facts.serviceCharge),
+      total: sumInCurrency([subtotal, tax.amount, facts.exciseAmount, facts.otherTaxes, facts.serviceCharge], facts.currencyCode),
       problems,
     };
   }
@@ -176,16 +182,11 @@ export class VendorBillFiguresService {
   // ── Consumption tax ───────────────────────────────────────────────────────
 
   /** The rates a purchase line may state on a date: the national table's, and the company's own taxes in force. */
-  private async taxRatesOn(manager: EntityManager, organizationId: string, country: string | null, date: string): Promise<number[]> {
-    const statutory = await statutoryTaxRatesOn(manager, country, date);
-    const own: Array<{ rate: string }> = await manager.query(
-      `SELECT "rate" FROM "taxes"
-        WHERE "organization_id" = $1 AND "type" = 'Porcentaje'
-          AND ("effective_from" IS NULL OR "effective_from" <= $2::date)
-          AND ("effective_to" IS NULL OR "effective_to" >= $2::date)`,
-      [organizationId, date],
-    );
-    return [...new Set([...(statutory ?? []), ...own.map((row) => Number(row.rate) / 100)])].sort((a, b) => b - a);
+  private async taxRatesOn(manager: EntityManager, organizationId: string, date: string): Promise<number[]> {
+    // As the tax engine reads them for every document (ARQ-05): the national table and the
+    // company's catalogue on the bill's date.
+    const rates = await this.taxes.ratesOn(manager, organizationId, date);
+    return [...new Set([...(rates.statutoryTaxRates ?? []), ...rates.tenantTaxRates])].sort((a, b) => b - a);
   }
 
   /**
@@ -214,20 +215,25 @@ export class VendorBillFiguresService {
    * With no rate on any line (a bill captured as totals), the stated tax cannot exceed the subtotal
    * at the highest rate in force without a reason: that is the ceiling of any honest mix of rates.
    */
-  private taxOf(
+  private async taxOf(
+    manager: EntityManager,
+    organizationId: string,
     facts: BillFacts,
-    lines: ReadonlyArray<{ total: number; taxRate?: number }>,
+    lines: Array<{ total: number; taxRate?: number; taxId?: string | null }>,
     subtotal: number,
     allowed: readonly number[],
     problems: BillFigureProblem[],
-  ): { amount: number; computed: number | null } {
+  ): Promise<{ amount: number; computed: number | null }> {
     const reason = facts.taxOverrideReason?.trim();
     const tolerance = roundAmount(Math.max(1, lines.length) * 0.01);
     const stated = facts.statedTaxAmount;
 
-    const rates = lines.map((line) => line.taxRate).filter((rate): rate is number => rate !== undefined && rate !== null);
-    if (rates.length > 0) {
-      const refused = allowed.length === 0 ? undefined : rates.find((rate) => !isAmong(allowed, rate));
+    // A line rated by a catalogue tax it names, or by a rate it states.
+    const rated = lines.filter((line) => line.taxId || (line.taxRate !== undefined && line.taxRate !== null));
+    if (rated.length > 0) {
+      const refused =
+        allowed.length === 0 ? undefined : rated.find((line) => !line.taxId && !isAmong(allowed, line.taxRate as number))?.taxRate;
+      let computed: number;
       if (refused !== undefined) {
         problems.push({
           field: 'taxRate',
@@ -237,8 +243,25 @@ export class VendorBillFiguresService {
             allowed: allowed.map(percent).join(', '),
           }),
         });
+        // What the stated rates would come to, so the form still shows a figure beside the refusal.
+        computed = sumInCurrency(
+          rated.map((line) => roundToCurrency(line.total * (line.taxRate ?? 0), facts.currencyCode)),
+          facts.currencyCode,
+        );
+      } else {
+        // Priced by the engine (ARQ-05): each line's tax rounded to the bill's currency, the total
+        // their sum. A line that names a catalogue tax takes its rate from it, and records both.
+        const priced = await this.taxes.computePurchase(manager, organizationId, {
+          date: facts.date,
+          currencyCode: facts.currencyCode,
+          lines: rated.map((line) => ({ quantity: 1, unitPrice: line.total, taxId: line.taxId, taxRate: line.taxRate })),
+        });
+        rated.forEach((line, index) => {
+          line.taxId = priced.lines[index].taxId;
+          line.taxRate = priced.lines[index].taxRate;
+        });
+        computed = priced.taxTotal;
       }
-      const computed = sumAmounts(lines.map((line) => roundAmount(line.total * (line.taxRate ?? 0))));
       if (stated === undefined) return { amount: computed, computed };
       if (Math.abs(stated - computed) > tolerance && !reason) {
         problems.push({ field: 'taxAmount', error: new BadRequestError('accounts_payable.tax_amount_differs_from_lines', { stated, computed }) });

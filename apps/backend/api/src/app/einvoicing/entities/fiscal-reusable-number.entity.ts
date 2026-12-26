@@ -85,7 +85,7 @@ export class FiscalReusableNumber {
   })
   voidOnly: boolean;
 
-  /** Set aside after a restore (`database/recovery/lost-fiscal-numbers.ts`), and to which instant. */
+  /** Set aside after a restore (`einvoicing/recovery/lost-fiscal-numbers.ts`), and to which instant. */
   @Column({
     name: 'recovered_to',
     type: 'timestamptz',

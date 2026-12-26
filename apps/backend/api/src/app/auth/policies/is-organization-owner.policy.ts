@@ -1,13 +1,12 @@
 
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IPolicy } from '../../security/guards/permissions.guard';
 import { AuthenticatedRequest, hasPermission } from '@virtex/shared/util-auth';
-import { User } from '../../users/entities/user.entity/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { RoleEnum } from '../../roles/enums/role.enum';
 import { PERMISSIONS } from '../../shared/permissions';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * M-05 FIX: Correct, effective ABAC ownership/tenant policy.
@@ -28,10 +27,9 @@ export class IsOrganizationOwnerPolicy implements IPolicy {
     private readonly logger = new Logger(IsOrganizationOwnerPolicy.name);
 
     constructor(
-        @InjectRepository(User)
-        private readonly userRepository: Repository<User>,
-        @InjectRepository(UserOrganization)
+        @InjectTenantRepository(UserOrganization)
         private readonly membershipRepository: Repository<UserOrganization>,
+        private readonly db: TenantUnitOfWork,
     ) {}
 
     async can(user: any, request: AuthenticatedRequest): Promise<boolean> {
@@ -46,28 +44,32 @@ export class IsOrganizationOwnerPolicy implements IPolicy {
         // whose home tenant is customer A, invited into customer B, could not be removed or
         // administered by B even though they hold a live role there and work in the data.
         //
-        // `findOneByOrg`, `findMemberWithSecurity` and `findAllByOrg` all resolve authority by
+        // `findOneByOrg`, `findMemberToAdminister` and `findAllByOrg` all resolve authority by
         // membership. This is the same question, so it gets the same answer.
         if (resourceId) {
-            const targetUser = await this.userRepository.findOne({
-                where: { id: resourceId },
-                select: ['id'],
-            });
-
-            if (targetUser) {
-                const allowed = await this.membershipRepository.exist({
+            // The :id may be the company itself (organization-scoped routes).
+            if (resourceId === user.organizationId) return true;
+            // No company, no members to administer. (Without this the condition below lost its
+            // `organizationId` — TypeORM drops an undefined field — and asked only whether the
+            // target belonged to ANY company.)
+            if (!user.organizationId) return false;
+            // A person this company has: their membership, read as the actor's company — a guard
+            // runs before the request's unit of work exists, and the company's members are what it
+            // may see of the membership table (AUDIT-008). A membership names an existing person
+            // (its foreign key goes with them), so it is also the existence check. Asking `users`
+            // first, outside any company, now sees nobody (`UserRowSecurity1790201900000`), and saw
+            // everyone before: neither is this company's answer to give.
+            const allowed = await this.db.within(user.organizationId, () =>
+                this.membershipRepository.exist({
                     where: { userId: resourceId, organizationId: user.organizationId },
-                });
-                if (!allowed) {
-                    this.logger.warn(
-                        `IsOrganizationOwnerPolicy denied: user ${user.id} (org ${user.organizationId}) attempted cross-tenant access to user ${resourceId}.`,
-                    );
-                }
-                return allowed;
+                }),
+            );
+            if (!allowed) {
+                this.logger.warn(
+                    `IsOrganizationOwnerPolicy denied: user ${user.id} (org ${user.organizationId}) attempted access to ${resourceId}, neither a member of the company nor the company.`,
+                );
             }
-
-            // The :id may itself be an organization id (organization-scoped routes).
-            return resourceId === user.organizationId;
+            return allowed;
         }
 
         // Self-scoped route: require organization ownership/administration.

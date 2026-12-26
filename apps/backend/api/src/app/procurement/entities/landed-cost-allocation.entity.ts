@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 
 /** How one receipt line took its share of a landed cost. */
@@ -32,6 +33,7 @@ export enum LandedCostAllocationStatus {
  * still on hand, books the part on units already sold to the cost of sales, and posts
  * Dr Inventory / Dr Cost of sales / Cr the catalogue's account. A void gives it all back.
  */
+@NotAudited('derived from the audited vendor bill it allocates')
 @Entity({ name: 'landed_cost_allocations' })
 @Index('IDX_landed_cost_allocations_org', ['organizationId', 'date'])
 @Check('CHK_landed_cost_allocations_amount', `"amount" > 0`)

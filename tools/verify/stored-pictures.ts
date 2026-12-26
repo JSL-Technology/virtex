@@ -22,11 +22,10 @@ import * as os from 'os';
 import * as path from 'path';
 import sharp from 'sharp';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { DataSource } from 'typeorm';
 import { StorageLinks } from '../../apps/backend/api/src/app/storage/storage-links';
 import { StorageService } from '../../apps/backend/api/src/app/storage/storage.service';
 import { LocalStorageStrategy } from '../../apps/backend/api/src/app/storage/strategies/local-storage.strategy';
-import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { asCompany } from './support/as-company';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -81,7 +80,6 @@ async function verify(storageDir: string): Promise<void> {
   const storedBytes = (key: string | null | undefined) => (stored(key) ? fs.readFileSync(path.join(storageDir, key as string)) : Buffer.alloc(0));
 
   const app = await bootApplication();
-  const ds = app.get(DataSource);
   const links = app.get(StorageLinks);
   try {
     const driver = app.get(StorageService);
@@ -92,7 +90,9 @@ async function verify(storageDir: string): Promise<void> {
     );
     const company = await qaCompanySession(app, 'Imagenes');
     check('a company is provisioned and its owner signs in', company.signedIn, company.organizationId);
-    const [owner] = await ds.query(
+    // Read as the company, whose members and own row these are: its memberships are under its
+    // policies (`user_organizations`), as every company table is.
+    const [owner] = await company.query<{ id: string }>(
       `SELECT u.id FROM users u JOIN user_organizations uo ON uo.user_id = u.id WHERE uo.organization_id = $1 LIMIT 1`,
       [company.organizationId],
     );
@@ -109,7 +109,7 @@ async function verify(storageDir: string): Promise<void> {
     const uploadedLink = uploaded.json<{ avatarUrl?: string }>().avatarUrl ?? '';
     check('an uploaded photo answers with a signed link', uploaded.statusCode === 201 && SIGNED_LINK.test(uploadedLink), `${uploaded.statusCode} ${uploadedLink.slice(0, 90)}`);
 
-    const [{ avatar_storage_key: avatarKey, avatarUrl: avatarColumn }] = await ds.query(
+    const [{ avatar_storage_key: avatarKey, avatarUrl: avatarColumn }] = await company.query<{ avatar_storage_key: string; avatarUrl: string | null }>(
       `SELECT avatar_storage_key, "avatarUrl" FROM users WHERE id = $1`,
       [owner.id],
     );
@@ -167,7 +167,7 @@ async function verify(storageDir: string): Promise<void> {
     const secondPhoto = await picture('jpeg', 30, 30, 200);
     const replace = multipart('otra.jpg', 'image/jpeg', secondPhoto);
     const replaced = await company.call('POST', '/api/v1/users/profile/avatar', replace.payload, replace.headers);
-    const [{ avatar_storage_key: newAvatarKey }] = await ds.query(`SELECT avatar_storage_key FROM users WHERE id = $1`, [owner.id]);
+    const [{ avatar_storage_key: newAvatarKey }] = await company.query<{ avatar_storage_key: string }>(`SELECT avatar_storage_key FROM users WHERE id = $1`, [owner.id]);
     check(
       'a new photo replaces the key, and the replaced object is deleted',
       replaced.statusCode === 201 && newAvatarKey !== avatarKey && stored(newAvatarKey) && !stored(avatarKey),
@@ -183,7 +183,7 @@ async function verify(storageDir: string): Promise<void> {
     const logoUpload = multipart('logo.png', 'image/png', logoBytes);
     const logo = await company.call('POST', '/api/v1/organizations/branding/logo', logoUpload.payload, logoUpload.headers);
     const logoLink = logo.json<{ logoUrl?: string }>().logoUrl ?? '';
-    const [{ logo_storage_key: logoKey }] = await ds.query(`SELECT logo_storage_key FROM organizations WHERE id = $1`, [company.organizationId]);
+    const [{ logo_storage_key: logoKey }] = await company.query<{ logo_storage_key: string }>(`SELECT logo_storage_key FROM organizations WHERE id = $1`, [company.organizationId]);
     check('an uploaded logo answers with a signed link', logo.statusCode === 201 && SIGNED_LINK.test(logoLink), `${logo.statusCode} ${logoLink.slice(0, 90)}`);
     check('the row keeps the key under the company’s own prefix', typeof logoKey === 'string' && logoKey.startsWith(`logos/${company.organizationId}/`) && stored(logoKey), logoKey);
     const logoImage = await follow(app, logoLink);
@@ -210,7 +210,7 @@ async function verify(storageDir: string): Promise<void> {
     check('the branding view links it too', view.json<{ logoUrl?: string }>().logoUrl === links.objectUrl(logoKey));
 
     const removed = await company.call('DELETE', '/api/v1/organizations/branding/logo');
-    const [{ logo_storage_key: keyAfterRemoval }] = await ds.query(`SELECT logo_storage_key FROM organizations WHERE id = $1`, [company.organizationId]);
+    const [{ logo_storage_key: keyAfterRemoval }] = await company.query<{ logo_storage_key: string | null }>(`SELECT logo_storage_key FROM organizations WHERE id = $1`, [company.organizationId]);
     check(
       'removing the logo clears the key and deletes the object',
       removed.statusCode === 200 && removed.json<{ logoUrl?: string | null }>().logoUrl === null && keyAfterRemoval === null && !stored(logoKey),
@@ -227,8 +227,8 @@ async function verify(storageDir: string): Promise<void> {
     const product = created.json<{ id?: string; imageUrl?: string | null }>();
     check('a product created with it shows it as a signed link', created.statusCode === 201 && SIGNED_LINK.test(product.imageUrl ?? ''), `${created.statusCode} ${(product.imageUrl ?? created.body).slice(0, 100)}`);
     // `products` is a tenant table: as `virtex_app` it is read as the company, like the API reads it.
-    const productRows: Array<{ image_url: string | null }> = await runAsTenantJob(ds, company.organizationId, () =>
-      ds.query(`SELECT image_url FROM products WHERE id = $1`, [product.id]),
+    const productRows: Array<{ image_url: string | null }> = await asCompany(app, company.organizationId, (db) =>
+      db.query(`SELECT image_url FROM products WHERE id = $1`, [product.id]),
     );
     check('and no URL is copied onto the product', productRows.length === 1 && productRows[0].image_url === null, `${productRows.length} ${productRows[0]?.image_url}`);
     const shownPhoto = await follow(app, product.imageUrl ?? '');

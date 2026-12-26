@@ -1,3 +1,6 @@
+import { toSignal } from '@angular/core/rxjs-interop';
+import { VxPaymentTermSelectComponent } from '../../../shared/components/payment-term-select';
+import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal } from '@angular/core';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -28,7 +31,7 @@ import { phoneLikeValidator } from '../../../shared/validators/phone-like.valida
 @Component({
   selector: 'app-supplier-form-page',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT],
+  imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT, VxPaymentTermSelectComponent],
   templateUrl: './supplier-form.html',
   styleUrls: ['./supplier-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,6 +98,10 @@ export class SupplierForm implements OnInit {
   supplierForm!: FormGroup;
   isEditMode = signal(false);
   private readonly accounts = inject(ChartOfAccountsApiService);
+  /** The currency catalogue: a supplier's currency references it (ARQ-11). */
+  readonly currencies = toSignal(inject(CurrenciesService).getCurrencies().pipe(catchError(() => of([] as Currency[]))), {
+    initialValue: [] as Currency[],
+  });
   isLoading = signal(true);
   private supplierId: string | null = null;
 
@@ -159,8 +166,8 @@ export class SupplierForm implements OnInit {
       taxpayerType: [''],
       taxRegime: [''],
       // Commercial terms (audit 2026-11-07, CMP-17).
-      paymentTermDays: [null as number | null, [Validators.min(0), Validators.max(365)]],
-      currencyCode: ['', [Validators.pattern(/^[A-Za-z]{3}$/)]],
+      paymentTermId: [null as string | null],
+      currencyCode: [''],
       defaultExpenseAccountId: [null as string | null],
       status: ['ACTIVE'],
       blockedReason: [''],
@@ -201,7 +208,7 @@ export class SupplierForm implements OnInit {
   loadSupplierData(id: string): void {
     this.suppliersService.getSupplierById(id).subscribe({
       next: (supplier) => {
-        this.supplierForm.patchValue(supplier);
+        this.supplierForm.patchValue({ ...supplier, currencyCode: supplier.currencyCode ?? '' });
         this.isLoading.set(false);
         this.loadBankAccounts(id);
       },
@@ -293,7 +300,7 @@ export class SupplierForm implements OnInit {
           country: 'masters.supplier_form.country',
           taxpayerType: 'contacts.customer_form.taxpayer_type',
           taxRegime: 'contacts.party_tax_regime.label',
-          paymentTermDays: 'masters.supplier_form.payment_term_days',
+          paymentTermId: 'payment_terms.selector.label',
           currencyCode: 'masters.supplier_form.currency_code',
           blockedReason: 'masters.supplier_form.blocked_reason',
         }),
@@ -314,7 +321,7 @@ export class SupplierForm implements OnInit {
     //  `"email": ""` y `"identityDocumentTypeCode": ""` hacía imposible dar de alta un proveedor
     //  desde la UI (QA C-04).
     const formValue = formPayload(
-      { ...rest, taxpayerType: taxpayerType || null, taxRegime: taxRegime || null, currencyCode: currencyCode ? String(currencyCode).toUpperCase() : null },
+      { ...rest, taxpayerType: taxpayerType || null, taxRegime: taxRegime || null, paymentTermId: rest.paymentTermId || null, currencyCode: currencyCode || null },
       this.isEditMode() ? 'update' : 'create',
     );
 

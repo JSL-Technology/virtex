@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { fiscalAuthorityOf, knownMarket } from '../../markets';
 import { FiscalSubmissionService, owedFromOutageSql } from './fiscal-submission.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const HOUR_MS = 60 * 60 * 1000;
 /** How many of the oldest documents waiting are named; the count says how many there are. */
@@ -79,7 +79,7 @@ export interface AuthorityStatusView {
 @Injectable()
 export class AuthorityStatusService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly submissions: FiscalSubmissionService,
   ) {}
 
@@ -104,7 +104,7 @@ export class AuthorityStatusService {
   }
 
   private async reachability(organizationId: string, country: string) {
-    const [row]: Array<{ since: Date | null; latest: Date | null; recovered: Date | null }> = await this.dataSource.query(
+    const [row]: Array<{ since: Date | null; latest: Date | null; recovered: Date | null }> = await this.db.query(
       `SELECT "unreachable_since" AS since, "unreachable_at" AS latest, "recovered_at" AS recovered
          FROM "fiscal_authority_reachability" WHERE "organization_id" = $1 AND "country_code" = $2`,
       [organizationId, country],
@@ -125,7 +125,7 @@ export class AuthorityStatusService {
       restored: Date | null;
       awaiting: number;
       review: number;
-    }> = await this.dataSource.query(
+    }> = await this.db.query(
       `SELECT count(*) FILTER (WHERE ${WAITING})::int AS waiting,
               count(*) FILTER (WHERE ${owedFromOutageSql('s')})::int AS owed,
               min(s.contingency_since) FILTER (WHERE ${owedFromOutageSql('s')}) AS oldest,
@@ -149,7 +149,7 @@ export class AuthorityStatusService {
   }
 
   private oldestWaiting(organizationId: string, country: string): Promise<WaitingDocument[]> {
-    return this.dataSource.query(
+    return this.db.query(
       `SELECT s.id AS "submissionId", s.fiscal_number AS "fiscalNumber", s.document_type AS "documentType",
               s.invoice_id AS "invoiceId", s.pos_sale_id AS "posSaleId", s.pos_sale_return_id AS "posSaleReturnId",
               s.vendor_bill_id AS "vendorBillId", s.status, s.created_at AS "issuedAt",
@@ -164,7 +164,7 @@ export class AuthorityStatusService {
   }
 
   private async declarations(organizationId: string, country: string) {
-    const [row]: Array<{ waiting: number; oldest: Date | null }> = await this.dataSource.query(
+    const [row]: Array<{ waiting: number; oldest: Date | null }> = await this.db.query(
       `SELECT count(*)::int AS waiting, min(e.created_at) AS oldest
          FROM fiscal_document_events e
         WHERE e.organization_id = $1 AND e.country_code = $2 AND e.status IN ('PENDING', 'CONTINGENCY')

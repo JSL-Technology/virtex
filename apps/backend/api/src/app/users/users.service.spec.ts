@@ -1,7 +1,7 @@
 
+import { tenantRepositoryToken, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from './entities/user.entity/user.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { UserCacheService } from '../auth/modules/user-cache.service';
@@ -21,6 +21,8 @@ import { AuditTrailService } from '../audit/audit.service';
 import { ForbiddenException, Logger } from '@nestjs/common';
 import { expectLocalizedError } from '../i18n/testing/expect-localized-error';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
+import { CredentialStore } from './persistence/credential-store';
+import { PeopleDirectory } from './persistence/people-directory';
 import { UserStatus } from './entities/user.entity/user.entity';
 import * as identityWrites from './persistence/identity-writes';
 
@@ -30,10 +32,19 @@ describe('UsersService', () => {
   let userCacheServiceMock: any;
   let rolesServiceMock: any;
   let managerMock: any;
+  /**
+   * The identity writer, as the service reaches it. What it writes, and what it refuses, is
+   * proven against PostgreSQL in `persistence/identity-writes.spec.ts`; here the question is only
+   * whether the service writes through it, with what.
+   */
+  let saveIdentitySpy: jest.SpyInstance;
   let membershipMock: any;
   let invitationsMock: any;
+  let credentialsMock: { issuePasswordReset: jest.Mock };
   let sessionInvalidatorMock: any;
   let mailMock: any;
+  /** Who an address is, as the service asks it of the directory (`user_mail_recipient`). */
+  let peopleMock: { addressedBy: jest.Mock };
 
   beforeEach(async () => {
     rolesServiceMock = {
@@ -50,6 +61,7 @@ describe('UsersService', () => {
       save: jest.fn((_entity: unknown, value: unknown) => Promise.resolve(value)),
       query: jest.fn().mockResolvedValue([]),
     };
+    saveIdentitySpy = jest.spyOn(identityWrites, 'saveIdentity').mockImplementation(async (_manager, user) => user);
     userRepositoryMock = {
       manager: managerMock,
       findOne: jest.fn(),
@@ -72,9 +84,9 @@ describe('UsersService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
-        { provide: getRepositoryToken(User), useValue: userRepositoryMock },
+        { provide: tenantRepositoryToken(User), useValue: userRepositoryMock },
         // `findOne` resolves the ACTIVE organization now, not the user's home one.
-        { provide: getRepositoryToken(Organization), useValue: { findOneBy: jest.fn().mockResolvedValue(null) } },
+        { provide: tenantRepositoryToken(Organization), useValue: { findOneBy: jest.fn().mockResolvedValue(null) } },
         { provide: UserCacheService, useValue: userCacheServiceMock },
         // `PasswordVerifierPort` se introdujo para que Identidad no dependiera de Auth por dentro
         // (B-02). El módulo de prueba no lo declaró, así que este archivo no resolvía sus
@@ -85,7 +97,7 @@ describe('UsersService', () => {
         { provide: EventsGateway, useValue: {} },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: SaasService, useValue: {} },
-        { provide: DataSource, useValue: {} },
+        { provide: TenantUnitOfWork, useValue: {} },
         { provide: PasswordService, useValue: { hash: jest.fn(), verify: jest.fn() } },
         // El PUERTO, no el servicio concreto: `SessionInvalidatorPort` se introdujo junto con
         // `PasswordVerifierPort` para que Identidad no dependiera de Auth por dentro (B-02).
@@ -94,6 +106,10 @@ describe('UsersService', () => {
         // `user_organizations` is written by this service now, not just read by a raw query.
         { provide: MembershipService, useValue: (membershipMock = { grant: jest.fn(), revoke: jest.fn(), suspend: jest.fn(), reinstate: jest.fn(), isMember: jest.fn().mockResolvedValue(false), hasMembershipRow: jest.fn().mockResolvedValue(false), listFor: jest.fn().mockResolvedValue([]) }) },
         { provide: OrganizationInvitationsService, useValue: (invitationsMock = { invite: jest.fn().mockResolvedValue({ id: 'inv-1' }) }) },
+        // A company sends a member a reset link through `user_password_reset_issue`, which also
+        // refuses, in the database, a person whose home is not that company.
+        { provide: CredentialStore, useValue: (credentialsMock = { issuePasswordReset: jest.fn().mockResolvedValue(true) }) },
+        { provide: PeopleDirectory, useValue: (peopleMock = { addressedBy: jest.fn().mockResolvedValue(null) }) },
         // The activity log is served from the audit trail now; it used to return a hardcoded [].
         { provide: AuditTrailService, useValue: { findByActor: jest.fn().mockResolvedValue([]), record: jest.fn() } }
       ],
@@ -101,6 +117,8 @@ describe('UsersService', () => {
 
     service = module.get<UsersService>(UsersService);
   });
+
+  afterEach(() => saveIdentitySpy.mockRestore());
 
   it('should be defined', () => {
     expect(service).toBeDefined();
@@ -223,12 +241,12 @@ describe('UsersService', () => {
       rolesServiceMock.assertCanAssignRole.mockImplementation(() => {
         throw new ForbiddenException('nope');
       });
-      userRepositoryMock.findOne.mockResolvedValue({ id: 'existing-user' });
+      peopleMock.addressedBy.mockResolvedValue({ id: 'existing-user', email: 'x@a.test', firstName: null, preferredLanguage: null });
 
       await expect(service.inviteUser(invite as never, 'org-1', actor)).rejects.toThrow(
         ForbiddenException,
       );
-      expect(userRepositoryMock.findOne).not.toHaveBeenCalled();
+      expect(peopleMock.addressedBy).not.toHaveBeenCalled();
     });
 
     it('rejects an unknown role without revealing that it is the role that is wrong', async () => {
@@ -252,16 +270,14 @@ describe('UsersService', () => {
       const user = Object.assign(new User(), { id: 'u1', phone: '1', roles: [roleInB] });
       userRepositoryMock.findOne.mockResolvedValue(user);
 
-      let rolesAtSave: unknown = 'not-called';
-      managerMock.save.mockImplementation((_e: unknown, value: { roles?: unknown }) => {
-        rolesAtSave = Object.prototype.hasOwnProperty.call(value, 'roles') ? value.roles : undefined;
-        return Promise.resolve(value);
-      });
-
       const result = await service.updateProfile('u1', { firstName: 'Z' }, 'org-b');
 
-      expect(rolesAtSave).toBeUndefined();
+      // Through the writer that never writes a relation, on the repository's own manager.
+      expect(saveIdentitySpy).toHaveBeenCalledTimes(1);
+      expect(saveIdentitySpy).toHaveBeenCalledWith(managerMock, user);
+      expect(user.firstName).toBe('Z');
       expect(result.roles).toEqual([roleInB]);
+      expect(managerMock.save).not.toHaveBeenCalled();
       expect(userRepositoryMock.save).not.toHaveBeenCalled();
     });
 
@@ -274,6 +290,7 @@ describe('UsersService', () => {
       await service.updateUser('u2', { roleId: 'role-b' }, 'org-b', { id: 'admin' } as never);
 
       expect(spy).toHaveBeenCalledWith(managerMock, 'u2', 'org-b', ['role-b']);
+      expect(saveIdentitySpy).not.toHaveBeenCalled();
       expect(managerMock.save).not.toHaveBeenCalled();
       expect(userRepositoryMock.save).not.toHaveBeenCalled();
       // A role change here must not sign the person out of every other tenant.
@@ -303,6 +320,7 @@ describe('UsersService', () => {
         service.adminChangeEmail('victim', 'attacker@evil.test', 'org-b', { id: 'admin', permissions: ['*'] } as never),
         'users.identity_managed_by_home_organization',
       );
+      expect(saveIdentitySpy).not.toHaveBeenCalled();
       expect(managerMock.save).not.toHaveBeenCalled();
     });
 
@@ -312,7 +330,9 @@ describe('UsersService', () => {
         service.resetPassword('victim', 'org-b', { id: 'admin', permissions: ['*'] } as never),
         'users.identity_managed_by_home_organization',
       );
+      expect(saveIdentitySpy).not.toHaveBeenCalled();
       expect(managerMock.save).not.toHaveBeenCalled();
+      expect(credentialsMock.issuePasswordReset).not.toHaveBeenCalled();
     });
 
     it('refuses to end the global sessions of a member homed in another organization', async () => {
@@ -339,6 +359,7 @@ describe('UsersService', () => {
       await service.updateUserStatus('victim', UserStatus.BLOCKED, 'org-b', { id: 'admin', permissions: ['*'] } as never);
 
       expect(membershipMock.suspend).toHaveBeenCalledWith('victim', 'org-b');
+      expect(saveIdentitySpy).not.toHaveBeenCalled();
       expect(managerMock.save).not.toHaveBeenCalled();
       expect(sessionInvalidatorMock.terminateAllSessions).not.toHaveBeenCalled();
     });
@@ -348,6 +369,7 @@ describe('UsersService', () => {
       const result = await service.blockAndLogout('victim', 'org-b', { id: 'admin', permissions: ['*'] } as never);
       expect(result).toEqual({ messageKey: 'users.membership_suspended' });
       expect(membershipMock.suspend).toHaveBeenCalledWith('victim', 'org-b');
+      expect(saveIdentitySpy).not.toHaveBeenCalled();
       expect(managerMock.save).not.toHaveBeenCalled();
     });
 
@@ -363,17 +385,16 @@ describe('UsersService', () => {
 
     it('the home organization changes the email, ends the sessions and tells the old address', async () => {
       const user = Object.assign(guest(), { organizationId: 'org-b' });
-      // The member lookup (query builder) and the uniqueness lookup share this mock: the
-      // uniqueness lookup — the one that filters by email — answers "nobody has it".
-      userRepositoryMock.findOne.mockImplementation((options?: { where?: { email?: string } }) =>
-        Promise.resolve(options?.where?.email ? null : user),
-      );
+      // The member is the company's to read; whether the new address is taken is the directory's
+      // to answer, and nobody has it.
+      userRepositoryMock.findOne.mockResolvedValue(user);
 
       await service.adminChangeEmail('victim', 'New@B.test', 'org-b', { id: 'admin', permissions: ['*'] } as never);
 
       expect(user.email).toBe('new@b.test');
       expect(sessionInvalidatorMock.terminateAllSessions).toHaveBeenCalledWith('victim');
       expect(mailMock.sendEmailChangedNotice).toHaveBeenCalledWith('victim@a.test', undefined, 'new@b.test');
+      expect(peopleMock.addressedBy).toHaveBeenCalledWith('new@b.test');
     });
   });
 
@@ -399,9 +420,7 @@ describe('UsersService', () => {
       rolesServiceMock.assertCanAssignRole.mockImplementation((_actor: unknown, role: { permissions: string[] }) => {
         if (role.permissions.includes('*')) throw new Error('users.cannot_manage_higher_role');
       });
-      userRepositoryMock.findOne.mockImplementation((options?: { where?: { email?: string } }) =>
-        Promise.resolve(options?.where?.email ? null : target()),
-      );
+      userRepositoryMock.findOne.mockImplementation(() => Promise.resolve(target()));
     });
 
     it.each([
@@ -413,7 +432,9 @@ describe('UsersService', () => {
       ['rename them', (svc: UsersService) => svc.updateUser('boss', { firstName: 'X' }, 'org-b', editor)],
     ])('refuses to %s when the actor does not outrank them', async (_label, act) => {
       await expect(act(service)).rejects.toThrow('users.cannot_manage_higher_role');
+      expect(saveIdentitySpy).not.toHaveBeenCalled();
       expect(managerMock.save).not.toHaveBeenCalled();
+      expect(credentialsMock.issuePasswordReset).not.toHaveBeenCalled();
       expect(sessionInvalidatorMock.terminateAllSessions).not.toHaveBeenCalled();
     });
 
@@ -429,20 +450,15 @@ describe('UsersService', () => {
 
     it('records an invitation, writes no membership, and answers only with what the inviter sent', async () => {
       rolesServiceMock.findOne.mockResolvedValue(role);
-      userRepositoryMock.findOne.mockResolvedValue({
-        id: 'victim',
-        email: 'victim@a.test',
-        firstName: 'Real',
-        phone: '+18095550000',
-        organizationId: 'org-a',
-        roles: [{ id: 'admin-a', organizationId: 'org-a', permissions: ['*'] }],
-      });
+      // All the directory tells a company of somebody who is not one of its people.
+      peopleMock.addressedBy.mockResolvedValue({ id: 'victim', email: 'victim@a.test', firstName: 'Real', preferredLanguage: 'es' });
       const actor = { id: 'admin-b', permissions: ['*'] } as never;
 
       const receipt = await service.inviteUser(dto as never, 'org-b', actor);
 
+      expect(peopleMock.addressedBy).toHaveBeenCalledWith('victim@a.test');
       expect(invitationsMock.invite).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'victim' }),
+        { id: 'victim', email: 'victim@a.test', firstName: 'Real', preferredLanguage: 'es' },
         'org-b',
         role,
         actor,
@@ -457,8 +473,7 @@ describe('UsersService', () => {
         organizationId: 'org-b',
         roles: [role],
       });
-      expect(JSON.stringify(receipt)).not.toContain('+18095550000');
-      expect(JSON.stringify(receipt)).not.toContain('admin-a');
+      expect(JSON.stringify(receipt)).not.toContain('Real');
     });
   });
 
@@ -470,6 +485,7 @@ describe('UsersService', () => {
     beforeEach(() => {
       rolesServiceMock.findOne.mockResolvedValue(role);
       membershipMock.hasMembershipRow.mockResolvedValue(true);
+      peopleMock.addressedBy.mockResolvedValue({ id: 'u-1', email: dto.email, firstName: 'Ana', preferredLanguage: null });
     });
 
     it('says the invitation is already pending, instead of a 201 that sends nothing', async () => {

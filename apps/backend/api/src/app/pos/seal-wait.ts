@@ -1,7 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import { runAsTenantJob } from '../shared/tenancy/tenant-job';
-import { currentTenantStore, runInTenantContext } from '../shared/tenancy/tenant-context';
+import type { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How long a till document waits for its electronic receipt to be sealed before it is returned. */
 export const SEAL_WAIT_MS = 5_000;
@@ -22,8 +20,8 @@ export const SEAL_WAIT_MS = 5_000;
  * its pinned connection, idle, and the job needed a second one: with as many electronic sales at
  * once as the pool has connections, every job queued behind the requests that were waiting for it,
  * every sale ran out its five seconds (≈5.9 s at 20 at once) and every ticket printed unstamped. Now
- * the seal uses the connection the request already holds, and all its access goes there — the
- * `job` flag routes `dataSource.query` and its siblings to it as well (P-03). Only the exchange,
+ * the seal uses the connection the request already holds, and all its access goes there: the unit
+ * of work answers every access on its connection, a request's as a job's (P-03). Only the exchange,
  * which nobody waits for, takes a connection of its own, and only once the seal is stored.
  *
  * `process(sealOnly, onSealed)` runs one claimed attempt: with `true` it stops once the document is
@@ -33,7 +31,7 @@ export const SEAL_WAIT_MS = 5_000;
  * (`sealsAhead = false`, from `FiscalSubmissionService.sealsAhead`).
  */
 export async function sealThenTransmit(
-  dataSource: DataSource,
+  db: Pick<TenantUnitOfWork, 'run' | 'within'>,
   organizationId: string,
   process: (sealOnly: boolean, onSealed: () => void) => Promise<unknown>,
   logger: Logger,
@@ -42,11 +40,12 @@ export async function sealThenTransmit(
 ): Promise<void> {
   let sealed: () => void = () => undefined;
   const sealedNow = new Promise<void>((resolve) => (sealed = resolve));
-  const store = currentTenantStore();
+  // `within`: on the request's own unit of work when it is this company's, which answers every
+  // access on its connection; otherwise in a job of its own.
   const sealing = (
-    sealsAhead && store && store.organizationId === organizationId
-      ? runInTenantContext({ ...store, job: true }, () => process(true, sealed))
-      : runAsTenantJob(dataSource, organizationId, () => process(true, sealed))
+    sealsAhead
+      ? db.within(organizationId, () => process(true, sealed))
+      : db.run(organizationId, () => process(true, sealed))
   )
     .catch((error) => logger.error(`Fiscal sealing for ${label} failed: ${(error as Error).message}`))
     .finally(sealed);
@@ -54,7 +53,7 @@ export async function sealThenTransmit(
   // The exchange, once the seal is stored (or has failed, and is scheduled again): never awaited.
   // A regime that cannot restore its seal already went on to the exchange, in its own job.
   if (sealsAhead) void sealing
-    .then(() => runAsTenantJob(dataSource, organizationId, () => process(false, () => undefined)))
+    .then(() => db.run(organizationId, () => process(false, () => undefined)))
     .catch((error) => logger.error(`Fiscal transmission for ${label} failed: ${(error as Error).message}`));
 
   let timer: NodeJS.Timeout | undefined;
@@ -67,13 +66,13 @@ export async function sealThenTransmit(
  * the customer has it. A failure is logged, never thrown: the outbox retries it.
  */
 export function transmitInBackground(
-  dataSource: DataSource,
+  db: Pick<TenantUnitOfWork, 'run' | 'within'>,
   organizationId: string,
   process: () => Promise<unknown>,
   logger: Logger,
   label: string,
 ): void {
-  void runAsTenantJob(dataSource, organizationId, process).catch((error) =>
+  void db.run(organizationId, process).catch((error) =>
     logger.error(`Fiscal transmission for ${label} failed: ${(error as Error).message}`),
   );
 }

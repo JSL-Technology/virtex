@@ -133,8 +133,8 @@ son borradores: traen las cifras casilla por casilla para completarlos en la Ofi
 
 | Capacidad | Estado | Código | Prueba | Límite conocido |
 |---|---|---|---|---|
-| ITBIS por línea, tasa vigente en la fecha e impuesto selectivo | Hecho | `invoices/sales-tax.engine.ts`, `markets/do/taxes.ts` | `invoices/sales-tax.engine.spec.ts`, `invoices/tax-rate-on-date.spec.ts`, `markets/do/taxes/excise.spec.ts` | — |
-| Retenciones de ITBIS e ISR | Hecho | `invoices/services/withholding-resolver.service.ts` | `invoices/withholding-resolver.spec.ts`, `invoices/withholding-market.spec.ts` | — |
+| ITBIS por línea, tasa vigente en la fecha e impuesto selectivo | Hecho | `taxes/contracts/tax-engine.ts`, `taxes/tax-calculation.service.ts`, `markets/do/taxes.ts` | `taxes/contracts/tax-engine.spec.ts`, `taxes/tax-rate-on-date.spec.ts`, `markets/do/taxes/excise.spec.ts` | — |
+| Retenciones de ITBIS e ISR | Hecho | `localization/fiscal/withholding-resolver.service.ts` | `localization/fiscal/withholding-resolver.spec.ts`, `localization/fiscal/withholding-market.spec.ts`, `localization/fiscal/withholding-abroad.spec.ts` | — |
 | Venta en caja, devoluciones y contabilización | Hecho | `pos/pos.service.ts`, `pos/pos-posting.service.ts` | `pos/pos.service.spec.ts`, `pos/pos-posting.service.spec.ts`, `pos/pos-returns.service.spec.ts` | — |
 | Asientos de partida doble y cierre de períodos | Hecho | `journal-entries/journal-entries.service.ts` | `accounting/ledger-invariants.spec.ts`, `accounting/period-close.spec.ts` | — |
 | Estado de flujos de efectivo | Hecho | `financial-reporting/financial-reporting.service.ts` | `financial-reporting/cash-flow-statement.spec.ts` | — |

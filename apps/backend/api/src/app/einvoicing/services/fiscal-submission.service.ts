@@ -1,6 +1,6 @@
 import { fiscalQrDataUri } from '@virtex/shared/fiscal-qr';
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { attemptsOfDocument, FiscalNotice, FiscalSubmission, FiscalSubmissionStatus, noticeAfter, receivedByAuthority } from '../entities/fiscal-submission.entity';
 import { Invoice, InvoiceType } from '../../invoices/entities/invoice.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
@@ -32,6 +32,7 @@ import { AUTHORITY_VERDICTS, OwedBacklog, PROBE_PATIENCE_MINUTES, QueuePosition 
 import { SelfIssuedPurchaseRegistry, VENDOR_BILL_PURCHASES } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 import { purchaseAsInvoice } from '../self-issued-purchase-document';
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -240,7 +241,7 @@ export class FiscalSubmissionService {
   private readonly logger = new Logger(FiscalSubmissionService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly registry: FiscalRegimeRegistry,
     private readonly i18n: I18nService,
     private readonly transmission: TransmissionConfigService,
@@ -475,7 +476,7 @@ export class FiscalSubmissionService {
   async processPosReturn(returnId: string, organizationId: string, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `pos_sale_return_id = $2`, returnId, RETRIABLE);
     if (!claimed) {
-      return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleReturnId: returnId, organizationId } });
+      return this.db.getRepository(FiscalSubmission).findOne({ where: { posSaleReturnId: returnId, organizationId } });
     }
     return this.run(claimed, onSealed, options);
   }
@@ -493,21 +494,21 @@ export class FiscalSubmissionService {
   /** The same, for a till sale's document. */
   async processPosSale(saleId: string, organizationId: string, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `pos_sale_id = $2`, saleId, RETRIABLE);
-    if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleId: saleId, organizationId } });
+    if (!claimed) return this.db.getRepository(FiscalSubmission).findOne({ where: { posSaleId: saleId, organizationId } });
     return this.run(claimed, onSealed, options);
   }
 
   /** The same, for the document the company issued itself for a purchase. */
   async processPurchase(purchaseId: string, organizationId: string, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `vendor_bill_id = $2`, purchaseId, RETRIABLE);
-    if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { vendorBillId: purchaseId, organizationId } });
+    if (!claimed) return this.db.getRepository(FiscalSubmission).findOne({ where: { vendorBillId: purchaseId, organizationId } });
     return this.run(claimed, undefined, options);
   }
 
   /** The same, by the submission's own id, whichever document it carries. */
   async processSubmission(submissionId: string, organizationId: string, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `id = $2`, submissionId, RETRIABLE);
-    if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
+    if (!claimed) return this.db.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
     return this.run(claimed, undefined, options);
   }
 
@@ -528,7 +529,7 @@ export class FiscalSubmissionService {
       if (error instanceof LeaseLostError) {
         // Another worker owns the document now: nothing this one learnt is written over it.
         this.logger.warn({ event: 'fiscal_claim_lost', submissionId: claimed.id, attempt: claimed.attempts }, error.message);
-        return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: claimed.id, organizationId: claimed.organizationId } });
+        return this.db.getRepository(FiscalSubmission).findOne({ where: { id: claimed.id, organizationId: claimed.organizationId } });
       }
       throw error;
     }
@@ -672,7 +673,7 @@ export class FiscalSubmissionService {
    * attempts left, and the safe reading is the one that asks first.
    */
   private async priorDelivery(claimed: FiscalSubmission): Promise<'NONE' | 'NOT_DELIVERED' | 'POSSIBLY_DELIVERED'> {
-    const rows: Array<{ delivery: string | null; finished: boolean }> = await this.dataSource.query(
+    const rows: Array<{ delivery: string | null; finished: boolean }> = await this.db.query(
       // This document's only: what became of the rejected one it replaced is settled.
       `SELECT "delivery", "finished_at" IS NOT NULL AS finished FROM "fiscal_submission_attempts"
         WHERE "submission_id" = $1 AND "organization_id" = $2 AND "kind" = 'TRANSMIT' AND "attempt" > $4 AND "attempt" < $3`,
@@ -683,7 +684,7 @@ export class FiscalSubmissionService {
     }
     if (rows.length > 0) return 'NOT_DELIVERED';
     if (attemptsOfDocument(claimed) > 1 || claimed.status === FiscalSubmissionStatus.UNKNOWN) {
-      const legacy: unknown[] = await this.dataSource.query(
+      const legacy: unknown[] = await this.db.query(
         `SELECT 1 FROM "fiscal_submission_transitions"
           WHERE "submission_id" = $1 AND "organization_id" = $2 AND "reason" = 'migration.history_starts_here' AND "attempt" > $3 LIMIT 1`,
         [claimed.id, claimed.organizationId, claimed.attemptsBefore ?? 0],
@@ -708,7 +709,7 @@ export class FiscalSubmissionService {
     let rows: Array<{ id: string }>;
     try {
       rows = returnedRows(
-        await this.dataSource.query(
+        await this.db.query(
           `WITH held AS (
              UPDATE "fiscal_submissions"
                 SET "next_attempt_at" = now() + ($4::int * interval '1 millisecond'), "updated_at" = now()
@@ -742,7 +743,7 @@ export class FiscalSubmissionService {
 
   /** Close an exchange with what the regime learnt of it. */
   private async closeAttempt(opened: { id: string; submission: FiscalSubmission }, result: FiscalTransmissionResult): Promise<void> {
-    await this.dataSource.query(
+    await this.db.query(
       `UPDATE "fiscal_submission_attempts"
           SET "finished_at" = now(), "delivery" = $3, "outcome" = $4, "http_status" = $5, "tracking_id" = $6,
               "evidence" = COALESCE("evidence", '{}'::jsonb) || $7::jsonb,
@@ -877,7 +878,7 @@ export class FiscalSubmissionService {
     if (claimed.replacesFiscalNumber) return null;
     let rows: Array<{ status: FiscalSubmissionStatus; fiscal_number: string | null }> = [];
     if (claimed.invoiceId) {
-      rows = await this.dataSource.query(
+      rows = await this.db.query(
         `SELECT fs.status, COALESCE(o.fiscal_number, fs.fiscal_number) AS fiscal_number
            FROM invoices n
            JOIN invoices o ON o.id = n.original_invoice_id AND o.organization_id = n.organization_id
@@ -886,7 +887,7 @@ export class FiscalSubmissionService {
         [claimed.invoiceId, claimed.organizationId, InvoiceType.INVOICE],
       );
     } else if (claimed.posSaleReturnId) {
-      rows = await this.dataSource.query(
+      rows = await this.db.query(
         `SELECT fs.status, COALESCE(s.fiscal_number, fs.fiscal_number) AS fiscal_number
            FROM pos_sale_returns r
            JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
@@ -924,7 +925,7 @@ export class FiscalSubmissionService {
    * outage (`owedFromOutageSql`). Compared in the database, where the creation times are exact.
    */
   private async owedBefore(claimed: FiscalSubmission): Promise<number> {
-    const [row]: Array<{ n: number }> = await this.dataSource.query(
+    const [row]: Array<{ n: number }> = await this.db.query(
       `SELECT count(*)::int AS n FROM fiscal_submissions o
         WHERE o.organization_id = $1 AND o.country_code = $2 AND o.id <> $3 AND ${owedFromOutageSql('o')}
           AND (o.created_at, o.id) < (SELECT s.created_at, s.id FROM fiscal_submissions s WHERE s.id = $3 AND s.organization_id = $1)`,
@@ -962,7 +963,7 @@ export class FiscalSubmissionService {
    */
   private async releaseNotesAwaiting(submission: FiscalSubmission): Promise<void> {
     if (submission.invoiceId) {
-      await this.dataSource.query(
+      await this.db.query(
         `UPDATE fiscal_submissions fs
             SET next_attempt_at = NULL, review_required_at = NULL, updated_at = now()
            FROM invoices n
@@ -971,7 +972,7 @@ export class FiscalSubmissionService {
         [submission.organizationId, submission.invoiceId, NOTE_AWAITS_MODIFIED_DOCUMENT],
       );
     } else if (submission.posSaleId) {
-      await this.dataSource.query(
+      await this.db.query(
         `UPDATE fiscal_submissions fs
             SET next_attempt_at = NULL, review_required_at = NULL, updated_at = now()
            FROM pos_sale_returns r
@@ -1024,7 +1025,7 @@ export class FiscalSubmissionService {
     organizationId: string,
     document: { posSaleId: string } | { posSaleReturnId: string },
   ): Promise<PrintedFiscalStamp | null> {
-    const submission = await this.dataSource
+    const submission = await this.db
       .getRepository(FiscalSubmission)
       .findOne({
         where:
@@ -1090,7 +1091,7 @@ export class FiscalSubmissionService {
         evidence: { handle },
       });
     } catch (error) {
-      if (error instanceof LeaseLostError) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: claimed.id, organizationId } });
+      if (error instanceof LeaseLostError) return this.db.getRepository(FiscalSubmission).findOne({ where: { id: claimed.id, organizationId } });
       throw error;
     }
     try {
@@ -1170,13 +1171,13 @@ export class FiscalSubmissionService {
 
   /** Every exchange with the authority and every change of state, oldest first: the document's evidence. */
   async history(submissionId: string, organizationId: string): Promise<{ attempts: VisibleAttempt[]; transitions: FiscalSubmissionTransition[] }> {
-    const submission = await this.dataSource
+    const submission = await this.db
       .getRepository(FiscalSubmission)
       .findOne({ where: { id: submissionId, organizationId }, select: ['id', 'countryCode'] });
     if (!submission) throw new NotFoundError('einvoicing.submission_not_found');
     const [attempts, transitions] = await Promise.all([
-      this.dataSource.getRepository(FiscalSubmissionAttempt).find({ where: { submissionId, organizationId }, order: { startedAt: 'ASC' } }),
-      this.dataSource.getRepository(FiscalSubmissionTransition).find({ where: { submissionId, organizationId }, order: { createdAt: 'ASC' } }),
+      this.db.getRepository(FiscalSubmissionAttempt).find({ where: { submissionId, organizationId }, order: { startedAt: 'ASC' } }),
+      this.db.getRepository(FiscalSubmissionTransition).find({ where: { submissionId, organizationId }, order: { createdAt: 'ASC' } }),
     ]);
     return {
       attempts: attempts.map((attempt) => ({
@@ -1194,7 +1195,7 @@ export class FiscalSubmissionService {
   }
 
   private async uncertain(submissionId: string, organizationId: string): Promise<FiscalSubmission> {
-    const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
+    const submission = await this.db.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
     if (!submission) throw new NotFoundError('einvoicing.submission_not_found');
     if (submission.status !== FiscalSubmissionStatus.UNKNOWN) {
       throw new ConflictError('einvoicing.submission_not_uncertain', { status: submission.status });
@@ -1207,7 +1208,7 @@ export class FiscalSubmissionService {
    * (`virtex.fiscal_transition_actor` / `_reason`, local to the transaction).
    */
   private async asActor<T>(organizationId: string, actorId: string, reason: string, work: (manager: EntityManager) => Promise<T>): Promise<T> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await manager.query(`SELECT set_config('app.current_organization', $1, true)`, [organizationId]);
       await manager.query(`SELECT set_config('virtex.fiscal_transition_actor', $1, true), set_config('virtex.fiscal_transition_reason', $2, true)`, [
         actorId,
@@ -1227,7 +1228,7 @@ export class FiscalSubmissionService {
    * pass already looked at, sent or not; `skipCountries` are the markets the pass is done with.
    */
   async findDue(organizationId: string, limit = 50, after?: DueCursor, skipCountries: readonly string[] = []): Promise<DueSubmission[]> {
-    return this.dataSource.query(
+    return this.db.query(
       `SELECT s.id, s.invoice_id AS "invoiceId", s.pos_sale_id AS "posSaleId", s.status, s.country_code AS "countryCode",
               ${QUEUED_AT('s')} AS "queuedAt"
          FROM fiscal_submissions s
@@ -1258,7 +1259,7 @@ export class FiscalSubmissionService {
       waitingId: string | null;
       unreachableAt: Date | null;
       probesInFlight: number;
-    }> = await this.dataSource.query(
+    }> = await this.db.query(
       `WITH owed AS (
          SELECT o.country_code, o.created_at, o.id, o.next_attempt_at FROM fiscal_submissions o
           WHERE o.organization_id = $1 AND ${owedFromOutageSql('o')} AND ($2::varchar IS NULL OR o.country_code = $2)
@@ -1298,7 +1299,7 @@ export class FiscalSubmissionService {
    * claim's fence stops the worker that lost it before anything leaves. Returns how many.
    */
   async rearmOwed(organizationId: string, countryCode: string, limit?: number): Promise<number> {
-    const result = await this.dataSource.query(
+    const result = await this.db.query(
       `UPDATE fiscal_submissions s SET next_attempt_at = NULL, updated_at = now()
         WHERE s.id IN (
           SELECT o.id FROM fiscal_submissions o
@@ -1342,7 +1343,7 @@ export class FiscalSubmissionService {
 
   /** Documents left for a person to review, oldest first (F-01, F-03). */
   async findNeedingReview(organizationId: string, limit = 100): Promise<FiscalSubmission[]> {
-    return this.dataSource
+    return this.db
       .getRepository(FiscalSubmission)
       .createQueryBuilder('s')
       .where('s.organization_id = :organizationId AND s.review_required_at IS NOT NULL', { organizationId })
@@ -1352,12 +1353,12 @@ export class FiscalSubmissionService {
   }
 
   async findByInvoice(invoiceId: string, organizationId: string): Promise<FiscalSubmission | null> {
-    return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { invoiceId, organizationId } });
+    return this.db.getRepository(FiscalSubmission).findOne({ where: { invoiceId, organizationId } });
   }
 
   /** A person asks for another attempt now. A verdict already given is not reopened. */
   async retryNow(submissionId: string, organizationId: string): Promise<FiscalSubmission> {
-    const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
+    const submission = await this.db.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
     if (!submission) throw new NotFoundError('einvoicing.submission_not_found');
     if (FINAL.includes(submission.status)) {
       throw new ConflictError('einvoicing.submission_already_decided', { status: submission.status });
@@ -1371,7 +1372,7 @@ export class FiscalSubmissionService {
 
   /** Settings were saved: what waited for them is due now, not in an hour. */
   async requeueNotConfigured(organizationId: string, countryCode: string): Promise<number> {
-    const result = await this.dataSource.query(
+    const result = await this.db.query(
       `UPDATE fiscal_submissions SET next_attempt_at = NULL, updated_at = now()
         WHERE organization_id = $1 AND country_code = $2 AND status = 'NOT_CONFIGURED'
         RETURNING id`,
@@ -1392,7 +1393,7 @@ export class FiscalSubmissionService {
     value: string,
     statuses: FiscalSubmissionStatus[],
   ): Promise<FiscalSubmission | null> {
-    const result = await this.dataSource.query(
+    const result = await this.db.query(
       `UPDATE fiscal_submissions
           SET attempts = attempts + 1, next_attempt_at = now() + interval '${LEASE_MINUTES} minutes', updated_at = now()
         WHERE organization_id = $1 AND ${match}
@@ -1404,7 +1405,7 @@ export class FiscalSubmissionService {
     );
     const id = returnedRows<{ id: string }>(result)[0]?.id;
     if (!id) return null;
-    return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id, organizationId } });
+    return this.db.getRepository(FiscalSubmission).findOne({ where: { id, organizationId } });
   }
 
   private async contextFor(submission: FiscalSubmission): Promise<FiscalRegimeContext> {
@@ -1412,7 +1413,7 @@ export class FiscalSubmissionService {
   }
 
   private async documentContextFor(submission: FiscalSubmission): Promise<FiscalRegimeContext> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     // `claim` has already counted this run, so the document's attempts ARE the number of this one.
     const rejected: Array<{ tracking_id: string }> = await manager.query(
       `SELECT "tracking_id" FROM "fiscal_submission_rejections"
@@ -1521,7 +1522,7 @@ export class FiscalSubmissionService {
   private async settleNumber(submission: FiscalSubmission, assigned: AuthorityAssignedNumber): Promise<void> {
     // A till sale draws its number from the company's range before it is sent: there is none to settle.
     if (!submission.invoiceId) return;
-    await this.dataSource
+    await this.db.manager
       .createQueryBuilder()
       .update(Invoice)
       .set({
@@ -1791,7 +1792,7 @@ export class FiscalSubmissionService {
     const written = await this.writeFenced(submission, changes);
     if (!written) {
       this.logger.warn({ event: 'fiscal_claim_lost', submissionId: submission.id, attempt: submission.attempts }, 'outcome not written: the claim was lost');
-      return (await this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submission.id, organizationId: submission.organizationId } })) ?? submission;
+      return (await this.db.getRepository(FiscalSubmission).findOne({ where: { id: submission.id, organizationId: submission.organizationId } })) ?? submission;
     }
     return { ...submission, ...changes } as FiscalSubmission;
   }
@@ -1802,7 +1803,7 @@ export class FiscalSubmissionService {
   }
 
   private async writeFenced(submission: FiscalSubmission, changes: Partial<FiscalSubmission>): Promise<boolean> {
-    const result = await this.dataSource
+    const result = await this.db.manager
       .createQueryBuilder()
       .update(FiscalSubmission)
       .set(changes as never)
@@ -1816,7 +1817,7 @@ export class FiscalSubmissionService {
   }
 
   private async patch(id: string, organizationId: string, changes: Partial<FiscalSubmission>): Promise<void> {
-    await this.dataSource.getRepository(FiscalSubmission).update({ id, organizationId }, changes as never);
+    await this.db.getRepository(FiscalSubmission).update({ id, organizationId }, changes as never);
   }
 }
 

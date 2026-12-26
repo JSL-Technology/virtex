@@ -7,26 +7,26 @@ import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
+import { NumberSeriesView, formatSeriesNumber, isValidSeriesPattern } from '@virtex/shared/types';
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../../shell';
 
-interface DocumentSequenceRow {
-  id: string;
-  type: string;
-  prefix: string;
-  nextNumber: number;
-  nextFormatted: string;
-}
+type SeriesDraft = { prefix: string; pattern: string; nextNumber: number };
 
 /**
- * The internal numbering of each document type (QA M-09: «Secuencias» said «En desarrollo»).
+ * The numbering of every document the company issues (QA M-09; ARQ-04).
  *
- * Prefix and next number, per type. The next number only moves forward — the API refuses to move
- * it back, because a lower number may already be on an issued document. Fiscal numbering (NCF,
- * e-CF) is not this: it is the ranges the authority grants, in «Comprobantes fiscales».
+ * One row per series — per document type, and per journal for journal entries — from
+ * `number_series`, the single mechanism every module numbers through. Prefix, format and next
+ * number are editable. The next number only moves forward: the API refuses to move it back, because
+ * a lower number may already be on an issued document. A series that restarts every year must keep
+ * `{year}` in its format, or the second year would repeat the first one's numbers. Fiscal numbering
+ * (NCF, e-CF) is not this: it is the ranges the authority grants, in «Comprobantes fiscales».
  *
- * One save for the table, not one per row: five «Guardar» buttons was a fourth way of saving in
- * Settings (CG-15). Saving says what changes first — a new prefix applies to documents from now on,
- * and a jump in the number leaves a gap the series will show (CG-19).
+ * One save for the table, not one per row: a «Guardar» per row was a fourth way of saving in
+ * Settings (CG-15). Saving says what changes first — a new prefix or format applies to documents
+ * from now on, and a jump in the number leaves a gap the series will show (CG-19). The preview is
+ * built by `formatSeriesNumber`, the function the API numbers with, so what is shown is what will
+ * be issued.
  */
 @Component({
   selector: 'app-sequence-settings-page',
@@ -43,22 +43,26 @@ export class SequenceSettingsPage implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly shell = inject(SettingsShellService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
-  private readonly url = `${environment.apiUrl}/document-sequences`;
+  private readonly url = `${environment.apiUrl}/number-series`;
 
-  readonly rows = signal<DocumentSequenceRow[]>([]);
+  readonly rows = signal<NumberSeriesView[]>([]);
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly saving = signal(false);
   /** The server refused to show the numbering at all: retrying will not change that (CG-17). */
   readonly forbidden = signal(false);
   readonly canEdit = computed(() => this.shell?.canEdit() ?? true);
-  /** Edits by type, until saved. */
-  readonly drafts = signal<Record<string, { prefix: string; nextNumber: number }>>({});
+  /** Edits by series id, until saved. */
+  readonly drafts = signal<Record<string, SeriesDraft>>({});
+  /** The format tokens, passed as parameters so the reader sees them as they are typed. */
+  readonly tokens = { prefix: '{prefix}', year: '{year}', number: '{number}', digits: '{number:N}' } as const;
+  /** The year a yearly series shows in its preview before it has numbered anything. */
+  private readonly thisYear = new Date().getFullYear();
 
   /** Rows with an edit that differs from what is saved. */
   readonly changedRows = computed(() => this.rows().filter((row) => this.changed(row)));
   readonly dirty = computed(() => this.changedRows().length > 0);
-  readonly invalid = computed(() => this.rows().some((row) => this.goesBack(row)));
+  readonly invalid = computed(() => this.rows().some((row) => this.goesBack(row) || this.patternInvalid(row)));
 
   private readonly changes: SettingsChanges = {
     dirty: this.dirty,
@@ -78,7 +82,7 @@ export class SequenceSettingsPage implements OnInit {
   load(keepDrafts = false): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.http.get<DocumentSequenceRow[]>(this.url).subscribe({
+    this.http.get<NumberSeriesView[]>(this.url).subscribe({
       next: (rows) => {
         this.rows.set(rows);
         if (!keepDrafts) this.drafts.set({});
@@ -92,27 +96,42 @@ export class SequenceSettingsPage implements OnInit {
     });
   }
 
-  draftOf(row: DocumentSequenceRow): { prefix: string; nextNumber: number } {
-    return this.drafts()[row.type] ?? { prefix: row.prefix, nextNumber: row.nextNumber };
+  draftOf(row: NumberSeriesView): SeriesDraft {
+    return this.drafts()[row.id] ?? { prefix: row.prefix, pattern: row.pattern, nextNumber: row.nextNumber };
   }
 
-  edit(row: DocumentSequenceRow, patch: Partial<{ prefix: string; nextNumber: number }>): void {
-    this.drafts.update((drafts) => ({ ...drafts, [row.type]: { ...this.draftOf(row), ...patch } }));
+  edit(row: NumberSeriesView, patch: Partial<SeriesDraft>): void {
+    this.drafts.update((drafts) => ({ ...drafts, [row.id]: { ...this.draftOf(row), ...patch } }));
   }
 
-  changed(row: DocumentSequenceRow): boolean {
-    const draft = this.drafts()[row.type];
-    return !!draft && (draft.prefix !== row.prefix || draft.nextNumber !== row.nextNumber);
+  changed(row: NumberSeriesView): boolean {
+    const draft = this.drafts()[row.id];
+    return !!draft && (draft.prefix !== row.prefix || draft.pattern !== row.pattern || draft.nextNumber !== row.nextNumber);
   }
 
   /** Said before the round trip; the API refuses it too. */
-  goesBack(row: DocumentSequenceRow): boolean {
+  goesBack(row: NumberSeriesView): boolean {
     return this.draftOf(row).nextNumber < row.nextNumber;
   }
 
-  preview(row: DocumentSequenceRow): string {
+  /** The same rule the API applies: a number, and the year in a series that restarts yearly. */
+  patternInvalid(row: NumberSeriesView): boolean {
+    return !isValidSeriesPattern(this.draftOf(row).pattern.trim(), row.reset);
+  }
+
+  /** The document's name, and the journal's code for a journal's own series. */
+  nameOf(row: NumberSeriesView): string {
+    const name = this.translate.instant('settings.sequences.type.' + row.type);
+    return row.scopeLabel ? `${name} · ${row.scopeLabel}` : name;
+  }
+
+  preview(row: NumberSeriesView): string {
     const draft = this.draftOf(row);
-    return `${draft.prefix}${String(Math.max(1, Math.trunc(draft.nextNumber || 1))).padStart(8, '0')}`;
+    return formatSeriesNumber(draft.pattern.trim(), {
+      prefix: draft.prefix,
+      year: row.period || this.thisYear,
+      number: Math.max(1, Math.trunc(draft.nextNumber || 1)),
+    });
   }
 
   save(): void {
@@ -124,8 +143,7 @@ export class SequenceSettingsPage implements OnInit {
     const changed = this.changedRows();
     if (!this.canEdit() || changed.length === 0 || this.invalid()) return false;
     const lines = changed.map((row) => {
-      const name = this.translate.instant('settings.sequences.type.' + row.type);
-      return this.translate.instant('settings.sequences.confirm_line', { document: name, from: row.nextFormatted, to: this.preview(row) });
+      return this.translate.instant('settings.sequences.confirm_line', { document: this.nameOf(row), from: row.nextFormatted, to: this.preview(row) });
     });
     const jumps = changed.some((row) => this.draftOf(row).nextNumber > row.nextNumber);
     const confirmed = await this.dialog.confirm({
@@ -142,16 +160,17 @@ export class SequenceSettingsPage implements OnInit {
       forkJoin(
         changed.map((row) => {
           const draft = this.draftOf(row);
-          return this.http.patch<DocumentSequenceRow>(`${this.url}/${row.type}`, {
+          return this.http.patch<NumberSeriesView>(`${this.url}/${row.id}`, {
             ...(draft.prefix !== row.prefix ? { prefix: draft.prefix } : {}),
+            ...(draft.pattern !== row.pattern ? { pattern: draft.pattern.trim() } : {}),
             ...(draft.nextNumber !== row.nextNumber ? { nextNumber: draft.nextNumber } : {}),
           });
         }),
       ).subscribe({
         next: (saved) => {
           this.saving.set(false);
-          const byType = new Map(saved.map((row) => [row.type, row]));
-          this.rows.update((rows) => rows.map((r) => byType.get(r.type) ?? r));
+          const byId = new Map(saved.map((row) => [row.id, row]));
+          this.rows.update((rows) => rows.map((r) => byId.get(r.id) ?? r));
           this.drafts.set({});
           this.notifications.showSuccess('settings.sequences.saved');
           resolve(true);

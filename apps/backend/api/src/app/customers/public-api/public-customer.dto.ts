@@ -3,6 +3,8 @@ import { IsEmail, IsIn, IsInt, IsISO31661Alpha2, IsNotEmpty, IsOptional, IsStrin
 import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
 import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
+import type { PaymentTerms } from '../../contracts/payment-terms/payment-terms.contract';
+import { BadRequestError } from '../../i18n/localized.exception';
 import { Customer, CustomerStatus } from '../entities/customer.entity';
 
 const text = (max: number) => ({ maxLength: max });
@@ -57,7 +59,12 @@ export class PublicCustomer {
   @ApiProperty({ ...nullableText, example: 'DO', description: 'ISO 3166-1 alpha-2.' })
   country: string | null;
 
-  @ApiProperty({ type: 'integer', nullable: true, description: 'Days after issue its invoices fall due; null when the company’s own term applies.' })
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description:
+      'Days after issue its invoices fall due, when the customer has a single-installment payment term; null when the company’s own term applies or the customer’s term has several installments.',
+  })
   paymentTermDays: number | null;
 
   @ApiProperty({ description: 'The company’s «final consumer», the buyer of a sale that names nobody. There is one.' })
@@ -188,7 +195,12 @@ export class UpdatePublicCustomer extends PartialType(CreatePublicCustomer) {
   status?: CustomerStatus;
 }
 
-export function toPublicCustomer(customer: Customer): PublicCustomer {
+/**
+ * A customer as other programs see it. `paymentTermDays` is what version 1 of the API has always
+ * said: the days of the customer's term. A term lives in the payment-terms master since ARQ-11, so
+ * the caller reads them there (`publicCustomersOf`) and passes them in.
+ */
+export function toPublicCustomer(customer: Customer, paymentTermDays: number | null): PublicCustomer {
   return {
     id: customer.id,
     name: customer.companyName ?? null,
@@ -204,18 +216,37 @@ export function toPublicCustomer(customer: Customer): PublicCustomer {
     stateOrProvince: customer.stateOrProvince ?? null,
     postalCode: customer.postalCode ?? null,
     country: customer.country ?? null,
-    paymentTermDays: customer.paymentTermDays ?? null,
+    paymentTermDays: customer.paymentTermId ? paymentTermDays : null,
     isFinalConsumer: customer.isFinalConsumer,
     createdAt: customer.createdAt.toISOString(),
     updatedAt: customer.updatedAt.toISOString(),
   };
 }
 
-/** What the customers service calls the same fields. A field left out stays out, so an update leaves it alone. */
-export function fromPublicCustomer<T extends Partial<CreatePublicCustomer>>(body: T) {
-  const { name, taxIdType, taxIdCountry, ...same } = body;
+/** Customers as other programs see them, with their terms' days read from the payment-terms master. */
+export async function publicCustomersOf(customers: readonly Customer[], organizationId: string, terms: PaymentTerms): Promise<PublicCustomer[]> {
+  const described = await terms.describe(
+    organizationId,
+    customers.map((customer) => customer.paymentTermId).filter((id): id is string => Boolean(id)),
+  );
+  return customers.map((customer) => toPublicCustomer(customer, described.get(customer.paymentTermId ?? '')?.creditDays ?? null));
+}
+
+/**
+ * What the customers service calls the same fields. A field left out stays out, so an update leaves
+ * it alone. A number of days names the company's active single-installment term of those days —
+ * how the master understands days arriving from an older client (ARQ-11); none is a 422 that says so.
+ */
+export async function fromPublicCustomer<T extends Partial<CreatePublicCustomer>>(body: T, organizationId: string, terms: PaymentTerms) {
+  const { name, taxIdType, taxIdCountry, paymentTermDays, ...same } = body;
+  let paymentTermId: string | undefined;
+  if (paymentTermDays !== undefined && paymentTermDays !== null) {
+    paymentTermId = (await terms.singleInstallmentTermOf(organizationId, paymentTermDays)) ?? undefined;
+    if (!paymentTermId) throw new BadRequestError('payment_terms.days_without_term', { days: paymentTermDays });
+  }
   return {
     ...same,
+    ...(paymentTermId === undefined ? {} : { paymentTermId }),
     ...(name === undefined ? {} : { companyName: name }),
     ...(taxIdType === undefined ? {} : { identityDocumentTypeCode: taxIdType }),
     ...(taxIdCountry === undefined ? {} : { identityDocumentCountry: taxIdCountry }),

@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -58,7 +59,7 @@ export class AnnualClosePage implements OnInit {
   readonly error = signal<string | null>(null);
   readonly working = signal(false);
 
-  readonly canReopen = this.auth.hasPermissions(['accounting:reopen_year']);
+  readonly canReopen = this.auth.hasPermissions([PERMISSIONS.ACCOUNTING_REOPEN_YEAR]);
   readonly yearLabel = (year: FiscalYear): string => `${year.startDate} – ${year.endDate}`;
   readonly yearValue = (year: FiscalYear): string => year.id;
 

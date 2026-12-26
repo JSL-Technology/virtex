@@ -1,4 +1,6 @@
 import { EntityManager, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { readDomainSettings } from '../shared/settings/entity-settings.store';
+import { LedgerSettings } from './settings/ledger-settings.entity';
 import {
   AccountingPeriod,
   ModuleSlug,
@@ -8,7 +10,6 @@ import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import { ensureFiscalYearWithPeriods } from './provisioning/fiscal-calendar';
 import { ConflictError, UnprocessableEntityError } from '../i18n/localized.exception';
 import { toIsoDate } from '../chart-of-accounts/account-balances.service';
-import { companySettingsOf } from '../organizations/contracts/company.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
@@ -124,9 +125,6 @@ export async function resolvePostingPeriod(
   return period;
 }
 
-/** The horizon when a company's settings have none: the column's own default. */
-export const DEFAULT_MAX_FUTURE_POSTING_DAYS = 31;
-
 /**
  * The transaction-local setting a close writes: the last day of the period (or fiscal year) it is
  * closing. The entries the close itself books — depreciation, revaluation, the restatement for
@@ -184,7 +182,9 @@ export async function postingHorizon(
 /** The company's today, the days its settings let a posting run ahead of it, and the date they reach. */
 async function daysAllowed(manager: EntityManager, organizationId: string): Promise<{ today: string; days: number; ahead: string }> {
   const today = await organizationToday(manager, organizationId);
-  const days = (await companySettingsOf(manager, organizationId))?.maxFuturePostingDays ?? DEFAULT_MAX_FUTURE_POSTING_DAYS;
+  // The ledger's own setting (ARQ-03): its row, or the schema default when never set; once per
+  // posting transaction (R-15).
+  const days = (await readDomainSettings(manager, LedgerSettings, organizationId)).maxFuturePostingDays;
   return { today, days, ahead: addDays(today, days) };
 }
 

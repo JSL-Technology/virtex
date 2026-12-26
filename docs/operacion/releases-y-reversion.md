@@ -10,7 +10,7 @@
 | Etiquetas protegidas | Escrito, **sin aplicar** | `.github/rulesets/version-tags.json`, `.github/rulesets/version-tag-creation.json`; `GET …/rulesets` devuelve `[]` |
 | Versión en `package.json` | `0.0.0` | Ninguna publicada |
 | Versión a la vista en lo que corre | Existe | Pie de Configuración, ajustes de la caja y métrica `virtex_build_info` |
-| Vuelta atrás probada contra la versión anterior | Existe | job `previous-version` de `ci.yml` |
+| Vuelta atrás probada contra la versión anterior | Existe; se mide contra la última versión publicada, y hasta la primera no hay a cuál volver | job `previous-version` de `ci.yml`; `tools/verify/previous-version.sh` |
 | `down()` de migraciones | Todas lo tienen; algunas se niegan a revertir cuando revertir destruiría o falsearía datos | `apps/backend/api/src/app/database/migrations/` |
 
 ## Versionado (SemVer)
@@ -69,7 +69,7 @@ Fuera de una imagen publicada no se muestra nada, y la métrica dice `unknown`.
 
 **Se revierte la imagen, no el esquema.** Las migraciones se escriben para que la versión anterior funcione sobre el esquema nuevo. `migration:revert` en producción queda solo para el caso en que una migración dejó el esquema inutilizable, y siempre después de un respaldo.
 
-La regla se comprueba, no se supone. `npm run verify:previous-version` (`tools/verify/previous-version.sh`, job `previous-version` de `ci.yml`, exigido por «CI required») migra una base con este código y ejecuta encima la versión anterior, con sus propias dependencias y sus propias pruebas: arranque, facturación, cobros, compras, asientos, libro mayor, ventas de caja concurrentes y aprobaciones. La versión anterior es la última etiqueta `v*` o, mientras no haya ninguna, el commit de `main` del que parte la rama.
+La regla se comprueba, no se supone. `npm run verify:previous-version` (`tools/verify/previous-version.sh`, job `previous-version` de `ci.yml`, exigido por «CI required») migra una base con este código y ejecuta encima la versión anterior, con sus propias dependencias y sus propias pruebas: arranque, facturación, cobros, compras, asientos, libro mayor, ventas de caja concurrentes y aprobaciones. La versión anterior es la última etiqueta `v*` antes del commit, porque solo `release.yml` publica imágenes y solo desde una. Mientras no haya ninguna no hay imagen a la que volver, y el job lo dice sin comprobar nada. Hasta el 26 de diciembre de 2026 caía al commit de `main` del que partía la rama, que nunca se desplegó (véase la tabla de compatibilidad).
 
 Un cambio que quita algo se hace en dos versiones:
 
@@ -95,7 +95,18 @@ Motivo: varias tablas guardan evidencia fiscal que la normativa obliga a conserv
 
 ### Compatibilidad de la versión anterior con el esquema de esta rama
 
-Todas las migraciones de esta rama admiten la versión anterior encima. Las que no aparecen solo añaden columnas opcionales, tablas o índices que ella no conoce.
+Ninguna versión se ha publicado todavía: no hay etiqueta `v*`, y `release.yml` solo publica imágenes desde una. La «versión anterior» de esta tabla es `de0f62de`, el commit de `main` del que partió la rama, que nunca se desplegó. Desde el 26 de diciembre de 2026 la rama retira lo que conservaba para ella, migración a migración (fase 5 de la remediación, «Contracción»):
+
+- `1790202200000-RetirePreviousVersionSessions` retira:
+  - las políticas `previous_version_sessions` de las dieciséis tablas de AUDIT-008;
+  - `virtex_session_declares_person()`;
+  - los permisos de `virtex_app` que ninguna política suya usa.
+
+  Un `SET` de `app.declares_person` en una conexión de esta versión abría con ellas las dieciséis tablas (F-17).
+- `1790202300000-RetireCostingMethodColumn` retira `products."costingMethod"`, su restricción y su tipo. Esta versión solo calcula el promedio ponderado; la columna solo la leía la anterior.
+- `1790202400000-ApprovalsOnlyOnTheEngine` retira el cursor `approval_requests."currentStep"`, la tabla `approval_step_actions`, el trigger que desligaba una ejecución cuando la anterior decidía un paso y el índice de las solicitudes sin ejecución. Antes da su ejecución a toda solicitud que aún no la tenga. Si queda alguna que nadie puede decidir, se detiene y la nombra. `instance_id` pasa a NOT NULL. El paso que muestran las respuestas sale de la ejecución.
+
+Las filas que siguen describen lo que aún se conserva para `de0f62de`, y se retiran con las migraciones siguientes de la misma contracción. Las que no aparecen solo añaden columnas opcionales, tablas o índices que ella no conoce.
 
 | Migración | Qué pasa con la versión anterior encima |
 |---|---|
@@ -105,10 +116,14 @@ Todas las migraciones de esta rama admiten la versión anterior encima. Las que 
 | `1790133100000-ReleasedNumberVoid` | Un número ya anulado ante la autoridad no puede volver a usarse: la base lo impide aunque ella lo intente. |
 | `1790133300000-PosOfflineSigning`, `1790133400000-PosOfflineDocuments` | No recibe los e-CF firmados sin conexión: se quedan en la caja. **Antes de revertir, conecta las cajas y espera a que su cola quede vacía**; el plazo de envío es de 72 horas. |
 | `1790133500000-TenantFiscalRetentionByDefault` | Cerrar una empresa con registros fiscales da error: la base no deja borrarlos. |
-| `1790133800000-OneCostingMethod` | Lee y escribe el método de costo como antes. Solo admite el promedio ponderado, el único que ella calculaba. |
-| `1790133900000-ApprovalsRunOnTheWorkflowEngine` | Sigue aprobando donde quedó cada documento: encuentra el paso y las decisiones al día. Lo que ella cree o decida lo retoma la versión nueva al volver, sin pedir de nuevo una aprobación. |
 | `1790134000000-ApiKeys`, `1790134200000-Webhooks` | No atiende la API pública ni entrega avisos. Los eventos se siguen guardando y salen al volver, si no han pasado 30 días. |
 | `1790134300000-FiscalNumbersAfterRecovery` | No conoce los números que solo pueden anularse (los apartados tras una restauración o los de una caja perdida), y los volvería a emitir. Por eso se guardan como vencidos: no toma ninguno vencido. |
+| `1790140100000-NumberSeries` | Numera como antes, por `document_sequences` y `journal_entry_sequences`, que ahora son vistas sobre los mismos contadores que usa esta versión: ningún número sale dos veces, la emita quien la emita. Retroceder un contador lo rechaza la base de datos. |
+| `1790140300000-SplitProcurementManage` | Un rol con los seis permisos de compras guarda `procurement:manage`, la palabra que ella comprueba: el comprador completo sigue pudiendo todo. A un rol con solo algunos de los seis ella no le da nada de compras, porque no los conoce, y su pantalla de roles no deja guardarlo. Falla cerrado: nunca amplía. |
+| `1790140400000-PaymentTerms` | Calcula el vencimiento con los días del cliente, del proveedor y de la empresa, como antes. La base de datos los mantiene iguales a los términos de pago, escriba quien escriba. Una frase que sus días no explican queda en el informe de revisión. Un término en cuotas llega como su última cuota. Una empresa que ella cree recibe los términos estándar. |
+| `1790140600000-DomainOwnedSettings` | Lee y escribe la configuración en `organization_settings`, como antes. La base de datos mantiene cada valor igual al de la tabla de su dominio, escriba quien escriba, con las mismas restricciones. |
+| `1790140800000-AnalyticalLedgerFacts` | Sus informes analíticos consultan `analytical_report_data`, que ahora es una vista sobre los hechos y respeta la seguridad por fila de quien consulta. No puede reconstruirla ni refrescarla. Ya no podía antes («must be owner»): ahora falla con «is not a materialized view». |
+| `1790200300000-RowChangeAudit` | Arranca en producción: la tabla del rastro vive en `public`, con su lectura bajo `tenant_isolation`. En un esquema que ella no declara, su `TenantIsolationCheck` abortaba. Sus escrituras quedan en el rastro, sin persona, porque ella no la estampa. |
 
 ## Pendiente (requiere administración del repositorio)
 

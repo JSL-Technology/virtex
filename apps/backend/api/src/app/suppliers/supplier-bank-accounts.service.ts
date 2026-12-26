@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { NotFoundError } from '../i18n/localized.exception';
 import { Supplier } from './entities/supplier.entity';
 import { SupplierBankAccount } from './entities/supplier-bank-account.entity';
 import { CreateSupplierBankAccountDto, UpdateSupplierBankAccountDto } from './dto/supplier-bank-account.dto';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * A supplier's bank accounts (audit 2026-11-07, CMP-17).
@@ -14,17 +15,17 @@ import { CreateSupplierBankAccountDto, UpdateSupplierBankAccountDto } from './dt
  */
 @Injectable()
 export class SupplierBankAccountsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   list(supplierId: string, organizationId: string): Promise<SupplierBankAccount[]> {
-    return this.dataSource.getRepository(SupplierBankAccount).find({
+    return this.db.getRepository(SupplierBankAccount).find({
       where: { supplierId, organizationId },
       order: { isDefault: 'DESC', createdAt: 'ASC' },
     });
   }
 
   create(supplierId: string, dto: CreateSupplierBankAccountDto, organizationId: string): Promise<SupplierBankAccount> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await this.requireSupplier(manager, supplierId, organizationId);
       const existing = await manager.count(SupplierBankAccount, { where: { supplierId, organizationId } });
       // The first account is the default whether or not it says so: a supplier with accounts and
@@ -57,7 +58,7 @@ export class SupplierBankAccountsService {
     dto: UpdateSupplierBankAccountDto,
     organizationId: string,
   ): Promise<SupplierBankAccount> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const account = await this.requireAccount(manager, supplierId, accountId, organizationId);
       if (dto.isDefault === true && !account.isDefault) await this.clearDefault(manager, supplierId, organizationId);
       const { accountNumber, ...rest } = dto;
@@ -71,7 +72,7 @@ export class SupplierBankAccountsService {
   }
 
   async remove(supplierId: string, accountId: string, organizationId: string): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const account = await this.requireAccount(manager, supplierId, accountId, organizationId);
       await manager.delete(SupplierBankAccount, { id: account.id, organizationId });
     });

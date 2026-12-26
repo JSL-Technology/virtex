@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import type * as forge from 'node-forge';
 import { CounterpartyDeliveryStatus, FiscalCounterpartyDelivery } from '../../entities/fiscal-counterparty-delivery.entity';
 import { FiscalDocumentEvent } from '../../entities/fiscal-document-event.entity';
@@ -18,6 +18,7 @@ import { CounterpartyServiceError, DgiiCounterpartyClient } from './dgii-counter
 import { EcfSignerService } from './ecf-signer.service';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { elementTexts } from './xml-scan';
+import { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 const COUNTRY = 'DO';
 const DGII_REGIME = 'DGII';
@@ -120,7 +121,7 @@ export class DgiiCounterpartyDeliveryService {
   private anchors?: forge.pki.Certificate[];
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly vault: CertificateVaultService,
     private readonly directory: DgiiDirectoryService,
     private readonly client: DgiiCounterpartyClient,
@@ -142,7 +143,7 @@ export class DgiiCounterpartyDeliveryService {
    * `submissionId` looks at that one filing alone, for a person asking for it by name.
    */
   async enqueue(organizationId: string, options: { submissionId?: string } = {}): Promise<number> {
-    const [row]: Array<{ added: number }> = await this.dataSource.query(
+    const [row]: Array<{ added: number }> = await this.db.query(
       `WITH candidates AS (
          SELECT s.id
            FROM fiscal_submissions s
@@ -192,7 +193,7 @@ export class DgiiCounterpartyDeliveryService {
 
   /** The deliveries due now, oldest first. */
   async findDue(organizationId: string, limit = 50): Promise<Array<{ id: string }>> {
-    return this.dataSource.query(
+    return this.db.query(
       `SELECT id FROM fiscal_counterparty_deliveries
         WHERE organization_id = $1 AND status = 'PENDING'
           AND (next_attempt_at IS NULL OR next_attempt_at <= now())
@@ -226,7 +227,7 @@ export class DgiiCounterpartyDeliveryService {
   }
 
   /** The delivery of a verdict to the supplier it answers, or null when it was never owed. */
-  async ofVerdict(organizationId: string, eventId: string, manager: EntityManager = this.dataSource.manager): Promise<FiscalCounterpartyDelivery | null> {
+  async ofVerdict(organizationId: string, eventId: string, manager: EntityManager = this.db.manager): Promise<FiscalCounterpartyDelivery | null> {
     return manager.getRepository(FiscalCounterpartyDelivery).findOne({ where: { organizationId, eventId } });
   }
 
@@ -279,7 +280,7 @@ export class DgiiCounterpartyDeliveryService {
    * reopened. False when either is the case.
    */
   private async reopen(id: string, organizationId: string): Promise<boolean> {
-    const reopened = await this.dataSource
+    const reopened = await this.db.manager
       .createQueryBuilder()
       .update(FiscalCounterpartyDelivery)
       .set({ status: CounterpartyDeliveryStatus.PENDING, attempts: 0, nextAttemptAt: () => 'now()', lastError: null })
@@ -291,7 +292,7 @@ export class DgiiCounterpartyDeliveryService {
   }
 
   private async claim(id: string, organizationId: string): Promise<FiscalCounterpartyDelivery | null> {
-    const result = await this.dataSource
+    const result = await this.db.manager
       .createQueryBuilder()
       .update(FiscalCounterpartyDelivery)
       .set({
@@ -313,7 +314,7 @@ export class DgiiCounterpartyDeliveryService {
 
   /** The company's verdict, to the approval service of the supplier whose e-CF it answers. */
   private async attemptVerdict(delivery: FiscalCounterpartyDelivery, eventId: string): Promise<FiscalCounterpartyDelivery> {
-    const event = await this.dataSource.getRepository(FiscalDocumentEvent).findOne({
+    const event = await this.db.getRepository(FiscalDocumentEvent).findOne({
       where: { id: eventId, organizationId: delivery.organizationId },
       select: ['id', 'organizationId', 'payload'],
     });
@@ -385,7 +386,7 @@ export class DgiiCounterpartyDeliveryService {
 
   /** A filed e-CF, to its buyer's reception service, and the acknowledgement it answers with. */
   private async attemptDocument(delivery: FiscalCounterpartyDelivery, submissionId: string): Promise<FiscalCounterpartyDelivery> {
-    const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({
+    const submission = await this.db.getRepository(FiscalSubmission).findOne({
       where: { id: submissionId, organizationId: delivery.organizationId },
       select: ['id', 'organizationId', 'payload', 'fiscalNumber', 'status'],
     });
@@ -558,7 +559,7 @@ export class DgiiCounterpartyDeliveryService {
 
   /** The company's active DGII certificate: it signs the receptor's seed, and its token reads the directory. */
   private async certificate(organizationId: string): Promise<LoadedCertificate> {
-    const cert = await this.dataSource.getRepository(SigningCertificate).findOne({
+    const cert = await this.db.getRepository(SigningCertificate).findOne({
       where: { organizationId, isActive: true, regime: DGII_REGIME },
       order: { createdAt: 'DESC' },
     });
@@ -575,7 +576,7 @@ export class DgiiCounterpartyDeliveryService {
   }
 
   private repository() {
-    return this.dataSource.getRepository(FiscalCounterpartyDelivery);
+    return this.db.getRepository(FiscalCounterpartyDelivery);
   }
 }
 

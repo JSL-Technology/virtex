@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -9,6 +10,7 @@ import type { FixedAssetDepreciationRun } from './fixed-asset-depreciation-run.e
  * Unique per book and month, as the accounting book's months are: a month is charged once, whichever
  * run reaches it.
  */
+@NotAudited('written only by a depreciation run, whose record is the trail')
 @Entity({ name: 'fixed_asset_book_charges' })
 @Index('UQ_fixed_asset_book_charges_book_period', ['bookId', 'periodEnd'], { unique: true })
 @Index('IDX_fixed_asset_book_charges_org_period', ['organizationId', 'periodEnd'])

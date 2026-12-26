@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Column,
   Entity,
@@ -37,6 +38,7 @@ export enum TransactionStatus {
  * ledger entry against two bank lines. Matching moved to `reconciliation_matches`, which is a
  * many-to-many with a balance check.
  */
+@Audited()
 @Entity({ name: 'bank_transactions' })
 @Index('IDX_bank_transactions_statement', ['statementId'])
 @Index('IDX_bank_transactions_match', ['matchId'])

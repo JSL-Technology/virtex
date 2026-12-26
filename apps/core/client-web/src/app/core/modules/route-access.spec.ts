@@ -17,7 +17,7 @@ describe('route access', () => {
   });
 
   it('a window behind a plan feature needs the permission and the feature', () => {
-    const anomalies = { permission: 'ai_anomalies:view', feature: 'ai_anomalies' as const };
+    const anomalies = { permission: 'ai_anomalies:view' as const, feature: 'ai_anomalies' as const };
     expect(canAccess(holder(['ai_anomalies:view'], ['ai_anomalies']), anomalies)).toBe(true);
     expect(accessDenial(holder(['ai_anomalies:view'], []), anomalies)).toBe('plan');
   });
@@ -29,13 +29,13 @@ describe('route access', () => {
 
   it('a window of a module no product of the company runs on is refused for the product, not the role', () => {
     // A company working under Retail: payroll is not one of its modules, whatever the person's role.
-    const payroll = { permission: 'payroll:view', module: 'rrhh' as const };
+    const payroll = { permission: 'payroll:view' as const, module: 'rrhh' as const };
     expect(accessDenial(holder(['payroll:view'], [], ['ventas', 'inventario']), payroll)).toBe('product');
     expect(canAccess(holder(['payroll:view'], [], ['rrhh']), payroll)).toBe(true);
   });
 
   it('the product is said before the plan: no plan of a product the company lacks would open it', () => {
-    const anomalies = { permission: 'ai_anomalies:view', module: 'inteligencia' as const, feature: 'ai_anomalies' as const };
+    const anomalies = { permission: 'ai_anomalies:view' as const, module: 'inteligencia' as const, feature: 'ai_anomalies' as const };
     expect(accessDenial(holder(['ai_anomalies:view'], [], ['ventas']), anomalies)).toBe('product');
     expect(accessDenial(holder(['ai_anomalies:view'], [], ['inteligencia']), anomalies)).toBe('plan');
     expect(canAccess(holder(['ai_anomalies:view'], ['ai_anomalies'], ['inteligencia']), anomalies)).toBe(true);

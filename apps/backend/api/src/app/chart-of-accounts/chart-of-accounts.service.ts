@@ -1,13 +1,7 @@
 
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { languageOfCountry } from '../markets';
-import { InjectRepository } from '@nestjs/typeorm';
-import {
-  Repository,
-  EntityManager,
-  In,
-  DataSource,
-} from 'typeorm';
+import { Repository, EntityManager, In } from 'typeorm';
 import {
   paginate,
   Pagination,
@@ -48,6 +42,8 @@ import {
 } from '@virtex/shared/types';
 import { findCurrency } from '../currencies/currency-catalogue';
 import { defaultFxTreatment } from '../contracts/accounting/fx-treatment.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { namedCompanyPeople, NamedPerson } from '../shared/tenancy/company-people';
 
 export interface MergePreviewAccount {
   id: string;
@@ -78,16 +74,19 @@ export interface MergePreview {
   warnings: string[];
 }
 
+/** A change to an account as it is read: its author reduced to who they are called. */
+export type AccountHistoryView = Omit<AccountHistory, 'changedByUser'> & { changedByUser: NamedPerson | null };
+
 @Injectable()
 export class ChartOfAccountsService {
   private readonly logger = new Logger(ChartOfAccountsService.name);
 
   constructor(
-    @InjectRepository(Account)
+    @InjectTenantRepository(Account)
     private readonly accountRepository: Repository<Account>,
-    @InjectRepository(AccountHistory)
+    @InjectTenantRepository(AccountHistory)
     private readonly accountHistoryRepository: Repository<AccountHistory>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly auditTrailService: AuditTrailService,
     private readonly journalQuery: JournalQueryService,
 
@@ -598,7 +597,7 @@ export class ChartOfAccountsService {
     organizationId: string,
     userId: string,
   ): Promise<Account> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const accountRepo = manager.getRepository(Account);
       const historyRepo = manager.getRepository(AccountHistory);
       const hierarchyRepo = manager.getRepository(AccountHierarchyVersion);
@@ -908,6 +907,8 @@ export class ChartOfAccountsService {
       ActionType.UPDATE,
       { isBlockedForPosting: true },
       previousValue,
+      undefined,
+      organizationId,
     );
     return updatedAccount;
   }
@@ -933,6 +934,8 @@ export class ChartOfAccountsService {
       ActionType.UPDATE,
       { isBlockedForPosting: false },
       previousValue,
+      undefined,
+      organizationId,
     );
     return updatedAccount;
   }
@@ -995,7 +998,7 @@ export class ChartOfAccountsService {
     organizationId: string,
   ): Promise<{ success: boolean; deactivated: number; errors: string[] }> {
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const accounts = await manager.find(Account, {
         where: { id: In(accountIds), organizationId },
         relations: ['children', 'segments'],
@@ -1035,13 +1038,19 @@ export class ChartOfAccountsService {
   async getAccountHistory(
     accountId: string,
     organizationId: string,
-  ): Promise<AccountHistory[]> {
+  ): Promise<AccountHistoryView[]> {
     await this.findOne(accountId, organizationId);
-    return this.accountHistoryRepository.find({
+    const entries = await this.accountHistoryRepository.find({
       where: { accountId },
       order: { changedAt: 'DESC' },
-      relations: ['changedByUser'],
     });
+    // Who made each change, by name and nothing else of their account — also once they have left
+    // the company, whose chart the history stays (`organization_people_names`).
+    const authors = await namedCompanyPeople(this.accountHistoryRepository.manager, entries.map((entry) => entry.changedByUserId));
+    return entries.map((entry) => ({
+      ...entry,
+      changedByUser: entry.changedByUserId ? authors.get(entry.changedByUserId) ?? null : null,
+    }));
   }
 }
 

@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
 import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { AccountingPostingPort } from '../../journal-entries/accounting-posting.port';
-import { OrgSettingsService } from '../../organizations/services/org-settings.service';
+import { determineAccounts } from '../../chart-of-accounts/services/account-determination.service';
+import { AccountRole } from '../../contracts/accounting/account-role.contract';
 import { JournalLookupService } from '../../journal-entries/services/journal-lookup.service';
 import {
   CreateJournalEntryDto,
@@ -19,6 +20,7 @@ import { convert, roundAmount, toCents } from '../../common/money';
 import { LedgerNarrativeService } from '../../journal-entries/ledger-narrative.service';
 import { I18nService } from '../../i18n/i18n.service';
 import { described } from '../../contracts/ledger-posting/ledger-text';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Restates foreign-currency account balances at the closing rate — the unrealised FX adjustment.
@@ -48,8 +50,7 @@ export class CurrencyRevaluationService {
     private readonly posting: AccountingPostingPort,
     private readonly balances: AccountBalancesService,
     private readonly exchangeRates: ExchangeRates,
-    private readonly dataSource: DataSource,
-    private readonly orgSettings: OrgSettingsService,
+    private readonly db: TenantUnitOfWork,
     private readonly journalLookup: JournalLookupService,
     /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */
     private readonly narrative: LedgerNarrativeService = new LedgerNarrativeService(
@@ -86,7 +87,7 @@ export class CurrencyRevaluationService {
       return results;
     };
 
-    return manager ? execute(manager) : this.dataSource.transaction(execute);
+    return manager ? execute(manager) : this.db.transaction(execute);
   }
 
   /**
@@ -182,12 +183,15 @@ export class CurrencyRevaluationService {
       return { ledgerId: ledger.id, positions: positions.length, adjusted: 0 };
     }
 
-    // Configuration, only read: through the owner's own connection, not this transaction. The
-    // unrealised differences go to their own account when the company has one (IAS 21 keeps them
-    // apart from the realised ones, and so do SAP, Dynamics 365 and NetSuite); a company provisioned
-    // before the two were separated posts both to its exchange-difference account.
-    const settings = await this.orgSettings.getForOrg(organizationId);
-    const forexAccountId = settings?.defaultUnrealizedForexGainLossAccountId ?? settings?.defaultForexGainLossAccountId;
+    // The unrealised differences go to their own account when the company has one (IAS 21 keeps
+    // them apart from the realised ones, and so do SAP, Dynamics 365 and NetSuite); a company
+    // provisioned before the two were separated posts both to its exchange-difference account.
+    // Both by the one posting rule (ARQ-02): the column a person set, else the chart's role.
+    const forex = await determineAccounts(manager, organizationId, [
+      AccountRole.UNREALIZED_FOREX_GAIN_LOSS,
+      AccountRole.FOREX_GAIN_LOSS,
+    ]);
+    const forexAccountId = forex[AccountRole.UNREALIZED_FOREX_GAIN_LOSS] ?? forex[AccountRole.FOREX_GAIN_LOSS];
     if (!forexAccountId) {
       throw new UnprocessableEntityError('accounting.revaluation.forex_account_missing', { ledger: ledger.name });
     }
@@ -234,7 +238,7 @@ export class CurrencyRevaluationService {
    * to review, since only they can tell which an account is.
    */
   async outlook(periodEndDate: Date | string, organizationId: string, manager?: EntityManager): Promise<RevaluationOutlook> {
-    const em = manager ?? this.dataSource.manager;
+    const em = manager ?? this.db.manager;
     const periodEnd = toIsoDate(periodEndDate);
     const ledger =
       (await em.findOne(Ledger, { where: { organizationId, isDefault: true } })) ??

@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, IsNull, Not, Repository } from 'typeorm';
 import {
   PurchaseFiscalDocument,
@@ -13,6 +12,7 @@ import { vendorBillName } from './vendor-bill-name';
 import { SelfIssuedBillsService } from './self-issued-bills.service';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** The states of a document of the company's own under which the authority holds nothing valid. */
 const NEVER_FILED: ReadonlySet<string> = new Set(['REJECTED', 'WITHDRAWN']);
@@ -28,9 +28,9 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
   readonly sourceName = 'accounts-payable';
 
   constructor(
-    @InjectRepository(VendorBill)
+    @InjectTenantRepository(VendorBill)
     private readonly bills: Repository<VendorBill>,
-    @InjectRepository(VendorDebitNote)
+    @InjectTenantRepository(VendorDebitNote)
     private readonly debitNotes: Repository<VendorDebitNote>,
     private readonly registry: PurchaseFiscalRecordsRegistry,
     private readonly selfIssued: SelfIssuedBillsService,

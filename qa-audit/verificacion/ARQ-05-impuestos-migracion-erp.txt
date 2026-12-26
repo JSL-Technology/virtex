@@ -1,0 +1,56 @@
+ARQ-05 — Migración 1789960000000-PurchaseLineTaxes sobre la base de desarrollo (erp)
+Fecha: 2026-12-09T13:14:41Z
+
+== Antes: catálogo de impuestos de la empresa ==
+  empresa   |          name           |  rate   |    type    
+------------+-------------------------+---------+------------
+ Virtex Dev | ITBIS Exento 0%         |  0.0000 | Porcentaje
+ Virtex Dev | ITBIS Tasa Reducida 16% | 16.0000 | Porcentaje
+ Virtex Dev | ITBIS 18%               | 18.0000 | Porcentaje
+(3 rows)
+
+== Antes: tasas de las líneas de compra ==
+        tabla         | tax_rate | count 
+----------------------+----------+-------
+ purchase_order_lines | 0.180000 |    12
+(1 row)
+
+== Migración (npm run migration:run) ==
+Migration PurchaseLineTaxes1789960000000 has been executed successfully.
+
+== Después: líneas vinculadas a su impuesto ==
+          tabla           | vinculadas | total 
+--------------------------+------------+-------
+ purchase_order_lines     |         12 |    12
+ supplier_quote_lines     |          0 |     0
+ purchase_agreement_lines |          0 |     0
+ vendor_bill_line         |          0 |     0
+(4 rows)
+
+== Después: cada línea vinculada lleva el impuesto de su tasa ==
+ tax_rate |   name    |  rate   | count 
+----------+-----------+---------+-------
+ 0.180000 | ITBIS 18% | 18.0000 |    12
+(1 row)
+
+== Después: excepciones por revisar (vista purchase_tax_rate_exceptions) ==
+ excepciones 
+-------------
+           0
+(1 row)
+
+== Clave foránea y política ==
+             conname             | confdeltype 
+---------------------------------+-------------
+ FK_products_excise_tax          | r
+ FK_purchase_agreement_lines_tax | n
+ FK_purchase_order_lines_tax     | n
+ FK_supplier_quote_lines_tax     | n
+ FK_vendor_bill_line_tax         | n
+(5 rows)
+
+ app_puede_leer_excepciones 
+----------------------------
+ t
+(1 row)
+

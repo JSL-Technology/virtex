@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { FiscalEnvironment, FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 import { FiscalDocumentRange } from '../entities/fiscal-document-range.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -12,6 +11,7 @@ import {
 import { BadRequestError, ConflictError } from '../../i18n/localized.exception';
 import { knownMarket, marketEnvironmentLimitations, marketEnvironments } from '../../markets';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A range as it is safe to show: everything except the secret. */
 export interface FiscalRangeView {
@@ -48,14 +48,14 @@ export interface FiscalRangeView {
 @Injectable()
 export class FiscalRegimeSettingsService {
   constructor(
-    @InjectRepository(FiscalRegimeSettings)
+    @InjectTenantRepository(FiscalRegimeSettings)
     private readonly settings: Repository<FiscalRegimeSettings>,
-    @InjectRepository(FiscalDocumentRange)
+    @InjectTenantRepository(FiscalDocumentRange)
     private readonly ranges: Repository<FiscalDocumentRange>,
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizations: Repository<Organization>,
     private readonly rangeService: FiscalRangeService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /** The tenant's market, uppercased: the key of its regime and of its settings row. */
@@ -153,7 +153,7 @@ export class FiscalRegimeSettingsService {
         where: { organizationId, countryCode },
         order: { isActive: 'DESC', documentType: 'ASC', series: 'ASC', startsAt: 'ASC' },
       }),
-      organizationToday(this.dataSource.manager, organizationId),
+      organizationToday(this.db.manager, organizationId),
     ]);
     return rows.map((range) => this.viewOf(range, today));
   }
@@ -161,7 +161,7 @@ export class FiscalRegimeSettingsService {
   /** Register a range the authority granted, superseding any active one for the same series. */
   async registerRange(organizationId: string, dto: RegisterFiscalRangeDto): Promise<FiscalRangeView> {
     const countryCode = await this.countryOf(organizationId);
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const today = await organizationToday(manager, organizationId);
       const range = await this.rangeService.register(manager, {
         organizationId,
@@ -189,7 +189,7 @@ export class FiscalRegimeSettingsService {
    */
   async setRangeActive(organizationId: string, rangeId: string, isActive: boolean): Promise<FiscalRangeView> {
     const countryCode = await this.countryOf(organizationId);
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const today = await organizationToday(manager, organizationId);
       const range = await this.rangeService.setActive(manager, { organizationId, countryCode, rangeId, isActive, today });
       return this.viewOf(range, today);

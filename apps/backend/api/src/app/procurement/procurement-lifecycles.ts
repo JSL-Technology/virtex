@@ -22,6 +22,7 @@ export const REQUISITION_LIFECYCLE: DocumentLifecycle<PurchaseRequisitionStatus>
   stages: [
     {
       status: PurchaseRequisitionStatus.DRAFT,
+      editable: true,
       labelKey: 'purchasing.requisitions.status_label.draft',
       next: [PurchaseRequisitionStatus.PENDING_APPROVAL],
     },
@@ -60,6 +61,7 @@ export const PURCHASE_ORDER_LIFECYCLE: DocumentLifecycle<PurchaseOrderStatus> = 
   stages: [
     {
       status: PurchaseOrderStatus.DRAFT,
+      editable: true,
       labelKey: 'purchasing.orders.status_label.draft',
       next: [PurchaseOrderStatus.PENDING_APPROVAL, PurchaseOrderStatus.CANCELLED],
     },

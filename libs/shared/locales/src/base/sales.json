@@ -481,5 +481,15 @@
     "es": "Ver la factura",
     "en": "View the invoice",
     "pt": "Ver a fatura"
+  },
+  "sales.quotes.totals_wait_for_fields": {
+    "es": "Corrige los campos marcados para ver los totales.",
+    "en": "Fix the highlighted fields to see the totals.",
+    "pt": "Corrija os campos destacados para ver os totais."
+  },
+  "sales.quotes.totals_failed": {
+    "es": "No se pudieron calcular los totales. Se volverán a calcular cuando cambies la cotización.",
+    "en": "The totals could not be calculated. They will be recalculated when you change the quote.",
+    "pt": "Não foi possível calcular os totais. Serão recalculados quando você alterar a cotação."
   }
 }

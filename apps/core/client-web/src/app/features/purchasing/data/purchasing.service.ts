@@ -1,3 +1,4 @@
+import type { PurchaseTaxPreviewRequest, PurchaseTaxResult } from '@virtex/shared/types';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -33,6 +34,8 @@ export interface PurchaseRequisitionLine {
 export interface PurchaseRequisition {
   id: string;
   number: string;
+  /** Changes whenever the requisition does; sent back with a decision on it (QA-003). */
+  version: number;
   status: PurchaseRequisitionStatus;
   totalAmount: number;
   requiredDate: string | null;
@@ -191,6 +194,8 @@ export interface ReceiptsPage<T> {
 export interface PurchaseOrder {
   id: string;
   number: string;
+  /** Changes whenever the order does; sent back with a decision on it (QA-003). */
+  version: number;
   supplierId: string;
   supplier?: { id: string; name: string } | null;
   orderDate: string;
@@ -351,12 +356,13 @@ export class PurchasingService {
     return this.http.post<PurchaseRequisition>(`${this.requisitionsUrl}/${id}/submit`, {});
   }
 
-  approveRequisition(id: string): Observable<PurchaseRequisition> {
-    return this.http.post<PurchaseRequisition>(`${this.requisitionsUrl}/${id}/approve`, {});
+  /** `expectedVersion`: the version on screen; the server refuses it if the requisition changed since (QA-003). */
+  approveRequisition(id: string, expectedVersion?: number): Observable<PurchaseRequisition> {
+    return this.http.post<PurchaseRequisition>(`${this.requisitionsUrl}/${id}/approve`, { expectedVersion });
   }
 
-  rejectRequisition(id: string, reason: string): Observable<PurchaseRequisition> {
-    return this.http.post<PurchaseRequisition>(`${this.requisitionsUrl}/${id}/reject`, { reason });
+  rejectRequisition(id: string, reason: string, expectedVersion?: number): Observable<PurchaseRequisition> {
+    return this.http.post<PurchaseRequisition>(`${this.requisitionsUrl}/${id}/reject`, { reason, expectedVersion });
   }
 
   reopenRequisition(id: string): Observable<PurchaseRequisition> {
@@ -412,6 +418,14 @@ export class PurchasingService {
     return this.http.patch<PurchaseOrder>(`${this.ordersUrl}/${id}`, body);
   }
 
+  /**
+   * What an order being written comes to, priced by the server's tax engine (ARQ-05): each line
+   * rounded to the order's currency, every rate checked against those in force on its date.
+   */
+  previewOrder(body: PurchaseTaxPreviewRequest): Observable<PurchaseTaxResult> {
+    return this.http.post<PurchaseTaxResult>(`${this.ordersUrl}/preview`, body);
+  }
+
   /** Turn an approved requisition into an order to one supplier. */
   orderFromRequisition(requisitionId: string, supplierId: string): Observable<PurchaseOrder> {
     return this.http.post<PurchaseOrder>(`${this.ordersUrl}/from-requisition/${requisitionId}`, {
@@ -423,13 +437,14 @@ export class PurchasingService {
     return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/submit`, {});
   }
 
-  approveOrder(id: string): Observable<PurchaseOrder> {
-    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/approve`, {});
+  /** `expectedVersion`: the version on screen; the server refuses it if the order changed since (QA-003). */
+  approveOrder(id: string, expectedVersion?: number): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/approve`, { expectedVersion });
   }
 
   /** Sends a pending order back to draft with the approver's reason. */
-  rejectOrder(id: string, reason: string): Observable<PurchaseOrder> {
-    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/reject`, { reason });
+  rejectOrder(id: string, reason: string, expectedVersion?: number): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/reject`, { reason, expectedVersion });
   }
 
   reopenOrder(id: string): Observable<PurchaseOrder> {

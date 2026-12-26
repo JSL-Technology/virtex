@@ -1,6 +1,7 @@
 import { EntityManager } from 'typeorm';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { companySettingsOf } from './company.contract';
+import { OrganizationSettings } from '../entities/organization-settings.entity';
 
 /**
  * The currency a company keeps its books in — what a document, an entry or a report with no
@@ -27,4 +28,28 @@ export async function organizationBaseCurrency(manager: EntityManager, organizat
 export async function findOrganizationBaseCurrency(manager: EntityManager, organizationId: string): Promise<string | null> {
   const settings = await companySettingsOf(manager, organizationId);
   return settings?.baseCurrency ? settings.baseCurrency.toUpperCase() : null;
+}
+
+/**
+ * The company's settings row, created with `baseCurrency` when it has none; a currency already on
+ * file is kept (re-provisioning never moves the books' currency). Returns the currency in force.
+ *
+ * Organizations owns the row, so it is the one that writes it; the books provisioner asks for it
+ * here instead of saving another module's entity (ARQ-03).
+ */
+export async function ensureOrganizationSettings(
+  manager: EntityManager,
+  organizationId: string,
+  baseCurrency: string,
+): Promise<string> {
+  const existing = await findOrganizationBaseCurrency(manager, organizationId);
+  if (existing) return existing;
+  await manager
+    .createQueryBuilder()
+    .insert()
+    .into(OrganizationSettings)
+    .values({ organizationId, baseCurrency })
+    .orIgnore()
+    .execute();
+  return (await findOrganizationBaseCurrency(manager, organizationId)) ?? baseCurrency;
 }

@@ -1,58 +1,46 @@
-import { DataSource } from 'typeorm';
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { OrganizationsService } from './organizations.service';
+import { organizationsServiceWith } from './testing/organizations-service';
+import { AppRoleHarness, createTestOrganization, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
 
 /**
  * A subsidiary's acquisition date, cost, investment account and end of control could not be set
  * after creation, so consolidation always warned that pre-acquisition equity could not be
  * separated. They can now, with the rules consolidation relies on.
+ *
+ * Asked by the parent, in its unit of work, as the application's role; the group is a fixture.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
 describeWithDb('OrganizationsService.updateSubsidiary', () => {
   jest.setTimeout(60_000);
-  let ds: DataSource;
-  let service: OrganizationsService;
+  let db: AppRoleHarness;
+  let service: Pick<OrganizationsService, 'updateSubsidiary'>;
   let parentId: string;
   let childId: string;
 
   beforeAll(async () => {
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../**/*.entity.{js,ts}`],
+    db = await openAppRoleHarness();
+    const organizations = organizationsServiceWith({
+      organizationRepository: db.uow.getRepository(Organization),
+      subsidiaryRepository: db.uow.getRepository(OrganizationSubsidiary),
     });
-    await ds.initialize();
-    service = new OrganizationsService(
-      ds.getRepository(Organization),
-      ds.getRepository(OrganizationSubsidiary),
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-    );
+    service = {
+      updateSubsidiary: (parent, child, dto) => db.asTenant(parent, () => organizations.updateSubsidiary(parent, child, dto)),
+    };
   });
 
   afterAll(async () => {
-    await ds?.destroy();
+    await db?.close();
   });
 
   beforeEach(async () => {
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    parentId = (await ds.getRepository(Organization).save({ legalName: `Matriz ${stamp}` } as Organization)).id;
-    childId = (await ds.getRepository(Organization).save({ legalName: `Filial ${stamp}` } as Organization)).id;
-    await ds.getRepository(OrganizationSubsidiary).save({
+    parentId = (await db.admin.getRepository(Organization).save({ legalName: `Matriz ${stamp}` } as Organization)).id;
+    // In the parent's tenant, as a subsidiary always is (`createSubsidiary`, `linkSubsidiary`): the
+    // structure is visible only within the tenant of its companies (AUDIT-008).
+    childId = await createTestOrganization(db.admin, `Filial ${stamp}`, { inTenantOf: parentId });
+    await db.admin.getRepository(OrganizationSubsidiary).save({
       parentOrganizationId: parentId,
       subsidiaryOrganizationId: childId,
       ownership: 100,
@@ -60,11 +48,11 @@ describeWithDb('OrganizationsService.updateSubsidiary', () => {
   });
 
   afterEach(async () => {
-    await ds.getRepository(Organization).delete([parentId, childId]);
+    await db.admin.getRepository(Organization).delete([parentId, childId]);
   });
 
   const account = async (organizationId: string, isPostable: boolean): Promise<string> => {
-    const [row] = await ds.query(
+    const [row] = await db.admin.query(
       `INSERT INTO "accounts" ("organization_id", "code", "name", "type", "category", "nature", "isPostable", "isActive", "version")
        VALUES ($1, $2, '{"es":"Inversión"}', 'ASSET', 'NON_CURRENT_ASSET', 'DEBIT', $3, true, 1) RETURNING "id"`,
       [organizationId, `17${Math.floor(Math.random() * 1e6)}`, isPostable],

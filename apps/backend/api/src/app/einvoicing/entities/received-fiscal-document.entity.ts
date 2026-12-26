@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { ReceivedAuthorityStatus } from '../../contracts/fiscal-records/received-document-verification.contract';
@@ -31,7 +32,15 @@ export enum ReceivedFiscalDocumentStatus {
  */
 export { ReceivedAuthorityStatus };
 
-/** Migration `ReceivedFiscalDocuments1789940000000` explains the table. */
+/**
+ * Migration `ReceivedFiscalDocuments1789940000000` explains the table.
+ *
+ * Audited: whether a supplier's document is received, accepted or refused, and what the authority
+ * said of it, decide the ITBIS the company may credit; who changed that is part of the evidence.
+ * An UPDATE records only the columns it changed, so a re-check of the authority does not copy the
+ * document again.
+ */
+@Audited()
 @Entity({ name: 'received_fiscal_documents' })
 @Check('CHK_received_fiscal_documents_kind', `"kind" IN ('FISCAL_DOCUMENT', 'COMMERCIAL_APPROVAL')`)
 @Check('CHK_received_fiscal_documents_status', `"status" IN ('RECEIVED', 'NOT_RECEIVED', 'ACCEPTED', 'REJECTED')`)

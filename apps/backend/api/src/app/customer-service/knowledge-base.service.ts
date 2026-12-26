@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { KnowledgeBaseArticle, ArticleStatus } from './entities/knowledge-base-article.entity';
 import { CreateKnowledgeBaseArticleDto } from './dto/create-knowledge-base-article.dto';
 import { UpdateKnowledgeBaseArticleDto } from './dto/update-knowledge-base-article.dto';
 import { NotFoundError } from '../i18n/localized.exception';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class KnowledgeBaseService {
   constructor(
-    @InjectRepository(KnowledgeBaseArticle)
+    @InjectTenantRepository(KnowledgeBaseArticle)
     private readonly articleRepository: Repository<KnowledgeBaseArticle>,
   ) {}
 

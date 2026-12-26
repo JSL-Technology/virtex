@@ -2,6 +2,7 @@ import { EntityManager } from 'typeorm';
 import { resolvePostingPeriod } from './period-status';
 import { AccountingPeriod, PeriodStatus } from './entities/accounting-period.entity';
 import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
+import { LedgerSettings } from './settings/ledger-settings.entity';
 import * as fiscalCalendar from './provisioning/fiscal-calendar';
 import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
 
@@ -47,7 +48,8 @@ function openPeriod(name = 'Test', endDate = addDays(today, 10)): AccountingPeri
  * lock each lookup of a period asked for, inside the posting's transaction.
  */
 function managerFor(options: {
-  days?: number | null;
+  /** The ledger's posting horizon (`ledger_settings.max_future_posting_days`, ARQ-03). */
+  days?: number;
   /** The end of the period a close on this transaction is closing (`app.closing_through`). */
   closing?: string | null;
   current?: AccountingPeriod | null;
@@ -58,13 +60,14 @@ function managerFor(options: {
   const held: unknown[] = [];
   const findOne = jest.fn(async (entity: { name: string }, { where, lock }: { where: { startDate: { value: string } }; lock?: unknown }) => {
     if (entity === FiscalYear) return options.fiscalYear ?? null;
+    // The ledger's own settings row (ARQ-03); 31 is the schema default.
+    if (entity === LedgerSettings) return { organizationId: ORG, maxFuturePostingDays: options.days ?? 31 };
     if (entity === AccountingPeriod) {
       held.push(lock);
       if (where.startDate.value === today && options.current !== undefined) return options.current;
       return periods.length ? periods.shift() : null;
     }
     if (entity.name === 'Organization') return { country: null, timezone: null };
-    if (entity.name === 'OrganizationSettings') return { maxFuturePostingDays: options.days === undefined ? 31 : options.days };
     return null;
   });
   const manager = {

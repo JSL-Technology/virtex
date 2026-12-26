@@ -9,6 +9,21 @@
     "en": "Approve",
     "pt": "Aprovar"
   },
+  "approvals.approve_comment_placeholder": {
+    "es": "Comentario (opcional)",
+    "en": "Comment (optional)",
+    "pt": "Comentário (opcional)"
+  },
+  "approvals.approve_confirm_message": {
+    "es": "Vas a aprobar {{document}} {{number}} por {{amount}}. Puedes dejar un comentario para el solicitante.",
+    "en": "You are approving {{document}} {{number}} for {{amount}}. You can leave a comment for the requester.",
+    "pt": "Vai aprovar {{document}} {{number}} de {{amount}}. Pode deixar um comentário para o solicitante."
+  },
+  "approvals.approve_confirm_title": {
+    "es": "¿Aprobar la solicitud?",
+    "en": "Approve the request?",
+    "pt": "Aprovar a solicitação?"
+  },
   "approvals.blocked.not_your_step": {
     "es": "Este paso le corresponde a otro rol.",
     "en": "This step belongs to another role.",
@@ -23,6 +38,11 @@
     "es": "No se pudo registrar la decisión.",
     "en": "The decision could not be recorded.",
     "pt": "Não foi possível registrar a decisão."
+  },
+  "approvals.document_changed": {
+    "es": "Este documento cambió desde que cargaste la bandeja. La lista se actualizó: ábrelo y revísalo de nuevo.",
+    "en": "This document changed since you loaded the inbox. The list was refreshed: open it and review it again.",
+    "pt": "Este documento mudou desde que você carregou a caixa. A lista foi atualizada: abra-o e revise-o novamente."
   },
   "approvals.document_type.audit_adjustment": {
     "es": "Ajustes de auditoría",

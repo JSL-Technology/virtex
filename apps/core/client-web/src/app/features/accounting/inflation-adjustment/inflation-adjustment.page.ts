@@ -6,7 +6,7 @@ import { catchError } from 'rxjs/operators';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { ISO_MONTH_PATTERN } from '@virtex/shared/types';
+import { ISO_MONTH_PATTERN, PERMISSIONS } from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -59,7 +59,7 @@ export class InflationAdjustmentPage implements OnInit {
   private readonly auth = inject(AuthService);
 
   /** The series is a company setting: choosing it takes the right to edit the company's settings. */
-  protected readonly canChooseSeries = this.auth.hasPermissions(['settings:edit_company']);
+  protected readonly canChooseSeries = this.auth.hasPermissions([PERMISSIONS.SETTINGS_EDIT_COMPANY]);
 
   readonly period = signal(previousMonth());
   readonly outlook = signal<RestatementOutlook | null>(null);

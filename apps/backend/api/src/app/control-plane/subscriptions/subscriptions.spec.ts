@@ -1,11 +1,17 @@
 import { DataSource, EntityManager } from 'typeorm';
-import { describeWithDb, newId, openTestDataSource } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  newId,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 import { enableTestCompanyUnder, grantTestSubscription } from '../../common/database/testing/subscriptions';
 import { Plan } from '../../saas/entities/plan.entity';
 import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../control-plane.service';
 import { Subscription } from '../entities/subscription.entity';
 import { SubscriptionsService } from './subscriptions.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Subscriptions in the control plane (M4), against PostgreSQL and as `virtex_app`: the role the
@@ -20,7 +26,13 @@ import { SubscriptionsService } from './subscriptions.service';
 describeWithDb('subscriptions in the control plane', () => {
   jest.setTimeout(180_000);
 
+  // AUDIT-005: `ds` is the application role (RLS on), `admin` writes the fixtures.
+
+  let db: AppRoleHarness;
+
   let ds: DataSource;
+
+  let admin: DataSource;
   const service = new SubscriptionsService();
   let controlPlane: ControlPlaneService;
   const companies: string[] = [];
@@ -38,16 +50,16 @@ describeWithDb('subscriptions in the control plane', () => {
     });
 
   async function company(label: string, inTenantOf?: string): Promise<string> {
-    const id = await newId(ds);
+    const id = await newId(admin);
     const name = `QA suscripciones ${label} ${id.slice(0, 8)}`;
     if (inTenantOf) {
-      await ds.query(
+      await admin.query(
         `INSERT INTO "organizations" ("id", "legal_name", "timezone", "tenant_id")
          SELECT $1, $2, 'America/Santo_Domingo', "tenant_id" FROM "organizations" WHERE "id" = $3`,
         [id, name, inTenantOf],
       );
     } else {
-      await ds.query(`INSERT INTO "organizations" ("id", "legal_name", "timezone") VALUES ($1, $2, 'America/Santo_Domingo')`, [id, name]);
+      await admin.query(`INSERT INTO "organizations" ("id", "legal_name", "timezone") VALUES ($1, $2, 'America/Santo_Domingo')`, [id, name]);
     }
     companies.push(id);
     return id;
@@ -55,13 +67,13 @@ describeWithDb('subscriptions in the control plane', () => {
 
   /** A person who administers the contract of the organization `ofCompany` belongs to. */
   async function contractOwner(ofCompany: string): Promise<string> {
-    const id = await newId(ds);
-    await ds.query(`INSERT INTO users (id, email, "firstName", "lastName", status) VALUES ($1, $2, 'QA', 'Contrato', 'ACTIVE')`, [
+    const id = await newId(admin);
+    await admin.query(`INSERT INTO users (id, email, "firstName", "lastName", status) VALUES ($1, $2, 'QA', 'Contrato', 'ACTIVE')`, [
       id,
       `qa-subscriptions-${id}@virtex.test`,
     ]);
     users.push(id);
-    await ds.query(
+    await admin.query(
       `INSERT INTO "control_plane"."organization_members" ("subscriber_organization_id", "user_id", "role")
        SELECT t."subscriber_organization_id", $2, 'OWNER'
          FROM "organizations" o JOIN "control_plane"."tenants" t ON t."id" = o."tenant_id" WHERE o."id" = $1`,
@@ -72,7 +84,7 @@ describeWithDb('subscriptions in the control plane', () => {
 
   const customerOf = async (legalEntityId: string): Promise<string> =>
     (
-      await ds.query(
+      await admin.query(
         `SELECT t."subscriber_organization_id" AS "id" FROM "organizations" o JOIN "control_plane"."tenants" t ON t."id" = o."tenant_id" WHERE o."id" = $1`,
         [legalEntityId],
       )
@@ -80,7 +92,7 @@ describeWithDb('subscriptions in the control plane', () => {
 
   const subscriptionOf = async (legalEntityId: string) =>
     (
-      await ds.query(
+      await admin.query(
         `SELECT s.* FROM "control_plane"."product_enablements" e JOIN "control_plane"."subscriptions" s ON s."id" = e."subscription_id"
           WHERE e."legal_entity_id" = $1 AND e."product_code" = 'erp'`,
         [legalEntityId],
@@ -89,7 +101,7 @@ describeWithDb('subscriptions in the control plane', () => {
 
   const columns = async (legalEntityId: string) =>
     (
-      await ds.query(
+      await admin.query(
         `SELECT "plan_id", "subscription_status", "subscription_period_end", "external_subscription_id", "external_customer_id"
            FROM "organizations" WHERE "id" = $1`,
         [legalEntityId],
@@ -97,15 +109,16 @@ describeWithDb('subscriptions in the control plane', () => {
     )[0];
 
   const history = (legalEntityId: string) =>
-    ds.query(
+    admin.query(
       `SELECT "previous_plan_id", "new_plan_id", "reason", "changed_by" FROM "organization_subscription_history"
         WHERE "organization_id" = $1 ORDER BY "created_at", "id"`,
       [legalEntityId],
     );
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
-    controlPlane = new ControlPlaneService(ds, service);
+    db = await openAppRoleHarness();
+    ({ app: ds, admin } = db);
+    controlPlane = new ControlPlaneService(new TenantUnitOfWork(ds), service);
     const plans = ds.getRepository(Plan);
     [starter, pro] = await plans.save([
       plans.create({ slug: `qa-sub-starter-${run}`, name: 'QA Starter', isActive: false }),
@@ -116,11 +129,11 @@ describeWithDb('subscriptions in the control plane', () => {
 
   afterAll(async () => {
     if (!ds?.isInitialized) return;
-    await ds.query(`DELETE FROM "organization_subsidiaries" WHERE "parent_organization_id" = ANY($1::uuid[]) OR "subsidiary_organization_id" = ANY($1::uuid[])`, [companies]);
-    await ds.query(`DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])`, [companies]);
-    await ds.query(`DELETE FROM "users" WHERE "id" = ANY($1::uuid[])`, [users]);
-    await ds.query(`DELETE FROM "saas_plans" WHERE "id" = ANY($1::uuid[])`, [[starter?.id, pro?.id, retailPlan?.id].filter(Boolean)]);
-    await ds.destroy();
+    await admin.query(`DELETE FROM "organization_subsidiaries" WHERE "parent_organization_id" = ANY($1::uuid[]) OR "subsidiary_organization_id" = ANY($1::uuid[])`, [companies]);
+    await admin.query(`DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])`, [companies]);
+    await admin.query(`DELETE FROM "users" WHERE "id" = ANY($1::uuid[])`, [users]);
+    await admin.query(`DELETE FROM "saas_plans" WHERE "id" = ANY($1::uuid[])`, [[starter?.id, pro?.id, retailPlan?.id].filter(Boolean)]);
+    await db?.close();
   });
 
   it('subscribes a company: a subscription of its organization, the company under it, its history and its columns', async () => {
@@ -192,7 +205,7 @@ describeWithDb('subscriptions in the control plane', () => {
     ).rejects.toThrow(/is a plan of retail, not of erp/);
     // Whoever writes: the key to the plan is composite.
     await expect(
-      ds.query(`UPDATE "control_plane"."subscriptions" SET "plan_id" = $1 WHERE "id" = $2`, [retailPlan.id, (await subscriptionOf(id))?.id]),
+      admin.query(`UPDATE "control_plane"."subscriptions" SET "plan_id" = $1 WHERE "id" = $2`, [retailPlan.id, (await subscriptionOf(id))?.id]),
     ).rejects.toThrow(/FK_control_plane_subscriptions_plan/);
   });
 
@@ -290,7 +303,7 @@ describeWithDb('subscriptions in the control plane', () => {
       const absorbed = await company('absorbida');
       await grantTestSubscription(ds, absorbed, { planId: starter.id });
       // A contract of its organization that no company works under any more.
-      const [{ id: idle }] = await ds.query(
+      const [{ id: idle }] = await admin.query(
         `INSERT INTO "control_plane"."subscriptions" ("subscriber_organization_id", "product_code", "status") VALUES ($1, 'erp', 'canceled') RETURNING "id"`,
         [await customerOf(absorbed)],
       );
@@ -298,7 +311,7 @@ describeWithDb('subscriptions in the control plane', () => {
 
       await asApp((manager) => controlPlane.joinGroup(manager, parent, absorbed, actor));
 
-      const [{ owner }] = await ds.query(`SELECT "subscriber_organization_id" AS "owner" FROM "control_plane"."subscriptions" WHERE "id" = $1`, [idle]);
+      const [{ owner }] = await admin.query(`SELECT "subscriber_organization_id" AS "owner" FROM "control_plane"."subscriptions" WHERE "id" = $1`, [idle]);
       expect(owner).toBe(await customerOf(parent));
     });
   });

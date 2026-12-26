@@ -1,0 +1,48 @@
+{
+  "$comment": [
+    "Metas de la frontera entre módulos por fase (doc 03 §5, hoja de ruta 1.6, ARQ-18).",
+    "Cuentan solo violaciones de código de producción: las claves :spec tienen su propio trinquete.",
+    "enforceFrom: fecha (AAAA-MM-DD) desde la que la meta bloquea el build. Hasta esa fecha —o",
+    "mientras sea null— la puerta solo avisa de cuánto falta: es el «modo aviso» de la migración.",
+    "Fijar la fecha es decisión del responsable del producto (ADR-0026); null significa que aún no se tomó.",
+    "byModule: tope por agrupación de origen; \"*\" aplica a toda agrupación sin tope propio."
+  ],
+  "phases": [
+    {
+      "id": "fase-1",
+      "label": "Fin de fase 1 — Fundación de la plataforma",
+      "enforceFrom": null,
+      "limits": {
+        "module-cycle": 0,
+        "forward-ref": 0,
+        "cross-module-transaction": 40,
+        "foreign-entity-registration": 0,
+        "forbidden-dependency": 60,
+        "private-import": 200,
+        "foreign-raw-write": 0,
+        "foreign-entity-in-controller": 0,
+        "vendor-sdk-outside-adapter": 0,
+        "total": 400
+      },
+      "byModule": {}
+    },
+    {
+      "id": "fase-3",
+      "label": "Fin de fase 3 — primer vertical",
+      "enforceFrom": null,
+      "limits": {
+        "module-cycle": 0,
+        "forward-ref": 0,
+        "cross-module-transaction": 0,
+        "foreign-entity-registration": 0,
+        "forbidden-dependency": 0,
+        "private-import": 0,
+        "foreign-raw-write": 0,
+        "foreign-entity-in-controller": 0,
+        "vendor-sdk-outside-adapter": 0,
+        "total": 0
+      },
+      "byModule": { "*": 0 }
+    }
+  ]
+}

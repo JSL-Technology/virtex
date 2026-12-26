@@ -1,9 +1,10 @@
+import { simulate } from '../shared/transactions/simulation';
+import { lockRow } from '../shared/concurrency/row-lock';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { standardSalesTaxRate } from '../inventory/contracts/sellable-product.contract';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { Repository, EntityManager, In, IsNull } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   Invoice,
@@ -31,7 +32,6 @@ import {
   type MarketGratuitousTransfer,
   type CancellationRoute,
   type MarketExcise,
-  validateDocumentFiscalAttributes,
   documentFiscalFieldsFor,
   resolveDocumentFiscalAttributes,
   type FiscalFieldSpec,
@@ -51,9 +51,9 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalAdapterFactory } from './adapters/fiscal-adapter.factory';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { noteEmissionOf } from './adapters/note-emission';
-import { DocumentSequencesService } from '../shared/document-sequences/document-sequences.service';
-import { DocumentType } from '../shared/document-sequences/entities/document-sequence.entity';
+import { issuedFiscalAttributes, statedFiscalAttributes } from './document-fiscal-attributes';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
@@ -62,17 +62,18 @@ import { publishInvoiceEvent } from './public-api/invoice-events';
 import { PriceResolver, type ResolvedPrice } from '../price-lists/price-resolver.service';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
-import { ComputedDocument, ComputedLine, computeDocument, ExciseComponentInput, TaxableLineInput } from './sales-tax.engine';
-import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
+import { ComputedDocument, ComputedLine, computeDocument, ExciseComponentInput, TaxableLineInput } from '../taxes/contracts/tax-engine';
+import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import { convertToCurrency, roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
-import { WithholdingResolverService } from './services/withholding-resolver.service';
+import { WithholdingResolution } from '../contracts/withholding/withholding.contract';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
 import { UnreceivedCause, unreceivedCauseOf, unreceivedCauseSql } from '../einvoicing/services/fiscal-rejection.service';
 import { InvoiceRenderContext, PrintedReference } from './services/invoice-renderer.service';
 import { EmissionKind, FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/fiscal-adapter.interface';
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
-import type { FiscalEmissionMode } from '../organizations/contracts/fiscal-emission-mode.contract';
+import type { FiscalEmissionMode } from './settings/fiscal-emission-mode';
+import { InvoicingSettingsService } from './settings/invoicing-settings.service';
 
 /** One type the invoice form may offer, with what stands in its way (see `issuableTypes`). */
 /** How each line of a previewed document was priced, in the order of its lines. */
@@ -121,6 +122,7 @@ import {
 import { Customer } from '../customers/entities/customer.entity';
 import { buyerSnapshotFrom, buyerSnapshotOf } from './buyer-snapshot';
 import { toIsoDate } from '../common/dates';
+import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import {
   TransitionPreview,
   Precondition,
@@ -129,8 +131,6 @@ import {
   LedgerEffectLine,
 } from '../shared/transitions/transition-preview';
 import { REMEDIES } from '../shared/transitions/remedies';
-import { issuedDocumentFiscalAttributes } from '../organizations/contracts/fiscal-identity.contract';
-import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { I18nService } from '../i18n/i18n.service';
 import { currentLanguage } from '../i18n/request-locale';
 import { localizedFiscalField } from '../localization/contracts/localized-fiscal-field.contract';
@@ -138,6 +138,7 @@ import { isLocalizedError } from '../i18n/localized.exception';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /**
@@ -253,7 +254,7 @@ export interface InvoicingContext {
    * states none (audit 2026-12-13, F-06). Empty where the market asks nothing of a document.
    */
   documentFiscalFields: Array<FiscalFieldSpec & { companyAnswer: string | null }>;
-  /** Traditional, electronic, or both (`OrganizationSettings.fiscalEmissionMode`). */
+  /** Traditional, electronic, or both (`InvoicingSettings.fiscalEmissionMode`). */
   emissionMode: FiscalEmissionMode;
   /** The kind an invoice with no type chosen is issued as, or null where there is no choice. */
   automaticKind: EmissionKind | null;
@@ -266,14 +267,6 @@ export interface InvoicingContext {
   /** The name of the company's fiscal identifier in its market (`RNC`, `RFC`, `NIT`…). */
   taxIdLabel: string;
   serviceChargeRate: number;
-  /**
-   * The tenant's default credit period in days, for a customer with no terms of their own.
-   *
-   * A new invoice used to open with its due date equal to its issue date — "due on receipt" —
-   * whatever terms the business actually sells on, and the ageing report then called the document
-   * overdue the next morning.
-   */
-  defaultPaymentTermDays: number;
   /**
    * Today in the tenant's own time zone, `YYYY-MM-DD`: the date a new document opens with.
    *
@@ -309,7 +302,7 @@ export interface PaginatedInvoices {
  *   without its accounting, and its accounting never exists without the document.
  *
  * Amounts are never taken from the request. Prices and tax treatment come from the catalogue, the
- * arithmetic comes from `sales-tax.engine.ts`, and the request may only choose among options the
+ * arithmetic comes from `taxes/contracts/tax-engine.ts`, and the request may only choose among options the
  * catalogue and the market actually allow.
  */
 @Injectable()
@@ -317,15 +310,17 @@ export class InvoicesService {
   private readonly logger = new Logger(InvoicesService.name);
 
   constructor(
-    @InjectRepository(Invoice)
+    @InjectTenantRepository(Invoice)
     private readonly invoicesRepository: Repository<Invoice>,
     private readonly orgSettings: OrgSettingsService,
     private readonly exchangeRates: ExchangeRates,
     private readonly customersService: CustomersService,
     private readonly goods: GoodsOfSaleService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly eventEmitter: EventEmitter2,
-    private readonly documentSequencesService: DocumentSequencesService,
+    private readonly numberSeries: DocumentNumbering,
+    /** When an invoice falls due: its term, the customer's or the company's (ARQ-11). */
+    private readonly paymentTerms: PaymentTerms,
     private readonly fiscalAdapterFactory: FiscalAdapterFactory,
     private readonly saasService: SaasService,
     private readonly signing: SigningReadinessService,
@@ -333,19 +328,29 @@ export class InvoicesService {
     private readonly i18n: I18nService,
     private readonly bookkeeping: TenantBookkeepingProvisioner,
     /** Decides what the buyer withholds, from the parties and the sale, not from the request. */
-    private readonly withholdingResolver: WithholdingResolverService,
+    private readonly withholdingResolver: WithholdingResolution,
     /** Decides the rate where the market has no national one: the United States, Brazil. */
     private readonly taxDetermination: TaxDeterminationService,
     /** The customer's price list, the default list for the currency, then the catalogue. */
     private readonly prices: PriceResolver,
     /** The electronic regimes of every market but DO: outbox, transmission and verdict (FAC-EINV-01). */
     private readonly fiscalSubmissions: FiscalSubmissionService,
+    /** The tax engine every document is priced by, and the rates in force it checks (ARQ-05). */
+    private readonly taxCalculation: TaxCalculation,
+    /** How the company issues its comprobantes: invoicing's own settings (ARQ-03). */
+    private readonly invoicingSettings: InvoicingSettingsService,
     /** Pre-printed documents of an electronic issuer only under a declared contingency (Decreto 587-24, art. 40.2). */
     private readonly contingencies: FiscalContingencyService,
   ) {}
 
-  /** Invoices whose regime submission was registered in this process, to transmit after commit. */
-  private readonly regimeSubmissionsToSend = new Set<string>();
+  /**
+   * The issued invoices that owe their regime a transmission, keyed by the entity `issueWithin`
+   * returned — not by id in a process-wide set. A set of ids outlived its transaction: a preview,
+   * or an issue that rolled back, left its id behind for as long as the process lived (AUDIT-001).
+   * A WeakSet entry lives exactly as long as the object the caller holds, and is consumed by
+   * `triggerFiscalTransmission` after the commit.
+   */
+  private readonly regimeSubmissionsToSend = new WeakSet<Invoice>();
 
   // ── Creation ───────────────────────────────────────────────────────────────
 
@@ -358,7 +363,7 @@ export class InvoicesService {
   async create(dto: CreateInvoiceDto, organizationId: string, actorUserId: string | null = null): Promise<Invoice> {
     const issue = dto.issue !== false;
 
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       const invoice = await this.buildDocument(dto, organizationId, manager);
       // Where it was issued: the branch asked for if the person may use it, else theirs, else the
       // headquarters; none for a company without branches. See `resolveDocumentBranch`.
@@ -393,7 +398,7 @@ export class InvoicesService {
 
   /** Turn an existing draft into an issued document. */
   async issue(invoiceId: string, organizationId: string, type?: string): Promise<Invoice> {
-    const issued = await this.dataSource.transaction(async (manager) => {
+    const issued = await this.db.transaction(async (manager) => {
       // The draft, locked before its status is read. Six concurrent issues of one draft used to
       // all read DRAFT and all draw an NCF: the invoice kept the last and five fiscal numbers were
       // burned — a gap the DGII sees (audit 2026-10-31, INV-01). The second issuer now waits, then
@@ -425,9 +430,12 @@ export class InvoicesService {
    * is always rolled back, then reads the rows it wrote. A second function that worked out what
    * WOULD happen would be a second source of truth about money, and the two would drift.
    *
-   * Nothing escapes the rollback: the fiscal number, the stock movement and both postings are
-   * database writes, and the non-database effects (`invoice.issued`, the e-CF submission) are
-   * emitted by `issue()` AFTER its transaction commits, so this path never reaches them.
+   * Nothing escapes the rollback: `simulate` runs on the unit of work's own connection, so the
+   * fiscal number, the stock movement, both postings and the quota counter — written through
+   * injected repositories as well as through `manager` — are all in the transaction it rolls
+   * back. The effects outside the database (mail, the authorities, quota notifications) refuse
+   * or defer themselves while simulating, and `invoice.issued` and the e-CF submission are emitted
+   * by `issue()` AFTER its transaction commits, so this path never reaches them.
    */
   async previewIssue(
     invoiceId: string,
@@ -437,78 +445,78 @@ export class InvoicesService {
     const preconditions: Precondition[] = [];
     const effects: TransitionEffect[] = [];
 
-    const runner = this.dataSource.createQueryRunner();
-    await runner.connect();
-    await runner.startTransaction();
-
     try {
-      const manager = runner.manager;
-      const invoice = await manager.getRepository(Invoice).findOne({
-        where: { id: invoiceId, organizationId },
-        relations: ['lineItems', 'customer'],
-      });
-
-      if (!invoice) throw new NotFoundError('invoices.invoice_invoice_id_not_found', { invoiceId });
-
-      if (invoice.status !== InvoiceStatus.DRAFT) {
-        preconditions.push({
-          code: 'invoices.document_invoice_number_has_already_issued',
-          status: 'failed',
-          messageKey: 'invoices.document_invoice_number_has_already_issued',
-          params: { invoiceNumber: invoice.invoiceNumber },
+      // On the request's own connection, in a full transaction that is always rolled back: every
+      // repository the real transition reaches writes there, so every write is undone (AUDIT-001).
+      return await simulate(this.db, organizationId, 'invoices.previewIssue', async (manager) => {
+        const invoice = await manager.getRepository(Invoice).findOne({
+          where: { id: invoiceId, organizationId },
+          relations: ['lineItems', 'customer'],
         });
-        return { canExecute: false, preconditions, effects };
-      }
 
-      preconditions.push({
-        code: 'invoices.precondition.draft',
-        status: 'passed',
-        messageKey: 'invoices.precondition.draft',
-        params: {},
-      });
+        if (!invoice) throw new NotFoundError('invoices.invoice_invoice_id_not_found', { invoiceId });
 
-      const issued = await this.issueWithin(invoice, type ?? null, organizationId, manager);
+        if (invoice.status !== InvoiceStatus.DRAFT) {
+          preconditions.push({
+            code: 'invoices.document_invoice_number_has_already_issued',
+            status: 'failed',
+            messageKey: 'invoices.document_invoice_number_has_already_issued',
+            params: { invoiceNumber: invoice.invoiceNumber },
+          });
+          return { canExecute: false, preconditions, effects };
+        }
 
-      // Everything below reads back what the real code just wrote, inside the doomed transaction.
-      if (issued.fiscalNumber) {
-        effects.push({
-          kind: 'sequence',
-          titleKey: 'invoices.effect.fiscal_number',
-          value: issued.fiscalNumber,
-          documentType: issued.fiscalDocumentType ?? undefined,
-        });
         preconditions.push({
-          code: 'invoices.precondition.sequence_available',
+          code: 'invoices.precondition.draft',
           status: 'passed',
-          messageKey: 'invoices.precondition.sequence_available',
-          params: { number: issued.fiscalNumber },
+          messageKey: 'invoices.precondition.draft',
+          params: {},
         });
-      }
 
-      for (const [entryId, titleKey] of [
-        [issued.journalEntryId, 'invoices.effect.revenue_entry'],
-        [issued.costJournalEntryId, 'invoices.effect.cost_entry'],
-      ] as const) {
-        if (!entryId) continue;
-        const effect = await this.describeLedgerEffect(entryId, titleKey, manager);
-        if (effect) effects.push(effect);
-      }
+        const issued = await this.issueWithin(invoice, type ?? null, organizationId, manager);
 
-      const movements = (issued.lineItems ?? []).filter((l) => l.productId && !l.isService);
-      if (movements.length) {
-        effects.push({
-          kind: 'stock',
-          titleKey: 'invoices.effect.stock',
-          movements: movements.map((l) => ({
-            productName: l.description ?? l.productId ?? '',
-            quantity: Number(l.quantity),
-          })),
-        });
-      }
+        // Everything below reads back what the real code just wrote, inside the doomed transaction.
+        if (issued.fiscalNumber) {
+          effects.push({
+            kind: 'sequence',
+            titleKey: 'invoices.effect.fiscal_number',
+            value: issued.fiscalNumber,
+            documentType: issued.fiscalDocumentType ?? undefined,
+          });
+          preconditions.push({
+            code: 'invoices.precondition.sequence_available',
+            status: 'passed',
+            messageKey: 'invoices.precondition.sequence_available',
+            params: { number: issued.fiscalNumber },
+          });
+        }
 
-      return { canExecute: true, preconditions, effects };
+        for (const [entryId, titleKey] of [
+          [issued.journalEntryId, 'invoices.effect.revenue_entry'],
+          [issued.costJournalEntryId, 'invoices.effect.cost_entry'],
+        ] as const) {
+          if (!entryId) continue;
+          const effect = await this.describeLedgerEffect(entryId, titleKey, manager);
+          if (effect) effects.push(effect);
+        }
+
+        const movements = (issued.lineItems ?? []).filter((l) => l.productId && !l.isService);
+        if (movements.length) {
+          effects.push({
+            kind: 'stock',
+            titleKey: 'invoices.effect.stock',
+            movements: movements.map((l) => ({
+              productName: l.description ?? l.productId ?? '',
+              quantity: Number(l.quantity),
+            })),
+          });
+        }
+
+        return { canExecute: true, preconditions, effects };
+      });
     } catch (error) {
       // A domain error IS the blocking precondition, phrased by the code that would have blocked it.
+      // The simulation has already rolled back by the time it arrives here.
       if (isLocalizedError(error)) {
         preconditions.push({
           code: error.code,
@@ -520,10 +528,6 @@ export class InvoicesService {
         return { canExecute: false, preconditions, effects };
       }
       throw error;
-    } finally {
-      // Always. A preview that could commit would be the most expensive bug in the product.
-      await runner.rollbackTransaction().catch(() => undefined);
-      await runner.release().catch(() => undefined);
     }
   }
 
@@ -597,7 +601,7 @@ export class InvoicesService {
     invoice.fiscalNumberExpiresAt = assignment.expiresAt;
     invoice.fiscalSequence = assignment.sequence;
     invoice.fiscalSeries = assignment.series;
-    invoice.fiscalAttributes = await this.issuedFiscalAttributes(invoice, organizationId, manager);
+    invoice.fiscalAttributes = await issuedFiscalAttributes(invoice, organizationId, manager);
 
     // An electronic document that cannot be signed must not be issued: its number would be
     // consumed and the authority would never receive it. Checked before anything is written, so
@@ -658,7 +662,7 @@ export class InvoicesService {
       // (QA-05): one it would refuse is not issued, and its number is not spent. The preview runs
       // this too, so it shows the refusal with its reasons before anything is confirmed.
       await this.fiscalSubmissions.assertIssuable(saved, manager);
-      this.regimeSubmissionsToSend.add(saved.id);
+      this.regimeSubmissionsToSend.add(saved);
     }
     await publishInvoiceEvent(manager, 'invoice.issued', saved);
 
@@ -840,48 +844,18 @@ export class InvoicesService {
   }
 
   /**
-   * The rates in the tenant's own tax catalogue, as fractions.
-   *
-   * The catalogue is seeded from the market's taxes at provisioning and editable afterwards,
-   * and until now nothing in the calculation path read it: a tenant that added a reduced rate for
-   * a specific good, or absorbed a rate decreed between releases, had it refused as a rate its
-   * country does not levy. Two sources of truth for one fact, and the maintained one was dead.
-   */
-  private async tenantTaxRates(
-    organizationId: string,
-    manager: EntityManager,
-    onDate?: string,
-  ): Promise<number[]> {
-    const taxes = await manager.getRepository(Tax).find({
-      where: { organizationId },
-      select: { id: true, rate: true, type: true, effectiveFrom: true, effectiveTo: true },
-    });
-    return taxes
-      // A fixed-amount tax is not a rate (audit 2026-11-07, FAC-TX-01): «Fijo 50» used to admit a
-      // 50 % ITBIS on any line.
-      .filter((tax) => (tax.type ?? TaxType.PERCENTAGE) === TaxType.PERCENTAGE)
-      // Only what is in force on the document's date (LOC-06).
-      .filter((tax) => !onDate || ((!tax.effectiveFrom || tax.effectiveFrom <= onDate) && (!tax.effectiveTo || tax.effectiveTo >= onDate)))
-      .map((tax) => Number(tax.rate) / 100)
-      .filter((rate) => Number.isFinite(rate) && rate >= 0 && rate <= 1);
-  }
-
-  /**
    * Everything a document's tax validation needs for its date (audit 2026-11-07, SP-03): the
-   * national rates in force on it, from `statutory_tax_rates`, and the tenant's own rates in force
-   * on it. Never today's rates for yesterday's document.
+   * national rates in force on it and the tenant's own catalogue in force on it, from the tax
+   * engine's contract (ARQ-05) — the same reading a purchase is checked against. Never today's
+   * rates for yesterday's document.
    */
   private async taxRatesOn(
     organizationId: string,
-    countryCode: string | null,
     date: string,
     manager: EntityManager,
   ): Promise<{ tenantTaxRates: number[]; statutoryTaxRates: number[] | null; taxDate: string }> {
-    return {
-      tenantTaxRates: await this.tenantTaxRates(organizationId, manager, date),
-      statutoryTaxRates: await statutoryTaxRatesOn(manager, countryCode, date),
-      taxDate: date,
-    };
+    const { tenantTaxRates, statutoryTaxRates, taxDate } = await this.taxCalculation.ratesOn(manager, organizationId, date);
+    return { tenantTaxRates, statutoryTaxRates, taxDate };
   }
 
   /**
@@ -904,7 +878,7 @@ export class InvoicesService {
    * Reads only. No numbering, no stock, no posting, nothing written.
    */
   async preview(dto: CreateInvoiceDto, organizationId: string): Promise<PreviewedDocument> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
 
     const organization = await manager.getRepository(Organization).findOne({
       where: { id: organizationId },
@@ -977,7 +951,7 @@ export class InvoicesService {
     const computed = computeDocument({
       countryCode: organization?.country ?? null,
       currencyCode,
-      ...(await this.taxRatesOn(organizationId, organization?.country ?? null, toIsoDate(dto.issueDate), manager)),
+      ...(await this.taxRatesOn(organizationId, toIsoDate(dto.issueDate), manager)),
       lines: taxInputs,
       documentDiscountRate: dto.documentDiscountRate,
       serviceChargeRate: dto.serviceChargeRate,
@@ -1022,10 +996,6 @@ export class InvoicesService {
     // computed, when the request carries terms of a payment there is none of (F-07).
     const gratuitous = gratuitousTermsFor(dto.consideration, organization?.country ?? null);
     if (gratuitous) assertGratuitousRequest(dto);
-
-    if (new Date(dto.dueDate) < new Date(dto.issueDate)) {
-      throw new BadRequestError('invoices.due_date_cannot_earlier_than_issue');
-    }
 
     const { currencyCode, exchangeRate, baseCurrency } = await this.resolveCurrency(
       organizationId,
@@ -1103,7 +1073,7 @@ export class InvoicesService {
     const computed = computeDocument({
       countryCode: organization?.country ?? null,
       currencyCode,
-      ...(await this.taxRatesOn(organizationId, organization?.country ?? null, toIsoDate(dto.issueDate), manager)),
+      ...(await this.taxRatesOn(organizationId, toIsoDate(dto.issueDate), manager)),
       lines: taxInputs,
       documentDiscountRate: dto.documentDiscountRate,
       serviceChargeRate: dto.serviceChargeRate,
@@ -1143,11 +1113,7 @@ export class InvoicesService {
       return entity;
     });
 
-    const invoiceNumber = await this.documentSequencesService.getNextNumber(
-      organizationId,
-      DocumentType.CUSTOMER_INVOICE,
-      manager,
-    );
+    const invoiceNumber = await this.numberSeries.allocate(manager, organizationId, 'CUSTOMER_INVOICE');
 
     const costOfSale = roundToCurrency(
       resolved.reduce(
@@ -1157,23 +1123,47 @@ export class InvoicesService {
       currencyCode,
     );
 
+    // Owed by nobody: the database refuses a gratuitous document with a receivable at all.
+    const netReceivable = gratuitous ? 0 : computed.netReceivable;
+
+    // When it falls due (ARQ-11): the term chosen on the invoice, else a due date typed on it, else
+    // the customer's term, else the company's default. The contract refuses a date before the issue
+    // date and a typed date that contradicts the chosen term. The invoice keeps the term, its
+    // schedule and the early-payment discount as they stood today: a term edited later does not
+    // move the dates of a document already sent.
+    const due = await this.paymentTerms.dueScheduleFor(
+      {
+        organizationId,
+        issueDate: toIsoDate(dto.issueDate),
+        // What the customer pays: the total less what they withhold and pay to the tax authority
+        // instead. The installments split that, the figure `balance` starts from.
+        total: netReceivable,
+        currencyCode,
+        paymentTermId: dto.paymentTermId,
+        dueDate: dto.dueDate,
+        partyPaymentTermId: customer.paymentTermId,
+      },
+      manager,
+    );
+
     // A delivery free of charge is paid by no method: its form of payment, wherever a market states
     // one, is the consideration itself (`Invoice.consideration`), never a method nobody used.
     const payment = gratuitous
       ? { kind: PaymentMethod.OTHER, code: null }
-      : await this.resolvePaymentMethod(dto, organizationId, manager);
-    // Owed by nobody: the database refuses a gratuitous document with a receivable at all.
-    const netReceivable = gratuitous ? 0 : computed.netReceivable;
+      : await this.resolvePaymentMethod(dto, due.dueDate, organizationId, manager);
 
     return manager.create(Invoice, {
       organizationId,
       invoiceNumber,
-      fiscalAttributes: this.statedFiscalAttributes(organization?.country ?? null, dto.fiscalAttributes),
+      fiscalAttributes: statedFiscalAttributes(organization?.country ?? null, dto.fiscalAttributes),
       customerId: customer.id,
       // The buyer with the kind of document their identifier is (QA-04), as one snapshot.
       ...buyerSnapshotOf(customer),
       issueDate: dto.issueDate,
-      dueDate: dto.dueDate,
+      dueDate: due.dueDate,
+      paymentTermId: due.paymentTermId,
+      paymentSchedule: due.schedule,
+      earlyPaymentDiscount: due.earlyPaymentDiscount,
       lineItems,
       subtotal: computed.subtotal,
       discountTotal: computed.discountTotal,
@@ -1241,11 +1231,12 @@ export class InvoicesService {
    */
   private async resolvePaymentMethod(
     dto: CreateInvoiceDto,
+    dueDate: string,
     organizationId: string,
     manager: EntityManager,
   ): Promise<{ kind: PaymentMethod; code: string | null }> {
     const code = dto.paymentMethodCode?.trim().toUpperCase();
-    if (!code) return { kind: dto.paymentMethod ?? this.inferPaymentMethod(dto), code: null };
+    if (!code) return { kind: dto.paymentMethod ?? this.inferPaymentMethod(dto.issueDate, dueDate), code: null };
 
     const [method]: Array<{ kind: PaymentMethod }> = await manager.query(
       `SELECT "kind" FROM "payment_methods" WHERE "organization_id" = $1 AND "code" = $2 AND "is_active"`,
@@ -1554,9 +1545,12 @@ export class InvoicesService {
     return Object.values(TaxTreatment).includes(raw) ? raw : TaxTreatment.TAXED;
   }
 
-  /** A document due after its issue date is sold on credit; same-day is a cash sale. */
-  private inferPaymentMethod(dto: CreateInvoiceDto): PaymentMethod {
-    return dto.dueDate > dto.issueDate ? PaymentMethod.CREDIT : PaymentMethod.CASH;
+  /**
+   * A document due after its issue date is sold on credit; same-day is a cash sale. Judged on the
+   * date the term gave (ARQ-11), not on one the request may have left out.
+   */
+  private inferPaymentMethod(issueDate: string, dueDate: string): PaymentMethod {
+    return dueDate > toIsoDate(issueDate) ? PaymentMethod.CREDIT : PaymentMethod.CASH;
   }
 
   // ── Currency ───────────────────────────────────────────────────────────────
@@ -1574,7 +1568,7 @@ export class InvoicesService {
     requested: string | undefined,
     issueDate: string,
   ): Promise<{ currencyCode: string; exchangeRate: number; baseCurrency: string }> {
-    const baseCurrency = await organizationBaseCurrency(this.dataSource.manager, organizationId);
+    const baseCurrency = await organizationBaseCurrency(this.db.manager, organizationId);
     const currencyCode = (requested || baseCurrency).toUpperCase();
 
     if (currencyCode === baseCurrency) {
@@ -1677,15 +1671,14 @@ export class InvoicesService {
     organizationId: string,
     actorUserId: string | null = null,
   ): Promise<Invoice> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
-      // Locked before its status is read, as `issue` does. Without it an edit and an issue of the
-      // same draft raced: the edit read DRAFT, the issue committed, and the edit then replaced the
-      // lines and totals of a document that already carried a fiscal number and a posted entry.
-      await manager.query(
-        `SELECT "id" FROM "invoices" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`,
-        [invoiceId, organizationId],
-      );
+      // Locked before its status is read, as `issue` does. Unlocked, an edit racing an issue read
+      // DRAFT too, waited on the issuer's row lock, and then wrote its copy — status DRAFT and the
+      // old-new lines — over the invoice just issued, numbered and posted (QA-005).
+      if (!(await lockRow(manager, Invoice, { id: invoiceId, organizationId }))) {
+        throw new NotFoundError('invoices.invoice_invoice_id_not_found', { invoiceId });
+      }
       const existing = await repo.findOne({
         where: { id: invoiceId, organizationId },
         relations: ['lineItems'],
@@ -1704,6 +1697,9 @@ export class InvoicesService {
         ...buyerSnapshotFrom(rebuilt),
         issueDate: rebuilt.issueDate,
         dueDate: rebuilt.dueDate,
+        paymentTermId: rebuilt.paymentTermId,
+        paymentSchedule: rebuilt.paymentSchedule,
+        earlyPaymentDiscount: rebuilt.earlyPaymentDiscount,
         lineItems: rebuilt.lineItems,
         subtotal: rebuilt.subtotal,
         discountTotal: rebuilt.discountTotal,
@@ -1770,7 +1766,7 @@ export class InvoicesService {
    * checked before the note is built, and the note reduces the outstanding balance.
    */
   async createCreditNote(dto: CreateCreditNoteDto, organizationId: string): Promise<Invoice> {
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
 
       // Serialise concurrent credit notes against the same invoice: two of them checking the
@@ -1827,7 +1823,7 @@ export class InvoicesService {
         // A credit note re-prices lines of a document that was already accepted, so the rates it
         // carries are the ones in force on THE ORIGINAL's date (SP-03): crediting a March 2024
         // Ecuadorian invoice after the April change still credits 12 %, not 15 %.
-        ...(await this.taxRatesOn(organizationId, creditCountry ?? null, toIsoDate(original.issueDate), manager)),
+        ...(await this.taxRatesOn(organizationId, toIsoDate(original.issueDate), manager)),
         lines: selections.map((s) => ({
           quantity: s.quantity,
           unitPrice: s.line.price,
@@ -1868,11 +1864,7 @@ export class InvoicesService {
         });
       }
 
-      const creditNoteNumber = await this.documentSequencesService.getNextNumber(
-        organizationId,
-        DocumentType.CREDIT_NOTE,
-        manager,
-      );
+      const creditNoteNumber = await this.numberSeries.allocate(manager, organizationId, 'CREDIT_NOTE');
 
       const noteLines = selections.map((s, index) => {
         const c = computed.lines[index];
@@ -2043,7 +2035,7 @@ export class InvoicesService {
    * Both rules are the general ones; confirm each market's with a local accountant.
    */
   async createDebitNote(invoiceId: string, dto: DebitNoteBodyDto, organizationId: string, actorUserId: string | null = null): Promise<Invoice> {
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
       await repo
         .createQueryBuilder('invoice')
@@ -2089,7 +2081,7 @@ export class InvoicesService {
       const computed = computeDocument({
         countryCode: country,
         currencyCode: original.currencyCode,
-        ...(await this.taxRatesOn(organizationId, country, taxDate, manager)),
+        ...(await this.taxRatesOn(organizationId, taxDate, manager)),
         lines: lines.map((line) => ({
           quantity: line.quantity,
           unitPrice: line.unitPrice,
@@ -2104,7 +2096,7 @@ export class InvoicesService {
       const baseCurrency = (await this.orgSettings.getForOrg(organizationId, manager))?.baseCurrency ?? original.currencyCode;
       const note = manager.create(Invoice, {
         organizationId,
-        invoiceNumber: await this.documentSequencesService.getNextNumber(organizationId, DocumentType.DEBIT_NOTE, manager),
+        invoiceNumber: await this.numberSeries.allocate(manager, organizationId, 'DEBIT_NOTE'),
         originalInvoiceId: original.id,
         adjustmentReason: dto.reason,
         status: InvoiceStatus.DRAFT,
@@ -2183,7 +2175,7 @@ export class InvoicesService {
     cancellable: boolean;
     blockedBy: string | null;
   }> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const invoice = await manager.getRepository(Invoice).findOne({ where: { id: invoiceId, organizationId } });
     if (!invoice) throw new NotFoundError('invoices.invoice_id_not_found', { id: invoiceId });
     const country = (await manager.getRepository(Organization).findOne({ where: { id: organizationId }, select: ['id', 'country'] }))?.country ?? null;
@@ -2210,7 +2202,7 @@ export class InvoicesService {
    * are mirrored on the day it is cancelled and its goods return to stock, in one transaction.
    */
   async cancel(invoiceId: string, dto: CancelInvoiceBodyDto, organizationId: string, actorUserId: string | null = null): Promise<Invoice> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
       await repo
         .createQueryBuilder('invoice')
@@ -2354,45 +2346,6 @@ export class InvoicesService {
     });
   }
 
-  /**
-   * What a document says it is to the authority (`fiscalAttributes`), as it will stay: what was
-   * stated for it, else what the document it modifies declared, else the company's own answer
-   * (audit 2026-12-13, F-06). A required answer none of them gives refuses the issue — the
-   * authority's code is never invented — and names the fields the company has to answer.
-   */
-  private async issuedFiscalAttributes(invoice: Invoice, organizationId: string, manager: EntityManager): Promise<Record<string, string>> {
-    const original = invoice.originalInvoiceId
-      ? await manager.getRepository(Invoice).findOne({
-          where: { id: invoice.originalInvoiceId, organizationId },
-          select: ['id', 'fiscalAttributes'],
-        })
-      : null;
-    return issuedDocumentFiscalAttributes(manager, organizationId, {
-      stated: invoice.fiscalAttributes,
-      inherited: original?.fiscalAttributes,
-    });
-  }
-
-  /**
-   * What a draft STATES of its fiscal attributes, checked against its market's catalogue and kept
-   * to the keys the market asks of a document; nothing arbitrary reaches the column.
-   */
-  private statedFiscalAttributes(countryCode: string | null, values: Record<string, unknown> | undefined): Record<string, string> {
-    const stated = values ?? {};
-    const errors = validateDocumentFiscalAttributes(countryCode, stated);
-    if (errors.length > 0) {
-      throw new BadRequestError('invoices.document_fiscal_attributes_refused', {
-        authority: fiscalAuthorityOf(countryCode),
-        fields: errors.map((error) => error.label).join(', '),
-      });
-    }
-    const kept: Record<string, string> = {};
-    for (const [key, raw] of Object.entries(stated)) {
-      if (typeof raw === 'string' && raw.trim()) kept[key] = raw.trim();
-    }
-    return kept;
-  }
-
   private async requireOriginal(
     invoice: Invoice,
     organizationId: string,
@@ -2433,7 +2386,7 @@ export class InvoicesService {
     if (query.customerId) qb.andWhere('invoice.customerId = :customerId', { customerId: query.customerId });
     if (query.excludeDrafts) qb.andWhere('invoice.status <> :draft', { draft: InvoiceStatus.DRAFT });
     if (query.actorUserId || query.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, query.actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, query.actorUserId ?? null);
       applyBranchScope(qb, 'invoice', scope, query.branchId);
     }
     if (query.fiscalValidity) {
@@ -2492,7 +2445,7 @@ export class InvoicesService {
     const numbered = invoices.filter((invoice) => invoice.fiscalNumber).map((invoice) => invoice.id);
     const causes = new Map<string, UnreceivedCause>();
     if (!numbered.length) return causes;
-    const rows: Array<{ invoice_id: string; cause: UnreceivedCause | null }> = await this.dataSource.query(
+    const rows: Array<{ invoice_id: string; cause: UnreceivedCause | null }> = await this.db.query(
       `SELECT fs."invoice_id", ${unreceivedCauseSql('fs')} AS cause
          FROM "fiscal_submissions" fs
         WHERE fs."organization_id" = $1 AND fs."invoice_id" = ANY($2::uuid[]) AND fs."replaces_fiscal_number" IS NULL`,
@@ -2511,7 +2464,7 @@ export class InvoicesService {
       throw new NotFoundError('invoices.invoice_id_not_found', { id });
     }
     if (actorUserId) {
-      assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), invoice.branchId);
+      assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), invoice.branchId);
     }
     invoice.lineItems?.sort((a, b) => a.sortOrder - b.sortOrder);
     return invoice;
@@ -2531,12 +2484,12 @@ export class InvoicesService {
     organizationId: string,
   ): Promise<{ invoice: Invoice; context: InvoiceRenderContext }> {
     const invoice = await this.findOne(invoiceId, organizationId);
-    const organization = await this.dataSource.getRepository(Organization).findOne({
+    const organization = await this.db.getRepository(Organization).findOne({
       where: { id: organizationId },
     });
     if (!organization) throw new NotFoundError('invoices.organization_not_found');
 
-    const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({
+    const submission = await this.db.getRepository(FiscalSubmission).findOne({
       where: { invoiceId: invoice.id, organizationId },
     });
 
@@ -2553,7 +2506,7 @@ export class InvoicesService {
    */
   private async printedReferenceOf(invoice: Invoice, organization: Organization): Promise<PrintedReference | null> {
     if (invoice.type === InvoiceType.INVOICE || !invoice.originalInvoiceId) return null;
-    const original = await this.dataSource.getRepository(Invoice).findOne({
+    const original = await this.db.getRepository(Invoice).findOne({
       where: { id: invoice.originalInvoiceId, organizationId: invoice.organizationId },
       select: ['id', 'fiscalNumber', 'invoiceNumber', 'issueDate'],
     });
@@ -2589,11 +2542,11 @@ export class InvoicesService {
     organizationId: string,
     countryCode: string | null,
     today: string,
-    manager: EntityManager = this.dataSource.manager,
+    manager: EntityManager = this.db.manager,
     branchId: string | null = null,
   ): Promise<IssuableTypes> {
-    const settings = await this.orgSettings.getForOrg(organizationId);
-    const mode: FiscalEmissionMode = settings?.fiscalEmissionMode ?? 'BOTH';
+    // Read outside the caller's transaction: a setting, not part of what the document writes.
+    const mode: FiscalEmissionMode = (await this.invoicingSettings.load(organizationId)).fiscalEmissionMode;
     const adapter = this.fiscalAdapterFactory.forCountry(countryCode);
     const certificateRequired = certificatePolicyFor(countryCode) !== null;
 
@@ -2779,8 +2732,8 @@ export class InvoicesService {
    */
   async invoicingContext(organizationId: string): Promise<InvoicingContext> {
     const [missing, organization, settings] = await Promise.all([
-      this.bookkeeping.invoicingGaps(organizationId, this.dataSource.manager),
-      this.dataSource.getRepository(Organization).findOne({
+      this.bookkeeping.invoicingGaps(organizationId, this.db.manager),
+      this.db.getRepository(Organization).findOne({
         where: { id: organizationId },
         select: ['id', 'country', 'taxId', 'fiscalProfile'],
       }),
@@ -2801,7 +2754,7 @@ export class InvoicesService {
     }));
     const market = marketFor(countryCode);
     // The rates a new document may carry are the ones in force today in the tenant's time zone.
-    const ratesToday = await this.taxRatesOn(organizationId, countryCode, await this.fiscalToday(organizationId), this.dataSource.manager);
+    const ratesToday = await this.taxRatesOn(organizationId, await this.fiscalToday(organizationId), this.db.manager);
     const tenantRates = [...new Set(ratesToday.tenantTaxRates)].sort(
       (a, b) => b - a,
     );
@@ -2863,7 +2816,7 @@ export class InvoicesService {
       gratuitousTransfer: gratuitousOffer
         ? {
             documentTypes: gratuitousOffer.documentTypes.filter((type) => issuable.options.some((option) => option.code === type)),
-            accountConfigured: Boolean(settings?.defaultGiveawayExpenseAccountId),
+            accountConfigured: await this.posting.hasGiveawayAccount(organizationId, this.db.manager),
           }
         : null,
       /**
@@ -2875,7 +2828,7 @@ export class InvoicesService {
        */
       taxRates: tenantRates.length > 0 ? tenantRates : [...(ratesToday.statutoryTaxRates ?? [])],
       fixedTaxes: (
-        await this.dataSource.manager.getRepository(Tax).find({
+        await this.db.manager.getRepository(Tax).find({
           where: { organizationId, type: TaxType.FIXED },
           order: { name: 'ASC' },
         })
@@ -2897,11 +2850,6 @@ export class InvoicesService {
       taxIdLabel: fiscalIdentifierLabel(countryCode ?? ''),
       /** The legal service charge the market applies, as a fraction. Zero where none applies. */
       serviceChargeRate: market.taxes.serviceChargeRate,
-      /**
-       * The tenant's default credit period, so a new invoice opens with a due date that means
-       * something. It used to open due on the day it was issued, whatever the tenant sells on.
-       */
-      defaultPaymentTermDays: settings?.defaultPaymentTermDays ?? 0,
       today,
     };
   }
@@ -2914,7 +2862,7 @@ export class InvoicesService {
   private async registeredJurisdictions(
     organizationId: string,
   ): Promise<Array<{ stateCode: string; rate: number }>> {
-    const rows: Array<{ state_code: string; rate: string }> = await this.dataSource.query(
+    const rows: Array<{ state_code: string; rate: string }> = await this.db.query(
       `SELECT "state_code", SUM("rate") AS rate
          FROM "tax_jurisdictions"
         WHERE "organization_id" = $1 AND "is_registered"
@@ -2966,7 +2914,7 @@ export class InvoicesService {
   private async fiscalToday(organizationId: string, manager?: EntityManager): Promise<string> {
     const repo = manager
       ? manager.getRepository(Organization)
-      : this.dataSource.getRepository(Organization);
+      : this.db.getRepository(Organization);
     const org = await repo.findOne({
       where: { id: organizationId },
       select: ['id', 'country', 'timezone'],
@@ -2986,8 +2934,8 @@ export class InvoicesService {
    * must not fail a sale that is already made.
    */
   private triggerFiscalTransmission(invoice: Invoice): void {
-    if (!this.regimeSubmissionsToSend.delete(invoice.id)) return;
-    runAsTenantJob(this.dataSource, invoice.organizationId, () =>
+    if (!this.regimeSubmissionsToSend.delete(invoice)) return;
+    this.db.run(invoice.organizationId, () =>
       this.fiscalSubmissions.process(invoice.id, invoice.organizationId),
     ).catch((error) =>
       this.logger.error(`Fiscal transmission for ${invoice.invoiceNumber} failed: ${(error as Error).message}`),

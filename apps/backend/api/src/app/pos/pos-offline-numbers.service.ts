@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, FindOptionsWhere, In, IsNull } from 'typeorm';
+import { EntityManager, FindOptionsWhere, In, IsNull } from 'typeorm';
 import { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
 import { PosSigningDevice, PosSigningDeviceStatus } from './entities/pos-signing-device.entity';
@@ -12,6 +12,7 @@ import { OfflineSigningKitService } from '../einvoicing/services/offline-signing
 import type { ReserveOfflineNumbersDto } from './dto/process-sale.dto';
 import { PosOfflinePolicyService } from './pos-offline-policy.service';
 import { BadRequestError, ConflictError } from '../i18n/localized.exception';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** One kind of number a terminal keeps, how many, and which device may sign documents under it. */
 interface ReserveTarget {
@@ -71,7 +72,7 @@ export interface OfflineNumbersView {
 @Injectable()
 export class PosOfflineNumbersService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly numbering: FiscalAdapterFactory,
     private readonly contingencies: FiscalContingencyService,
     private readonly policies: PosOfflinePolicyService,
@@ -81,7 +82,7 @@ export class PosOfflineNumbersService {
 
   /** What the terminal holds, oldest first: the order the till spends them in. */
   async held(organizationId: string, terminalId: string, deviceId: string | null = null): Promise<OfflineNumbersView> {
-    const { manager } = this.dataSource;
+    const { manager } = this.db;
     const targets = await this.targets(manager, organizationId, terminalId, deviceId, null);
     const shift = await manager.findOne(PosShift, {
       where: { organizationId, terminalId, status: PosShiftStatus.OPEN },
@@ -99,7 +100,7 @@ export class PosOfflineNumbersService {
   async reserve(organizationId: string, actorUserId: string, dto: ReserveOfflineNumbersDto): Promise<OfflineNumbersView> {
     const { terminalId } = dto;
     const deviceId = dto.deviceId ?? null;
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // The shift's row is what two requests of one terminal queue on, so neither counts what the
       // other is still drawing.
       const shift = await manager.findOne(PosShift, {
@@ -191,7 +192,7 @@ export class PosOfflineNumbersService {
    * used any number it holds.
    */
   async release(organizationId: string, terminalId: string, fiscalNumbers: readonly string[]): Promise<{ released: number }> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const rows = await this.lockUnspent(manager, { organizationId, terminalId, fiscalNumber: In([...fiscalNumbers]) });
       await this.giveUp(manager, organizationId, rows, false);
       if (rows.length > 0) await manager.delete(PosOfflineNumber, { organizationId, id: In(rows.map((row) => row.id)) });

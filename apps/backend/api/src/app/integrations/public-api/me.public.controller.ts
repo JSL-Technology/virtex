@@ -1,6 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty } from '@nestjs/swagger';
-import { DataSource } from 'typeorm';
 import { PublicApi } from '../../common/public-api/public-api.decorators';
 import { ApiProblems } from '../../common/public-api/problem-details';
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
@@ -8,6 +7,7 @@ import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { InModule } from '../../shared/product-scope/product-scope';
 import { ApiKey } from '../api-keys/api-key.entity';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export class PublicApiCompany {
   @ApiProperty({ format: 'uuid' })
@@ -49,7 +49,7 @@ export class PublicApiIdentity {
 @InModule('configuracion')
 @Controller('public/me')
 export class MePublicController {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   @Get()
   @AuthenticatedOnly('Answers a key only about itself and the company it belongs to: what an integration checks first.')
@@ -57,13 +57,13 @@ export class MePublicController {
   @ApiOkResponse({ type: PublicApiIdentity })
   @ApiProblems()
   async whoAmI(@CurrentUser() user: AuthenticatedUser): Promise<PublicApiIdentity> {
-    const [company]: PublicApiCompany[] = await this.dataSource.query(
+    const [company]: PublicApiCompany[] = await this.db.query(
       `SELECT o."id", o."legal_name" AS "name", o."country", s."base_currency" AS "currency"
          FROM "organizations" o LEFT JOIN "organization_settings" s ON s."organization_id" = o."id"
         WHERE o."id" = $1`,
       [user.organizationId],
     );
-    const key = await this.dataSource.manager.findOneByOrFail(ApiKey, { id: user.apiKey?.id, organizationId: user.organizationId });
+    const key = await this.db.manager.findOneByOrFail(ApiKey, { id: user.apiKey?.id, organizationId: user.organizationId });
     return { company, apiKey: { id: key.id, name: key.name, scopes: user.permissions, expiresAt: key.expiresAt.toISOString() } };
   }
 }

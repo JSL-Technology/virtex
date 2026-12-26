@@ -2,21 +2,20 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { Account } from './entities/account.entity';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { EventsGateway } from '../websockets/events.gateway';
-import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { MergeAccountsDto } from './dto/merge-accounts.dto';
 import { LocalizedMessage } from '../i18n/localized-message';
-import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { JournalEntry, LEDGER_STATUSES } from '../journal-entries/entities/journal-entry.entity';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
 import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
 import { roundAmount } from '../common/money';
 import { described } from '../contracts/ledger-posting/ledger-text';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 
 interface MergeAccountsJobData {
@@ -32,9 +31,9 @@ export class AccountJobsProcessor extends WorkerHost {
   private readonly logger = new Logger(AccountJobsProcessor.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly eventsGateway: EventsGateway,
-    private readonly auditTrailService: AuditTrailService,
+    private readonly changeAudit: ChangeAuditPort,
     private readonly journalQuery: JournalQueryService,
     private readonly ledger: LedgerPostingRegistry,
   ) {
@@ -49,7 +48,7 @@ export class AccountJobsProcessor extends WorkerHost {
     // The tenant travels in the payload, so the connection this job runs on carries it too.
     // Without that, the row-level policies deny every row and the job "succeeds" having done
     // nothing — a queue that quietly stops working is worse than one that fails.
-    return runAsTenantJob(this.dataSource, job.data.organizationId, () => this.runForTenant(job));
+    return this.db.run(job.data.organizationId, () => this.runForTenant(job));
   }
 
   private async runForTenant(job: Job<MergeAccountsJobData>): Promise<LocalizedMessage> {
@@ -72,7 +71,7 @@ export class AccountJobsProcessor extends WorkerHost {
     });
 
     try {
-      await this.dataSource.transaction(async (manager) => {
+      await this.db.transaction(async (manager) => {
         const accountRepo = manager.getRepository(Account);
 
         const [sourceAccount, destAccount] = await Promise.all([
@@ -172,14 +171,18 @@ export class AccountJobsProcessor extends WorkerHost {
           `(→ ${destAccount.code}, ${fiscalDate('UTC')}) ${sourceAccount.description[language] || ''}`.trim();
         await manager.save(sourceAccount);
 
-        await this.auditTrailService.record(
+        // In the merge's transaction, with its company: the merge moves postings between accounts,
+        // and its row commits with it or not at all. `record` wrote it outside, with no company, so
+        // it appeared in no company's trail and could survive a merge that rolled back.
+        await this.changeAudit.recordChangesWithin(manager, [{
           userId,
-          'accounts',
-          sourceAccountId,
-          ActionType.UPDATE,
-          { status: 'MERGED', mergedInto: destinationAccountId, reason, reclassificationId, linesMoved: moved.affected ?? 0 },
-          { status: 'ACTIVE' },
-        );
+          organizationId,
+          entity: 'accounts',
+          entityId: sourceAccountId,
+          action: 'UPDATE',
+          after: { status: 'MERGED', mergedInto: destinationAccountId, reason, reclassificationId, linesMoved: moved.affected ?? 0 },
+          before: { status: 'ACTIVE' },
+        }]);
       });
 
       await job.updateProgress(100);

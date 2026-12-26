@@ -1,21 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AiRunNotifierService } from './ai-run-notifier.service';
 import { AI_RUN_FINDINGS, AiRunFindingsEvent } from '../../contracts/ai-insights/ai-run-findings.contract';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 /**
  * The AI announcing what a run found — exactly once, and only when it is news.
  *
  * Every API replica hears the engine finish, and a sweep runs on top: the run is claimed with a
  * conditional UPDATE so that however many of them race, one announcement comes out.
+ *
+ * The notifier is a job: it opens the company's unit of work itself, as the application's role.
+ * The runs and findings it reads are written by the administrator, as the engine's fixtures.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
 describeWithDb('AiRunNotifierService', () => {
   jest.setTimeout(60_000);
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let notifier: AiRunNotifierService;
   const emitted: AiRunFindingsEvent[] = [];
   let org: string;
@@ -24,7 +25,7 @@ describeWithDb('AiRunNotifierService', () => {
 
   const run = async (kind: 'FORECAST' | 'ANOMALY', finishedHoursAgo = 0.1): Promise<string> => {
     const id = randomUUID();
-    await dataSource.query(
+    await db.admin.query(
       `INSERT INTO ai_model_runs (id, organization_id, kind, status, trigger, started_at, finished_at)
        VALUES ($1, $2, $3, 'SUCCEEDED', 'SCHEDULED', now() - $4 * interval '1 hour' - interval '5 minutes',
                now() - $4 * interval '1 hour')`,
@@ -34,41 +35,31 @@ describeWithDb('AiRunNotifierService', () => {
   };
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
     const events = new EventEmitter2();
     events.on(AI_RUN_FINDINGS, (event: AiRunFindingsEvent) => emitted.push(event));
     const lock = { runOnce: async (_: string, __: string, work: () => Promise<void>) => (await work(), true) };
-    notifier = new AiRunNotifierService(dataSource, events, lock as never);
+    notifier = new AiRunNotifierService(db.uow, events, lock as never);
 
     org = randomUUID();
-    await dataSource.query(`INSERT INTO organizations (id, legal_name, slug) VALUES ($1, 'AI notices', $2)`, [org, `ai-notices-${org.slice(0, 8)}`]);
+    await db.admin.query(`INSERT INTO organizations (id, legal_name, slug) VALUES ($1, 'AI notices', $2)`, [org, `ai-notices-${org.slice(0, 8)}`]);
     warehouse = randomUUID();
-    await dataSource.query(`INSERT INTO warehouses (id, organization_id, name) VALUES ($1, $2, 'Central')`, [warehouse, org]);
+    await db.admin.query(`INSERT INTO warehouses (id, organization_id, name) VALUES ($1, $2, 'Central')`, [warehouse, org]);
     products = [randomUUID(), randomUUID(), randomUUID()];
     for (const [i, id] of products.entries()) {
-      await dataSource.query(`INSERT INTO products (id, organization_id, name, cost, price) VALUES ($1, $2, $3, 5, 9)`, [id, org, `Arroz ${i}`]);
+      await db.admin.query(`INSERT INTO products (id, organization_id, name, cost, price) VALUES ($1, $2, $3, 5, 9)`, [id, org, `Arroz ${i}`]);
     }
   });
 
   afterAll(async () => {
-    await dataSource?.query(`DELETE FROM organizations WHERE id = $1`, [org]).catch(() => undefined);
-    await dataSource?.destroy();
+    await db?.admin.query(`DELETE FROM organizations WHERE id = $1`, [org]).catch(() => undefined);
+    await db?.close();
   });
 
   beforeEach(() => (emitted.length = 0));
 
   const insight = (runId: string, product: string, status: string, stockout: string | null) =>
-    dataSource.query(
+    db.admin.query(
       `INSERT INTO ai_inventory_insights (organization_id, run_id, product_id, warehouse_id, status, stockout_date, service_level, model)
        VALUES ($1, $2, $3, $4, $5, $6, 0.95, 'AutoETS')`,
       [org, runId, product, warehouse, status, stockout],
@@ -98,7 +89,7 @@ describeWithDb('AiRunNotifierService', () => {
   it('announces only new high-severity anomalies', async () => {
     const id = await run('ANOMALY');
     const anomaly = (severity: string, fingerprint: string, createdHoursAgo = 0) =>
-      dataSource.query(
+      db.admin.query(
         `INSERT INTO ai_anomalies (organization_id, run_id, detector, category, severity, score, entity_type, occurred_on, fingerprint, created_at)
          VALUES ($1, $2, 'rule.discount', 'sales', $3, 0.9, 'invoice', current_date, $4, now() - make_interval(hours => $5))`,
         [org, id, severity, fingerprint, createdHoursAgo],
@@ -121,7 +112,7 @@ describeWithDb('AiRunNotifierService', () => {
     expect(await notifier.announce(org, quiet)).toBeNull();
     expect(await notifier.announce(org, superseded)).toBeNull();
     expect(emitted).toEqual([]);
-    const [row] = await dataSource.query(`SELECT notified_at FROM ai_model_runs WHERE id = $1`, [quiet]);
+    const [row] = await db.admin.query(`SELECT notified_at FROM ai_model_runs WHERE id = $1`, [quiet]);
     expect(row.notified_at).not.toBeNull();
   });
 });

@@ -1,8 +1,8 @@
+import { TaxesModule } from '../taxes/taxes.module';
 import { PosRejectionService } from './pos-rejection.service';
 import { EinvoicingModule } from '../einvoicing/einvoicing.module';
 import { PriceListsModule } from '../price-lists/price-lists.module';
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { PosShift } from './entities/pos-shift.entity';
 import { PosSale } from './entities/pos-sale.entity';
 import { PosSaleReturn } from './entities/pos-sale-return.entity';
@@ -16,6 +16,7 @@ import { PosSalesDataTransferProvider } from './pos-data-transfer.provider';
 import { PosPostingService } from './pos-posting.service';
 import { FiscalNumberingModule } from '../invoices/adapters/fiscal-numbering.module';
 import { PosIssuedFiscalNumbers } from './issued-fiscal-numbers.source';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 import { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import { PosOfflinePolicy } from './entities/pos-offline-policy.entity';
@@ -33,7 +34,7 @@ import { PosOfflineDocumentsService } from './pos-offline-documents.service';
 @Module({
   // The numbering engine: a till sale draws the receipt its market hands consumers (QA R3-C02). It
   // posts through the global ledger-posting contract, so accounting is not imported here.
-  imports: [TypeOrmModule.forFeature([PosShift, PosSale, PosSaleReturn, PosOfflineNumber, PosOfflinePolicy, PosSigningDevice, PosSigningLease]), InventoryModule, AuthModule, FiscalNumberingModule, PriceListsModule, EinvoicingModule],
+  imports: [TenantDataModule.forFeature([PosShift, PosSale, PosSaleReturn, PosOfflineNumber, PosOfflinePolicy, PosSigningDevice, PosSigningLease]), InventoryModule, AuthModule, FiscalNumberingModule, PriceListsModule, TaxesModule, EinvoicingModule],
   controllers: [PosController, PosOfflineSigningController],
   // The sales history's export (QA A-13).
   // The receipts already drawn, for the ranges registered after them.

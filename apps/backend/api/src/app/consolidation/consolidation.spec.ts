@@ -1,4 +1,6 @@
-import { DataSource } from 'typeorm';
+import { AccountDefaults } from '../chart-of-accounts/entities/account-defaults.entity';
+import { setCompanySettings } from '../common/database/testing/company-settings';
+import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -19,6 +21,7 @@ import { JournalEntriesService } from '../journal-entries/journal-entries.servic
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
@@ -33,22 +36,25 @@ import { I18nService } from '../i18n/i18n.service';
 import { UnauthorizedException } from '@nestjs/common';
 import { GroupScope } from '../shared/tenancy/group-scope';
 import type { AuthenticatedUser } from '../security/principal';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
 
 /**
  * Consolidated statements: NIIF 10 and NIC 21.
  *
  * The group is a USD parent owning 80 % of a CLP subsidiary — the shape this product actually
  * sells into, and the shape every one of the previous implementation's four defects shows up in.
+ *
+ * As the application's role: each company posts in its own unit of work, and the parent asks for
+ * the consolidation in its own, while the group scope reads every member in that member's. The
+ * companies, their books, the group and the rates are fixtures, written by the administrator.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
 describeWithDb('group consolidation', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let entries: JournalEntriesService;
-  let consolidation: ConsolidationService;
+  let consolidation: Pick<ConsolidationService, 'runConsolidation' | 'runAndRecord' | 'listRuns' | 'getRun'>;
 
   let parentId: string;
   let subsidiaryId: string;
@@ -68,60 +74,49 @@ describeWithDb('group consolidation', () => {
   const OPENING_RATE = 50;
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
-    const balances = new AccountBalancesService(dataSource);
+    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
+    const balances = new AccountBalancesService(db.uow);
     const reporting = new FinancialReportingService(
-      dataSource,
+      db.uow,
       balances,
       // El SERVICIO real, no un doble: los informes leen de él la moneda funcional del inquilino,
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
       // Este tercer argumento llegó con la separación modular de septiembre y el spec se quedó
       // llamando con dos, así que dejó de compilar y no se ha ejecutado desde entonces.
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      new OrgSettingsService(db.uow.getRepository(OrganizationSettings)),
     );
-    const resolver = testExchangeRateResolver(dataSource);
+    const resolver = testExchangeRateResolver(db.uow);
 
     entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
+      db.uow.getRepository(JournalEntry),
+      db.uow.getRepository(JournalEntryAttachment),
+      db.uow,
       {} as never,
       {} as never,
       { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
+      new JournalEntryNumberingService(numberSeriesFor(db.uow)),
+      new ChangeAuditAdapter(audit),
+      testExchangeRateResolver(db.uow),
     );
 
-    consolidation = new ConsolidationService(
-      dataSource.getRepository(Organization),
-      dataSource.getRepository(ConsolidationMap),
-      dataSource.getRepository(OrganizationSettings),
-      dataSource.getRepository(IntercompanyTransaction),
+    const service = new ConsolidationService(
+      db.uow.getRepository(Organization),
+      db.uow.getRepository(ConsolidationMap),
+      db.uow.getRepository(AccountDefaults),
+      db.uow.getRepository(IntercompanyTransaction),
       resolver,
       reporting,
-      dataSource,
+      db.uow,
       new I18nService(),
-      dataSource.getRepository(ConsolidationRun),
+      db.uow.getRepository(ConsolidationRun),
       // Each member read in its own context. The person resolves in every member with what
       // `principalIn` says, so a test can take an access or a permission away.
       new GroupScope(
-        dataSource,
+        db.app,
         {
           resolveForOrganization: async (actor: AuthenticatedUser, organizationId: string) => {
             const rule = principalIn(organizationId);
@@ -132,7 +127,7 @@ describeWithDb('group consolidation', () => {
         // The tenants as the database placed them: the directory, read where it lives.
         {
           tenantsOf: async (ids: readonly string[]) => {
-            const rows: Array<{ id: string; tenant_id: string }> = await dataSource.query(
+            const rows: Array<{ id: string; tenant_id: string }> = await db.uow.query(
               `SELECT "id", "tenant_id" FROM "organizations" WHERE "id" = ANY($1::uuid[])`,
               [[...ids]],
             );
@@ -141,10 +136,16 @@ describeWithDb('group consolidation', () => {
         },
       ),
     );
+    consolidation = {
+      runConsolidation: (parent, ...rest) => db.asTenant(parent, () => service.runConsolidation(parent, ...rest)),
+      runAndRecord: (parent, ...rest) => db.asTenant(parent, () => service.runAndRecord(parent, ...rest)),
+      listRuns: (parent, ...rest) => db.asTenant(parent, () => service.listRuns(parent, ...rest)),
+      getRun: (parent, ...rest) => db.asTenant(parent, () => service.getRun(parent, ...rest)),
+    };
   });
 
   afterAll(async () => {
-    if (dataSource?.isInitialized) await dataSource.destroy();
+    await db?.close();
   });
 
   /** One tenant with a ledger, a journal, a chart and an open year. */
@@ -157,18 +158,18 @@ describeWithDb('group consolidation', () => {
     groupOf?: string,
   ): Promise<string> {
     const [placement] = groupOf
-      ? await dataSource.query<Array<{ tenant_id: string }>>(`SELECT "tenant_id" FROM "organizations" WHERE "id" = $1`, [groupOf])
+      ? await db.admin.query<Array<{ tenant_id: string }>>(`SELECT "tenant_id" FROM "organizations" WHERE "id" = $1`, [groupOf])
       : [];
-    const org = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
+    const org = await db.admin.getRepository(Organization).save(
+      db.admin.getRepository(Organization).create({
         legalName: `${name} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
         ...(placement ? { tenantId: placement.tenant_id } : {}),
       }),
     );
 
-    await dataSource.getRepository(Ledger).save(
-      dataSource.getRepository(Ledger).create({
+    await db.admin.getRepository(Ledger).save(
+      db.admin.getRepository(Ledger).create({
         organizationId: org.id,
         name: 'Libro principal',
         currency,
@@ -177,7 +178,7 @@ describeWithDb('group consolidation', () => {
       }),
     );
 
-    const journal = await dataSource.getRepository(Journal).save({
+    const journal = await db.admin.getRepository(Journal).save({
       organizationId: org.id,
       code: 'GENERAL',
       name: 'Diario general',
@@ -193,8 +194,8 @@ describeWithDb('group consolidation', () => {
       category: AccountCategory,
       nature: AccountNature,
     ) => {
-      const saved = await dataSource.getRepository(Account).save(
-        dataSource.getRepository(Account).create({
+      const saved = await db.admin.getRepository(Account).save(
+        db.admin.getRepository(Account).create({
           organizationId: org.id,
           code,
           name: { es: label },
@@ -217,15 +218,12 @@ describeWithDb('group consolidation', () => {
     await make('expense', '5101', 'Gastos', AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT);
     await make('finance', '5701', 'Gastos financieros', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT);
 
-    await dataSource.getRepository(OrganizationSettings).save(
-      dataSource.getRepository(OrganizationSettings).create({
-        organizationId: org.id,
+    await setCompanySettings(db.admin, org.id, {
         baseCurrency: currency,
         exchangeRateType: ExchangeRateType.OFFICIAL,
-      }),
-    );
+      });
 
-    await dataSource.getRepository(AccountingPeriod).save([
+    await db.admin.getRepository(AccountingPeriod).save([
       {
         organizationId: org.id,
         name: 'Ejercicio 2026',
@@ -245,33 +243,35 @@ describeWithDb('group consolidation', () => {
     description: string,
     lines: { accountId: string; debit?: number; credit?: number }[],
   ) =>
-    entries.create(
-      {
-        date,
-        description,
-        journalId,
-        lines: lines.map((line) => ({
-          accountId: line.accountId,
-          debit: line.debit ?? 0,
-          credit: line.credit ?? 0,
-        })),
-      } as CreateJournalEntryDto,
-      organizationId,
-      ctx,
+    db.asTenant(organizationId, () =>
+      entries.create(
+        {
+          date,
+          description,
+          journalId,
+          lines: lines.map((line) => ({
+            accountId: line.accountId,
+            debit: line.debit ?? 0,
+            credit: line.credit ?? 0,
+          })),
+        } as CreateJournalEntryDto,
+        organizationId,
+        ctx,
+      ),
     );
 
   beforeEach(async () => {
     // Only this suite's pair. `exchange_rates` is global by design — a rate is a fact about the
     // market, not about a tenant — so clearing it would delete the rates the payables, receipts and
     // treasury suites publish while they run beside this one.
-    await dataSource
+    await db.admin
       .getRepository(ExchangeRate)
       .createQueryBuilder()
       .delete()
       .where('"fromCurrency" = :from AND "toCurrency" = :to', { from: 'USD', to: 'CLP' })
       .execute();
     // CLP → USD across the year. The subsidiary keeps its books in CLP; the group presents in USD.
-    await dataSource.getRepository(ExchangeRate).save([
+    await db.admin.getRepository(ExchangeRate).save([
       { fromCurrency: 'USD', toCurrency: 'CLP', rate: OPENING_RATE, date: '2026-01-31' as unknown as Date, rateType: ExchangeRateType.OFFICIAL, source: 'TEST', recordedByUserId: null },
       { fromCurrency: 'USD', toCurrency: 'CLP', rate: CLOSING_RATE, date: '2026-12-31' as unknown as Date, rateType: ExchangeRateType.OFFICIAL, source: 'TEST', recordedByUserId: null },
     ]);
@@ -279,7 +279,7 @@ describeWithDb('group consolidation', () => {
     parentId = await makeOrganization('Matriz', 'USD', parentAccount, parentJournal);
     subsidiaryId = await makeOrganization('Subsidiaria', 'CLP', subAccount, subJournal, parentId);
 
-    await dataSource.getRepository(OrganizationSubsidiary).save({
+    await db.admin.getRepository(OrganizationSubsidiary).save({
       parentOrganizationId: parentId,
       subsidiaryOrganizationId: subsidiaryId,
       ownership: 80,
@@ -290,7 +290,7 @@ describeWithDb('group consolidation', () => {
   });
 
   afterEach(async () => {
-    const repo = dataSource.getRepository(Organization);
+    const repo = db.admin.getRepository(Organization);
     if (subsidiaryId) await repo.delete({ id: subsidiaryId });
     if (parentId) await repo.delete({ id: parentId });
   });
@@ -481,7 +481,7 @@ describeWithDb('group consolidation', () => {
   it('presents an unmapped subsidiary account rather than dropping it', async () => {
     await tradeBothCompanies();
 
-    await dataSource.getRepository(ConsolidationMap).save({
+    await db.admin.getRepository(ConsolidationMap).save({
       parentOrganizationId: parentId,
       subsidiaryOrganizationId: subsidiaryId,
       subsidiaryAccountId: subAccount['cash'],
@@ -498,7 +498,7 @@ describeWithDb('group consolidation', () => {
 
   it('reports the absence of an acquisition date instead of silently using the closing rate', async () => {
     await tradeBothCompanies();
-    await dataSource
+    await db.admin
       .getRepository(OrganizationSubsidiary)
       .update({ parentOrganizationId: parentId, subsidiaryOrganizationId: subsidiaryId }, {
         acquisitionDate: null,
@@ -510,7 +510,7 @@ describeWithDb('group consolidation', () => {
 
   it('leaves out a subsidiary whose control ended before the period', async () => {
     await tradeBothCompanies();
-    await dataSource
+    await db.admin
       .getRepository(OrganizationSubsidiary)
       .update({ parentOrganizationId: parentId, subsidiaryOrganizationId: subsidiaryId }, {
         controlEndedOn: '2025-06-30',
@@ -522,7 +522,7 @@ describeWithDb('group consolidation', () => {
 
   it('flags a subsidiary whose control ended inside the period', async () => {
     await tradeBothCompanies();
-    await dataSource
+    await db.admin
       .getRepository(OrganizationSubsidiary)
       .update({ parentOrganizationId: parentId, subsidiaryOrganizationId: subsidiaryId }, {
         controlEndedOn: '2026-09-30',
@@ -559,7 +559,7 @@ describeWithDb('group consolidation', () => {
       { accountId: parentAccount['investment'], debit: 12_000 },
       { accountId: parentAccount['cash'], credit: 12_000 },
     ]);
-    await dataSource
+    await db.admin
       .getRepository(OrganizationSubsidiary)
       .update({ parentOrganizationId: parentId, subsidiaryOrganizationId: subsidiaryId }, { acquisitionCost: 12_000 });
 
@@ -583,7 +583,7 @@ describeWithDb('group consolidation', () => {
       { accountId: parentAccount['investment'], debit: 9_000 },
       { accountId: parentAccount['cash'], credit: 9_000 },
     ]);
-    await dataSource
+    await db.admin
       .getRepository(OrganizationSubsidiary)
       .update({ parentOrganizationId: parentId, subsidiaryOrganizationId: subsidiaryId }, { acquisitionCost: 9_000 });
 
@@ -596,10 +596,8 @@ describeWithDb('group consolidation', () => {
 
   it('eliminates intercompany funding: the receivable and the payable, not the cash', async () => {
     await tradeBothCompanies();
-    const parentSettings = await dataSource.getRepository(OrganizationSettings).findOneByOrFail({ organizationId: parentId });
-    const subSettings = await dataSource.getRepository(OrganizationSettings).findOneByOrFail({ organizationId: subsidiaryId });
-    await dataSource.getRepository(OrganizationSettings).update({ id: parentSettings.id }, { defaultIntercompanyReceivableAccountId: parentAccount['receivable'] });
-    await dataSource.getRepository(OrganizationSettings).update({ id: subSettings.id }, { defaultIntercompanyPayableAccountId: subAccount['payable'] });
+    await setCompanySettings(db.admin, parentId, { defaultIntercompanyReceivableAccountId: parentAccount['receivable'] });
+    await setCompanySettings(db.admin, subsidiaryId, { defaultIntercompanyPayableAccountId: subAccount['payable'] });
     const lent = await post(parentId, parentJournal.id, '2026-12-31', 'Préstamo a la subsidiaria', [
       { accountId: parentAccount['receivable'], debit: 1_000 },
       { accountId: parentAccount['cash'], credit: 1_000 },
@@ -608,7 +606,7 @@ describeWithDb('group consolidation', () => {
       { accountId: subAccount['cash'], debit: 60_000 },
       { accountId: subAccount['payable'], credit: 60_000 },
     ]);
-    await dataSource.query(
+    await db.admin.query(
       `INSERT INTO intercompany_transactions (from_organization_id, to_organization_id, amount, currency, description, transaction_date, status,
                                               from_account_id, to_account_id, source_journal_entry_id, destination_journal_entry_id)
        VALUES ($1, $2, 1000, 'USD', 'QA préstamo', '2026-12-31', 'COMPLETED', $3, $4, $5, $6)`,
@@ -627,17 +625,17 @@ describeWithDb('group consolidation', () => {
 
   it('eliminates a sale from the parent to the subsidiary: revenue, cost and the open balances', async () => {
     await tradeBothCompanies();
-    await dataSource.query(`UPDATE organizations SET tax_id = CASE id WHEN $1 THEN '101010101' WHEN $2 THEN '76.123.456-7' END WHERE id IN ($1, $2)`, [parentId, subsidiaryId]);
-    await dataSource.query(`UPDATE organization_settings SET default_accounts_receivable_id = $2, default_sales_revenue_id = $3 WHERE organization_id = $1`, [parentId, parentAccount['receivable'], parentAccount['revenue']]);
-    await dataSource.query(`UPDATE organization_settings SET default_accounts_payable_id = $2 WHERE organization_id = $1`, [subsidiaryId, subAccount['payable']]);
+    await db.admin.query(`UPDATE organizations SET tax_id = CASE id WHEN $1 THEN '101010101' WHEN $2 THEN '76.123.456-7' END WHERE id IN ($1, $2)`, [parentId, subsidiaryId]);
+    await setCompanySettings(db.admin, parentId, { defaultAccountsReceivableId: parentAccount['receivable'], defaultSalesRevenueId: parentAccount['revenue'] });
+    await setCompanySettings(db.admin, subsidiaryId, { defaultAccountsPayableId: subAccount['payable'] });
 
     // Parent: a 500 USD sale, on credit, to a customer that is the subsidiary.
     await post(parentId, parentJournal.id, '2026-12-31', 'Venta a la subsidiaria', [
       { accountId: parentAccount['receivable'], debit: 500 },
       { accountId: parentAccount['revenue'], credit: 500 },
     ]);
-    const [{ id: customerId }] = await dataSource.query(`INSERT INTO customers ("companyName", "taxId", organization_id) VALUES ('QA Subsidiaria', '761234567', $1) RETURNING id`, [parentId]);
-    await dataSource.query(
+    const [{ id: customerId }] = await db.admin.query(`INSERT INTO customers ("companyName", "taxId", organization_id) VALUES ('QA Subsidiaria', '761234567', $1) RETURNING id`, [parentId]);
+    await db.admin.query(
       `INSERT INTO invoices (organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total, balance,
                              total_in_base_currency, version, customer_id, status, exchange_rate, currency_code)
        VALUES ($1, 'QA-IG-1', 'QA Subsidiaria', '2026-12-31', '2027-01-30', 500, 0, 500, 500, 500, 1, $2, 'Pending', 1, (SELECT base_currency FROM organization_settings WHERE organization_id = $1))`,
@@ -648,8 +646,8 @@ describeWithDb('group consolidation', () => {
       { accountId: subAccount['expense'], debit: 30_000 },
       { accountId: subAccount['payable'], credit: 30_000 },
     ]);
-    const [{ id: supplierId }] = await dataSource.query(`INSERT INTO suppliers (name, "taxId", organization_id) VALUES ('QA Matriz', '101-01010-1', $1) RETURNING id`, [subsidiaryId]);
-    await dataSource.query(
+    const [{ id: supplierId }] = await db.admin.query(`INSERT INTO suppliers (name, "taxId", organization_id) VALUES ('QA Matriz', '101-01010-1', $1) RETURNING id`, [subsidiaryId]);
+    await db.admin.query(
       `INSERT INTO vendor_bills (organization_id, vendor_id, date, "dueDate", total, balance, status, currency_code, exchange_rate, total_in_base_currency,
                                  version, services_amount, goods_amount, tax_amount, tax_withheld, income_tax_withheld, tax_to_cost, tax_proportional,
                                  excise_amount, other_taxes, service_charge, fiscal_attributes, payment_method_code, withholding_regime_codes)
@@ -722,18 +720,25 @@ describeWithDb('group consolidation', () => {
   /**
    * A group stays within one tenant (ADR-0005; docs/arquitectura/02 §4). A link written straight
    * into `organization_subsidiaries` to a company of another customer — which no procedure of the
-   * product produces, since linking moves the company into the group's tenant — is refused, for a
-   * person holding every permission and for a run with no person at all.
+   * product produces, since linking moves the company into the group's tenant — never lets
+   * consolidation reach that company, for a person holding every permission and for a run with no
+   * person at all.
+   *
+   * It used to be refused by `GroupScope.confine` once consolidation had read the link. The
+   * structure now has its own policy (AUDIT-008): a link is visible only inside the tenant of its
+   * two companies, so the parent never sees this one — the stranger is not a member, its books are
+   * never opened, and the database says so rather than a check after the fact. `confine` still
+   * refuses a member list naming another customer's company (`group-scope.spec.ts`).
    */
-  it('refuses a subsidiary that lives under another customer, with a person or without one', async () => {
-    const stranger = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
+  it('never reaches a subsidiary that lives under another customer, with a person or without one', async () => {
+    const stranger = await db.admin.getRepository(Organization).save(
+      db.admin.getRepository(Organization).create({
         legalName: `Ajena ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
     );
     try {
-      await dataSource.getRepository(OrganizationSubsidiary).save({
+      await db.admin.getRepository(OrganizationSubsidiary).save({
         parentOrganizationId: parentId,
         subsidiaryOrganizationId: stranger.id,
         ownership: 100,
@@ -741,14 +746,19 @@ describeWithDb('group consolidation', () => {
         acquisitionCost: null,
         investmentAccountId: null,
       });
+      // The parent's own context cannot see the planted link: the database answers, not the code.
+      await expect(
+        db.asTenant(parentId, (manager) =>
+          manager.query(`SELECT count(*)::int AS n FROM organization_subsidiaries WHERE subsidiary_organization_id = $1`, [stranger.id]),
+        ),
+      ).resolves.toEqual([{ n: 0 }]);
       for (const who of [actor(), null]) {
-        await expect(consolidation.runConsolidation(parentId, '2026-12-31', '2026-01-01', who)).rejects.toMatchObject({
-          messageKey: 'auth.group_member_other_tenant',
-          params: { member: stranger.legalName },
-        });
+        const result = await consolidation.runConsolidation(parentId, '2026-12-31', '2026-01-01', who);
+        expect(result.entities.map((entity) => entity.organizationId)).not.toContain(stranger.id);
+        expect(result.entities.map((entity) => entity.organizationId)).toContain(subsidiaryId);
       }
     } finally {
-      await dataSource.getRepository(Organization).delete({ id: stranger.id });
+      await db.admin.getRepository(Organization).delete({ id: stranger.id });
     }
   });
 });

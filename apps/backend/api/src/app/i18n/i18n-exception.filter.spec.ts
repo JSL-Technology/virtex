@@ -3,7 +3,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { QueryFailedError } from 'typeorm';
 import { I18nExceptionFilter } from './i18n-exception.filter';
 import { I18nService } from './i18n.service';
-import { BadRequestError } from './localized.exception';
+import { BadRequestError, ServiceUnavailableError } from './localized.exception';
 
 /** What a database refusal tells the reader (QA A-17). */
 describe('I18nExceptionFilter: duplicates', () => {
@@ -73,6 +73,72 @@ describe('I18nExceptionFilter: impossible dates', () => {
     expect(body['code']).toBe('INVALID_DATE');
     expect(body['messageKey']).toBe('errors.invalid_date');
     expect(JSON.stringify(body)).not.toContain('2026-02-30"');
+  });
+});
+
+describe('I18nExceptionFilter: database availability (AUDIT-002)', () => {
+  function reply(exception: unknown) {
+    const sent: Array<{ body: Record<string, unknown>; status: number; headers: Record<string, string> }> = [];
+    const headers: Record<string, string> = {};
+    const adapter = {
+      setHeader: (_res: unknown, name: string, value: string) => (headers[name] = value),
+      reply: (_res: unknown, body: Record<string, unknown>, status: number) => sent.push({ body, status, headers }),
+      getRequestUrl: () => '/api/v1/x',
+    };
+    const filter = new I18nExceptionFilter({ httpAdapter: adapter } as unknown as HttpAdapterHost, new I18nService());
+    const host = {
+      switchToHttp: () => ({ getResponse: () => ({}), getRequest: () => ({ url: '/x', method: 'GET', headers: {} }) }),
+    } as unknown as ArgumentsHost;
+    filter.catch(exception, host);
+    return sent[0];
+  }
+  const queryFailure = (code: string, message = 'x') =>
+    new QueryFailedError('select 1', [], Object.assign(new Error(message), { code }));
+
+  it('answers a saturated pool with 503 SERVER_BUSY and a Retry-After', () => {
+    const { status, body, headers } = reply(new Error('timeout exceeded when trying to connect'));
+    expect(status).toBe(503);
+    expect(body.code).toBe('SERVER_BUSY');
+    expect(headers['Retry-After']).toBe('5');
+  });
+
+  it('answers a request that waited its whole turn the same way, with the same Retry-After', () => {
+    const { status, body, headers } = reply(new ServiceUnavailableError('errors.server_busy', {}, 'SERVER_BUSY'));
+    expect(status).toBe(503);
+    expect(body.code).toBe('SERVER_BUSY');
+    expect(headers['Retry-After']).toBe('5');
+  });
+
+  it.each(['57P01', '57P03', '53300', '08006'])('answers SQLSTATE %s with 503 DATABASE_UNAVAILABLE', (code) => {
+    const { status, body } = reply(queryFailure(code));
+    expect(status).toBe(503);
+    expect(body.code).toBe('DATABASE_UNAVAILABLE');
+  });
+
+  it('answers an unreachable server with 503 DATABASE_UNAVAILABLE', () => {
+    const { status, body } = reply(Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' }));
+    expect(status).toBe(503);
+    expect(body.code).toBe('DATABASE_UNAVAILABLE');
+  });
+
+  it('answers a statement cut by its timeout with 503 DATABASE_TIMEOUT', () => {
+    const { status, body } = reply(queryFailure('57014'));
+    expect(status).toBe(503);
+    expect(body.code).toBe('DATABASE_TIMEOUT');
+  });
+
+  it('answers a lock that could not be taken with 409', () => {
+    expect(reply(queryFailure('55P03')).status).toBe(409);
+  });
+
+  it('keeps an RLS refusal a 500 — it is a defect, not an availability problem', () => {
+    const { status } = reply(queryFailure('42501', 'new row violates row-level security policy for table "x"'));
+    expect(status).toBe(500);
+  });
+
+  it('keeps any other database error a 500 (not every failure is a 503)', () => {
+    expect(reply(queryFailure('42P01')).status).toBe(500);
+    expect(reply(new Error('boom')).status).toBe(500);
   });
 });
 

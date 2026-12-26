@@ -1,5 +1,4 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import {
   InboundMailHandler,
   InboundMailHandlerRegistry,
@@ -9,12 +8,12 @@ import {
 } from '../../contracts/inbound-mail/inbound-mail.contract';
 import { AiAssistContent, AiAssistPort } from '../../contracts/ai/ai-assist.contract';
 import { InspectedFile, UploadInspector } from '../../common/uploads/upload-inspector';
-import { withTenant } from '../../shared/tenancy/tenant-job';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { isLocalizedError } from '../../i18n/localized.exception';
 import { QuotesService } from '../services/quotes.service';
 import { CreateQuoteDto } from '../dto/create-quote.dto';
 import { CatalogueProduct, MatchedItem, ORDER_INTAKE_SYSTEM, ORDER_SCHEMA, ReadOrder, matchItem, parseReadOrder } from './order-reading';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const QUOTE_VALID_DAYS = 15;
 /** Attachments read from one order; the rest are listed as unread. */
@@ -56,7 +55,7 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
     private readonly ai: AiAssistPort,
     private readonly quotes: QuotesService,
     private readonly inspector: UploadInspector,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   onModuleInit(): void {
@@ -66,8 +65,8 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
   async handle(message: InboundMailMessage): Promise<InboundMailOutcome> {
     const organizationId = message.organizationId;
     if (!this.ai.available()) throw new Error('AI not available'); // retried later by the queue
-    const customers = await withTenant(this.dataSource, organizationId, () =>
-      this.dataSource.query(
+    const customers = await this.db.within(organizationId, () =>
+      this.db.query(
         `SELECT c."id", c."companyName" AS "name", c."account_owner_id" AS "ownerId"
            FROM "customers" c
           WHERE c."organization_id" = $1 AND c."status"::text <> 'INACTIVE'
@@ -108,8 +107,8 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
       return { status: 'REJECTED', reason: 'inbound_mail.not_an_order', records: [], ...(unread.length ? { review: withUnread } : {}) };
     }
 
-    const catalogue = await withTenant(this.dataSource, organizationId, () =>
-      this.dataSource.query(
+    const catalogue = await this.db.within(organizationId, () =>
+      this.db.query(
         `SELECT "id", "name", "sku", "barcode", "price"::float AS "price" FROM "products"
           WHERE "organization_id" = $1 AND "status"::text = 'Active'
           LIMIT 20000`,
@@ -130,9 +129,9 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
     if (reasons.length || !owner) return review();
 
     try {
-      const quote = await withTenant(this.dataSource, organizationId, async () => {
+      const quote = await this.db.within(organizationId, async () => {
         // Dated on the company's calendar: an order mailed at 21:00 in Santo Domingo is a quote of that day.
-        const today = await organizationToday(this.dataSource.manager, organizationId);
+        const today = await organizationToday(this.db.manager, organizationId);
         return this.quotes.create(quoteFrom(customer!.id, read, items, message, today), organizationId, { id: owner });
       });
       const records = [{ type: 'quote', id: quote.id, label: quote.quoteNumber ?? '', link: `/quotes/${quote.id}/edit` }];

@@ -9,6 +9,7 @@ import { KeyManagementService } from './key-management.service';
 import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { AuthConfig } from '../auth.config';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 /**
  * "Remember me", and what happens when a session is left alone — against Postgres, because both
@@ -21,13 +22,14 @@ import { AuthConfig } from '../auth.config';
  *  - the server gave every session a fourteen-day idle window, remembered or not;
  *  - "remember me" was re-inferred from a row's lifetime instead of being recorded.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
 describeWithDb('remembered and ordinary sessions', () => {
   jest.setTimeout(120_000);
 
   const REFRESH_SECRET = 'session-kinds-spec-refresh-secret-kinds-spec';
+  // AUDIT-005: everything, fixtures included, as the application role (RLS on). Organizations and
+  // identities are global; the company's role and its assignments are written as the company, the
+  // way signup writes them (RoleRowSecurity1790201100000, UserRoleRowSecurity1790201200000).
+  let db: AppRoleHarness;
   let ds: DataSource;
   let tokens: TokenService;
   let sessions: SessionService;
@@ -37,46 +39,42 @@ describeWithDb('remembered and ordinary sessions', () => {
   let target: User;
 
   const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  /** A person's principal as the real loader reads it: as them (`UsersService.findUserByIdForAuth`). */
+  const principalOf = (id: string) =>
+    db.asPerson(id, async (m) => (await m.getRepository(User).findOne({ where: { id }, relations: ['roles', 'security'] })) ?? null);
 
   beforeAll(async () => {
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await ds.initialize();
+    db = await openAppRoleHarness();
+    ({ app: ds } = db);
 
     keys = new KeyManagementService({ get: () => undefined } as never);
     keys.onModuleInit();
 
     org = await ds.getRepository(Organization).save({ legalName: `KIND ${unique()}` } as Organization);
-    const role = await ds.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:view'], organizationId: org.id } as Role);
+    const role = await db.asTenant(org.id, (m) =>
+      m.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:view'], organizationId: org.id } as Role),
+    );
     const mk = (name: string) =>
-      ds.getRepository(User).save({
+      db.asTenant(org.id, (m) => m.getRepository(User).save({
         firstName: name, lastName: 'X', email: `${name}-${unique()}@example.test`,
         organizationId: org.id, status: UserStatus.ACTIVE, roles: [role],
-        security: Object.assign(new UserSecurity(), { tokenVersion: 0 }),
-      } as unknown as User);
+        // Their credentials row is the database's to create with them (`users_open_credential`).
+      } as unknown as User));
     operator = await mk('operator');
     target = await mk('target');
 
+    // Read as the real loader reads it: in the person's unit of work, where their roles are theirs
+    // (`UsersService.findUserByIdForAuth`).
     const usersService = {
-      findUserByIdForAuth: async (id: string) => {
-        const user = await ds.getRepository(User).findOne({ where: { id }, relations: ['roles', 'security'] });
-        return user ?? null;
-      },
+      findUserByIdForAuth: principalOf,
     };
     const securityAnalysis = {
       resetLoginAttempts: jest.fn(),
       parseUserAgent: () => ({ browser: 'Chrome', os: 'Linux', deviceType: 'desktop' }),
     };
-    const refreshRepo = ds.getRepository(RefreshToken);
+    // The service's repository, as production injects it: it answers on the unit of work in play,
+    // which for a session is its person's.
+    const refreshRepo = db.uow.getRepository(RefreshToken);
     const jwtService = new JwtService({});
     const config = { getOrThrow: () => REFRESH_SECRET, get: () => undefined };
 
@@ -92,6 +90,7 @@ describeWithDb('remembered and ordinary sessions', () => {
       {} as never,
       { encrypt: (v: string) => `enc:${v}` } as never,
       securityAnalysis as never,
+      db.uow,
     );
     sessions = new SessionService(
       usersService as never,
@@ -107,29 +106,32 @@ describeWithDb('remembered and ordinary sessions', () => {
       { encrypt: (v: string) => `enc:${v}` } as never,
       { isRevoked: async () => false, revoke: jest.fn() } as never,
       keys,
+      // Revocation is its own service (ARQ-01); these tests only see that it is announced.
+      { announce: jest.fn(), terminateAllSessions: jest.fn() } as never,
+      db.uow,
     );
   });
 
   afterAll(async () => {
-    await ds?.destroy();
+    await db?.close();
   });
 
 
   async function signIn(rememberMe: boolean) {
-    const full = (await ds.getRepository(User).findOne({ where: { id: operator.id }, relations: ['roles', 'security'] }))!;
+    const full = (await principalOf(operator.id))!;
     return tokens.generateAuthResponse(full, {}, undefined, undefined, rememberMe);
   }
 
   /** Move a whole family back in time: when it was opened, and when it was last used. */
   async function age(sessionId: string, opts: { openedAgoMs?: number; idleForMs?: number }) {
     if (opts.openedAgoMs !== undefined) {
-      await ds.query(
+      await db.admin.query(
         `UPDATE refresh_tokens SET created_at = now() - ($2 || ' milliseconds')::interval WHERE session_id = $1`,
         [sessionId, String(opts.openedAgoMs)],
       );
     }
     if (opts.idleForMs !== undefined) {
-      await ds.query(
+      await db.admin.query(
         `UPDATE refresh_tokens SET last_active_at = now() - ($2 || ' milliseconds')::interval WHERE session_id = $1`,
         [sessionId, String(opts.idleForMs)],
       );
@@ -148,7 +150,7 @@ describeWithDb('remembered and ordinary sessions', () => {
     expect(first.rememberMe).toBe(true);
     expect(second.rememberMe).toBe(true);
 
-    const rows = await ds.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
+    const rows = await db.admin.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
     expect(rows.length).toBe(3);
     expect(rows.every((row) => row.rememberMe)).toBe(true);
   });
@@ -165,7 +167,7 @@ describeWithDb('remembered and ordinary sessions', () => {
     await age(start.sessionId, { idleForMs: AuthConfig.SESSION_IDLE_TIMEOUT_STANDARD + minutes(1) });
 
     await expect(sessions.refreshAccessToken(start.refreshToken)).rejects.toThrow();
-    const rows = await ds.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
+    const rows = await db.admin.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
     expect(rows.every((row) => row.isRevoked)).toBe(true);
   });
 
@@ -198,7 +200,7 @@ describeWithDb('remembered and ordinary sessions', () => {
       // No access token is involved at all: this is the inactivity sign-out after it expired.
       await sessions.endSessionByRefreshToken(rotated.refreshToken);
 
-      const rows = await ds.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
+      const rows = await db.admin.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
       expect(rows.every((row) => row.isRevoked)).toBe(true);
       await expect(sessions.refreshAccessToken(rotated.refreshToken)).rejects.toThrow();
     });
@@ -215,7 +217,7 @@ describeWithDb('remembered and ordinary sessions', () => {
       );
       await sessions.endSessionByRefreshToken(forged);
 
-      const rows = await ds.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
+      const rows = await db.admin.getRepository(RefreshToken).find({ where: { sessionId: start.sessionId } });
       expect(rows.some((row) => !row.isRevoked)).toBe(true);
     });
   });

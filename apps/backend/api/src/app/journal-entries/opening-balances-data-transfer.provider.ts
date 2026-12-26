@@ -1,6 +1,8 @@
 import { createHash } from 'crypto';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import {
   DataTransferContext,
   DataTransferDataset,
@@ -17,6 +19,7 @@ import { JournalLookupService } from './services/journal-lookup.service';
 import { LedgerNarrativeService } from './ledger-narrative.service';
 import { accountNameIn } from '../chart-of-accounts/chart-of-accounts-data-transfer.provider';
 import { described } from '../contracts/ledger-posting/ledger-text';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** Recorded on the entry, so the books say where an opening balance came from. */
@@ -85,7 +88,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
 
   constructor(
     private readonly registry: DataTransferRegistry,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly journalEntries: JournalEntriesService,
     private readonly journals: JournalLookupService,
     private readonly narrative: LedgerNarrativeService,
@@ -97,13 +100,13 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
 
   /** The opening entries already in the books, one row per line — the same shape the import takes. */
   async exportPage(organizationId: string, take: number, skip: number) {
-    const [{ total }] = await this.dataSource.query(
+    const [{ total }] = await this.db.query(
       `SELECT COUNT(*)::int AS total
          FROM journal_entry_lines l JOIN journal_entries e ON e.id = l.journal_entry_id
         WHERE e.organization_id = $1 AND e."entryType" = $2`,
       [organizationId, JournalEntryType.OPENING_BALANCE],
     );
-    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+    const rows: Array<Record<string, unknown>> = await this.db.query(
       `SELECT e.date::text AS "date", a.code AS "accountCode", a.name AS "accountNameMap",
               l.debit::float8 AS "debit", l.credit::float8 AS "credit", l.description AS "description",
               l.origin_date::text AS "originDate", o.books_language AS "booksLanguage"
@@ -133,7 +136,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
     if ((debit > 0) === (credit > 0)) {
       throw new BadRequestError('data_transfer.opening_balances.one_side');
     }
-    const account = (await this.accounts(this.dataSource.manager, context.organizationId, [dto.accountCode])).get(
+    const account = (await this.accounts(this.db.manager, context.organizationId, [dto.accountCode])).get(
       dto.accountCode,
     );
     this.assertUsable(account, dto.accountCode);
@@ -169,7 +172,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
       });
     }
 
-    const [posted] = await this.dataSource.query(
+    const [posted] = await this.db.query(
       `SELECT entry_number AS "entryNumber" FROM journal_entries WHERE organization_id = $1 AND idempotency_key = $2`,
       [context.organizationId, this.keyOf(dtos)],
     );
@@ -192,20 +195,32 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
 
   /** The tenant's accounts with these codes, and which of them a subledger owns. */
   private async accounts(manager: EntityManager, organizationId: string, codes: string[]): Promise<Map<string, AccountRow>> {
+    // The control accounts by the rule their subledgers post with (ARQ-02): the column a person
+    // set, else the chart's role — so an account is refused here exactly when a subledger owns it.
+    const control = await determineAccounts(manager, organizationId, [
+      AccountRole.ACCOUNTS_RECEIVABLE,
+      AccountRole.ACCOUNTS_PAYABLE,
+      AccountRole.INVENTORY,
+    ]);
     const rows: AccountRow[] = await manager.query(
       `SELECT a.id, a.code, a."isPostable" AS "isPostable", a."isActive" AS "isActive",
               a.is_blocked_for_posting AS "blocked",
               CASE
-                WHEN a.id = s.default_accounts_receivable_id THEN 'receivables'
-                WHEN a.id = s.default_accounts_payable_id THEN 'payables'
-                WHEN a.id = s.default_inventory_id THEN 'inventory'
+                WHEN a.id = $3 THEN 'receivables'
+                WHEN a.id = $4 THEN 'payables'
+                WHEN a.id = $5 THEN 'inventory'
                 WHEN EXISTS (SELECT 1 FROM bank_accounts b
                               WHERE b.organization_id = a.organization_id AND b.gl_account_id = a.id) THEN 'bank'
               END AS "subledger"
          FROM accounts a
-         LEFT JOIN organization_settings s ON s.organization_id = a.organization_id
         WHERE a.organization_id = $1 AND a.code = ANY($2)`,
-      [organizationId, codes],
+      [
+        organizationId,
+        codes,
+        control[AccountRole.ACCOUNTS_RECEIVABLE],
+        control[AccountRole.ACCOUNTS_PAYABLE],
+        control[AccountRole.INVENTORY],
+      ],
     );
     return new Map(rows.map((row) => [row.code, row]));
   }
@@ -225,7 +240,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
   // ── Commit ──────────────────────────────────────────────────────────────────────────────────
 
   private async post(dtos: readonly OpeningBalanceRowDto[], context: DataTransferContext): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const codes = [...new Set(dtos.map((dto) => dto.accountCode))];
       const accounts = await this.accounts(manager, context.organizationId, codes);
       // Read again inside the transaction: the chart may have changed since the file was checked.

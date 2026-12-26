@@ -1,6 +1,5 @@
 import { csvLine, defuse } from '../common/files/csv';
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -29,6 +28,7 @@ import {
   DataTransferRun,
   DataTransferStatus,
 } from './entities/data-transfer-run.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 export type DataTransferFormat = 'csv' | 'xlsx';
 
@@ -83,7 +83,7 @@ export class DataTransferService {
 
   constructor(
     private readonly registry: DataTransferRegistry,
-    @InjectRepository(DataTransferRun)
+    @InjectTenantRepository(DataTransferRun)
     private readonly runs: Repository<DataTransferRun>,
     private readonly i18n: I18nService,
     // Absent where the AI platform is not loaded: mapping then stays deterministic.

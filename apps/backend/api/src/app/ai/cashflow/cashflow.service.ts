@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CashPositionRegistry } from '../../contracts/treasury/cash-position.contract';
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from '../../i18n/localized.exception';
@@ -7,6 +6,7 @@ import { EngineRunsService } from '../engine/engine-runs.service';
 import { AiModelRun, AiModelRunTrigger } from '../entities/ai-model-run.entity';
 import { AiCashflowForecast } from '../entities/ai-cashflow-forecast.entity';
 import { AiCashflowItem, AiCashflowItemKind } from '../entities/ai-cashflow-item.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 import { roundAmount } from '../../common/money';
 
 /** A what-if, as the screen and the copilot express it. Everything optional; all of it bounded. */
@@ -45,9 +45,9 @@ export class CashflowService {
   constructor(
     private readonly runs: EngineRunsService,
     private readonly cash: CashPositionRegistry,
-    @InjectRepository(AiModelRun) private readonly runRows: Repository<AiModelRun>,
-    @InjectRepository(AiCashflowForecast) private readonly days: Repository<AiCashflowForecast>,
-    @InjectRepository(AiCashflowItem) private readonly items: Repository<AiCashflowItem>,
+    @InjectTenantRepository(AiModelRun) private readonly runRows: Repository<AiModelRun>,
+    @InjectTenantRepository(AiCashflowForecast) private readonly days: Repository<AiCashflowForecast>,
+    @InjectTenantRepository(AiCashflowItem) private readonly items: Repository<AiCashflowItem>,
   ) {}
 
   /** Queue a fresh projection from today's cash. */

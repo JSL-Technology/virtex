@@ -1,3 +1,5 @@
+import { TaxesModule } from '../taxes/taxes.module';
+import { ProcurementSettingsModule } from './settings/procurement-settings.module';
 import { PurchaseReturn } from './entities/purchase-return.entity';
 import { LandedCostAllocation } from './entities/landed-cost-allocation.entity';
 import { LandedCostsService } from './landed-costs.service';
@@ -12,7 +14,6 @@ import { PurchaseAgreementsController } from './purchase-agreements.controller';
 import { ProcurementCopilotTools } from './procurement.copilot-tools';
 import { PurchaseOrderApprovalSource, RequisitionApprovalSource } from './procurement-approval.sources';
 import { Module, OnModuleInit } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { PurchaseRequisitionLine } from './entities/purchase-requisition-line.entity';
 import { PurchaseOrder } from './entities/purchase-order.entity';
@@ -26,7 +27,6 @@ import { ProcurementController } from './procurement.controller';
 import { PurchaseOrdersController } from './purchase-orders.controller';
 import { AuthModule } from '../auth/auth.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
-import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { LifecycleRegistry } from '../shared/lifecycle/lifecycle.registry';
 import { PURCHASE_ORDER_LIFECYCLE, REQUISITION_LIFECYCLE } from './procurement-lifecycles';
 
@@ -37,10 +37,15 @@ import { ReplenishmentAgentService } from './replenishment/replenishment-agent.s
 import { ReplenishmentAgentController } from './replenishment/replenishment-agent.controller';
 import { ReplenishmentWorkflowActions } from './replenishment/replenishment.workflow-actions';
 import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    // The domain's own settings (ARQ-03).
+    ProcurementSettingsModule,
+    // The tax engine every purchase is priced by (ARQ-05).
+    TaxesModule,
+    TenantDataModule.forFeature([
       PurchaseRequisition,
       PurchaseRequisitionLine,
       PurchaseOrder,
@@ -63,8 +68,8 @@ import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module'
     // A receipt brings goods into stock (and onto the books) through the inventory module.
     InventoryModule,
     AuthModule,
-    // Document numbering, and the landed-cost entry (CMP-21) through the posting port.
-    JournalEntriesModule,
+    // No JournalEntriesModule: document numbers come from contracts/document-numbering and the
+    // landed-cost entry (CMP-21) posts through contracts/ledger-posting, both global (ARQ-02).
     // A foreign-currency order is costed at the spot rate of the day its goods arrive (QA A-12).
     CurrenciesModule,
   ],

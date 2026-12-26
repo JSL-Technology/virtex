@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { journalsOf } from '../books-of-company';
 import { Journal } from '../entities/journal.entity';
 import { BadRequestError } from '../../i18n/localized.exception';
 import type { SystemJournalCode } from '../../contracts/ledger-posting/system-journals';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class JournalLookupService {
   constructor(
-    @InjectRepository(Journal)
+    @InjectTenantRepository(Journal)
     private readonly repo: Repository<Journal>,
   ) {}
 

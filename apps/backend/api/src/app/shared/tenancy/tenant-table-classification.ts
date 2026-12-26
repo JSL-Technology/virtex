@@ -27,10 +27,12 @@
  *
  * ## The rule this file replaces it with
  *
- * Every base table in `public` must be in exactly one of four buckets. Three are listed here by
- * name, because a human decided; the fourth is derived, because the database can answer it.
+ * Every base table in `public` must be in exactly one of five buckets. Four are listed here by
+ * name, because a human decided; the fifth is derived, because the database can answer it.
  *
  *   - PROTECTED    — carries a `tenant_isolation` policy. Derived, not listed.
+ *   - SCOPED       — isolated by policies of its own, because a row belongs to two companies or to
+ *                    a person rather than to one company (AUDIT-008). Named below with its policies.
  *   - INHERITED    — gets its tenant through a parent, named below with the column that links them.
  *   - GLOBAL       — genuinely shared by every tenant, named below with why.
  *   - CROSS_TENANT — identity and tenancy plumbing that exists before, above or between tenants.
@@ -210,26 +212,7 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
  */
 export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'organizations', why: 'El registro de inquilinos. Acotarlo por inquilino es circular.' },
-  { table: 'organization_subsidiaries', why: 'Relación ENTRE dos inquilinos; la consolidación la necesita desde el padre.' },
-  { table: 'intercompany_transactions', why: 'Operación entre dos empresas: lleva `from_organization_id` y `to_organization_id`.' },
 
-  { table: 'users', why: 'Se lee para autenticar, antes de que exista contexto de inquilino. `organization_id` es nullable: una persona puede no pertenecer aún a ninguna empresa.' },
-  { table: 'user_security', why: 'Credenciales. Se leen en el login, antes del contexto de inquilino.' },
-  { table: 'user_roles', why: 'Asignación de rol; se resuelve al construir el principal, antes del contexto.' },
-  { table: 'roles', why: '`organization_id` nullable a propósito: un rol de plataforma no pertenece a ninguna empresa.' },
-  { table: 'refresh_tokens', why: 'Sesiones. El refresco ocurre sin contexto de inquilino.' },
-  { table: 'mcp_oauth_codes', why: 'Códigos OAuth de un solo uso de agentes MCP: se canjean por su hash antes de que haya contexto de inquilino. Toda consulta nombra el hash.' },
-  { table: 'mcp_oauth_tokens', why: 'Tokens OAuth de agentes MCP (solo el hash): se resuelven en cada llamada antes del contexto de inquilino, como refresh_tokens. Toda consulta nombra el hash, la persona o la empresa.' },
-  { table: 'user_organizations', why: 'Pertenencia de una PERSONA a varias empresas. Se lee en el camino de autenticación, antes de que haya inquilino, para saber en qué empresas puede actuar; con política solo se veía la del contexto y el modelo multiempresa no funcionaba para `virtex_app`. Toda consulta filtra por `user_id` o por `organization_id`.' },
-  { table: 'organization_invitations', why: 'La lee su DESTINATARIO desde la empresa en la que esté actuando, que no es la que invita; una política de inquilino se la ocultaría justo a quien debe responderla. Toda consulta filtra por empresa o por destinatario.' },
-  { table: 'passkeys', why: 'Credencial WebAuthn de una persona, no de una empresa.' },
-  { table: 'verification_codes', why: 'Códigos de un solo uso emitidos durante la autenticación.' },
-  { table: 'pending_registrations', why: 'Un alta en curso: todavía no hay empresa a la que pertenecer.' },
-  { table: 'legal_acceptances', why: 'Aceptación de los Términos y la Privacidad por una PERSONA; se escribe al materializar el alta, cuando la empresa aún no da contexto, y sigue siendo de la persona aunque la empresa desaparezca.' },
-  { table: 'market_waitlist', why: 'Visitantes de países donde aún no hay producto; no existe empresa a la que pertenecer.' },
-  { table: 'notification', why: 'Notificación dirigida a una PERSONA (`userId`), que puede pertenecer a varias empresas.' },
-  { table: 'push_subscription', why: 'Suscripción de un navegador a una persona.' },
-  { table: 'audit_logs', why: '`organization_id` nullable: registra también acciones previas a la existencia del inquilino (altas, intentos de login).' },
 
   // El plano de control (ADR-0005): POR ENCIMA de las empresas, así que una política por empresa no
   // puede describirlo. `virtex_app` lee clientes y tenants y no los escribe: lo hacen las funciones
@@ -239,6 +222,250 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'control_plane.organization_members', why: 'Quién administra el CONTRATO de una organización. No da acceso a los datos de ninguna empresa —eso es `user_organizations` y los roles—. Toda consulta filtra por organización o por persona.' },
   { table: 'control_plane.subscriptions', why: 'Lo que contrata cada organización: producto, plan, estado y las referencias del proveedor de pago. Se lee y se escribe por su id, por la empresa que trabaja bajo ella o por la referencia del proveedor, y un webhook no tiene inquilino. La base impide que una referencia del proveedor sirva a dos clientes.' },
   { table: 'control_plane.product_enablements', why: 'Bajo qué suscripción trabaja cada empresa, por producto. Toda consulta filtra por empresa o por suscripción, y la base comprueba al confirmar que la suscripción es de la organización de la empresa.' },
+];
+
+/**
+ * A table isolated by row-level policies of its own instead of `tenant_isolation` (AUDIT-008).
+ *
+ * `tenant_isolation` says «a row is one company's». Some rows are not: an intercompany transaction
+ * is BOTH companies', a notification is a PERSON's. Leaving those without any policy, as
+ * CROSS_TENANT did, made their isolation a promise of every query ("toda consulta filtra por…");
+ * a policy over the columns that say whose the row is makes it the database's.
+ *
+ * Declared here with the policies that must exist, so the verifier and the boot check can tell a
+ * scoped table from one whose policies were dropped: RLS enabled AND forced, and every named policy
+ * installed, or the build fails and production refuses to start.
+ */
+export interface ScopedTable {
+  readonly table: string;
+  /** The policies that must be installed on it, by name. */
+  readonly policies: readonly string[];
+  /** Whom a row is visible to, in words a reviewer can hold against the policy. */
+  readonly scope: string;
+  /** The migration that installs the policies. */
+  readonly migration: string;
+  /**
+   * Later migrations that add policies of their own to the table, oldest first. Each of
+   * `policies` is created, by name, by `migration` or by one of these.
+   */
+  readonly extendedBy?: readonly string[];
+  /**
+   * The table's company read is installed under the name `tenant_isolation`, for SELECT only.
+   * That name is how a version recognises a company's table at boot, and the previous one stops a
+   * deployment over a table it does not recognise. On a table with policies of its own the name is
+   * otherwise refused: there it would be the generic FOR ALL policy, and open by OR to the company
+   * every write the table's own policies bound. `verify:rls` checks it reads and nothing else.
+   */
+  readonly companyReadNamedTenantIsolation?: true;
+}
+
+/** The generic policy of a company's table: its rows, for its company (TenantRowLevelSecurity1789002100000). */
+export const TENANT_ISOLATION_POLICY = 'tenant_isolation';
+
+/** The policy every table under row-level security carries for the schema's owner (R-14). */
+export const SCHEMA_OWNER_POLICY = 'schema_owner';
+
+/** Tables with policies of their own, one migration each (AUDIT-008). */
+export const SCOPED_TABLES: readonly ScopedTable[] = [
+  {
+    table: 'intercompany_transactions',
+    policies: ['intercompany_parties_read', 'intercompany_sender_records', 'intercompany_parties_update'],
+    scope: 'Las dos empresas de la operación: la ve cualquiera de las dos; la registra el emisor; las partes no cambian.',
+    migration: '1790200000000-IntercompanyTransactionsRowSecurity',
+  },
+  {
+    table: 'organization_subsidiaries',
+    policies: ['subsidiaries_within_tenant_read', 'subsidiaries_parent_links', 'subsidiaries_parent_updates'],
+    scope: 'Las empresas del tenant de sus dos partes (el cliente del grupo); la crea y la edita solo la matriz.',
+    migration: '1790200100000-OrganizationSubsidiariesRowSecurity',
+  },
+  {
+    table: 'audit_logs',
+    policies: [
+      'audit_logs_company_trail',
+      'audit_logs_company_appends',
+      'audit_logs_own_events',
+      'audit_logs_events_without_company',
+    ],
+    scope:
+      'El rastro de la empresa para la empresa; un evento sin empresa (un inicio de sesión, un cambio de plataforma) solo para la persona que lo hizo, y solo lo anexa `audit_append_without_company`. Nadie lo modifica ni lo borra.',
+    migration: '1790200200000-AuditLogsRowSecurity',
+  },
+  {
+    table: 'audit_row_changes',
+    policies: ['row_changes_capture', 'row_changes_capture_reads_erasures'],
+    companyReadNamedTenantIsolation: true,
+    scope:
+      'Cada empresa lee los cambios de sus propias filas (`tenant_isolation`, solo SELECT). Solo la captura de los triggers (`virtex_audit_capture`) anexa, y solo lee de vuelta los borrados de empresa. Nadie lo modifica ni lo borra.',
+    migration: '1790200300000-RowChangeAudit',
+  },
+  {
+    table: 'notification',
+    policies: [
+      'notification_recipient_reads',
+      'notification_recipient_updates',
+      'notification_company_sends',
+      'notification_own_notices',
+      'notification_company_reads',
+      'notification_company_settles',
+    ],
+    scope:
+      'Su destinatario (`userId`), en la empresa de la que trata o en cualquiera si no trata de ninguna: solo él la lee y la marca. Una empresa escribe avisos de los suyos para quien sea y no los lee; una persona, solo avisos sin empresa para sí misma. Lo que la empresa hace con sus avisos en conjunto —darlos por resueltos por enlace, la fecha de su último resumen— pasa por `notification_settle_link` y `notification_last_sent`, acotadas a ella. Nadie la borra.',
+    migration: '1790200400000-NotificationRowSecurity',
+  },
+  {
+    table: 'push_subscription',
+    policies: [
+      'push_subscription_owner_reads',
+      'push_subscription_owner_deletes',
+      'push_subscription_delivery_reads',
+      'push_subscription_claim_finds',
+      'push_subscription_claim_releases',
+      'push_subscription_claim_registers',
+    ],
+    scope:
+      'Su persona: solo ella ve y retira sus navegadores. Se registran solo por `push_subscription_claim`, para la persona de la conexión, que mueve a ella un navegador que estaba a nombre de otra sin leer las claves de nadie. Una empresa alcanza los navegadores de sus miembros sin suspender, y de nadie más, por `push_endpoints_of`. Esa función lee `user_organizations` como `virtex_push_delivery`, así que si esa tabla recibe políticas propias necesita una para este rol.',
+    migration: '1790200500000-PushSubscriptionRowSecurity',
+  },
+  {
+    table: 'user_organizations',
+    policies: [
+      'memberships_own_reads',
+      'memberships_company_reads',
+      'memberships_company_grants',
+      'memberships_company_updates',
+      'memberships_company_revokes',
+      'memberships_leave_finds',
+      'memberships_home_joins',
+    ],
+    scope:
+      'Su persona la ve en todas sus empresas (la autenticación las lista en la unidad de trabajo de la persona), y la empresa en la que está ve a sus miembros. Solo esa empresa concede, suspende o retira la pertenencia: aceptar una invitación escribe como la empresa que invita, y crear o vincular una empresa escribe como ella. Al retirar a alguien, `membership_leave` le dice a la empresa si la identidad sigue en otra, y nada más sobre dónde. La de la empresa de origen de cada persona la escribe la base de datos al crearla o al cambiar su casa (`users_join_home`, por `memberships_home_joins`).',
+    migration: '1790200600000-MembershipRowSecurity',
+    extendedBy: ['1790201900000-UserRowSecurity'],
+  },
+  {
+    table: 'organization_invitations',
+    policies: [
+      'invitations_company_reads',
+      'invitations_company_sends',
+      'invitations_company_updates',
+      'invitations_addressee_reads',
+      'invitations_addressee_declines',
+      'invitations_people_directory',
+    ],
+    scope:
+      'La empresa que invita la lee y la escribe: la envía, la renueva, la retira, y la acepta en su nombre, porque aceptarla concede la pertenencia y el rol en ella. Su destinatario la lee desde la empresa en la que esté actuando y la rechaza solo por `organization_invitation_decline`, que cambia la respuesta y nada más. Nadie la borra. `virtex_people_directory` lee de ellas lo que nombra a sus personas (`invitation_invitees`, `invitation_inviters`).',
+    migration: '1790200900000-OrganizationInvitationRowSecurity',
+    extendedBy: ['1790201900000-UserRowSecurity'],
+  },
+  {
+    table: 'legal_acceptances',
+    policies: ['legal_acceptances_own_reads', 'legal_acceptances_company_reads', 'legal_acceptances_company_records'],
+    scope:
+      'La persona ve sus aceptaciones desde cualquier empresa. La empresa para la que se dio la lee y la registra: el alta escribe como la empresa que acaba de crear. Nadie la modifica ni la borra (la aplicación solo tiene SELECT e INSERT); se va con su persona y pierde la empresa cuando esta se borra.',
+    migration: '1790201000000-LegalAcceptanceRowSecurity',
+  },
+  {
+    table: 'roles',
+    policies: ['roles_company', 'roles_platform_reads', 'roles_held_reads', 'roles_offered_reads', 'roles_directory_reads'],
+    scope:
+      'La empresa administra los suyos; nadie crea un rol de plataforma (`organization_id` nulo a propósito: no pertenece a ninguna empresa), que todos ven. La persona ve los que tiene en cualquier empresa (el principal se construye en su unidad de trabajo) y el que le ofrece una invitación suya. `virtex_role_of_acting_company` y `virtex_role_is_platform` responden sí o no sobre un rol, con `roles_directory_reads` como única política de su dueño.',
+    migration: '1790201100000-RoleRowSecurity',
+  },
+  {
+    table: 'user_roles',
+    policies: ['user_roles_own_reads', 'user_roles_company', 'user_roles_platform_reads'],
+    scope:
+      'Una asignación es de la empresa cuyo rol es: ella la da y la quita, y no puede dar un rol de otra ni uno de plataforma. La persona ve las suyas en todas sus empresas. La empresa ve qué miembros suyos tienen un rol de plataforma, que vale en ella. Ninguna se edita (la aplicación no tiene UPDATE).',
+    migration: '1790201200000-UserRoleRowSecurity',
+  },
+  {
+    table: 'passkeys',
+    policies: ['passkeys_own', 'passkeys_sign_in_reads'],
+    scope:
+      'Su persona: solo ella registra, ve, renombra y retira sus credenciales, y anota cada inicio de sesión una vez probada la credencial. Antes de que haya persona, el inicio de sesión lee una sola credencial por el id que presentó el autenticador, con `passkey_for_sign_in`: su dueño, `virtex_passkey_sign_in`, solo lee el id, la persona, la clave pública, el contador y los transportes.',
+    migration: '1790201300000-PasskeyRowSecurity',
+  },
+  {
+    table: 'verification_codes',
+    policies: ['verification_codes_issued', 'verification_codes_expired_purge'],
+    scope:
+      'De su persona, o de una dirección o un teléfono que nadie tiene aún (el alta). La aplicación no tiene política propia: llega solo por `verification_code_issue`, `verification_code_attempt` y `verification_code_discard`, que alcanzan los códigos de un tipo de un solo dueño (la persona de la conexión, o la dirección sin persona). El intento lo cuenta la base de datos en un solo UPDATE. Su dueño, `virtex_verification_codes`, ve solo los códigos sin persona y los de la persona de la conexión, y borra los caducados hace más de una hora (`verification_codes_purge_expired`).',
+    migration: '1790201400000-VerificationCodeRowSecurity',
+  },
+  {
+    table: 'refresh_tokens',
+    policies: ['refresh_tokens_own', 'refresh_tokens_registry'],
+    scope:
+      'De su persona: el inicio de sesión, la renovación, la lista y el cierre de una o de las demás corren como la persona que prueba el token. Lo que se pregunta de las sesiones de otro va por cuatro funciones de `virtex_session_registry`: `refresh_session_is_revoked` (si una sesión terminó; sí o no, antes de autenticar), `refresh_sessions_end_all` (cerrar todas las de una persona, para ella o para una empresa de la que es miembro), `refresh_tokens_purge` (barrer lo terminado antes de un corte que no es futuro) y `refresh_session_origin` (de dónde vino una sesión, solo para la empresa dueña de la cuenta).',
+    migration: '1790201500000-RefreshTokenRowSecurity',
+  },
+  {
+    table: 'mcp_oauth_codes',
+    policies: ['mcp_oauth_codes_issued', 'mcp_oauth_codes_redeem'],
+    scope:
+      'De su persona en su empresa: el consentimiento se da en una petición de la empresa por la que actúa la persona, y solo para ella. El canje, sin nadie autenticado, va por `mcp_oauth_code_redeem`, que bloquea el código por su hash y lo gasta una vez, solo para su cliente, su dirección y el S256 del verificador correcto. `mcp_oauth_codes_purge_expired` borra cada hora lo caducado hace más de una hora. Su dueño, `virtex_mcp_oauth_codes`, solo lee las columnas que compara el canje.',
+    migration: '1790201600000-McpOAuthCodeRowSecurity',
+  },
+  {
+    table: 'mcp_oauth_tokens',
+    policies: ['mcp_oauth_tokens_own', 'mcp_oauth_tokens_registry'],
+    scope:
+      'De su persona: el primer par se escribe como la persona cuyo código se canjeó, y la lista y el cierre de sus agentes conectados son peticiones de ella. Antes de autenticar, cuatro funciones de `virtex_mcp_oauth_tokens`: `mcp_oauth_token_resolve` (el token de acceso vivo de ese hash), `mcp_oauth_token_rotate` (gasta el de refresco y escribe el par nuevo en una sola sentencia, bajo bloqueo; uno gastado revoca toda la autorización), `mcp_oauth_token_revoke` (RFC 7009) y `mcp_oauth_tokens_purge_expired` (las autorizaciones cuyo último token caducó hace más de un día).',
+    migration: '1790201700000-McpOAuthTokenRowSecurity',
+  },
+  {
+    table: 'user_security',
+    policies: [
+      'user_security_own',
+      'user_security_own_changes',
+      'user_security_own_opening',
+      'user_security_credentials',
+      'user_security_session_registry',
+    ],
+    scope:
+      'De su persona: la lee y la cambia ella, y nadie la borra (se va con la persona). Toda persona tiene la suya: la crea la base de datos con ella (`users_open_credential`), y la del fundador se escribe como él (`actAsCreatedPersonWithin`). Antes de autenticar, funciones de `virtex_user_credentials`: `user_sign_in_credential` (el hash y el bloqueo, nada más de la fila), `user_sign_in_failed` (cuenta un intento bajo bloqueo de fila), `user_unlock_link_issue` y `user_unlock_link_redeem`, `user_password_reset_issue` (en una petición de empresa, solo a quien tiene en ella su casa) y `user_password_reset_holder`. `refresh_sessions_end_all` sube la versión de token con su propia política.',
+    migration: '1790201800000-UserSecurityRowSecurity',
+  },
+  {
+    table: 'users',
+    policies: [
+      'users_own',
+      'users_own_changes',
+      'users_company_people',
+      'users_company_home_changes',
+      'users_company_arrivals',
+      'users_memberships',
+      'users_credentials',
+      'users_session_registry',
+      'users_people_directory',
+    ],
+    scope:
+      'La persona ve su fila y la cambia mientras está activa, sin poder cambiar su estado. Una empresa ve a quienes tienen en ella su casa y a sus miembros; solo la empresa de origen crea a la persona y cambia su fila. Nadie mueve su casa escribiendo la fila (`users_home_moves_by_leaving`): la mueve, o borra a la persona cuando nadie más la tiene, `membership_leave`, bajo bloqueo de la persona. Antes de autenticar y fuera de la gente de quien lee, funciones de `virtex_people_directory`: `user_mail_recipient` (quién es una dirección y lo que un correo necesita), `user_invitation_holder` y `user_invitation_redeem`, `organization_people_names` (los nombres de la gente que la empresa ha tenido), `invitation_invitees` e `invitation_inviters`.',
+    migration: '1790201900000-UserRowSecurity',
+  },
+  {
+    table: 'organization_people',
+    policies: ['organization_people_directory'],
+    companyReadNamedTenantIsolation: true,
+    scope:
+      'La gente que cada empresa ha tenido, pasada y presente: una fila por empresa y persona que fue alguna vez de ella, escrita por la base de datos al crearse la pertenencia y desde los registros de la empresa en su migración, y que solo se va con la persona o con la empresa. Cada empresa lee la suya (`tenant_isolation`, solo SELECT); `organization_people_names` la usa para dar los nombres, y nada más, de quien firmó sus registros.',
+    migration: '1790201900000-UserRowSecurity',
+  },
+  {
+    table: 'market_waitlist',
+    policies: ['market_waitlist_join'],
+    scope:
+      'De nadie de dentro: visitantes de países donde aún no hay producto, sin empresa ni persona. La aplicación la escribe y nunca la lee: `market_waitlist_join` apunta al visitante para su país, o renueva su idioma y su dirección si vuelve a pedirlo, y no devuelve nada. Su dueño, `virtex_market_waitlist`, inserta las cuatro columnas que da el visitante, actualiza las tres que renueva, lee solo las dos con las que se decide el conflicto y no borra. Las conexiones de esta versión no alcanzan la tabla; la lee el operador, fuera del producto.',
+    migration: '1790202000000-MarketWaitlistRowSecurity',
+  },
+  {
+    table: 'pending_registrations',
+    policies: ['pending_registrations_steward'],
+    scope:
+      'Un alta en curso, aún sin empresa ni persona del producto: se alcanza por su id, un uuid que solo tienen quien se registra (la cookie de la transacción) y el proveedor de pago (los metadatos del checkout). Seis funciones de `virtex_pending_registrations`: abrirla con los campos del solicitante y ningún otro, anotar su checkout, reclamarla con bloqueo dentro de la transacción que la materializa (la segunda finalización espera a la primera, F-16), completarla con la empresa que produjo, registrar su fallo diciendo qué queda por deshacer, y purgar lo que ya no sirve. Las conexiones de esta versión no tienen política propia aquí. El dueño lee `external_subscription_id` de `control_plane.subscriptions` para no deshacer el cobro de una suscripción que ya tiene empresa.',
+    migration: '1790202100000-PendingRegistrationRowSecurity',
+  },
 ];
 
 /** Vistas materializadas. PostgreSQL no admite RLS sobre ellas; ver `MATERIALIZED_VIEWS`. */
@@ -261,15 +488,15 @@ export interface MaterializedViewClassification {
  * aparecido una nueva sin que nadie lo decida.
  */
 export const MATERIALIZED_VIEWS: readonly MaterializedViewClassification[] = [
-  {
-    view: 'analytical_report_data',
-    tenantColumn: 'organization_id',
-    why: 'Cubo analítico. Se consulta solo desde AnalyticalReportingService.query, que filtra por organization_id.',
-  },
+  // Vacía a propósito. `analytical_report_data` era la única, y era la única parte del producto sin
+  // RLS: desde AUDIT-003 el cubo es `analytical_ledger_facts`, una tabla con `tenant_isolation` que
+  // la base mantiene (`1790140800000-AnalyticalLedgerFacts`). Una vista materializada nueva con
+  // datos de inquilino tendría que declararse aquí, con su porqué, y el verificador lo exige.
 ];
 
 /** Índice por nombre, para las comprobaciones. */
 export const CLASSIFIED_TABLE_NAMES: ReadonlySet<string> = new Set([
+  ...SCOPED_TABLES.map((t) => t.table),
   ...INHERITED_TENANT_TABLES.map((t) => t.table),
   ...GLOBAL_TABLES.map((t) => t.table),
   ...CROSS_TENANT_TABLES.map((t) => t.table),
@@ -279,8 +506,14 @@ export const CLASSIFIED_TABLE_NAMES: ReadonlySet<string> = new Set([
  * Los esquemas de la aplicación. Toda tabla de cada uno se clasifica, y una tabla en un esquema que
  * no esté aquí —ni sea de PostgreSQL— falla igual que una sin clasificar: un esquema nuevo
  * (`finance` cuando un dominio se separe, 02 §9) no puede nacer fuera de la clasificación.
+ *
+ * Un esquema se declara una versión ANTES de que una tabla viva en él. La versión anterior también
+ * se niega a arrancar ante una tabla en un esquema que no declara, y es la que vuelve a correr si
+ * este despliegue se revierte (docs/operacion/releases-y-reversion.md): `audit` se declara aquí,
+ * con solo el código de la captura dentro, para que la tabla del rastro pueda mudarse a él en la
+ * versión siguiente.
  */
-export const APPLICATION_SCHEMAS: readonly string[] = ['public', 'control_plane'];
+export const APPLICATION_SCHEMAS: readonly string[] = ['public', 'control_plane', 'audit'];
 
 /** Cómo la clasificación nombra una tabla: sin esquema en `public`, `esquema.tabla` en los demás. */
 export function classifiedName(schema: string, table: string): string {
@@ -292,6 +525,12 @@ export interface BaseTableRow {
   readonly schema: string;
   readonly table: string;
   readonly protected: boolean;
+  /** `relrowsecurity`: RLS activado. */
+  readonly rls?: boolean;
+  /** `relforcerowsecurity`: también para el dueño de la tabla. */
+  readonly forced?: boolean;
+  /** Los nombres de sus políticas. */
+  readonly policies?: readonly string[];
 }
 
 /**
@@ -308,7 +547,13 @@ export const BASE_TABLES_SQL = `
          EXISTS (
            SELECT 1 FROM pg_policies p
             WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname = 'tenant_isolation'
-         ) AS "protected"
+         ) AS "protected",
+         c.relrowsecurity AS "rls",
+         c.relforcerowsecurity AS "forced",
+         ARRAY(
+           SELECT p.policyname::text FROM pg_policies p
+            WHERE p.schemaname = n.nspname AND p.tablename = c.relname ORDER BY 1
+         ) AS "policies"
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE c.relkind IN ('r', 'p')
@@ -323,16 +568,42 @@ export interface CoverageGaps {
   readonly unclassified: string[];
   /** Tablas en un esquema que la aplicación no declara (`APPLICATION_SCHEMAS`). */
   readonly undeclaredSchemas: string[];
+  /**
+   * Tablas de `SCOPED_TABLES` cuyo aislamiento no rige: RLS sin activar o sin forzar, una de sus
+   * políticas ausente, o una política que nadie declaró (permisiva, abriría por OR lo que las suyas
+   * acotan). Cada una con el motivo, que es lo que alguien tendrá que arreglar.
+   */
+  readonly scopedUnenforced: string[];
 }
 
 /** Una sola idea de «cubierto», la misma para el arranque y para `verify:rls`. */
-export function coverageGaps(rows: readonly BaseTableRow[]): CoverageGaps {
+export function coverageGaps(rows: readonly BaseTableRow[], scoped: readonly ScopedTable[] = SCOPED_TABLES): CoverageGaps {
   const unclassified: string[] = [];
   const undeclaredSchemas: string[] = [];
+  const scopedUnenforced: string[] = [];
+  const declaredScoped = new Map(scoped.map((entry) => [entry.table, entry]));
   for (const row of rows) {
     const name = classifiedName(row.schema, row.table);
     if (!APPLICATION_SCHEMAS.includes(row.schema)) undeclaredSchemas.push(name);
-    else if (!row.protected && !CLASSIFIED_TABLE_NAMES.has(name)) unclassified.push(name);
+    else if (!row.protected && !CLASSIFIED_TABLE_NAMES.has(name) && !declaredScoped.has(name)) unclassified.push(name);
+
+    const entry = declaredScoped.get(name);
+    if (!entry) continue;
+    const required = [...entry.policies, ...(entry.companyReadNamedTenantIsolation ? [TENANT_ISOLATION_POLICY] : [])];
+    const missing = required.filter((policy) => !(row.policies ?? []).includes(policy));
+    const declared = new Set([...required, SCHEMA_OWNER_POLICY]);
+    const undeclared = (row.policies ?? []).filter((policy) => !declared.has(policy));
+    const problems = [
+      row.rls ? '' : 'RLS desactivado',
+      row.forced ? '' : 'RLS sin FORCE',
+      missing.length ? `sin ${missing.join(', ')}` : '',
+      undeclared.length ? `con ${undeclared.join(', ')}, que no declara` : '',
+    ].filter(Boolean);
+    if (problems.length) scopedUnenforced.push(`${name} (${problems.join('; ')})`);
   }
-  return { unclassified: unclassified.sort(), undeclaredSchemas: undeclaredSchemas.sort() };
+  return {
+    unclassified: unclassified.sort(),
+    undeclaredSchemas: undeclaredSchemas.sort(),
+    scopedUnenforced: scopedUnenforced.sort(),
+  };
 }

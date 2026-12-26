@@ -1,9 +1,8 @@
-import { Injectable, UnauthorizedException, Logger, Inject, forwardRef } from '@nestjs/common';
-import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
+import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
+import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { InjectRepository } from '@nestjs/typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
-import { Repository, LessThan, MoreThan, In } from 'typeorm';
+import { Repository, MoreThan, In } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -20,25 +19,26 @@ import { UsersService } from '../../users/users.service';
 import { SecurityAnalysisService } from './security-analysis.service';
 import { TokenService } from './token.service';
 import { UserSecurity } from '../../users/entities/user-security.entity';
-import { AuthEvents, AuthAuditActionEvent, AuthSessionsRevokedEvent } from '../events/auth.events';
+import { AuthEvents, AuthAuditActionEvent } from '../events/auth.events';
 import { AuthError } from '../enums/auth-error.enum';
 import { GeoService } from '../../geo/geo.service';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { AuthConfig } from '../auth.config';
 import { SessionRegistryService } from './session-registry.service';
 import { KeyManagementService } from './key-management.service';
+import { SessionRevocationService } from './session-revocation.service';
 import { NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
-export class SessionService extends SessionInvalidatorPort {
+export class SessionService {
   private readonly logger = new Logger(SessionService.name);
 
   constructor(
-    @Inject(forwardRef(() => UsersService))
     private readonly usersService: UsersService,
-    @InjectRepository(RefreshToken)
+    @InjectTenantRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
-    @InjectRepository(UserSecurity)
+    @InjectTenantRepository(UserSecurity)
     private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
@@ -49,8 +49,12 @@ export class SessionService extends SessionInvalidatorPort {
     private readonly geoService: GeoService,
     private readonly cryptoUtil: CryptoUtil,
     private readonly sessionRegistry: SessionRegistryService,
-    private readonly keyManagementService: KeyManagementService
-  ) { super(); }
+    private readonly keyManagementService: KeyManagementService,
+    private readonly revocation: SessionRevocationService,
+    // A session row is its person's (`RefreshTokenRowSecurity1790201500000`): each method acts as
+    // the person whose session it is, once the caller has proven who that is.
+    private readonly db: TenantUnitOfWork,
+  ) {}
 
   private sanitizeUserAgent(userAgent?: string): string | null {
       if (!userAgent) return null;
@@ -71,281 +75,13 @@ export class SessionService extends SessionInvalidatorPort {
         audience: 'virtex-web',
       });
 
-      const user = await this.usersService.findUserByIdForAuth(payload.id);
-
-      if (!user) {
-        throw new UnauthorizedException(AuthError.USER_NOT_FOUND);
-      }
-      if (user.status !== UserStatus.ACTIVE) {
-        throw new UnauthorizedException(AuthError.USER_INACTIVE);
-      }
-
-      // The refresh path must honour global invalidation exactly like the access path does.
-      // Without this check a refresh token issued before a password change or a "log out
-      // everywhere" kept minting fresh access tokens, because only the access-token validator
-      // ever compared tokenVersion.
-      const currentTokenVersion = user.security?.tokenVersion ?? 0;
-      if (currentTokenVersion !== (payload.tokenVersion ?? 0)) {
-        this.logger.warn(
-          { event: 'refresh_stale_token_version', userId: user.id },
-          '[SECURITY] Refresh token predates a global session invalidation',
-        );
-        throw new UnauthorizedException(AuthError.REFRESH_TOKEN_REVOKED);
-      }
-
-      // A refresh token without a jti cannot be tied to a session and therefore cannot be
-      // rotated or revoked. Reject rather than silently issuing an unanchored session.
-      if (!payload.jti) {
+      // The signature proves whose session this is. From here the work is that person's, in their
+      // unit of work: their session rows are visible to nobody else.
+      if (!payload.id) {
         throw new UnauthorizedException(AuthError.REFRESH_TOKEN_INVALID);
       }
-
-      // tenant-scope-guard-allow: la fila de un refresh token, localizada por el `jti` FIRMADO. La
-      // pertenencia se comprueba dos líneas más abajo contra `userId`; `refresh_tokens` no lleva
-      // empresa porque una sesión pertenece a una persona, no a un inquilino.
-      const refreshTokenEntity = await this.refreshTokenRepository.findOne({
-        where: { id: payload.jti },
-        select: [
-          'id', 'sessionId', 'isRevoked', 'revokedAt', 'replacedByToken', 'impersonatorId',
-          'userAgent', 'ipAddress', 'userId', 'expiresAt', 'createdAt', 'rememberMe',
-        ],
-      });
-
-      if (!refreshTokenEntity) {
-        // Unknown id: never issued by us (forged) or already purged. Fail closed WITHOUT
-        // invalidating the family — we cannot attribute it to a live session.
-        this.logger.warn(
-          { event: 'refresh_unknown_jti', jtiPrefix: payload.jti.substring(0, 8) },
-          '[SECURITY] Refresh token with unknown id',
-        );
-        throw new UnauthorizedException(AuthError.REFRESH_TOKEN_INVALID);
-      }
-
-      // Defence in depth: the jti is signed, but binding it to the subject means a row/token
-      // mix-up can never authenticate the wrong account.
-      if (refreshTokenEntity.userId !== user.id) {
-        this.logger.warn(
-          { event: 'refresh_subject_mismatch', userId: user.id },
-          '[SECURITY] Refresh token does not belong to the token subject',
-        );
-        throw new UnauthorizedException(AuthError.REFRESH_TOKEN_INVALID);
-      }
-
-      if (refreshTokenEntity.expiresAt.getTime() < Date.now()) {
-        throw new UnauthorizedException(AuthError.REFRESH_TOKEN_INVALID);
-      }
-
-      // Verify the presented token against the stored hash. The hash column was previously
-      // written on every issue and never read, so it protected nothing. Comparing it means the
-      // database row is bound to the exact token string handed to the client.
-      await this.assertTokenHashMatches(payload.jti, token);
-
-      const sessionId = refreshTokenEntity.sessionId ?? refreshTokenEntity.id;
-
-      // A session has to end on its own eventually, even when it is being used.
-      //
-      // Rotation recomputes `expiresAt` as `now + refreshExpiration`, so the stored expiry only
-      // ever measures time since the LAST refresh. A browser refreshing every fifteen minutes
-      // therefore carried one session family for as long as it kept running — a credential minted
-      // once and good forever, which is precisely what an absolute bound exists to prevent
-      // (OWASP ASVS 3.3.2, NIST SP 800-63B §7.2). Both bounds below are measured against facts
-      // the family cannot rewrite: when it was first opened, and when it was last used.
-      await this.assertSessionWithinLifetimeBounds(user, sessionId, refreshTokenEntity);
-
-      // An impersonated session is only as alive as the operator behind it. Blocking or removing
-      // the operator must end every session they opened as somebody else, at the next rotation
-      // at the latest — the access token in flight is already bounded by its own short life.
-      if (refreshTokenEntity.impersonatorId) {
-        const operator = await this.usersService.findUserByIdForAuth(refreshTokenEntity.impersonatorId);
-        if (!operator || operator.status !== UserStatus.ACTIVE) {
-          this.logger.warn(
-            { event: 'impersonation_operator_inactive', sessionPrefix: sessionId.substring(0, 8) },
-            '[SECURITY] Impersonated session ended: its operator is no longer active',
-          );
-          await this.invalidateSessionFamily(user, sessionId);
-          throw new UnauthorizedException(AuthError.SESSION_EXPIRED);
-        }
-      }
-
-      // A session revoked out-of-band (logout, "revoke device", admin action) must not be
-      // resurrectable by a refresh token that is still cryptographically valid.
-      if (await this.sessionRegistry.isRevoked(sessionId)) {
-        this.logger.warn(
-          { event: 'refresh_revoked_session', sessionPrefix: sessionId.substring(0, 8) },
-          '[SECURITY] Refresh attempted on a revoked session',
-        );
-        throw new UnauthorizedException(AuthError.REFRESH_TOKEN_REVOKED);
-      }
-
-      // L-14: atomically claim the token (flip is_revoked false→true in one UPDATE). Only one
-      // concurrent request can win, eliminating the read-then-write race that caused
-      // false-positive reuse detection when an SPA fires several refreshes at once.
-      const claim = await this.refreshTokenRepository.update(
-        { id: payload.jti, isRevoked: false },
-        { isRevoked: true, revokedAt: new Date() },
-      );
-
-      if (claim.affected === 0) {
-        // Already revoked. Distinguish a benign concurrent refresh from genuine reuse.
-        //
-        // C-3 FIX: the discriminator is `replacedByToken`, NOT elapsed time. Time alone was
-        // wrong because logout and "revoke session" also stamp revokedAt: presenting a refresh
-        // token within the 2-second grace window of a logout landed in the "benign" branch and
-        // minted a brand-new session, resurrecting the session the user had just ended.
-        //
-        // A token that was superseded by rotation has replacedByToken set; a token revoked by
-        // logout never does. Time is still required as a second condition so a genuinely
-        // replayed old token (stolen after a legitimate rotation) is still caught.
-        // tenant-scope-guard-allow: relectura de la MISMA fila reclamada arriba, por su `jti`.
-        const fresh = await this.refreshTokenRepository.findOne({
-          where: { id: payload.jti },
-          select: ['id', 'revokedAt', 'replacedByToken'],
-        });
-
-        const wasRotated = Boolean(fresh?.replacedByToken);
-        const revokedAt = fresh?.revokedAt ?? refreshTokenEntity.revokedAt ?? null;
-        const withinGrace =
-          !!revokedAt && Date.now() - revokedAt.getTime() <= AuthConfig.REFRESH_GRACE_PERIOD;
-
-        if (!wasRotated || !withinGrace) {
-          const reason = !wasRotated ? 'revoked_not_rotated' : 'outside_grace_window';
-          this.logger.warn(
-            { event: 'refresh_reuse', reason, sessionPrefix: sessionId.substring(0, 8) },
-            '[SECURITY] Refresh token reuse detected — invalidating the whole family',
-          );
-          await this.invalidateSessionFamily(user, sessionId);
-          throw new UnauthorizedException(AuthError.REFRESH_TOKEN_REVOKED);
-        }
-
-        // Genuine concurrent rotation (RFC 9700 §4.14.2 concurrency tolerance).
-        this.logger.log(
-          { event: 'refresh_grace', sessionPrefix: sessionId.substring(0, 8) },
-          '[SECURITY] Concurrent refresh tolerated within grace period',
-        );
-      } else {
-        // We claimed the token. Run device heuristics on the rotation.
-        const sanitized = this.sanitizeUserAgent(userAgent);
-
-        if (refreshTokenEntity.userAgent && sanitized && refreshTokenEntity.userAgent !== sanitized) {
-          const storedUA = this.securityAnalysisService.parseUserAgent(refreshTokenEntity.userAgent);
-          const currentUA = this.securityAnalysisService.parseUserAgent(sanitized);
-
-          if (storedUA.browser !== currentUA.browser || storedUA.os !== currentUA.os) {
-            // H14: log the browser/OS summary only, never the full UA string.
-            this.logger.warn(
-              { event: 'ua_mismatch', stored: storedUA.browser, current: currentUA.browser },
-              '[SECURITY] User agent mismatch on refresh',
-            );
-            // The token was already consumed by the claim above; revoke the family so a stolen
-            // token replayed from another device cannot continue the session.
-            await this.invalidateSessionFamily(user, sessionId);
-            throw new UnauthorizedException(AuthError.DEVICE_MISMATCH);
-          }
-          this.logger.log(
-            { event: 'ua_minor_change', browser: storedUA.browser },
-            '[SECURITY] Minor user agent change (likely a browser update)',
-          );
-        }
-
-        if (refreshTokenEntity.ipAddress && ipAddress && refreshTokenEntity.ipAddress !== this.maskIp(ipAddress)) {
-          this.logger.log(
-            { event: 'ip_change', from: refreshTokenEntity.ipAddress, to: this.maskIp(ipAddress) },
-            '[SECURITY] IP change on refresh',
-          );
-        }
-      }
-
-      const sanitizedUserAgent = this.sanitizeUserAgent(userAgent);
-      const parsedUA = this.securityAnalysisService.parseUserAgent(sanitizedUserAgent || '');
-
-      // Whether this is a remembered session is a fact of the family, recorded at sign-in
-      // (`remember_me`); `TokenService` carries it across the rotation from the family's first row.
-      const rememberMe = Boolean(refreshTokenEntity.rememberMe);
-
-      // An impersonated session keeps its short, fixed window and its pinned tenant across the
-      // rotation: `TokenService` reads both from the family's own rows, not from this token.
-
-      // Continue the SAME session family so the access token's sessionId claim — and therefore
-      // the entry the user sees under "Sesiones activas" — stays stable across rotations.
-      // Carry the session's own facts across the rotation.
-      //
-      // Both of these were dropped. `{}` meant `generateAuthResponse` fell back to
-      // `user.organizationId` — the home tenant — so a user who had switched organizations was
-      // silently moved back to their original one on the next refresh, i.e. every fifteen minutes,
-      // while continuing to look switched in the UI. And `rememberMe: false` re-issued a
-      // thirty-day session as a seven-day one on its first rotation, in the cookie AND in the
-      // database row, so "recordarme" quietly expired early.
-      //
-      // The organization comes from the refresh token's own claim rather than from the user
-      // record, and `resolveOrganizationContext` re-checks membership against the database on
-      // every request, so a membership revoked since the token was minted is still refused.
-      const authResponse = await this.tokenService.generateAuthResponse(
-        user,
-        payload.organizationId ? { organizationId: payload.organizationId } : {},
-        ipAddress,
-        sanitizedUserAgent ?? undefined,
-        rememberMe,
-        { sessionId },
-      );
-
-      // `QueryDeepPartialEntity` rather than `Partial`: `Repository.update` accepts column values,
-      // not loaded relations, and `Partial<RefreshToken>` admits a hydrated `user` graph that the
-      // update builder cannot serialise. Only scalar columns are ever assigned below.
-      const updateData: QueryDeepPartialEntity<RefreshToken> = {
-        lastActiveAt: new Date(),
-        browser: parsedUA.browser,
-        os: parsedUA.os,
-        deviceType: parsedUA.deviceType,
-      };
-
-      if (ipAddress) {
-        // H9: masked IP for display, encrypted IP for forensics.
-        updateData.ipAddress = this.maskIp(ipAddress);
-        updateData.encryptedIp = this.encryptIp(ipAddress);
-
-        const location = this.geoService.getLocation(ipAddress);
-        if (location) {
-          updateData.country = location.country ?? undefined;
-          updateData.city = location.city ?? undefined;
-          updateData.region = location.region ?? undefined;
-          updateData.latitude = location.ll ? location.ll[0] : undefined;
-          updateData.longitude = location.ll ? location.ll[1] : undefined;
-        }
-      }
-
-      // Awaited: this was previously fire-and-forget, so a failure left the new session row
-      // without device/geo metadata and the "Sesiones activas" list showed a blank device.
-      await this.refreshTokenRepository.update(authResponse.refreshTokenId, updateData);
-
-      await this.refreshTokenRepository.update(payload.jti, {
-        replacedByToken: authResponse.refreshTokenId,
-      });
-
-      // H9 FIX: Emit audit event with hashed email and masked IP — no PII in plaintext logs.
-      this.eventEmitter.emit(
-          AuthEvents.AUDIT_ACTION,
-          new AuthAuditActionEvent(
-              user.id,
-              'User',
-              user.id,
-              ActionType.REFRESH,
-              {
-                  emailHash: crypto.createHash('sha256').update((user.email || '').toLowerCase().trim()).digest('hex').slice(0, 12),
-                  ipAddress: ipAddress ? this.maskIp(ipAddress) : undefined,
-                  ua: userAgent ? userAgent.slice(0, 80) : undefined,
-              }
-          )
-      );
-
-      return {
-        user: authResponse.user,
-        accessToken: authResponse.accessToken,
-        refreshToken: authResponse.refreshToken,
-        // Carried out to the controller so the cookie's Max-Age matches the token's real
-        // lifetime. It was re-derived here and then dropped: the rotated token was minted for
-        // thirty days while the cookie carrying it was written for seven, so a "recordarme"
-        // session died at seven days anyway — the fix one layer down, undone one layer up.
-        rememberMe: authResponse.rememberMe,
-      };
+      const subject = payload.id;
+      return await this.db.withinPerson(subject, () => this.rotate(payload, token, ipAddress, userAgent));
     } catch (error) {
       this.logger.error('Error al verificar el refresh token:', (error as Error).message);
       if (error instanceof UnauthorizedException) {
@@ -353,6 +89,285 @@ export class SessionService extends SessionInvalidatorPort {
       }
       throw new UnauthorizedException(AuthError.REFRESH_TOKEN_INVALID);
     }
+  }
+
+  /** The rotation itself, as the person the refresh token was signed for. */
+  private async rotate(payload: JwtPayload & { jti?: string }, token: string, ipAddress?: string, userAgent?: string) {
+    const user = await this.usersService.findUserByIdForAuth(payload.id);
+
+    if (!user) {
+      throw new UnauthorizedException(AuthError.USER_NOT_FOUND);
+    }
+    if (user.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedException(AuthError.USER_INACTIVE);
+    }
+
+    // The refresh path must honour global invalidation exactly like the access path does.
+    // Without this check a refresh token issued before a password change or a "log out
+    // everywhere" kept minting fresh access tokens, because only the access-token validator
+    // ever compared tokenVersion.
+    const currentTokenVersion = user.security?.tokenVersion ?? 0;
+    if (currentTokenVersion !== (payload.tokenVersion ?? 0)) {
+      this.logger.warn(
+        { event: 'refresh_stale_token_version', userId: user.id },
+        '[SECURITY] Refresh token predates a global session invalidation',
+      );
+      throw new UnauthorizedException(AuthError.REFRESH_TOKEN_REVOKED);
+    }
+
+    // A refresh token without a jti cannot be tied to a session and therefore cannot be
+    // rotated or revoked. Reject rather than silently issuing an unanchored session.
+    if (!payload.jti) {
+      throw new UnauthorizedException(AuthError.REFRESH_TOKEN_INVALID);
+    }
+
+    // tenant-scope-guard-allow: la fila de un refresh token, localizada por el `jti` FIRMADO. La
+    // pertenencia se comprueba dos líneas más abajo contra `userId`; `refresh_tokens` no lleva
+    // empresa porque una sesión pertenece a una persona, no a un inquilino.
+    const refreshTokenEntity = await this.refreshTokenRepository.findOne({
+      where: { id: payload.jti },
+      select: [
+        'id', 'sessionId', 'isRevoked', 'revokedAt', 'replacedByToken', 'impersonatorId',
+        'userAgent', 'ipAddress', 'userId', 'expiresAt', 'createdAt', 'rememberMe',
+      ],
+    });
+
+    if (!refreshTokenEntity) {
+      // Unknown id: never issued by us (forged) or already purged. Fail closed WITHOUT
+      // invalidating the family — we cannot attribute it to a live session.
+      this.logger.warn(
+        { event: 'refresh_unknown_jti', jtiPrefix: payload.jti.substring(0, 8) },
+        '[SECURITY] Refresh token with unknown id',
+      );
+      throw new UnauthorizedException(AuthError.REFRESH_TOKEN_INVALID);
+    }
+
+    // Defence in depth: the jti is signed, but binding it to the subject means a row/token
+    // mix-up can never authenticate the wrong account.
+    if (refreshTokenEntity.userId !== user.id) {
+      this.logger.warn(
+        { event: 'refresh_subject_mismatch', userId: user.id },
+        '[SECURITY] Refresh token does not belong to the token subject',
+      );
+      throw new UnauthorizedException(AuthError.REFRESH_TOKEN_INVALID);
+    }
+
+    if (refreshTokenEntity.expiresAt.getTime() < Date.now()) {
+      throw new UnauthorizedException(AuthError.REFRESH_TOKEN_INVALID);
+    }
+
+    // Verify the presented token against the stored hash. The hash column was previously
+    // written on every issue and never read, so it protected nothing. Comparing it means the
+    // database row is bound to the exact token string handed to the client.
+    await this.assertTokenHashMatches(payload.jti, token);
+
+    const sessionId = refreshTokenEntity.sessionId ?? refreshTokenEntity.id;
+
+    // A session has to end on its own eventually, even when it is being used.
+    //
+    // Rotation recomputes `expiresAt` as `now + refreshExpiration`, so the stored expiry only
+    // ever measures time since the LAST refresh. A browser refreshing every fifteen minutes
+    // therefore carried one session family for as long as it kept running — a credential minted
+    // once and good forever, which is precisely what an absolute bound exists to prevent
+    // (OWASP ASVS 3.3.2, NIST SP 800-63B §7.2). Both bounds below are measured against facts
+    // the family cannot rewrite: when it was first opened, and when it was last used.
+    await this.assertSessionWithinLifetimeBounds(user, sessionId, refreshTokenEntity);
+
+    // An impersonated session is only as alive as the operator behind it. Blocking or removing
+    // the operator must end every session they opened as somebody else, at the next rotation
+    // at the latest — the access token in flight is already bounded by its own short life.
+    if (refreshTokenEntity.impersonatorId) {
+      const operator = await this.usersService.findUserByIdForAuth(refreshTokenEntity.impersonatorId);
+      if (!operator || operator.status !== UserStatus.ACTIVE) {
+        this.logger.warn(
+          { event: 'impersonation_operator_inactive', sessionPrefix: sessionId.substring(0, 8) },
+          '[SECURITY] Impersonated session ended: its operator is no longer active',
+        );
+        await this.invalidateSessionFamily(user, sessionId);
+        throw new UnauthorizedException(AuthError.SESSION_EXPIRED);
+      }
+    }
+
+    // A session revoked out-of-band (logout, "revoke device", admin action) must not be
+    // resurrectable by a refresh token that is still cryptographically valid.
+    if (await this.sessionRegistry.isRevoked(sessionId)) {
+      this.logger.warn(
+        { event: 'refresh_revoked_session', sessionPrefix: sessionId.substring(0, 8) },
+        '[SECURITY] Refresh attempted on a revoked session',
+      );
+      throw new UnauthorizedException(AuthError.REFRESH_TOKEN_REVOKED);
+    }
+
+    // L-14: atomically claim the token (flip is_revoked false→true in one UPDATE). Only one
+    // concurrent request can win, eliminating the read-then-write race that caused
+    // false-positive reuse detection when an SPA fires several refreshes at once.
+    const claim = await this.refreshTokenRepository.update(
+      { id: payload.jti, isRevoked: false },
+      { isRevoked: true, revokedAt: new Date() },
+    );
+
+    if (claim.affected === 0) {
+      // Already revoked. Distinguish a benign concurrent refresh from genuine reuse.
+      //
+      // C-3 FIX: the discriminator is `replacedByToken`, NOT elapsed time. Time alone was
+      // wrong because logout and "revoke session" also stamp revokedAt: presenting a refresh
+      // token within the 2-second grace window of a logout landed in the "benign" branch and
+      // minted a brand-new session, resurrecting the session the user had just ended.
+      //
+      // A token that was superseded by rotation has replacedByToken set; a token revoked by
+      // logout never does. Time is still required as a second condition so a genuinely
+      // replayed old token (stolen after a legitimate rotation) is still caught.
+      // tenant-scope-guard-allow: relectura de la MISMA fila reclamada arriba, por su `jti`.
+      const fresh = await this.refreshTokenRepository.findOne({
+        where: { id: payload.jti },
+        select: ['id', 'revokedAt', 'replacedByToken'],
+      });
+
+      const wasRotated = Boolean(fresh?.replacedByToken);
+      const revokedAt = fresh?.revokedAt ?? refreshTokenEntity.revokedAt ?? null;
+      const withinGrace =
+        !!revokedAt && Date.now() - revokedAt.getTime() <= AuthConfig.REFRESH_GRACE_PERIOD;
+
+      if (!wasRotated || !withinGrace) {
+        const reason = !wasRotated ? 'revoked_not_rotated' : 'outside_grace_window';
+        this.logger.warn(
+          { event: 'refresh_reuse', reason, sessionPrefix: sessionId.substring(0, 8) },
+          '[SECURITY] Refresh token reuse detected — invalidating the whole family',
+        );
+        await this.invalidateSessionFamily(user, sessionId);
+        throw new UnauthorizedException(AuthError.REFRESH_TOKEN_REVOKED);
+      }
+
+      // Genuine concurrent rotation (RFC 9700 §4.14.2 concurrency tolerance).
+      this.logger.log(
+        { event: 'refresh_grace', sessionPrefix: sessionId.substring(0, 8) },
+        '[SECURITY] Concurrent refresh tolerated within grace period',
+      );
+    } else {
+      // We claimed the token. Run device heuristics on the rotation.
+      const sanitized = this.sanitizeUserAgent(userAgent);
+
+      if (refreshTokenEntity.userAgent && sanitized && refreshTokenEntity.userAgent !== sanitized) {
+        const storedUA = this.securityAnalysisService.parseUserAgent(refreshTokenEntity.userAgent);
+        const currentUA = this.securityAnalysisService.parseUserAgent(sanitized);
+
+        if (storedUA.browser !== currentUA.browser || storedUA.os !== currentUA.os) {
+          // H14: log the browser/OS summary only, never the full UA string.
+          this.logger.warn(
+            { event: 'ua_mismatch', stored: storedUA.browser, current: currentUA.browser },
+            '[SECURITY] User agent mismatch on refresh',
+          );
+          // The token was already consumed by the claim above; revoke the family so a stolen
+          // token replayed from another device cannot continue the session.
+          await this.invalidateSessionFamily(user, sessionId);
+          throw new UnauthorizedException(AuthError.DEVICE_MISMATCH);
+        }
+        this.logger.log(
+          { event: 'ua_minor_change', browser: storedUA.browser },
+          '[SECURITY] Minor user agent change (likely a browser update)',
+        );
+      }
+
+      if (refreshTokenEntity.ipAddress && ipAddress && refreshTokenEntity.ipAddress !== this.maskIp(ipAddress)) {
+        this.logger.log(
+          { event: 'ip_change', from: refreshTokenEntity.ipAddress, to: this.maskIp(ipAddress) },
+          '[SECURITY] IP change on refresh',
+        );
+      }
+    }
+
+    const sanitizedUserAgent = this.sanitizeUserAgent(userAgent);
+    const parsedUA = this.securityAnalysisService.parseUserAgent(sanitizedUserAgent || '');
+
+    // Whether this is a remembered session is a fact of the family, recorded at sign-in
+    // (`remember_me`); `TokenService` carries it across the rotation from the family's first row.
+    const rememberMe = Boolean(refreshTokenEntity.rememberMe);
+
+    // An impersonated session keeps its short, fixed window and its pinned tenant across the
+    // rotation: `TokenService` reads both from the family's own rows, not from this token.
+
+    // Continue the SAME session family so the access token's sessionId claim — and therefore
+    // the entry the user sees under "Sesiones activas" — stays stable across rotations.
+    // Carry the session's own facts across the rotation.
+    //
+    // Both of these were dropped. `{}` meant `generateAuthResponse` fell back to
+    // `user.organizationId` — the home tenant — so a user who had switched organizations was
+    // silently moved back to their original one on the next refresh, i.e. every fifteen minutes,
+    // while continuing to look switched in the UI. And `rememberMe: false` re-issued a
+    // thirty-day session as a seven-day one on its first rotation, in the cookie AND in the
+    // database row, so "recordarme" quietly expired early.
+    //
+    // The organization comes from the refresh token's own claim rather than from the user
+    // record, and `resolveOrganizationContext` re-checks membership against the database on
+    // every request, so a membership revoked since the token was minted is still refused.
+    const authResponse = await this.tokenService.generateAuthResponse(
+      user,
+      payload.organizationId ? { organizationId: payload.organizationId } : {},
+      ipAddress,
+      sanitizedUserAgent ?? undefined,
+      rememberMe,
+      { sessionId },
+    );
+
+    // `QueryDeepPartialEntity` rather than `Partial`: `Repository.update` accepts column values,
+    // not loaded relations, and `Partial<RefreshToken>` admits a hydrated `user` graph that the
+    // update builder cannot serialise. Only scalar columns are ever assigned below.
+    const updateData: QueryDeepPartialEntity<RefreshToken> = {
+      lastActiveAt: new Date(),
+      browser: parsedUA.browser,
+      os: parsedUA.os,
+      deviceType: parsedUA.deviceType,
+    };
+
+    if (ipAddress) {
+      // H9: masked IP for display, encrypted IP for forensics.
+      updateData.ipAddress = this.maskIp(ipAddress);
+      updateData.encryptedIp = this.encryptIp(ipAddress);
+
+      const location = this.geoService.getLocation(ipAddress);
+      if (location) {
+        updateData.country = location.country ?? undefined;
+        updateData.city = location.city ?? undefined;
+        updateData.region = location.region ?? undefined;
+        updateData.latitude = location.ll ? location.ll[0] : undefined;
+        updateData.longitude = location.ll ? location.ll[1] : undefined;
+      }
+    }
+
+    // Awaited: this was previously fire-and-forget, so a failure left the new session row
+    // without device/geo metadata and the "Sesiones activas" list showed a blank device.
+    await this.refreshTokenRepository.update(authResponse.refreshTokenId, updateData);
+
+    await this.refreshTokenRepository.update(payload.jti, {
+      replacedByToken: authResponse.refreshTokenId,
+    });
+
+    // H9 FIX: Emit audit event with hashed email and masked IP — no PII in plaintext logs.
+    this.eventEmitter.emit(
+        AuthEvents.AUDIT_ACTION,
+        new AuthAuditActionEvent(
+            user.id,
+            'User',
+            user.id,
+            ActionType.REFRESH,
+            {
+                emailHash: crypto.createHash('sha256').update((user.email || '').toLowerCase().trim()).digest('hex').slice(0, 12),
+                ipAddress: ipAddress ? this.maskIp(ipAddress) : undefined,
+                ua: userAgent ? userAgent.slice(0, 80) : undefined,
+            }
+        )
+    );
+
+    return {
+      user: authResponse.user,
+      accessToken: authResponse.accessToken,
+      refreshToken: authResponse.refreshToken,
+      // Carried out to the controller so the cookie's Max-Age matches the token's real
+      // lifetime. It was re-derived here and then dropped: the rotated token was minted for
+      // thirty days while the cookie carrying it was written for seven, so a "recordarme"
+      // session died at seven days anyway — the fix one layer down, undone one layer up.
+      rememberMe: authResponse.rememberMe,
+    };
   }
 
   /**
@@ -473,9 +488,8 @@ export class SessionService extends SessionInvalidatorPort {
    * denylist entry that stops already-issued access tokens.
    */
   private async invalidateSessionFamily(user: User, sessionId: string): Promise<void> {
-    await this.refreshTokenRepository.update(
-      { sessionId, isRevoked: false },
-      { isRevoked: true, revokedAt: new Date() },
+    await this.db.withinPerson(user.id, () =>
+      this.refreshTokenRepository.update({ sessionId, userId: user.id, isRevoked: false }, { isRevoked: true, revokedAt: new Date() }),
     );
     await this.sessionRegistry.revoke(sessionId);
     await this.userCacheService.clearUserSession(user.id);
@@ -491,10 +505,12 @@ export class SessionService extends SessionInvalidatorPort {
    * the token rotates.
    */
   async getUserSessions(userId: string, currentSessionId?: string) {
-    const rows = await this.refreshTokenRepository.find({
-      where: { userId, isRevoked: false, expiresAt: MoreThan(new Date()) },
-      order: { lastActiveAt: 'DESC', createdAt: 'DESC' },
-    });
+    const rows = await this.db.withinPerson(userId, () =>
+      this.refreshTokenRepository.find({
+        where: { userId, isRevoked: false, expiresAt: MoreThan(new Date()) },
+        order: { lastActiveAt: 'DESC', createdAt: 'DESC' },
+      }),
+    );
 
     const latestPerFamily = new Map<string, RefreshToken>();
     for (const row of rows) {
@@ -552,25 +568,17 @@ export class SessionService extends SessionInvalidatorPort {
     sessionId: string,
     organizationId: string,
   ): Promise<{ sessionId: string; userId: string; ipAddress: string; recordedAt: Date }> {
-    const row = await this.refreshTokenRepository
-      .createQueryBuilder('rt')
-      .select(['rt.id', 'rt.sessionId', 'rt.userId', 'rt.createdAt', 'rt.lastActiveAt'])
-      // `encryptedIp` is `select: false`, so it is named explicitly and never travels by accident.
-      .addSelect('rt.encryptedIp', 'rt_encryptedIp')
-      .where('rt.sessionId = :sessionId', { sessionId })
-      .orderBy('rt.createdAt', 'DESC')
-      .getOne();
-
-    if (!row?.encryptedIp) {
-      throw new NotFoundError('auth.session_not_found_does_not_belong');
-    }
-
     // The session belongs to the IDENTITY, and an identity may work for several tenants — a
     // session opened to work for tenant A is none of tenant B's business just because the same
     // person is also B's member. Only the organization that owns the account (its home) may read
-    // where its sessions came from.
-    const owner = await this.usersService.findUserByIdForAuth(row.userId);
-    if (!owner || owner.organizationId !== organizationId) {
+    // where its sessions came from: `refresh_session_origin` answers for the claimed company only,
+    // so the company named here must be the one this unit of work acts for.
+    const rows: Array<{ owner_id: string; encrypted_origin: string | null; recorded_at: Date }> =
+      this.db.organizationId() === organizationId
+        ? await this.db.query(`SELECT * FROM refresh_session_origin($1)`, [sessionId])
+        : [];
+    const [row] = rows;
+    if (!row?.encrypted_origin) {
       this.logger.warn(
         { event: 'session_origin_denied', sessionPrefix: sessionId.slice(0, 8), organizationId },
         '[SECURITY] Session origin requested for a session outside the caller tenant',
@@ -580,7 +588,7 @@ export class SessionService extends SessionInvalidatorPort {
 
     let ipAddress: string;
     try {
-      ipAddress = this.cryptoUtil.decrypt(row.encryptedIp);
+      ipAddress = this.cryptoUtil.decrypt(row.encrypted_origin);
     } catch (error) {
       // A row written before the formats were unified, or with a key no longer in the ring. Say so
       // plainly rather than returning a masked value that reads like the real one.
@@ -593,9 +601,9 @@ export class SessionService extends SessionInvalidatorPort {
 
     return {
       sessionId,
-      userId: row.userId,
+      userId: row.owner_id,
       ipAddress,
-      recordedAt: row.lastActiveAt ?? row.createdAt,
+      recordedAt: row.recorded_at,
     };
   }
 
@@ -608,9 +616,8 @@ export class SessionService extends SessionInvalidatorPort {
    * the next request from that device fail.
    */
   async revokeSession(userId: string, sessionId: string) {
-    const result = await this.refreshTokenRepository.update(
-      { sessionId, userId, isRevoked: false },
-      { isRevoked: true, revokedAt: new Date() },
+    const result = await this.db.withinPerson(userId, () =>
+      this.refreshTokenRepository.update({ sessionId, userId, isRevoked: false }, { isRevoked: true, revokedAt: new Date() }),
     );
 
     if (!result.affected) {
@@ -628,6 +635,10 @@ export class SessionService extends SessionInvalidatorPort {
 
   /** Revoke every session except the caller's own — "cerrar las demás sesiones". */
   async terminateOtherSessions(userId: string, currentSessionId: string): Promise<void> {
+    await this.db.withinPerson(userId, () => this.endOtherSessions(userId, currentSessionId));
+  }
+
+  private async endOtherSessions(userId: string, currentSessionId: string): Promise<void> {
     const families = await this.refreshTokenRepository.find({
       where: { userId, isRevoked: false },
       select: ['id', 'sessionId'],
@@ -644,7 +655,7 @@ export class SessionService extends SessionInvalidatorPort {
     if (!toRevoke.length) return;
 
     await this.refreshTokenRepository.update(
-      { sessionId: In(toRevoke), isRevoked: false },
+      { sessionId: In(toRevoke), userId, isRevoked: false },
       { isRevoked: true, revokedAt: new Date() },
     );
     await this.sessionRegistry.revokeMany(toRevoke);
@@ -689,23 +700,26 @@ export class SessionService extends SessionInvalidatorPort {
       return;
     }
     if (!payload.jti || !payload.id) return;
+    const { jti, id: subject } = payload;
 
-    // tenant-scope-guard-allow: la fila de un refresh token, localizada por el `jti` FIRMADO y
-    // atada a su sujeto justo debajo.
-    const row = await this.refreshTokenRepository.findOne({
-      where: { id: payload.jti, userId: payload.id },
-      select: ['id', 'sessionId', 'userId'],
+    // The signature proves whose session this is: it is ended as that person.
+    await this.db.withinPerson(subject, async () => {
+      // tenant-scope-guard-allow: la fila de un refresh token, localizada por el `jti` FIRMADO y
+      // atada a su sujeto en la misma consulta.
+      const row = await this.refreshTokenRepository.findOne({
+        where: { id: jti, userId: subject },
+        select: ['id', 'sessionId', 'userId'],
+      });
+      if (!row) return;
+
+      try {
+        await this.assertTokenHashMatches(row.id, token);
+      } catch {
+        return;
+      }
+
+      await this.terminateCurrentSession(row.userId, row.sessionId ?? row.id);
     });
-    if (!row) return;
-
-    try {
-      await this.assertTokenHashMatches(row.id, token);
-    } catch {
-      return;
-    }
-
-    const sessionId = row.sessionId ?? row.id;
-    await this.terminateCurrentSession(row.userId, sessionId);
   }
 
   /** Whether a session family was opened with "remember me". False for an unknown family. */
@@ -728,53 +742,21 @@ export class SessionService extends SessionInvalidatorPort {
       return;
     }
 
-    await this.refreshTokenRepository.update(
-      { sessionId, userId },
-      { isRevoked: true, revokedAt: new Date() },
+    await this.db.withinPerson(userId, () =>
+      this.refreshTokenRepository.update({ sessionId, userId }, { isRevoked: true, revokedAt: new Date() }),
     );
     await this.sessionRegistry.revoke(sessionId);
     await this.userCacheService.clearUserSession(userId);
     this.announceRevocation(userId, [sessionId]);
   }
 
-  /**
-   * Global logout: bump tokenVersion (invalidates every access token at once), revoke every
-   * refresh row, and denylist each family so nothing survives on a stale cache read.
-   */
+  /** Global logout. The revocation itself is `SessionRevocationService`'s (ARQ-01). */
   async terminateAllSessions(userId: string): Promise<void> {
-    const rows = await this.refreshTokenRepository.find({
-      where: { userId, isRevoked: false },
-      select: ['id', 'sessionId'],
-    });
-    const families = [...new Set(rows.map((row) => row.sessionId ?? row.id))];
-
-    await this.userSecurityRepository.increment({ userId }, 'tokenVersion', 1);
-    await this.refreshTokenRepository.update(
-      { userId, isRevoked: false },
-      { isRevoked: true, revokedAt: new Date() },
-    );
-    await this.sessionRegistry.revokeMany(families);
-    await this.userCacheService.clearUserSession(userId);
-    this.announceRevocation(userId, families);
+    await this.revocation.terminateAllSessions(userId);
   }
 
-  /**
-   * Tell the rest of the process that these session families are over.
-   *
-   * The HTTP path does not need telling — `UserIdentityService` consults the denylist on every
-   * request — but a WebSocket that is already connected never makes another authenticated request,
-   * so nothing would re-check it. Without this, "cerrar sesión" left the socket receiving the
-   * tenant's events until the access token expired on its own, up to fifteen minutes later.
-   *
-   * Fire-and-forget by design: a listener that fails must not roll back a revocation that has
-   * already been written to the database and the denylist.
-   */
   private announceRevocation(userId: string, sessionIds: readonly string[]): void {
-    if (!sessionIds.length) return;
-    this.eventEmitter.emit(
-      AuthEvents.SESSIONS_REVOKED,
-      new AuthSessionsRevokedEvent(userId, sessionIds),
-    );
+    this.revocation.announce(userId, sessionIds);
   }
 
   /**
@@ -821,105 +803,46 @@ export class SessionService extends SessionInvalidatorPort {
     }
   }
 
-  // cron-exclusive-allow: takes its own session advisory lock (LOCK_KEY) inside the handler.
+  // Every instance runs its own scheduler; the shared session advisory lock lets one replica do
+  // the batched DELETE sweep and the rest return. Released explicitly, and by the server if the
+  // process dies, so a crash mid-sweep cannot wedge the job.
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  @ExclusiveJob('auth.refresh-token-cleanup')
   async handleTokenCleanup() {
-    // Every instance runs its own scheduler, so without coordination each replica would execute
-    // the same batched DELETE sweep simultaneously — multiplying database load and contending on
-    // the same rows. A PostgreSQL advisory lock is held for the duration of the job; whichever
-    // instance acquires it does the work and the rest return immediately.
-    // The lock is session-scoped and released explicitly (and implicitly if the process dies),
-    // so a crash mid-sweep cannot wedge the job permanently.
-    const LOCK_KEY = 4_812_552_001; // arbitrary but stable application-wide identifier
-    const runner = this.refreshTokenRepository.manager.connection.createQueryRunner();
-    await runner.connect();
-
     try {
-      const [{ locked }] = await runner.query(
-        'SELECT pg_try_advisory_lock($1) AS locked',
-        [LOCK_KEY],
-      );
-
-      if (!locked) {
-        this.logger.debug('Token cleanup already running on another instance — skipping.');
-        return;
-      }
-
-      try {
-        await this.runTokenCleanup();
-      } finally {
-        await runner.query('SELECT pg_advisory_unlock($1)', [LOCK_KEY]);
-      }
+      await this.runTokenCleanup();
     } catch (error) {
       this.logger.error(`Token cleanup failed: ${(error as Error).message}`);
-    } finally {
-      await runner.release();
     }
   }
 
   private async runTokenCleanup() {
     this.logger.log('Starting expired refresh token cleanup...');
-    const retentionPeriod = 30; // days
+    // The cut-off is the database's clock, the one "expiresAt" and "revoked_at" are compared on,
+    // computed there: the server's time zone and daylight saving do not move it. It was computed
+    // here from the local calendar date fed into Date.UTC, which shifted it by up to a day.
+    const RETENTION_DAYS = 30;
 
-    // Ensure UTC consistency for Cron jobs
-    const expirationDate = new Date();
-    expirationDate.setDate(expirationDate.getDate() - retentionPeriod);
-    // Force UTC comparison effectively by ensuring we are consistent.
-    const utcExpiration = new Date(Date.UTC(
-        expirationDate.getFullYear(),
-        expirationDate.getMonth(),
-        expirationDate.getDate()
-    ));
-
-    // Optimized: Batched deletion to prevent table locking and transaction log overflow
+    // Batched, so no sweep holds the table or fills the log: `refresh_tokens_purge` removes up to
+    // BATCH_SIZE rows that expired, or were revoked, before the cut-off, of anyone, with nobody
+    // claimed (`RefreshTokenRowSecurity1790201500000`). It refuses a cut-off in the future.
     const BATCH_SIZE = 1000;
     let totalDeleted = 0;
-    let deletedCount = 0;
-
-    // 1. Cleanup Expired Tokens
+    let deletedCount: number;
     do {
-      const expiredTokens = await this.refreshTokenRepository.find({
-        where: { expiresAt: LessThan(utcExpiration) },
-        take: BATCH_SIZE,
-        select: ['id'], // Only select ID for performance
-      });
-
-      if (expiredTokens.length > 0) {
-        const ids = expiredTokens.map((t) => t.id);
-        const result = await this.refreshTokenRepository.delete(ids);
-        deletedCount = result.affected || 0;
-        totalDeleted += deletedCount;
+      const [{ removed }] = await this.db.query(`SELECT refresh_tokens_purge(now() - make_interval(days => $1), $2) AS removed`, [
+        RETENTION_DAYS,
+        BATCH_SIZE,
+      ]);
+      deletedCount = Number(removed);
+      totalDeleted += deletedCount;
+      if (deletedCount > 0) {
         // Small delay to allow other transactions
-        await new Promise(resolve => setTimeout(resolve, 100));
-      } else {
-        deletedCount = 0;
+        await new Promise((resolve) => setTimeout(resolve, 100));
       }
     } while (deletedCount > 0);
 
-    // 2. Cleanup Revoked Tokens (older than retention)
-    let totalRevokedDeleted = 0;
-    deletedCount = 0;
-    do {
-      const revokedTokens = await this.refreshTokenRepository.find({
-        where: { isRevoked: true, revokedAt: LessThan(utcExpiration) },
-        take: BATCH_SIZE,
-        select: ['id'],
-      });
-
-      if (revokedTokens.length > 0) {
-        const ids = revokedTokens.map((t) => t.id);
-        const result = await this.refreshTokenRepository.delete(ids);
-        deletedCount = result.affected || 0;
-        totalRevokedDeleted += deletedCount;
-        await new Promise(resolve => setTimeout(resolve, 100));
-      } else {
-        deletedCount = 0;
-      }
-    } while (deletedCount > 0);
-
-    this.logger.log(
-      `Cleanup complete. Deleted ${totalDeleted} expired tokens and ${totalRevokedDeleted} revoked tokens.`
-    );
+    this.logger.log(`Cleanup complete. Deleted ${totalDeleted} expired or revoked tokens.`);
   }
 
   private maskIp(ip: string): string {

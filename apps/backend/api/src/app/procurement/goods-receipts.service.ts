@@ -1,18 +1,18 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
-import { DataSource } from 'typeorm';
 import { GoodsReceiptStatus, PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
 import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
 import { CreateGoodsReceiptDto, GoodsReceiptQueryDto, ReturnGoodsDto, VoidGoodsReceiptDto } from './dto/goods-receipt.dto';
 import { PurchaseReturn, PurchaseReturnLine } from './entities/purchase-return.entity';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { roundAmount } from '../common/money';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
@@ -97,9 +97,11 @@ export class GoodsReceiptsService {
   private readonly logger = new Logger(GoodsReceiptsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly orders: PurchaseOrdersService,
     private readonly inventory: GoodsReceiptPort,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -131,7 +133,7 @@ export class GoodsReceiptsService {
   ): Promise<Paged<GoodsReceiptRow>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
-    const qb = this.dataSource.manager
+    const qb = this.db.manager
       .createQueryBuilder(PurchaseOrderReceipt, 'receipt')
       .innerJoin('receipt.order', 'order')
       .leftJoin('order.supplier', 'supplier')
@@ -143,7 +145,7 @@ export class GoodsReceiptsService {
     if (query.from) qb.andWhere('receipt.receivedAt >= :from', { from: `${query.from.slice(0, 10)}T00:00:00.000Z` });
     if (query.to) qb.andWhere(`receipt.receivedAt < CAST(:to AS date) + 1`, { to: query.to.slice(0, 10) });
     if (actorUserId || query.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, actorUserId ?? null);
       applyBranchScope(qb, 'receipt', scope, query.branchId);
     }
 
@@ -184,13 +186,13 @@ export class GoodsReceiptsService {
   }
 
   async findOne(id: string, organizationId: string, actorUserId?: string): Promise<GoodsReceiptView> {
-    const receipt = await this.dataSource.manager.findOne(PurchaseOrderReceipt, {
+    const receipt = await this.db.manager.findOne(PurchaseOrderReceipt, {
       where: { id, organizationId },
       relations: ['order', 'order.supplier', 'order.lines'],
     });
     if (!receipt || !receipt.order) throw new NotFoundError('procurement.receipt_not_found');
     if (actorUserId) {
-      assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), receipt.branchId);
+      assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), receipt.branchId);
     }
     const orderLines = new Map((receipt.order.lines ?? []).map((line) => [line.id, line]));
     const lines = (receipt.lines ?? []).map((line) => {
@@ -242,7 +244,7 @@ export class GoodsReceiptsService {
     actorUserId: string,
   ): Promise<GoodsReceiptView> {
     const reason = dto.reason.trim();
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       await manager.query(
         `SELECT "id" FROM "purchase_order_receipts" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`,
         [id, organizationId],
@@ -340,7 +342,7 @@ export class GoodsReceiptsService {
     actorUserId: string,
   ): Promise<PurchaseReturn> {
     const reason = dto.reason.trim();
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await manager.query(`SELECT "id" FROM "purchase_order_receipts" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [id, organizationId]);
       const receipt = await manager.findOne(PurchaseOrderReceipt, { where: { id, organizationId } });
       if (!receipt) throw new NotFoundError('procurement.receipt_not_found');
@@ -368,7 +370,7 @@ export class GoodsReceiptsService {
       }
 
       const date = dto.date ? dto.date.slice(0, 10) : await organizationToday(manager, organizationId);
-      const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_RETURN, 'DEV', Number(date.slice(0, 4)));
+      const number = await this.numberSeries.allocate(manager, organizationId, 'PURCHASE_RETURN', { year: Number(date.slice(0, 4)) });
       const journalEntryId = await this.inventory.returnGoods(
         manager,
         organizationId,

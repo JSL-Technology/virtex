@@ -247,7 +247,7 @@ export const AuthConfig = {
   /**
    * How long a started signup may take to come back from Stripe and be confirmed.
    *
-   * Sized to match `PENDING_REGISTRATION_TTL_MS` in RegistrationService: the transaction cookie
+   * Sized to match `PENDING_REGISTRATION_TTL_MS` in TenantOnboardingService: the transaction cookie
    * that binds a checkout to its browser must not expire before the pending row it names, or the
    * customer pays and then cannot be signed in.
    */

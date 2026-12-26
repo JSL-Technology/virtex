@@ -429,9 +429,13 @@ export const envValidation = Joi.object({
     if (value !== undefined) parseExternalEffects(value, false); // throws on an unknown kind
     return value;
   }),
-  // Whether this deployment may configure a fiscal channel process-wide at all. A SaaS may not:
-  // each tenant's channel is its own (`fiscal_regime_settings`). Set to `allow`, a single-tenant
-  // deployment's `EINVOICE_<CC>_*` variables are read for tenants that saved no settings.
+  // The ONE company a process-wide fiscal channel (`EINVOICE_<CC>_*`) belongs to (AUDIT-012). A
+  // SaaS sets neither: each tenant's channel is its own (`fiscal_regime_settings`). With it, the
+  // process channel serves that company only, and a market's credential only while
+  // `EINVOICE_<CC>_TAXPAYER_ID` equals the company's tax id (`ProcessFiscalBinding`).
+  EINVOICE_PROCESS_TENANT: Joi.string().guid().optional(),
+  // Deprecated: the unbound switch. Still read for one release, with a warning, and only where the
+  // database holds exactly one company — the boot fails if it holds more.
   EINVOICE_PROCESS_CREDENTIALS: Joi.string().valid('allow').optional(),
   // API key of the DGII's «FE Estatus Servicios API» (statusecf.dgii.gov.do), granted by the DGII on
   // request. With it, the outbox does not retry while the DGII reports its services down (L-11).
@@ -530,14 +534,30 @@ export const envValidation = Joi.object({
   DB_PORT: Joi.number().port().default(5432),
   // Connections of each replica, how long a request waits for one, and how long a statement and an
   // idle transaction may hold it. All the replicas together must fit in PostgreSQL's `max_connections`.
+  // Every request pins one connection for its life, so the pool size is the concurrency limit of the
+  // API, and none of the waits may be "for ever" (AUDIT-002): pg-pool and PostgreSQL both read 0 as
+  // no limit, which is how a saturated pool used to become an API that answered nobody. Past
+  // DB_POOL_WAIT_MS a request is refused with a 503 and `Retry-After`.
   DB_POOL_SIZE: Joi.number().integer().min(2).max(500).default(20),
-  DB_POOL_WAIT_MS: Joi.number().integer().min(0).default(30_000),
-  DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(0).default(120_000),
-  DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: Joi.number().integer().min(0).default(60_000),
+  DB_POOL_WAIT_MS: Joi.number().integer().min(100).max(120_000).default(30_000),
+  DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(1_000).default(120_000),
+  DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: Joi.number().integer().min(1_000).default(60_000),
   DB_USERNAME: devDefault('postgres'),
   DB_PASSWORD: devDefault('postgres', Joi.string().allow('')),
   DB_NAME: devDefault('erp'),
-  DB_SYNCHRONIZE: Joi.boolean().default(false),
+  // TypeORM `synchronize` rewrites the schema from the entities at boot (AUDIT-011). The schema is
+  // the migrations' alone: RLS policies, FORCE, triggers, SECURITY DEFINER functions and the
+  // analytical facts exist only there, and with the migration role as DB_USERNAME — the very
+  // misconfiguration `TenantIsolationCheck` exists to catch — the sync would run before that check.
+  // Refused outside development/test, like DEV_SEED; `schemaSynchronization` refuses it again at
+  // the call site, for a process that never ran this schema.
+  DB_SYNCHRONIZE: Joi.when('NODE_ENV', {
+    is: DEV_LIKE,
+    then: Joi.boolean().default(false),
+    otherwise: Joi.boolean().valid(false).default(false).messages({
+      'any.only': 'DB_SYNCHRONIZE cannot be enabled outside development/test: the schema is changed by migrations only.',
+    }),
+  }),
 
   // Declared so Joi COERCES them to real booleans.
   //
@@ -552,6 +572,7 @@ export const envValidation = Joi.object({
   // The path of a PEM file, or the PEM itself (`shared/utils/pem-source.ts`).
   DB_SSL_CA: Joi.string().optional(),
   DB_LOGGING: Joi.boolean().default(false),
+
 
   /**
    * Redis. Not optional: the shared cache carries the revoked-session denylist, the pending-2FA
@@ -738,4 +759,4 @@ export const envValidation = Joi.object({
    * off; the regimes read a blank as unset.
    */
   .pattern(/^EINVOICE_[A-Z]{2}_[A-Z0-9_]*(?:URL|ENDPOINT)$/, Joi.string().uri().allow(''))
-  .pattern(/^EINVOICE_[A-Z]{2}_(?:TOKEN|USERNAME|PASSWORD|SOAP_ACTION|ENVIRONMENT)$/, Joi.string().allow(''));
+  .pattern(/^EINVOICE_[A-Z]{2}_(?:TOKEN|USERNAME|PASSWORD|SOAP_ACTION|ENVIRONMENT|TAXPAYER_ID)$/, Joi.string().allow(''));

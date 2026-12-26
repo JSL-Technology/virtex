@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { AppLinkPipe } from '../../../../core/tenancy/app-link.pipe';
@@ -65,7 +66,7 @@ export class ChecklistPage {
   readonly closing = signal(false);
 
   /** The server decides; this only keeps the button away from a role that would be refused. */
-  readonly canClose = computed(() => this.auth.hasPermissions(['accounting:close_period']));
+  readonly canClose = computed(() => this.auth.hasPermissions([PERMISSIONS.ACCOUNTING_CLOSE_PERIOD]));
 
   readonly selectedPeriod = computed(
     () => this.periods().find((period) => period.id === this.selectedPeriodId()) ?? null,

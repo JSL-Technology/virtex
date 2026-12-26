@@ -1,5 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { AfterCommit } from '../contracts/transactions/after-commit.contract';
 import { FiscalNumberStretch, IssuedFiscalNumbersSource } from '../contracts/fiscal-records/issued-fiscal-numbers.contract';
 import { IssuedFiscalNumbersRegistry } from '../contracts/fiscal-records/issued-fiscal-numbers.registry';
@@ -20,6 +20,7 @@ import { electronicEquivalentOf, fiscalAuthorityOf, selfIssuedDocumentFor, type 
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
 import { assertSelfIssuedBill, SelfIssuedBillFacts, SelfIssuedBillSupplier, withLineTax, withStatedTax } from './self-issued-bill.rules';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** The states of a bill that is in the books, and so whose document exists. */
 const POSTED: ReadonlySet<VendorBillStatus> = new Set([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID, VendorBillStatus.PAID]);
@@ -39,7 +40,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
   readonly sourceName = VENDOR_BILL_PURCHASES;
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly documents: SelfIssuedPurchaseRegistry,
     private readonly issuedNumbers: IssuedFiscalNumbersRegistry,
     private readonly afterCommit: AfterCommit,
@@ -118,7 +119,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
    * again. The amounts are the books': a bill with wrong amounts is voided and entered again.
    */
   async reissue(billId: string, organizationId: string, reason: string, actorUserId: string | null): Promise<SelfIssuedDocument | null> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const bill = await this.lockedWithLines(manager, organizationId, billId);
       if (!bill.selfIssuedDocumentType || !bill.fiscalSequence || !POSTED.has(bill.status)) {
         throw new BadRequestError('accounts_payable.self_issued_document_none_to_reissue');

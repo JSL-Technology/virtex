@@ -39,6 +39,25 @@ export interface PendingDecision {
    */
   readonly canDecide: boolean;
   readonly blockedReasonKey: string | null;
+  /**
+   * The version of the document the viewer is being shown, to send back with the decision so it
+   * is refused if the document changed in between (QA-003). `null` where the source does not
+   * version what it decides on.
+   */
+  readonly version: number | null;
+}
+
+/** What comes with an approval. */
+export interface ApproveInput {
+  readonly comment?: string;
+  /** The `PendingDecision.version` the decider saw. Sources that version their documents check it. */
+  readonly expectedVersion?: number;
+}
+
+/** What comes with a rejection: always its reason, since a refusal without one is not a decision. */
+export interface RejectInput {
+  readonly reason: string;
+  readonly expectedVersion?: number;
 }
 
 export interface ApprovalSource {
@@ -46,7 +65,6 @@ export interface ApprovalSource {
   /** The permission deciding on this source requires; viewers without it never see its items. */
   readonly decidePermission: string;
   pendingFor(viewer: ApprovalViewer): Promise<PendingDecision[]>;
-  approve(id: string, viewer: ApprovalViewer, comment?: string): Promise<void>;
-  /** A rejection always carries its reason: a refusal without one is not a decision. */
-  reject(id: string, viewer: ApprovalViewer, reason: string): Promise<void>;
+  approve(id: string, viewer: ApprovalViewer, input?: ApproveInput): Promise<void>;
+  reject(id: string, viewer: ApprovalViewer, input: RejectInput): Promise<void>;
 }

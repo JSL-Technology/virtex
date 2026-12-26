@@ -1,4 +1,5 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, Check } from 'typeorm';
+import { Audited } from '../../audit/audited.decorator';
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, VersionColumn, Check } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { Supplier } from '../../suppliers/entities/supplier.entity';
@@ -45,6 +46,7 @@ export enum PurchaseOrderStatus {
  * product, with no table, no endpoint and no way to create a fifth.
  */
 @Index('IDX_purchase_orders_org_branch', ['organizationId', 'branchId'])
+@Audited()
 @Check('CHK_purchase_orders_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity('purchase_orders')
 @Index('IDX_purchase_orders_org_number', ['organizationId', 'number'], { unique: true })
@@ -197,4 +199,12 @@ export class PurchaseOrder extends BaseEntity {
   // Tenant-owned: deleting the tenant deletes this row (see TenantOwned).
   @TenantOwned('FK_purchase_orders_organization')
   organization?: TenantRef;
+
+  /**
+   * Optimistic-concurrency counter: changes whenever the document does. A decision (approve,
+   * reject) carries the version its author saw, and is refused when it no longer matches
+   * (`assertExpectedVersion`, QA-003) — so nobody approves content they did not read.
+   */
+  @VersionColumn({ default: 1 })
+  version!: number;
 }

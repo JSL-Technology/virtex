@@ -1,7 +1,7 @@
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource, LessThan } from 'typeorm';
+import { LessThan } from 'typeorm';
 import { JournalEntry, JournalEntryStatus } from './entities/journal-entry.entity';
 import { JournalEntriesService } from './journal-entries.service';
 import {
@@ -13,6 +13,7 @@ import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
 import { toIsoDate } from '../chart-of-accounts/account-balances.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Reverses accruals flagged `reversesNextPeriod` on the first of the following month.
@@ -29,7 +30,7 @@ export class AutoReversalService {
   private readonly logger = new Logger(AutoReversalService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly journalEntriesService: JournalEntriesService,
     private readonly schedulerLock: SchedulerLockService,
     /** Where a failed reversal is recorded, so it is queryable rather than only logged. */
@@ -51,8 +52,8 @@ export class AutoReversalService {
 
     // Tenant by tenant, each in its own context: the periods live behind the row-level policies,
     // and a query with no tenant set returns none of them, so this job used to find nothing.
-    await forEachTenant(this.dataSource, async (organizationId) => {
-      const periods = await this.dataSource.getRepository(AccountingPeriod).find({
+    await this.db.forEachTenant(async (organizationId) => {
+      const periods = await this.db.getRepository(AccountingPeriod).find({
         where: {
           organizationId,
           endDate: toIsoDate(lastOfPreviousMonth) as unknown as Date,
@@ -78,7 +79,7 @@ export class AutoReversalService {
     organizationId: string,
     firstOfThisMonth: Date,
   ): Promise<void> {
-    const entriesToReverse = await this.dataSource.getRepository(JournalEntry).find({
+    const entriesToReverse = await this.db.getRepository(JournalEntry).find({
       where: {
         organizationId,
         reversesNextPeriod: true,

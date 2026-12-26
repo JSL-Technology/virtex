@@ -1,9 +1,10 @@
+import { PaymentTermsModule } from '../payment-terms/payment-terms.module';
+import { InvoicingSettingsModule } from './settings/invoicing-settings.module';
 import { ExciseCatalogueWatchService } from './excise-catalogue-watch.service';
 import { InvoicesCopilotTools } from './invoices.copilot-tools';
 import { InvoicesDataTransferProvider, SalesLinesDataTransferProvider } from './invoices-data-transfer.provider';
 import { PriceListsModule } from '../price-lists/price-lists.module';
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { InvoicesService } from './invoices.service';
 import { InvoicesController } from './invoices.controller';
 import { InvoicesPublicController } from './public-api/invoices.public.controller';
@@ -30,18 +31,21 @@ import { PeriodLockModule } from '../accounting/period-lock.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { SharedModule } from '../shared/shared.module';
 import { EinvoicingModule } from '../einvoicing/einvoicing.module';
-import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { WithholdingModule } from '../localization/fiscal/withholding.module';
 import { SalesInboxProvider } from './inbox/sales-inbox.provider';
 
 import { MailModule } from '../mail/mail.module';
 import { InvoicesSearchSource } from './invoices-search.source';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 @Module({
   imports: [
+    // The domain's own settings (ARQ-03).
+    InvoicingSettingsModule,
+    PaymentTermsModule,
     // Sending an invoice to the customer by e-mail (QA A-09).
     MailModule,
     WithholdingModule,
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Invoice,
       InvoiceLineItem,
       Organization,
@@ -58,8 +62,7 @@ import { InvoicesSearchSource } from './invoices-search.source';
     CurrenciesModule,
     // FAC-PL-01: lines are priced from the customer's list, then the default list, then the catalogue.
     PriceListsModule,
-    // Neither JournalEntriesModule nor SharedModule import InvoicesModule — forwardRef was defensive.
-    JournalEntriesModule,
+    // No JournalEntriesModule: the sale posts through contracts/ledger-posting (ARQ-02).
     EinvoicingModule,
     // One numbering engine for every market, guided by the market's own rule (markets/<cc>/documents.ts).
     FiscalNumberingModule,

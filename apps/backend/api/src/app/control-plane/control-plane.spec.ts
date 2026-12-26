@@ -1,7 +1,8 @@
 import { DataSource, EntityManager, QueryRunner } from 'typeorm';
-import { describeWithDb, newId, openTestDataSource } from '../common/database/testing/integration-db';
+import { AppRoleHarness, describeWithDb, newId, openAppRoleHarness, openTestDataSource } from '../common/database/testing/integration-db';
 import { ControlPlaneService } from './control-plane.service';
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The control plane's directory, against PostgreSQL: the invariants the database keeps for every
@@ -83,7 +84,7 @@ describeWithDb('control plane', () => {
 
   beforeAll(async () => {
     ds = await openTestDataSource();
-    controlPlane = new ControlPlaneService(ds, new SubscriptionsService());
+    controlPlane = new ControlPlaneService(new TenantUnitOfWork(ds), new SubscriptionsService());
   });
 
   afterAll(async () => {
@@ -273,29 +274,30 @@ describeWithDb('control plane', () => {
   });
 });
 
-const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
-
 /**
  * The same directory as production uses it: connected as `virtex_app`, which reads it and keeps the
  * members of each contract, but writes tenants and customers only through the database's functions.
  */
-(APP_PASSWORD ? describeWithDb : describe.skip)('control plane (as virtex_app)', () => {
+describeWithDb('control plane (as virtex_app)', () => {
   jest.setTimeout(120_000);
+  // Through the role harness: it used to need the role's password, and without it the suite was
+  // skipped — locally, always (AUDIT-005). The suite above is the operator's: it suspends tenants
+  // and drains cells in the transaction that then inserts, which only the schema owner does.
+  let roles: AppRoleHarness;
   let owner: DataSource;
   let app: DataSource;
   const companies: string[] = [];
 
   beforeAll(async () => {
-    owner = await openTestDataSource();
-    app = await new DataSource({ ...(owner.options as object), username: 'virtex_app', password: APP_PASSWORD } as never).initialize();
+    roles = await openAppRoleHarness();
+    ({ app, admin: owner } = roles);
   });
 
   afterAll(async () => {
     if (owner?.isInitialized) {
       await owner.query(`DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])`, [companies]);
-      await owner.destroy();
     }
-    if (app?.isInitialized) await app.destroy();
+    await roles?.close();
   });
 
   it('reads the directory, but cannot create, change or delete a tenant or a customer by itself', async () => {
@@ -352,7 +354,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       `qa-control-plane-app-${founder}@virtex.test`,
     ]);
     try {
-      const service = new ControlPlaneService(app, new SubscriptionsService());
+      const service = new ControlPlaneService(new TenantUnitOfWork(app), new SubscriptionsService());
       await service.recordFounder(app.manager, id, founder);
       const [{ customer }] = await app.query(
         `SELECT t."subscriber_organization_id" AS "customer" FROM "organizations" o JOIN "control_plane"."tenants" t ON t."id" = o."tenant_id" WHERE o."id" = $1`,

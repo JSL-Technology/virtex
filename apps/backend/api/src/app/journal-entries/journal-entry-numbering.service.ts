@@ -1,4 +1,4 @@
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Journal } from './entities/journal.entity';
@@ -14,6 +14,8 @@ import { toIsoDate } from '../common/dates';
  */
 @Injectable()
 export class JournalEntryNumberingService {
+  constructor(private readonly numberSeries: DocumentNumbering) {}
+
   /**
    * @returns a number like `GEN-2026-000042` — journal code, fiscal year, six-digit ordinal.
    *   The ordinal keeps growing past six digits rather than wrapping, so a busy journal produces a
@@ -25,13 +27,13 @@ export class JournalEntryNumberingService {
     journal: Journal,
     entryDate: Date,
   ): Promise<string> {
-    return this.allocateForScope(
-      manager,
-      organizationId,
-      journal.id,
-      journal.code,
-      await this.seriesYear(manager, organizationId, entryDate),
-    );
+    // One series per journal, in the platform's numbering (ARQ-04): it was a row of this module's
+    // `journal_entry_sequences`, which every other module also wrote into by raw SQL. The journal's
+    // code is the series' prefix when it starts; from then on the company edits it in Settings.
+    return this.numberSeries.allocate(manager, organizationId, 'JOURNAL_ENTRY', {
+      year: await this.seriesYear(manager, organizationId, entryDate),
+      scope: { id: journal.id, label: journal.code },
+    });
   }
 
   /**
@@ -72,18 +74,4 @@ export class JournalEntryNumberingService {
     // throw on the same shape of value.
     return row ? Number(toIsoDate(row.end_date).slice(0, 4)) : entryDate.getUTCFullYear();
   }
-
-  /** The same guarantee for any other document; see `shared/numbering/document-numbers`. */
-  allocateForScope(
-    manager: EntityManager,
-    organizationId: string,
-    scopeId: string,
-    prefix: string,
-    year: number,
-  ): Promise<string> {
-    return allocateDocumentNumber(manager, organizationId, scopeId, prefix, year);
-  }
 }
-
-/** Kept under its old name for the callers in this module's neighbours. */
-export const SEQUENCE_SCOPE = DOCUMENT_SEQUENCE_SCOPE;

@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 import type { ProductCode, ProductLifecycle } from '@virtex/shared/types';
 
@@ -9,6 +10,7 @@ import type { ProductCode, ProductLifecycle } from '@virtex/shared/types';
  * Named for the catalogue: `Product` is the inventory's item, and two entities with one name are
  * one name too many for TypeORM, which resolves relations declared by name.
  */
+@Audited()
 @Entity({ name: 'products', schema: 'control_plane' })
 @Check('CHK_control_plane_products_code', `"code" ~ '^[a-z][a-z0-9-]*$'`)
 @Check('CHK_control_plane_products_lifecycle', `"lifecycle" IN ('planned', 'preview', 'ga', 'retired')`)

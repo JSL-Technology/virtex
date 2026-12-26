@@ -81,6 +81,8 @@ export class TillStore {
   // ── Company context ──────────────────────────────────────────────────────────
   readonly context = signal<PosContext | null>(null);
   readonly currency = computed(() => this.context()?.currency ?? null);
+  /** The currency every amount on the ticket is rounded in; empty (two decimals) before sign-in. */
+  readonly roundingCurrency = computed(() => this.currency() ?? '');
   readonly standardRate = computed(() => this.context()?.standardTaxRate ?? 0);
   readonly taxNeedsConfiguration = computed(
     () => this.context()?.taxRequiresConfiguration === true,
@@ -138,7 +140,7 @@ export class TillStore {
   /** The line the keyboard acts on (+, −, Delete). */
   readonly selectedId = signal<string | null>(null);
   readonly totals = computed(() =>
-    cartTotals(this.lines(), this.standardRate()),
+    cartTotals(this.lines(), this.roundingCurrency(), this.standardRate()),
   );
   readonly charging = signal(false);
   /** The sale just completed, for the receipt dialog. */
@@ -214,7 +216,7 @@ export class TillStore {
         next: (items) => {
           this.catalogue.set(items);
           // Keep the open ticket's prices and stock limits current with what was just read.
-          this.lines.update((lines) => repriceCart(lines, items));
+          this.lines.update((lines) => repriceCart(lines, items, this.roundingCurrency()));
         },
         error: () => {
           this.catalogueError.set(true);
@@ -328,7 +330,7 @@ export class TillStore {
       this.toast.warning('pos.out_of_stock_named', { name: item.name });
       return false;
     }
-    const change = addToCart(this.lines(), item, quantity);
+    const change = addToCart(this.lines(), item, quantity, this.roundingCurrency());
     if (change.refused) {
       this.toast.warning('pos.not_enough_stock', {
         name: item.name,
@@ -350,7 +352,7 @@ export class TillStore {
   }
 
   setQuantity(productId: string, quantity: number): void {
-    const change = setQuantity(this.lines(), productId, quantity);
+    const change = setQuantity(this.lines(), productId, quantity, this.roundingCurrency());
     if (change.refused) {
       const line = this.lines().find((l) => l.productId === productId);
       this.toast.warning('pos.not_enough_stock', {
@@ -424,7 +426,7 @@ export class TillStore {
     ]);
     this.writeParked();
     // Re-priced against today's catalogue: a parked ticket may be hours old.
-    this.lines.set(repriceCart(ticket.lines, this.catalogue()));
+    this.lines.set(repriceCart(ticket.lines, this.catalogue(), this.roundingCurrency()));
     this.customer.set(ticket.customer);
     this.customerTaxId.set(ticket.customerTaxId ?? '');
     this.selectedId.set(ticket.lines.at(-1)?.productId ?? null);
@@ -469,7 +471,7 @@ export class TillStore {
           total: totals.total,
           ...(customer ? { customerName: customer } : {}),
           ...(customerTaxId ? { customerTaxId } : {}),
-          payments: tenders(draft, totals.total),
+          payments: tenders(draft, totals.total, this.roundingCurrency()),
         },
         key,
       )
@@ -542,8 +544,8 @@ export class TillStore {
         shift,
         lines,
         totals,
-        payments: tenders(draft, totals.total),
-        changeDue: changeDue(draft, totals.total),
+        payments: tenders(draft, totals.total, this.roundingCurrency()),
+        changeDue: changeDue(draft, totals.total, this.roundingCurrency()),
         customerName,
         customerTaxId,
         attemptKey: this.lostAttempt,

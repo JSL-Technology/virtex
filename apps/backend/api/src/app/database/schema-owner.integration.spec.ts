@@ -7,6 +7,7 @@ import { TenantIsolationCheck } from '../shared/tenancy/tenant-isolation.check';
  * R-14: no managed PostgreSQL grants a superuser, so the schema's owner has to be able to maintain it
  * as a plain role. Each case runs as one, on a table of its own, and leaves nothing behind.
  */
+// AUDIT-005: administrator by design — the subject is what the schema's owner can maintain as a plain role (R-14); each case creates its own plain role and switches to it, and to virtex_app, explicitly.
 describeWithDb('the owner of the schema, when it is no superuser', () => {
   let ds: DataSource;
   let q: QueryRunner;

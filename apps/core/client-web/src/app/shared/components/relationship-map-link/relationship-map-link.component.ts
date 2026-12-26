@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
@@ -6,7 +7,7 @@ import { AuthService } from '../../../core/services/auth';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 
 /** The permission that opens the map. The map itself then filters each document by its module's. */
-export const RELATIONSHIP_MAP_PERMISSION = 'relationship_map:view';
+export const RELATIONSHIP_MAP_PERMISSION = PERMISSIONS.RELATIONSHIP_MAP_VIEW;
 
 /** Where a document's map lives. Kept here so every caller builds the same address. */
 export function relationshipMapPath(type: string, id: string): string {

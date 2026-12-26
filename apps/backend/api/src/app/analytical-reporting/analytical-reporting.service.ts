@@ -1,135 +1,91 @@
-import { LEDGER_STATUSES_SQL } from '../contracts/accounting/ledger-statuses.contract';
-
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, SelectQueryBuilder } from 'typeorm';
+import { SelectQueryBuilder } from 'typeorm';
 import { AnalyticalQueryDto, PaginationOptionsDto } from './dto/analytical-query.dto';
-import { Dimension } from '../dimensions/entities/dimension.entity';
 import { BadRequestError } from '../i18n/localized.exception';
 import { LocalizedMessage } from '../i18n/localized-message';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
+/** What `analytics_fact_drift()` reports for the current tenant. */
+export interface AnalyticalFactDrift {
+  /** Ledger rows the cube should hold and does not, or holds with different values. */
+  readonly missing: number;
+  /** Rows the cube holds that the ledger no longer has. */
+  readonly unexpected: number;
+}
+
+/**
+ * The analytical cube (AUDIT-003).
+ *
+ * ## Where the data comes from
+ *
+ * `analytical_ledger_facts` (migration `1790140800000-AnalyticalLedgerFacts`): one row per ledger
+ * valuation of a posted line. It is a TABLE with `tenant_isolation`, FORCE included — not the
+ * materialized view it replaces, which PostgreSQL cannot put a policy on — and the database keeps
+ * it current in the same transaction that changes the ledger. The application role may only read
+ * it, and may call two functions: `analytics_rebuild_organization()` and `analytics_fact_drift()`,
+ * both bounded by the session's organization.
+ *
+ * Nothing here issues DDL. Adding a dimension used to mean `DROP` + `CREATE MATERIALIZED VIEW`
+ * from a request; dimensions are now keys of a `jsonb` object, so a new one is new data.
+ */
 @Injectable()
 export class AnalyticalReportingService {
   private readonly logger = new Logger(AnalyticalReportingService.name);
-  private readonly VIEW_NAME = 'analytical_report_data';
+  private readonly TABLE = 'analytical_ledger_facts';
 
-  constructor(private readonly dataSource: DataSource) {}
+  /** Columns of the table a query may name directly. Anything else is read as a dimension. */
+  private static readonly COLUMNS: ReadonlySet<string> = new Set([
+    'journal_entry_id',
+    'journal_entry_line_id',
+    'ledger_id',
+    'date',
+    'year',
+    'month',
+    'quarter',
+    'account_id',
+    'account_code',
+    'account_name',
+    'account_type',
+    'account_category',
+    'debit',
+    'credit',
+    'net_change',
+  ]);
+
+  private static readonly MEASURES: ReadonlySet<string> = new Set(['debit', 'credit', 'net_change']);
+
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /**
-   * Reconstruye la vista materializada compartida.
+   * Recomputes the current company's facts from its ledger.
    *
-   * ## Por qué ya no recibe un `organizationId`
-   *
-   * Lo recibía, y leía `find(Dimension, { where: { organizationId } })` — las dimensiones de UN
-   * inquilino— para después hacer `DROP` y `CREATE` de `analytical_report_data`, que es **una sola
-   * vista para toda la instalación**. El efecto era cruzado y silencioso: el administrador de A
-   * reconstruía la vista con las columnas de A, y las dimensiones de B desaparecían, de modo que
-   * toda consulta analítica de B que las agrupara pasaba a fallar con `column ... does not exist`.
-   * Una acción de un cliente degradaba el producto de otro.
-   *
-   * Un objeto compartido se deriva de datos compartidos. Las columnas salen ahora de TODAS las
-   * dimensiones de la instalación, deduplicadas por el nombre de columna que producen, así que la
-   * vista contiene la unión y ningún inquilino puede quitarle una columna a otro. El acceso sigue
-   * acotado por el `WHERE organization_id` de `query`, y las columnas de dimensión ajenas salen
-   * NULL para quien no las usa, que es lo que ya ocurría con una dimensión no informada.
-   *
-   * La ruta que llega aquí exige además un permiso de plataforma y un step-up de un solo uso
-   * (`analytical-reporting.controller.ts`), porque esto destruye y recrea un objeto del que
-   * depende el reporting de todos los clientes.
-   *
-   * `tenant-scope-guard-allow`: la lectura es deliberadamente de toda la instalación, y ese es
-   * justo el arreglo — acotarla por inquilino es lo que producía el defecto descrito arriba.
+   * The facts are maintained by triggers, so this is a repair, not a routine step: it exists for
+   * the drift the hourly check finds, and for an operator who wants to be sure. It touches only the
+   * calling tenant's rows — the function reads `app.current_organization` and refuses to run
+   * without it — so no customer's action can change what another customer sees, which is what the
+   * old `DROP`/`CREATE` of a shared view did.
    */
-  async synchronizeView(): Promise<LocalizedMessage> {
-    const dimensions = await this.dataSource.manager.find(Dimension);
-    const viewName = this.VIEW_NAME;
-
-    this.logger.log(`Iniciando sincronización de la vista materializada. ${dimensions.length} dimensiones encontradas en la instalación.`);
-
-
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
+  async rebuildFacts(): Promise<LocalizedMessage> {
     try {
-
-      await queryRunner.query(`DROP MATERIALIZED VIEW IF EXISTS "${viewName}"`);
-
-
-      // Una columna por NOMBRE DE COLUMNA distinto, no por fila de `dimensions`: dos inquilinos
-      // que llaman igual a su centro de coste comparten la columna `cost_center`, y sin
-      // deduplicar el `CREATE` fallaría con "column specified more than once".
-      //
-      // El nombre entra en DOS sitios y los dos se sanean. Antes solo se saneaba el alias:
-      //
-      //     `jel.dimensions ->> '${dim.name}' AS "${this.sanitizeColumnName(dim.name)}"`
-      //                        ^^^^^^^^^^^^ crudo, dentro de un literal SQL
-      //
-      // Lo que impedía la inyección era que `sanitizeColumnName` lanzara al evaluar la MISMA
-      // plantilla, antes de que la cadena llegara a `query()`. Funcionaba por el orden de
-      // evaluación de un template literal, no por diseño: separar el alias del valor, o añadir
-      // una columna sin alias, habría abierto el agujero sin que nada fallara. Ahora el literal
-      // lleva su propio escapado y el DTO restringe el juego de caracteres (`CreateDimensionDto`).
-      const seen = new Map<string, string>();
-      for (const dim of dimensions) {
-        const column = this.sanitizeColumnName(dim.name);
-        if (!seen.has(column)) seen.set(column, dim.name);
-      }
-
-      const dynamicDimensionColumns = [...seen.entries()]
-        .map(([column, rawName]) => `jel.dimensions ->> ${this.quoteLiteral(rawName)} AS "${column}"`)
-        .join(',\n');
-
-
-      const viewQuery = `
-          CREATE MATERIALIZED VIEW "${viewName}" AS
-          SELECT
-              je.id AS journal_entry_id,
-              jel.id AS journal_entry_line_id,
-              je.organization_id,
-              jlv.ledger_id,
-              je.date,
-              EXTRACT(YEAR FROM je.date) AS year,
-              EXTRACT(MONTH FROM je.date) AS month,
-              EXTRACT(QUARTER FROM je.date) AS quarter,
-              jel.account_id,
-              (SELECT string_agg(seg."value", '-' ORDER BY seg."order")
-                   FROM "account_segments" seg
-                  WHERE seg."account_id" = acc."id") AS account_code,
-              acc.name AS account_name,
-              acc.type AS account_type,
-              acc.category AS account_category,
-              jlv.debit,
-              jlv.credit,
-              (jlv.debit - jlv.credit) AS net_change
-              ${dynamicDimensionColumns ? `, ${dynamicDimensionColumns}` : ''}
-          FROM
-              journal_entry_lines jel
-          INNER JOIN journal_entries je ON jel.journal_entry_id = je.id
-          INNER JOIN accounts acc ON jel.account_id = acc.id
-          INNER JOIN journal_entry_line_valuations jlv ON jlv.journal_entry_line_id = jel.id
-          WHERE je.status IN ${LEDGER_STATUSES_SQL};
-      `;
-
-      await queryRunner.query(viewQuery);
-
-
-      await queryRunner.query(`CREATE UNIQUE INDEX ON "${viewName}" (journal_entry_line_id, ledger_id);`);
-      await queryRunner.query(`CREATE INDEX ON "${viewName}" (organization_id, ledger_id, date);`);
-      await queryRunner.query(`CREATE INDEX ON "${viewName}" (account_id);`);
-      for (const column of seen.keys()) {
-        await queryRunner.query(`CREATE INDEX ON "${viewName}" ("${column}");`);
-      }
-
-      await queryRunner.commitTransaction();
-      this.logger.log(`Vista materializada "${viewName}" sincronizada exitosamente.`);
-      return { messageKey: 'analytical_reporting.materialized_view_has_synchronized_rebuilt_with' };
+      const [{ written }] = await this.db.query(
+        `SELECT "public".analytics_rebuild_organization()::text AS written`,
+      );
+      this.logger.log(`Analytical facts rebuilt: ${written} row(s).`);
+      return { messageKey: 'analytical_reporting.facts_rebuilt_p1', messageParams: { p1: written } };
     } catch (error) {
-      await queryRunner.rollbackTransaction();
-      this.logger.error('Fallo la sincronización de la vista materializada.', (error as Error).stack);
-      throw new BadRequestError('analytical_reporting.analytical_view_could_not_synchronized_p1', { p1: (error as Error).message });
-    } finally {
-      await queryRunner.release();
+      this.logger.error('Rebuilding the analytical facts failed.', (error as Error).stack);
+      throw new BadRequestError('analytical_reporting.analytical_view_could_not_synchronized_p1', {
+        p1: (error as Error).message,
+      });
     }
+  }
+
+  /** How far the current company's facts are from its ledger. Zero and zero is current. */
+  async drift(): Promise<AnalyticalFactDrift> {
+    const [row] = await this.db.query(
+      `SELECT "missing"::int AS missing, "unexpected"::int AS unexpected FROM "public".analytics_fact_drift()`,
+    );
+    return { missing: Number(row.missing), unexpected: Number(row.unexpected) };
   }
 
   async query(
@@ -140,11 +96,14 @@ export class AnalyticalReportingService {
     const { ledgerId, measures, dimensions = [], filters = [] } = queryDto;
     const { page, limit } = paginationDto;
 
-    const qb = this.dataSource.createQueryBuilder()
-      .from(this.VIEW_NAME, 'ard')
+    // The policy bounds the rows already; the `WHERE` stays because it is also the index's
+    // leading column, and because a query that does not say whose data it reads is a query
+    // nobody can review.
+    const qb = this.db.manager
+      .createQueryBuilder()
+      .from(this.TABLE, 'ard')
       .where('ard.organization_id = :organizationId', { organizationId })
       .andWhere('ard.ledger_id = :ledgerId', { ledgerId });
-
 
     if (queryDto.period) {
       qb.andWhere('ard.date BETWEEN :startDate AND :endDate', {
@@ -153,43 +112,54 @@ export class AnalyticalReportingService {
       });
     }
 
-
     filters.forEach((filter, index) => {
       const paramName = `filter_val_${index}`;
-      const sanitizedField = `ard."${this.sanitizeColumnName(filter.field)}"`;
+      const field = this.fieldExpression(filter.field);
       switch (filter.operator) {
         case 'eq':
-          qb.andWhere(`${sanitizedField} = :${paramName}`, { [paramName]: filter.value });
+          if (field.dimension) {
+            // Containment, so the GIN index on `dimensions` serves it.
+            qb.andWhere(`ard.dimensions @> CAST(:${paramName} AS jsonb)`, {
+              [paramName]: JSON.stringify({ [field.dimension]: String(filter.value) }),
+            });
+          } else {
+            qb.andWhere(`${field.sql} = :${paramName}`, { [paramName]: filter.value });
+          }
           break;
         case 'neq':
-          qb.andWhere(`${sanitizedField} != :${paramName}`, { [paramName]: filter.value });
+          qb.andWhere(`${field.sql} IS DISTINCT FROM :${paramName}`, {
+            [paramName]: field.dimension ? String(filter.value) : filter.value,
+          });
           break;
         case 'in':
           if (!Array.isArray(filter.value)) throw new BadRequestError('analytical_reporting.value_operator_must_array');
-          qb.andWhere(`${sanitizedField} IN (:...${paramName})`, { [paramName]: filter.value });
+          qb.andWhere(`${field.sql} IN (:...${paramName})`, {
+            [paramName]: field.dimension ? filter.value.map(String) : filter.value,
+          });
           break;
         default:
           throw new BadRequestError('analytical_reporting.unsupported_filter_operator_operator', { operator: filter.operator });
       }
     });
 
-
-    measures.forEach(measure => {
-      qb.addSelect(`SUM(ard.${measure})`, `"${measure}"`);
+    measures.forEach((measure) => {
+      // The DTO restricts these; a second check here keeps the SQL safe if it is ever loosened.
+      if (!AnalyticalReportingService.MEASURES.has(measure)) {
+        throw new BadRequestError('analytical_reporting.dimension_field_name_contains_invalid_characters', { name: measure });
+      }
+      qb.addSelect(`SUM(ard.${measure})`, measure);
     });
 
-    dimensions.forEach(dim => {
-      const sanitizedDim = `"${this.sanitizeColumnName(dim)}"`;
-      qb.addSelect(`ard.${sanitizedDim}`, sanitizedDim);
-      qb.groupBy(`ard.${sanitizedDim}`);
-      qb.orderBy(`ard.${sanitizedDim}`);
+    // Every dimension is grouped and ordered by — `groupBy`/`orderBy` replace what came before, so
+    // asking for two dimensions used to group by the last one only and fail.
+    dimensions.forEach((dim) => {
+      const field = this.fieldExpression(dim);
+      qb.addSelect(field.sql, field.alias);
+      qb.addGroupBy(field.sql);
+      qb.addOrderBy(field.sql);
     });
-    
 
-    const countQuery = qb.clone().select('COUNT(*) as count');
-    const totalResult = await countQuery.getRawOne();
-    const totalItems = parseInt(totalResult.count, 10);
-
+    const totalItems = await this.countRows(qb, dimensions.length > 0);
 
     qb.offset((page - 1) * limit);
     qb.limit(limit);
@@ -204,29 +174,35 @@ export class AnalyticalReportingService {
         itemsPerPage: limit,
         totalPages: Math.ceil(totalItems / limit),
         currentPage: page,
-      }
+      },
     };
   }
 
   /**
-   * Recalcula las filas. No cambia la forma de la vista.
-   *
-   * Devuelve un mensaje y ya no se traga el error en silencio: el controlador espera esta promesa,
-   * así que un fallo llega al llamante como un 400 con su causa en lugar de quedar solo en un log
-   * que nadie lee mientras la interfaz dice que todo fue bien.
+   * How many rows the query returns. With dimensions, that is the number of GROUPS: `COUNT(*)` on
+   * the grouped query returned one count per group, and the first group's size was reported as the
+   * total. Without dimensions the query aggregates to exactly one row.
    */
-  async refreshMaterializedView(): Promise<LocalizedMessage> {
-    this.logger.log('Refrescando la vista materializada de reportes analíticos...');
-    try {
-      await this.dataSource.query(`REFRESH MATERIALIZED VIEW CONCURRENTLY "${this.VIEW_NAME}"`);
-      this.logger.log('Vista materializada refrescada exitosamente.');
-      return { messageKey: 'analytical_reporting.materialized_view_refreshed' };
-    } catch (error) {
-      this.logger.error('Fallo al refrescar la vista materializada. Puede que necesite ser recreada.', (error as Error).stack);
-      throw new BadRequestError('analytical_reporting.analytical_view_could_not_synchronized_p1', {
-        p1: (error as Error).message,
-      });
+  private async countRows(qb: SelectQueryBuilder<any>, grouped: boolean): Promise<number> {
+    if (!grouped) return 1;
+    const [sql, parameters] = qb.getQueryAndParameters();
+    const [row] = await this.db.query(`SELECT COUNT(*)::int AS count FROM (${sql}) AS "groups"`, parameters);
+    return Number(row.count);
+  }
+
+  /**
+   * The SQL for a field a query names: a column of the table, or a key of `dimensions`.
+   *
+   * The name is validated against a closed character set before it reaches the SQL, and a
+   * dimension key is written as an escaped literal — a bound parameter would do as well in the
+   * `WHERE`, but not in a `GROUP BY` that has to repeat the select expression exactly.
+   */
+  private fieldExpression(name: string): { sql: string; alias: string; dimension?: string } {
+    const column = this.sanitizeColumnName(name);
+    if (AnalyticalReportingService.COLUMNS.has(column)) {
+      return { sql: `ard."${column}"`, alias: column };
     }
+    return { sql: `(ard.dimensions ->> ${this.quoteLiteral(column)})`, alias: column, dimension: column };
   }
 
   private sanitizeColumnName(name: string): string {
@@ -236,18 +212,7 @@ export class AnalyticalReportingService {
     return name.replace(/ /g, '_').toLowerCase();
   }
 
-  /**
-   * Un literal SQL, escapado.
-   *
-   * `->> 'nombre'` no admite un parámetro enlazado dentro de `CREATE MATERIALIZED VIEW` —la
-   * definición de la vista se guarda expandida, no preparada—, así que el valor tiene que ir en el
-   * texto. Que vaya escapado y no crudo es la diferencia entre una defensa y una coincidencia: el
-   * DTO ya restringe el juego de caracteres, y esto sigue siendo correcto aunque alguien afloje
-   * esa regla o llegue una fila escrita antes de que existiera.
-   *
-   * Duplicar la comilla simple es el escapado que define el estándar SQL para un literal, y es lo
-   * que hace `quote_literal` de PostgreSQL.
-   */
+  /** A SQL literal, escaped as the standard defines it (what PostgreSQL's `quote_literal` does). */
   private quoteLiteral(value: string): string {
     return `'${value.replace(/'/g, "''")}'`;
   }

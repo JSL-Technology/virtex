@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { FixedAssetCategory, MeasurementModel, SurplusTransfer, type TaxDepreciationMethod } from './entities/fixed-asset-category.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { AccountType } from '../chart-of-accounts/enums/account-enums';
@@ -11,6 +11,7 @@ import { assertNotInUse } from '../common/database/dependents';
 import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
 import { organizationMarket } from '../organizations/contracts/market.contract';
 import { marketFor, type MarketTaxDepreciation, type MarketTaxDepreciationCategory } from '../markets';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** The market's tax categories, as the category form offers them. */
@@ -59,17 +60,17 @@ async function assertCategoryAccount(manager: EntityManager, organizationId: str
  */
 @Injectable()
 export class FixedAssetCategoriesService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /** The company's categories, by code; the inactive ones only when asked. */
   findAll(organizationId: string, includeInactive = false): Promise<FixedAssetCategory[]> {
-    return this.dataSource.getRepository(FixedAssetCategory).find({
+    return this.db.getRepository(FixedAssetCategory).find({
       where: includeInactive ? { organizationId } : { organizationId, isActive: true },
       order: { code: 'ASC' },
     });
   }
 
-  async findOne(id: string, organizationId: string, manager: EntityManager = this.dataSource.manager): Promise<FixedAssetCategory> {
+  async findOne(id: string, organizationId: string, manager: EntityManager = this.db.manager): Promise<FixedAssetCategory> {
     const category = await manager.findOne(FixedAssetCategory, { where: { id, organizationId } });
     if (!category) throw new NotFoundError('fixed_assets.category_not_found', { id });
     return category;
@@ -80,12 +81,12 @@ export class FixedAssetCategoriesService {
    * company then states the rate of each of its own categories.
    */
   async taxCatalogue(organizationId: string): Promise<TaxCategoryCatalogue | null> {
-    const { country } = await organizationMarket(this.dataSource.manager, organizationId);
+    const { country } = await organizationMarket(this.db.manager, organizationId);
     return catalogueOf(marketFor(country).accounting.taxDepreciation);
   }
 
   async create(dto: CreateFixedAssetCategoryDto, organizationId: string): Promise<FixedAssetCategory> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const code = normaliseCode(dto.code);
       await this.assertCodeFree(manager, organizationId, code);
       const market = await this.marketTaxDepreciation(manager, organizationId);
@@ -132,7 +133,7 @@ export class FixedAssetCategoriesService {
    * what they were registered with.
    */
   async update(id: string, dto: UpdateFixedAssetCategoryDto, organizationId: string): Promise<FixedAssetCategory> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const category = await manager.findOne(FixedAssetCategory, { where: { id, organizationId }, lock: { mode: 'pessimistic_write' } });
       if (!category) throw new NotFoundError('fixed_assets.category_not_found', { id });
 
@@ -188,7 +189,7 @@ export class FixedAssetCategoriesService {
    * keep it, and it is no longer offered for new ones.
    */
   async remove(id: string, organizationId: string): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const category = await this.findOne(id, organizationId, manager);
       await assertNotInUse(manager, 'fixed_asset_categories', category.id, 'fixed_assets.category_in_use');
       await manager.delete(FixedAssetCategory, { id, organizationId });

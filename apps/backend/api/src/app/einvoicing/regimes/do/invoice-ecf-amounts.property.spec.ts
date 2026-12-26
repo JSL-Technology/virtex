@@ -1,7 +1,7 @@
 import { EntityManager } from 'typeorm';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
-import { computeDocument } from '../../../invoices/sales-tax.engine';
+import { computeDocument } from '../../../taxes/contracts/tax-engine';
 import { DgiiRegimeAdapter } from './dgii.adapter';
 import { EcfXmlBuilderService } from './ecf-xml-builder.service';
 import { EcfValidatorService } from './ecf-validator.service';

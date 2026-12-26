@@ -3,7 +3,6 @@ import { ReconciliationAccountSettings } from './entities/reconciliation-account
 import { ReconciliationAutoOutcome } from './entities/reconciliation-auto-outcome.entity';
 import { ReconciliationAssistService } from './reconciliation-assist.service';
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { ReconciliationController } from './reconciliation.controller';
 import { ReconciliationService } from './reconciliation.service';
 import { CsvParserService } from './parsers/csv-parser.service';
@@ -16,11 +15,12 @@ import { JournalEntriesModule } from '../journal-entries/journal-entries.module'
 import { ChartOfAccountsModule } from '../chart-of-accounts/chart-of-accounts.module';
 import { AuthModule } from '../auth/auth.module';
 import { ReconciliationClosingBlockersProvider } from './reconciliation-closing-blockers.provider';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
     // Only the entities this module owns.
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       ReconciliationSettings,
       BankStatement,
       BankTransaction,

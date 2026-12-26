@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import type { HttpResponse as Response, HttpRequest as Request } from '../common/http/http.types';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
-import { GoogleRecaptchaGuard } from '@nestlab/google-recaptcha';
+import { HumanVerificationGuard } from './captcha/human-verification';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import { AuthService } from './auth.service';
@@ -187,7 +187,7 @@ export class AuthMfaController {
 
   @Post('send-public-verification')
   @Public()
-  @UseGuards(ThrottlerGuard, GoogleRecaptchaGuard)
+  @UseGuards(ThrottlerGuard, HumanVerificationGuard)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: 'Send a verification code for unauthenticated users (email or phone)' })
   async sendPublicVerification(
@@ -203,7 +203,7 @@ export class AuthMfaController {
 
   @Post('verify-public-code')
   @Public()
-  @UseGuards(ThrottlerGuard, GoogleRecaptchaGuard)
+  @UseGuards(ThrottlerGuard, HumanVerificationGuard)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: 'Verify a public code for unauthenticated users' })
   async verifyPublicCode(

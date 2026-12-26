@@ -1,3 +1,4 @@
+import { Audited } from '../../../audit/audited.decorator';
 import {
   Check,
   Column,
@@ -53,6 +54,7 @@ export enum SourcingRule {
  * Rates carry effective dates because they change by ordinance mid-year, and a document issued in
  * March must keep being priced at March's rate when it is credited in July.
  */
+@Audited()
 @Entity({ name: 'tax_jurisdictions' })
 @Index('IDX_tax_jurisdictions_lookup', [
   'organizationId',

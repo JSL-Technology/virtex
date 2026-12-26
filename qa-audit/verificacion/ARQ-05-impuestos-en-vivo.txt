@@ -1,0 +1,26 @@
+Catálogo: ITBIS 18%=18%, ITBIS Exento 0%=0%, ITBIS Tasa Reducida 16%=16%
+
+== Vista previa de OC: redondeo por línea (3 × 0.30 al 18 %) ==
+200 {"lines":[{"amount":0.3,"taxRate":0.18,"taxId":"3ba80bb7-2723-4ec7-b9e5-6aca9cf4a78a","taxAmount":0.05},{"amount":0.3,"taxRate":0.18,"taxId":"3ba80bb7-2723-4ec7-b9e5-6aca9cf4a78a","taxAmount":0.05},{"amount":0.3,"taxRate":0.18,"taxId":"3ba80bb7-2723-4ec7-b9e5-
+== Vista previa en JPY (sin decimales): 1003 al 18 % ==
+200 {"lines":[{"amount":1003,"taxRate":0.18,"taxId":"3ba80bb7-2723-4ec7-b9e5-6aca9cf4a78a","taxAmount":181}],"subtotal":1003,"taxTotal":181,"total":1184}
+== Tasa no vigente (7 %) ==
+400 {"statusCode":400,"code":"invoices.tax_rate_rate_not_valid_country","messageKey":"invoices.tax_rate_rate_not_valid_country","params":{"rate":"7.00%","countryCode":"DO","allowed":"0%, 18%, 16%"},"timestamp":"2026-12-09T13:23:33.281Z","path":"/api/v1/procurement
+== Tasa que contradice el impuesto nombrado (16 % con 18 %) ==
+400 {"statusCode":400,"code":"taxes.line_rate_differs_from_tax","messageKey":"taxes.line_rate_differs_from_tax","params":{"line":1,"rate":"18.00%","expected":"16.00%"},"timestamp":"2026-12-09T13:23:33.302Z","path":"/api/v1/procurement/orders/preview"}
+
+== OC creada con tasa suelta 18 %: el servidor la vincula a su impuesto ==
+201 PO-2026-000017 subtotal 0.9 impuesto 0.16 total 1.06
+línea → [{"taxRate":0.18,"taxId":"3ba80bb7-2723-4ec7-b9e5-6aca9cf4a78a","esITBIS18":true}]
+== OC rechazada con tasa no vigente ==
+400 {"statusCode":400,"code":"invoices.tax_rate_rate_not_valid_country","messageKey":"invoices.tax_rate_rate_not_valid_country","params":{"rate":"7.00%","countryCode":"DO","allowed":"0%, 18%, 16%"},"timestamp":"2026-12-09T13:23:33.460Z","path":"/api/v1/procurement
+
+== Vista previa de factura de proveedor (desde OC) ==
+200 {"lines":[{"amount":0.9,"taxRate":0.18,"taxId":"3ba80bb7-2723-4ec7-b9e5-6aca9cf4a78a","taxAmount":0.16}],"subtotal":0.9,"taxTotal":0.16,"total":1.06}
+
+== Caja: venta calculada por el motor ==
+artículo QA Producto Ficticio A precio 1500.5 tasa 0.18 → caja muestra { sub: 4501.5, tax: 810.27, total: 5311.77 }
+venta → 201 4501.5 810.27 5311.77 4501.5+810.27
+== Venta con totales que no son los del motor (1 centavo de impuesto de menos) ==
+409 {"statusCode":409,"code":"pos.totals_changed","messageKey":"pos.totals_changed","params":{"subtotal":4501.5,"tax":810.27,"total":5311.77},"timestamp":"2026-12-09T13:23:33.739Z","path":"/api/v1/pos/sales"}
+turno cerrado → 201

@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, Column, Index } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformer } from '../../common/database/numeric.transformer';
@@ -45,6 +46,7 @@ export enum ConceptCalculation {
  * the engine. Statutory concepts (AFP/SFS/ISR) are seeded as system rows so the payslip can carry
  * them as named lines while their amounts come from the versioned parameters.
  */
+@Audited()
 @Entity('payroll_concepts')
 @Index('IDX_payroll_concept_org_code', ['organizationId', 'code'], { unique: true })
 export class PayrollConcept extends BaseEntity {

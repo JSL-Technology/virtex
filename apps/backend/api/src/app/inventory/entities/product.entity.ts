@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ProductCategory } from './product-category.entity';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
@@ -42,6 +43,7 @@ export enum ProductKind {
   SERVICE = 'SERVICE',
 }
 
+@Audited()
 @Entity({ name: 'products' })
 @Index(['organizationId', 'sku'], { unique: true, where: '"sku" IS NOT NULL' })
 @Index(['organizationId', 'name'], { unique: true })

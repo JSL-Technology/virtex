@@ -1,5 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { type CursorQueryDto, decodeCursor, DEFAULT_PAGE_SIZE, encodeCursor } from '../common/public-api/cursor-page';
 import { UploadInspector } from '../common/uploads/upload-inspector';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
@@ -21,6 +21,7 @@ import {
   BillCaptureService,
   type BillCaptureSuggestion,
 } from './bill-capture.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** A supplier's electronic document the company's receptor accepted, and the bill entered from it. */
 export interface ReceivedPurchaseDocument {
@@ -80,7 +81,7 @@ interface ReceivedRow {
 @Injectable()
 export class ReceivedBillsService implements RecordedPurchases, OnModuleInit {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly capture: BillCaptureService,
     private readonly inspector: UploadInspector,
     private readonly verification: ReceivedDocumentVerifierRegistry,
@@ -122,7 +123,7 @@ export class ReceivedBillsService implements RecordedPurchases, OnModuleInit {
     { pending = false, cursor, limit = DEFAULT_PAGE_SIZE }: CursorQueryDto & { pending?: boolean } = {},
   ): Promise<{ items: ReceivedPurchaseDocument[]; nextCursor: string | null }> {
     let after = cursor ? decodeCursor(cursor) : null;
-    return withTenant(this.dataSource, organizationId, async () => {
+    return this.db.within(organizationId, async () => {
       const found: Array<{ row: ReceivedRow; answer: ReceivedDocumentAnswer | null }> = [];
       // Which ones the company refused is electronic invoicing's to say, so they are left out of what
       // was read, and more is read until the page is full or there is no more.
@@ -146,7 +147,7 @@ export class ReceivedBillsService implements RecordedPurchases, OnModuleInit {
   }
 
   private rowsAfter(organizationId: string, after: { at: string; id: string } | null, notEntered: boolean, atMost: number): Promise<ReceivedRow[]> {
-    return this.dataSource.query(
+    return this.db.query(
       `SELECT r."id", r."country_code", r."issuer_tax_id", r."issuer_name", r."document_number", r."document_type",
               to_char(r."issue_date", 'YYYY-MM-DD') AS issue_date, r."total", r."received_at", r."received_at"::text AS position,
               r."authority_status", r."authority_checked_at",
@@ -209,8 +210,8 @@ export class ReceivedBillsService implements RecordedPurchases, OnModuleInit {
     if (verdict.checked && verdict.status === ReceivedAuthorityStatus.NOT_FOUND) {
       throw new BadRequestError('accounts_payable.received_document_not_found_at_authority');
     }
-    return withTenant(this.dataSource, organizationId, async () => {
-      const manager = this.dataSource.manager;
+    return this.db.within(organizationId, async () => {
+      const manager = this.db.manager;
       const [row]: Array<{
         kind: string;
         status: string;

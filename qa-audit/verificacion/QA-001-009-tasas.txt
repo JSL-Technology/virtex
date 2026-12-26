@@ -1,0 +1,14 @@
+API preview discountRate=1 → 400 {"fieldErrors":[{"property":"lineItems.0.discountRate","key":"validation.constraints.rate_range","params":{"property":"validation.fields.discount_rate","min":0,"max":99.99}}]}
+API preview discountRate=0.9999 → 200 total 0.12
+API preview discountRate=0.99995 → 400 {"fieldErrors":[{"property":"lineItems.0.discountRate","key":"validation.constraints.rate_range","params":{"property":"validation.fields.discount_rate","min":0,"max":99.99}}]}
+
+UI antes (descuento 0):
+ResumenSubtotal2,000.00Impuesto360.00TotalRD$2,360.00
+
+UI con 100 % — mensaje bajo el campo: "Entre 0 % y 99.99 %"
+Nombre accesible del campo (aria-labelledby →): "Desc. %" | aria-invalid: true | aria-describedby: lineItems.0.discountRate-error
+Panel de totales con 100 %:
+Resumen Corrige los campos marcados para ver los totales. 
+
+UI tras corregir a 10 % (sin recargar):
+ResumenSubtotal1,800.00Impuesto324.00TotalRD$2,124.00

@@ -74,9 +74,9 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
     // Every schema the application owns, not only `public`: the control plane lives in its own, and
     // a table in a schema nobody declared is as uncovered as one nobody classified.
     const rows: BaseTableRow[] = await this.dataSource.query(BASE_TABLES_SQL);
-    const { unclassified, undeclaredSchemas } = coverageGaps(rows);
+    const { unclassified, undeclaredSchemas, scopedUnenforced } = coverageGaps(rows);
 
-    if (!unclassified.length && !undeclaredSchemas.length) return;
+    if (!unclassified.length && !undeclaredSchemas.length && !scopedUnenforced.length) return;
 
     const detail = [
       unclassified.length
@@ -85,20 +85,25 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
       undeclaredSchemas.length
         ? `${undeclaredSchemas.length} tabla(s) en un esquema que la aplicación no declara: ${undeclaredSchemas.join(', ')}.`
         : '',
+      // Una tabla con políticas propias (AUDIT-008) a la que le falta alguna, o sin FORCE, está tan
+      // descubierta como una sin clasificar: lo que la protegía ya no rige.
+      scopedUnenforced.length
+        ? `${scopedUnenforced.length} tabla(s) con políticas propias que no rigen: ${scopedUnenforced.join(', ')}.`
+        : '',
     ]
       .filter(Boolean)
       .join(' ');
 
     if (isDevLikeEnvironment()) {
       this.logger.warn(
-        { event: 'tenant_isolation_coverage_incomplete_dev', user, unclassified, undeclaredSchemas },
+        { event: 'tenant_isolation_coverage_incomplete_dev', user, unclassified, undeclaredSchemas, scopedUnenforced },
         `${detail} Se tolera en desarrollo; en un despliegue el arranque se detiene.`,
       );
       return;
     }
 
     this.logger.error(
-      { event: 'tenant_isolation_coverage_incomplete', user, unclassified, undeclaredSchemas },
+      { event: 'tenant_isolation_coverage_incomplete', user, unclassified, undeclaredSchemas, scopedUnenforced },
       `FATAL: ${detail}`,
     );
 

@@ -33,10 +33,11 @@ export function depreciationRunTriggerKey(trigger: DepreciationRunTrigger): stri
  * monthly job, a period close, a person, an asset's disposal — who, through which month and how
  * much. A run left no trace of its own before: its entries all said «monthly» whoever had run it.
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-depreciation-runs-page',
   standalone: true,
-  imports: [
+  imports: [CanOpenDirective, 
     FormsModule,
     ...VX_FORM_A11Y,
     RouterLink,

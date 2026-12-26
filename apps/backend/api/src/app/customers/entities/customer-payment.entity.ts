@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -44,6 +45,7 @@ export enum PaymentMethod {
  * be applied, to the cent, against invoices that already existed.
  */
 @Index('IDX_customer_payments_org_branch', ['organizationId', 'branchId'])
+@Audited()
 @Check('CHK_customer_payments_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'customer_payments' })
 @Index('IDX_customer_payments_org_date', ['organizationId', 'paymentDate'])

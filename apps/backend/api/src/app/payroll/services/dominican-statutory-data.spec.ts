@@ -1,4 +1,3 @@
-import { DataSource } from 'typeorm';
 import { PayrollParametersService } from './payroll-parameters.service';
 import { StatutoryContribution } from '../entities/statutory-contribution.entity';
 import { IncomeTaxBracket } from '../entities/income-tax-bracket.entity';
@@ -8,7 +7,11 @@ import { StatutoryResult } from '../../markets/contracts';
 
 const ee = (r: StatutoryResult, code: string) => r.contributions.find((c) => c.code === code)?.employeeAmount ?? 0;
 const er = (r: StatutoryResult, code: string) => r.contributions.find((c) => c.code === code)?.employerAmount ?? 0;
-import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * NOM-01 (audit 2026-10-31): the seeded minimum contributory wage was RD$10,000 from 2020, so the
@@ -17,18 +20,18 @@ import { describeWithDb, openTestDataSource } from '../../common/database/testin
  * audit's case: RD$150,000 a month, August 2026.
  */
 describeWithDb('Dominican statutory data as seeded', () => {
-  let dataSource: DataSource;
+  let db: AppRoleHarness;
   let parameters: PayrollParametersService;
 
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
+    db = await openAppRoleHarness();
     parameters = new PayrollParametersService(
-      dataSource.getRepository(StatutoryContribution),
-      dataSource.getRepository(IncomeTaxBracket),
-      dataSource.getRepository(StatutoryReference),
+      db.uow.getRepository(StatutoryContribution),
+      db.uow.getRepository(IncomeTaxBracket),
+      db.uow.getRepository(StatutoryReference),
     );
   });
-  afterAll(() => dataSource.destroy());
+  afterAll(() => db?.close());
 
   // NOM-02 (audit 2026-11-07): the seed said RD$10,000 from 2020 to January 2026, and this test
   // asserted it. The series is now the one with a source — TSS figures verified in the audit:
@@ -58,7 +61,7 @@ describeWithDb('Dominican statutory data as seeded', () => {
 
   it('names the legal basis of every Dominican statutory row', async () => {
     for (const table of ['payroll_statutory_contributions', 'payroll_statutory_references', 'payroll_income_tax_brackets']) {
-      const rows = await dataSource.query(`SELECT count(*)::int AS n FROM ${table} WHERE country_code = 'DO' AND (legal_basis IS NULL OR btrim(legal_basis) = '')`);
+      const rows = await db.admin.query(`SELECT count(*)::int AS n FROM ${table} WHERE country_code = 'DO' AND (legal_basis IS NULL OR btrim(legal_basis) = '')`);
       expect({ table, missing: rows[0].n }).toEqual({ table, missing: 0 });
     }
   });

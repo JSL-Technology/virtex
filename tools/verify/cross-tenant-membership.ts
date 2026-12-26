@@ -90,17 +90,28 @@ async function main() {
   check('and NOT in the other tenant', !inB.includes('users:delete'), `in B: [${inB.join(', ')}]`);
   check('the viewer right applies only in its own tenant', inB.includes('invoices:read') && !inA.includes('invoices:read'));
 
-  // The foreign key is real now.
-  let fkHeld = false;
-  try {
-    await ds.query(
-      `UPDATE users SET organization_id = '00000000-0000-4000-8000-000000000000' WHERE id = $1`,
-      [user.id],
+  // The foreign key is real now. Asked with a new row: a change of an existing person's home is
+  // refused before the key is consulted (below), and would prove the wrong thing.
+  const refusal = async (sql: string, parameters: unknown[]) =>
+    ds.query(sql, parameters).then(
+      () => null,
+      (error: { code?: string; message?: string }) => error,
     );
-  } catch {
-    fkHeld = true;
-  }
-  check('users.organization_id cannot reference a non-existent tenant', fkHeld);
+  const fk = await refusal(
+    `INSERT INTO users ("firstName", "lastName", email, organization_id) VALUES ('Sin', 'Empresa', $1, '00000000-0000-4000-8000-000000000000')`,
+    [`no-tenant-${stamp}@example.com`],
+  );
+  check('users.organization_id cannot reference a non-existent tenant', fk?.code === '23503', fk?.code ?? 'accepted');
+
+  // A home moves only when the person leaves it (`membership_leave`, UserRowSecurity1790201900000):
+  // writing the column, even to a company they belong to, is refused in this version's sessions.
+  const moved = await refusal(`UPDATE users SET organization_id = $2 WHERE id = $1`, [user.id, orgB.id]);
+  check(
+    'a home company is not moved by writing the row',
+    moved?.code === '42501' && /moves only when they leave it/.test(moved.message ?? ''),
+    moved ? `${moved.code}: ${moved.message}` : 'accepted',
+  );
+  check('and the membership of the home company is the database\'s', await membership.isMember(user.id, orgA.id));
 
   await ds.getRepository(User).delete({ id: user.id });
   await ds.getRepository(Role).delete({ id: adminRole.id });

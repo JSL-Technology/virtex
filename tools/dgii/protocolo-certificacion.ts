@@ -34,6 +34,7 @@ import { createInterface } from 'node:readline';
 import axios from 'axios';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
+import type { INestApplicationContext } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { InvoicesService } from '../../apps/backend/api/src/app/invoices/invoices.service';
@@ -48,10 +49,10 @@ import { FiscalSubmissionService } from '../../apps/backend/api/src/app/einvoici
 import { DgiiAuthService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-auth.service';
 import { DgiiTransportService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-transport.service';
 import { DgiiConfigService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-config.service';
-import { DgiiDocumentEventsService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-document-events.service';
+import { UnusedNumbersService } from '../../apps/backend/api/src/app/einvoicing/services/unused-numbers.service';
 import { EcfSignerService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/ecf-signer.service';
 import { DgiiRegimeAdapter } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii.adapter';
-import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { asCompany } from '../verify/support/as-company';
 import { externalEffectAllowed, ExternalEffect } from '../../apps/backend/api/src/app/config/external-effects';
 import { grantProbeSubscription } from '../verify/support/probe-subscription';
 
@@ -193,7 +194,7 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
   const auth = get(DgiiAuthService);
   const transport = get(DgiiTransportService);
   const config = get(DgiiConfigService);
-  const events = get(DgiiDocumentEventsService);
+  const unusedNumbers = get(UnusedNumbersService);
   const signer = get(EcfSignerService);
   const adapter = get(DgiiRegimeAdapter);
   // The active certificate as the adapter loads it to sign: active, not expired, decrypted in memory only.
@@ -212,7 +213,8 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
         address: 'Dirección del postulante', city: 'Santo Domingo', state: '01', phone: '8095550100', email: `certificacion${stamp}@example.invalid`,
       } as never);
       await grantProbeSubscription(app, org.id, plan?.id);
-      await localization.applyFiscalPackage(org, ds.manager);
+      // Taxes, chart, books and payment terms: every owner's step, in a transaction of its own as the company.
+      await organizations.provisionFiscalPackage(org);
       await organizations.update(org.id, { fiscalProfile: { tipoIngreso: '01' } } as never);
       orgId = org.id;
     }
@@ -235,7 +237,7 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
     const pfx = readFileSync(env['DGII_CERT_P12'] as string);
     const password = await readPassword();
     fingerprint = sha256(pfx);
-    await runAsTenantJob(ds, orgId, () => certificates.upload(orgId, { pfx, password, alias: 'Certificación DGII' } as never));
+    await asCompany(app, orgId, () => certificates.upload(orgId, { pfx, password, alias: 'Certificación DGII' } as never));
     const [row] = await ds.query(
       `SELECT subject_common_name, issuer_common_name, serial_number, holder_tax_id, holder_kind, is_test, not_before, not_after
          FROM signing_certificates WHERE organization_id = $1 AND is_active ORDER BY not_after DESC LIMIT 1`,
@@ -280,7 +282,7 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
   const emit = async (n: number, label: string, body: Record<string, unknown>, quantity: number) => {
     try {
       const invoice = await invoices.create({ ...body, issueDate: today, dueDate: today, currencyCode: 'DOP', lineItems: [{ productId: service.id, quantity }] } as never, orgId);
-      const settled = await settle(ds, submissions, orgId, invoice.id);
+      const settled = await settle(app, ds, submissions, orgId, invoice.id);
       const payload: string | null = settled?.payload ?? null;
       if (payload) writeFileSync(join(OUT, `${invoice.fiscalNumber}.xml`), payload);
       const evidence = {
@@ -309,7 +311,7 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
   if (e31) {
     try {
       const note = await invoices.createCreditNote({ invoiceId: e31.id, reason: 'Certificación: nota de crédito parcial', items: undefined } as never, orgId);
-      const settled = await settle(ds, submissions, orgId, note.id);
+      const settled = await settle(app, ds, submissions, orgId, note.id);
       const ok = settled && ['ACCEPTED', 'ACCEPTED_WITH_OBSERVATIONS'].includes(settled.status);
       record(8, 'E34 nota de crédito que referencia el E31', ok ? 'PASS' : 'FAIL', `${note.fiscalNumber}: ${settled?.status ?? 'sin envío'}`, { trackId: settled?.tracking_id, messages: settled?.messages });
     } catch (error) {
@@ -365,9 +367,10 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
     try {
       const [type, span] = voidSpec.split(':');
       const [from, to] = span.split('-').map(Number);
-      const event = await runAsTenantJob(ds, orgId, () => events.voidRange(orgId, { type, from, to }));
-      const ok = /ACCEPT|SENT/i.test(String((event as { status?: string }).status));
-      record(14, 'Anulación de un tramo de e-NCF no usado (ANECF)', ok ? 'PASS' : 'FAIL', `${voidSpec}: ${(event as { status?: string }).status}`, { event });
+      // The way the screen declares it: through the market's regime, which DGII answers in the Dominican Republic.
+      const event = await asCompany(app, orgId, () => unusedNumbers.declareVoid(orgId, { type, from, to }));
+      const ok = /ACCEPT|SENT/i.test(String(event.status));
+      record(14, 'Anulación de un tramo de e-NCF no usado (ANECF)', ok ? 'PASS' : 'FAIL', `${voidSpec}: ${event.status}`, { event });
     } catch (error) {
       record(14, 'Anulación de un tramo de e-NCF no usado (ANECF)', 'FAIL', describe(error));
     }
@@ -406,7 +409,7 @@ function blockFrom(n: number): void {
 }
 
 /** Process the document until the authority settles it, or two minutes pass. */
-async function settle(ds: DataSource, submissions: FiscalSubmissionService, orgId: string, invoiceId: string) {
+async function settle(app: Pick<INestApplicationContext, 'get'>, ds: DataSource, submissions: FiscalSubmissionService, orgId: string, invoiceId: string) {
   const deadline = Date.now() + 120_000;
   for (;;) {
     const [row] = await ds.query(
@@ -416,7 +419,7 @@ async function settle(ds: DataSource, submissions: FiscalSubmissionService, orgI
     if (row && ['ACCEPTED', 'ACCEPTED_WITH_OBSERVATIONS', 'REJECTED', 'NOT_CONFIGURED', 'UNKNOWN'].includes(row.status)) return row;
     if (Date.now() > deadline) return row ?? null;
     await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1 AND status IN ('PENDING','SENT','CONTINGENCY')`, [invoiceId]);
-    await runAsTenantJob(ds, orgId, () =>
+    await asCompany(app, orgId, () =>
       row?.status === 'SENT' ? submissions.poll(row.id, orgId) : submissions.process(invoiceId, orgId),
     ).catch(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 5_000));

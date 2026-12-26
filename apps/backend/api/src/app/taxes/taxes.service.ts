@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { Tax } from './entities/tax.entity';
 import { CreateTaxDto } from './dto/create-tax.dto';
 import { UpdateTaxDto } from './dto/update-tax.dto';
 import { NotFoundError } from '../i18n/localized.exception';
 import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class TaxesService {
   constructor(
-    @InjectRepository(Tax)
+    @InjectTenantRepository(Tax)
     private readonly taxRepository: Repository<Tax>,
   ) {}
 

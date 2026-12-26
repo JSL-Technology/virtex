@@ -38,6 +38,7 @@
  */
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
+import { operatorConnection } from './support/operator-connection';
 import { bootApplication, qaCompanySession, type QaCall } from './support/qa-company-session';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 
@@ -59,22 +60,6 @@ const ROUTES = {
 
 /** The routes about the person rather than the company: they answer whatever state the company is in. */
 const PERSONAL = { session: '/api/v1/auth/session', memberships: '/api/v1/organizations/memberships' } as const;
-
-/** A connection as the control plane's operator: the owner itself, or the role named in the environment. */
-async function operatorConnection(app: DataSource): Promise<{ db: DataSource; own: boolean }> {
-  const username = process.env['CONTROL_PLANE_OPERATOR_USERNAME'];
-  if (!username) return { db: app, own: false };
-  const options = app.options as { host?: string; port?: number; database?: string };
-  const db = new DataSource({
-    type: 'postgres',
-    host: options.host,
-    port: options.port,
-    database: options.database,
-    username,
-    password: process.env['CONTROL_PLANE_OPERATOR_PASSWORD'] || undefined,
-  });
-  return { db: await db.initialize(), own: true };
-}
 
 async function main(): Promise<void> {
   const app = await bootApplication();

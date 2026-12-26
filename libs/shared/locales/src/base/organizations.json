@@ -154,11 +154,6 @@
     "en": "That value is not one of the accepted options ({{options}}).",
     "pt": "Esse valor não é uma das opções aceitas ({{options}})."
   },
-  "organizations.settings.not_found": {
-    "es": "La organización todavía no tiene su configuración contable.",
-    "en": "The organization has no accounting configuration yet.",
-    "pt": "A organização ainda não tem sua configuração contábil."
-  },
   "organizations.settings.number_between": {
     "es": "Debe ser un número entre {{min}} y {{max}}.",
     "en": "It must be a number between {{min}} and {{max}}.",

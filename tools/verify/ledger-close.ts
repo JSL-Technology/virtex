@@ -42,6 +42,7 @@ import { CreateJournalEntryDto } from '../../apps/backend/api/src/app/journal-en
 import { PeriodClosingService } from '../../apps/backend/api/src/app/accounting/period-closing.service';
 import { YearEndCloseService } from '../../apps/backend/api/src/app/accounting/year-end-close.service';
 import { TemporalValidityGuard } from '../../apps/backend/api/src/app/financial-reporting/guards/temporal-validity.guard';
+import { TenantUnitOfWork } from '../../apps/backend/api/src/app/shared/tenancy/tenant-unit-of-work';
 import { Dimension } from '../../apps/backend/api/src/app/dimensions/entities/dimension.entity';
 import { DimensionValue } from '../../apps/backend/api/src/app/dimensions/entities/dimension-value.entity';
 import { DimensionRule } from '../../apps/backend/api/src/app/dimensions/entities/dimension-rule.entity';
@@ -97,7 +98,7 @@ async function main(): Promise<void> {
   });
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
-  await localization.applyFiscalPackage(org, ds.manager);
+  await organizations.provisionFiscalPackage(org, ds.manager);
   const orgId = org.id;
 
   const [fiscalYear] = await ds.query(
@@ -118,7 +119,7 @@ async function main(): Promise<void> {
     [orgId],
   );
   const [settings] = await ds.query(
-    `SELECT default_retained_earnings_account_id AS retained FROM organization_settings WHERE organization_id = $1`,
+    `SELECT default_retained_earnings_account_id AS retained FROM account_defaults WHERE organization_id = $1`,
     [orgId],
   );
 
@@ -157,7 +158,9 @@ async function main(): Promise<void> {
   const [created] = await ds.query(`SELECT to_char(effective_from, 'YYYY-MM-DD') AS d FROM accounts WHERE id = $1`, [source.id]);
   check('una cuenta creada hoy también vale desde el inicio del ejercicio', created.d === fiscalYear.start, created.d);
 
-  const guard = new TemporalValidityGuard(ds);
+  // The guard takes the application's data access since ADR-0041: given the bare DataSource it had
+  // no `run`, and every check through it answered «this.db.run is not a function».
+  const guard = new TemporalValidityGuard(app.get(TenantUnitOfWork));
   const asRequest = (body: unknown) =>
     ({ switchToHttp: () => ({ getRequest: () => ({ body, user: { organizationId: orgId } }) }) }) as never;
   const early = `${year}-01-02`;
@@ -347,7 +350,7 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   });
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
-  await localization.applyFiscalPackage(org, ds.manager);
+  await organizations.provisionFiscalPackage(org, ds.manager);
   const orgId = org.id;
   const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0];
 
@@ -403,7 +406,7 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   );
   const [settings] = await ds.query(
     `SELECT default_unrealized_forex_gain_loss_account_id AS unrealized, default_forex_gain_loss_account_id AS realized
-       FROM organization_settings WHERE organization_id = $1`,
+       FROM account_defaults WHERE organization_id = $1`,
     [orgId],
   );
   check(

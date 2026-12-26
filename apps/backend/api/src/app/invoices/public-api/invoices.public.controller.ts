@@ -1,6 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
-import { DataSource } from 'typeorm';
 import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
 import { cursorPage } from '../../common/public-api/cursor-page';
 import { PublicApi, PublicIdempotent } from '../../common/public-api/public-api.decorators';
@@ -27,6 +26,7 @@ import {
   toPublicInvoice,
   toPublicInvoiceSummary,
 } from './public-invoice.dto';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Billing, for other programs.
@@ -41,7 +41,7 @@ import {
 export class InvoicesPublicController {
   constructor(
     private readonly invoices: InvoicesService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @Get()
@@ -51,7 +51,7 @@ export class InvoicesPublicController {
   @ApiProblems()
   async listInvoices(@Query() query: ListPublicInvoicesQuery, @CurrentUser() user: AuthenticatedUser): Promise<PublicInvoicePage> {
     const { organizationId } = user;
-    const { manager } = this.dataSource;
+    const { manager } = this.db;
     const found = manager.getRepository(Invoice).createQueryBuilder('invoice').where('invoice.organizationId = :organizationId', { organizationId });
     applyBranchScope(found, 'invoice', await loadBranchScope(manager, organizationId, user.id));
     if (query.customerId) found.andWhere('invoice.customerId = :customerId', { customerId: query.customerId });
@@ -105,7 +105,7 @@ export class InvoicesPublicController {
 
   private async view(id: string, user: AuthenticatedUser): Promise<PublicInvoice> {
     const invoice = await this.invoices.findOne(id, user.organizationId, user.id);
-    const fiscal = await fiscalStandingOf(this.dataSource.manager, user.organizationId, [id]);
+    const fiscal = await fiscalStandingOf(this.db.manager, user.organizationId, [id]);
     return toPublicInvoice(invoice, fiscal.get(id));
   }
 }

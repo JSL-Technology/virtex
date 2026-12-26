@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, QueryFailedError, Repository } from 'typeorm';
 import { promises as dns } from 'dns';
 import * as crypto from 'crypto';
@@ -11,6 +10,7 @@ import { CreateIdentityProviderDto, UpdateIdentityProviderDto } from '../dto/sso
 import { AuthenticatedUser } from '../../security/principal';
 import { RoleDelegationPort } from '../ports/role-delegation.port';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * How long a pending claim may wait for its DNS record. After that it is discarded: an unproven
@@ -41,9 +41,9 @@ export class SsoAdminService {
   private readonly logger = new Logger(SsoAdminService.name);
 
   constructor(
-    @InjectRepository(IdentityProvider)
+    @InjectTenantRepository(IdentityProvider)
     private readonly idpRepository: Repository<IdentityProvider>,
-    @InjectRepository(OrganizationDomain)
+    @InjectTenantRepository(OrganizationDomain)
     private readonly domainRepository: Repository<OrganizationDomain>,
     private readonly secretEncryption: SecretEncryptionService,
     private readonly configService: ConfigService,

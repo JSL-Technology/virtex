@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { AiAnomaly, AiAnomalySeverity, AiAnomalyStatus } from '../entities/ai-anomaly.entity';
 import { AiAnomalyFeedback, AiAnomalyVerdict } from '../entities/ai-anomaly-feedback.entity';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
@@ -8,6 +7,7 @@ import { organizationMarket } from '../../organizations/contracts/market.contrac
 import { booksLanguageName } from '../language';
 import { ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { ChangeAuditPort } from '../../contracts/audit/access-audit.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export interface AnomalyQuery {
   status?: AiAnomalyStatus;
@@ -33,9 +33,9 @@ You receive one finding as structured evidence produced by a detector (a rule, a
 @Injectable()
 export class AnomaliesService {
   constructor(
-    @InjectRepository(AiAnomaly) private readonly anomalies: Repository<AiAnomaly>,
-    @InjectRepository(AiAnomalyFeedback) private readonly feedback: Repository<AiAnomalyFeedback>,
-    private readonly dataSource: DataSource,
+    @InjectTenantRepository(AiAnomaly) private readonly anomalies: Repository<AiAnomaly>,
+    @InjectTenantRepository(AiAnomalyFeedback) private readonly feedback: Repository<AiAnomalyFeedback>,
+    private readonly db: TenantUnitOfWork,
     private readonly gateway: AiGatewayService,
     private readonly audit: ChangeAuditPort,
   ) {}
@@ -57,7 +57,7 @@ export class AnomaliesService {
     }
     const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
     const offset = Math.max(query.offset ?? 0, 0);
-    const rows = await this.dataSource.query(
+    const rows = await this.db.query(
       `SELECT "id", "detector", "category", "severity", "score"::float AS "score", "entity_type" AS "entityType",
               "entity_id" AS "entityId", "branch_id" AS "branchId",
               to_char("occurred_on", 'YYYY-MM-DD') AS "occurredOn", "evidence", "explanation", "status",
@@ -70,7 +70,7 @@ export class AnomaliesService {
     );
     const countParams: unknown[] = [organizationId];
     const countWhere = ['"organization_id" = $1', ...readerFilter(reader, countParams)];
-    const counts: Array<{ status: string; n: string }> = await this.dataSource.query(
+    const counts: Array<{ status: string; n: string }> = await this.db.query(
       `SELECT "status", COUNT(*) AS "n" FROM "ai_anomalies" WHERE ${countWhere.join(' AND ')} GROUP BY "status"`,
       countParams,
     );
@@ -99,7 +99,7 @@ export class AnomaliesService {
   ): Promise<AiAnomaly> {
     const userId = reader.id;
     await this.assertMayDecide(organizationId, reader, anomalyId);
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const anomaly = await manager.findOne(AiAnomaly, { where: { id: anomalyId, organizationId } });
       if (!anomaly) throw new NotFoundError('ai.anomaly_not_found', { id: anomalyId });
       await manager.save(
@@ -141,7 +141,7 @@ export class AnomaliesService {
     if (anomaly.explanation) return anomaly;
 
     // Written once and kept for everyone who reads the finding: in the language of the company's books.
-    const market = await organizationMarket(this.dataSource.manager, organizationId);
+    const market = await organizationMarket(this.db.manager, organizationId);
     const { value } = await this.gateway.structured<{ explanation: string }>({
       feature: 'anomaly_narrative',
       promptId: 'anomaly.narrative',

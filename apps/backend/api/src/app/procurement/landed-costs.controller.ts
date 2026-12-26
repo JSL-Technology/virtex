@@ -27,7 +27,7 @@ export class LandedCostsController {
 
   @Post()
   @Idempotent()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.LANDED_COSTS_MANAGE)
   @ApiOperation({ summary: 'Prorratea un costo de importación sobre recepciones y revaloriza el inventario.' })
   apply(@Body() dto: ApplyLandedCostDto, @CurrentUser() user: AuthenticatedUser) {
     return this.landedCosts.apply(dto, user.organizationId, user.id);
@@ -36,7 +36,7 @@ export class LandedCostsController {
   @Post(':id/void')
   @Idempotent()
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.LANDED_COSTS_MANAGE)
   @ApiOperation({ summary: 'Anula un costo de importación aplicado.' })
   void(@Param('id', UuidParamPipe) id: string, @Body() dto: VoidLandedCostDto, @CurrentUser() user: AuthenticatedUser) {
     return this.landedCosts.void(id, dto.reason, user.organizationId, user.id);

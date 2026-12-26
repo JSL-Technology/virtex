@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -21,10 +22,11 @@ import { FixedAssetCategory, FixedAssetsService, TaxCategoryCatalogue, asPercent
  * fair value, revalued whole from here (IAS 16.36) — and the tax category and rate its tax book
  * follows. A Dominican company starts with the DGII's three, a Mexican one with the SAT's.
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-fixed-asset-categories-page',
   standalone: true,
-  imports: [
+  imports: [CanOpenDirective, 
     ...VX_CONTEXT_MENU,
     FormsModule,
     ...VX_FORM_A11Y,
@@ -67,14 +69,14 @@ export class FixedAssetCategoriesPage implements OnInit {
         {
           id: 'document',
           items: [
-            { id: 'edit', label: 'fixed_assets.categories.edit', icon: Pencil, permission: 'fixed_assets:manage', run: () => this.navigation.open(`/accounting/fixed-assets/categories/${category.id}`, 'preview') },
+            { id: 'edit', label: 'fixed_assets.categories.edit', icon: Pencil, permission: PERMISSIONS.FIXED_ASSETS_MANAGE, run: () => this.navigation.open(`/accounting/fixed-assets/categories/${category.id}`, 'preview') },
             ...(category.measurementModel === 'REVALUATION'
               ? [
                   {
                     id: 'revalue',
                     label: 'fixed_assets.class_revaluation.action',
                     icon: Scale,
-                    permission: 'fixed_assets:manage',
+                    permission: PERMISSIONS.FIXED_ASSETS_MANAGE,
                     run: () => this.navigation.open(`/accounting/fixed-assets/categories/${category.id}/revaluation`, 'preview'),
                   },
                 ]
@@ -83,14 +85,14 @@ export class FixedAssetCategoriesPage implements OnInit {
               id: 'toggle',
               label: category.isActive ? 'fixed_assets.categories.deactivate' : 'fixed_assets.categories.activate',
               icon: category.isActive ? Ban : CheckCircle2,
-              permission: 'fixed_assets:manage',
+              permission: PERMISSIONS.FIXED_ASSETS_MANAGE,
               run: () => this.setActive(category, !category.isActive),
             },
           ],
         },
         {
           id: 'corrections',
-          items: [{ id: 'delete', label: 'fixed_assets.categories.delete', icon: Trash2, danger: true, permission: 'fixed_assets:manage', run: () => void this.remove(category) }],
+          items: [{ id: 'delete', label: 'fixed_assets.categories.delete', icon: Trash2, danger: true, permission: PERMISSIONS.FIXED_ASSETS_MANAGE, run: () => void this.remove(category) }],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },
       ];

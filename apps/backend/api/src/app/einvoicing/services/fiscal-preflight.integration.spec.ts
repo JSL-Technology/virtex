@@ -1,10 +1,11 @@
 import { ConfigService } from '@nestjs/config';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import {
+  AppRoleHarness,
   createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
-  openTestDataSource,
+  openAppRoleHarness,
   purgeFiscalRecords,
 } from '../../common/database/testing/integration-db';
 import { CertificateVaultService } from './certificate-vault.service';
@@ -37,7 +38,7 @@ import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-
 describeWithDb('a document the regime refuses is refused before it is numbered (QA-05)', () => {
   jest.setTimeout(120_000);
 
-  let ds: DataSource;
+  let db: AppRoleHarness;
   let ranges: FiscalRangeService;
   let submissions: FiscalSubmissionService;
   let rejections: FiscalRejectionService;
@@ -60,7 +61,7 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
   const registry = { forCountry: (country: string | null) => ((country ?? '').toUpperCase() === 'DO' ? adapter : null) };
 
   const register = (documentType: string) =>
-    ds.transaction((manager) =>
+    db.uow.within(organizationId, () => db.uow.transaction((manager) =>
       ranges.register(manager, {
         organizationId,
         countryCode: 'DO',
@@ -70,11 +71,11 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
         validUntil: '2027-12-31',
         today: '2026-12-01',
       }),
-    );
+    ));
 
   /** Where the range's cursor stands: what a number drawn and kept would move. */
   const cursorOf = async (documentType: string): Promise<string> => {
-    const [row] = await ds.query(
+    const [row] = await db.admin.query(
       `SELECT "current_sequence"::text AS current FROM fiscal_document_ranges WHERE organization_id = $1 AND document_type = $2`,
       [organizationId, documentType],
     );
@@ -87,7 +88,7 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
    * the outbox will build it, before anything commits.
    */
   const issue = (documentType: string, line: Partial<InvoiceLineItem>, over: Partial<Invoice> = {}) =>
-    ds.transaction(async (manager: EntityManager) => {
+    db.uow.within(organizationId, () => db.uow.transaction(async (manager: EntityManager) => {
       const drawn = await ranges.drawNext(manager, { organizationId, countryCode: 'DO', documentType, today: '2026-12-18' });
       const fiscalNumber = `${documentType}${String(drawn.number).padStart(10, '0')}`;
       const subtotal = Number(line.lineSubtotal ?? 1000);
@@ -140,91 +141,93 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
       await submissions.registerPending(invoice, 'DO', manager);
       await submissions.assertIssuable(invoice, manager);
       return invoice;
-    });
+    }));
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
+    db = await openAppRoleHarness();
     const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService);
     const issued = new IssuedFiscalNumbersRegistry();
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
     new PosIssuedFiscalNumbers(issued).onModuleInit();
     ranges = new FiscalRangeService(vault, issued);
     submissions = new FiscalSubmissionService(
-      ds,
+      db.uow,
       registry as never,
       { t: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
-      new AuthorityConductService(ds),
+      new AuthorityConductService(db.uow),
       new SelfIssuedPurchaseRegistry(),
     );
-    rejections = new FiscalRejectionService(ds, ranges);
+    rejections = new FiscalRejectionService(db.uow, ranges);
   });
 
   beforeEach(async () => {
-    organizationId = await createTestOrganization(ds, 'QA-Prevalidacion');
-    await ds.query(
+    organizationId = await createTestOrganization(db.admin, 'QA-Prevalidacion');
+    await db.admin.query(
       `UPDATE organizations SET country = 'DO', tax_id = '131234569', legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1' WHERE id = $1`,
       [organizationId],
     );
-    await ds.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
-    [{ id: customerId }] = await ds.query(
+    await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
+    [{ id: customerId }] = await db.admin.query(
       `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Comprador QA SRL', $1, '101123451') RETURNING id`,
       [organizationId],
     );
   });
 
   afterEach(async () => {
-    await purgeFiscalRecords(ds, [
+    await purgeFiscalRecords(db.admin, [
       [`DELETE FROM fiscal_reusable_numbers WHERE organization_id = $1`, [organizationId]],
       [`DELETE FROM fiscal_submission_rejections WHERE organization_id = $1`, [organizationId]],
       [`DELETE FROM fiscal_submissions WHERE organization_id = $1`, [organizationId]],
       [`DELETE FROM invoices WHERE organization_id = $1`, [organizationId]],
     ]);
-    await deleteTestOrganizations(ds, organizationId);
+    await deleteTestOrganizations(db.admin, organizationId);
   });
 
   afterAll(async () => {
-    await ds?.destroy();
+    await db?.close();
   });
 
-  it('an E44 that charges ITBIS is refused with its reason, and spends no number', async () => {
-    await register('E44');
-    const before = await cursorOf('E44');
+  it('an E44 that charges ITBIS is refused with its reason, and spends no number', () =>
+    db.asTenant(organizationId, async () => {
+      await register('E44');
+      const before = await cursorOf('E44');
 
-    const refused = await issue('E44', { taxTreatment: TaxTreatment.TAXED, taxRate: 0.18, taxAmount: 180 }).catch((error: unknown) => error);
+      const refused = await issue('E44', { taxTreatment: TaxTreatment.TAXED, taxRate: 0.18, taxAmount: 180 }).catch((error: unknown) => error);
 
-    expect(refused).toMatchObject({
-      messageKey: DOCUMENT_REFUSED_BEFORE_ISSUE,
-      params: expect.objectContaining({
-        type: 'E44',
-        authority: 'DGII',
-        issues: expect.arrayContaining([
-          expect.objectContaining({ messageKey: 'einvoicing.do.document_type_cannot_carry_itbis' }),
-        ]),
-      }),
-    });
-    expect((refused as { getStatus(): number }).getStatus()).toBe(422);
-    // Rolled back whole: the number is still the range's, and nothing of the document is left.
-    expect(await cursorOf('E44')).toBe(before);
-    expect(await ds.query(`SELECT 1 FROM invoices WHERE organization_id = $1`, [organizationId])).toHaveLength(0);
-    expect(await ds.query(`SELECT 1 FROM fiscal_submissions WHERE organization_id = $1`, [organizationId])).toHaveLength(0);
-  });
+      expect(refused).toMatchObject({
+        messageKey: DOCUMENT_REFUSED_BEFORE_ISSUE,
+        params: expect.objectContaining({
+          type: 'E44',
+          authority: 'DGII',
+          issues: expect.arrayContaining([
+            expect.objectContaining({ messageKey: 'einvoicing.do.document_type_cannot_carry_itbis' }),
+          ]),
+        }),
+      });
+      expect((refused as { getStatus(): number }).getStatus()).toBe(422);
+      // Rolled back whole: the number is still the range's, and nothing of the document is left.
+      expect(await cursorOf('E44')).toBe(before);
+      expect(await db.admin.query(`SELECT 1 FROM invoices WHERE organization_id = $1`, [organizationId])).toHaveLength(0);
+      expect(await db.admin.query(`SELECT 1 FROM fiscal_submissions WHERE organization_id = $1`, [organizationId])).toHaveLength(0);
+    }));
 
-  it('the same E44, exempt as its type is, is issued and numbered', async () => {
-    await register('E44');
-    const before = await cursorOf('E44');
+  it('the same E44, exempt as its type is, is issued and numbered', () =>
+    db.asTenant(organizationId, async () => {
+      await register('E44');
+      const before = await cursorOf('E44');
 
-    const invoice = await issue('E44', {});
+      const invoice = await issue('E44', {});
 
-    expect(invoice.fiscalNumber).toBe('E440000000001');
-    expect(await cursorOf('E44')).not.toBe(before);
-    const [submission] = await ds.query(`SELECT status FROM fiscal_submissions WHERE invoice_id = $1`, [invoice.id]);
-    expect(submission.status).toBe(FiscalSubmissionStatus.PENDING);
-  });
+      expect(invoice.fiscalNumber).toBe('E440000000001');
+      expect(await cursorOf('E44')).not.toBe(before);
+      const [submission] = await db.admin.query(`SELECT status FROM fiscal_submissions WHERE invoice_id = $1`, [invoice.id]);
+      expect(submission.status).toBe(FiscalSubmissionStatus.PENDING);
+    }));
 
   /** A document numbered before the check existed, with ITBIS on an E44: what the QA left behind. */
   const numberedBeforeTheFix = () =>
-    ds.transaction(async (manager) => {
+    db.uow.within(organizationId, () => db.uow.transaction(async (manager) => {
       const drawn = await ranges.drawNext(manager, { organizationId, countryCode: 'DO', documentType: 'E44', today: '2026-12-18' });
       const saved = await manager.save(
         Invoice,
@@ -246,65 +249,67 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
       );
       await submissions.registerPending(saved, 'DO', manager);
       return saved;
-    });
+    }));
 
-  it('a refused document already numbered — as before the fix — stops for review at once, its reasons kept', async () => {
-    // The six e-NCF of the QA were numbered before this check existed: the outbox still meets them.
-    await register('E44');
-    const invoice = await numberedBeforeTheFix();
+  it('a refused document already numbered — as before the fix — stops for review at once, its reasons kept', () =>
+    db.asTenant(organizationId, async () => {
+      // The six e-NCF of the QA were numbered before this check existed: the outbox still meets them.
+      await register('E44');
+      const invoice = await numberedBeforeTheFix();
 
-    await submissions.process(invoice.id, organizationId);
+      await submissions.process(invoice.id, organizationId);
 
-    const submission = await ds.manager.findOneOrFail(FiscalSubmission, { where: { invoiceId: invoice.id, organizationId } });
-    expect(submission).toMatchObject({
-      status: FiscalSubmissionStatus.ERROR,
-      lastError: DOCUMENT_REFUSED,
-      nextAttemptAt: null,
-      trackingId: null,
-      sentAt: null,
-    });
-    // Handed to a person now, not after the retries run out: no retry can change the document.
-    expect(submission.reviewRequiredAt).toBeInstanceOf(Date);
-    expect(submission.refusal?.issues).toEqual(
-      expect.arrayContaining([expect.objectContaining({ messageKey: 'einvoicing.do.document_type_cannot_carry_itbis' })]),
-    );
-    // Its reasons are structured, not appended as if the authority had said them.
-    expect(submission.messages ?? []).toEqual([]);
-    // Nothing left: the document can be corrected and resent, or withdrawn, under its number.
-    expect(await unreceivedCauseOf(ds.manager, submission)).toBe(UnreceivedCause.NEVER_DELIVERED);
-    expect(await unreceivedCauseOf(ds.manager, { id: submission.id, organizationId })).toBe(UnreceivedCause.NEVER_DELIVERED);
-  });
-
-  it('withdrawn, its submission is closed for good and its number goes to the next document', async () => {
-    await register('E44');
-    const invoice = await numberedBeforeTheFix();
-    await submissions.process(invoice.id, organizationId);
-
-    await ds.transaction(async (manager) => {
-      const locked = await rejections.lockUnreceived(manager, organizationId, { invoiceId: invoice.id });
-      expect(locked.cause).toBe(UnreceivedCause.NEVER_DELIVERED);
-      const archived = await rejections.archive(manager, locked.submission, locked.cause);
-      expect(rejections.mayReuseNumber(locked.submission, locked.cause, '2027-12-31', '2026-12-18')).toBe(true);
-      await rejections.annul(manager, locked, archived, {
-        actorUserId: null,
-        organizationId,
-        reason: 'ITBIS en un E44',
-        release: { countryCode: 'DO', documentType: 'E44', series: '', sequence: 1, fiscalNumber: 'E440000000001', validUntil: '2027-12-31' },
+      const submission = await db.admin.manager.findOneOrFail(FiscalSubmission, { where: { invoiceId: invoice.id, organizationId } });
+      expect(submission).toMatchObject({
+        status: FiscalSubmissionStatus.ERROR,
+        lastError: DOCUMENT_REFUSED,
+        nextAttemptAt: null,
+        trackingId: null,
+        sentAt: null,
       });
-    });
+      // Handed to a person now, not after the retries run out: no retry can change the document.
+      expect(submission.reviewRequiredAt).toBeInstanceOf(Date);
+      expect(submission.refusal?.issues).toEqual(
+        expect.arrayContaining([expect.objectContaining({ messageKey: 'einvoicing.do.document_type_cannot_carry_itbis' })]),
+      );
+      // Its reasons are structured, not appended as if the authority had said them.
+      expect(submission.messages ?? []).toEqual([]);
+      // Nothing left: the document can be corrected and resent, or withdrawn, under its number.
+      expect(await unreceivedCauseOf(db.admin.manager, submission)).toBe(UnreceivedCause.NEVER_DELIVERED);
+      expect(await unreceivedCauseOf(db.admin.manager, { id: submission.id, organizationId })).toBe(UnreceivedCause.NEVER_DELIVERED);
+    }));
 
-    const [submission] = await ds.query(`SELECT status, review_required_at FROM fiscal_submissions WHERE invoice_id = $1`, [invoice.id]);
-    expect(submission).toEqual({ status: FiscalSubmissionStatus.WITHDRAWN, review_required_at: null });
-    const [archive] = await ds.query(`SELECT cause, resolution, refusal FROM fiscal_submission_rejections WHERE submission_id IN (SELECT id FROM fiscal_submissions WHERE invoice_id = $1)`, [invoice.id]);
-    expect(archive).toMatchObject({ cause: UnreceivedCause.NEVER_DELIVERED, resolution: 'ANNULLED', refusal: expect.objectContaining({ issues: expect.any(Array) }) });
-    // Withdrawn is final: there is nothing left to withdraw or reissue.
-    await expect(ds.transaction((manager) => rejections.lockUnreceived(manager, organizationId, { invoiceId: invoice.id }))).rejects.toMatchObject({
-      messageKey: 'einvoicing.rejection.not_rejected',
-    });
+  it('withdrawn, its submission is closed for good and its number goes to the next document', () =>
+    db.asTenant(organizationId, async () => {
+      await register('E44');
+      const invoice = await numberedBeforeTheFix();
+      await submissions.process(invoice.id, organizationId);
 
-    // The number was never the DGII's: the corrected document carries it, and the range has no gap.
-    await ds.query(`UPDATE invoices SET cancellation_mode = 'WITHDRAWN', status = 'Void' WHERE id = $1`, [invoice.id]);
-    const corrected = await issue('E44', {});
-    expect(corrected.fiscalNumber).toBe('E440000000001');
-  });
+      await db.uow.transaction(async (manager) => {
+        const locked = await rejections.lockUnreceived(manager, organizationId, { invoiceId: invoice.id });
+        expect(locked.cause).toBe(UnreceivedCause.NEVER_DELIVERED);
+        const archived = await rejections.archive(manager, locked.submission, locked.cause);
+        expect(rejections.mayReuseNumber(locked.submission, locked.cause, '2027-12-31', '2026-12-18')).toBe(true);
+        await rejections.annul(manager, locked, archived, {
+          actorUserId: null,
+          organizationId,
+          reason: 'ITBIS en un E44',
+          release: { countryCode: 'DO', documentType: 'E44', series: '', sequence: 1, fiscalNumber: 'E440000000001', validUntil: '2027-12-31' },
+        });
+      });
+
+      const [submission] = await db.admin.query(`SELECT status, review_required_at FROM fiscal_submissions WHERE invoice_id = $1`, [invoice.id]);
+      expect(submission).toEqual({ status: FiscalSubmissionStatus.WITHDRAWN, review_required_at: null });
+      const [archive] = await db.admin.query(`SELECT cause, resolution, refusal FROM fiscal_submission_rejections WHERE submission_id IN (SELECT id FROM fiscal_submissions WHERE invoice_id = $1)`, [invoice.id]);
+      expect(archive).toMatchObject({ cause: UnreceivedCause.NEVER_DELIVERED, resolution: 'ANNULLED', refusal: expect.objectContaining({ issues: expect.any(Array) }) });
+      // Withdrawn is final: there is nothing left to withdraw or reissue.
+      await expect(db.uow.transaction((manager) => rejections.lockUnreceived(manager, organizationId, { invoiceId: invoice.id }))).rejects.toMatchObject({
+        messageKey: 'einvoicing.rejection.not_rejected',
+      });
+
+      // The number was never the DGII's: the corrected document carries it, and the range has no gap.
+      await db.admin.query(`UPDATE invoices SET cancellation_mode = 'WITHDRAWN', status = 'Void' WHERE id = $1`, [invoice.id]);
+      const corrected = await issue('E44', {});
+      expect(corrected.fiscalNumber).toBe('E440000000001');
+    }));
 });

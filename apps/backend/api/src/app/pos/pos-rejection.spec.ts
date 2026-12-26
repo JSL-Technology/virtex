@@ -5,6 +5,7 @@ import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
 import { PosShiftStatus } from './entities/pos-shift.entity';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
 import { UnreceivedCause } from '../einvoicing/services/fiscal-rejection.service';
+import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
 
 /**
  * A till ticket whose e-CF the DGII rejected (audit 2026-12-12, N-02), or that its rules refused
@@ -103,7 +104,7 @@ function voidHarness(options: {
   const posting: any = { reverse: jest.fn().mockResolvedValue(undefined) };
   const submissions: any = { handles: jest.fn(() => true) };
   const rejections = options.rejections ?? rejectionsDouble({ cause: options.cause, submission: options.submission ?? {} });
-  const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never, {} as never, rejections as never);
+  const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, taxCalculationFor(), submissions, {} as never, {} as never, {} as never, {} as never, rejections as never);
   return { service, inventory, posting, rejections, manager };
 }
 

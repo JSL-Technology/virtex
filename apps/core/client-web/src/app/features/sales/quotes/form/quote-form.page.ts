@@ -1,3 +1,5 @@
+import { rateRange } from '../../../../shared/validators/rate-range.validator';
+import { RATE_LIMITS } from '@virtex/shared/types';
 import { VxBranchPickerComponent } from '../../../../shared/components/branch-picker';
 import { handleDocumentIntents } from '../../../../core/navigation/document-intent.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnInit, computed, inject, signal } from '@angular/core';
@@ -10,6 +12,8 @@ import { Observable, Subject, debounceTime, merge, switchMap, tap, catchError, o
 import { PriceListsService } from '../../../masters/data/price-lists.service';
 import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxFieldErrorComponent } from '../../../../shared/components/field-error';
+import { LivePreview } from '../../../../core/data/live-preview';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxAmountComponent } from '../../../../shared/components/amount';
@@ -45,7 +49,7 @@ const DEFAULT_VALIDITY_DAYS = 15;
 @Component({
   selector: 'app-quote-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, AiProvenanceBadgeComponent, 
+  imports: [VxNumberInputDirective, AiProvenanceBadgeComponent, VxFieldErrorComponent, 
     VxBranchPickerComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -112,11 +116,20 @@ export class QuoteFormPage implements OnInit {
   readonly current = signal<Quote | null>(null);
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
-  readonly totals = signal<InvoicePreview | null>(null);
-  readonly totalsPending = signal(false);
+  /** The server's figures for the quote as it stands, or its stored ones once saved. */
+  private readonly preview = new LivePreview<QuoteInput, InvoicePreview>(
+    (input) => this.quotes.preview(input),
+    inject(DestroyRef),
+  );
+  readonly totals = this.preview.value;
+  readonly totalsPending = this.preview.pending;
+  /** Why there are no figures, when there are none (QA-001): a field out of range, or a refusal. */
+  readonly totalsUnavailable = computed<'invalid' | 'failed' | null>(() => {
+    const status = this.preview.state().status;
+    return status === 'invalid' || status === 'failed' ? status : null;
+  });
   readonly currencyCodes = signal<string[]>([]);
   readonly currencyCode = signal<string>('');
-  private readonly previewRequests = new Subject<QuoteInput>();
 
   readonly status = computed(() => this.current()?.status ?? null);
   readonly editable = computed(() => !this.current() || this.status() === 'DRAFT');
@@ -174,7 +187,7 @@ export class QuoteFormPage implements OnInit {
         branchId: [null as string | null],
         issueDate: [today, [Validators.required]],
         expiryDate: [addDays(today, DEFAULT_VALIDITY_DAYS), [Validators.required]],
-        documentDiscountRate: [0, [Validators.min(0), Validators.max(0.999999)]],
+        documentDiscountRate: [0, [rateRange(RATE_LIMITS.discount.min, RATE_LIMITS.discount.max)]],
         notes: [''],
         lines: this.fb.array([]),
       },
@@ -189,18 +202,6 @@ export class QuoteFormPage implements OnInit {
       error: () => this.currencyCodes.set([]),
     });
 
-    // `switchMap` drops the answer to a superseded question; an unpriceable form shows no figures
-    // rather than stale ones — the reason surfaces on save.
-    this.previewRequests
-      .pipe(
-        debounceTime(300),
-        switchMap((input) => this.quotes.preview(input).pipe(catchError(() => of(null)))),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((preview) => {
-        this.totals.set(preview);
-        this.totalsPending.set(false);
-      });
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.requestPreview());
 
     //  Prices follow the customer's list: re-asked when the customer, currency or date moves, or a
@@ -318,7 +319,7 @@ export class QuoteFormPage implements OnInit {
         description: ['', [Validators.required, Validators.maxLength(500)]],
         quantity: [1, [Validators.required, Validators.min(0.000001)]],
         unitPrice: [0, [Validators.required, Validators.min(0)]],
-        discountRate: [0, [Validators.min(0), Validators.max(0.999999)]],
+        discountRate: [0, [rateRange(RATE_LIMITS.discount.min, RATE_LIMITS.discount.max)]],
       }),
     );
   }
@@ -379,6 +380,8 @@ export class QuoteFormPage implements OnInit {
         description: 'sales.quotes.description',
         quantity: 'sales.quotes.quantity',
         unitPrice: 'sales.quotes.unit_price',
+        discountRate: 'sales.quotes.discount',
+        documentDiscountRate: 'sales.quotes.document_discount',
       });
       if (this.lines.length === 0) problems.push({ message: 'sales.quotes.lines_required' });
       this.problems.set(problems);
@@ -506,11 +509,15 @@ export class QuoteFormPage implements OnInit {
       input.lines.length > 0 &&
       input.lines.every((line) => line.description && line.quantity > 0 && line.unitPrice >= 0);
     if (!priceable) {
-      this.totals.set(null);
+      this.preview.hold('idle');
       return;
     }
-    this.totalsPending.set(true);
-    this.previewRequests.next(input);
+    // A rate out of range would be refused (`@IsRate`): the field says why; the panel waits for it.
+    if (this.lines.invalid || this.form.get('documentDiscountRate')?.invalid) {
+      this.preview.hold('invalid');
+      return;
+    }
+    this.preview.request(input);
   }
 
   private act(request: Observable<Quote>, successKey: string): void {
@@ -540,7 +547,7 @@ export class QuoteFormPage implements OnInit {
           description: [line.description, [Validators.required, Validators.maxLength(500)]],
           quantity: [Number(line.quantity), [Validators.required, Validators.min(0.000001)]],
           unitPrice: [Number(line.unitPrice), [Validators.required, Validators.min(0)]],
-          discountRate: [Number(line.discountRate) || 0, [Validators.min(0), Validators.max(0.999999)]],
+          discountRate: [Number(line.discountRate) || 0, [rateRange(RATE_LIMITS.discount.min, RATE_LIMITS.discount.max)]],
         }),
         { emitEvent: false },
       );
@@ -559,7 +566,7 @@ export class QuoteFormPage implements OnInit {
     );
     this.currencyCode.set(quote.currencyCode);
     // The stored figures, not a recomputation: they are what the customer was shown.
-    this.totals.set({
+    this.preview.show({
       subtotal: quote.subtotal,
       discountTotal: quote.discountTotal,
       tax: quote.taxTotal,

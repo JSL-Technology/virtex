@@ -1,6 +1,7 @@
 import { LEDGER_STATUS_VALUES } from '../contracts/accounting/ledger-statuses.contract';
+import { loadDomainSettings } from '../shared/settings/entity-settings.store';
+import { BudgetSettings } from './settings/budget-settings.entity';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Budget } from './entities/budget.entity';
 import { BudgetLine } from './entities/budget-line.entity';
@@ -18,6 +19,7 @@ import {
 } from '../contracts/budget-control/budget-control.contract';
 import { endOfMonthIso, startOfMonthIso, toIsoDate, toIsoMonth } from '../common/dates';
 import { roundAmount } from '../common/money';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface BudgetCheckResult extends LocalizedMessage {
   /** Past the line by more than the company's tolerance — whatever the control then does about it. */
@@ -62,11 +64,11 @@ export class BudgetControlService implements BudgetControlSource, OnModuleInit {
   private readonly logger = new Logger(BudgetControlService.name);
 
   constructor(
-    @InjectRepository(Budget)
+    @InjectTenantRepository(Budget)
     private readonly budgetRepository: Repository<Budget>,
-    @InjectRepository(JournalEntryLine)
+    @InjectTenantRepository(JournalEntryLine)
     private readonly journalEntryLineRepository: Repository<JournalEntryLine>,
-    @InjectRepository(Ledger)
+    @InjectTenantRepository(Ledger)
     private readonly ledgerRepository: Repository<Ledger>,
     private readonly registry: BudgetControlRegistry,
   ) {}
@@ -259,12 +261,8 @@ export class BudgetControlService implements BudgetControlSource, OnModuleInit {
     em: EntityManager,
     organizationId: string,
   ): Promise<{ mode: BudgetControlMode; toleranceBps: number }> {
-    const [row]: Array<{ mode: BudgetControlMode; tolerance_bps: number }> = await em.query(
-      `SELECT budget_control_mode AS mode, budget_tolerance_bps AS tolerance_bps
-         FROM organization_settings WHERE organization_id = $1`,
-      [organizationId],
-    );
-    return { mode: row?.mode ?? 'block', toleranceBps: Math.max(0, Number(row?.tolerance_bps ?? 0)) };
+    const row = await loadDomainSettings(em, BudgetSettings, organizationId);
+    return { mode: row.budgetControlMode, toleranceBps: Math.max(0, row.budgetToleranceBps) };
   }
 
   /** Revenue and liability budgets are read in credit sense; everything else in debit sense. */

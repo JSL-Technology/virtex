@@ -1,16 +1,21 @@
 import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
 import { Invoice, InvoiceStatus, InvoiceType } from './entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from './entities/invoice-line-item.entity';
-import { InvoicesService } from './invoices.service';
+import { invoicesServiceWith } from './testing/invoices-service';
+import { unitOfWorkOver } from '../shared/tenancy/testing';
 
 /**
  * QA-03 (QA 2026-12-19): the product let a credit note be issued against the rejected
  * E310000000004, and the IT-1 then subtracted it. A rejected document is not valid and is in no
  * return; it is corrected and reissued, or annulled, and only then takes notes again.
  *
- * The service is built with only what the two note paths read before they refuse.
+ * The service is built by its constructor with only what the two note paths read before they
+ * refuse; whatever they read past the guard says the guard let the note through.
  */
 describe('a note on a document the authority rejected (QA-03)', () => {
+  // The company's settings, read by entity name: no private import of another module's entity.
+  const isSettings = (entity: unknown) => (entity as { name?: string })?.name === 'OrganizationSettings';
+
   const original = () =>
     Object.assign(new Invoice(), {
       id: 'inv-4',
@@ -66,19 +71,19 @@ describe('a note on a document the authority rejected (QA-03)', () => {
         findOne: async () => invoice,
       }),
       // As the database answers: a replacement is not found where only the document's own is asked for.
-      findOne: jest.fn(async (entity: unknown, options?: { where?: { replacesFiscalNumber?: unknown } }) =>
-        entity === FiscalSubmission && !(submission?.replacesFiscalNumber && options?.where?.replacesFiscalNumber) ? submission : null,
-      ),
+      // The company's settings are what a credit note reads first once the original may be
+      // modified: reaching them is reaching past the guard.
+      findOne: jest.fn(async (entity: unknown, options?: { where?: { replacesFiscalNumber?: unknown } }) => {
+        if (isSettings(entity)) return reached();
+        return entity === FiscalSubmission && !(submission?.replacesFiscalNumber && options?.where?.replacesFiscalNumber) ? submission : null;
+      }),
     };
-    const service = Object.create(InvoicesService.prototype) as InvoicesService;
-    // Synchronous: `resolveCreditSelections` is not awaited.
     const reached = jest.fn(() => {
       throw new Error('reached past the guard');
     });
-    Object.assign(service, {
-      dataSource: { transaction: async (work: (m: unknown) => unknown) => work(manager) },
-      // What either path reads next, once the original may be modified.
-      resolveCreditSelections: reached,
+    const service = invoicesServiceWith({
+      db: unitOfWorkOver(manager),
+      // What a debit note reads first once the original may be modified.
       fiscalAdapterFactory: { getAdapter: reached },
     });
     return { service, manager, reached };

@@ -1,5 +1,5 @@
 import { excise, EXCISE_KEYS as K } from '../../../markets/do/taxes/excise';
-import { computeDocument } from '../../../invoices/sales-tax.engine';
+import { computeDocument } from '../../../taxes/contracts/tax-engine';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { exciseOf } from './dgii.adapter';

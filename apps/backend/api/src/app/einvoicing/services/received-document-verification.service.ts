@@ -1,9 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ExternalEffectDisabledError } from '../../config/external-effects';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
-import { withTenant } from '../../shared/tenancy/tenant-job';
 import {
   ReceivedAuthorityStatus,
   type ReceivedDocumentVerifier,
@@ -17,6 +15,7 @@ import {
 } from '../entities/received-fiscal-document.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import { AuthorityServiceNotOfferedError } from '../regimes/fiscal-regime.types';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export type { ReceivedVerification };
 
@@ -35,10 +34,11 @@ export class ReceivedDocumentVerificationService implements ReceivedDocumentVeri
   private readonly logger = new Logger(ReceivedDocumentVerificationService.name);
 
   constructor(
-    @InjectRepository(ReceivedFiscalDocument)
+    @InjectTenantRepository(ReceivedFiscalDocument)
     private readonly received: Repository<ReceivedFiscalDocument>,
     private readonly regimes: FiscalRegimeRegistry,
     private readonly registry: ReceivedDocumentVerifierRegistry,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /** Purchasing asks through the registry (ContractsModule), never by importing this module. */
@@ -47,7 +47,7 @@ export class ReceivedDocumentVerificationService implements ReceivedDocumentVeri
   }
 
   async verify(organizationId: string, receivedId: string): Promise<ReceivedVerification> {
-    return withTenant(this.received.manager.connection, organizationId, async () => {
+    return this.db.within(organizationId, async () => {
       const manager = this.received.manager;
       const row = await this.received.findOne({ where: { organizationId, id: receivedId } });
       if (!row) throw new NotFoundError('accounts_payable.received_document_not_found');

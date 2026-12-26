@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { DataSource } from 'typeorm';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 
 import { UserNavigationFavorite } from './user-navigation-favorite.entity';
 import { MAX_FAVORITES, UserNavigationFavoritesService } from './user-navigation-favorites.service';
@@ -10,42 +10,35 @@ import { MAX_FAVORITES, UserNavigationFavoritesService } from './user-navigation
  * Lo que hay que garantizar lo decide la base de datos —la restricción única, el bloqueo que
  * serializa las escrituras de una persona, el reordenado en una sola sentencia—, así que un
  * repositorio simulado probaría la simulación. Mismo criterio que el espacio de trabajo.
+ *
+ * Como el rol de la aplicación y cada llamada en la unidad de trabajo de la empresa que nombra,
+ * como una petición: diez altas simultáneas son diez peticiones en diez conexiones.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
 describeWithDb('los favoritos del menú guardados en el servidor', () => {
   jest.setTimeout(60_000);
 
-  let dataSource: DataSource;
-  let service: UserNavigationFavoritesService;
+  let db: AppRoleHarness;
+  let service: Pick<UserNavigationFavoritesService, 'list' | 'add' | 'remove' | 'reorder'>;
   let userId: string;
   let otherUserId: string;
   let organizationId: string;
   let otherOrganizationId: string;
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
-    service = new UserNavigationFavoritesService(
-      dataSource.getRepository(UserNavigationFavorite),
-      dataSource,
-    );
+    db = await openAppRoleHarness();
+    const favorites = new UserNavigationFavoritesService(db.uow.getRepository(UserNavigationFavorite), db.uow);
+    service = {
+      list: (user, organizationId) => db.asTenant(organizationId, () => favorites.list(user, organizationId)),
+      add: (user, organizationId, route) => db.asTenant(organizationId, () => favorites.add(user, organizationId, route)),
+      remove: (user, organizationId, route) => db.asTenant(organizationId, () => favorites.remove(user, organizationId, route)),
+      reorder: (user, organizationId, routes) => db.asTenant(organizationId, () => favorites.reorder(user, organizationId, routes)),
+    };
 
     const suffix = randomUUID();
     const orgs = await Promise.all(
       ['a', 'b'].map((tag) =>
-        dataSource.query(`INSERT INTO organizations (legal_name, slug) VALUES ($1, $2) RETURNING id`, [
+        db.admin.query(`INSERT INTO organizations (legal_name, slug) VALUES ($1, $2) RETURNING id`, [
           `Favorites Test Org ${tag} ${suffix}`,
           `favorites-test-${tag}-${suffix}`,
         ]),
@@ -53,7 +46,7 @@ describeWithDb('los favoritos del menú guardados en el servidor', () => {
     );
     const users = await Promise.all(
       ['a', 'b'].map((tag) =>
-        dataSource.query(`INSERT INTO users ("firstName", "lastName", email) VALUES ($1, $2, $3) RETURNING id`, [
+        db.admin.query(`INSERT INTO users ("firstName", "lastName", email) VALUES ($1, $2, $3) RETURNING id`, [
           'Favorites',
           'Test',
           `favorites-test-${tag}-${suffix}@example.invalid`,
@@ -66,16 +59,16 @@ describeWithDb('los favoritos del menú guardados en el servidor', () => {
 
   afterAll(async () => {
     for (const id of [userId, otherUserId].filter(Boolean)) {
-      await dataSource?.query(`DELETE FROM users WHERE id = $1`, [id]);
+      await db?.admin.query(`DELETE FROM users WHERE id = $1`, [id]);
     }
     for (const id of [organizationId, otherOrganizationId].filter(Boolean)) {
-      await dataSource?.query(`DELETE FROM organizations WHERE id = $1`, [id]);
+      await db?.admin.query(`DELETE FROM organizations WHERE id = $1`, [id]);
     }
-    await dataSource?.destroy();
+    await db?.close();
   });
 
   beforeEach(async () => {
-    await dataSource.query(`DELETE FROM user_navigation_favorites WHERE user_id = ANY($1)`, [
+    await db.admin.query(`DELETE FROM user_navigation_favorites WHERE user_id = ANY($1)`, [
       [userId, otherUserId],
     ]);
   });
@@ -129,7 +122,7 @@ describeWithDb('los favoritos del menú guardados en el servidor', () => {
     const routes = await service.list(userId, organizationId);
     expect(routes).toHaveLength(MAX_FAVORITES);
     // Las posiciones son únicas y seguidas: ninguna alta simultánea tomó la misma.
-    const positions = await dataSource.query(
+    const positions = await db.admin.query(
       `SELECT position FROM user_navigation_favorites WHERE user_id = $1 ORDER BY position`,
       [userId],
     );

@@ -46,7 +46,7 @@ describe('payments to suppliers', () => {
         { provide: NotificationService, useValue: { showSuccess: jest.fn(), showHttpError: jest.fn(), httpErrorMessage: () => 'x' } },
         { provide: DialogService, useValue: { prompt: jest.fn().mockResolvedValue('Cheque devuelto') } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },
-        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['accounts_payable:void']), hasPermissions: () => true } },
+        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['accounts_payable:void']), hasPermissions: () => true, hasModule: () => true, hasFeature: () => true } },
       ],
     });
   }

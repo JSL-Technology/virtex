@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { OfflineDocumentTypes } from '@virtex/shared/offline-signing';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { OfflineSigningKitService } from '../einvoicing/services/offline-signing-kit.service';
 import { BadRequestError } from '../i18n/localized.exception';
@@ -9,6 +9,7 @@ import { fiscalAuthorityOf } from '../markets';
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import type { SaveOfflinePolicyDto } from './dto/offline-signing.dto';
 import { OFFLINE_POLICY_LIMITS, PosOfflinePolicy } from './entities/pos-offline-policy.entity';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** What a company decided, or the defaults of one that decided nothing yet. */
 export type OfflinePolicy = Pick<
@@ -31,7 +32,7 @@ export interface OfflinePolicyView extends OfflinePolicy {
 @Injectable()
 export class PosOfflinePolicyService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly numbering: FiscalAdapterFactory,
     private readonly kits: OfflineSigningKitService,
     private readonly audit: ChangeAuditPort,
@@ -43,7 +44,7 @@ export class PosOfflinePolicyService {
   }
 
   async view(organizationId: string): Promise<OfflinePolicyView> {
-    const { manager } = this.dataSource;
+    const { manager } = this.db;
     const stored = await manager.findOne(PosOfflinePolicy, { where: { organizationId } });
     const country = await this.countryOf(manager, organizationId);
     return {
@@ -61,7 +62,7 @@ export class PosOfflinePolicyService {
    * connection.
    */
   async save(organizationId: string, actorUserId: string, dto: SaveOfflinePolicyDto): Promise<OfflinePolicyView> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const before = await this.policyOf(manager, organizationId);
       const after: OfflinePolicy = { ...before, ...pick(dto) };
       if (after.signingEnabled) {

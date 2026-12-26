@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
+import { EntityManager, In } from 'typeorm';
 import { roundAmount, toCents } from '../common/money';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { GoodsReceiptPort, type ReceivedCostAdjustment } from '../inventory/contracts/goods-receipt.contract';
@@ -12,6 +14,7 @@ import {
   LandedCostAllocationStatus,
 } from './entities/landed-cost-allocation.entity';
 import { ApplyLandedCostDto } from './dto/landed-cost-allocation.dto';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 type Method = 'VALUE' | 'QUANTITY' | 'WEIGHT' | 'VOLUME';
 
@@ -28,15 +31,25 @@ type Method = 'VALUE' | 'QUANTITY' | 'WEIGHT' | 'VOLUME';
 @Injectable()
 export class LandedCostsService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly inventory: GoodsReceiptPort,
     private readonly ledger: LedgerPostingRegistry,
+    /** Inventory and cost of sales, by the rule every subledger shares (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
   ) {}
+
+  private async stockAccounts(manager: EntityManager, organizationId: string): Promise<{ inventory: string | null; cogs: string | null }> {
+    const accounts = await this.accountDetermination.accountsFor(manager, organizationId, [
+      AccountRole.INVENTORY,
+      AccountRole.COST_OF_GOODS_SOLD,
+    ]);
+    return { inventory: accounts[AccountRole.INVENTORY], cogs: accounts[AccountRole.COST_OF_GOODS_SOLD] };
+  }
 
 
 
   list(organizationId: string): Promise<LandedCostAllocation[]> {
-    return this.dataSource.getRepository(LandedCostAllocation).find({
+    return this.db.getRepository(LandedCostAllocation).find({
       where: { organizationId },
       order: { createdAt: 'DESC' },
       take: 200,
@@ -44,7 +57,7 @@ export class LandedCostsService {
   }
 
   async apply(dto: ApplyLandedCostDto, organizationId: string, actorUserId: string | null): Promise<LandedCostAllocation> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const [catalogue] = await manager.query(
         `SELECT "id", "name", "allocationMethod" AS method, "gl_account_id" AS account, "isActive" AS active
            FROM "landed_costs" WHERE "id" = $1 AND "organization_id" = $2`,
@@ -69,11 +82,8 @@ export class LandedCostsService {
       const weights = await this.weightsFor(manager, organizationId, method, candidates);
       const shares = allocate(roundAmount(dto.amount), weights);
 
-      const [settings] = await manager.query(
-        `SELECT "default_inventory_id" AS inventory, "default_cost_of_goods_sold_id" AS cogs FROM "organization_settings" WHERE "organization_id" = $1`,
-        [organizationId],
-      );
-      if (!settings?.inventory) throw new BadRequestError('procurement.landed_cost.inventory_account_not_configured');
+      const settings = await this.stockAccounts(manager, organizationId);
+      if (!settings.inventory) throw new BadRequestError('procurement.landed_cost.inventory_account_not_configured');
 
       const lines: LandedCostAllocationLine[] = [];
       const bearing = candidates.map((candidate, i) => ({ ...candidate, share: shares[i] })).filter(({ share }) => share !== 0);
@@ -100,7 +110,7 @@ export class LandedCostsService {
           description: label,
           lines: [
             ...(toInventory !== 0 ? [row(settings.inventory, toInventory, 0)] : []),
-            ...(toCostOfSales !== 0 ? [row(settings.cogs, toCostOfSales, 0)] : []),
+            ...(toCostOfSales !== 0 && settings.cogs ? [row(settings.cogs, toCostOfSales, 0)] : []),
             row(catalogue.account, 0, roundAmount(dto.amount)),
           ],
         },
@@ -131,7 +141,7 @@ export class LandedCostsService {
    * reversed.
    */
   async void(id: string, reason: string, organizationId: string, actorUserId: string | null): Promise<LandedCostAllocation> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await manager.query(`SELECT 1 FROM "landed_cost_allocations" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [id, organizationId]);
       const doc = await manager.findOne(LandedCostAllocation, { where: { id, organizationId } });
       if (!doc) throw new NotFoundError('procurement.landed_cost.not_found');
@@ -151,10 +161,9 @@ export class LandedCostsService {
       // What could not leave the average cost (the units were sold meanwhile) moves from inventory
       // to the cost of sales, so the inventory account keeps matching the kardex.
       if (notReturned !== 0) {
-        const [settings] = await manager.query(
-          `SELECT "default_inventory_id" AS inventory, "default_cost_of_goods_sold_id" AS cogs FROM "organization_settings" WHERE "organization_id" = $1`,
-          [organizationId],
-        );
+        const { inventory, cogs } = await this.stockAccounts(manager, organizationId);
+        if (!inventory) throw new BadRequestError('procurement.landed_cost.inventory_account_not_configured');
+        if (!cogs) throw new BadRequestError('procurement.landed_cost.cost_of_sales_account_not_configured');
         const amount = Math.abs(notReturned);
         const row = (accountId: string, debit: number, credit: number) => ({ accountId, debit, credit, description: reason });
         await this.ledger.post(
@@ -164,7 +173,7 @@ export class LandedCostsService {
             journalCode: 'COMPRAS',
             date,
             description: reason,
-            lines: notReturned > 0 ? [row(settings.inventory, amount, 0), row(settings.cogs, 0, amount)] : [row(settings.cogs, amount, 0), row(settings.inventory, 0, amount)],
+            lines: notReturned > 0 ? [row(inventory, amount, 0), row(cogs, 0, amount)] : [row(cogs, amount, 0), row(inventory, 0, amount)],
           },
           { actorUserId, systemReason: 'landed-cost-void', module: 'inventory' },
         );

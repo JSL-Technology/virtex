@@ -5,6 +5,7 @@ import { InboundMailAttachment, InboundMailHandlerRegistry, InboundMailMessage }
 import { UploadInspector } from '../../common/uploads/upload-inspector';
 import { brokenPng, sampleHeic, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** The electronic document a supplier mails: what it states needs no model to be read. */
 const electronicXml = Buffer.from('<?xml version="1.0"?><ECF><Encabezado><IdDoc><eNCF>E310000000101</eNCF></IdDoc></Encabezado></ECF>');
@@ -78,7 +79,7 @@ function build(
     { checkFeature: async () => inPlan } as never,
     { available: () => available } as never,
     new UploadInspector(),
-    dataSource,
+    new TenantUnitOfWork(dataSource),
   );
   return { handler, capture, bills };
 }

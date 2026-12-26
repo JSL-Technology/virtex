@@ -15,10 +15,11 @@ import { BudgetSummary, BudgetsService } from '../data/budgets.service';
  * the variance report measures against. The server had them; no screen did, and the variance
  * page reported against budgets nobody could create.
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-budgets-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, HasPermissionDirective, RowLinkDirective],
+  imports: [CanOpenDirective, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, HasPermissionDirective, RowLinkDirective],
   templateUrl: './budgets.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss', '../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

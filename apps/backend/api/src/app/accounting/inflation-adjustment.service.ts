@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import {
   ISO_MONTH_PATTERN,
   isNominalAccountType,
@@ -14,7 +14,10 @@ import { JournalLookupService } from '../journal-entries/services/journal-lookup
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { LedgerSettings } from './settings/ledger-settings.entity';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
+import { loadDomainSettings } from '../shared/settings/entity-settings.store';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
 import { PriceIndicesService, monthStart, type ResolvedPriceIndexValue } from '../currencies/price-indices.service';
 import { priceIndexSeries } from '../markets';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
@@ -26,6 +29,7 @@ import { InflationAdjustmentRun, InflationAdjustmentRunStatus, type UsedIndexVal
 import { InflationAdjustmentRunLine } from './entities/inflation-adjustment-run-line.entity';
 import { resolvePostingPeriod } from './period-status';
 import { described } from '../contracts/ledger-posting/ledger-text';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** The `system_reason` of the entries a restatement posts, and of their reversals. */
 export const INFLATION_ADJUSTMENT_REASON = 'inflation-adjustment';
@@ -185,7 +189,7 @@ export class InflationAdjustmentService {
   private readonly logger = new Logger(InflationAdjustmentService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly posting: AccountingPostingPort,
     private readonly indices: PriceIndicesService,
     private readonly journalLookup: JournalLookupService,
@@ -198,7 +202,7 @@ export class InflationAdjustmentService {
   /** What the month's restatement would book, and what the books already hold for it. */
   async outlook(organizationId: string, period: IsoMonth, options: { ledgerId?: string; manager?: EntityManager } = {}): Promise<RestatementOutlook> {
     assertPeriod(period);
-    const manager = options.manager ?? this.dataSource.manager;
+    const manager = options.manager ?? this.db.manager;
     const plan = await this.plan(manager, organizationId, period, { ledgerId: options.ledgerId });
     const run = plan.ledgerId ? await this.postedRun(manager, organizationId, plan.ledgerId, period) : null;
     const dueAtClose = restatementDueAtClose(plan.policy, await this.isLastPeriodOfYear(manager, organizationId, plan.entryDate));
@@ -217,7 +221,7 @@ export class InflationAdjustmentService {
 
   /** The runs of a ledger, newest month first. */
   async listRuns(organizationId: string, options: { ledgerId?: string; year?: number } = {}): Promise<RestatementRunSummary[]> {
-    const qb = this.dataSource.manager
+    const qb = this.db.manager
       .createQueryBuilder(InflationAdjustmentRun, 'run')
       .where('run.organizationId = :organizationId', { organizationId })
       .orderBy('run.period', 'DESC')
@@ -231,9 +235,9 @@ export class InflationAdjustmentService {
 
   /** A run with the figure of every account it restated. */
   async getRun(organizationId: string, runId: string): Promise<RestatementRunSummary & { lines: RestatementLine[]; indexValues: Record<string, UsedIndexValue> }> {
-    const run = await this.dataSource.manager.findOne(InflationAdjustmentRun, { where: { id: runId, organizationId } });
+    const run = await this.db.manager.findOne(InflationAdjustmentRun, { where: { id: runId, organizationId } });
     if (!run) throw new NotFoundError('inflation_adjustment.run_not_found');
-    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+    const rows: Array<Record<string, unknown>> = await this.db.query(
       `SELECT l.account_id AS "accountId", a.code AS "accountCode", a.name AS "accountName",
               l.posted_account_id AS "postedAccountId", p.code AS "postedAccountCode", l.dimensions,
               l.historical::text AS historical, l.restated::text AS restated,
@@ -307,7 +311,7 @@ export class InflationAdjustmentService {
       const run = await this.book(manager, organizationId, ledger, plan, actorUserId);
       return { run, created: true };
     };
-    return options.manager ? execute(options.manager) : this.dataSource.transaction(execute);
+    return options.manager ? execute(options.manager) : this.db.transaction(execute);
   }
 
   /**
@@ -315,7 +319,7 @@ export class InflationAdjustmentService {
    * restated month of the ledger can be undone — a later run was computed on top of this one.
    */
   async reverse(organizationId: string, runId: string, actorUserId: string | null, reason: string): Promise<InflationAdjustmentRun> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const found = await manager.findOne(InflationAdjustmentRun, { where: { id: runId, organizationId } });
       if (!found) throw new NotFoundError('inflation_adjustment.run_not_found');
       await this.lock(manager, organizationId, found.ledgerId);
@@ -338,9 +342,9 @@ export class InflationAdjustmentService {
     period: { startDate: Date | string; endDate: Date | string },
     manager: EntityManager,
   ): Promise<{ performed: boolean; runId: string | null; due: boolean }> {
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
+    const settings = await loadDomainSettings(manager, LedgerSettings, organizationId);
     const entryDate = toIsoDate(period.endDate);
-    const due = restatementDueAtClose(settings?.inflationAdjustmentPolicy, await this.isLastPeriodOfYear(manager, organizationId, entryDate));
+    const due = restatementDueAtClose(settings.inflationAdjustmentPolicy, await this.isLastPeriodOfYear(manager, organizationId, entryDate));
     if (!due) return { performed: false, runId: null, due: false };
     const month = toIsoMonth(entryDate);
     const ledger = await this.ledgerOf(manager, organizationId);
@@ -369,14 +373,17 @@ export class InflationAdjustmentService {
   ): Promise<RestatementPlan> {
     assertPeriod(period);
     const entryDate = endOfMonthIso(monthStart(period));
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    const policy: InflationAdjustmentPolicy = settings?.inflationAdjustmentPolicy ?? 'NONE';
-    const seriesCode = settings?.inflationIndexSeriesCode ?? null;
+    const settings = await loadDomainSettings(manager, LedgerSettings, organizationId);
+    const policy: InflationAdjustmentPolicy = settings.inflationAdjustmentPolicy ?? 'NONE';
+    const seriesCode = settings.inflationIndexSeriesCode ?? null;
     const series = priceIndexSeries(seriesCode);
     // A company with no ledger gets a plan that says so (a blocker), not a refusal; a database
     // error is neither, and propagates.
     const ledger = await this.findLedger(manager, organizationId, options.ledgerId);
-    const netMonetaryAccountId = settings?.defaultInflationAdjustmentAccountId ?? null;
+    // The account by the one posting rule (ARQ-02): the column a person set, else the chart's role.
+    const netMonetaryAccountId = (await determineAccounts(manager, organizationId, [AccountRole.INFLATION_ADJUSTMENT]))[
+      AccountRole.INFLATION_ADJUSTMENT
+    ];
 
     const plan: RestatementPlan = {
       period,

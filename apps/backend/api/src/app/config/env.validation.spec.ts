@@ -308,6 +308,16 @@ describe('environment validation', () => {
       expect(check({ ...productionEnv(), DEPLOY_ALLOW_UNPROTECTED_BOOTSTRAP: 'true' }).value.DEPLOY_ALLOW_UNPROTECTED_BOOTSTRAP).toBe(true);
     });
 
+    it('refuses to let a deployment synchronize the schema from the entities (AUDIT-011)', () => {
+      for (const env of ['production', 'staging']) {
+        const { error } = check({ ...productionEnv(), NODE_ENV: env, DB_SYNCHRONIZE: 'true' });
+        expect(error?.message).toContain('DB_SYNCHRONIZE cannot be enabled outside development/test');
+      }
+      expect(check(productionEnv()).value.DB_SYNCHRONIZE).toBe(false);
+      expect(check({ ...productionEnv(), DB_SYNCHRONIZE: 'false' }).value.DB_SYNCHRONIZE).toBe(false);
+      expect(check({ NODE_ENV: 'development', DB_SYNCHRONIZE: 'true' }).value.DB_SYNCHRONIZE).toBe(true);
+    });
+
     it('bills its own subscriptions in a real currency code', () => {
       expect(check(productionEnv()).value.SAAS_BASE_CURRENCY).toBe('USD');
       expect(check({ ...productionEnv(), SAAS_BASE_CURRENCY: 'dop' }).value.SAAS_BASE_CURRENCY).toBe('DOP');

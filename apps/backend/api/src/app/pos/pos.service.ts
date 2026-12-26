@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, QueryFailedError, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
 import { PosPayment, PosSale, PosSaleItem, PosSaleStatus } from './entities/pos-sale.entity';
@@ -14,6 +13,7 @@ import { organizationTimeZoneOf, organizationToday } from '../organizations/cont
 import {
   SellableCatalogueItem,
   findSellableProduct,
+  SellableProduct,
   isStockedProduct,
   listSellableCatalogue,
   standardSalesTaxRate,
@@ -28,7 +28,8 @@ import { ProcessSaleDto, TillSignedDocumentDto } from './dto/process-sale.dto';
 import { VoidSaleDto } from './dto/void-sale.dto';
 import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
-import { roundAmount, sumAmounts } from '../common/money';
+import { roundAmount, roundToCurrency, sumAmounts } from '../common/money';
+import { TaxCalculation } from '../contracts/tax-calculation/tax-calculation.contract';
 import {
   BadRequestError,
   ConflictError,
@@ -47,6 +48,7 @@ import type { PosSigningLease } from './entities/pos-signing-lease.entity';
 import type { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { fiscalDate } from '../shared/fiscal-clock';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 // Payment methods that put money in the drawer, and the tender methods a report breaks takings down by.
 import { CASH_METHODS, TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
 
@@ -162,10 +164,10 @@ export class PosService {
   private readonly logger = new Logger(PosService.name);
 
   constructor(
-    @InjectRepository(PosShift) private readonly shifts: Repository<PosShift>,
-    @InjectRepository(PosSale) private readonly sales: Repository<PosSale>,
+    @InjectTenantRepository(PosShift) private readonly shifts: Repository<PosShift>,
+    @InjectTenantRepository(PosSale) private readonly sales: Repository<PosSale>,
     private readonly inventory: GoodsOfSaleService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly postingService: PosPostingService,
     /** The market's numbering: the receipt a till hands consumers, where the market has one. */
     private readonly numbering: FiscalAdapterFactory,
@@ -173,6 +175,8 @@ export class PosService {
     private readonly prices: PriceResolver,
     /** What each product shows as its picture on the till. */
     private readonly pictures: ProductPicturesPort,
+    /** The tax engine a sale is priced by, as an invoice is (ARQ-05). */
+    private readonly taxes: TaxCalculation,
     /** The e-CF outbox: an electronic till receipt is owed to the authority (audit 2026-12-10, C-06). */
     private readonly fiscalSubmissions: FiscalSubmissionService,
     private readonly signing: SigningReadinessService,
@@ -205,7 +209,7 @@ export class PosService {
     if (existing) {
       throw new ConflictError('pos.there_already_active_shift_for_this_terminal');
     }
-    const branchId = await resolveDocumentBranch(this.dataSource.manager, organizationId, userId, dto.branchId);
+    const branchId = await resolveDocumentBranch(this.db.manager, organizationId, userId, dto.branchId);
     const shift = this.shifts.create({
       organizationId,
       branchId,
@@ -233,7 +237,7 @@ export class PosService {
     dto: CloseShiftDto,
     actor: AuthenticatedUser,
   ): Promise<PosShift> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const shift = await this.lockShift(manager, organizationId, { id: shiftId });
       if (!shift) throw new NotFoundError('pos.shift_not_found');
       if (shift.status === PosShiftStatus.CLOSED) {
@@ -313,7 +317,7 @@ export class PosService {
     let owed: string | null = null;
     let sealedByTill = false;
     let owedCountry: string | null = null;
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const saved = await this.db.transaction(async (manager) => {
       const offline = dto.offline ? await this.offlineRinging(manager, organizationId, dto.terminalId, dto.offline) : null;
       const shift = offline
         ? await this.lockShiftAt(manager, organizationId, dto.terminalId, offline.issuedAt)
@@ -331,21 +335,27 @@ export class PosService {
       const lines: PosSaleItem[] = [];
       // What the books need beyond the ticket: revenue split by goods and services, and the cost
       // of the goods at the unit cost the kardex used (QA R3-C02).
-      let goodsRevenue = 0;
-      let servicesRevenue = 0;
       let costOfSale = 0;
       // A till sale has no customer account, so it is priced at the default list for the base
       // currency, on the organization's date — the same lookup the catalogue made (FAC-PL-01).
+      const currencyCode = await organizationBaseCurrency(manager, organizationId);
+      const today = await organizationToday(manager, organizationId);
       const listPrices = await this.prices.resolve(
         organizationId,
-        {
-          currencyCode: await organizationBaseCurrency(manager, organizationId),
-          date: await organizationToday(manager, organizationId),
-        },
+        { currencyCode, date: today },
         dto.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
         manager,
       );
       await this.inventory.hold(manager, organizationId, dto.items.map((item) => item.productId));
+      const ringing: Array<{
+        product: SellableProduct;
+        price: number;
+        priceListId: string | null;
+        quantity: number;
+        taxRate: number;
+        isService: boolean;
+        productName: string;
+      }> = [];
       for (const [itemIndex, item] of dto.items.entries()) {
         // Offline, the sale already happened and the customer has its comprobante: a product since
         // withdrawn, one since put under an excise, or a shelf the books thought empty are things to
@@ -362,11 +372,10 @@ export class PosService {
         const listed = listPrices[itemIndex];
         // Offline, the customer already paid the price the till showed: that is the sale, whatever
         // the catalogue says now. Online, the server's price, and a till that showed another is stale.
-        const price = offline ? roundAmount(item.price) : roundAmount(listed?.unitPrice ?? product.price);
+        const price = roundToCurrency(offline ? item.price : (listed?.unitPrice ?? product.price), currencyCode);
         if (!offline && Math.abs(price - item.price) > AMOUNT_TOLERANCE) {
           throw new ConflictError('pos.prices_changed', { productId: product.id });
         }
-
         // The same goes for the rate: the tax charged is the tax due.
         const taxRate = offline ? (item.taxRate ?? product.taxRate) : product.taxRate;
         if (offline && taxRate !== product.taxRate) {
@@ -375,15 +384,32 @@ export class PosService {
             'A sale rung offline was taxed at a rate the catalogue no longer has',
           );
         }
-        const lineSubtotal = roundAmount(price * item.quantity);
-        const lineTax = roundAmount(lineSubtotal * taxRate);
         // A signed document states what its lines are, and how they are called.
         const isService = offline?.document ? (item.isService ?? !product.stocked) : !product.stocked;
-        if (isService) servicesRevenue += lineSubtotal;
-        else goodsRevenue += lineSubtotal;
+        const productName = offline?.document ? (item.productName ?? product.name) : product.name;
+        ringing.push({ product, price, priceListId: listed?.priceListId ?? null, quantity: item.quantity, taxRate, isService, productName });
+      }
 
+      // Priced by the tax engine (ARQ-05), as an invoice is: each rate checked against those in
+      // force on the day of the sale, each line rounded to the currency's minor units, every total
+      // the sum of rounded parts. The till computed its figures with the same arithmetic. A sale
+      // rung offline already happened: the tax the customer paid is recorded as charged.
+      const priced = await this.taxes.computeSale(manager, organizationId, {
+        date: offline ? offline.issuedOn : today,
+        currencyCode,
+        alreadyCharged: offline !== null,
+        lines: ringing.map(({ price, quantity, taxRate, isService }) => ({
+          quantity,
+          unitPrice: price,
+          taxRate,
+          isService,
+        })),
+      });
+
+      for (const [index, { product, price, priceListId, quantity, taxRate, isService, productName }] of ringing.entries()) {
+        const { subtotal: lineSubtotal, taxAmount: lineTax } = priced.lines[index];
         if (product.stocked) {
-          const { unitCost } = await this.inventory.decreaseStock(product.id, item.quantity, manager, organizationId, {
+          const { unitCost } = await this.inventory.decreaseStock(product.id, quantity, manager, organizationId, {
             // The till's shift belongs to a branch; its warehouse is where the goods leave from.
             place: { branchId: shift.branchId },
             type: 'SALE_DISPATCH',
@@ -392,15 +418,15 @@ export class PosService {
             sourceId: saleId,
             ...(offline ? { alreadyLeft: true } : {}),
           });
-          costOfSale += unitCost * item.quantity;
+          costOfSale += unitCost * quantity;
         }
 
         lines.push({
           productId: product.id,
-          productName: offline?.document ? (item.productName ?? product.name) : product.name,
+          productName,
           price,
-          priceListId: offline ? null : (listed?.priceListId ?? null),
-          quantity: item.quantity,
+          priceListId: offline ? null : priceListId,
+          quantity,
           taxRate,
           lineSubtotal,
           lineTax,
@@ -408,9 +434,7 @@ export class PosService {
         });
       }
 
-      const subtotal = sumAmounts(lines.map((line) => line.lineSubtotal));
-      const tax = sumAmounts(lines.map((line) => line.lineTax));
-      const total = sumAmounts([subtotal, tax]);
+      const { subtotal, tax, total, goodsTotal: goodsRevenue, servicesTotal: servicesRevenue } = priced;
 
       // The customer must be charged what they were shown. A difference means the till's copy of
       // the catalogue is stale — refused, so the cashier reloads and shows the real amount.
@@ -448,7 +472,7 @@ export class PosService {
         amountTendered: tender.amountTendered,
         changeDue: tender.changeDue,
         status: PosSaleStatus.PAID,
-        costOfSale: roundAmount(costOfSale),
+        costOfSale: roundToCurrency(costOfSale, currencyCode),
         idempotencyKey: key,
         offlineLeaseId: offline?.lease?.id ?? null,
         offlineAttemptKey: dto.offline?.attemptKey?.trim() || null,
@@ -525,13 +549,13 @@ export class PosService {
         sale,
         {
           cash: cashKeptForBooks,
-          nonCash: roundAmount(total - cashKeptForBooks),
-          goodsRevenue: roundAmount(goodsRevenue),
-          servicesRevenue: roundAmount(servicesRevenue),
+          nonCash: roundToCurrency(total - cashKeptForBooks, currencyCode),
+          goodsRevenue,
+          servicesRevenue,
           tax,
           costOfSale,
         },
-        offline ? offline.issuedOn : await organizationToday(manager, organizationId),
+        offline ? offline.issuedOn : today,
         cashier.id,
       );
       const saved = await PosService.insertSale(manager, sale, Boolean(offline?.saleId));
@@ -571,11 +595,11 @@ export class PosService {
     });
     if (owed && sealedByTill) {
       const saleId = owed;
-      transmitInBackground(this.dataSource, organizationId, () => this.fiscalSubmissions.processPosSale(saleId, organizationId), this.logger, `POS sale ${saleId}`);
+      transmitInBackground(this.db, organizationId, () => this.fiscalSubmissions.processPosSale(saleId, organizationId), this.logger, `POS sale ${saleId}`);
     } else if (owed) {
       const saleId = owed;
       await sealThenTransmit(
-        this.dataSource,
+        this.db,
         organizationId,
         (sealOnly, onSealed) => this.fiscalSubmissions.processPosSale(saleId, organizationId, onSealed, { sealOnly }),
         this.logger,
@@ -633,7 +657,7 @@ export class PosService {
 
   /** The till's catalogue, priced and taxed as the server will charge it. */
   async catalogue(organizationId: string): Promise<PosCatalogueItem[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const [items, currencyCode, date] = await Promise.all([
       listSellableCatalogue(manager, organizationId, this.pictures),
       organizationBaseCurrency(manager, organizationId),
@@ -656,7 +680,7 @@ export class PosService {
 
   /** Currency, standard rate and the company's fiscal identity, for the till and its tickets. */
   async context(organizationId: string): Promise<PosContext> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const [identity, currency, standardTaxRate, printed] = await Promise.all([
       organizationFiscalIdentity(manager, organizationId),
       organizationBaseCurrency(manager, organizationId),
@@ -767,7 +791,7 @@ export class PosService {
     dto: VoidSaleDto,
     actor: AuthenticatedUser,
   ): Promise<PosSale> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const sale = await manager
         .createQueryBuilder(PosSale, 'sale')
         .where('sale.organizationId = :organizationId', { organizationId })
@@ -908,7 +932,7 @@ export class PosService {
       query.andWhere('sale.fiscalNumber = :fiscalNumber', { fiscalNumber });
     } else if (shiftId) query.andWhere('sale.shiftId = :shiftId', { shiftId });
     if (options.actorUserId || options.branchId) {
-      const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
+      const scope = await loadBranchScope(this.db.manager, organizationId, options.actorUserId ?? null);
       applyBranchScope(query, 'sale', scope, options.branchId);
     }
     const sales = await query.orderBy('sale.createdAt', 'DESC').take(200).getMany();
@@ -919,7 +943,7 @@ export class PosService {
     const statuses = new Map<string, { status: FiscalSubmissionStatus; cause: UnreceivedCause | null }>();
     const electronic = sales.filter((sale) => sale.fiscalNumber).map((sale) => sale.id);
     if (electronic.length) {
-      const rows: Array<{ pos_sale_id: string; status: FiscalSubmissionStatus; cause: UnreceivedCause | null }> = await this.dataSource.query(
+      const rows: Array<{ pos_sale_id: string; status: FiscalSubmissionStatus; cause: UnreceivedCause | null }> = await this.db.query(
         `SELECT fs."pos_sale_id", fs."status", ${unreceivedCauseSql('fs')} AS cause
            FROM "fiscal_submissions" fs
           WHERE fs."organization_id" = $1 AND fs."pos_sale_id" = ANY($2::uuid[]) AND fs."replaces_fiscal_number" IS NULL`,

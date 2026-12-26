@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Column,
   CreateDateColumn,
@@ -40,6 +41,7 @@ export enum StatementStatus {
  * the module could record matches but could never say whether the account actually reconciled.
  * `RECONCILED` is a state a statement can only reach through that proof.
  */
+@Audited()
 @Entity({ name: 'bank_statements' })
 @Index('IDX_bank_statements_org_account', ['organizationId', 'bankAccountId'])
 @Index('UQ_bank_statements_file_hash', ['organizationId', 'bankAccountId', 'fileHash'], {

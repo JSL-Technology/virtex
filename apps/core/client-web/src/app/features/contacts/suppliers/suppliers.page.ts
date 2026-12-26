@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
@@ -36,16 +37,16 @@ export class SuppliersPage implements OnInit {
         {
           id: 'buy',
           items: [
-            { id: 'bill', label: 'contacts.suppliers.menu.new_bill', icon: FileText, permission: 'accounts_payable:create', run: () => open(`/accounts-payable/new?supplierId=${supplier.id}`) },
-            { id: 'order', label: 'contacts.suppliers.menu.new_order', icon: ShoppingCart, permission: 'procurement:manage', run: () => open(`/purchasing/orders/new?supplierId=${supplier.id}`) },
-            { id: 'statement', label: 'contacts.suppliers.menu.statement', icon: ScrollText, permission: 'accounting:view', run: () => open(`/accounting/partner-ledger?type=supplier&partnerId=${supplier.id}`) },
+            { id: 'bill', label: 'contacts.suppliers.menu.new_bill', icon: FileText, permission: PERMISSIONS.ACCOUNTS_PAYABLE_CREATE, run: () => open(`/accounts-payable/new?supplierId=${supplier.id}`) },
+            { id: 'order', label: 'contacts.suppliers.menu.new_order', icon: ShoppingCart, permission: PERMISSIONS.PURCHASE_ORDERS_MANAGE, run: () => open(`/purchasing/orders/new?supplierId=${supplier.id}`) },
+            { id: 'statement', label: 'contacts.suppliers.menu.statement', icon: ScrollText, permission: PERMISSIONS.ACCOUNTING_VIEW, run: () => open(`/accounting/partner-ledger?type=supplier&partnerId=${supplier.id}`) },
           ],
         },
         {
           id: 'record',
           items: [
-            { id: 'edit', label: 'contacts.suppliers.edit', icon: Pencil, permission: 'suppliers:edit', run: () => open(`/contacts/suppliers/${supplier.id}/edit`) },
-            { id: 'delete', label: 'contacts.suppliers.delete', icon: Trash2, danger: true, permission: 'suppliers:delete', run: () => this.deleteSupplier(supplier) },
+            { id: 'edit', label: 'contacts.suppliers.edit', icon: Pencil, permission: PERMISSIONS.SUPPLIERS_EDIT, run: () => open(`/contacts/suppliers/${supplier.id}/edit`) },
+            { id: 'delete', label: 'contacts.suppliers.delete', icon: Trash2, danger: true, permission: PERMISSIONS.SUPPLIERS_DELETE, run: () => this.deleteSupplier(supplier) },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadSuppliers() }] },

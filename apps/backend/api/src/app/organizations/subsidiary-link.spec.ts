@@ -1,10 +1,11 @@
-import { DataSource } from 'typeorm';
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { OrganizationsService } from './organizations.service';
+import { organizationsServiceWith } from './testing/organizations-service';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
-import { describeWithDb, newId, openTestDataSource } from '../common/database/testing/integration-db';
+import { AppRoleHarness, describeWithDb, newId, openAppRoleHarness } from '../common/database/testing/integration-db';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * FINB-35 (audit 2026-11-07): a subsidiary could only be created empty, so a company acquired with
@@ -14,11 +15,14 @@ import { describeWithDb, newId, openTestDataSource } from '../common/database/te
  * A group's companies share one customer and one tenant (ADR-0005), so the company linked joins the
  * parent's with those it controls, and taking it from another customer needs the authority of that
  * customer's contract, not only of the company.
+ *
+ * Linked by the parent, in its unit of work, as the application's role. Companies, people, their
+ * roles and contracts are fixtures, written by the administrator.
  */
 describeWithDb('OrganizationsService.linkSubsidiary', () => {
   jest.setTimeout(60_000);
-  let ds: DataSource;
-  let service: OrganizationsService;
+  let db: AppRoleHarness;
+  let service: Pick<OrganizationsService, 'linkSubsidiary'>;
   const orgs: string[] = [];
   const users: string[] = [];
   const saas = { enforceLimit: jest.fn(async () => undefined) };
@@ -29,7 +33,7 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
   };
 
   const organization = async (label: string) => {
-    const id = (await ds.getRepository(Organization).save({ legalName: `QA ${label} ${Date.now()}-${Math.random().toString(36).slice(2, 6)}` } as Organization)).id;
+    const id = (await db.admin.getRepository(Organization).save({ legalName: `QA ${label} ${Date.now()}-${Math.random().toString(36).slice(2, 6)}` } as Organization)).id;
     orgs.push(id);
     return id;
   };
@@ -38,24 +42,24 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
    * `owner: false`, the owner of each one's contract, as whoever signed a company up is.
    */
   const person = async (memberships: Array<{ organizationId: string; admin: boolean; owner?: boolean }>) => {
-    const id = await newId(ds);
-    await ds.query(`INSERT INTO users (id, email, "firstName", "lastName", status) VALUES ($1, $2, 'QA', 'Link', 'ACTIVE')`, [id, `qa-link-${id}@virtex.test`]);
+    const id = await newId(db.admin);
+    await db.admin.query(`INSERT INTO users (id, email, "firstName", "lastName", status) VALUES ($1, $2, 'QA', 'Link', 'ACTIVE')`, [id, `qa-link-${id}@virtex.test`]);
     users.push(id);
     for (const { organizationId, admin, owner = admin } of memberships) {
-      await ds.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [id, organizationId]);
-      const [{ id: roleId }] = await ds.query(
+      await db.admin.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [id, organizationId]);
+      const [{ id: roleId }] = await db.admin.query(
         `INSERT INTO roles (name, permissions, organization_id, is_system_role) VALUES ($1, $2, $3, true) RETURNING id`,
         [admin ? 'ADMINISTRATOR' : 'MEMBER', admin ? '*' : 'invoices:view', organizationId],
       );
-      await ds.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [id, roleId]);
-      if (owner) await controlPlane.recordFounder(ds.manager, organizationId, id);
+      await db.admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [id, roleId]);
+      if (owner) await founders.recordFounder(db.admin.manager, organizationId, id);
     }
     return id;
   };
 
   /** Where a company is: its tenant and its customer. */
   const placement = async (organizationId: string) => {
-    const [row] = await ds.query(
+    const [row] = await db.admin.query(
       `SELECT o."tenant_id" AS "tenantId", t."subscriber_organization_id" AS "customerId"
          FROM "organizations" o JOIN "control_plane"."tenants" t ON t."id" = o."tenant_id" WHERE o."id" = $1`,
       [organizationId],
@@ -63,35 +67,40 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
     return row as { tenantId: string; customerId: string };
   };
   const customerExists = async (customerId: string) =>
-    (await ds.query(`SELECT 1 FROM "control_plane"."subscriber_organizations" WHERE "id" = $1`, [customerId])).length === 1;
+    (await db.admin.query(`SELECT 1 FROM "control_plane"."subscriber_organizations" WHERE "id" = $1`, [customerId])).length === 1;
 
-  let controlPlane: ControlPlaneService;
+  let founders: ControlPlaneService;
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
+    db = await openAppRoleHarness();
     const subscriptions = new SubscriptionsService();
-    controlPlane = new ControlPlaneService(ds, subscriptions);
-    service = new OrganizationsService(
-      ds.getRepository(Organization),
-      ds.getRepository(OrganizationSubsidiary),
-      {} as never,
-      saas as never,
-      {} as never,
-      membership as never,
-      {} as never,
+    // Who signed each company up is the fixture's: recorded by the administrator.
+    founders = new ControlPlaneService(new TenantUnitOfWork(db.admin), subscriptions);
+    const controlPlane = new ControlPlaneService(db.uow, subscriptions);
+    // Linking creates no company: no provisioning step and no fiscal region is reached.
+    const organizations = organizationsServiceWith({
+      organizationRepository: db.uow.getRepository(Organization),
+      subsidiaryRepository: db.uow.getRepository(OrganizationSubsidiary),
+      saasService: saas,
+      membershipService: membership,
       controlPlane,
       subscriptions,
-    );
+    });
+    service = {
+      // As the request that links it: the parent's company AND the person, whose authority over
+      // the company linked is read from their own memberships (AUDIT-008).
+      linkSubsidiary: (parent, dto, actor) => db.asRequest(parent, actor, () => organizations.linkSubsidiary(parent, dto, actor)),
+    };
   });
 
   afterAll(async () => {
-    await ds.query(`DELETE FROM organization_subsidiaries WHERE parent_organization_id = ANY($1::uuid[]) OR subsidiary_organization_id = ANY($1::uuid[])`, [orgs]);
-    await ds.query(`DELETE FROM user_roles WHERE user_id = ANY($1::uuid[])`, [users]);
-    await ds.query(`DELETE FROM user_organizations WHERE user_id = ANY($1::uuid[])`, [users]);
-    await ds.query(`DELETE FROM roles WHERE organization_id = ANY($1::uuid[])`, [orgs]);
-    await ds.query(`DELETE FROM organizations WHERE id = ANY($1::uuid[])`, [orgs]);
-    await ds.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [users]);
-    await ds.destroy();
+    await db.admin.query(`DELETE FROM organization_subsidiaries WHERE parent_organization_id = ANY($1::uuid[]) OR subsidiary_organization_id = ANY($1::uuid[])`, [orgs]);
+    await db.admin.query(`DELETE FROM user_roles WHERE user_id = ANY($1::uuid[])`, [users]);
+    await db.admin.query(`DELETE FROM user_organizations WHERE user_id = ANY($1::uuid[])`, [users]);
+    await db.admin.query(`DELETE FROM roles WHERE organization_id = ANY($1::uuid[])`, [orgs]);
+    await db.admin.query(`DELETE FROM organizations WHERE id = ANY($1::uuid[])`, [orgs]);
+    await db.admin.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [users]);
+    await db?.close();
   });
 
   it('links a company the person administers, with its acquisition data', async () => {
@@ -152,7 +161,7 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
     });
     expect(await placement(acquired)).toEqual(before);
     expect(
-      await ds.query(`SELECT 1 FROM organization_subsidiaries WHERE subsidiary_organization_id = $1`, [acquired]),
+      await db.admin.query(`SELECT 1 FROM organization_subsidiaries WHERE subsidiary_organization_id = $1`, [acquired]),
     ).toHaveLength(0);
   });
 
@@ -165,7 +174,7 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
     const sellerHome = await placement(seller);
     expect(await placement(sold)).toEqual(sellerHome);
 
-    await ds.query(
+    await db.admin.query(
       `UPDATE organization_subsidiaries SET control_ended_on = DATE '2026-06-30'
         WHERE parent_organization_id = $1 AND subsidiary_organization_id = $2`,
       [seller, sold],

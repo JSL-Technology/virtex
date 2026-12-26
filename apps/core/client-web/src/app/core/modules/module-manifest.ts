@@ -1,3 +1,4 @@
+import type { RequiredPermission } from '@virtex/shared/types';
 import { Type } from '@angular/core';
 import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
 
@@ -95,8 +96,10 @@ export interface ModuleRoute {
    * without one — not because anyone judged them open, but because an optional field is a field
    * that gets skipped. The backend remains the authority; this mirrors it so the UI does not offer
    * a door the server will slam.
+   *
+   * Typed by the shared vocabulary (ARQ-10): a word the API does not enforce does not compile.
    */
-  permission: string;
+  permission: RouteRequirement;
 
   /**
    * The plan capability the window needs, when it is one a plan sells as a step up — AI,
@@ -240,9 +243,12 @@ export function fullPath(module: ModuleManifest, route: ModuleRoute): string {
  * tab registry translated it and the ROUTE table did not, so every route declared `authenticated`
  * refused every non-administrator, sending them to a redirect that had nowhere to land.
  */
-export const AUTHENTICATED_ONLY = 'authenticated';
+export const AUTHENTICATED_ONLY = 'authenticated' as const;
+
+/** A permission from the shared vocabulary, or no requirement beyond being signed in. */
+export type RouteRequirement = RequiredPermission | typeof AUTHENTICATED_ONLY;
 
 /** The permissions a permission check should be given for a declared route permission. */
-export function requiredPermissionsFor(permission: string): string[] {
+export function requiredPermissionsFor(permission: RouteRequirement): RequiredPermission[] {
   return permission === AUTHENTICATED_ONLY ? [] : [permission];
 }

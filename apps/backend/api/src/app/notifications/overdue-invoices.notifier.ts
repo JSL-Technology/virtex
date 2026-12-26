@@ -1,15 +1,16 @@
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
+import type { PaymentScheduleLine } from '@virtex/shared/types';
+import { nextDueDateOf } from '../shared/statements/open-installments';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { matchLanguage } from '@virtex/shared/types';
 import { PERMISSIONS } from '../shared/permissions';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
-import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { NotificationsService } from './notifications.service';
 import { membersWithPermission } from './recipients';
 import { amountFormatterFor } from './amount-format';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 const TITLE_KEY = 'notifications.overdue_invoices.title';
 /** How far back a first digest looks, so a company does not get its whole history at once. */
@@ -28,7 +29,7 @@ export class OverdueInvoicesNotifier {
   private readonly logger = new Logger(OverdueInvoicesNotifier.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly notifications: NotificationsService,
     private readonly schedulerLock: SchedulerLockService,
   ) {}
@@ -37,8 +38,8 @@ export class OverdueInvoicesNotifier {
   @Cron('15 12 * * *', { name: 'overdue-invoices-digest' })
   @ExclusiveJob()
   async handleCron(): Promise<void> {
-    await forEachTenant(this.dataSource, async (organizationId) => {
-      const today = await organizationToday(this.dataSource.manager, organizationId);
+    await this.db.forEachTenant(async (organizationId) => {
+      const today = await organizationToday(this.db.manager, organizationId);
       await this.schedulerLock
         .runOnce('overdue-invoices-digest', `${organizationId}:${today}`, async () => {
           await this.notify(organizationId, today);
@@ -49,32 +50,53 @@ export class OverdueInvoicesNotifier {
 
   /** Send the company's digest for `today`. Returns how many people received it. */
   async notify(organizationId: string, today: string): Promise<number> {
-    const [last] = await this.dataSource.query(
-      `SELECT max(n."createdAt")::date AS since FROM notification n
-        WHERE n.organization_id = $1 AND n.title_key = $2`,
-      [organizationId, TITLE_KEY],
-    );
+    // The company's last digest, by its date alone: the notices themselves are each recipient's
+    // and this job, which acts for the company and for no person, may not read them (AUDIT-008).
+    // The function answers for the company of the unit of work, this one, and refuses outside one.
+    const [last] = await this.db.query(`SELECT public.notification_last_sent($1) AS since`, [TITLE_KEY]);
     const since: string =
       last?.since ? toIso(last.since) : shiftDays(today, -FIRST_LOOKBACK_DAYS);
 
-    const [row] = await this.dataSource.query(
-      `SELECT count(*) FILTER (WHERE i."dueDate" >= $3::date)::int AS "newCount",
-              coalesce(sum(${BASE_BALANCE}) FILTER (WHERE i."dueDate" >= $3::date), 0)::numeric AS "newAmount",
-              count(*)::int AS "totalCount",
-              coalesce(sum(${BASE_BALANCE}), 0)::numeric AS "totalAmount",
+    // Overdue from the earliest installment still owed (ARQ-11), which only the schedule can say:
+    // the SQL compared the LAST due date, so an invoice whose first half was a month late was not
+    // in the digest until its second half fell due. The open invoices are read and placed in code,
+    // with the same rule the ageing and collections use.
+    const open: Array<{
+      dueDate: string;
+      issueDate: string;
+      paymentSchedule: PaymentScheduleLine[] | null;
+      balance: string;
+      baseBalance: string;
+      currency: string | null;
+    }> = await this.db.query(
+      `SELECT i."dueDate"::text AS "dueDate", i."issueDate"::text AS "issueDate",
+              i.payment_schedule AS "paymentSchedule", i.balance::text AS balance,
+              (${BASE_BALANCE})::text AS "baseBalance",
               (SELECT s.base_currency FROM organization_settings s WHERE s.organization_id = $1) AS currency
          FROM invoices i
         WHERE i.organization_id = $1
           AND i.status IN ('Pending', 'Partially Paid')
           AND i.type = 'INVOICE'
           AND i.balance > 0
-          AND i."dueDate" < $2::date`,
-      [organizationId, today, since],
+          AND i."issueDate" < $2::date`,
+      [organizationId, today],
     );
-    if (!row || row.newCount === 0) return 0;
+    const row = { newCount: 0, newAmount: 0, totalCount: 0, totalAmount: 0, currency: open[0]?.currency ?? null };
+    for (const invoice of open) {
+      const due = nextDueDateOf(invoice);
+      if (due >= today) continue;
+      row.totalCount += 1;
+      row.totalAmount += Number(invoice.baseBalance);
+      // New since the last digest: the installment fell due on or after it.
+      if (due >= since) {
+        row.newCount += 1;
+        row.newAmount += Number(invoice.baseBalance);
+      }
+    }
+    if (row.newCount === 0) return 0;
 
-    const recipients = await membersWithPermission(this.dataSource, organizationId, PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW);
-    const format = await amountFormatterFor(this.dataSource.manager, organizationId);
+    const recipients = await membersWithPermission(this.db, organizationId, PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW);
+    const format = await amountFormatterFor(this.db.manager, organizationId);
     for (const recipient of recipients) {
       const language = matchLanguage(recipient.language) ?? 'es';
       await this.notifications.createLocalizedNotification(recipient.id, language, {

@@ -1,10 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { ClusterGauges } from '../../shared/observability/cluster-gauges';
 import { processIsEnding } from '../../shared/process/ending';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
-import { forEachTenant } from '../../shared/tenancy/tenant-job';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
 import { externalEffectAllowed, ExternalEffect } from '../../config/external-effects';
 import { DueCursor, FiscalSubmissionService, foundAuthorityUnreachable } from './fiscal-submission.service';
@@ -40,7 +39,7 @@ export class FiscalSubmissionReconciler {
 
   constructor(
     private readonly submissions: FiscalSubmissionService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly schedulerLock: SchedulerLockService,
     private readonly gauges: ClusterGauges,
   ) {}
@@ -59,8 +58,7 @@ export class FiscalSubmissionReconciler {
     const tallies: Tallies = { backlog: new Map(), oldest: new Map(), suspended: new Map(), review: new Map(), staleAttempts: new Map() };
     const deadline = Date.now() + PASS_BUDGET_MS;
     await this.schedulerLock.runOnce('fiscal-submissions', slot(5), () =>
-      forEachTenant(
-        this.dataSource,
+      this.db.forEachTenant(
         async (organizationId) => {
           await this.tally(organizationId, tallies);
           await this.reconcileTenant(organizationId, unreachable, deadline);
@@ -212,7 +210,7 @@ export class FiscalSubmissionReconciler {
   /** What this tenant has not settled with its authority, counted before this pass works on it. */
   private async tally(organizationId: string, tallies: Tallies): Promise<void> {
     const { backlog, oldest } = tallies;
-    const rows: Array<{ country_code: string; status: string; n: number; oldest: Date | null }> = await this.dataSource.query(
+    const rows: Array<{ country_code: string; status: string; n: number; oldest: Date | null }> = await this.db.query(
       `SELECT country_code, status, count(*)::int AS n, min(created_at) AS oldest
          FROM fiscal_submissions
         WHERE organization_id = $1 AND status = ANY($2)
@@ -227,13 +225,13 @@ export class FiscalSubmissionReconciler {
         oldest.set(row.country_code, Math.max(oldest.get(row.country_code) ?? 0, age));
       }
     }
-    const review: Array<{ country_code: string; n: number }> = await this.dataSource.query(
+    const review: Array<{ country_code: string; n: number }> = await this.db.query(
       `SELECT country_code, count(*)::int AS n FROM fiscal_submissions
         WHERE organization_id = $1 AND review_required_at IS NOT NULL GROUP BY country_code`,
       [organizationId],
     );
     for (const row of review) tallies.review.set(row.country_code, (tallies.review.get(row.country_code) ?? 0) + row.n);
-    const stale: Array<{ country_code: string; n: number }> = await this.dataSource.query(
+    const stale: Array<{ country_code: string; n: number }> = await this.db.query(
       `SELECT s.country_code, count(*)::int AS n
          FROM fiscal_submission_attempts a JOIN fiscal_submissions s ON s.id = a.submission_id
         WHERE a.organization_id = $1 AND a.finished_at IS NULL AND a.started_at < now() - interval '15 minutes'
@@ -241,7 +239,7 @@ export class FiscalSubmissionReconciler {
       [organizationId],
     );
     for (const row of stale) tallies.staleAttempts.set(row.country_code, (tallies.staleAttempts.get(row.country_code) ?? 0) + row.n);
-    const suspended: Array<{ country_code: string; environment: string }> = await this.dataSource.query(
+    const suspended: Array<{ country_code: string; environment: string }> = await this.db.query(
       `SELECT country_code, authority_suspended_environment AS environment FROM fiscal_regime_settings
         WHERE organization_id = $1 AND authority_suspended_at IS NOT NULL`,
       [organizationId],

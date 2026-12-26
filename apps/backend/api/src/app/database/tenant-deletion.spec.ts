@@ -24,6 +24,7 @@ import { DataSource } from 'typeorm';
 const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
 const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
+// AUDIT-005: administrator by design — the offboarding delete is run by the schema owner, not by the application; what it proves is what the schema's cascades permit.
 describeWithDb('tenant deletion', () => {
   jest.setTimeout(120_000);
 
@@ -361,7 +362,11 @@ describeWithDb('tenant deletion', () => {
     // their default tenant going away clears the pointer (SET NULL); membership is what cascades.
     // A legal acceptance is that person's consent to the terms, kept as evidence after the company
     // that gave it context is gone (SET NULL; `tenant-table-classification.ts`).
-    const exempt = ['audit_logs', 'users', 'legal_acceptances'];
+    // The row trail has no foreign key at all: it outlives the rows it records, and an erasure is
+    // an event in it (ADR-0044), not a cascade. Until it moved to `public` it was out of this
+    // query's sight; what an erasure leaves in it is proven by row-change-audit.integration.spec.ts
+    // («records an erasure once, and copies none of the erased company's rows»).
+    const exempt = ['audit_logs', 'audit_row_changes', 'users', 'legal_acceptances'];
     const unowned = (await dataSource.query(
       `SELECT c.table_name AS table
          FROM information_schema.columns c

@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { fiscalDocumentTypesFor, fiscalNumberText } from '../../markets';
-import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../../organizations/contracts/tenant-country.resolver';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import type { FiscalDocumentEvent } from '../entities/fiscal-document-event.entity';
 import type { NumberRangeVoidsPort, SequenceVoidRequest } from '../regimes/fiscal-document-events.port';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import { FiscalRangeService, type UnusedStretch } from './fiscal-range.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A stretch the company may declare void, with its ends as the authority writes them. */
 export interface VoidableStretch extends UnusedStretch {
@@ -37,14 +37,14 @@ export class UnusedNumbersService {
     private readonly regimes: FiscalRegimeRegistry,
     private readonly countries: TenantCountryResolver,
     private readonly ranges: FiscalRangeService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /** What may be declared void today; null in a market whose authority takes no such declaration. */
   async voidable(organizationId: string): Promise<VoidableNumbers | null> {
     const { countryCode, port } = await this.portOf(organizationId);
     if (!countryCode || !port) return null;
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const [limitation, today] = await Promise.all([port.limitation(organizationId), organizationToday(manager, organizationId)]);
     const documentTypes = fiscalDocumentTypesFor(countryCode)
       .filter((type) => type.isElectronic)

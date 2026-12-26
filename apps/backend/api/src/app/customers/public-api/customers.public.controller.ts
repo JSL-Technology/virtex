@@ -8,6 +8,7 @@ import { HasPermission } from '../../security/decorators/permissions.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { PERMISSIONS } from '../../shared/permissions';
 import { InModule } from '../../shared/product-scope/product-scope';
+import { PaymentTerms } from '../../contracts/payment-terms/payment-terms.contract';
 import { CustomersService } from '../customers.service';
 import { CreateCustomerDto } from '../dto/create-customer.dto';
 import {
@@ -17,8 +18,9 @@ import {
   PublicCustomerPage,
   UpdatePublicCustomer,
   fromPublicCustomer,
-  toPublicCustomer,
+  publicCustomersOf,
 } from './public-customer.dto';
+import { Customer } from '../entities/customer.entity';
 
 /** A program assigns no price list: that is a discount, and the public API has no permission for one. */
 const NO_PRICE_LIST = { mayAssignPriceList: false };
@@ -27,7 +29,16 @@ const NO_PRICE_LIST = { mayAssignPriceList: false };
 @InModule('ventas')
 @Controller('public/customers')
 export class CustomersPublicController {
-  constructor(private readonly customers: CustomersService) {}
+  constructor(
+    private readonly customers: CustomersService,
+    /** A customer's term is the payment-terms master's (ARQ-11); version 1 speaks of it in days. */
+    private readonly terms: PaymentTerms,
+  ) {}
+
+  private async shown(customer: Customer, organizationId: string): Promise<PublicCustomer> {
+    const [shown] = await publicCustomersOf([customer], organizationId, this.terms);
+    return shown;
+  }
 
   @Get()
   @HasPermission(PERMISSIONS.CUSTOMERS_VIEW)
@@ -36,7 +47,7 @@ export class CustomersPublicController {
   @ApiProblems()
   async listCustomers(@Query() query: ListPublicCustomersQuery, @CurrentUser() user: AuthenticatedUser): Promise<PublicCustomerPage> {
     const { items, nextCursor } = await this.customers.page(user.organizationId, query);
-    return { data: items.map(toPublicCustomer), nextCursor };
+    return { data: await publicCustomersOf(items, user.organizationId, this.terms), nextCursor };
   }
 
   @Get(':id')
@@ -45,7 +56,7 @@ export class CustomersPublicController {
   @ApiOkResponse({ type: PublicCustomer })
   @ApiProblems(404)
   async getCustomer(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser): Promise<PublicCustomer> {
-    return toPublicCustomer(await this.customers.findOne(id, user.organizationId));
+    return this.shown(await this.customers.findOne(id, user.organizationId), user.organizationId);
   }
 
   @Post()
@@ -55,7 +66,8 @@ export class CustomersPublicController {
   @ApiCreatedResponse({ type: PublicCustomer })
   @ApiProblems(409, 422)
   async createCustomer(@Body() body: CreatePublicCustomer, @CurrentUser() user: AuthenticatedUser): Promise<PublicCustomer> {
-    return toPublicCustomer(await this.customers.create(fromPublicCustomer(body) as CreateCustomerDto, user.organizationId, NO_PRICE_LIST));
+    const dto = (await fromPublicCustomer(body, user.organizationId, this.terms)) as CreateCustomerDto;
+    return this.shown(await this.customers.create(dto, user.organizationId, NO_PRICE_LIST), user.organizationId);
   }
 
   @Patch(':id')
@@ -68,6 +80,7 @@ export class CustomersPublicController {
     @Body() body: UpdatePublicCustomer,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PublicCustomer> {
-    return toPublicCustomer(await this.customers.update(id, fromPublicCustomer(body), user.organizationId, NO_PRICE_LIST));
+    const dto = await fromPublicCustomer(body, user.organizationId, this.terms);
+    return this.shown(await this.customers.update(id, dto, user.organizationId, NO_PRICE_LIST), user.organizationId);
   }
 }
