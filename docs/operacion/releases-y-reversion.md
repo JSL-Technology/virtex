@@ -109,6 +109,7 @@ Todas las migraciones de esta rama admiten la versión anterior encima. Las que 
 | `1790133900000-ApprovalsRunOnTheWorkflowEngine` | Sigue aprobando donde quedó cada documento: encuentra el paso y las decisiones al día. Lo que ella cree o decida lo retoma la versión nueva al volver, sin pedir de nuevo una aprobación. |
 | `1790134000000-ApiKeys`, `1790134200000-Webhooks` | No atiende la API pública ni entrega avisos. Los eventos se siguen guardando y salen al volver, si no han pasado 30 días. |
 | `1790134300000-FiscalNumbersAfterRecovery` | No conoce los números que solo pueden anularse (los apartados tras una restauración o los de una caja perdida), y los volvería a emitir. Por eso se guardan como vencidos: no toma ninguno vencido. |
+| `1790140100000-NumberSeries` | Numera como antes, por `document_sequences` y `journal_entry_sequences`, que ahora son vistas sobre los mismos contadores que usa esta versión: ningún número sale dos veces, la emita quien la emita. Retroceder un contador lo rechaza la base de datos. |
 
 ## Pendiente (requiere administración del repositorio)
 
