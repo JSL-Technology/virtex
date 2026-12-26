@@ -138,6 +138,38 @@ describeWithDb('tenant bookkeeping provisioning', () => {
   const countOf = async (sql: string, organizationId: string) =>
     Number((await db.admin.query(sql, [organizationId]))[0].count);
 
+  it("starts an Argentine company restated at the year end by the FACPCE series, and keeps the policy it chose", async () => {
+    const policyOf = async (organizationId: string) =>
+      (
+        await db.admin.query(
+          `SELECT ls.inflation_adjustment_policy AS ledger, ls.inflation_index_series_code AS series,
+                  os.inflation_adjustment_policy AS "previousVersionColumn"
+             FROM ledger_settings ls JOIN organization_settings os USING (organization_id) WHERE ls.organization_id = $1`,
+          [organizationId],
+        )
+      )[0];
+    const organization = await db.admin.getRepository(Organization).save(
+      db.admin.getRepository(Organization).create({
+        legalName: `PROV AR ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        timezone: 'America/Argentina/Buenos_Aires',
+        booksLanguage: 'es',
+        country: 'AR',
+      }),
+    );
+    const provisionIt = () =>
+      db.asTenant(organization.id, (unit) => unit.transaction((manager) => provisioner.provision(organization, 'ARS', manager)));
+    await provisionIt();
+    // Both copies: the domain table, and the column the previous version still reads.
+    expect(await policyOf(organization.id)).toEqual({ ledger: 'YEAR_END', series: 'AR-FACPCE', previousVersionColumn: 'YEAR_END' });
+
+    // A company that chose not to restate keeps its choice when it is provisioned again.
+    await db.asTenant(organization.id, (unit) =>
+      unit.query(`UPDATE ledger_settings SET inflation_adjustment_policy = 'NONE' WHERE organization_id = $1`, [organization.id]),
+    );
+    await provisionIt();
+    expect(await policyOf(organization.id)).toEqual({ ledger: 'NONE', series: 'AR-FACPCE', previousVersionColumn: 'NONE' });
+  });
+
   it('starts a company with its tax authority\'s depreciation categories, in its books language and translated — once', async () => {
     const categoriesOf = (organizationId: string) =>
       db.admin.query(

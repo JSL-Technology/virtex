@@ -210,21 +210,25 @@ export class TenantBookkeepingProvisioner {
     manager: EntityManager,
     country: string | null = null,
   ): Promise<{ baseCurrency: string; cashAccountId: string | null }> {
+    // Whether this is the company's first provisioning: its settings are created here. Its ledger
+    // settings cannot tell. Inserting `organization_settings` creates them with every default
+    // (`virtex_organization_settings_to_domains`, which keeps the previous version's columns in
+    // step), so "no ledger settings yet" was never true once the settings below were ensured.
+    const firstProvisioning = (await findOrganizationBaseCurrency(manager, organizationId)) === null;
     const booksCurrency = await ensureOrganizationSettings(manager, organizationId, baseCurrency);
     const defaults = await provisionAccountDefaults(manager, organizationId);
 
     // Restated statements where the market's economy calls for them (IAS 29; FIN-AC-04): its
     // index, and — for a company whose books are kept in the currency that index measures — its
     // policy. A company keeping its books in another currency (a dollar functional currency) is not
-    // restated by a peso index. Only a company with no ledger settings yet takes the policy:
+    // restated by a peso index. Only a company provisioned for the first time takes the policy:
     // re-provisioning keeps the one the company chose, `NONE` included.
     const inflation = inflationAccountingOf(country);
     if (inflation) {
       const ledger = manager.getRepository(LedgerSettings);
-      const existing = await ledger.findOne({ where: { organizationId } });
-      const row = existing ?? ledger.create({ organizationId });
+      const row = (await ledger.findOne({ where: { organizationId } })) ?? ledger.create({ organizationId });
       row.inflationIndexSeriesCode ??= inflation.series.code;
-      if (!existing && booksCurrency.toUpperCase() === inflation.series.currency) {
+      if (firstProvisioning && booksCurrency.toUpperCase() === inflation.series.currency) {
         row.inflationAdjustmentPolicy = inflation.defaultPolicy;
       }
       await ledger.save(row);
