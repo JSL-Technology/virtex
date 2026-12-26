@@ -225,13 +225,17 @@ describeWithDb('analytical_ledger_facts', () => {
       expect(await db.uow.query(`SELECT count(*)::int AS n FROM analytical_ledger_facts`)).toEqual([{ n: 0 }]);
     });
 
-    it("the previous version's view of the facts is bound by the same policy, and is read-only", async () => {
-      const seen = await db.asTenant(orgB, (m) => m.query(`SELECT DISTINCT organization_id FROM analytical_report_data`));
-      expect(seen).toEqual([{ organization_id: orgB }]);
-      expect(await db.uow.query(`SELECT count(*)::int AS n FROM analytical_report_data`)).toEqual([{ n: 0 }]);
-      await db.asTenant(orgB, async (m) => {
-        await expect(m.query(`DELETE FROM analytical_report_data WHERE organization_id = $1`, [orgB])).rejects.toMatchObject({ code: '42501' });
-      });
+    it('the table and its policy are the only way in: no view, materialized or not, reads the facts', async () => {
+      // A view runs as its owner unless it says otherwise, and its owner is not bound by row security.
+      const views = await db.uow.query(
+        `SELECT v.relname AS "view"
+           FROM pg_depend d
+           JOIN pg_rewrite r ON r.oid = d.objid
+           JOIN pg_class v ON v.oid = r.ev_class
+          WHERE d.classid = 'pg_rewrite'::regclass AND d.refobjid = 'analytical_ledger_facts'::regclass
+            AND v.oid <> 'analytical_ledger_facts'::regclass`,
+      );
+      expect(views).toEqual([]);
     });
   });
 

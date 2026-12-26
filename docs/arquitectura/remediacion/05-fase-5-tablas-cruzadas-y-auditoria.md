@@ -1905,6 +1905,32 @@ el mismo disparador, ahora en `migrations/support/previous-version-permissions-1
 
 Estado: I · P · PG. Pendiente: CI.
 
+### La vista analítica
+
+**`1790202900000-AnalyticViewRetired`** deja el cubo analítico en `analytical_ledger_facts` y nada
+más (AUDIT-003, ADR-0042). `analytical_report_data` era el nombre que consultaban los informes de la
+versión anterior, con las dimensiones como columnas. Se conservó como una vista simple sobre los
+hechos, con la seguridad de fila de quien la lee (`security_invoker`). Nada de esta versión la lee.
+
+El down la vuelve a poner sobre los hechos, con una columna por cada dimensión de la instalación,
+las que le habría dado una reconstrucción de la vista vieja. Una columna cuya dimensión se borró
+entretanto no vuelve: la reconstrucción vieja también la habría quitado.
+
+**Evidencia.**
+
+- `analytic-view-retired.migration.spec.ts`, 3 pruebas en una base propia, cada paso en una
+  transacción confirmada:
+  - el up deja los hechos como estaban y ninguna vista los lee;
+  - el down devuelve la vista con `security_invoker`, la columna de la dimensión, los hechos y la
+    lectura para `virtex_app`;
+  - un segundo up deja lo mismo.
+- `analytical-ledger-facts.spec.ts`: la prueba que leía la vista como inquilino pasa a una garantía
+  más fuerte, que ninguna vista, materializada o no, lee los hechos. Una vista corre como su dueño
+  si no dice otra cosa, y al dueño no lo ata la seguridad de fila.
+- La ida y vuelta en `virtex_probe` deja el mismo esquema, ordenado, que antes del up.
+
+Estado: I · P · PG. Pendiente: CI.
+
 ## Crear una filial: la transacción de la matriz sigue siendo de la matriz
 
 Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una

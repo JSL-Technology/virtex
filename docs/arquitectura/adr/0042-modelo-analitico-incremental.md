@@ -104,7 +104,8 @@ El cubo analítico era una vista materializada, `analytical_report_data`. Tenía
 
 | Pieza | Dónde |
 |---|---|
-| Tabla, RLS, funciones y triggers | `database/migrations/1790140800000-AnalyticalLedgerFacts.ts` (con `down`, que restaura la vista) |
+| Tabla, RLS, funciones y triggers | `database/migrations/1790140800000-AnalyticalLedgerFacts.ts` (con `down`, que restaura la vista materializada) |
+| Retiro de `analytical_report_data`, la vista que se conservó sobre los hechos para la versión anterior | `database/migrations/1790202900000-AnalyticViewRetired.ts` |
 | Consulta, reconstrucción y desfase | `analytical-reporting/analytical-reporting.service.ts` |
 | Comprobación horaria | `analytical-reporting/analytical-reporting.cron.ts` |
 | Métricas | `analytical-reporting/analytical-metrics.ts` |
