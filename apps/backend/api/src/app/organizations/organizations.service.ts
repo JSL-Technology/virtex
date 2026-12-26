@@ -1,4 +1,4 @@
-import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
+import { actAsTenantWithin, stampTenantOnTransaction } from '../shared/tenancy/tenant-job';
 import { provisionTenantRoles } from '../roles/tenant-roles.provisioning';
 import { Injectable } from '@nestjs/common';
 import { Repository, EntityManager } from 'typeorm';
@@ -28,7 +28,6 @@ import {
   nextFreeSlug,
   slugifyOrganizationName,
 } from '../shared/tenancy/organization-slug';
-import { stampTenantOnTransaction } from '../shared/tenancy/tenant-job';
 import { organizationTimeZone } from '../shared/fiscal-clock';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
 import { PlanChangeReason } from '../saas/plan-change';
@@ -397,25 +396,29 @@ export class OrganizationsService {
         manager,
       );
 
-      // Billed through the parent: it works under every subscription the parent works under, with
-      // the plan's history recorded for it. One contract, not a copy of it to keep in step.
-      await this.subscriptions.enableUnder(manager, savedOrg.id, parentOrganizationId, {
-        reason: PlanChangeReason.BILLED_THROUGH_PARENT,
-        changedBy: createdByUserId,
+      // What the subsidiary needs is written as the subsidiary, in the parent's transaction; the
+      // link after it, as the parent, which is the only one that may write it.
+      await actAsTenantWithin(manager, savedOrg.id, async () => {
+        // Billed through the parent: it works under every subscription the parent works under, with
+        // the plan's history recorded for it. One contract, not a copy of it to keep in step.
+        await this.subscriptions.enableUnder(manager, savedOrg.id, parentOrganizationId, {
+          reason: PlanChangeReason.BILLED_THROUGH_PARENT,
+          changedBy: createdByUserId,
+        });
+
+        // Chart of accounts and taxes, in the same transaction that created the books they belong
+        // to. A subsidiary without them is exactly the empty tenant a signup used to produce.
+        await this.provisionFiscalPackage(savedOrg, manager);
+
+        // Without this the creator cannot switch into the tenant they just created:
+        // `resolveOrganizationContext` validates the target against `user_organizations`.
+        await this.membershipService.grant(createdByUserId, savedOrg.id, manager);
+
+        // And without roles, switching in is all they could do: a subsidiary used to be created
+        // with none, so its owner held no permission inside it. The same default roles a signup
+        // gets, and its creator — the parent's owner, past a step-up — as the first administrator.
+        await provisionTenantRoles(manager, savedOrg.id, createdByUserId);
       });
-
-      // Chart of accounts and taxes, in the same transaction that created the books they belong
-      // to. A subsidiary without them is exactly the empty tenant a signup used to produce.
-      await this.provisionFiscalPackage(savedOrg, manager);
-
-      // Without this the creator cannot switch into the tenant they just created:
-      // `resolveOrganizationContext` validates the target against `user_organizations`.
-      await this.membershipService.grant(createdByUserId, savedOrg.id, manager);
-
-      // And without roles, switching in is all they could do: a subsidiary used to be created with
-      // none, so its owner held no permission inside it. The same default roles a signup gets, and
-      // its creator — the parent's owner, past a step-up — as the first administrator.
-      await provisionTenantRoles(manager, savedOrg.id, createdByUserId);
 
       const subsidiary = manager.create(OrganizationSubsidiary, {
         parentOrganizationId: parentOrganizationId,
@@ -460,14 +463,18 @@ export class OrganizationsService {
         slug: attributes.slug ?? (await this.nextSlug(m, attributes)),
       });
       const savedOrg = await m.save(org);
-      // Desde aquí la transacción actúa COMO la empresa que acaba de crear. Sin esto, todo lo que
-      // se escribe a continuación —los segmentos del catálogo, y después el catálogo entero y los
-      // impuestos— lo rechazan las políticas de aislamiento: son filas de un inquilino que no
-      // existía cuando la petición empezó, así que no había contexto que heredar. El alta fallaba
-      // con «new row violates row-level security policy», que es la respuesta correcta a escribir
-      // sin contexto y la razón por la que hay que darlo explícitamente.
-      await stampTenantOnTransaction(m, savedOrg.id);
-      await this.provisioning.provision(TenantProvisioningPhase.STRUCTURE, provisionedTenant(savedOrg), m);
+      // Los segmentos del catálogo se escriben COMO la empresa que acaba de crearse: son filas de
+      // un inquilino que no existía cuando la petición empezó, y sin su contexto las políticas
+      // las rechazan («new row violates row-level security policy»).
+      //
+      // Solo mientras se escriben: después la transacción vuelve a actuar como actuaba. Antes se
+      // quedaba actuando como la empresa nueva para siempre, y quien la había abierto seguía como
+      // otra sin saberlo. Al crear una filial, la transacción de la matriz pasaba a ser la de la
+      // filial, y el enlace entre ambas, que solo escribe la matriz, se rechazaba. La transacción
+      // la reclama para la empresa nueva quien la posee: el alta (`actAsCreatedTenant`).
+      await actAsTenantWithin(m, savedOrg.id, () =>
+        this.provisioning.provision(TenantProvisioningPhase.STRUCTURE, provisionedTenant(savedOrg), m),
+      );
       return savedOrg;
     };
 

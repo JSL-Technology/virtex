@@ -44,6 +44,10 @@ describe('TenantOnboardingService', () => {
       findOne: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
+      // What `actAsCreatedTenant` asks of the signup's transaction: it is one, acting for no company
+      // yet. The setting itself is proven in PostgreSQL (`act-as-created-tenant.integration.spec.ts`).
+      queryRunner: { isTransactionActive: true },
+      query: jest.fn(async () => [{ acting: '' }]),
     },
   };
 

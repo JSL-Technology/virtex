@@ -210,6 +210,42 @@ export async function stampTenantOnTransaction(
 }
 
 /**
+ * Makes the caller's transaction, which acts for no company, act as the company it has just
+ * created, from here to its end.
+ *
+ * For an onboarding: a signup's transaction belongs to no company until it creates one, and
+ * everything it writes afterwards — the company's roles, its owner's membership, its books, its
+ * subscription, the owner's consent — is that company's. The transaction is the onboarding's own,
+ * so it is the onboarding that says so, once, right after the company has an id.
+ *
+ * It refuses a transaction that already acts for a company. There the new company's writes go in
+ * `actAsTenantWithin`, which gives the transaction back its company: a subsidiary is created in its
+ * parent's request, and what comes after its provisioning — the link between the two — is the
+ * parent's to write (`organization_subsidiaries`). `OrganizationsService.create` used to stamp
+ * every caller's transaction with the company it created, so the parent's transaction went on as
+ * the subsidiary and the link was refused.
+ *
+ * Only the connection's setting changes. Code that asks the unit of work which company it is in
+ * still gets the caller's answer (none, for a signup): an onboarding passes the manager and the
+ * company to everything it calls.
+ */
+export async function actAsCreatedTenant(manager: EntityManager, organizationId: string): Promise<void> {
+  if (!manager.queryRunner?.isTransactionActive) {
+    throw new Error('actAsCreatedTenant claims the caller\'s transaction: outside one, a transaction-local setting lasts a single statement.');
+  }
+  const [{ acting }]: Array<{ acting: string | null }> = await manager.query(
+    `SELECT current_setting('app.current_organization', true) AS acting`,
+  );
+  if (acting) {
+    throw new Error(
+      `This transaction acts for company ${acting}: it cannot become the company it created. ` +
+        'Write the new company\'s rows in actAsTenantWithin, which gives the transaction back its company.',
+    );
+  }
+  await stampTenantOnTransaction(manager, organizationId);
+}
+
+/**
  * Runs `work` inside the caller's transaction AS `organizationId`, then gives the transaction back
  * the context it had.
  *

@@ -30,6 +30,7 @@ import { ControlPlaneService } from '../control-plane.service';
 import { SignupIdentityService, UNUSABLE_PASSWORD_HASH } from '../../auth/services/signup-identity.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { actAsCreatedTenant } from '../../shared/tenancy/tenant-job';
 
 /** Subscription facts captured from Stripe when a pending registration is completed. */
 export interface CompletedSubscriptionInfo {
@@ -224,6 +225,10 @@ export class TenantOnboardingService {
       },
       manager
     );
+    // From here this transaction is the new company's: it belonged to none until now, and all it
+    // writes from here on — the roles, the membership, the books, the subscription, the consent —
+    // is that company's.
+    await actAsCreatedTenant(manager, organization.id);
 
     // Fiscal identity, written on the same row the organization was just created with. The
     // identifier has been validated arithmetically and canonicalised in this request, so it is

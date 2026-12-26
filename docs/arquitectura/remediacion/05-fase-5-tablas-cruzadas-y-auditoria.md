@@ -538,6 +538,34 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 - **Recuperación:** se revierte la imagen, no el esquema. `down` quita las políticas y la RLS, y
   devuelve UPDATE y DELETE a la aplicación: la tabla queda como estaba y no pierde filas.
 
+## Crear una filial: la transacción de la matriz sigue siendo de la matriz
+
+Lo destapó `verify:group-operations` cuando se ejecutó de verdad como `virtex_app`: crear una
+filial por la API devolvía 500.
+
+```
+QueryFailedError: new row violates row-level security policy for table "organization_subsidiaries"
+    at async OrganizationsController.createSubsidiary (organizations.controller.ts:196)
+```
+
+`OrganizationsService.create` hacía `stampTenantOnTransaction(m, savedOrg.id)` y dejaba la
+transacción del llamador actuando como la empresa creada hasta el final. En el alta no se notaba:
+su transacción no tenía empresa. En `createSubsidiary`, la transacción de la matriz pasaba a ser la
+de la filial, y el enlace, que según su política (5b) solo escribe la matriz, se rechazaba. Como
+dueño no se veía, porque el dueño salta RLS.
+
+- `create` escribe los segmentos del catálogo dentro de `actAsTenantWithin`, y devuelve la
+  transacción como estaba.
+- `createSubsidiary` aprovisiona la filial dentro de `actAsTenantWithin`: suscripción, paquete
+  fiscal, pertenencia y roles. Después escribe el enlace como la matriz.
+- El alta reclama su propia transacción para la empresa que crea con `actAsCreatedTenant`. La
+  primitiva se niega si la transacción ya actúa por una empresa, que es justo el caso de la filial.
+- `act-as-created-tenant.integration.spec.ts`, como `virtex_app`, 4 pruebas:
+  - la transacción del alta pasa a ser de la empresa nueva, y ninguna otra;
+  - se rechaza una transacción que ya actúa por otra empresa, y lo que no es una transacción;
+  - la filial se escribe como ella y el enlace como la matriz, en la misma transacción;
+  - el enlace escrito como la filial, lo que pasaba antes, da 42501.
+
 ## Reversión: la versión anterior sobre estas políticas
 
 Un release malo se deshace arrancando la imagen anterior sobre el esquema que dejó este
