@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { answerMembers } from '../../roles/contracts/testing/company-members.double';
 import { OperationsNotificationsListener } from './operations-notifications.listener';
 import { NotificationsService } from '../notifications.service';
 import { PayrollRunEvent } from '../../contracts/business-events/payroll-run.events';
@@ -30,17 +31,13 @@ describe('OperationsNotificationsListener (QA R3-M09)', () => {
   });
 
   it('tells whoever may approve a calculated run, never the person who calculated it', async () => {
-    query.mockResolvedValue([
+    query.mockImplementation(answerMembers([
       { id: 'calc-1', language: 'es', permissions: 'payroll:approve' },
       { id: 'approver-1', language: 'en', permissions: 'payroll:approve' },
       { id: 'seller-1', language: 'es', permissions: 'invoices:view' },
-    ]);
+    ]));
     await listener.onCalculated(run);
-    // The query itself excludes the actor; what comes back is filtered by permission.
-    expect(query.mock.calls[0][1]).toEqual(['org-1', 'calc-1']);
-    const recipients = create.mock.calls.map((call) => call[0]);
-    expect(recipients).toContain('approver-1');
-    expect(recipients).not.toContain('seller-1');
+    expect(create.mock.calls.map((call) => call[0])).toEqual(['approver-1']);
     // In a tenant context of its own, released afterwards: the request's connection is gone by the
     // time the event is handled («Query runner already released», found re-verifying R3-M09).
     expect(runner.query).toHaveBeenCalledWith(expect.stringContaining('app.current_organization'), ['org-1']);
@@ -57,19 +54,17 @@ describe('OperationsNotificationsListener (QA R3-M09)', () => {
   });
 
   it('tells the calculator when the run is approved, and nobody when they approved it themselves', async () => {
-    query.mockResolvedValue([{ id: 'calc-1', language: 'es' }]);
+    query.mockImplementation(answerMembers([{ id: 'calc-1', language: 'es' }, { id: 'approver-1', language: 'en' }]));
     await listener.onApproved({ ...run, actorUserId: 'approver-1', approvedBy: 'approver-1' });
     expect(create).toHaveBeenCalledWith('calc-1', 'es', expect.objectContaining({ titleKey: 'notifications.payroll.approved.title' }));
 
     create.mockClear();
-    query.mockClear();
     await listener.onApproved({ ...run, actorUserId: 'calc-1' });
-    expect(query).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
   });
 
   it('a new member reaches the company user administrators when no inviter is on record', async () => {
-    query.mockResolvedValue([{ id: 'admin-1', language: 'es', permissions: 'users:edit' }]);
+    query.mockImplementation(answerMembers([{ id: 'admin-1', language: 'es', permissions: 'users:edit' }]));
     await listener.onMemberJoined({ organizationId: 'org-1', userId: 'new-1', name: 'Ana', email: 'ana@example.com', invitedById: null });
     expect(create).toHaveBeenCalledWith('admin-1', 'es', expect.objectContaining({
       titleKey: 'notifications.member_joined.title',

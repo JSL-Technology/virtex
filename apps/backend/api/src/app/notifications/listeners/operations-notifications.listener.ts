@@ -13,7 +13,7 @@ import { MEMBER_JOINED, MemberJoinedEvent } from '../../users/events/member-join
 import { NotificationsService } from '../notifications.service';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { amountFormatterFor } from '../amount-format';
-import { Recipient, membersWithPermission } from '../recipients';
+import { CompanyMember, loadMembers, membersWithPermission } from '../../roles/contracts/member-access.contract';
 
 /**
  * Payroll and membership in the bell (QA R3-M09: «la campana dice "No hay notificaciones" pese a
@@ -92,7 +92,7 @@ export class OperationsNotificationsListener {
     }
   }
 
-  private async notifyPayroll(recipients: Recipient[], event: PayrollRunEvent, step: 'calculated' | 'approved' | 'paid') {
+  private async notifyPayroll(recipients: CompanyMember[], event: PayrollRunEvent, step: 'calculated' | 'approved' | 'paid') {
     if (recipients.length === 0) return;
     const format = await amountFormatterFor(this.dataSource.manager, event.organizationId);
     for (const recipient of recipients) {
@@ -108,16 +108,9 @@ export class OperationsNotificationsListener {
   }
 
   /** The named people, if they are still active, unsuspended members here; never the actor. */
-  private async members(organizationId: string, ids: (string | null)[], actorUserId: string | null): Promise<Recipient[]> {
-    const wanted = [...new Set(ids.filter((id): id is string => !!id && id !== actorUserId))];
-    if (wanted.length === 0) return [];
-    return this.dataSource.query(
-      `SELECT u.id, u.preferred_language AS language
-         FROM users u
-         JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
-        WHERE u.id = ANY($2::uuid[]) AND u.status = 'ACTIVE'`,
-      [organizationId, wanted],
-    );
+  private members(organizationId: string, ids: (string | null)[], actorUserId: string | null): Promise<CompanyMember[]> {
+    const wanted = [...new Set(ids.filter((id): id is string => !!id))];
+    return loadMembers(this.dataSource, organizationId, { ids: wanted, except: actorUserId });
   }
 
   /**
@@ -136,7 +129,7 @@ export class OperationsNotificationsListener {
     }
   }
 
-  private languageOf(recipient: Recipient): LanguageCode {
+  private languageOf(recipient: CompanyMember): LanguageCode {
     return matchLanguage(recipient.language) ?? 'es';
   }
 }

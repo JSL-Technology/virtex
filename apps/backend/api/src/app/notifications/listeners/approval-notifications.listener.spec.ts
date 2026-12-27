@@ -1,4 +1,5 @@
 import { ApprovalNotificationsListener } from './approval-notifications.listener';
+import { answerMembers } from '../../roles/contracts/testing/company-members.double';
 import { ApprovalDecidedEvent, ApprovalRequestedEvent } from '../../workflows/events/approval.events';
 
 /** QA B-02: approvals reach the people who must act on them, and the decision reaches the requester. */
@@ -26,15 +27,16 @@ describe('ApprovalNotificationsListener', () => {
   };
 
   it('tells the approvers of the open step, and not the requester', async () => {
-    query.mockResolvedValueOnce([
-      { id: 'cfo-1', language: 'en' },
-      { id: 'cfo-2', language: null },
-    ]);
+    query.mockImplementation(answerMembers([
+      { id: 'cfo-1', language: 'en', roleIds: ['role-cfo'] },
+      { id: 'cfo-2', language: null, roleIds: ['role-other', 'role-cfo'] },
+      { id: 'seller', language: 'es', roleIds: ['role-other'] },
+      { id: 'clerk', language: 'es', roleIds: ['role-cfo'] },
+    ]));
     await listener.onRequested(requested);
 
-    const [sql, args] = query.mock.calls[0];
-    expect(sql).toContain('u.id <> $3::uuid');
-    expect(args).toEqual(['org-1', 'role-cfo', 'clerk']);
+    expect(query.mock.calls[0][1][0]).toBe('org-1');
+    expect(notifications.createLocalizedNotification).toHaveBeenCalledTimes(2);
     expect(notifications.createLocalizedNotification).toHaveBeenCalledWith('cfo-1', 'en', {
       titleKey: 'notifications.approval.requested.title',
       bodyKey: 'notifications.approval.requested.body_step',
@@ -58,7 +60,7 @@ describe('ApprovalNotificationsListener', () => {
   };
 
   it('tells the requester how it ended, and opens the document', async () => {
-    query.mockResolvedValueOnce([{ id: 'clerk', language: 'es' }]);
+    query.mockImplementation(answerMembers([{ id: 'clerk', language: 'es' }, { id: 'cfo-1', language: 'en' }]));
     await listener.onDecided(decided);
     expect(notifications.createLocalizedNotification).toHaveBeenCalledWith('clerk', 'es', {
       titleKey: 'notifications.approval.rejected.title',

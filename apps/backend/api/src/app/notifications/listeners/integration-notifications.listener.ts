@@ -6,7 +6,7 @@ import { API_KEY_EXPIRING, ApiKeyExpiringEvent, WEBHOOK_DISABLED, WEBHOOK_FAILIN
 import { PERMISSIONS } from '../../shared/permissions';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { NotificationsService } from '../notifications.service';
-import { membersWithPermission } from '../recipients';
+import { membersWithPermission } from '../../roles/contracts/member-access.contract';
 
 /**
  * What needs a person in the company's integrations, told to everyone who may act on it: nobody is

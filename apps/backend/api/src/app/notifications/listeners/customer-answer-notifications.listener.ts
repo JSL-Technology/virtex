@@ -6,7 +6,7 @@ import { PERMISSIONS } from '../../shared/permissions';
 import { CUSTOMER_REFUSED_DOCUMENT, CustomerRefusedDocumentEvent } from '../../contracts/business-events/customer-answer.events';
 import { NotificationsService } from '../notifications.service';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { membersWithPermission } from '../recipients';
+import { membersWithPermission } from '../../roles/contracts/member-access.contract';
 
 /**
  * A customer refused a document the company issued to it (QA-16): the refusal was kept and nobody

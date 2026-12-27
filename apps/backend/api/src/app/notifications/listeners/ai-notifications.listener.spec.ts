@@ -1,4 +1,5 @@
 import { AiNotificationsListener } from './ai-notifications.listener';
+import { answerMembers } from '../../roles/contracts/testing/company-members.double';
 
 /**
  * The bell, told what the AI found: stockouts to those who can read forecasts, anomalies to those
@@ -13,16 +14,15 @@ describe('AiNotificationsListener', () => {
     // Holds the report permission but not the statements it was written from.
     { id: 'u-reports-only', language: 'es', permissions: 'ai_reports:view' },
     // Holds everything, but is limited to one branch: not a reader of a company-wide report.
-    { id: 'u-branch', language: 'es', permissions: '*' },
+    { id: 'u-branch', language: 'es', permissions: '*', branches: ['br-1'] },
   ];
-  const branchRows = [{ user_id: 'u-branch', branch_id: 'br-1' }];
 
   const build = () => {
     const runner = { connect: jest.fn(), query: jest.fn(async () => undefined), release: jest.fn(async () => undefined) };
     const dataSource = {
       createQueryRunner: () => runner,
       createEntityManager: () => ({}),
-      query: jest.fn(async (sql: string) => (sql.includes('user_branch_access') ? branchRows : members)),
+      query: jest.fn(answerMembers(members)),
     };
     const notifications = { createLocalizedNotification: jest.fn(async () => ({})) };
     const listener = new AiNotificationsListener(notifications as never, dataSource as never);

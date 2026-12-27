@@ -4,9 +4,9 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PERMISSIONS } from '../../shared/permissions';
+import { CompanyMember, loadMembers } from '../../roles/contracts/member-access.contract';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { MailService } from '../../mail/mail.service';
 import { SaasResource } from '../enums/saas-resource.enum';
@@ -75,8 +75,6 @@ export class BillingNotificationsListener {
   constructor(
     @InjectRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
     private readonly notifications: NotificationsService,
     private readonly mailService: MailService,
   ) {}
@@ -89,48 +87,14 @@ export class BillingNotificationsListener {
    * Falls back to every member when the tenant somehow has nobody with the permission, because a
    * dunning notice nobody receives is the failure this whole listener exists to prevent.
    */
-  private async recipients(organizationId: string): Promise<
-    Array<{ id: string; email: string; firstName: string; preferredLanguage: string | null }>
-  > {
-    // Roles are stored as a `simple-array` (a comma-separated text column), so the permission
-    // test cannot be a SQL predicate without becoming a substring match — `billing:manage` would
-    // also match a hypothetical `billing:manage-later`. It is done in TypeScript with the same
-    // `hasPermission` helper the guards use, so wildcards (`*`, `billing:*`) resolve identically.
-    const members = await this.userRepository
-      .createQueryBuilder('user')
-      .innerJoin(
-        'user_organizations',
-        'membership',
-        'membership.user_id = user.id AND membership.organization_id = :organizationId',
-        { organizationId },
-      )
-      .leftJoinAndSelect(
-        'user.roles',
-        'role',
-        'role.organizationId = :organizationId OR role.organizationId IS NULL',
-        { organizationId },
-      )
-      .where('user.status = :status', { status: UserStatus.ACTIVE })
-      .getMany();
-
-    const canManageBilling = members.filter((member) =>
-      hasPermission(
-        [...new Set((member.roles ?? []).flatMap((role) => role.permissions ?? []))],
-        [PERMISSIONS.BILLING_MANAGE],
-      ),
-    );
+  private async recipients(organizationId: string): Promise<CompanyMember[]> {
+    const members = await loadMembers(this.organizationRepository.manager, organizationId);
+    const canManageBilling = members.filter((member) => hasPermission(member.permissions, [PERMISSIONS.BILLING_MANAGE]));
 
     // Falls back to every member: a dunning notice nobody receives is the failure this listener
     // exists to prevent, and a tenant with no billing-capable member is a misconfiguration the
     // customer still needs to hear about.
-    const chosen = canManageBilling.length > 0 ? canManageBilling : members;
-
-    return chosen.map((member) => ({
-      id: member.id,
-      email: member.email,
-      firstName: member.firstName,
-      preferredLanguage: member.preferredLanguage ?? null,
-    }));
+    return canManageBilling.length > 0 ? canManageBilling : members;
   }
 
   /**
@@ -255,7 +219,7 @@ export class BillingNotificationsListener {
       // In a tenant context of its own: the emitter's unit of work may have handed back its
       // connection by the time this async handler reads, and reading through it fails with «Query
       // runner already released» — how the payroll and approval notices were lost (QA R3-M09).
-      await runAsTenantJob(this.userRepository.manager.connection, organizationId, () =>
+      await runAsTenantJob(this.organizationRepository.manager.connection, organizationId, () =>
         this.deliver(organizationId, event, message, emailToo),
       );
     } catch (error) {
@@ -287,7 +251,7 @@ export class BillingNotificationsListener {
       await this.notifications
         .createLocalizedNotification(
           person.id,
-          matchLanguage(person.preferredLanguage) ?? DEFAULT_LANGUAGE,
+          matchLanguage(person.language) ?? DEFAULT_LANGUAGE,
           message,
         )
         .catch((error) =>

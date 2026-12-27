@@ -7,7 +7,7 @@ import { BUDGET_EXCEEDED, BudgetExceededEvent } from '../../contracts/business-e
 import { NotificationsService } from '../notifications.service';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { amountFormatterFor } from '../amount-format';
-import { Recipient, membersWithPermission } from '../recipients';
+import { CompanyMember, loadMembers, membersWithPermission } from '../../roles/contracts/member-access.contract';
 
 /**
  * A posting past its budget, under a control set to warn (FINB-20): it went through, and the bell is
@@ -40,7 +40,7 @@ export class BudgetNotificationsListener {
 
   private async announce(event: BudgetExceededEvent): Promise<void> {
     const managers = await membersWithPermission(this.dataSource, event.organizationId, PERMISSIONS.BUDGETS_MANAGE);
-    const recipients = new Map<string, Recipient>(managers.map((recipient) => [recipient.id, recipient]));
+    const recipients = new Map<string, CompanyMember>(managers.map((recipient) => [recipient.id, recipient]));
     for (const poster of await this.activeMember(event.organizationId, event.actorUserId)) recipients.set(poster.id, poster);
     if (recipients.size === 0) return;
 
@@ -64,18 +64,11 @@ export class BudgetNotificationsListener {
   }
 
   /** The person who posted, if they are still an active, unsuspended member here. */
-  private async activeMember(organizationId: string, userId: string | null): Promise<Recipient[]> {
-    if (!userId) return [];
-    return this.dataSource.query(
-      `SELECT u.id, u.preferred_language AS language
-         FROM users u
-         JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
-        WHERE u.id = $2 AND u.status = 'ACTIVE'`,
-      [organizationId, userId],
-    );
+  private async activeMember(organizationId: string, userId: string | null): Promise<CompanyMember[]> {
+    return userId ? loadMembers(this.dataSource, organizationId, { ids: [userId] }) : [];
   }
 
-  private languageOf(recipient: Recipient): LanguageCode {
+  private languageOf(recipient: CompanyMember): LanguageCode {
     return matchLanguage(recipient.language) ?? 'es';
   }
 }

@@ -1,4 +1,6 @@
 import { provisionTenantRoles } from '../roles/tenant-roles.provisioning';
+import { holdsAll, isAdministrator, loadMemberAccess } from '../roles/contracts/member-access.contract';
+import { PERMISSIONS } from '../shared/permissions';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
@@ -238,19 +240,12 @@ export class OrganizationsService {
       const target = await manager.findOne(Organization, { where: { id: targetId }, select: ['id', 'legalName'] });
       if (!target) throw new NotFoundError('organizations.subsidiary_not_found');
 
-      // Administrator of the company being linked, not just a member of it.
-      const [authority] = await manager.query(
-        `SELECT EXISTS (
-           SELECT 1 FROM user_organizations uo
-             JOIN user_roles ur ON ur.user_id = uo.user_id
-             JOIN roles r ON r.id = ur.role_id AND r.organization_id = uo.organization_id
-            WHERE uo.user_id = $1 AND uo.organization_id = $2 AND uo.suspended_at IS NULL
-              AND (r.name = 'ADMINISTRATOR' OR '*' = ANY(string_to_array(coalesce(r.permissions, ''), ',')))
-         ) AS ok`,
-        [actorUserId, targetId],
-      );
+      // Administrator of the company being linked, not just a member of it — and of its settings,
+      // which is what the route asks of them in the company that takes it.
+      const access = await loadMemberAccess(manager, targetId, actorUserId);
+      const administers = isAdministrator(access.permissions) && holdsAll(access, [PERMISSIONS.SETTINGS_EDIT_COMPANY]);
       // Not found rather than forbidden: whether a company exists is not something to confirm.
-      if (!authority?.ok) throw new NotFoundError('organizations.subsidiary_not_found');
+      if (!administers) throw new NotFoundError('organizations.subsidiary_not_found');
 
       // Serialise structure changes so two links cannot together close a cycle.
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext('organization_subsidiaries'))`);

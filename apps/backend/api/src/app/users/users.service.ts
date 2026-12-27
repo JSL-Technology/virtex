@@ -17,6 +17,8 @@ import { RequestEmailChangeDto, ConfirmEmailChangeDto } from './dto/email-change
 import { MailService } from '../mail/mail.service';
 import { RolesService } from '../roles/roles.service';
 import { Role } from '../roles/entities/role.entity';
+import { companyAdministrators, isAdministrator } from '../roles/contracts/member-access.contract';
+import { permissionsIn, roleCountsHere, rolesIn } from '../roles/contracts/role-scope.contract';
 import * as crypto from 'crypto';
 import { UserCacheService } from '../auth/modules/user-cache.service';
 import { PasswordService } from '../auth/services/password.service';
@@ -216,7 +218,7 @@ export class UsersService extends UserProfilePort {
       .leftJoinAndSelect(
         'user.roles',
         'role',
-        'role.organizationId = :organizationId OR role.organizationId IS NULL',
+        roleCountsHere('role'),
         { organizationId },
       )
       .skip((page - 1) * pageSize)
@@ -316,8 +318,8 @@ export class UsersService extends UserProfilePort {
       this.rolesService.assertCanAssignRole(actor, role);
 
       // Changing the role can strip administrative standing; make sure someone is left holding it.
-      const wasAdministrator = UsersService.isAdministrator(user);
-      const willBeAdministrator = UsersService.isAdministrator({ roles: [role] });
+      const wasAdministrator = isAdministrator(permissionsIn(user.roles, organizationId));
+      const willBeAdministrator = isAdministrator(role.permissions ?? []);
       if (wasAdministrator && !willBeAdministrator) {
         await this.assertOrganizationRetainsAdministrator(organizationId, id);
       }
@@ -340,19 +342,6 @@ export class UsersService extends UserProfilePort {
   }
 
   /**
-   * Permissions that together constitute administrative control of an organization: the ability
-   * to manage members and to rewrite the authorization graph.
-   */
-  private static readonly ADMIN_CAPABILITIES = ['users:edit', 'roles:edit'];
-
-  private static isAdministrator(user: Pick<User, 'roles'>): boolean {
-    const permissions = [...new Set((user.roles ?? []).flatMap((role) => role.permissions ?? []))];
-    return UsersService.ADMIN_CAPABILITIES.every((capability) =>
-      hasPermission(permissions, [capability]),
-    );
-  }
-
-  /**
    * Refuse any change that would leave an organization with no administrator.
    *
    * Nothing prevented this before: the last administrator could be deleted, blocked, or demoted
@@ -366,34 +355,8 @@ export class UsersService extends UserProfilePort {
     organizationId: string,
     excludeUserId: string,
   ): Promise<void> {
-    // Candidates are the tenant's MEMBERS, and only their roles IN this tenant count. Reading
-    // `users.organization_id` missed every administrator who had joined by invitation from
-    // another tenant, so the "last administrator" guard could refuse a legitimate change — or,
-    // worse, let the real last administrator be demoted because someone else's role in a
-    // different organization looked like administrative standing here.
-    const candidates = await this.userRepository
-      .createQueryBuilder('user')
-      .innerJoin(
-        UserOrganization,
-        'membership',
-        // A suspended member holds no standing here, so cannot be the administrator who is left.
-        'membership.user_id = user.id AND membership.organization_id = :organizationId AND membership.suspended_at IS NULL',
-        { organizationId },
-      )
-      .leftJoinAndSelect(
-        'user.roles',
-        'roles',
-        'roles.organizationId = :organizationId OR roles.organizationId IS NULL',
-        { organizationId },
-      )
-      .where('user.status = :status', { status: UserStatus.ACTIVE })
-      .getMany();
-
-    const remainingAdmins = candidates.filter(
-      (candidate) => candidate.id !== excludeUserId && UsersService.isAdministrator(candidate),
-    );
-
-    if (remainingAdmins.length === 0) {
+    const left = await companyAdministrators(this.userRepository.manager, organizationId, excludeUserId);
+    if (left.length === 0) {
       throw new ForbiddenError('users.would_leave_no_active_administrator');
     }
   }
@@ -447,7 +410,7 @@ export class UsersService extends UserProfilePort {
       throw new ForbiddenError('users.user_holding_system_role_cannot_deleted');
     }
 
-    if (UsersService.isAdministrator(user)) {
+    if (isAdministrator(permissionsIn(user.roles, organizationId))) {
       await this.assertOrganizationRetainsAdministrator(organizationId, id);
     }
 
@@ -511,7 +474,7 @@ export class UsersService extends UserProfilePort {
       .leftJoinAndSelect(
         'user.roles',
         'role',
-        'role.organizationId = :organizationId OR role.organizationId IS NULL',
+        roleCountsHere('role'),
         { organizationId },
       )
       .where('user.id = :id', { id })
@@ -523,7 +486,7 @@ export class UsersService extends UserProfilePort {
 
     // The organization shown is the one the request is acting in, not the user's home tenant.
     user.organization = (await this.orgRepository.findOneBy({ id: organizationId })) ?? undefined;
-    user.permissions = [...new Set((user.roles ?? []).flatMap((role) => role.permissions ?? []))];
+    user.permissions = permissionsIn(user.roles, organizationId);
 
     return user;
   }
@@ -552,7 +515,7 @@ export class UsersService extends UserProfilePort {
       .leftJoinAndSelect(
         'user.roles',
         'role',
-        'role.organizationId = :organizationId OR role.organizationId IS NULL',
+        roleCountsHere('role'),
         { organizationId },
       )
       .where('user.id = :id', { id })
@@ -561,7 +524,7 @@ export class UsersService extends UserProfilePort {
     if (!user) {
       throw new NotFoundError('users.user_id_not_found_your_organization', { id });
     }
-    user.permissions = [...new Set((user.roles ?? []).flatMap((role) => role.permissions ?? []))];
+    user.permissions = permissionsIn(user.roles, organizationId);
     await this.applyMembershipStatus([user], organizationId);
     return user;
   }
@@ -580,7 +543,7 @@ export class UsersService extends UserProfilePort {
       .leftJoinAndSelect(
         'user.roles',
         'roles',
-        'roles.organizationId = :organizationId OR roles.organizationId IS NULL',
+        roleCountsHere('roles'),
         { organizationId },
       )
       .where('user.id = :id', { id })
@@ -628,7 +591,7 @@ export class UsersService extends UserProfilePort {
     }
 
     // Losing ACTIVE means losing administrative standing.
-    if (status !== UserStatus.ACTIVE && UsersService.isAdministrator(user)) {
+    if (status !== UserStatus.ACTIVE && isAdministrator(permissionsIn(user.roles, organizationId))) {
       await this.assertOrganizationRetainsAdministrator(organizationId, id);
     }
 
@@ -852,7 +815,7 @@ export class UsersService extends UserProfilePort {
       throw new ConflictError('users.invitation_not_pending', { email: user.email });
     }
     // Re-sending re-delegates the roles the invitation carries: the same limit as inviting.
-    for (const role of user.roles ?? []) this.rolesService.assertCanAssignRole(actor, role);
+    for (const role of rolesIn(user.roles, organizationId)) this.rolesService.assertCanAssignRole(actor, role);
 
     const rawInvitationToken = crypto.randomBytes(32).toString('base64url');
     const expiresAt = new Date();
@@ -1127,7 +1090,7 @@ export class UsersService extends UserProfilePort {
     const user = await this.findMemberWithSecurity(userId, organizationId);
     this.assertActorOutranks(actor, user);
 
-    if (UsersService.isAdministrator(user)) {
+    if (isAdministrator(permissionsIn(user.roles, organizationId))) {
       await this.assertOrganizationRetainsAdministrator(organizationId, userId);
     }
 

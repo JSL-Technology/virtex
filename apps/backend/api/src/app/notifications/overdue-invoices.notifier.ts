@@ -8,7 +8,7 @@ import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service
 import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { NotificationsService } from './notifications.service';
-import { membersWithPermission } from './recipients';
+import { membersWithPermission } from '../roles/contracts/member-access.contract';
 import { amountFormatterFor } from './amount-format';
 
 const TITLE_KEY = 'notifications.overdue_invoices.title';

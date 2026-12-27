@@ -67,7 +67,7 @@ describe('ImpersonationService — privilege escalation guards', () => {
       email: 'target@example.com',
       organizationId: 'org-1',
       status: UserStatus.ACTIVE,
-      roles: permissions ? [{ name: 'custom', permissions }] : [],
+      roles: permissions ? [{ name: 'custom', organizationId: 'org-1', permissions }] : [],
       ...rest,
     } as unknown as User;
   };

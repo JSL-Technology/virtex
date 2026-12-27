@@ -28,6 +28,8 @@ Lo que no se nota y es igual de serio: los flujos cuentan como permiso de esta e
 
 ## Los hallazgos
 
+Con ✔, los corregidos.
+
 | Id | Gravedad | Clase | Qué está repetido |
 |---|---|---|---|
 | FU-01 | Alta | Contradicción | Las respuestas del servidor, declaradas otra vez en cada cliente |
@@ -37,7 +39,7 @@ Lo que no se nota y es igual de serio: los flujos cuentan como permiso de esta e
 | FU-05 | Media | Copia | Permisos y eventos como texto suelto |
 | FU-06 | Media | Contradicción | Los estados, en el mapa de relaciones |
 | FU-07 | Alta | Contradicción | «Vencido» y «por cobrar» |
-| FU-08 | Alta | Contradicción | La regla de la contraseña |
+| FU-08 ✔ | Alta | Contradicción | La regla de la contraseña |
 | FU-09 | Media | Copia | La tasa del ITBIS |
 | FU-10 | Media | Copia | Formatos: fecha, correo, moneda, IBAN… |
 | FU-11 | Media | Copia | La aritmética de la venta |
@@ -61,7 +63,7 @@ Lo que no se nota y es igual de serio: los flujos cuentan como permiso de esta e
 | FU-29 | Baja | Contradicción | Documentos con el mismo nombre |
 | FU-30 | Baja | Copia | Las herramientas de verificación |
 | | | | **Servidor contra servidor** |
-| FU-31 | Alta | Contradicción | Quién tiene un permiso |
+| FU-31 ✔ | Alta | Contradicción | Quién tiene un permiso |
 | FU-32 | Alta | Contradicción | Qué cuenta como venta |
 | FU-33 | Alta | Contradicción | Las ventas, sin las de la caja |
 | FU-34 | Alta | Contradicción | La forma de pago de un recibo |

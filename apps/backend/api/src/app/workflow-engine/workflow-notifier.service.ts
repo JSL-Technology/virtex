@@ -71,7 +71,7 @@ export class WorkflowNotifier {
   async instanceFailed(instance: WorkflowInstance, definition: WorkflowDefinition): Promise<void> {
     const ids = new Set<string>(await this.directory.userIdsWithPermission(instance.organizationId, PERMISSIONS.WORKFLOW_DESIGN));
     if (instance.startedByUserId) ids.add(instance.startedByUserId);
-    const users = await this.directory.users(instance.organizationId, undefined, [...ids].slice(0, 50));
+    const users = await this.directory.users(instance.organizationId, undefined, [...ids]);
     for (const user of users) {
       await this.send(user, {
         titleKey: 'workflow_engine.notify.failed_title',

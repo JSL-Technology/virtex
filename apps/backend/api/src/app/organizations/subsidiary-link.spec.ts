@@ -116,6 +116,20 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
     });
   });
 
+  it('knows an administrator by what they may do there, not by the name of a role', async () => {
+    const parent = await organization('Matriz');
+    const foreign = await organization('Ajena');
+    const named = await person([{ organizationId: parent, admin: true }, { organizationId: foreign, admin: true }]);
+    await ds.query(`UPDATE roles SET permissions = 'invoices:view' WHERE organization_id = $1`, [foreign]);
+    await expect(service.linkSubsidiary(parent, { organizationId: foreign, ownership: 100 }, named)).rejects.toMatchObject({
+      messageKey: 'organizations.subsidiary_not_found',
+    });
+    await ds.query(`UPDATE roles SET name = 'Gerencia', permissions = 'users:edit,roles:edit,settings:*' WHERE organization_id = $1`, [foreign]);
+    await expect(service.linkSubsidiary(parent, { organizationId: foreign, ownership: 100 }, named)).resolves.toMatchObject({
+      subsidiaryOrganizationId: foreign,
+    });
+  });
+
   it('brings the company, with the companies it controls, under the group\'s customer and tenant', async () => {
     const parent = await organization('Matriz');
     const acquired = await organization('Adquirida');

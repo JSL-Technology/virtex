@@ -102,6 +102,7 @@ empresas de clientes distintos, y su webhook las actualizaba a todas (PLAT-04): 
 |---|---|
 | Cada handler declara su permiso (`@HasPermission`), o dice explícitamente que es público. | `verify:role-assignment`, `verify:step-up-coverage` |
 | Si alguien tiene un permiso lo decide `hasPermission` (`@virtex/shared/util-auth`), nunca un `.includes()`: así `'*'` y `'módulo:*'` valen lo mismo en el guard, en el servicio y en el navegador. Las comparaciones exactas deliberadas (qué contiene un rol, el nivel de plataforma) se marcan con `permission-matcher-allow` y el motivo. | `verify:permission-matcher` |
+| Qué roles cuentan en una empresa, quién trabaja en ella y qué puede hacer cada quien lo contesta `roles/contracts`. Nadie más lee `user_roles`: esa tabla no tiene aislamiento por fila, y un rol de otra empresa contaría aquí. | `verify:role-scope` |
 | Todo cuerpo de petición pasa por un DTO con lista blanca. | `verify:body-dto` |
 | Un parámetro de ruta que es un id se valida como tal. | `verify:body-dto` |
 | Una contraseña que se elige lleva `@IsNewPassword()` y una que ya se tiene, `@IsGivenPassword()`. La regla está una vez, en `@virtex/shared/util-auth`, y de ahí la leen también el formulario y el medidor. | `password-fields.spec.ts`, `password-policy.spec.ts` |

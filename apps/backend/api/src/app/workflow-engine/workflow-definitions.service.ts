@@ -12,7 +12,7 @@ import { WorkflowDefinition, WorkflowDefinitionStatus } from './entities/workflo
 import { WorkflowInstance, WorkflowInstanceStatus } from './entities/workflow-instance.entity';
 import { WorkflowGraph, WorkflowNodeType, WorkflowTrigger } from './contracts/workflow-graph';
 import { WorkflowActionRegistry } from './workflow-action.registry';
-import { WorkflowDirectoryService } from './workflow-directory.service';
+import { WorkflowDirectoryService, roleHolds } from './workflow-directory.service';
 import { eventDefinition, isKnownWorkflowEvent } from './events/workflow-event.catalogue';
 import { PERMISSIONS } from '../shared/permissions';
 import { DOCUMENT_DECISION_ACTION, DOCUMENT_DECISION_SOURCES } from './actions/document-actions';
@@ -326,12 +326,10 @@ export class WorkflowDefinitionsService {
         if (param.type === 'user' && typeof value === 'string' && value) userIds.add(value);
       }
     }
-    const [knownUsers, knownRoles, actingRoles, actingUsers, memberCounts] = await Promise.all([
+    const [knownUsers, roles, actingUsers] = await Promise.all([
       this.directory.userIdSet(organizationId, userIds),
-      this.directory.roleIdSet(organizationId),
-      this.directory.rolesWithPermission(organizationId, PERMISSIONS.WORKFLOW_TASK_ACT),
+      this.directory.roles(organizationId),
       this.directory.userIdsWithPermission(organizationId, PERMISSIONS.WORKFLOW_TASK_ACT),
-      this.directory.roleMemberCounts(organizationId),
     ]);
     const issues = semanticIssues(graph, trigger, {
       actionParams: (key) => this.actions.paramsOf(key),
@@ -340,10 +338,10 @@ export class WorkflowDefinitionsService {
       isKnownEvent: isKnownWorkflowEvent,
       eventFields: (event) => eventDefinition(event)?.fields.map((field) => field.name),
       userIds: knownUsers,
-      roleIds: knownRoles,
-      actingRoleIds: new Set(actingRoles.keys()),
+      roleIds: new Set(roles.map((role) => role.id)),
+      actingRoleIds: new Set(roles.filter((role) => roleHolds(role, PERMISSIONS.WORKFLOW_TASK_ACT)).map((role) => role.id)),
       actingUserIds: new Set(actingUsers),
-      roleMemberCounts: memberCounts,
+      roleMemberCounts: new Map(roles.map((role) => [role.id, role.members])),
       allowHttpWebhooks: isDevLikeEnvironment(),
     });
 

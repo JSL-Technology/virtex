@@ -32,3 +32,30 @@ La invitación, con la API en marcha y un token inventado:
 | 16 caracteres | — | 401, invitación no válida: pasó la regla y falló el token |
 
 **Control.** `password-policy.spec.ts` (todos los caracteres imprimibles, el mismo veredicto), `password-strength.component.spec.ts` (el medidor nunca dice «Fuerte» con un requisito pendiente) y `password-fields.spec.ts`: lee cada `*.dto.ts`, y un campo de contraseña con una regla propia, o uno nuevo que nadie declaró, rompe la prueba.
+
+## FU-31 · Quién tiene un permiso
+
+**Al ir a corregirlo apareció más.** La auditoría citaba cuatro consultas. La regla «este rol cuenta en esta empresa» estaba escrita en unos quince sitios, y otros tres respondían distinto:
+
+| Dónde | Qué hacía |
+|---|---|
+| `saas/listeners/billing-notifications.listener.ts:100` | Avisaba del cobro y del límite del plan también a quien está suspendido |
+| `organizations/organizations.service.ts:248` | Al vincular una filial, decidía quién la administra por el **nombre** del rol |
+| `procurement/own-document.rule.ts:34` | Contaba como compañero a quien está suspendido: si es el único, nadie puede aprobar tu documento |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Añadir el filtro que faltaba en dos consultas habría sido un parche: seguían siendo quince sitios. Ahora la regla está una vez, en sus tres formas (SQL, consulta del ORM y en memoria).
+- *¿Quién es el dueño?* `roles/contracts`: `role-scope.contract.ts` dice qué rol cuenta y `member-access.contract.ts`, quién trabaja en la empresa, qué puede hacer y quién la administra.
+- *¿Qué impide que vuelva?* `verify:role-scope`. Sobre el código anterior señala 38 líneas; ahora, ninguna.
+- *¿Se puede desplegar sin parar?* Sí: son lecturas.
+
+**Qué cambió**
+- Flujos, avisos, facturación del plan, usuarios, invitaciones, sesión, suplantación, filiales y aprobaciones de compras preguntan al mismo sitio. Se retira `notifications/recipients.ts`.
+- Un administrador es quien puede gestionar a las personas y los roles, se llame como se llame su rol. Para vincular una filial hace falta además poder cambiar los ajustes de esa empresa, que es lo que la ruta pide en la que la recibe.
+- Un rol leído sin su empresa lanza un error, en vez de contar como de plataforma. Eso destapó tres pruebas que fabricaban roles sin empresa.
+- El aviso de un flujo que falla llegaba como mucho a 50 personas sin decirlo; ya no tiene tope.
+- Un paso de aprobación solo puede nombrar un rol de la propia empresa. La regla de las políticas admitía también los de plataforma y el motor que las ejecuta los rechazaba.
+
+**Prueba.** `member-access.contract.spec.ts` y `workflow-directory.service.spec.ts`, contra la base, con cinco personas: quien vende en A y administra B no decide nada en A; quien está suspendido o bloqueado no cuenta; quien suma los dos permisos con dos roles es administrador; el motor de flujos da la misma respuesta. `subsidiary-link.spec.ts`: un rol llamado ADMINISTRATOR que solo mira facturas ya no puede entregar la empresa.
+
+**Control.** `verify:role-scope`, dentro de `verify:security`.

@@ -10,7 +10,7 @@ import {
 } from '../../workflows/events/approval.events';
 import { approvalDocument } from '../../contracts/approvals/approval-documents';
 import { NotificationsService } from '../notifications.service';
-import { Recipient, membersWithPermission } from '../recipients';
+import { CompanyMember, loadMembers, membersWithPermission, membersWithRole } from '../../roles/contracts/member-access.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { amountFormatterFor } from '../amount-format';
 
@@ -51,9 +51,9 @@ export class ApprovalNotificationsListener {
 
   private async announceRequest(event: ApprovalRequestedEvent): Promise<void> {
     const recipients = event.roleId
-      ? await this.membersWithRole(event.organizationId, event.roleId, event.requestedByUserId)
+      ? await membersWithRole(this.dataSource, event.organizationId, event.roleId, event.requestedByUserId)
       : event.permission
-        ? await this.membersWithPermission(event.organizationId, event.permission, event.requestedByUserId)
+        ? await membersWithPermission(this.dataSource, event.organizationId, event.permission, event.requestedByUserId)
         : [];
     const format = await amountFormatterFor(this.dataSource.manager, event.organizationId);
     for (const recipient of recipients) {
@@ -89,13 +89,7 @@ export class ApprovalNotificationsListener {
   }
 
   private async announceDecision(event: ApprovalDecidedEvent, requesterId: string): Promise<void> {
-    const [recipient] = await this.dataSource.query(
-      `SELECT u.id, u.preferred_language AS language
-         FROM users u
-         JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $2 AND m.suspended_at IS NULL
-        WHERE u.id = $1 AND u.status = 'ACTIVE'`,
-      [requesterId, event.organizationId],
-    );
+    const [recipient] = await loadMembers(this.dataSource, event.organizationId, { ids: [requesterId] });
     if (!recipient) return;
     const approved = event.decision === 'APPROVED';
     await this.notifications.createLocalizedNotification(recipient.id, this.languageOf(recipient), {
@@ -117,25 +111,7 @@ export class ApprovalNotificationsListener {
     });
   }
 
-  /** Active, unsuspended members of this company holding a permission here; never the requester. */
-  private membersWithPermission(organizationId: string, permission: string, requesterId: string | null): Promise<Recipient[]> {
-    return membersWithPermission(this.dataSource, organizationId, permission, requesterId);
-  }
-
-  /** Active, unsuspended members of this company holding the step's role; never the requester. */
-  private membersWithRole(organizationId: string, roleId: string, requesterId: string | null): Promise<Recipient[]> {
-    return this.dataSource.query(
-      `SELECT DISTINCT u.id, u.preferred_language AS language
-         FROM users u
-         JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
-         JOIN user_roles ur ON ur.user_id = u.id AND ur.role_id = $2
-         JOIN roles r ON r.id = ur.role_id AND (r.organization_id = $1 OR r.organization_id IS NULL)
-        WHERE u.status = 'ACTIVE' AND ($3::uuid IS NULL OR u.id <> $3::uuid)`,
-      [organizationId, roleId, requesterId],
-    );
-  }
-
-  private languageOf(recipient: Recipient): LanguageCode {
+  private languageOf(recipient: CompanyMember): LanguageCode {
     return matchLanguage(recipient.language) ?? 'es';
   }
 }

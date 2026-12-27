@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
-import { hasPermission } from '@virtex/shared/util-auth';
+import { companyAdministrators } from '../roles/contracts/member-access.contract';
 import { BadRequestError } from '../i18n/localized.exception';
 import { LanguageCode, asDestination, destinationAddress, matchLanguage, type Destination, type NoticeView } from '@virtex/shared/types';
 import { I18nService } from '../i18n/i18n.service';
@@ -31,33 +31,14 @@ export class NotificationsService {
    * Ask the tenant's administrators for access to a screen (QA M-09: «Solicitar permiso» opened a
    * `mailto:` with no recipient, which did nothing without a mail client and named nobody).
    *
-   * Every active administrator of THIS tenant — a member holding both `users:edit` and
-   * `roles:edit` here, the same definition the users service uses for «the last administrator» —
-   * gets an in-app notification naming who asked, for what, and why. The requester is told how
+   * Every active administrator of THIS tenant gets an in-app notification naming who asked, for what, and why. The requester is told how
    * many received it; with nobody to receive it the request is refused rather than lost.
    */
   async requestAccess(
     requester: { id: string; organizationId: string; firstName?: string | null; lastName?: string | null; email?: string | null },
     request: { path: string; screen?: string | null; reason?: string | null },
   ): Promise<{ notified: number }> {
-    const rows: { id: string; language: string | null; permissions: string | null }[] = await this.dataSource.query(
-      `SELECT u.id, u.preferred_language AS language, r.permissions
-         FROM users u
-         JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
-         JOIN user_roles ur ON ur.user_id = u.id
-         JOIN roles r ON r.id = ur.role_id AND (r.organization_id = $1 OR r.organization_id IS NULL)
-        WHERE u.status = 'ACTIVE' AND u.id <> $2`,
-      [requester.organizationId, requester.id],
-    );
-    const permissionsByUser = new Map<string, { language: string | null; permissions: string[] }>();
-    for (const row of rows) {
-      const entry = permissionsByUser.get(row.id) ?? { language: row.language, permissions: [] };
-      entry.permissions.push(...(row.permissions ?? '').split(',').map((p) => p.trim()).filter(Boolean));
-      permissionsByUser.set(row.id, entry);
-    }
-    const administrators = [...permissionsByUser.entries()].filter(([, entry]) =>
-      ['users:edit', 'roles:edit'].every((capability) => hasPermission(entry.permissions, [capability])),
-    );
+    const administrators = await companyAdministrators(this.dataSource, requester.organizationId, requester.id);
     if (administrators.length === 0) {
       throw new BadRequestError('notifications.access_request_no_administrator');
     }
@@ -65,8 +46,8 @@ export class NotificationsService {
     const name = [requester.firstName, requester.lastName].filter(Boolean).join(' ') || requester.email || '';
     const reason = request.reason?.trim();
     const screen = request.screen?.trim();
-    for (const [userId, entry] of administrators) {
-      await this.createLocalizedNotification(userId, matchLanguage(entry.language) ?? currentLanguage() ?? 'es', {
+    for (const administrator of administrators) {
+      await this.createLocalizedNotification(administrator.id, matchLanguage(administrator.language) ?? currentLanguage() ?? 'es', {
         titleKey: 'notifications.access_request.title',
         bodyKey: reason ? 'notifications.access_request.body_with_reason' : 'notifications.access_request.body',
         params: { name, email: requester.email ?? '', path: screen ? `«${screen}»` : request.path, reason: reason ?? '' },

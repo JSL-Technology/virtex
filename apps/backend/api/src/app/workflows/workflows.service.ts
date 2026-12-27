@@ -17,6 +17,7 @@ import {
 import { giveRequestsTheirRun } from '../database/migrations/support/approval-runs-1790133900000';
 import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
+import { loadCompanyRoles } from '../roles/contracts/member-access.contract';
 import {
   WorkflowDefinitionsService,
   WorkflowEngineService,
@@ -186,16 +187,13 @@ export class WorkflowsService {
   /**
    * A step names the role that decides it. A role of another tenant, or one that does not exist,
    * makes the step undecidable — no user of this organisation can ever hold it — and every
-   * document reaching that step stays unposted. System roles (no organisation) are shared.
+   * document reaching that step stays unposted. The engine that runs the policy asks the same.
    */
   private async assertRolesBelongToTenant(steps: { roleId: string }[], organizationId: string): Promise<void> {
     const ids = [...new Set((steps ?? []).map((step) => step.roleId))];
     if (ids.length === 0) return;
-    const rows: { id: string }[] = await this.dataSource.query(
-      `SELECT id FROM roles WHERE id = ANY($1::uuid[]) AND (organization_id = $2 OR organization_id IS NULL)`,
-      [ids, organizationId],
-    );
-    if (rows.length !== ids.length) {
+    const own = new Set((await loadCompanyRoles(this.dataSource, organizationId)).map((role) => role.id));
+    if (ids.some((id) => !own.has(id))) {
       throw new BadRequestError('workflows.step_role_not_found');
     }
   }

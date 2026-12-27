@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { answerMembers } from '../../roles/contracts/testing/company-members.double';
 import { CustomerAnswerNotificationsListener } from './customer-answer-notifications.listener';
 import { NotificationsService } from '../notifications.service';
 import { CustomerRefusedDocumentEvent } from '../../contracts/business-events/customer-answer.events';
@@ -26,10 +27,10 @@ describe('CustomerAnswerNotificationsListener', () => {
     listener = new CustomerAnswerNotificationsListener(
       { createLocalizedNotification: create } as unknown as NotificationsService,
       {
-        query: async () => [
+        query: answerMembers([
           { id: 'biller-1', language: 'en', permissions: 'invoices:view,invoices:create' },
           { id: 'reader-1', language: 'es', permissions: 'invoices:view' },
-        ],
+        ]),
         createQueryRunner: () => runner,
         createEntityManager: () => ({}),
       } as unknown as DataSource,

@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import { loadMembers } from '../roles/contracts/member-access.contract';
 
 /** Shown where the decision would be: the reason is known before pressing, not after (auditoría V-06). */
 export const OWN_REQUEST_KEY = 'approvals.blocked.own_request';
@@ -24,17 +25,16 @@ export async function isOwnToApprove(
   return !(await isAloneInCompany(manager, organizationId, actorUserId));
 }
 
-/** Whether this person is the only member of the company. */
+/**
+ * Whether nobody else works in the company today. A suspended member does not count: they could not
+ * approve it either, and the document would wait for ever.
+ */
 export async function isAloneInCompany(
   manager: Pick<EntityManager, 'query'>,
   organizationId: string,
   userId: string,
 ): Promise<boolean> {
-  const rows: Array<{ count: number | string }> = await manager.query(
-    'SELECT COUNT(*)::int AS count FROM user_organizations WHERE organization_id = $1 AND user_id <> $2',
-    [organizationId, userId],
-  );
-  return Number(rows[0]?.count ?? 0) === 0;
+  return (await loadMembers(manager, organizationId, { except: userId, limit: 1 })).length === 0;
 }
 
 /** A document as one person sees it: with the reason they cannot approve it, when there is one. */

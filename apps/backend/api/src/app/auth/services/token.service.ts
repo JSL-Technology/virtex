@@ -18,6 +18,7 @@ import { AuthConfig } from '../auth.config';
 import { UserCacheService } from '../modules/user-cache.service';
 import { UsersService } from '../../users/users.service';
 import { AuthenticatedUser } from '../../security/principal';
+import { permissionsIn, rolesIn } from '../../roles/contracts/role-scope.contract';
 import { GeoService } from '../../geo/geo.service';
 import { UserIdentityService } from './user-identity.service';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
@@ -332,13 +333,7 @@ export class TokenService {
    */
   buildSafeUser(user: User, activeOrganizationId?: string | null): AuthenticatedUser {
     const organizationId = activeOrganizationId ?? user.organizationId;
-    const permissions = [
-      ...new Set(
-        (user.roles ?? [])
-          .filter((role) => role.organizationId === null || role.organizationId === organizationId)
-          .flatMap((role) => role.permissions ?? []),
-      ),
-    ];
+    const permissions = permissionsIn(user.roles, organizationId);
     // Security fields are now in user.security, so they are not directly on user.
     // However, if user.security is loaded (eager: true), we should exclude it or transform it.
     // User entity no longer has passwordHash or twoFactorSecret directly.
@@ -365,9 +360,7 @@ export class TokenService {
       email: user.email,
       organizationId,
       // Role names are scoped to the tenant the token is for, on the same rule as the permissions.
-      roles: (user.roles ?? [])
-        .filter((r) => r.organizationId === null || r.organizationId === organizationId)
-        .map((r) => r.name),
+      roles: rolesIn(user.roles, organizationId).map((role) => role.name),
       tokenVersion: user.security?.tokenVersion || 0,
       ...extra,
     };

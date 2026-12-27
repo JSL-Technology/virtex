@@ -68,7 +68,7 @@ describe('Tenant-scoped authorisation', () => {
     });
 
     it('scopes role NAMES on the same rule as the permissions', () => {
-      expect(UserIdentityService.roleNamesFor(cachedUser(), ORG_B).sort()).toEqual([
+      expect(UserIdentityService.rolesFor(cachedUser(), ORG_B).map((role) => role.name).sort()).toEqual([
         'Platform Support',
         'Viewer',
       ]);

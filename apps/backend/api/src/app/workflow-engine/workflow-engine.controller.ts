@@ -25,7 +25,7 @@ import { WorkflowInstancesService } from './workflow-instances.service';
 import { WorkflowTasksService } from './workflow-tasks.service';
 import { WorkflowTriggerService } from './workflow-trigger.service';
 import { WorkflowActionRegistry } from './workflow-action.registry';
-import { WorkflowDirectoryService } from './workflow-directory.service';
+import { WorkflowDirectoryService, roleHolds } from './workflow-directory.service';
 import { CUSTOM_EVENT_PREFIX, WORKFLOW_EVENT_CATALOGUE } from './events/workflow-event.catalogue';
 import {
   AssigneeQueryDto,
@@ -190,19 +190,23 @@ export class WorkflowEngineController {
   @HasPermission(PERMISSIONS.WORKFLOW_DESIGN)
   @ApiOperation({ summary: 'Las personas y los roles de la empresa a los que se puede asignar una tarea.' })
   async assignees(@Query() query: AssigneeQueryDto, @CurrentUser() user: AuthenticatedUser) {
-    const [users, roles, actingRoles, actingUsers, members] = await Promise.all([
+    const [users, roles, actingUsers] = await Promise.all([
       this.directory.users(user.organizationId, query.search, query.ids),
       this.directory.roles(user.organizationId),
-      this.directory.rolesWithPermission(user.organizationId, PERMISSIONS.WORKFLOW_TASK_ACT),
       this.directory.userIdsWithPermission(user.organizationId, PERMISSIONS.WORKFLOW_TASK_ACT),
-      this.directory.roleMemberCounts(user.organizationId),
     ]);
     const acting = new Set(actingUsers);
     // Who can actually answer a task travels with each option, so the picker can say «this role
     // cannot answer tasks» at the moment of choosing rather than after the run stalls.
     return {
       users: users.map(({ id, name, email }) => ({ id, name, email, canAct: acting.has(id) })),
-      roles: roles.map((role) => ({ ...role, canAct: actingRoles.has(role.id), members: members.get(role.id) ?? 0 })),
+      roles: roles.map((role) => ({
+        id: role.id,
+        name: role.name,
+        isSystem: role.isSystem,
+        canAct: roleHolds(role, PERMISSIONS.WORKFLOW_TASK_ACT),
+        members: role.members,
+      })),
     };
   }
 

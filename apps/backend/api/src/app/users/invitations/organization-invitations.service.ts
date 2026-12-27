@@ -14,6 +14,7 @@ import { UserOrganization } from '../../organizations/entities/user-organization
 import { RolesService } from '../../roles/roles.service';
 import { AuthenticatedUser } from '../../security/principal';
 import { Role } from '../../roles/entities/role.entity';
+import { permissionsIn, roleCountsHere } from '../../roles/contracts/role-scope.contract';
 import { MailService } from '../../mail/mail.service';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
 import { SaasService } from '../../saas/saas.service';
@@ -273,7 +274,7 @@ export class OrganizationInvitationsService {
       .leftJoinAndSelect(
         'user.roles',
         'roles',
-        'roles.organizationId = :organizationId OR roles.organizationId IS NULL',
+        roleCountsHere('roles'),
         { organizationId: invitation.organizationId },
       )
       .where('user.id = :id', { id: invitation.invitedById })
@@ -282,7 +283,7 @@ export class OrganizationInvitationsService {
     if (!inviter) {
       throw new NotFoundError('users.invitation_not_found_or_expired');
     }
-    const permissions = [...new Set((inviter.roles ?? []).flatMap((r) => r.permissions ?? []))];
+    const permissions = permissionsIn(inviter.roles, invitation.organizationId);
     try {
       this.rolesService.assertCanAssignRole(
         { id: inviter.id, permissions } as AuthenticatedUser,

@@ -490,12 +490,13 @@ describe('UsersService', () => {
     const actor = { id: 'admin-a', permissions: ['*'] } as never;
 
     it('rotates the link and sends it again to a pending member', async () => {
-      userRepositoryMock.findOne.mockResolvedValue({ id: 'u-1', email: 'ana@a.test', status: UserStatus.PENDING, roles: [{ id: 'r' }] });
+      userRepositoryMock.findOne.mockResolvedValue({ id: 'u-1', email: 'ana@a.test', status: UserStatus.PENDING, roles: [{ id: 'r', organizationId: 'org-a' }, { id: 'r-b', organizationId: 'org-b' }] });
       userRepositoryMock.update.mockResolvedValue({ affected: 1 });
 
       const result = await service.resendInvitation('u-1', 'org-a', actor);
 
-      expect(rolesServiceMock.assertCanAssignRole).toHaveBeenCalledWith(actor, { id: 'r' });
+      // Only the role this company gave: the one another company gave is none of its business.
+      expect(rolesServiceMock.assertCanAssignRole.mock.calls).toEqual([[actor, { id: 'r', organizationId: 'org-a' }]]);
       const [where, patch] = userRepositoryMock.update.mock.calls[0];
       expect(where).toEqual({ id: 'u-1', organizationId: 'org-a', status: UserStatus.PENDING });
       expect(patch.invitationToken).toMatch(/^[0-9a-f]{64}$/);

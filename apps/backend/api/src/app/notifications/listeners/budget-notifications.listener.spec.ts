@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { answerMembers } from '../../roles/contracts/testing/company-members.double';
 import { BudgetNotificationsListener } from './budget-notifications.listener';
 import { NotificationsService } from '../notifications.service';
 import { BudgetExceededEvent } from '../../contracts/business-events/budget.events';
@@ -28,13 +29,12 @@ describe('BudgetNotificationsListener', () => {
   beforeEach(() => {
     create = jest.fn().mockResolvedValue({});
     runner = { connect: jest.fn(), query: jest.fn(async () => undefined), release: jest.fn(async () => undefined) };
-    query = jest.fn(async (sql: string) =>
-      sql.includes('JOIN user_roles')
-        ? [
-            { id: 'controller-1', language: 'en', permissions: 'budgets:manage' },
-            { id: 'seller-1', language: 'es', permissions: 'invoices:view' },
-          ]
-        : [{ id: 'poster-1', language: 'es' }],
+    query = jest.fn(
+      answerMembers([
+        { id: 'controller-1', language: 'en', permissions: 'budgets:manage' },
+        { id: 'seller-1', language: 'es', permissions: 'invoices:view' },
+        { id: 'poster-1', language: 'es' },
+      ]),
     );
     listener = new BudgetNotificationsListener(
       { createLocalizedNotification: create } as unknown as NotificationsService,
