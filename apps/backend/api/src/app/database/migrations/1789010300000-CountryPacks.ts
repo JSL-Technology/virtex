@@ -2,7 +2,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 import es from '../../i18n/messages/es.json';
 import en from '../../i18n/messages/en.json';
 import pt from '../../i18n/messages/pt.json';
-import { SeedLanguage, seedTenantDefaults } from '../seeds/tenant-defaults';
+import { SeedLanguage, seedTenantDefaults1789 } from './support/tenant-defaults-1789009800000';
 import { DEFAULT_CUSTOMER_NAME_KEYS, marketFor } from '../../markets';
 
 /** The generated API catalogues, read directly: migrations run without the application's DI. */
@@ -31,8 +31,9 @@ const tenantPredicate = `"organization_id" = (NULLIF(current_setting('app.curren
  *   where it still carries a seeded name and no tax id — a customer someone renamed or identified is
  *   theirs and is left alone.
  *
- * Every tenant then runs the same seed provisioning runs (`seedTenantDefaults`), with
- * `app.current_organization` set so it reads and writes through row-level security.
+ * Every tenant then gets the defaults provisioning gives a new one, in the schema of this point in
+ * the history (`seedTenantDefaults1789`), with `app.current_organization` set so it reads and
+ * writes through row-level security.
  */
 export class CountryPacks1789010300000 implements MigrationInterface {
   name = 'CountryPacks1789010300000';
@@ -157,7 +158,7 @@ export class CountryPacks1789010300000 implements MigrationInterface {
         [tenant.id, translate(market.documents.defaultCustomer.nameKey, language), seededNames],
       );
 
-      await seedTenantDefaults(
+      await seedTenantDefaults1789(
         q,
         {
           organizationId: tenant.id,

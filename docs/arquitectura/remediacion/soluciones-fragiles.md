@@ -1360,3 +1360,62 @@ Es lo legacy L-7.
   al moverla.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-27 · Dos migraciones de 1789 escribían con el seed de la aplicación, que sigue al esquema actual
+
+Lo destapó L-9. Al dar a la empresa sintética de `verify:upgrade-path` un mercado, la actualización
+desde el esquema base se detuvo:
+
+```
+✗ TenantWorkingDefaults1789009800000
+    column "contributes_to_social_security" of relation "payroll_concepts" does not exist
+```
+
+**Evidencia.** En `db6e1530`:
+
+- `1789009800000-TenantWorkingDefaults.ts`, línea 10: importa `'../seeds/tenant-defaults'`. En la
+  línea 60 llama a `seedTenantWorkingDefaults` por cada empresa existente.
+- `1789010300000-CountryPacks.ts`, línea 5: importa el mismo seed. En la línea 160 llama a
+  `seedTenantDefaults`.
+- `database/seeds/tenant-defaults.ts`:
+  - línea 12: «the SAME seed runs from provisioning … and from the migration»;
+  - línea 181: escribe `payroll_concepts."contributes_to_social_security"`.
+- `1789480000000-PayrollContributionCatalogue.ts`, línea 76: esa columna nace después, al
+  renombrar `contributes_to_tss`.
+
+El seed de la aplicación escribe el esquema de la cabeza de la historia. Una migración que lo llama
+falla en cuanto el esquema avanza más allá de ella. Aquí lo hacía cualquier base con una empresa en
+un mercado con conceptos de nómina (DO) que subiera a través de 1789.
+
+No se veía por dos motivos:
+
+- en una base nueva no hay empresas que rellenar;
+- la empresa de la sonda no tenía país (`tools/verify/upgrade-path.ts`, `insertTenant`).
+  `marketFor(null)` es el mercado neutro, cuya nómina es `PAYROLL_NOT_IMPLEMENTED`
+  (`markets/neutral.ts`, línea 54). Sin conceptos que escribir, la columna nunca se nombraba.
+
+**Corrección.**
+
+- `database/migrations/support/tenant-defaults-1789009800000.ts` fija lo que esas dos migraciones
+  escriben, en el esquema de su punto de la historia (`contributes_to_tss`):
+  - los datos de trabajo, los medios de pago y los parámetros de nómina de cada empresa;
+  - el catálogo de unidades de medida, que solo esa migración usaba.
+
+  Las filas salen del catálogo de mercados de hoy; las columnas son las de 1789.
+- Las dos migraciones lo importan de ahí. El seed de la aplicación queda solo para el
+  aprovisionamiento: `seedTenantWorkingDefaults` deja de exportarse y su documentación ya no
+  promete que una migración lo ejecute.
+- `verify:migration-identities` rechaza que una migración, o un módulo de `migrations/support/`,
+  importe `database/seeds/`. Con la importación anterior falla:
+  «1789009800000-TenantWorkingDefaults.ts: imports the application's seed».
+- La empresa de la sonda de `verify:upgrade-path` tiene mercado (DO) donde existe la columna. Así
+  los rellenos por mercado escriben algo y quedan probados.
+
+**Pruebas.**
+
+- `verify:upgrade-path` como propietario del esquema: «✓ Las 348 migraciones se aplican sobre una
+  base que ya tiene un inquilino».
+- `verify:migration-identities`: falla con la importación anterior y pasa con la nueva.
+- `database/seeds/tenant-defaults.spec.ts` y `tenant-bookkeeping.provisioner.spec.ts`: 17 de 17.
+
+Estado: I · P · PG. Pendiente: CI.
