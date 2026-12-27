@@ -33,7 +33,7 @@ export class FixedAssetDepreciation {
   @Column({ name: 'fixed_asset_id', type: 'uuid' })
   fixedAssetId: string;
 
-  @ManyToOne('FixedAsset', { onDelete: 'NO ACTION' })
+  @ManyToOne('FixedAsset', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'fixed_asset_id', foreignKeyConstraintName: 'FK_fixed_asset_depreciations_asset' })
   fixedAsset?: FixedAsset;
 
@@ -72,11 +72,11 @@ export class FixedAssetDepreciation {
   @Column({ name: 'run_id', type: 'uuid', nullable: true })
   runId: string | null;
 
-  @ManyToOne('FixedAssetDepreciationRun', { onDelete: 'NO ACTION' })
+  @ManyToOne('FixedAssetDepreciationRun', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'run_id', foreignKeyConstraintName: 'FK_fixed_asset_depreciations_run' })
   run?: FixedAssetDepreciationRun;
 
-  @ManyToOne('JournalEntry', { onDelete: 'NO ACTION' })
+  @ManyToOne('JournalEntry', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'journal_entry_id', foreignKeyConstraintName: 'FK_fixed_asset_depreciations_entry' })
   journalEntry?: { readonly id: string };
 

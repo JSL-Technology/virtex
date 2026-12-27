@@ -30,7 +30,7 @@ export class FixedAssetBookCharge {
   bookId: string;
 
   // A month charged is history: its book cannot be deleted from under it.
-  @ManyToOne('FixedAssetBook', { onDelete: 'NO ACTION' })
+  @ManyToOne('FixedAssetBook', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'book_id', foreignKeyConstraintName: 'FK_fixed_asset_book_charges_book' })
   book?: FixedAssetBook;
 
@@ -51,7 +51,7 @@ export class FixedAssetBookCharge {
   @Column({ name: 'run_id', type: 'uuid', nullable: true })
   runId: string | null;
 
-  @ManyToOne('FixedAssetDepreciationRun', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('FixedAssetDepreciationRun', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'run_id', foreignKeyConstraintName: 'FK_fixed_asset_book_charges_run' })
   run?: FixedAssetDepreciationRun | null;
 

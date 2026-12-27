@@ -1767,3 +1767,71 @@ o por la entidad (`getRepository(Organization).save/create/update/insert({ taxId
   pruebas. Esa ejecución dejó siete empresas sin borrar, de cinco suites distintas: es F-31.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-32 · No se podía borrar una empresa que hubiera contabilizado un ajuste de inventario
+
+**Evidencia** (en `c01b7ea9`, sobre virtex_test migrada):
+
+```
+DELETE FROM organizations WHERE id = <empresa «INV» con un ajuste POSTED>;
+ERROR: update or delete on table "products" violates foreign key constraint
+       "FK_inventory_adjustment_lines_product" on table "inventory_adjustment_lines"
+```
+
+El borrado de una empresa es el camino del offboarding y de toda solicitud de supresión de datos.
+Baja por las cascadas desde `organizations` por todos los caminos a la vez, y PostgreSQL ejecuta cada
+cascada como una sentencia propia, en un orden que no elegimos. En este caso los productos se fueron
+antes que los ajustes cuyas líneas los nombran, y la comprobación inmediata de esa referencia falló.
+
+`TenantErasureCompleteness1789008100000` y `ProtectReferencedMasterData1789007600000` ya habían
+fijado la regla: una referencia entre dos tablas de la misma empresa se comprueba al confirmar
+(`NO ACTION DEFERRABLE INITIALLY DEFERRED`). Las referencias que llegaron después no la siguieron y
+nada lo comprobaba. Esta consulta (está en la guarda de abajo) devolvía **94** referencias
+inmediatas entre tablas que se borran con su empresa: 59 `NO ACTION` y 35 `RESTRICT`. Entre ellas:
+17 hacia `branches`, 16 hacia `accounts`, 6 hacia `journal_entries`, 5 hacia `vendor_bills`, 5 hacia
+`warehouses` y 4 hacia `payment_terms`.
+
+Ninguna suite lo veía porque `inventory-posting.spec.ts` nunca borraba sus empresas (F-31). En cuanto
+empezó a borrarlas, 10 de sus 23 pruebas fallaron con ese error.
+
+**Corrección de raíz.**
+
+- `TenantErasureOrderIndependent1790203720000`:
+  - lista una por una las 94 referencias (tabla, nombre, columna, destino y acción anterior);
+  - una `NO ACTION` solo cambia cuándo se comprueba (`ALTER CONSTRAINT … DEFERRABLE INITIALLY
+    DEFERRED`), sin recorrer ni reescribir la tabla;
+  - una `RESTRICT` se elimina y se vuelve a crear como `NO ACTION` diferida en la misma transacción;
+  - `down` deja cada referencia como estaba.
+- Una referencia de una tabla a sí misma que es `NO ACTION` no se toca: las dos filas se van en la
+  misma sentencia de cascada.
+- Las entidades declaran lo mismo (`onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED'`): 79
+  relaciones en 33 archivos de entidad, más `IssuedAtBranch`, que cubre las otras 15 (las de documento
+  a sucursal). Así `check:schema-drift` no ve diferencia: «No schema drift beyond the documented
+  objects».
+- Lo que protegía cada referencia se mantiene. Borrar sola una sucursal, un producto, una cuenta o un
+  término de pago que un documento nombra sigue rechazándose, ahora al confirmar.
+  `BranchesService.remove` y `PaymentTermsService.remove` borran en una transacción propia, así que
+  el rechazo les llega y siguen respondiendo `organizations.branches.in_use` y `payment_terms.in_use`.
+
+**Guarda.** `tenant-deletion.spec.ts`:
+
+- «a company's delete does not depend on the order PostgreSQL cascades in»: calcula las tablas que se
+  borran con su empresa (por `ON DELETE CASCADE` desde `organizations`, directamente o a través de un
+  padre) y exige que ninguna referencia entre ellas se compruebe al instante. Una referencia nueva que
+  no siga la regla hace fallar la prueba con su nombre.
+- La siembra de la empresa incluye ahora un conteo físico contabilizado con una línea que nombra el
+  producto, y «seeds every table…» lo comprueba.
+
+**Pruebas.**
+
+- `tenant-deletion.spec.ts` contra virtex_test **sin** la migración (después de `migration:revert`):
+  fallan 3 de 9, con el error de arriba: «removes a tenant…», «refuses to delete a product…» y la
+  guarda nueva. **Con** la migración: 9/9.
+- Después de `down`, las 94 referencias del catálogo son idénticas a las de antes de subir (`diff`
+  vacío). Al volver a subir, la consulta de la guarda devuelve 0.
+- `branches.service.spec`, `payment-terms.service.spec`, `tenant-deletion`, `inventory-posting`,
+  `stock-ledger`, `pos-branch-scope` y `same-tenant-references`: 67/67.
+- La empresa de virtex_test que no se podía borrar se borra (`DELETE 1`, en una transacción que se
+  revierte).
+
+Estado: I · P · PG. Pendiente: CI.

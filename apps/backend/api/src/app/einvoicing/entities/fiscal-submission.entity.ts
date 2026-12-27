@@ -179,7 +179,7 @@ export class FiscalSubmission {
   invoiceId: string | null;
 
   /** RESTRICT: a fiscal document's transmission record outlives nothing it describes. */
-  @ManyToOne(() => Invoice, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => Invoice, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'invoice_id', foreignKeyConstraintName: 'FK_fiscal_submissions_invoice' })
   invoice?: Invoice;
 
@@ -191,7 +191,7 @@ export class FiscalSubmission {
   posSaleId: string | null;
 
   // By name: the entity is the POS's.
-  @ManyToOne('PosSale', { onDelete: 'RESTRICT' })
+  @ManyToOne('PosSale', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'pos_sale_id', foreignKeyConstraintName: 'FK_fiscal_submissions_pos_sale' })
   posSale?: unknown;
 
@@ -199,7 +199,7 @@ export class FiscalSubmission {
   @Column({ name: 'pos_sale_return_id', type: 'uuid', nullable: true })
   posSaleReturnId?: string | null;
 
-  @ManyToOne('PosSaleReturn', { onDelete: 'RESTRICT' })
+  @ManyToOne('PosSaleReturn', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'pos_sale_return_id', foreignKeyConstraintName: 'FK_fiscal_submissions_pos_sale_return' })
   posSaleReturn?: unknown;
 
@@ -212,7 +212,7 @@ export class FiscalSubmission {
   vendorBillId?: string | null;
 
   // By name: the entity is Accounts Payable's (verify:boundaries).
-  @ManyToOne('VendorBill', { onDelete: 'RESTRICT' })
+  @ManyToOne('VendorBill', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'vendor_bill_id', foreignKeyConstraintName: 'FK_fiscal_submissions_vendor_bill' })
   vendorBill?: unknown;
 
@@ -391,7 +391,7 @@ export class FiscalSubmission {
   @Column({ name: 'contingency_id', type: 'uuid', nullable: true })
   contingencyId?: string | null;
 
-  @ManyToOne(() => FiscalContingency, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => FiscalContingency, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'contingency_id', foreignKeyConstraintName: 'FK_fiscal_submissions_contingency' })
   contingency?: FiscalContingency;
 

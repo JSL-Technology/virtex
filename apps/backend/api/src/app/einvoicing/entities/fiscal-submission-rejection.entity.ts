@@ -53,14 +53,14 @@ export class FiscalSubmissionRejection {
   @Column({ name: 'submission_id', type: 'uuid' })
   submissionId: string;
 
-  @ManyToOne(() => FiscalSubmission, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => FiscalSubmission, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'submission_id', foreignKeyConstraintName: 'FK_fiscal_submission_rejections_submission' })
   submission?: FiscalSubmission;
 
   @Column({ name: 'invoice_id', type: 'uuid', nullable: true })
   invoiceId: string | null;
 
-  @ManyToOne(() => Invoice, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => Invoice, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'invoice_id', foreignKeyConstraintName: 'FK_fiscal_submission_rejections_invoice' })
   invoice?: Invoice;
 
@@ -68,14 +68,14 @@ export class FiscalSubmissionRejection {
   posSaleId: string | null;
 
   // By name: the entity is the POS's.
-  @ManyToOne('PosSale', { onDelete: 'RESTRICT' })
+  @ManyToOne('PosSale', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'pos_sale_id', foreignKeyConstraintName: 'FK_fiscal_submission_rejections_pos_sale' })
   posSale?: unknown;
 
   @Column({ name: 'pos_sale_return_id', type: 'uuid', nullable: true })
   posSaleReturnId: string | null;
 
-  @ManyToOne('PosSaleReturn', { onDelete: 'RESTRICT' })
+  @ManyToOne('PosSaleReturn', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'pos_sale_return_id', foreignKeyConstraintName: 'FK_fiscal_submission_rejections_pos_sale_return' })
   posSaleReturn?: unknown;
 
@@ -84,7 +84,7 @@ export class FiscalSubmissionRejection {
   vendorBillId: string | null;
 
   // By name: the entity is Accounts Payable's (verify:boundaries).
-  @ManyToOne('VendorBill', { onDelete: 'RESTRICT' })
+  @ManyToOne('VendorBill', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'vendor_bill_id', foreignKeyConstraintName: 'FK_fiscal_submission_rejections_vendor_bill' })
   vendorBill?: unknown;
 

@@ -45,7 +45,7 @@ export class ApprovalRequest {
 
   // NO ACTION, so that erasing a tenant may delete both rows in either order. One run per request is
   // the unique index above: a one-to-one would add a second, with a name of TypeORM's making.
-  @ManyToOne('WorkflowInstance', { onDelete: 'NO ACTION' })
+  @ManyToOne('WorkflowInstance', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'instance_id', foreignKeyConstraintName: 'FK_approval_requests_instance' })
   instance?: WorkflowInstance;
 

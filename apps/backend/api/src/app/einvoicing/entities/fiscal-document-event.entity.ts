@@ -131,7 +131,7 @@ export class FiscalDocumentEvent {
   })
   receivedDocumentId?: string | null;
 
-  @ManyToOne(() => ReceivedFiscalDocument, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => ReceivedFiscalDocument, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'received_document_id', foreignKeyConstraintName: 'FK_fiscal_document_events_received_document' })
   receivedDocument?: ReceivedFiscalDocument | null;
 

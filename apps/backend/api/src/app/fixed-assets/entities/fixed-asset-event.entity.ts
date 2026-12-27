@@ -100,7 +100,7 @@ export class FixedAssetEvent {
   fixedAssetId: string;
 
   // History: the asset is not deleted from under its events.
-  @ManyToOne('FixedAsset', { onDelete: 'NO ACTION' })
+  @ManyToOne('FixedAsset', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'fixed_asset_id', foreignKeyConstraintName: 'FK_fixed_asset_events_asset' })
   fixedAsset?: Ref;
 
@@ -174,7 +174,7 @@ export class FixedAssetEvent {
   @Column({ name: 'cash_account_id', type: 'uuid', nullable: true })
   cashAccountId: string | null;
 
-  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'cash_account_id', foreignKeyConstraintName: 'FK_fixed_asset_events_cash_account' })
   cashAccount?: Ref | null;
 
@@ -203,14 +203,14 @@ export class FixedAssetEvent {
   @Column({ name: 'from_branch_id', type: 'uuid', nullable: true })
   fromBranchId: string | null;
 
-  @ManyToOne('Branch', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Branch', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'from_branch_id', foreignKeyConstraintName: 'FK_fixed_asset_events_from_branch' })
   fromBranch?: Ref | null;
 
   @Column({ name: 'to_branch_id', type: 'uuid', nullable: true })
   toBranchId: string | null;
 
-  @ManyToOne('Branch', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Branch', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'to_branch_id', foreignKeyConstraintName: 'FK_fixed_asset_events_to_branch' })
   toBranch?: Ref | null;
 
@@ -232,7 +232,7 @@ export class FixedAssetEvent {
   @Column({ name: 'surplus_account_id', type: 'uuid', nullable: true })
   surplusAccountId: string | null;
 
-  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'surplus_account_id', foreignKeyConstraintName: 'FK_fixed_asset_events_surplus_account' })
   surplusAccount?: Ref | null;
 
@@ -264,7 +264,7 @@ export class FixedAssetEvent {
   @Column({ name: 'account_id', type: 'uuid' })
   accountId: string;
 
-  @ManyToOne('Account', { onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'account_id', foreignKeyConstraintName: 'FK_fixed_asset_events_account' })
   account?: Ref;
 
@@ -274,7 +274,7 @@ export class FixedAssetEvent {
   @Column({ name: 'vendor_bill_id', type: 'uuid', nullable: true })
   vendorBillId: string | null;
 
-  @ManyToOne('VendorBill', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('VendorBill', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'vendor_bill_id', foreignKeyConstraintName: 'FK_fixed_asset_events_vendor_bill' })
   vendorBill?: Ref | null;
 
@@ -282,7 +282,7 @@ export class FixedAssetEvent {
   @Column({ name: 'source_entry_id', type: 'uuid', nullable: true })
   sourceEntryId: string | null;
 
-  @ManyToOne('JournalEntry', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('JournalEntry', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'source_entry_id', foreignKeyConstraintName: 'FK_fixed_asset_events_source_entry' })
   sourceEntry?: Ref | null;
 
@@ -290,7 +290,7 @@ export class FixedAssetEvent {
   @Column({ name: 'counter_account_id', type: 'uuid', nullable: true })
   counterAccountId: string | null;
 
-  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'counter_account_id', foreignKeyConstraintName: 'FK_fixed_asset_events_counter_account' })
   counterAccount?: Ref | null;
 
@@ -298,7 +298,7 @@ export class FixedAssetEvent {
   @Column({ name: 'journal_entry_id', type: 'uuid', nullable: true })
   journalEntryId: string | null;
 
-  @ManyToOne('JournalEntry', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('JournalEntry', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'journal_entry_id', foreignKeyConstraintName: 'FK_fixed_asset_events_entry' })
   journalEntry?: Ref | null;
 
@@ -355,7 +355,7 @@ export class FixedAssetEvent {
   @Column({ name: 'void_journal_entry_id', type: 'uuid', nullable: true })
   voidJournalEntryId: string | null;
 
-  @ManyToOne('JournalEntry', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('JournalEntry', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'void_journal_entry_id', foreignKeyConstraintName: 'FK_fixed_asset_events_void_entry' })
   voidJournalEntry?: Ref | null;
 }

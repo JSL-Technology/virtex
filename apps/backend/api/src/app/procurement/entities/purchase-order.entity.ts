@@ -134,21 +134,21 @@ export class PurchaseOrder extends BaseEntity {
   @Column({ name: 'rfq_id', type: 'uuid', nullable: true })
   rfqId: string | null;
 
-  @ManyToOne('PurchaseRfq', { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne('PurchaseRfq', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'rfq_id', foreignKeyConstraintName: 'FK_purchase_orders_rfq' })
   rfq?: unknown;
 
   @Column({ name: 'supplier_quote_id', type: 'uuid', nullable: true })
   supplierQuoteId: string | null;
 
-  @ManyToOne('SupplierQuote', { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne('SupplierQuote', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'supplier_quote_id', foreignKeyConstraintName: 'FK_purchase_orders_supplier_quote' })
   supplierQuote?: unknown;
 
   @Column({ name: 'agreement_id', type: 'uuid', nullable: true })
   agreementId: string | null;
 
-  @ManyToOne('PurchaseAgreement', { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne('PurchaseAgreement', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'agreement_id', foreignKeyConstraintName: 'FK_purchase_orders_agreement' })
   agreement?: unknown;
 

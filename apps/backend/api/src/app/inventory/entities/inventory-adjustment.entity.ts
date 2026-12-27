@@ -40,7 +40,7 @@ export class InventoryAdjustment extends BaseEntity {
   @Column({ type: 'date' })
   date: string;
 
-  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'warehouse_id', foreignKeyConstraintName: 'FK_inventory_adjustments_warehouse' })
   warehouse?: Warehouse;
 
@@ -120,7 +120,7 @@ export class InventoryAdjustmentLine {
   adjustmentId: string;
 
   // A product with a posted adjustment keeps it: it is deactivated, never deleted.
-  @ManyToOne(() => Product, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => Product, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'product_id', foreignKeyConstraintName: 'FK_inventory_adjustment_lines_product' })
   product?: Product;
 

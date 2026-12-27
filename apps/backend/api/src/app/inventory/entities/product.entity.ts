@@ -198,7 +198,7 @@ export class Product {
   @Column({ name: 'excise_tax_id', type: 'uuid', nullable: true })
   exciseTaxId?: string | null;
 
-  @ManyToOne('Tax', { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne('Tax', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'excise_tax_id', foreignKeyConstraintName: 'FK_products_excise_tax' })
   exciseTax?: unknown;
 

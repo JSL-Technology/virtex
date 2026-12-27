@@ -59,7 +59,7 @@ export class PosSaleReturn {
   @Column({ name: 'pos_sale_id', type: 'uuid' })
   posSaleId: string;
 
-  @ManyToOne(() => PosSale, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => PosSale, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'pos_sale_id', foreignKeyConstraintName: 'FK_pos_sale_returns_sale' })
   sale?: PosSale;
 
@@ -67,7 +67,7 @@ export class PosSaleReturn {
   @Column({ name: 'shift_id', type: 'uuid' })
   shiftId: string;
 
-  @ManyToOne(() => PosShift, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => PosShift, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'shift_id', foreignKeyConstraintName: 'FK_pos_sale_returns_shift' })
   shift?: PosShift;
 

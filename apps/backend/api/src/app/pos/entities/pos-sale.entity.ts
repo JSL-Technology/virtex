@@ -235,7 +235,7 @@ export class PosSale {
   offlineLeaseId?: string | null;
 
   /** RESTRICT: the lease is part of the evidence of a document the customer holds. */
-  @ManyToOne(() => PosSigningLease, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => PosSigningLease, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'offline_lease_id', foreignKeyConstraintName: 'FK_pos_sales_offline_lease' })
   offlineLease?: PosSigningLease | null;
 

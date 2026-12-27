@@ -49,7 +49,7 @@ export class FiscalCounterpartyDelivery {
   @Column({ name: 'submission_id', type: 'uuid', nullable: true })
   submissionId: string | null;
 
-  @ManyToOne(() => FiscalSubmission, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => FiscalSubmission, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'submission_id', foreignKeyConstraintName: 'FK_fiscal_counterparty_deliveries_submission' })
   submission?: FiscalSubmission | null;
 
@@ -62,7 +62,7 @@ export class FiscalCounterpartyDelivery {
   })
   eventId: string | null;
 
-  @ManyToOne(() => FiscalDocumentEvent, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => FiscalDocumentEvent, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'event_id', foreignKeyConstraintName: 'FK_fiscal_counterparty_deliveries_event' })
   event?: FiscalDocumentEvent | null;
 

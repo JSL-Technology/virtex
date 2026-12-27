@@ -37,7 +37,7 @@ export class VendorDebitNote {
   number: string;
 
   // A note outlives nothing it refers to: the bill cannot be deleted while a note points at it.
-  @ManyToOne('VendorBill', { onDelete: 'NO ACTION' })
+  @ManyToOne('VendorBill', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'vendor_bill_id', foreignKeyConstraintName: 'FK_vendor_debit_note_vendor_bill' })
   vendorBill?: VendorBill;
 

@@ -33,7 +33,7 @@ export class SupplierQuote extends BaseEntity {
   @Column({ name: 'supplier_id', type: 'uuid' })
   supplierId: string;
 
-  @ManyToOne('Supplier', { onDelete: 'RESTRICT' })
+  @ManyToOne('Supplier', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'supplier_id', foreignKeyConstraintName: 'FK_supplier_quotes_supplier' })
   supplier?: unknown;
 

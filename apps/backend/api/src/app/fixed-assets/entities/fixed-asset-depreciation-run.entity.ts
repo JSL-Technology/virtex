@@ -67,7 +67,7 @@ export class FixedAssetDepreciationRun {
   @Column({ name: 'fixed_asset_id', type: 'uuid', nullable: true })
   fixedAssetId: string | null;
 
-  @ManyToOne('FixedAsset', { onDelete: 'NO ACTION' })
+  @ManyToOne('FixedAsset', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'fixed_asset_id', foreignKeyConstraintName: 'FK_fixed_asset_depreciation_runs_asset' })
   fixedAsset?: FixedAsset;
 

@@ -9,8 +9,10 @@ import { BadRequestError, ForbiddenError } from '../../i18n/localized.exception'
  *
  * Published here — the organizations module's public surface — so sales, purchasing, treasury and
  * point of sale can declare it without importing identity's entities. Always the same meaning:
- * `branch_id → branches.id ON DELETE RESTRICT`. A branch with documents is deactivated, never
- * deleted, because a document must keep saying where it was issued.
+ * `branch_id → branches.id`, refused at commit while a document names it. A branch with documents
+ * is deactivated, never deleted, because a document must keep saying where it was issued. Checked
+ * at commit and not at once (F-32): the company's own delete removes its branches and its documents
+ * in one statement, in an order PostgreSQL chooses, and must not fail for having documents.
  *
  *     @Column({ name: 'branch_id', type: 'uuid', nullable: true })
  *     branchId: string | null;
@@ -21,7 +23,7 @@ import { BadRequestError, ForbiddenError } from '../../i18n/localized.exception'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function IssuedAtBranch(constraintName: string): PropertyDecorator {
-  const relation = ManyToOne(() => Branch, { nullable: true, onDelete: 'NO ACTION' });
+  const relation = ManyToOne(() => Branch, { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' });
   const join = JoinColumn({ name: 'branch_id', foreignKeyConstraintName: constraintName });
   return (target, propertyKey) => {
     join(target, propertyKey);

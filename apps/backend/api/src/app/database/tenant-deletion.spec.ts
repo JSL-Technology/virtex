@@ -212,6 +212,17 @@ describeWithDb('tenant deletion', () => {
       `INSERT INTO stock_levels (organization_id, product_id, warehouse_id, quantity_on_hand) VALUES ($1, $2, $3, 5)`,
       [org, product, warehouse.id],
     );
+    // A posted count: its line names the product by another path than the product's own cascade,
+    // which is what made this delete fail before `TenantErasureOrderIndependent1790203720000` (F-32).
+    const [stockCount] = (await query(
+      `INSERT INTO inventory_adjustments (organization_id, number, date, warehouse_id, reason, status)
+       VALUES ($1, 'AJ-2026-000001', '2026-03-31', $2, 'Conteo físico', 'POSTED') RETURNING id`,
+      [org, warehouse.id],
+    )) as { id: string }[];
+    await query(`INSERT INTO inventory_adjustment_lines (adjustment_id, product_id, quantity_change) VALUES ($1, $2, -1)`, [
+      stockCount.id,
+      product,
+    ]);
     await query(`INSERT INTO departments (id, organization_id, name) VALUES ($1, $2, 'Ventas')`, [department, org]);
     await query(
       `INSERT INTO employees (organization_id, first_name, last_name, email, department_id)
@@ -296,6 +307,7 @@ describeWithDb('tenant deletion', () => {
         'stock_movements',
         'stock_levels',
         'warehouses',
+        'inventory_adjustments',
         'product_categories',
         'departments',
         'employees',
@@ -313,6 +325,13 @@ describeWithDb('tenant deletion', () => {
         [org],
       )) as { count: string }[];
       expect(lines[0].count).toBe('2');
+
+      const counted = (await runner.query(
+        `SELECT COUNT(*)::text AS count FROM inventory_adjustment_lines l
+         JOIN inventory_adjustments a ON a.id = l.adjustment_id WHERE a.organization_id = $1`,
+        [org],
+      )) as { count: string }[];
+      expect(counted[0].count).toBe('1');
     } finally {
       await runner.rollbackTransaction();
       await runner.release();
@@ -393,5 +412,41 @@ describeWithDb('tenant deletion', () => {
     expect(unowned.map((row) => row.table).filter((table) => !exempt.includes(table))).toEqual([]);
     // And every exemption is still a table here: one that went away would hide the next one by its name.
     expect(unowned.map((row) => row.table).filter((table) => exempt.includes(table)).sort()).toEqual([...exempt].sort());
+  });
+
+  /**
+   * Keeps the company's delete independent of the order PostgreSQL cascades in (F-32).
+   *
+   * The delete reaches every table of the company by its cascades at once, each a statement of its
+   * own, in an order that is not ours. A reference between two of those tables that is checked at
+   * once fails whenever the row it names goes first: 94 of them did, added after the rule was set
+   * (`TenantErasureOrderIndependent1790203720000`), and a company that had posted one inventory
+   * adjustment could not be deleted. Checked at commit, the reference still refuses the row deleted
+   * on its own (`refuses to delete …` above), and lets the company go. A new reference that forgets
+   * fails here, naming itself.
+   *
+   * A table's reference to itself is checked when the cascade statement that removes both rows
+   * ends, unless it is RESTRICT, which checks at once.
+   */
+  it("a company's delete does not depend on the order PostgreSQL cascades in", async () => {
+    const immediate = (await dataSource.query(
+      `WITH RECURSIVE erased(rel) AS (
+         SELECT conrelid FROM pg_constraint
+          WHERE contype = 'f' AND confrelid = 'public.organizations'::regclass AND confdeltype = 'c'
+         UNION
+         SELECT k.conrelid FROM pg_constraint k JOIN erased e ON k.confrelid = e.rel
+          WHERE k.contype = 'f' AND k.confdeltype = 'c'
+       )
+       SELECT k.conname || ' (' || k.conrelid::regclass::text || ' → ' || k.confrelid::regclass::text || ')' AS reference
+         FROM pg_constraint k
+        WHERE k.contype = 'f'
+          AND k.conrelid IN (SELECT rel FROM erased)
+          AND k.confrelid IN (SELECT rel FROM erased)
+          AND k.confdeltype IN ('a', 'r')
+          AND NOT (k.condeferrable AND k.condeferred)
+          AND NOT (k.conrelid = k.confrelid AND k.confdeltype = 'a')
+        ORDER BY 1`,
+    )) as { reference: string }[];
+    expect(immediate.map((row) => row.reference)).toEqual([]);
   });
 });

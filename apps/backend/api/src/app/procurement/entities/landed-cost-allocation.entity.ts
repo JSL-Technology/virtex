@@ -53,7 +53,7 @@ export class LandedCostAllocation {
   landedCostId: string;
 
   // By name: the catalogue is the supply-chain module's.
-  @ManyToOne('LandedCost', { onDelete: 'RESTRICT' })
+  @ManyToOne('LandedCost', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'landed_cost_id', foreignKeyConstraintName: 'FK_landed_cost_allocations_landed_cost' })
   landedCost?: unknown;
 

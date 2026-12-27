@@ -72,7 +72,7 @@ export class BankAccount {
   @Column({ name: 'bank_id', type: 'uuid', nullable: true })
   bankId: string | null;
 
-  @ManyToOne(() => Bank, { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne(() => Bank, { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'bank_id', foreignKeyConstraintName: 'FK_bank_accounts_bank' })
   bank: Bank | null;
 

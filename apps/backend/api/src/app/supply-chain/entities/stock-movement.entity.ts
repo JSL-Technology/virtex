@@ -57,7 +57,7 @@ export class StockMovement {
    * company-wide line could not be placed on any shelf. Rows from before warehouses were tracked
    * were assigned to the company's default warehouse when this column was added.
    */
-  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'warehouse_id', foreignKeyConstraintName: 'FK_stock_movements_warehouse' })
   warehouse?: Warehouse;
 

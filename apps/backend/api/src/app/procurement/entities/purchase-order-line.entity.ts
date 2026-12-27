@@ -118,7 +118,7 @@ export class PurchaseOrderLine extends BaseEntity {
   @Column({ name: 'agreement_line_id', type: 'uuid', nullable: true })
   agreementLineId: string | null;
 
-  @ManyToOne('PurchaseAgreementLine', { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne('PurchaseAgreementLine', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'agreement_line_id', foreignKeyConstraintName: 'FK_purchase_order_lines_agreement_line' })
   agreementLine?: unknown;
 

@@ -276,7 +276,7 @@ export class Customer {
   paymentTermId?: string | null;
 
   // By name: the term is the payment-terms module's (verify:boundaries).
-  @ManyToOne('PaymentTerm', { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne('PaymentTerm', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'payment_term_id', foreignKeyConstraintName: 'FK_customers_payment_term' })
   paymentTerm?: unknown;
 
