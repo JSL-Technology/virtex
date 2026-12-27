@@ -460,3 +460,189 @@ llevan botón: dicen la sección con palabras.
 - **Contabilidad:** las 32 acciones de `tools/verify/consequences.baseline.json` y las 17 direcciones de
   `tools/verify/destinations.baseline.json`. El enlace del asiento que espera aprobación, que abría «Página no
   encontrada», quedó corregido con la tabla común.
+
+## Bloque 4. Accesibilidad, teléfono y coherencia visual
+
+Código en `d1bb50b0`, `6c5e9293`, `41c209ae` y `5df057d0`. Todo lo que sigue se mide en un navegador de verdad con
+`npm run verify:screens` (209 pantallas, en claro, en oscuro y a 320 px) y `npm run verify:phone` (el armazón a 320 px,
+solo con el teclado). Las dos corren en CI.
+
+| Hallazgo | Antes | Después | Control que impide que vuelva |
+|---|---|---|---|
+| V-15 | Cuatro defectos repetidos en 24 pantallas; 71 reglas de texto con un color de relleno | 0 fallos de axe en 209 pantallas y en los dos temas | `verify:screens`, `lint:contrast`, `lint:tokens` y `verify:accessible-names`, en CI |
+| V-25 | A 390 px la barra medía 582: no se podía cerrar la sesión | A 320 px se busca, se navega, se cambia de empresa y se cierra la sesión, también con teclado | `verify:phone` y la regla `reflow` de `verify:screens`, en CI |
+| V-16 | Tres márgenes, tres tamaños de título, 161 clases que nadie definía en 157 plantillas | Siete maneras de empezar una ventana, y un solo vocabulario de clases | `verify:style-classes` y la regla `heading` de `verify:screens`, en CI |
+| V-14 | «Usted», textos en inglés, «1 factura(s)», «e-NCF» en un B02, claves sin comprobar | Una sola voz por idioma, escrita en la [guía de voz](../../guia-de-voz.md) | Doce reglas de `i18n:verify` y la regla `untranslated` de `verify:screens`, en CI |
+
+### V-15. Accesibilidad: cuatro defectos que se repiten
+
+**Cita.** Hallazgo [V-15](09-auditoria-visual.md#v-15-accesibilidad-la-base-es-buena-y-cuatro-defectos-se-repiten): el
+botón de cerrar dentro de la pestaña, botones sin nombre, casillas sin etiqueta y contraste de 2.26 a 1 en el tema oscuro.
+
+**Alternativas descartadas.** Corregir las 24 pantallas revisadas: el defecto estaba en las piezas comunes y volvería con la
+siguiente. Oscurecer el color de marca para que sirviera de fondo y de letra: el propio producto explica por qué un mismo
+color no puede hacer los dos papeles, y la marca la elige cada empresa.
+
+**Solución.** La pestaña y su botón de cerrar son dos controles hermanos. El color de marca tiene tres papeles con nombre
+—relleno, texto sobre la página y texto sobre el relleno— y `lint:tokens` rechaza el que no toca. `verify:screens` entra
+con una empresa que tiene un registro de cada clase, abre las 209 pantallas y pasa axe en los dos temas. Donde axe no puede
+decidir, porque hay algo encima, el contraste se mide sobre los píxeles que se ven.
+
+| | |
+|---|---|
+| ![Antes: la entrada activa, a 2.26 a 1](capturas/v15d-tema-oscuro-contraste.png) | ![Después, en el mismo tema](capturas/correcciones/c-v15-oscuro.png) |
+| *Antes. La entrada activa del menú, a 2.26 a 1* | *Después. Cero fallos de contraste en el tema oscuro* |
+| ![Antes: los pasos de un proceso, uno encima de otro](capturas/correcciones/c-v15-flujo-antes.png) | ![Después: cada paso en su sitio](capturas/correcciones/c-v15-flujo-despues.png) |
+| *Antes. Los pasos, dibujados en el mismo punto: solo se veía el último. Lo encontró la medida del contraste* | *Después. Se colocan en el orden del proceso* |
+
+**Contraste.** *P1:* cuatro piezas comunes, no 24 pantallas. *P5:* las pantallas se reparten entre varios procesos.
+*P6:* es la pregunta entera. *P8:* una pantalla nueva entra sola en la medida, porque la lista sale de los manifiestos; una
+ficha sin registro de muestra hace fallar la verificación, en vez de quedarse sin mirar.
+
+**Lo que no cubre.** axe no revisa todo WCAG: cero fallos no es una declaración de conformidad. Dos fichas no se abren,
+porque las escribe el motor de IA y en las pruebas no hay: la propuesta de un agente y el ajuste propuesto por el
+asistente de cierre. Y el interior de las hojas de datos lo dibuja Handsontable: se comprueba lo que lo rodea.
+
+### V-25. En el teléfono no se puede cerrar la sesión
+
+**Cita.** Hallazgo [V-25](09-auditoria-visual.md#v-25-en-el-teléfono-no-se-puede-cerrar-la-sesión): «Los avisos, el tema y
+el menú de la cuenta quedan fuera de la pantalla. «Cerrar sesión» y «Ajustes» solo están ahí».
+
+**Alternativa descartada.** Dejar que la barra se desplace de lado: la sesión se seguiría cerrando solo quien supiera que
+hay algo más a la derecha, y con teclado no se vería dónde está el foco.
+
+**Solución.** Por debajo de 768 px, la barra deja el menú, el buscador, las pestañas abiertas, los avisos y la cuenta; lo
+demás pasa al menú de la cuenta. El menú lateral cerrado sale del recorrido del teclado. Las ventanas y Ajustes ocupan la
+pantalla, con el índice y la sección por turnos. Todo botón mide al menos 44 px donde se toca con el dedo.
+
+![El armazón a 320 px](capturas/correcciones/c-v25-telefono.png)
+
+*A 320 px: la pantalla, el menú, las empresas y la cuenta, con «Cerrar sesión».*
+
+![El asistente y Ajustes a 320 px](capturas/correcciones/c-v25-asistente-y-ajustes.png)
+
+*El asistente, el índice de Ajustes y una sección.*
+
+**En vivo.** El verificador hace el recorrido entero con el teclado: busca un cliente, cambia de pantalla, vuelve a la de
+antes por las pestañas, abre el asistente y una sección de Ajustes, cambia de empresa y cierra la sesión. En cada parada
+comprueba que el foco se ve, que nada se sale de los 320 px y que, al cerrar algo, el foco vuelve a donde estaba.
+
+**Contraste.** *P3:* cerrar la sesión en un teléfono prestado es seguridad. *P6:* 320 px es el ancho que pide WCAG 1.4.10,
+y lo que mide una ventana normal con la página al 400 %. *P8:* corre en CI, y `verify:screens` mide además que ninguna de
+las 209 pantallas quede cortada a ese ancho.
+
+**Lo que no cubre.** No se probó en un teléfono físico: es el modo teléfono de un navegador real, con pantalla táctil.
+
+### V-16. Márgenes, títulos y botones que cambian de una pantalla a otra
+
+**Cita.** Hallazgo [V-16](09-auditoria-visual.md#v-16): «Todas las pantallas usan uno de los armazones comunes […]. CI falla
+si una plantilla usa una clase que nadie define».
+
+**Medido antes de tocar.** 557 usos, en 157 plantillas, de 161 clases que no existían en ninguna hoja; 320 reglas que ya no
+usaba nadie; márgenes de 0 en siete pantallas; el título a 24, 20 o 30 px. Cuarenta hojas volvían a definir la tarjeta, el
+campo o el botón principal, y por eso el mismo botón medía distinto según dónde estuviera.
+
+**Alternativa descartada.** Definir las 161 clases que faltaban. Cada pantalla se vería bien, y seguiría habiendo catorce
+versiones de un campo.
+
+**Solución.** Una ventana empieza de una de siete maneras —lista, documento, borrador, bandeja, resumen, aviso o lienzo—,
+cada una con su pieza. Los botones, las tablas, los formularios y los avisos se escriben con un vocabulario común de
+clases, que ningún componente puede volver a definir. Salieron unas 9,000 líneas de hojas de estilo repetidas.
+
+| | |
+|---|---|
+| ![Antes: seis pantallas, tres márgenes](capturas/v16a-seis-pantallas-tres-margenes.png) | ![Después: el mismo comienzo](capturas/correcciones/c-v16-seis-pantallas.png) |
+| *Antes. Seis pantallas, tres márgenes* | *Después. El mismo margen, el mismo título y la acción en el mismo sitio* |
+| ![Antes: la ficha, sin márgenes](capturas/v16c-ficha-sin-margenes.png) | ![Después: la ficha de una factura de proveedor](capturas/correcciones/c-v16-factura-proveedor.png) |
+| *Antes. La ficha de una factura de proveedor, sin márgenes* | *Después* |
+
+**Contraste.** *P1:* una pieza por manera de empezar. *P5:* menos hojas que descargar. *P6:* lo aprendido en una pantalla
+sirve en las demás. *P8:* CI falla si una plantilla usa una clase que nadie define, si una hoja define una que nadie usa, si
+un componente redefine una del vocabulario o si una pantalla empieza de otra manera.
+
+**Lo que no cubre.** Contabilidad conserva seis clases propias para sus avisos y sus botones de fila: se corrigen en su
+sesión.
+
+### V-14. La voz y los textos
+
+**Cita.** Hallazgo [V-14](09-auditoria-visual.md#v-14): «usted» en nueve textos, mensajes del acceso en inglés, «e-NCF» en
+un B02, «se envió a aprobación» para lo que se contabiliza al momento, y claves que se componen sin que nadie las revise.
+
+**Alternativa descartada.** Corregir los textos citados. Al medir el catálogo entero aparecieron muchos más de la misma
+clase, y sin una regla que se compruebe sola volverían.
+
+**Solución.** Cuatro partes:
+
+- **Una voz por idioma**, escrita en una página: la [guía de voz](../../guia-de-voz.md). Lo que se puede comprobar, se
+  comprueba.
+- **El texto dice lo que ocurrió.** Una factura de proveedor enviada responde contabilizada, en aprobación o retenida. El
+  número se llama «NCF» o «e-NCF» según su tipo. El acceso con otra cuenta dice por qué se rechazó.
+- **Un número concuerda con su nombre.** Había 77 textos con «(s)» y dos maneras de escribir un plural; el cliente nunca
+  usaba el singular. Ahora el servidor, la web y la caja eligen la forma con la misma función.
+- **Las claves compuestas leen sus valores del tipo que los declara.** La copia a mano se había quedado corta en once
+  listas, y lo que faltaba salía como un código entre corchetes.
+
+| | |
+|---|---|
+| ![Antes: Inicio](capturas/correcciones/c-v14-inicio-antes.png) | ![Después: Inicio](capturas/correcciones/c-v14-inicio-despues.png) |
+| *Antes. «1 factura(s) sin cobrar» y «2026-12-26 · DOP 2300.00»* | *Después* |
+
+**El portugués.** El catálogo es brasileño y tenía unos 430 textos escritos como en Portugal o de «tu», entre ellos casi
+todos los errores del acceso: «Inicia sessão novamente», «Não encontrámos o que procuravas», «A guardar…». Se reescribieron
+y el control rechaza las formas que en Brasil no se usan.
+
+**Contraste.** *P1:* una función elige el plural en los tres programas. *P6:* quien lee en portugués o en inglés recibe la
+misma calidad que en español. *P8:* CI falla con un «(s)», una palabra de otra variedad, un texto escrito en la plantilla o
+una pantalla que pida un texto que no existe.
+
+**Lo que no cubre.** 38 textos de Contabilidad con «(s)» o sin singular: son de su sesión y tienen su propia cuenta, que
+solo puede bajar. El nombre de un período se guarda en español («Noviembre 2026») y se lee igual en los tres idiomas:
+también es de Contabilidad. Y el tono no lo decide un programa: se mira al revisar.
+
+### Defectos hallados de camino, corregidos
+
+| Dónde | Qué pasaba |
+|---|---|
+| Hojas de datos | La cuadrícula no se veía, las cifras del ERP no calculaban y guardar no guardaba. En el teléfono, el panel tapaba la hoja |
+| Pestañas | Al recargar podía perderse la pestaña en la que se estaba |
+| Formularios de edición | Un formulario cuyo registro no se pudo leer se podía guardar en blanco con la tecla Entrar |
+| Buscador general | Su texto de resultados no existía con la cantidad: salía el final de la clave |
+| Acuerdos de compra | Se ofrecía liberar uno a quien solo puede verlo |
+| Acuerdos y cotizaciones | La lista no decía el nombre del proveedor |
+| Número de documento | Una pantalla enseñaba la clave de su texto, y otra «null» como identificación fiscal |
+| Mapa de relaciones | Quedaba en blanco al cambiar el tamaño de la ventana y en el teléfono |
+| Filas de varias tablas | Solo se abrían con el ratón, y sus botones solo se veían al pasar por encima |
+| Avisos flotantes | Tapaban el título y la acción principal de la pantalla |
+| Aplicación conectada | Pedir permiso con una dirección mal formada respondía «no tienes acceso» |
+| Entrada | «Show password» y «Hide password» salían en inglés para todos, y al botón no se llegaba con el teclado |
+| Botón del tema | Siempre en español |
+| Mi perfil | Enseñaba un teléfono dominicano de ejemplo a todo el mundo, y no dejaba elegir portugués como idioma inicial |
+| Impuestos | El país era un código que se escribía a mano, y dejarlo vacío daba error |
+| Sector de la empresa | Había tres listas distintas; el perfil enseñaba `technology`. Hay una, y el servidor la comprueba |
+| Barra de estado | El período salía como `2026-12` |
+| Jurisdicciones y retenciones | Las tablas enseñaban `STATE`, `VAT` y la fecha sin formato |
+| Idioma del servidor | Contestaba en el idioma del navegador, no en el de la pantalla: con el navegador en inglés, «Province» y «Postal code» en un formulario en español, y también los motivos de un rechazo. La web y la caja dicen ahora en qué idioma están |
+| Pista de auditoría | 35 clases de registro —órdenes, empleados, roles, almacenes— no tenían nombre y salían en inglés. Hay una sola lista, con tipo: quien escribe en la pista y el catálogo la leen |
+| Plan | Se describía de dos maneras: «Sin subsidiarias» al contratarlo y «Hasta 0 subsidiarias» al cambiarlo |
+| Campo del teléfono | Un número de un país que no servimos enseñaba otro país, y sin la lista de países la pantalla fallaba |
+| Elegir un archivo | Al importar datos, solo se podía con el ratón, y soltar el archivo donde la pantalla lo pide sacaba de la aplicación. En otras cinco pantallas el teclado llegaba al selector y no se veía. En tasas de cambio hablaba el idioma del navegador |
+| Ajustes en el teléfono | «Configuración» y «Mi perfil» abrían lo mismo. La primera abre ahora el índice, y al pasar de una sección al índice no se pierde el foco |
+| Asistente | Al cerrarlo, el foco se perdía. Vuelve al control que lo abrió |
+| Aviso de prueba | Una ruta que nadie usaba mandaba un aviso escrito en español. Se quitó |
+| Los verificadores | Varios medían de menos y terminaban en verde: ahora una pantalla mal escrita, una sin registro o un texto tapado se dicen |
+
+Al subir el bloque, CI encontró dos más. La copia de seguridad lógica no podía leer once tablas nuevas de esta rama. Y el
+despliegue en AWS no llevaba el antivirus que la API exige para arrancar. Los dos están corregidos, con su control.
+
+Y una tercera, en el propio verificador: `verify:phone` salió en rojo en `41c209ae` por tres textos que un panel abierto
+tapaba o dejaba en su sombra. El texto estaba bien y la medida no. Ahora se mide sin sombras, y lo tapado no se mide. Con la
+medida de antes se repiten los tres fallos en local; con la nueva pasan las 53 comprobaciones.
+
+### Anotado para otros bloques y otras sesiones
+
+- **Bloque 5:** el oficio por defecto de quien entra con la cuenta de la empresa se pide como un identificador escrito a mano.
+- **Bloque 7:** las listas de acuerdos y de cotizaciones se cortan en 200, y la cotización nueva solo lee 100 solicitudes.
+- **Contabilidad:** 38 textos con «(s)» o sin singular; el nombre de los períodos, solo en español; la lista de cierre
+  enseña textos del servidor en inglés.
+- **Licencia:** las hojas de datos usan Handsontable con la clave de evaluación, que no sirve para uso comercial. Hay que
+  comprar la licencia o cambiar la pieza antes de vender el producto.
