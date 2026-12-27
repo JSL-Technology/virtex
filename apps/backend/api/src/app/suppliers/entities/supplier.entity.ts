@@ -1,3 +1,4 @@
+import { IdentityDocumentType } from '../../localization/contracts/identity-document-catalogue.contract';
 import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { TaxpayerType } from '../../markets';
@@ -25,14 +26,14 @@ export enum SupplierStatus {
 @Check('CHK_suppliers_status', `"status" IN ('ACTIVE', 'BLOCKED')`)
 @Audited()
 @Entity({ name: 'suppliers' })
-// Both halves of the document reference travel together: a code with no country cannot be
-// resolved — a "cédula" is eleven Luhn-checked digits in Santo Domingo and six to ten
-// unchecked ones in Bogotá — and a country with no code records a document whose kind is
-// unknown.
+// A number and the document it is, or neither (L-8a): the pair alone let a number stand with no
+// document, and a document with no number. The document is one the catalogue declares, by its
+// natural key (`FK_suppliers_identity_document_type`): a code with no country cannot be resolved — a
+// "cédula" is eleven Luhn-checked digits in Santo Domingo and six to ten unchecked ones in Bogotá.
 @Check(
-  'CK_suppliers_identity_document_pair',
-  `("identity_document_type_code" IS NULL AND "identity_document_country" IS NULL)
-    OR ("identity_document_type_code" IS NOT NULL AND "identity_document_country" IS NOT NULL)`,
+  'CK_suppliers_identity_document',
+  `("taxId" IS NULL AND "identity_document_type_code" IS NULL AND "identity_document_country" IS NULL)
+    OR ("taxId" IS NOT NULL AND btrim("taxId") <> '' AND "identity_document_type_code" IS NOT NULL AND "identity_document_country" IS NOT NULL)`,
 )
 export class Supplier {
   @PrimaryGeneratedColumn('uuid')
@@ -50,8 +51,8 @@ export class Supplier {
   @Column({ nullable: true })
   phone?: string;
 
-  @Column({ nullable: true })
-  taxId?: string;
+  @Column({ type: 'varchar', nullable: true })
+  taxId?: string | null;
 
   /**
    * The kind of identifier `taxId` holds, from the identity-document catalogue.
@@ -83,6 +84,14 @@ export class Supplier {
     nullable: true,
   })
   identityDocumentCountry?: string | null;
+
+  /** The catalogue's entry for the document, by its natural key (L-8a). Never loaded by default. */
+  @ManyToOne(() => IdentityDocumentType, { nullable: true })
+  @JoinColumn([
+    { name: 'identity_document_country', referencedColumnName: 'countryCode', foreignKeyConstraintName: 'FK_suppliers_identity_document_type' },
+    { name: 'identity_document_type_code', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_suppliers_identity_document_type' },
+  ])
+  identityDocumentEntry?: IdentityDocumentType | null;
 
   @Column({ nullable: true })
   address?: string;

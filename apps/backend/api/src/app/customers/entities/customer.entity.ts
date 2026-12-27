@@ -1,3 +1,4 @@
+import { IdentityDocumentType } from '../../localization/contracts/identity-document-catalogue.contract';
 import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import {
@@ -61,14 +62,14 @@ export enum CustomerStatus {
   unique: true,
   where: '"taxId" IS NOT NULL',
 })
-// Both halves of the document reference travel together: a code with no country cannot be
-// resolved — a "cédula" is eleven Luhn-checked digits in Santo Domingo and six to ten
-// unchecked ones in Bogotá — and a country with no code records a document whose kind is
-// unknown.
+// A number and the document it is, or neither (L-8a): the pair alone let a number stand with no
+// document, and a document with no number. The document is one the catalogue declares, by its
+// natural key (`FK_customers_identity_document_type`): a code with no country cannot be resolved — a
+// "cédula" is eleven Luhn-checked digits in Santo Domingo and six to ten unchecked ones in Bogotá.
 @Check(
-  'CK_customers_identity_document_pair',
-  `("identity_document_type_code" IS NULL AND "identity_document_country" IS NULL)
-    OR ("identity_document_type_code" IS NOT NULL AND "identity_document_country" IS NOT NULL)`,
+  'CK_customers_identity_document',
+  `("taxId" IS NULL AND "identity_document_type_code" IS NULL AND "identity_document_country" IS NULL)
+    OR ("taxId" IS NOT NULL AND btrim("taxId") <> '' AND "identity_document_type_code" IS NOT NULL AND "identity_document_country" IS NOT NULL)`,
 )
 export class Customer {
   @PrimaryGeneratedColumn('uuid')
@@ -99,8 +100,8 @@ export class Customer {
    * form field arrives as the empty string, so the second customer saved without a tax id was
    * refused as a duplicate of the first.
    */
-  @Column({ nullable: true, transformer: blankToNullTransformer })
-  taxId?: string;
+  @Column({ type: 'varchar', nullable: true, transformer: blankToNullTransformer })
+  taxId?: string | null;
 
   /**
    * The kind of identifier `taxId` holds, from the identity-document catalogue.
@@ -127,11 +128,12 @@ export class Customer {
   identityDocumentTypeCode?: string | null;
 
   /**
-   * The document's issuing country, which is the CUSTOMER's, not the tenant's.
+   * The document's issuing country, which is the CUSTOMER's, not the tenant's: `XX` for a document
+   * no single state issues (a passport).
    *
    * An exporter's customers are abroad by definition, and validating a Panamanian buyer's RUC
-   * against Dominican rules would reject every one of them. Null falls back to the tenant's
-   * country, which is the ordinary domestic case.
+   * against Dominican rules would reject every one of them. Stated whenever there is a number
+   * (`CK_customers_identity_document`): "null means the tenant's country" was a reader's guess.
    */
   @Column({
     name: 'identity_document_country',
@@ -140,6 +142,14 @@ export class Customer {
     nullable: true,
   })
   identityDocumentCountry?: string | null;
+
+  /** The catalogue's entry for the document, by its natural key (L-8a). Never loaded by default. */
+  @ManyToOne(() => IdentityDocumentType, { nullable: true })
+  @JoinColumn([
+    { name: 'identity_document_country', referencedColumnName: 'countryCode', foreignKeyConstraintName: 'FK_customers_identity_document_type' },
+    { name: 'identity_document_type_code', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_customers_identity_document_type' },
+  ])
+  identityDocumentEntry?: IdentityDocumentType | null;
 
   /**
    * The buyer's fiscal classification, which decides what they withhold.

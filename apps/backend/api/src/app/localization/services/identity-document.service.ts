@@ -54,10 +54,25 @@ export interface DocumentValidationResult {
 }
 
 
-/** What a party (employee, customer, supplier) ended up with, or why it could not be resolved. */
+/**
+ * What a party (employee, customer, supplier) ended up with, or why it could not be resolved.
+ *
+ * A number and the document it is, or neither: the same rule as `CK_<table>_identity_document`
+ * (L-8a), so a caller cannot store one half.
+ */
 export type ResolvedPartyDocument =
-  | { ok: true; value: string | null; typeCode: string | null; countryCode: string | null }
-  | { ok: false; reason: 'type_required' | 'type_not_issued' | 'invalid' | 'value_required'; code?: string; country: string; documentLabel?: string; detail?: DocumentValidationResult['reason'] };
+  | { ok: true; value: null; typeCode: null; countryCode: null }
+  | { ok: true; value: string; typeCode: string; countryCode: string }
+  | {
+      ok: false;
+      reason: 'type_required' | 'type_not_issued' | 'type_ambiguous' | 'invalid' | 'value_required';
+      code?: string;
+      country: string;
+      documentLabel?: string;
+      /** For `type_ambiguous`: each document the value is valid as, by its own name. */
+      documentLabels?: string[];
+      detail?: DocumentValidationResult['reason'];
+    };
 
 /** The inputs every party form supplies, whatever the module. */
 export interface PartyDocumentInput {
@@ -261,10 +276,24 @@ export class IdentityDocumentService implements OnModuleInit {
     }
 
     // Where the caller named no type, the document is recognised by its shape among the types the
-    // country issues for this context, and only an ambiguous or unrecognisable value falls back to
-    // the catalogue's default (audit 2026-11-07, CMP-16): a valid nine-digit Dominican RNC sent
-    // without a type was checked as an eleven-digit cédula and refused. Never a constant.
-    const code = input.typeCode?.trim().toUpperCase() || (await this.inferType(country, raw, input))?.code;
+    // country issues for this context (audit 2026-11-07, CMP-16): a valid nine-digit Dominican RNC
+    // sent without a type was checked as an eleven-digit cédula and refused. Recognised means ONE
+    // document accepts it. A value two documents accept is not typed by catalogue order: the
+    // Colombian NIT 900123456-8 keyed without its dash is also a valid cédula de ciudadanía, and
+    // was stored as one (L-8a). Its holder says which it is.
+    let code = input.typeCode?.trim().toUpperCase();
+    if (!code) {
+      const recognised = await this.recognise(country, raw, input);
+      if (recognised.kind === 'several') {
+        return {
+          ok: false,
+          reason: 'type_ambiguous',
+          country,
+          documentLabels: recognised.types.map((type) => type.labelVerbatim ?? type.code),
+        };
+      }
+      code = recognised.kind === 'one' ? recognised.type.code : recognised.expected?.code;
+    }
 
     if (!code) return { ok: false, reason: 'type_required', country };
 
@@ -295,29 +324,35 @@ export class IdentityDocumentService implements OnModuleInit {
   }
 
   /**
-   * The document type a value with no declared type is, judged by the catalogue alone.
+   * Which document a value with no declared type is, judged by the catalogue alone.
    *
    * Among the types the country issues for the context, the ones whose pattern AND check digit
-   * accept the value are candidates. One candidate is the answer; several (a shape two documents
-   * share) are decided by the default when it is among them, else by catalogue order; none means
-   * the value is not a valid document of any type, and the default is returned so the rejection
-   * names the document a reader would expect.
+   * accept the value are candidates:
+   *
+   * - one is the answer;
+   * - several are not decided here: a shape two documents share is the holder's to name;
+   * - none means the value is no valid document of any type. The document a reader would expect
+   *   (the default) is given so the rejection can name it; the value still fails its check.
    */
-  private async inferType(
+  private async recognise(
     country: string,
     raw: string,
     input: Pick<PartyDocumentInput, 'appliesTo' | 'usedFor'>,
-  ): Promise<IdentityDocumentType | null> {
+  ): Promise<
+    | { kind: 'one'; type: IdentityDocumentType }
+    | { kind: 'several'; types: IdentityDocumentType[] }
+    | { kind: 'none'; expected: IdentityDocumentType | null }
+  > {
     const candidates = (await this.listForCountry(country, { appliesTo: input.appliesTo, usedFor: input.usedFor }))
-      // Supranational entries (passport) accept almost any shape; they are never inferred.
+      // Supranational entries (passport) accept almost any shape; they are never recognised.
       .filter((row) => row.countryCode === country);
-    const fallback = candidates.find((row) => row.isDefault) ?? candidates[0] ?? null;
     const accepted: IdentityDocumentType[] = [];
     for (const row of candidates) {
       if ((await this.validate(country, row.code, raw)).valid) accepted.push(row);
     }
-    if (accepted.length === 0) return fallback;
-    return accepted.find((row) => row.isDefault) ?? accepted[0];
+    if (accepted.length === 1) return { kind: 'one', type: accepted[0] };
+    if (accepted.length > 1) return { kind: 'several', types: accepted };
+    return { kind: 'none', expected: candidates.find((row) => row.isDefault) ?? candidates[0] ?? null };
   }
 
   /** The pre-selected option for a context, or null when the country names none. */

@@ -66,8 +66,10 @@ export class SuppliersService {
     const tenantCountry = await this.tenantCountry.resolve(organizationId);
     const country = dto.country ?? existing?.country ?? tenantCountry;
 
+    // No number clears the number with its document. Leaving `taxId` out kept whatever the form
+    // sent, so clearing a supplier's tax id stored '' beside no document (L-8a).
     if (!dto.taxId?.trim()) {
-      return { country, identityDocumentTypeCode: null, identityDocumentCountry: null };
+      return { country, taxId: null, identityDocumentTypeCode: null, identityDocumentCountry: null };
     }
 
     const resolved = await this.identityDocuments.resolveParty({
@@ -92,6 +94,11 @@ export class SuppliersService {
             code: resolved.code,
             country: resolved.country,
           });
+        case 'type_ambiguous':
+          throw new UnprocessableEntityError('masters.supplier_form.document_type_ambiguous', {
+            value: dto.taxId.trim(),
+            documents: (resolved.documentLabels ?? []).join(' / '),
+          });
         default:
           throw new UnprocessableEntityError('masters.supplier_form.document_invalid', {
             document: resolved.documentLabel,
@@ -101,7 +108,7 @@ export class SuppliersService {
 
     return {
       country,
-      taxId: resolved.value ?? undefined,
+      taxId: resolved.value,
       identityDocumentTypeCode: resolved.typeCode,
       identityDocumentCountry: resolved.countryCode,
     };
@@ -216,7 +223,7 @@ export class SuppliersService {
         updatedSupplier,
         await this.resolveIdentityDocument(
           {
-            taxId: updateSupplierDto.taxId ?? supplier.taxId,
+            taxId: updateSupplierDto.taxId ?? supplier.taxId ?? undefined,
             identityDocumentTypeCode:
               updateSupplierDto.identityDocumentTypeCode ?? supplier.identityDocumentTypeCode ?? undefined,
             identityDocumentCountry:

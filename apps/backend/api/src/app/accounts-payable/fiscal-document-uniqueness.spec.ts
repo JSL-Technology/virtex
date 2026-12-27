@@ -35,7 +35,8 @@ describeWithDb('supplier and fiscal-document uniqueness', () => {
     db = await openAppRoleHarness();
     org = await createTestOrganization(db.admin, 'QA-cmp03');
     [{ id: supplierId }] = await db.admin.query(
-      `INSERT INTO suppliers (organization_id, name, "taxId") VALUES ($1, 'QA Proveedor', '131246753') RETURNING id`,
+      `INSERT INTO suppliers (organization_id, name, "taxId", identity_document_type_code, identity_document_country)
+       VALUES ($1, 'QA Proveedor', '131246753', 'RNC', 'DO') RETURNING id`,
       [org],
     );
   });
@@ -45,7 +46,11 @@ describeWithDb('supplier and fiscal-document uniqueness', () => {
 
   it('refuses a second supplier with the same tax id, however it is typed', async () => {
     await expect(
-      asApplication(`INSERT INTO suppliers (organization_id, name, "taxId") VALUES ($1, 'QA Duplicado', '1-3124-6753')`, [org]),
+      asApplication(
+        `INSERT INTO suppliers (organization_id, name, "taxId", identity_document_type_code, identity_document_country)
+         VALUES ($1, 'QA Duplicado', '1-3124-6753', 'RNC', 'DO')`,
+        [org],
+      ),
     ).rejects.toThrow(/UQ_suppliers_org_tax_id_key/);
   });
 

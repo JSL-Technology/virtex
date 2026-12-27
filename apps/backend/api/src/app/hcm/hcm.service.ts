@@ -17,7 +17,7 @@ import {
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { blindIndex } from '../common/database/encrypted-column.transformer';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
-import { IdentityDocumentType } from '../localization/entities/identity-document-type.entity';
+import { IdentityDocumentType } from '../localization/contracts/identity-document-catalogue.contract';
 import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
 import { marketFor, payrollEngineFor } from '../markets';
 import { StatutoryIdentifierSpec } from '../markets/contracts';
@@ -214,6 +214,11 @@ export class HcmService {
           throw new UnprocessableEntityError('hcm.identity_document_type_not_issued', {
             code: resolved.code,
             country: resolved.country,
+          });
+        case 'type_ambiguous':
+          throw new UnprocessableEntityError('hcm.identity_document_type_ambiguous', {
+            value: dto.identityDocument?.trim() ?? '',
+            documents: (resolved.documentLabels ?? []).join(' / '),
           });
         default:
           throw new UnprocessableEntityError('hcm.identity_document_invalid', {

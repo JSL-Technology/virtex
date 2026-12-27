@@ -360,7 +360,8 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       db.asTenant(organizationId, async () => {
         const eNCF = 'E310000000079';
         const [{ id: customerId }] = await db.admin.query(
-          `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Comprador QA', $1, $2) RETURNING id`,
+          `INSERT INTO customers ("companyName", organization_id, "taxId", identity_document_type_code, identity_document_country)
+           VALUES ('Comprador QA', $1, $2, 'RNC', 'DO') RETURNING id`,
           [organizationId, SUPPLIER],
         );
         await db.admin.query(

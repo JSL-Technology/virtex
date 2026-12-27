@@ -39,7 +39,8 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     const one = async (sql: string, params: unknown[]) => (await db.admin.query(sql, params))[0].id as string;
 
     const customer = await one(
-      `INSERT INTO customers (organization_id, "companyName", "taxId", country) VALUES ($1, 'QA Cliente Fiscal', $2, 'DO') RETURNING id`,
+      `INSERT INTO customers (organization_id, "companyName", "taxId", country, identity_document_type_code, identity_document_country)
+       VALUES ($1, 'QA Cliente Fiscal', $2, 'DO', 'RNC', 'DO') RETURNING id`,
       [org, CUSTOMER_RNC],
     );
     const invoice = (number: string, ncf: string | null, status: string, type: string, issueDate: string, original: string | null, extra: { voidReason?: string } = {}) =>
@@ -330,8 +331,8 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       const org = organizationId;
       const one = async (sql: string, params: unknown[]) => (await db.admin.query(sql, params))[0].id as string;
       const ministry = await one(
-        `INSERT INTO customers (organization_id, "companyName", "taxId", country, taxpayer_type)
-         VALUES ($1, 'QA Ministerio', $2, 'DO', 'GOVERNMENT') RETURNING id`,
+        `INSERT INTO customers (organization_id, "companyName", "taxId", country, taxpayer_type, identity_document_type_code, identity_document_country)
+         VALUES ($1, 'QA Ministerio', $2, 'DO', 'GOVERNMENT', 'RNC', 'DO') RETURNING id`,
         [org, STATE_RNC],
       );
       const invoice = await one(

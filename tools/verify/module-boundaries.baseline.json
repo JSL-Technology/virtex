@@ -1,8 +1,8 @@
 {
   "generatedFrom": "tools/verify/module-boundaries.mjs",
-  "total": 674,
+  "total": 671,
   "byRule": {
-    "private-import": 263,
+    "private-import": 260,
     "private-import:spec": 154,
     "forbidden-dependency": 79,
     "forbidden-dependency:spec": 80,
@@ -14,7 +14,7 @@
     "foreign-entity-in-controller": 23
   },
   "counts": {
-    "private-import|contabilidad|identidad": 46,
+    "private-import|contabilidad|identidad": 45,
     "private-import|contabilidad|configuracion": 9,
     "private-import:spec|contabilidad|identidad": 17,
     "forbidden-dependency|compras|contabilidad": 6,
@@ -66,7 +66,7 @@
     "forbidden-dependency|reportes|finanzas": 4,
     "private-import|reportes|finanzas": 3,
     "private-import|configuracion|identidad": 13,
-    "private-import|rrhh|configuracion": 3,
+    "private-import|rrhh|configuracion": 1,
     "forbidden-dependency:spec|plataforma|ventas": 1,
     "private-import:spec|plataforma|ventas": 1,
     "private-import|inventario|identidad": 3,

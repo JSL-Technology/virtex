@@ -639,7 +639,7 @@ describeWithDb('group consolidation', () => {
       { accountId: parentAccount['receivable'], debit: 500 },
       { accountId: parentAccount['revenue'], credit: 500 },
     ]);
-    const [{ id: customerId }] = await db.admin.query(`INSERT INTO customers ("companyName", "taxId", organization_id) VALUES ('QA Subsidiaria', $2, $1) RETURNING id`, [parentId, subsidiaryRnc]);
+    const [{ id: customerId }] = await db.admin.query(`INSERT INTO customers ("companyName", "taxId", organization_id, identity_document_type_code, identity_document_country) VALUES ('QA Subsidiaria', $2, $1, 'RNC', 'DO') RETURNING id`, [parentId, subsidiaryRnc]);
     await db.admin.query(
       `INSERT INTO invoices (organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total, balance,
                              total_in_base_currency, version, customer_id, status, exchange_rate, currency_code)
@@ -651,7 +651,7 @@ describeWithDb('group consolidation', () => {
       { accountId: subAccount['expense'], debit: 30_000 },
       { accountId: subAccount['payable'], credit: 30_000 },
     ]);
-    const [{ id: supplierId }] = await db.admin.query(`INSERT INTO suppliers (name, "taxId", organization_id) VALUES ('QA Matriz', $2, $1) RETURNING id`, [subsidiaryId, `${parentRnc.slice(0, 3)}-${parentRnc.slice(3, 8)}-${parentRnc.slice(8)}`]);
+    const [{ id: supplierId }] = await db.admin.query(`INSERT INTO suppliers (name, "taxId", organization_id, identity_document_type_code, identity_document_country) VALUES ('QA Matriz', $2, $1, 'RNC', 'DO') RETURNING id`, [subsidiaryId, `${parentRnc.slice(0, 3)}-${parentRnc.slice(3, 8)}-${parentRnc.slice(8)}`]);
     await db.admin.query(
       `INSERT INTO vendor_bills (organization_id, vendor_id, date, "dueDate", total, balance, status, currency_code, exchange_rate, total_in_base_currency,
                                  version, services_amount, goods_amount, tax_amount, tax_withheld, income_tax_withheld, tax_to_cost, tax_proportional,

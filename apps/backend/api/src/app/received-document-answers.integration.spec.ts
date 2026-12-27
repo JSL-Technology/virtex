@@ -88,7 +88,8 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
       notAfter: new Date(Date.now() + 86_400_000),
     } as Partial<SigningCertificate>);
     [{ id: supplierId }] = await db.admin.query(
-      `INSERT INTO suppliers (organization_id, name, "taxId", country) VALUES ($1, 'Ferretería Pérez & Hijos', $2, 'DO') RETURNING id`,
+      `INSERT INTO suppliers (organization_id, name, "taxId", country, identity_document_type_code, identity_document_country)
+       VALUES ($1, 'Ferretería Pérez & Hijos', $2, 'DO', 'RNC', 'DO') RETURNING id`,
       [organizationId, SUPPLIER],
     );
 

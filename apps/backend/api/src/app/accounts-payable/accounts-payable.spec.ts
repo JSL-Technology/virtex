@@ -557,7 +557,10 @@ describeWithDb('accounts payable', () => {
 
     it('does not record as a purchase a document the company told its supplier it refuses (QA-16)', () =>
       db.asTenant(organizationId, async () => {
-        await db.admin.query(`UPDATE suppliers SET "taxId" = '130-86234-6' WHERE id = $1`, [vendorId]);
+        await db.admin.query(
+          `UPDATE suppliers SET "taxId" = '130-86234-6', identity_document_type_code = 'RNC', identity_document_country = 'DO' WHERE id = $1`,
+          [vendorId],
+        );
         refused.mockResolvedValueOnce(true);
         await expect(bill({ supplierFiscalNumber: 'E310000000555' })).rejects.toMatchObject({
           messageKey: 'accounts_payable.supplier_document_refused_by_company',
@@ -816,6 +819,8 @@ describeWithDb('accounts payable', () => {
           name: 'Consultores Asociados SRL',
           country: 'DO',
           taxId: '130862346',
+          identityDocumentTypeCode: 'RNC',
+          identityDocumentCountry: 'DO',
           taxpayerType: TaxpayerType.COMPANY,
         }),
       );
@@ -885,6 +890,8 @@ describeWithDb('accounts payable', () => {
           name: 'Pedro Martínez',
           country: 'DO',
           taxId: '00114272360',
+          identityDocumentTypeCode: 'CEDULA',
+          identityDocumentCountry: 'DO',
           taxpayerType: TaxpayerType.INDIVIDUAL,
         }),
       );
@@ -961,7 +968,7 @@ describeWithDb('accounts payable', () => {
     it('withholds the whole ITBIS from a supplier under the RST, on goods too (R-11)', () =>
       db.asTenant(organizationId, async () => {
         const simplified = await db.admin.getRepository(Supplier).save(
-          db.admin.getRepository(Supplier).create({ organizationId, name: 'Taller RST SRL', country: 'DO', taxId: '131246753', taxpayerType: TaxpayerType.COMPANY, taxRegime: 'RST' }),
+          db.admin.getRepository(Supplier).create({ organizationId, name: 'Taller RST SRL', country: 'DO', taxId: '131246753', identityDocumentTypeCode: 'RNC', identityDocumentCountry: 'DO', taxpayerType: TaxpayerType.COMPANY, taxRegime: 'RST' }),
         );
         const goods = { vendorId: simplified.id, lines: [{ product: 'Mesa', quantity: 1, unitPrice: 1_000, taxRate: 0.18, nature: 'GOODS', expenseAccountId: account['expense'] }] };
         expect(await quote(goods)).toMatchObject({ taxWithheld: 180, incomeTaxWithheld: 0, taxToCost: 0, creditsPurchaseTax: true });
@@ -1004,7 +1011,7 @@ describeWithDb('accounts payable', () => {
     it('says the supplier has to be classified, instead of proposing zero without a word', () =>
       db.asTenant(organizationId, async () => {
         const unknown = await db.admin.getRepository(Supplier).save(
-          db.admin.getRepository(Supplier).create({ organizationId, name: 'Sin clasificar', country: 'DO', taxId: '00113918205' }),
+          db.admin.getRepository(Supplier).create({ organizationId, name: 'Sin clasificar', country: 'DO', taxId: '00113918205', identityDocumentTypeCode: 'CEDULA', identityDocumentCountry: 'DO' }),
         );
         expect(await quote({ vendorId: unknown.id })).toMatchObject({ taxWithheld: 0, incomeTaxWithheld: 0, regimes: [], openQuestion: 'SUPPLIER_NOT_CLASSIFIED' });
         // The document for a supplier who is not registered already says what they are (NG 05-19).
@@ -1088,6 +1095,8 @@ describeWithDb('accounts payable', () => {
           name: 'Cloud Services Inc.',
           country: 'US',
           taxId: 'US-98-7654321',
+          identityDocumentTypeCode: 'FOREIGN_TAX_ID',
+          identityDocumentCountry: 'XX',
           taxpayerType: TaxpayerType.FOREIGN,
         }),
       );

@@ -2426,3 +2426,124 @@ estar en un mercado sin perfil (`FK_organizations_country`).
   - `i18n:verify` y las specs de `ui-i18n` pasan a formar parte de la verificación de cada commit.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-39 · El identificador de un cliente, proveedor o empleado podía no decir qué documento era (L-8a)
+
+**Evidencia.** En `46c2597e` (sin cambios desde `31b31b71`):
+
+```
+customer.entity.ts:68-72      CK_customers_identity_document_pair: (type IS NULL AND country IS NULL) OR (type IS NOT NULL AND country IS NOT NULL)
+customer.entity.ts:136-137    «Null falls back to the tenant's country, which is the ordinary domestic case.»
+identity-document.service.ts:267   const code = input.typeCode?.trim().toUpperCase() || (await this.inferType(country, raw, input))?.code;
+identity-document.service.ts:313-315   if (accepted.length === 0) return fallback;
+                                       return accepted.find((row) => row.isDefault) ?? accepted[0];
+customers.service.ts:95-96    if (!dto.taxId?.trim()) return { taxId: undefined, identityDocumentTypeCode: null, identityDocumentCountry: null };
+suppliers.service.ts:69-70    if (!dto.taxId?.trim()) return { country, identityDocumentTypeCode: null, identityDocumentCountry: null };
+employee.entity.ts:154-155    «`(country, code)` is the catalogue's natural key and the pair is what the foreign key points at.»
+1789005200000-EmployeeIdentityDocumentCatalogue.ts:40-45   «It is not a FOREIGN KEY … TypeORM emits no constraint for a composite relation that references non-primary columns»
+```
+
+- **La base no ataba el número a su documento.** El CHECK solo emparejaba el código con el país. Sobre
+  `31b31b71` (base `virtex_l8ev`):
+  - un número sin documento se acepta;
+  - un documento sin número se acepta;
+  - el código no apunta a nada: `pg_constraint` no tiene ninguna clave hacia `identity_document_types`,
+    aunque la entidad del empleado diga que sí.
+- **El resolvedor elegía por el orden del catálogo.** El NIT colombiano 900123456 con su dígito 8,
+  escrito sin guion (`9001234568`), es a la vez un NIT válido y una cédula de ciudadanía válida (CC:
+  6 a 10 dígitos, sin dígito de control). Las dos son predeterminadas, y ganaba la primera:
+
+  ```
+  resolveParty('9001234568')  → {"ok":true,"value":"9001234568","typeCode":"CC","countryCode":"CO"}
+  resolveParty('900123456-8') → {"ok":true,"value":"9001234568","typeCode":"NIT","countryCode":"CO"}
+  ```
+
+  El mismo número, guardado igual, era una persona natural o una empresa según se tecleara el guion.
+- **Borrar el número no lo borraba.**
+  - Cliente: `resolveIdentityDocument` devolvía `taxId: undefined`, que para `save` significa «no
+    tocar». El número se quedaba y su tipo y país se borraban: el estado «número sin documento».
+  - Proveedor: el resultado no incluía `taxId`, y quedaba guardado el `''` del formulario.
+- **Los dos motivos para no tener la clave ya no eran ciertos.**
+  - «TypeORM no emite la restricción»: con la relación `@ManyToOne` compuesta sobre `31b31b71`,
+    `check:schema-drift` informa exactamente `ADD CONSTRAINT "FK_customers_identity_document_type"
+    FOREIGN KEY ("identity_document_country", "identity_document_type_code") REFERENCES
+    "identity_document_types"("country_code","code")`. TypeORM 0.3.31 sí la emite.
+  - «Rechazaría a un comprador extranjero»: el resolvedor guarda el país de la propia fila del
+    catálogo (`XX` para pasaporte o identificador extranjero), así que no deja pasar ningún par que
+    esté fuera del catálogo.
+
+**Corrección de raíz.**
+
+- **Base de datos.** Migración `PartyIdentifiersStateTheirDocument1790203760000`, en `customers`,
+  `suppliers` y `employees`:
+  - `CK_<tabla>_identity_document`: un número y el documento que es, o ninguno de los dos. Un número
+    en blanco cuenta como ningún número. La rama del número dice `IS NOT NULL` de forma explícita: con
+    solo `btrim(número) <> ''`, un número nulo daba NULL, y un CHECK que da NULL se acepta (lo
+    detectó la spec de la migración).
+  - `FK_<tabla>_identity_document_type` hacia `identity_document_types (country_code, code)`.
+  - El catálogo lo siembra la aplicación al arrancar (`IdentityDocumentService.seed`). La migración
+    escribe antes las 40 filas de su época, congeladas en ella y con `ON CONFLICT DO NOTHING`: la clave
+    las necesita, y CI corre las suites sobre una base recién migrada. Es la misma razón que en L-9
+    con `fiscal_regions`, pero sin leer la declaración viva (#68).
+  - Los datos: un número en blanco pasa a NULL. Un número sin documento, o un documento sin número,
+    detiene la migración sin cambiar nada y nombra cada fila. Decidir qué documento es un número es
+    trabajo de los validadores, que viven en la aplicación.
+  - `down` quita las claves y los checks y repone los de par. Conserva los datos y el catálogo.
+- **El resolvedor.**
+  - `ResolvedPartyDocument` lleva en el tipo «número y documento, o nada», así que ningún llamador
+    puede guardar solo una mitad.
+  - `recognise` sustituye a `inferType`:
+    - si un solo documento acepta el valor, ese es su tipo;
+    - si lo aceptan varios, responde `type_ambiguous` con sus nombres, y quien lo tiene dice cuál es;
+    - si no lo acepta ninguno, nombra el documento esperado para que el rechazo lo diga.
+- **Los tres servicios.**
+  - Clientes, proveedores y empleados rechazan la ambigüedad con su propio mensaje:
+    `contacts.customer_form.document_type_ambiguous`,
+    `masters.supplier_form.document_type_ambiguous` y `hcm.identity_document_type_ambiguous`, en
+    es, en y pt.
+  - Sin número, devuelven `taxId: null`.
+- **Las entidades.**
+  - Declaran el nuevo CHECK y la relación `identityDocumentEntry` con la FK compuesta. No se llama
+    `identityDocumentType` porque el DTO de empleado ya usa ese nombre para el código, y
+    `merge(employee, dto)` habría escrito un texto sobre la relación (lo detectó `tsc`).
+  - `taxId` es `string | null` con `type: 'varchar'` explícito.
+  - Se corrigieron dos comentarios: el «null = país de la empresa» y la clave que no existía.
+  - La entidad del catálogo llega a las demás por el contrato
+    `localization/contracts/identity-document-catalogue.contract.ts`, no por su ruta interna. Se
+    importaba por `entities/` desde el empleado y `hcm.service`, y la relación nueva la habría
+    importado también desde clientes y proveedores (`verify:boundaries` +2). Ahora las cuatro pasan
+    por el contrato y la línea base baja de 674 a 671.
+
+**Límite documentado.**
+
+- Un valor que aceptan varios documentos necesita que se diga su tipo. Una importación sin la
+  columna `tipo_documento` rechaza esas filas con el mensaje de ambigüedad.
+- El país donde está establecido un cliente (`customers.country`) sigue siendo texto libre. Es otro
+  dato y va en #34.
+
+**Pruebas.**
+
+- `party-identifiers-state-their-document.migration.spec` (5/5), sobre una base propia:
+  - antes, se aceptaban un número sin documento, un documento sin número y un código inexistente;
+  - se detiene ante las 4 filas con media identificación y las nombra;
+  - un número en blanco pasa a NULL;
+  - después, en las tres tablas: `23514: CK_<tabla>_identity_document` para el número sin documento,
+    el documento sin número y el código sin país; `23503: FK_<tabla>_identity_document_type` para
+    un código inexistente y para el RNC bajo `CO`; un RNC, un pasaporte `XX` y una cédula se
+    aceptan;
+  - `down` y `up` de nuevo.
+- `party-identity-documents.integration.spec` (7/7, como `virtex_app`; en la raíz porque prueba
+  clientes y proveedores juntos). Sobre `31b31b71` fallan 4:
+  - el NIT ambiguo se guardaba como `CC`;
+  - el cliente conservaba `131246796`;
+  - el proveedor guardaba `''`;
+  - el rechazo de la ambigüedad no existía.
+- `identity-document-inference.spec` (4/4) sigue reconociendo el RNC y la cédula dominicanos sin tipo.
+- `check:schema-drift`: «No schema drift beyond the documented objects», con las tres FK compuestas
+  declaradas en las entidades.
+- 14 suites escribían números sin documento y la restricción las detuvo. Cada fixture dice ahora qué
+  documento es su número: RNC o cédula dominicanos, EIN estadounidense, CUIT argentino o NIT
+  colombiano, e identificador extranjero `XX` para el que no tiene forma nacional. La suite de los
+  seis regímenes usaba un número `20123456789` que no es ningún NIT válido; ahora usa el NIT
+  900123456-8 y cada régimen pone el documento de su mercado. Suite completa: 614/614 suites,
+  7406 pruebas.

@@ -82,6 +82,8 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         companyName: 'Comprador',
         email: `comprador-${Date.now()}@example.test`,
         taxId: '20123456786',
+        identityDocumentTypeCode: 'CUIT',
+        identityDocumentCountry: 'AR',
       } as unknown as Customer),
     );
     customerId = customer.id;

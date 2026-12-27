@@ -169,7 +169,8 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
       );
       await rejected('pos_sale_return_id', note.id, 'B0400000301', 'E340000000301');
       const [customer] = await db.admin.query(
-        `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Cliente SRL', $1, '101234563') RETURNING id`,
+        `INSERT INTO customers ("companyName", organization_id, "taxId", identity_document_type_code, identity_document_country)
+         VALUES ('Cliente SRL', $1, '101234563', 'RNC', 'DO') RETURNING id`,
         [organizationId],
       );
       const [invoice] = await db.admin.query(

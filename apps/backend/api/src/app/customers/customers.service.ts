@@ -92,8 +92,10 @@ export class CustomersService {
     dto: Pick<Partial<CreateCustomerDto>, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'>,
     organizationId: string,
   ): Promise<Pick<Customer, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'>> {
+    // No number clears the number with its document. `undefined` here was "leave the column as it
+    // is" to `save`, so clearing a customer's tax id kept the number and dropped its type (L-8a).
     if (!dto.taxId?.trim()) {
-      return { taxId: undefined, identityDocumentTypeCode: null, identityDocumentCountry: null };
+      return { taxId: null, identityDocumentTypeCode: null, identityDocumentCountry: null };
     }
 
     const resolved = await this.identityDocuments.resolveParty({
@@ -118,6 +120,11 @@ export class CustomersService {
             code: resolved.code,
             country: resolved.country,
           });
+        case 'type_ambiguous':
+          throw new UnprocessableEntityError('contacts.customer_form.document_type_ambiguous', {
+            value: dto.taxId.trim(),
+            documents: (resolved.documentLabels ?? []).join(' / '),
+          });
         default:
           throw new UnprocessableEntityError('contacts.customer_form.document_invalid', {
             document: resolved.documentLabel,
@@ -129,7 +136,7 @@ export class CustomersService {
       // The canonical form, by the catalogue's rule for THIS document. The unique index compares
       // it, so `900123456-8` and `9001234568` are recognised as the same customer instead of
       // being saved twice.
-      taxId: resolved.value ?? undefined,
+      taxId: resolved.value,
       identityDocumentTypeCode: resolved.typeCode,
       identityDocumentCountry: resolved.countryCode,
     };
@@ -289,7 +296,7 @@ export class CustomersService {
         updatedCustomer,
         await this.resolveIdentityDocument(
           {
-            taxId: updateCustomerDto.taxId ?? customer.taxId,
+            taxId: updateCustomerDto.taxId ?? customer.taxId ?? undefined,
             identityDocumentTypeCode:
               updateCustomerDto.identityDocumentTypeCode ?? customer.identityDocumentTypeCode ?? undefined,
             identityDocumentCountry:

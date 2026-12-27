@@ -228,7 +228,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       return row.id;
     };
     informal = await supplier('Juana Pérez', CEDULA, 'INDIVIDUAL', 'DO', 'CEDULA');
-    abroad = await supplier('Cloud Inc.', '98-7654321', null, 'US', null);
+    abroad = await supplier('Cloud Inc.', '98-7654321', null, 'US', 'EIN');
     company = await supplier('Suplidora SRL', '130862346', 'COMPANY', 'DO', 'RNC');
   });
 

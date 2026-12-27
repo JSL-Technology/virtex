@@ -107,7 +107,10 @@ describeWithDb('the six regime adapters', () => {
         organizationId,
         companyName: 'Comprador S.A.',
         email: `comprador-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`,
-        taxId: '20123456789',
+        // A Colombian company, by its NIT 900.123.456 and check digit 8: the issuer is Colombian too.
+        taxId: '9001234568',
+        identityDocumentTypeCode: 'NIT',
+        identityDocumentCountry: 'CO',
         address: 'Calle 1',
         city: 'Bogotá',
       } as unknown as Customer),
@@ -124,7 +127,7 @@ describeWithDb('the six regime adapters', () => {
       id: '00000000-0000-0000-0000-000000000000',
       organizationId,
       customerId,
-      customerTaxId: '20123456789',
+      customerTaxId: '9001234568',
       type: InvoiceType.INVOICE,
       issueDate: '2026-09-07',
       invoiceNumber: 'FAC-1',
@@ -173,8 +176,9 @@ describeWithDb('the six regime adapters', () => {
     return assignTestTaxId(db.admin, organizationId, { country });
   };
 
-  const buyerIs = (taxId: string) =>
-    db.admin.getRepository(Customer).update(customerId, { taxId });
+  /** The buyer of a market's documents, by the number and the document of that market it is. */
+  const buyerIs = (taxId: string, identityDocumentTypeCode: string, identityDocumentCountry: string) =>
+    db.admin.getRepository(Customer).update(customerId, { taxId, identityDocumentTypeCode, identityDocumentCountry });
 
   const settingsFor = (partial: Partial<FiscalRegimeSettings>) =>
     db.admin.getRepository(FiscalRegimeSettings).save(
@@ -420,7 +424,7 @@ describeWithDb('the six regime adapters', () => {
           originComuna: 'Providencia',
           originCity: 'Santiago',
         });
-        await buyerIs('770123456');
+        await buyerIs('770123456', 'RUT', 'CL');
 
         const built = await adapter().build(
           contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP', tax: 19_000 }),
@@ -511,7 +515,7 @@ describeWithDb('the six regime adapters', () => {
           numericCode: '12345678',
         });
         await issuerIs('BR');
-        await buyerIs('98765432000110');
+        await buyerIs('98765432000110', 'CNPJ', 'BR');
 
         const built = await adapter().build(
           contextFor({

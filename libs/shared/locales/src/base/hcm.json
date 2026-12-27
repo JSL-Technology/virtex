@@ -388,6 +388,11 @@
     "en": "{{country}} requires an identity document to register the person.",
     "pt": "{{country}} exige um documento de identidade para registrar a pessoa."
   },
+  "hcm.identity_document_type_ambiguous": {
+    "es": "«{{value}}» es válido como más de un documento ({{documents}}). Indica cuál es.",
+    "en": "“{{value}}” is valid as more than one document ({{documents}}). State which one it is.",
+    "pt": "“{{value}}” é válido como mais de um documento ({{documents}}). Indica qual é."
+  },
   "hcm.identity_document_type_not_issued": {
     "es": "{{country}} no emite un documento de tipo «{{code}}».",
     "en": "{{country}} does not issue a document of type “{{code}}”.",

@@ -77,7 +77,8 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
     const one = async (sql: string, params: unknown[]) =>
       (await db.admin.query(sql, params))[0].id as string;
     const supplier = await one(
-      `INSERT INTO suppliers (organization_id, name, "taxId", country) VALUES ($1, 'Suplidor SRL', '130-86234-6', 'DO') RETURNING id`,
+      `INSERT INTO suppliers (organization_id, name, "taxId", country, identity_document_type_code, identity_document_country)
+       VALUES ($1, 'Suplidor SRL', '130-86234-6', 'DO', 'RNC', 'DO') RETURNING id`,
       [org],
     );
     const received = (

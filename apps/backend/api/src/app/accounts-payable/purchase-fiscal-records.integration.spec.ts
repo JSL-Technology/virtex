@@ -28,8 +28,13 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     organizationId = await createTestOrganization(db.admin, 'purchase-records');
     const org = organizationId;
     const one = async (sql: string, params: unknown[]) => (await db.admin.query(sql, params))[0].id as string;
+    // A Dominican RNC is the only number these suppliers hold; one with none holds no document.
     const supplier = (name: string, taxId: string | null, country: string | null) =>
-      one(`INSERT INTO suppliers (organization_id, name, "taxId", country) VALUES ($1, $2, $3, $4) RETURNING id`, [org, name, taxId, country]);
+      one(
+        `INSERT INTO suppliers (organization_id, name, "taxId", country, identity_document_type_code, identity_document_country)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [org, name, taxId, country, taxId ? 'RNC' : null, taxId ? 'DO' : null],
+      );
     const local = await supplier('QA Suplidor Local', '101010632', 'DO');
     const foreign = await supplier('QA Supplier Inc', null, 'US');
     const unknownCountry = await supplier('QA Suplidor Sin País', '130862346', null);

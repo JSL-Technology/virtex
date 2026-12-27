@@ -170,7 +170,8 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
     );
     await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
     [{ id: customerId }] = await db.admin.query(
-      `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Comprador QA SRL', $1, '101123451') RETURNING id`,
+      `INSERT INTO customers ("companyName", organization_id, "taxId", identity_document_type_code, identity_document_country)
+       VALUES ('Comprador QA SRL', $1, '101123451', 'RNC', 'DO') RETURNING id`,
       [organizationId],
     );
   });
