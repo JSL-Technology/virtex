@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import {
   CountryService,
   type FiscalFieldSpec,
@@ -52,6 +52,7 @@ export class StepConfiguration {
   protected readonly countriesRead = refreshable(() => this.countryService.getSupportedCountries());
   readonly countries = computed<SupportedCountry[]>(() => this.countriesRead.value() ?? []);
   private readonly countryNames = inject(CountryNamesService);
+  private readonly format = inject(FormatService);
 
   /**
    * The supported countries named in the reader's language and sorted as it sorts. The API names
@@ -59,10 +60,10 @@ export class StepConfiguration {
    * «México» (QA U11).
    */
   readonly countryOptions = computed(() => {
-    const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+    const byName = this.format.comparator();
     return this.countries()
       .map((country) => ({ code: country.countryCode, name: this.countryNames.nameOf(country.countryCode) || country.name }))
-      .sort((a, b) => collator.compare(a.name, b.name));
+      .sort((a, b) => byName(a.name, b.name));
   });
 
   readonly config = computed(() => this.countryService.chosen());
@@ -212,7 +213,6 @@ export class StepConfiguration {
   getTaxIdError(): string {
     const control = this.group.get('taxId');
     if (control?.touched && control.errors?.['pattern']) {
-      const config = this.config();
       return this.taxIdPlaceholder() ? 'register.taxid_format' : 'register.errors.invalid_format';
     }
     return this.errorFor('taxId');

@@ -149,17 +149,17 @@ describe('StatementExportService — the language of an export', () => {
     const start = rows.findIndex((row) => row.includes('Otros ingresos'));
     expect(rows.slice(start).map((row) => row.replace(/"/g, ''))).toEqual([
       'Otros ingresos',
-      '4900;Cuenta 4900;Otros ingresos;12',
-      ';Subtotal;;12',
+      '4900,Cuenta 4900,Otros ingresos,12',
+      ',Subtotal,,12',
       'Otros gastos',
-      '5700;Cuenta 5700;Otros gastos;7',
-      ';Subtotal;;7',
-      ';Total no operativo;;5',
-      ';Resultado antes de impuesto;;105',
+      '5700,Cuenta 5700,Otros gastos,7',
+      ',Subtotal,,7',
+      ',Total no operativo,,5',
+      ',Resultado antes de impuesto,,105',
       'Impuesto sobre la renta',
-      '5950;Cuenta 5950;Impuesto sobre la renta;28.35',
-      ';Subtotal;;28.35',
-      ';Resultado neto;;76.65',
+      '5950,Cuenta 5950,Impuesto sobre la renta,28.35',
+      ',Subtotal,,28.35',
+      ',Resultado neto,,76.65',
     ]);
   });
 

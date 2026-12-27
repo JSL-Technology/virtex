@@ -11,15 +11,16 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '.
 /** How far above a line its exemption may be written. */
 const ALLOW_WITHIN = 3;
 
-function* walk(directory, extensions) {
-  for (const entry of readdirSync(directory)) {
-    const full = join(directory, entry);
+function* walk(place, extensions) {
+  if (statSync(place).isFile()) return yield place;
+  for (const entry of readdirSync(place)) {
+    const full = join(place, entry);
     if (statSync(full).isDirectory()) yield* walk(full, extensions);
     else if (extensions.some((extension) => entry.endsWith(extension)) && !/\.(d|spec|e2e-spec)\.ts$/.test(entry)) yield full;
   }
 }
 
-/** The files under `roots`, each `{ path, text, code, lineAt, allows }`; `path` is from the repository's root. */
+/** The files under `roots` —folders, or files by name—, each `{ path, text, code, lineAt, allows }`; `path` is from the repository's root. */
 export function* sourceFiles(root, roots, extensions = ['.ts']) {
   for (const folder of roots) {
     for (const full of walk(join(root, folder), extensions)) {

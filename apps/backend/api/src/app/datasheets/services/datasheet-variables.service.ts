@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, In, LessThanOrEqual, Not, Repository } from 'typeorm';
+import { Between, In, Not, Repository } from 'typeorm';
 import { ProductStatus, VendorBillStatus } from '@virtex/shared/types';
 import { ERPVariable, VARIABLE_REGISTRY } from './variable-registry';
 import { Product } from '../../inventory/entities/product.entity';

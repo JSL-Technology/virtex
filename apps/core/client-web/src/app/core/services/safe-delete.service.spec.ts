@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { TranslateService, TranslateStore, provideMissingTranslationHandler } from '@ngx-translate/core';
-import { VirtexMissingTranslationHandler, VirtexTranslateStore } from '@virtex/shared/ui-i18n';
+import { LocaleStore, VirtexMissingTranslationHandler, VirtexTranslateStore } from '@virtex/shared/ui-i18n';
 import { SafeDeleteService, SafeDeleteOptions } from './safe-delete.service';
 import { DialogService } from './dialog.service';
 import { NotificationService } from './notification';
@@ -43,6 +43,7 @@ describe('SafeDeleteService', () => {
     translate.setTranslation('es', words);
     translate.setFallbackLang('es');
     translate.use('es');
+    TestBed.inject(LocaleStore).setLanguage('es');
     service = TestBed.inject(SafeDeleteService);
   });
 

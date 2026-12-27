@@ -10,7 +10,7 @@ import { User } from '../../users/entities/user.entity/user.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { SocialUser } from '../interfaces/social-user.interface';
-import { OidcClientConfig, OidcProviderService } from './oidc-provider.service';
+import { OidcClientConfig } from './oidc-provider.service';
 import { SecretEncryptionService } from './secret-encryption.service';
 import { isPlatformPermission } from '../../security/platform-permissions';
 import { TokenService } from './token.service';
@@ -40,7 +40,6 @@ export class EnterpriseSsoService {
     private readonly domainRepository: Repository<OrganizationDomain>,
     @InjectRepository(Role)
     private readonly roleRepository: Repository<Role>,
-    private readonly oidcProviderService: OidcProviderService,
     private readonly secretEncryption: SecretEncryptionService,
     private readonly tokenService: TokenService,
     private readonly usersService: UsersService,

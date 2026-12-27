@@ -2,7 +2,6 @@ import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
-import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { RateScope, ExchangeRateType } from '@virtex/shared/types';
 import { TenantExchangeRate } from './entities/tenant-exchange-rate.entity';
@@ -127,7 +126,6 @@ export class ExchangeRatesService {
     private readonly tenantRateRepository: Repository<TenantExchangeRate>,
     @InjectRepository(Currency)
     private readonly currencyRepository: Repository<Currency>,
-    private readonly configService: ConfigService,
     private readonly resolver: ExchangeRateResolver,
     private readonly schedulerLock: SchedulerLockService,
     private readonly xe: XeRatesProvider,

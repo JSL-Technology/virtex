@@ -1,7 +1,6 @@
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -121,7 +120,6 @@ describeWithDb('the accounting core', () => {
       dataSource.getRepository(AccountingPeriod),
       dataSource.getRepository(AccountPeriodLock),
       entries,
-      balances,
       dataSource,
       audit,
       // Depreciation and revaluation are exercised by their own suites; the close's contract here

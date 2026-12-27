@@ -67,7 +67,6 @@ describeWithDb('exchange rates', () => {
       dataSource.getRepository(ExchangeRate),
       dataSource.getRepository(TenantExchangeRate),
       dataSource.getRepository(Currency),
-      { get: () => undefined } as never,
       resolver,
       new SchedulerLockService(dataSource),
       // The provider is only reached by `updateRates`/`backfill`, which this suite does not

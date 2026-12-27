@@ -1,7 +1,6 @@
 import { Check, Column, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { ContractType, EmploymentStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
-import { IdentityDocumentType } from '../../localization/entities/identity-document-type.entity';
 import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
 import { EmployeeCompensation } from './employee-compensation.entity';
 import { Department } from './department.entity';

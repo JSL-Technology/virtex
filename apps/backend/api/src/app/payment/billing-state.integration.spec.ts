@@ -128,8 +128,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
 
     // The adapter below needs the service for the plan a price bills and for the cache.
     saas = new SaasService(
-      ds.getRepository(Plan), {} as never, {} as never, {} as never, {} as never,
-      {} as never, {} as never, {} as never, ds, {} as never, {} as never, {} as never,
+      ds.getRepository(Plan), {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, ds, {} as never, {} as never, {} as never,
     );
     billing = new BillingStateService(new SubscriptionsService());
   }, 60_000);

@@ -148,6 +148,7 @@
   "common.undo_failed": "Não foi possível desfazer. Verifique como ficou antes de continuar.",
   "common.use_dark_theme": "Usar o tema escuro",
   "common.use_light_theme": "Usar o tema claro",
+  "core.services.passkey_already_on_device": "Este dispositivo já tem uma chave de acesso da sua conta.",
   "core.services.passkey_could_not_registered": "Não foi possível registrar a chave de acesso",
   "core.services.passkey_registered": "Chave de acesso registrada",
   "core.services.session_could_not_closed_server_close": "Não foi possível encerrar a sessão no servidor. Feche o navegador ou tente novamente.",

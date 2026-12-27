@@ -7,7 +7,6 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { Public } from '../../security/decorators/public.decorator';
 import { SkipCsrf } from '../../security/decorators/skip-csrf.decorator';
 import { McpService } from './mcp.service';
-import { McpOAuthService } from './mcp-oauth.service';
 import { publicOrigin } from './mcp-urls';
 import { InModule } from '../../shared/product-scope/product-scope';
 import { FrontendUrlService } from '../../mail/frontend-url.service';
@@ -29,7 +28,6 @@ const REFUSAL_MESSAGE: Record<string, string> = {
 export class McpController {
   constructor(
     private readonly mcp: McpService,
-    private readonly oauth: McpOAuthService,
     private readonly links: FrontendUrlService,
     private readonly config: ConfigService,
   ) {}

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { composeKey, REPLACEMENT_STATES, ReplacementState } from '@virtex/shared/types';
-import { FORMAT_PIPES, FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
+import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { firstValueFrom } from 'rxjs';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
@@ -52,7 +52,6 @@ export class ContingencyDocumentsComponent {
   private readonly api = inject(FiscalContingencyService);
   private readonly notifications = inject(NotificationService);
   private readonly consequences = inject(ConsequencesService);
-  private readonly format = inject(FormatService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly contingency = input.required<Contingency>();

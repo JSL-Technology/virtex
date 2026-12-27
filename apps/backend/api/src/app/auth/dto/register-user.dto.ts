@@ -8,15 +8,14 @@ import {
 } from '../../common/validators/fiscal-profile.validator';
 import { IsE164PhoneNumber, NormalizePhone } from '../../common/validators/is-e164-phone-number.validator';
 import {
-    IsString,
-    IsNotEmpty,
-    IsEmail,
-    IsEnum,
-    MinLength,
-    MaxLength,
-    Matches,
-    IsOptional,
-    IsUUID,
+  IsString,
+  IsNotEmpty,
+  IsEmail,
+  IsEnum,
+  MinLength,
+  MaxLength,
+  IsOptional,
+  IsUUID,
 } from 'class-validator';
 import { IsNewPassword } from '../../common/validators/passwords.validator';
 import { AsIndustry } from '../../common/transformers/industry.transformer';

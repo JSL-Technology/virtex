@@ -191,7 +191,7 @@ export class TaxDepreciationPage implements OnInit {
       downloadCsv(
         reportFilename(t('fixed_assets.tax_report.file'), this.from(), this.to()),
         toCsv([header, ...body, ...footer], {
-          locale: this.translate.getCurrentLang(),
+          locale: this.locale.locale(),
           preamble: [
             [t('fixed_assets.tax_report.title')],
             [t('fixed_assets.tax_report.period', { from: this.from(), to: this.to() })],

@@ -9,7 +9,6 @@ import {
 import type { CustomerPayment } from './customer-payment.entity';
 import { Invoice } from '../../invoices/entities/invoice.entity';
 import {
-  numericTransformer,
   numericTransformerNotNull,
 } from '../../common/database/numeric.transformer';
 

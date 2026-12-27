@@ -1,4 +1,4 @@
-import { Injectable, signal, PLATFORM_ID, inject, HostListener } from '@angular/core';
+import { Injectable, signal, PLATFORM_ID, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 interface BeforeInstallPromptEvent extends Event {

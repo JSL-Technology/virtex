@@ -2,7 +2,6 @@ import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { DatasheetsService } from './services/datasheets.service';
 import { DatasheetBook } from './entities/datasheet-book.entity';
-import { DatasheetSheet } from './entities/datasheet-sheet.entity';
 import { DatasheetVersion } from './entities/datasheet-version.entity';
 import { DatasheetPermission } from './entities/datasheet-permission.entity';
 import { CreateDatasheetBookDto, UpdateDatasheetBookDto } from './dto/datasheet-book.dto';
@@ -83,7 +82,6 @@ describeWithDb('datasheet books across tenants', () => {
     userB = await member(orgB);
     service = new DatasheetsService(
       ds.getRepository(DatasheetBook),
-      ds.getRepository(DatasheetSheet),
       ds.getRepository(DatasheetVersion),
       ds.getRepository(DatasheetPermission),
     );

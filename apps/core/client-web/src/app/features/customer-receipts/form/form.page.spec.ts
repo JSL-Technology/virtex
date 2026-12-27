@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { CustomerReceiptFormPage } from './form.page';
 import { partyChoice, provideChoices } from '../../../../testing/choices';
 import { environment } from '../../../../environments/environment';

@@ -1,5 +1,5 @@
 
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { languageOfCountry } from '../markets';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -24,11 +24,9 @@ import { AccountSegment } from './entities/account-segment.entity';
 import { AuditTrailService } from '../audit/audit.service';
 import { AccountHistory } from './entities/account-history.entity';
 import { AccountSegmentDefinition } from './entities/account-segment-definition.entity';
-import { Ledger } from '../accounting/entities/ledger.entity';
 import { FiscalYear, FiscalYearStatus } from '../accounting/entities/fiscal-year.entity';
 import { toIsoDate } from '../common/dates';
 import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
-import { JournalEntryLineValuation } from '../journal-entries/entities/journal-entry-line-valuation.entity';
 import { MergeAccountsDto } from './dto/merge-accounts.dto';
 import { AccountHierarchyVersion } from './entities/account-hierarchy-version.entity';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';

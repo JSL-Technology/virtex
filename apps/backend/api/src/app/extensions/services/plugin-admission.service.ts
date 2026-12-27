@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { execFileSync } from 'child_process';
@@ -46,7 +46,6 @@ export interface PluginPackage {
  */
 @Injectable()
 export class PluginAdmissionService {
-  private readonly logger = new Logger(PluginAdmissionService.name);
   /**
    * Whether the external scanners may be skipped.
    *

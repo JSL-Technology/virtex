@@ -10,7 +10,6 @@ import { FiscalSubmissionService, visibleSubmission } from './services/fiscal-su
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
 import { CustomerAnswer, ReceivedDocumentAnswersService } from './services/received-document-answers.service';
 import { UnusedNumbersService, type VoidableNumbers } from './services/unused-numbers.service';
-import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
 import { VoidSequenceRangeDto } from './dto/void-sequence-range.dto';
 import { FiscalDocumentEvent, FiscalDocumentEventKind, TAKEN_BY_THE_AUTHORITY } from './entities/fiscal-document-event.entity';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
@@ -33,7 +32,6 @@ export class EinvoicingController {
     private readonly events: FiscalDocumentEventsService,
     private readonly answers: ReceivedDocumentAnswersService,
     private readonly unusedNumbers: UnusedNumbersService,
-    private readonly organizations: TenantCountryResolver,
   ) {}
 
   /**

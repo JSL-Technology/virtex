@@ -1,4 +1,4 @@
-import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
+import { FormatService, TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -87,6 +87,7 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
 
   private readonly countryService = inject(CountryService);
   private readonly localeStore = inject(LocaleStore);
+  private readonly format = inject(FormatService);
   private readonly countryNames = inject(CountryNamesService);
 
   /**
@@ -110,7 +111,7 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
    * serve —a buyer in Spain— had none selected, and the browser showed the first of the list by it.
    */
   readonly countryOptions = computed(() => {
-    const collator = new Intl.Collator(this.localeStore.locale(), { sensitivity: 'base' });
+    const byName = this.format.comparator();
     const options = this.countries().map((c) => ({ code: c.countryCode, callingCode: c.callingCode, name: this.countryNames.nameOf(c.countryCode) || c.name }));
     const region = this.region();
     const dialCode = callingCodeForRegion(region);
@@ -118,7 +119,7 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
       options.push({ code: region, callingCode: dialCode, name: this.countryNames.nameOf(region) || region });
     }
     return options
-      .sort((a, b) => collator.compare(a.name, b.name));
+      .sort((a, b) => byName(a.name, b.name));
   });
 
   /** The selected country's example number, for the placeholder. */

@@ -64,15 +64,6 @@ import { refreshable } from '../../../../core/http/reads/refreshable';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PurchaseOrderFormPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => (this.current()?.id ? `/purchasing/orders/${this.current()!.id}/edit` : null),
-    ready: () => !!this.current(),
-    actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
-  });
 
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
@@ -149,6 +140,16 @@ export class PurchaseOrderFormPage implements OnInit {
     const order = this.current();
     return order ? purchaseOrderActions(order, (action) => this.runAction(action)) : [];
   });
+
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => (this.current()?.id ? `/purchasing/orders/${this.current()!.id}/edit` : null),
+      ready: () => !!this.current(),
+      actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
+    });
+  }
 
   private runAction(action: PurchaseOrderAction): void {
     const steps: Record<PurchaseOrderAction, () => unknown> = {

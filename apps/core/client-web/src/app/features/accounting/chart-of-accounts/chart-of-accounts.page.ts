@@ -7,7 +7,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ChartOfAccountsStateService } from '../state/chart-of-accounts.state';
 import { LucideAngularModule, Plus, ChevronDown, ChevronRight, Edit, Trash, FileDown, FileUp, GitMerge, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-angular';
-import { Account, AccountType } from '../../../core/models/account.model';
+import { AccountType } from '../../../core/models/account.model';
 import { FlattenedAccount } from '../../../core/models/flattened-account.model';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -61,15 +61,15 @@ export class ChartOfAccountsPage implements OnInit {
     computation: (term: string) => term,
   });
 
-  /**
-   * Devuelve al estado lo que el armazón escribe en `search`.
-   *
-   * Inicializador de campo y no `ngOnInit`: `effect()` exige contexto de inyección y ahí no lo
-   * hay, así que lanzaba NG0203 en cada apertura de la página y el efecto nunca llegaba a
-   * instalarse. La pantalla se veía bien —el error no interrumpe el render— pero el buscador
-   * filtraba nada: el término se quedaba en el `linkedSignal` y el estado no se enteraba.
-   */
-  private readonly pushSearchToState = effect(() => this.state.setSearchTerm(this.search()));
+  constructor() {
+    // Devuelve al estado lo que el armazón escribe en `search`.
+    //
+    // Aquí y no en `ngOnInit`: `effect()` exige contexto de inyección y ahí no lo
+    // hay, así que lanzaba NG0203 en cada apertura de la página y el efecto nunca llegaba a
+    // instalarse. La pantalla se veía bien —el error no interrumpe el render— pero el buscador
+    // filtraba nada: el término se quedaba en el `linkedSignal` y el estado no se enteraba.
+    effect(() => this.state.setSearchTerm(this.search()));
+  }
 
   ngOnInit(): void {
     this.state.loadAccounts();

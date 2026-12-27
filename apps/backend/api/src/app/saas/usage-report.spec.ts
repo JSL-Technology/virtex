@@ -30,8 +30,7 @@ describe('SaaS usage report', () => {
   const service = new SaasService(
     {} as never, {} as never, {} as never,
     { findOne: jest.fn(async () => org) } as never,
-    usageRepository as never,
-    { get: jest.fn() } as never, { emit: jest.fn() } as never, {} as never,
+    usageRepository as never, { emit: jest.fn() } as never, {} as never,
     { query } as never,
     {} as never, {} as never, {} as never,
   );

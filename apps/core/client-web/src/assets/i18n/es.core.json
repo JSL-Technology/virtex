@@ -148,6 +148,7 @@
   "common.undo_failed": "No se pudo deshacer. Revisa cómo quedó antes de seguir.",
   "common.use_dark_theme": "Usar el tema oscuro",
   "common.use_light_theme": "Usar el tema claro",
+  "core.services.passkey_already_on_device": "Este dispositivo ya tiene una llave de acceso de tu cuenta.",
   "core.services.passkey_could_not_registered": "Error al registrar la llave de acceso",
   "core.services.passkey_registered": "Llave de acceso registrada correctamente",
   "core.services.session_could_not_closed_server_close": "No se pudo cerrar la sesión en el servidor. Cierra el navegador o intenta de nuevo.",

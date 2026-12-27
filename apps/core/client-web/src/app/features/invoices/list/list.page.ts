@@ -14,7 +14,7 @@ import {
 import { NotificationService } from '../../../core/services/notification';
 import { InvoiceStanding, invoiceStanding, WITHOUT_FISCAL_VALIDITY } from '../../../core/services/invoice-status';
 import { CountryPackService } from '../../../core/api/country-pack.service';
-import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -67,6 +67,7 @@ export class InvoicesListPage implements OnInit {
   private invoicesService = inject(InvoicesService);
   private notificationService = inject(NotificationService);
   private readonly translate = inject(TranslateService);
+  private readonly locale = inject(LocaleStore);
   private readonly router = inject(Router);
   private readonly intents = inject(DocumentIntentService);
 
@@ -335,7 +336,7 @@ export class InvoicesListPage implements OnInit {
 
           downloadCsv(
             reportFilename(this.translate.instant('invoices.export.invoices'), this.today),
-            toCsv(rows, { locale: this.translate.getCurrentLang() }),
+            toCsv(rows, { locale: this.locale.locale() }),
           );
 
           this.notificationService.showSuccess(

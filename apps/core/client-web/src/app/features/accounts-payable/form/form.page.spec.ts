@@ -8,7 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
-import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { VendorBillFormPage } from './form.page';
 import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';

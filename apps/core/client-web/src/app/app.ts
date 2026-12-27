@@ -2,10 +2,7 @@ import { Component, inject, OnInit, ViewContainerRef } from '@angular/core';
 import { Router, RouterOutlet, NavigationEnd } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { ThemeService } from './core/services/theme';
-import { LanguageService } from './core/services/language';
-import { AuthService } from './core/services/auth';
 import { GeoMismatchModalComponent } from './shared/components/geo-mismatch-modal/geo-mismatch-modal.component';
-import { IdleService } from './core/services/idle.service';
 import { StepUpService } from './core/services/step-up.service';
 import { NotificationService } from './core/services/notification';
 import { ToastContainerComponent } from './shared/components/ui/toast/toast-container.component';
@@ -29,10 +26,7 @@ import { splitQuery } from './core/navigation/arrival';
 })
 export class App implements OnInit {
   public themeService = inject(ThemeService);
-  private languageService = inject(LanguageService);
-  private authService = inject(AuthService);
   private router = inject(Router);
-  private idleService = inject(IdleService); // Initialize Idle Service
   private stepUpService = inject(StepUpService);
   private viewContainerRef = inject(ViewContainerRef);
   private notificationService = inject(NotificationService);

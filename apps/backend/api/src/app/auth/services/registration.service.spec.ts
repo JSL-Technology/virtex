@@ -5,15 +5,13 @@ import { RegisterCheckoutDto } from '../dto/register-checkout.dto';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { RegistrationService } from './registration.service';
-import { DataSource, QueryRunner, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { MailService } from '../../mail/mail.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ConflictException, InternalServerErrorException } from '@nestjs/common';
-import { User } from '../../users/entities/user.entity/user.entity';
-import { Role } from '../../roles/entities/role.entity';
 import { RegisterUserDto } from '../dto/register-user.dto';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
 import { RegistrationStrategyFactory } from '../strategies/registration/registration-strategy.factory';
@@ -23,7 +21,6 @@ import { PendingRegistration } from '../entities/pending-registration.entity';
 import { PasswordService } from './password.service';
 import { JwtService } from '@nestjs/jwt';
 import { MembershipService } from '../../organizations/services/membership.service';
-import { PaymentService } from '../../payment/payment.service';
 import { RegistrationPaymentPort } from '../ports/registration-payment.port';
 import { ConfigService } from '@nestjs/config';
 import { UserCacheService } from '../modules/user-cache.service';
@@ -33,8 +30,6 @@ import { SubscriptionsService } from '../../control-plane/subscriptions/subscrip
 
 describe('RegistrationService', () => {
   let service: RegistrationService;
-  let dataSource: DataSource;
-  let queryRunner: QueryRunner;
 
   const mockQueryRunner = {
     connect: jest.fn(),
@@ -142,8 +137,6 @@ describe('RegistrationService', () => {
     }).compile();
 
     service = module.get<RegistrationService>(RegistrationService);
-    dataSource = module.get<DataSource>(DataSource);
-    queryRunner = dataSource.createQueryRunner();
   });
 
   afterEach(() => {

@@ -6,8 +6,6 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthInputComponent } from '../../../components/auth-input/auth-input.component';
 import { IntlPhoneInputComponent } from '../../../../../shared/components/intl-phone-input/intl-phone-input.component';
 import { PasswordStrengthComponent } from '../../../../../shared/components/password-strength/password-strength.component';
-import { HttpClient } from '@angular/common/http';
-import { AsyncValidators } from '../../../../../shared/validators/async.validators';
 import { passwordErrorKey } from '../../../../../shared/validators/password.validator';
 import { LucideAngularModule, User, Mail, Lock, Phone, AlertCircle } from 'lucide-angular';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -30,7 +28,6 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 })
 export class StepAccountInfo implements OnInit {
   @Input() group!: FormGroup;
-  private http = inject(HttpClient);
   private readonly countryService = inject(CountryService);
 
   /** The country being signed up in: the phone field starts there (QA A-12). */

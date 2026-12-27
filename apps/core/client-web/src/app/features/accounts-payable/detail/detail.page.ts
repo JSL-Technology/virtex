@@ -62,15 +62,6 @@ const OWN_DOCUMENT_REFUSALS: ReadonlySet<string> = new Set(['accounts_payable.se
 })
 export class VendorBillDetailPage {
   protected readonly isOwedBill = isOwedBill;
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => (this.bill()?.id ? `/accounts-payable/${this.bill()!.id}` : null),
-    ready: () => !!this.bill(),
-    actions: injectDocumentActions(() => this.actions()),
-  });
 
   protected readonly BackIcon = ChevronLeft;
 
@@ -206,13 +197,21 @@ export class VendorBillDetailPage {
   });
 
   constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => (this.bill()?.id ? `/accounts-payable/${this.bill()!.id}` : null),
+      ready: () => !!this.bill(),
+      actions: injectDocumentActions(() => this.actions()),
+    });
+
+    // Read-only: a payment or a debit note from another tab updates the bill on return (QA M-06).
+    refreshWhenStale(() => this.billRead.load());
+
     effect(() => {
       if (this.id()) this.billRead.load();
     });
   }
-
-  /** Read-only: a payment or a debit note from another tab updates the bill on return (QA M-06). */
-  private readonly refresh = refreshWhenStale(() => this.billRead.load());
 
   /** The new asset's form, opened on what of this bill is waiting to be registered. */
   fixedAssetParams(source: CapitalizationSource, bill: VendorBill): Record<string, string> {

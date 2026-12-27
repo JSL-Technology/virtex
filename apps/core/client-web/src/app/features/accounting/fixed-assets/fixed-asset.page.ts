@@ -73,17 +73,6 @@ import { roundTyped, sumAmounts, toCents } from '@virtex/shared/money';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => `/accounting/fixed-assets/${this.id()}`,
-    ready: () => !!this.asset(),
-    actions: {
-      'delete': () => this.deletable() && this.remove(),
-    },
-  });
 
   private readonly assets = inject(FixedAssetsService);
   private readonly dialog = inject(DialogService);
@@ -140,6 +129,18 @@ export class FixedAssetPage implements OnInit {
     const total = sumAmounts(projected.map((row) => row.amount));
     return { total, months: projected.length, endsOn: projected.at(-1)?.periodEnd ?? null };
   });
+
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => `/accounting/fixed-assets/${this.id()}`,
+      ready: () => !!this.asset(),
+      actions: {
+        'delete': () => this.deletable() && this.remove(),
+      },
+    });
+  }
 
   ngOnInit(): void {
     this.load();

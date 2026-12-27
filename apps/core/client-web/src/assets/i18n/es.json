@@ -3476,6 +3476,7 @@
   "contacts.suppliers.supplier_deleted": "Proveedor eliminado exitosamente.",
   "contacts.suppliers.suppliers": "Proveedores",
   "contacts.suppliers.suppliers_could_not_loaded": "No se pudieron cargar los proveedores.",
+  "core.services.passkey_already_on_device": "Este dispositivo ya tiene una llave de acceso de tu cuenta.",
   "core.services.passkey_could_not_registered": "Error al registrar la llave de acceso",
   "core.services.passkey_registered": "Llave de acceso registrada correctamente",
   "core.services.session_could_not_closed_server_close": "No se pudo cerrar la sesión en el servidor. Cierra el navegador o intenta de nuevo.",

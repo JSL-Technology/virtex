@@ -89,7 +89,6 @@ export class CacheModule implements OnApplicationBootstrap {
 
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
-    private readonly configService: ConfigService,
   ) {}
 
   /**

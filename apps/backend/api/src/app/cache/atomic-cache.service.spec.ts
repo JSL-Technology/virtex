@@ -24,7 +24,7 @@ describe('AtomicCacheService.reset', () => {
   it('deletes the very key increment counted on, so the next attempt starts from one', async () => {
     const redis = makeRedis();
     const cacheManager = { stores: [{ store: { client: redis } }], del: jest.fn() } as never;
-    const service = new AtomicCacheService(cacheManager, {} as never);
+    const service = new AtomicCacheService(cacheManager);
     service.onApplicationBootstrap();
 
     for (let i = 0; i < 5; i++) await service.increment('step-up-attempts:u1', 300_000);

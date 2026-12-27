@@ -3476,6 +3476,7 @@
   "contacts.suppliers.supplier_deleted": "Supplier deleted.",
   "contacts.suppliers.suppliers": "Suppliers",
   "contacts.suppliers.suppliers_could_not_loaded": "The suppliers could not be loaded.",
+  "core.services.passkey_already_on_device": "This device already has a passkey for your account.",
   "core.services.passkey_could_not_registered": "The passkey could not be registered",
   "core.services.passkey_registered": "Passkey registered",
   "core.services.session_could_not_closed_server_close": "The session could not be closed on the server. Close your browser or try again.",

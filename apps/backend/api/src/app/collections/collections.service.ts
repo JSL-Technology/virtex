@@ -12,7 +12,7 @@ import { MailService } from '../mail/mail.service';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { convert, roundAmount, toCents } from '../common/money';
+import { roundAmount, toCents } from '../common/money';
 import { rankCollection, TONE_FOR_ACTION } from './collection-priority';
 import { CollectionActivity } from './entities/collection-activity.entity';
 import { CollectionsWorklistQueryDto, LogCollectionActivityDto } from './dto/collections.dto';

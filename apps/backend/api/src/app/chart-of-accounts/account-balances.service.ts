@@ -3,8 +3,6 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import {
-  JournalEntry,
-  JournalEntryStatus,
   JournalEntryType,
 } from '../journal-entries/entities/journal-entry.entity';
 import { Account, AccountType } from './entities/account.entity';

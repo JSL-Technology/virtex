@@ -107,13 +107,16 @@ export class DataImportsPage implements OnInit {
    * Applied once the datasets arrive, and only if the user may import it.
    */
   readonly dataset = input<string | null>(null);
-  private readonly preselect = effect(() => {
-    const requested = this.dataset();
-    if (!requested || this.selectedDatasetId()) return;
-    if (this.importable().some((dataset) => dataset.id === requested)) {
-      this.selectedDatasetId.set(requested);
-    }
-  });
+
+  constructor() {
+    effect(() => {
+      const requested = this.dataset();
+      if (!requested || this.selectedDatasetId()) return;
+      if (this.importable().some((dataset) => dataset.id === requested)) {
+        this.selectedDatasetId.set(requested);
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.datasetsRead.load();

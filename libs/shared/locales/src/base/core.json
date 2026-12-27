@@ -4,6 +4,11 @@
     "en": "The passkey could not be registered",
     "pt": "Não foi possível registrar a chave de acesso"
   },
+  "core.services.passkey_already_on_device": {
+    "es": "Este dispositivo ya tiene una llave de acceso de tu cuenta.",
+    "en": "This device already has a passkey for your account.",
+    "pt": "Este dispositivo já tem uma chave de acesso da sua conta."
+  },
   "core.services.passkey_registered": {
     "es": "Llave de acceso registrada correctamente",
     "en": "Passkey registered",

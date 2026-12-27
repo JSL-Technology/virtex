@@ -26,7 +26,7 @@ import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbe
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { resolvePurchaseTaxAccount } from './payables-accounts';
-import { checkReceivedDocument, fiscalAuthorityOf } from '../markets';
+import { checkReceivedDocument } from '../markets';
 import { VendorDebitNoteQueryDto } from './dto/vendor-debit-note-query.dto';
 import { restateBillBalance } from './vendor-bill-balance';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';

@@ -350,15 +350,6 @@ export class NodePanelComponent {
   /** The whole minutes/hours a fractional entry was stored as, shown under the field; null when exact. */
   protected readonly timerRounded = signal<number | null>(null);
   protected readonly dueRounded = signal<number | null>(null);
-  private readonly forgetRounding = effect(() => {
-    // Another step selected: the note was about the previous one.
-    const nodeId = this.node().id;
-    untracked(() => {
-      if (!nodeId) return;
-      this.timerRounded.set(null);
-      this.dueRounded.set(null);
-    });
-  });
   /** Remembered so switching person ↔ role doesn't flip back while the field is still empty. */
   private readonly preferredMode = signal<'role' | 'user' | null>(null);
 
@@ -438,6 +429,18 @@ export class NodePanelComponent {
         };
       });
   });
+
+  constructor() {
+    // Another step selected: the note about the rounding was about the previous one.
+    effect(() => {
+      const nodeId = this.node().id;
+      untracked(() => {
+        if (!nodeId) return;
+        this.timerRounded.set(null);
+        this.dueRounded.set(null);
+      });
+    });
+  }
 
   message(issue: WorkflowIssue): string {
     return issueMessage(this.translate, issue, () => this.node().name?.trim() || this.translate.instant(nodeTypeKey(this.node().type)));

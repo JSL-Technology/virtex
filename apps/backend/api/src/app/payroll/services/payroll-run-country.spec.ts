@@ -14,7 +14,7 @@ describe('PayrollRunService — the run follows the tenant country', () => {
     // Which countries have a payroll engine is the market registry's answer now, not a double's:
     // the Dominican package declares one and no other market does.
     const svc = new PayrollRunService(
-      runs as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never,
+      runs as never, {} as never, {} as never, {} as never, {} as never, {} as never,
       {} as never, {} as never,
       { resolve: jest.fn(async () => tenantCountry) } as never,
       {} as never, {} as never,

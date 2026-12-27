@@ -10,7 +10,6 @@ import {
   Header,
   HttpCode,
   HttpStatus,
-  UnauthorizedException,
   Logger,
 } from '@nestjs/common';
 import type { HttpResponse as Response, HttpRequest as Request } from '../common/http/http.types';

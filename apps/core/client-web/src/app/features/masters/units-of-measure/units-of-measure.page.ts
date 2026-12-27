@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Check, LucideAngularModule, Pencil, PlusCircle, Trash2, X } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule, VxNumberPipe } from '@virtex/shared/ui-i18n';
+import { FormatService, TranslateModule, VxNumberPipe } from '@virtex/shared/ui-i18n';
 
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { UnitOfMeasure, UnitsOfMeasureService } from '../../../core/api/units-of-measure.service';
@@ -44,6 +44,7 @@ import { refreshable } from '../../../core/http/reads/refreshable';
 })
 export class UnitsOfMeasurePage implements OnInit {
   private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatService);
   private readonly api = inject(UnitsOfMeasureService);
   private readonly notifications = inject(NotificationService);
   private readonly consequences = inject(ConsequencesService);
@@ -76,11 +77,11 @@ export class UnitsOfMeasurePage implements OnInit {
   /** Category first (catalogue order), then name as the reader reads it. Headers still re-sort. */
   readonly ordered = computed(() => {
     const order = new Map<string, number>(UNIT_CATEGORIES.map((c, i) => [c, i]));
-    const collator = new Intl.Collator(this.translate.getCurrentLang() || 'es', { sensitivity: 'base' });
+    const byName = this.format.comparator();
     return [...this.units()].sort(
       (a, b) =>
         (order.get(a.category) ?? 99) - (order.get(b.category) ?? 99) ||
-        collator.compare(this.nameOf(a), this.nameOf(b)),
+        byName(this.nameOf(a), this.nameOf(b)),
     );
   });
 

@@ -35,7 +35,6 @@ You receive one finding as structured evidence produced by a detector (a rule, a
 export class AnomaliesService {
   constructor(
     @InjectRepository(AiAnomaly) private readonly anomalies: Repository<AiAnomaly>,
-    @InjectRepository(AiAnomalyFeedback) private readonly feedback: Repository<AiAnomalyFeedback>,
     private readonly dataSource: DataSource,
     private readonly gateway: AiGatewayService,
     private readonly audit: ChangeAuditPort,

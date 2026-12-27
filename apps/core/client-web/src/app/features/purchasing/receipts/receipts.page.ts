@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { FormsModule } from '@angular/forms';
@@ -53,7 +52,6 @@ export const GOODS_RECEIPT_TONE: Record<GoodsReceiptStatus, VxTone> = { POSTED: 
 })
 export class GoodsReceiptsPage implements OnInit {
   private readonly menuIntents = inject(DocumentIntentService);
-  private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly receiptsMenu: ListMenuConfig<GoodsReceiptRow> = {
     resource: 'goods-receipts',

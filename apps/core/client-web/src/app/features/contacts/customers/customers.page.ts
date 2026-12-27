@@ -1,5 +1,4 @@
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
-import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { PhonePipe } from '../../../shared/pipes/phone.pipe';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -26,7 +25,6 @@ import { refreshable } from '../../../core/http/reads/refreshable';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomersPage implements OnInit {
-  private readonly menuIntents = inject(DocumentIntentService);
   private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly customersMenu: ListMenuConfig<Customer> = {

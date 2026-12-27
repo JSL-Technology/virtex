@@ -71,15 +71,6 @@ const DEFAULT_VALIDITY_DAYS = 15;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuoteFormPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => (this.current()?.id ? `/quotes/${this.current()!.id}/edit` : null),
-    ready: () => !!this.current(),
-    actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
-  });
 
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
@@ -162,6 +153,16 @@ export class QuoteFormPage implements OnInit {
     const quote = this.current();
     return quote ? quoteActions(quote, (action) => this.runAction(action)) : [];
   });
+
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => (this.current()?.id ? `/quotes/${this.current()!.id}/edit` : null),
+      ready: () => !!this.current(),
+      actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
+    });
+  }
 
   private runAction(action: QuoteAction): void {
     const steps: Record<QuoteAction, () => unknown> = {

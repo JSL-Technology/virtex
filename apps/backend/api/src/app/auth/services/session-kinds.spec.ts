@@ -35,7 +35,6 @@ describeWithDb('remembered and ordinary sessions', () => {
   let keys: KeyManagementService;
   let org: Organization;
   let operator: User;
-  let target: User;
 
   const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -65,7 +64,6 @@ describeWithDb('remembered and ordinary sessions', () => {
         security: Object.assign(new UserSecurity(), { tokenVersion: 0 }),
       } as unknown as User);
     operator = await mk('operator');
-    target = await mk('target');
 
     const usersService = {
       findUserByIdForAuth: async (id: string) => {
@@ -85,9 +83,6 @@ describeWithDb('remembered and ordinary sessions', () => {
       jwtService,
       config as never,
       refreshRepo,
-      { clearUserSession: jest.fn() } as never,
-      usersService as never,
-      {} as never,
       { getLocation: () => null } as never,
       keys,
       {} as never,

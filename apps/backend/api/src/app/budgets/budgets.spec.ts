@@ -81,8 +81,6 @@ describeWithDb('budget control', () => {
     registry = new BudgetControlRegistry(afterCommit, budgetEvents);
     control = new BudgetControlService(
       dataSource.getRepository(Budget),
-      dataSource.getRepository(JournalEntryLine),
-      dataSource.getRepository(Ledger),
       registry,
     );
     control.onModuleInit();

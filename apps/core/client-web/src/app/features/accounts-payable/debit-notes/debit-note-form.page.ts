@@ -76,7 +76,7 @@ export class VendorDebitNoteFormPage implements OnInit {
   });
 
   /** The bill the note is for: what it was charged to is where its return usually goes. */
-  private readonly chosenRead = refreshable(() => this.payables.getVendorBillById(this.form.controls.vendorBillId.value), {
+  private readonly chosenRead = refreshable(() => this.payables.getVendorBillById(this.form.controls.vendorBillId.value ?? ''), {
     answered: (full) => {
       const charged = full.lines?.find((line) => line.expenseAccountId)?.expenseAccountId;
       if (charged && !this.form.controls.expenseAccountId.value) this.form.patchValue({ expenseAccountId: charged });

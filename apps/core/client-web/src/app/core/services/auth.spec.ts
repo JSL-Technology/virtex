@@ -97,4 +97,16 @@ describe('AuthService', () => {
 
     await done;
   });
+
+  it('a device that already holds a passkey of the account is told apart from a failure', async () => {
+    const notifications = TestBed.inject(NotificationService);
+    const said = jest.spyOn(notifications, 'showError');
+    (startRegistration as jest.Mock).mockRejectedValue(Object.assign(new Error('registered'), { name: 'InvalidStateError' }));
+
+    const done = service.registerPasskey();
+    httpMock.expectOne('http://test-api/v1/auth/webauthn/register/options').flush({ challenge: 'abc' });
+
+    await expect(done).rejects.toThrow('registered');
+    expect(said).toHaveBeenCalledWith('core.services.passkey_already_on_device');
+  });
 });

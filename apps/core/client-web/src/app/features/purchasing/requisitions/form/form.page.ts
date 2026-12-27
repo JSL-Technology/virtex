@@ -55,15 +55,6 @@ import { refreshable } from '../../../../core/http/reads/refreshable';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RequisitionFormPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => (this.current()?.id ? `/purchasing/requisitions/${this.current()!.id}/edit` : null),
-    ready: () => !!this.current(),
-    actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
-  });
 
   private readonly fb = inject(FormBuilder);
   private readonly consequences = inject(ConsequencesService);
@@ -117,6 +108,16 @@ export class RequisitionFormPage implements OnInit {
     const requisition = this.current();
     return requisition ? purchaseRequisitionActions(requisition, (action) => this.runAction(action)) : [];
   });
+
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => (this.current()?.id ? `/purchasing/requisitions/${this.current()!.id}/edit` : null),
+      ready: () => !!this.current(),
+      actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
+    });
+  }
 
   private runAction(action: PurchaseRequisitionAction): void {
     const steps: Record<PurchaseRequisitionAction, () => unknown> = {

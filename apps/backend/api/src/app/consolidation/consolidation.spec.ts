@@ -26,7 +26,6 @@ import { ExchangeRate } from '../currencies/entities/exchange-rate.entity';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { ConsolidationMap } from './entities/consolidation-map.entity';
 import { ConsolidationRun } from './entities/consolidation-run.entity';
-import { IntercompanyTransaction } from '../intercompany/entities/intercompany-transaction.entity';
 import { ConsolidationService } from './consolidation.service';
 import { roundAmount } from '../common/money';
 import { I18nService } from '../i18n/i18n.service';
@@ -113,7 +112,6 @@ describeWithDb('group consolidation', () => {
       dataSource.getRepository(Organization),
       dataSource.getRepository(ConsolidationMap),
       dataSource.getRepository(OrganizationSettings),
-      dataSource.getRepository(IntercompanyTransaction),
       resolver,
       reporting,
       dataSource,

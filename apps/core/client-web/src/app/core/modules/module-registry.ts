@@ -1,4 +1,4 @@
-import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
+import type { PlatformModule } from '@virtex/shared/types';
 import { Routes } from '@angular/router';
 import { ModuleManifest, ModuleRoute, MenuGroup, fullPath } from './module-manifest';
 import { WORKSPACE_MODULE } from './manifests/workspace.manifest';
@@ -195,11 +195,8 @@ export interface MenuEntry extends AccessRequirement {
   path: string;
   labelKey: string;
   icon: string;
-  permission: string;
   /** The platform module the window belongs to (`platformModuleOf`). */
   module: PlatformModule;
-  /** The plan capability the window needs, when it needs one (`ModuleRoute.feature`). */
-  feature?: SaasFeatureKey;
 }
 
 export interface MenuSection {

@@ -91,8 +91,6 @@ export class PayrollRunService {
     @InjectRepository(PayrollRun) private readonly runs: Repository<PayrollRun>,
     @InjectRepository(Payslip) private readonly payslips: Repository<Payslip>,
     @InjectRepository(Employee) private readonly employees: Repository<Employee>,
-    @InjectRepository(EmployeeCompensation)
-    private readonly compensations: Repository<EmployeeCompensation>,
     @InjectRepository(PayrollConcept)
     private readonly concepts: Repository<PayrollConcept>,
     @InjectRepository(PayrollInput)

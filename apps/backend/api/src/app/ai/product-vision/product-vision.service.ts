@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type Anthropic from '@anthropic-ai/sdk';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
@@ -104,7 +104,6 @@ Rules:
  */
 @Injectable()
 export class ProductVisionService {
-  private readonly logger = new Logger(ProductVisionService.name);
 
   constructor(
     private readonly gateway: AiGatewayService,

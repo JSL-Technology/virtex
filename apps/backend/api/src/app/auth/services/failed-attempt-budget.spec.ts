@@ -18,7 +18,7 @@ describe('SecurityAnalysisService.resetLoginAttempts', () => {
   function build() {
     const query = jest.fn().mockResolvedValue([]);
     const service = new SecurityAnalysisService(
-      {} as never, {} as never, {} as never, {} as never,
+      {} as never, {} as never,
       { query } as never,
       {} as never, {} as never, {} as never,
     );

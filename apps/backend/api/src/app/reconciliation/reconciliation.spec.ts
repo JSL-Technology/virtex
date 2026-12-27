@@ -1,6 +1,5 @@
 import { DataSource } from 'typeorm';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';

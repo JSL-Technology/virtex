@@ -16,21 +16,15 @@ import {
   ModuleSlug,
   PeriodStatus,
 } from './entities/accounting-period.entity';
-import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
+import { Account } from '../chart-of-accounts/entities/account.entity';
 import {
   JournalEntry,
   JournalEntryStatus,
   JournalEntryType,
 } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { Journal } from '../journal-entries/entities/journal.entity';
-import { Ledger } from './entities/ledger.entity';
 import { LockAccountInPeriodDto } from './dto/lock-account-period.dto';
 import { AccountPeriodLock } from './entities/account-period-lock.entity';
-import {
-  CreateJournalEntryDto,
-  CreateJournalEntryLineDto,
-} from '../journal-entries/dto/create-journal-entry.dto';
 import { ReopenPeriodDto } from './dto/reopen-period.dto';
 import { AuditTrailService } from '../audit/audit.service';
 import { ClosingAutomationService } from './closing-automation.service';
@@ -39,7 +33,6 @@ import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized
 import { LocalizedMessage } from '../i18n/localized-message';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { fiscalDate, organizationTimeZone, type TimeZoneBearingOrganization } from '../shared/fiscal-clock';
-import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { allowPostingsThrough, moduleStatusColumn } from './period-status';
 import { periodHasEnded, previousDay, toIsoDate } from '../common/dates';
 
@@ -93,7 +86,6 @@ export class PeriodClosingService {
     @InjectRepository(AccountPeriodLock)
     private readonly accountLockRepository: Repository<AccountPeriodLock>,
     private readonly journalEntriesService: JournalEntriesService,
-    private readonly balances: AccountBalancesService,
     private readonly dataSource: DataSource,
     private readonly auditTrailService: AuditTrailService,
     private readonly closingAutomationService: ClosingAutomationService,

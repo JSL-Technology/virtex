@@ -1,5 +1,5 @@
 
-import { Injectable, UnauthorizedException, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -8,15 +8,11 @@ import ms from 'ms';
 import * as crypto from 'crypto';
 import * as ipaddr from 'ipaddr.js';
 import * as jwt from 'jsonwebtoken';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { Cache } from 'cache-manager';
 import { KeyManagementService } from './key-management.service';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
 import { AuthConfig } from '../auth.config';
-import { UserCacheService } from '../modules/user-cache.service';
-import { UsersService } from '../../users/users.service';
 import { AuthenticatedUser } from '../../security/principal';
 import { permissionsIn, rolesIn } from '../../roles/contracts/role-scope.contract';
 import { GeoService } from '../../geo/geo.service';
@@ -31,10 +27,6 @@ export class TokenService {
     private readonly configService: ConfigService,
     @InjectRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
-    private readonly userCacheService: UserCacheService,
-    @Inject(forwardRef(() => UsersService))
-    private readonly usersService: UsersService,
-    @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private readonly geoService: GeoService,
     private readonly keyManagementService: KeyManagementService,
     private readonly userIdentityService: UserIdentityService,

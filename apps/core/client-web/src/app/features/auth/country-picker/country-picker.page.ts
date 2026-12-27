@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, AlertCircle, RefreshCw, Check, Bell } from 'lucide-angular';
 import { CountryService, SupportedCountry } from '../../../core/services/country.service';
 import { CountryNamesService } from '../../../core/i18n/countries';
@@ -69,6 +69,7 @@ export class CountryPickerPage implements OnInit {
   private readonly errorText = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   readonly language = inject(LanguageService);
+  private readonly format = inject(FormatService);
 
   protected readonly AlertCircleIcon = AlertCircle;
   protected readonly RefreshIcon = RefreshCw;
@@ -96,10 +97,10 @@ export class CountryPickerPage implements OnInit {
   readonly failedCountry = signal<string | null>(null);
 
   readonly choices = computed<CountryChoice[]>(() => {
-    const collator = new Intl.Collator(this.language.currentLocale(), { sensitivity: 'base' });
+    const byName = this.format.comparator();
     return this.supported()
       .map((c) => ({ code: c.countryCode, name: this.names.nameOf(c.countryCode) || c.name }))
-      .sort((a, b) => collator.compare(a.name, b.name));
+      .sort((a, b) => byName(a.name, b.name));
   });
 
   /** The detected country, when it is one the product serves. Listed first and marked. */

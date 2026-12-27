@@ -7,7 +7,6 @@ import {
   Body,
   Patch,
   Param,
-  UseGuards,
   HttpCode,
   HttpStatus,
   Query,
@@ -21,7 +20,6 @@ import { CreateAccountDto } from './dto/create-account.dto';
 import { AccountChoicesQueryDto } from './dto/account-choices.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { BatchDeactivateAccountsDto } from './dto/batch-operations.dto';
 import { MergeAccountsDto, MergePreviewQueryDto } from './dto/merge-accounts.dto';
 import { AuthenticatedUser } from '../security/principal';

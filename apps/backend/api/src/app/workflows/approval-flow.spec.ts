@@ -14,9 +14,7 @@ import { JournalEntryApprovalHandler } from '../journal-entries/journal-entry-ap
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
-import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { WorkflowActionRegistry } from '../workflow-engine/workflow-action.registry';
 import { WorkflowDefinitionsService } from '../workflow-engine/workflow-definitions.service';
 import { WorkflowEngineService } from '../workflow-engine/workflow-engine.service';

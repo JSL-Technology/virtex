@@ -44,7 +44,7 @@ import { Throttle } from '@nestjs/throttler';
 import { BadRequestError } from '../i18n/localized.exception';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
 import { InModule } from '../shared/product-scope/product-scope';
-import { isOwedInvoice, isPastDue, InvoiceFiscalValidity, InvoiceStatus, MessageTone } from '@virtex/shared/types';
+import { InvoiceFiscalValidity, InvoiceStatus, MessageTone } from '@virtex/shared/types';
 /**
  * Sales documents.
  *

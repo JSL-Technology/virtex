@@ -5,13 +5,11 @@ import * as argon2 from 'argon2';
 import * as Bowser from 'bowser';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { GeoService } from '../../geo/geo.service';
-import { AuditTrailService } from '../../audit/audit.service';
 import { AuthConfig } from '../auth.config';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { VerificationCode, VerificationType } from '../entities/verification-code.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
-import { UsersService } from '../../users/users.service';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { returnedRows } from '../../shared/database/returned-rows';
 
@@ -21,9 +19,6 @@ export class SecurityAnalysisService {
 
   constructor(
     private readonly geoService: GeoService,
-    private readonly auditService: AuditTrailService,
-    @Inject(forwardRef(() => UsersService))
-    private readonly usersService: UsersService,
     @InjectRepository(VerificationCode)
     private readonly verificationCodeRepository: Repository<VerificationCode>,
     @InjectRepository(UserSecurity)

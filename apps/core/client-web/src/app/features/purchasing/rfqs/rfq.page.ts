@@ -58,7 +58,10 @@ export class RfqPage implements OnInit {
     () =>
       this.purchasing.rfq(this.id()).pipe(
         //  A draft has not been asked of anybody yet: there is nothing to compare.
-        switchMap((rfq) => (rfq.status === 'DRAFT' ? of(null) : this.purchasing.rfqComparison(rfq.id)).pipe(map((comparison) => ({ rfq, comparison })))),
+        switchMap((rfq) => {
+          const comparison: Observable<RfqComparison | null> = rfq.status === 'DRAFT' ? of(null) : this.purchasing.rfqComparison(rfq.id);
+          return comparison.pipe(map((compared) => ({ rfq, comparison: compared })));
+        }),
       ),
     {
       failed: 'purchasing.rfqs.load_one_failed',

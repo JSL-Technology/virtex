@@ -49,7 +49,7 @@ export class CashflowPage implements OnInit {
     answered: ({ projection }) => {
       if (projection) this.documentsRead.load();
     },
-    again: () => this.runInProgress() && POLL_MS,
+    again: (): number | false => this.runInProgress() && POLL_MS,
   });
   readonly overview = computed<CashflowOverview | null>(() => this.overviewRead.value() ?? null);
   readonly refreshing = signal(false);
@@ -73,7 +73,7 @@ export class CashflowPage implements OnInit {
   });
   readonly scenarioResult = computed<CashflowScenarioResult | null>(() => this.scenarioRead.value() ?? null);
   private readonly scenarioSending = signal(false);
-  readonly scenarioRunning = computed(() => this.scenarioSending() || pending(this.scenarioResult()?.run.status));
+  readonly scenarioRunning = computed<boolean>(() => this.scenarioSending() || pending(this.scenarioResult()?.run.status));
   /** The scenario against the projection, in words; asked for once the scenario has run. */
   private readonly narrativeRead = refreshable(() => this.api.scenarioNarrative(this.scenarioRun()!), {
     again: (report) => pending(report?.status) && POLL_MS,
@@ -89,7 +89,7 @@ export class CashflowPage implements OnInit {
     const status = this.engineOnlineRead.value();
     return status === undefined ? true : status.engine?.online !== false;
   });
-  readonly runInProgress = computed(() => this.engineOnline() && pending(this.overview()?.latest?.status));
+  readonly runInProgress = computed<boolean>(() => this.engineOnline() && pending(this.overview()?.latest?.status));
   private readonly aiStatus = inject(AiService);
   readonly risk = computed<'high' | 'medium' | 'low'>(() => {
     const p = this.metrics()?.shortfallProbability ?? 0;

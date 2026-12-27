@@ -3021,6 +3021,7 @@
   "contacts.suppliers.supplier_deleted": "Fornecedor excluído.",
   "contacts.suppliers.suppliers": "Fornecedores",
   "contacts.suppliers.suppliers_could_not_loaded": "Não foi possível carregar os fornecedores.",
+  "core.services.passkey_already_on_device": "Este dispositivo já tem uma chave de acesso da sua conta.",
   "core.services.passkey_could_not_registered": "Não foi possível registrar a chave de acesso",
   "core.services.passkey_registered": "Chave de acesso registrada",
   "core.services.session_could_not_closed_server_close": "Não foi possível encerrar a sessão no servidor. Feche o navegador ou tente novamente.",

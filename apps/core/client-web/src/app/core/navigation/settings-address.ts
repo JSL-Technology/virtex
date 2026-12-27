@@ -7,7 +7,8 @@
  * was dropped on the way to the page that needed it (auditoría V-34).
  */
 export interface SettingsAddress {
-  section: string;
+  /** Null: Settings itself, with no section named. */
+  section: string | null;
   /** What the section does on arrival: `new`, or the group to bring into view. */
   action: string | null;
   /** What the link brought for the section. In the fragment, so it never reaches a server's log. */
@@ -17,7 +18,7 @@ export interface SettingsAddress {
 const PREFIX = 'settings';
 
 /** `billing` → `settings/billing`, for `[fragment]` and `navigate([], { fragment })`; without one, Settings itself. */
-export function settingsFragment(section?: string, options: { action?: string | null; data?: Readonly<Record<string, string>> } = {}): string {
+export function settingsFragment(section?: string | null, options: { action?: string | null; data?: Readonly<Record<string, string>> } = {}): string {
   const data = new URLSearchParams(options.data).toString();
   return `${PREFIX}${section ? `/${section}` : ''}${options.action ? `/${options.action}` : ''}${data ? `?${data}` : ''}`;
 }

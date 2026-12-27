@@ -64,8 +64,7 @@ describeWithDb('a lifetime quota counts what exists, in the tenant, one decision
     };
     saas = new SaasService(
       {} as never, {} as never, {} as never,
-      ds.getRepository(Organization), {} as never,
-      {} as never, { emit: jest.fn() } as never, {} as never,
+      ds.getRepository(Organization), {} as never, { emit: jest.fn() } as never, {} as never,
       ds, cacheManager as never,
       { limitHitCounter: { labels: () => ({ inc: jest.fn() }) } } as never,
       {} as never,

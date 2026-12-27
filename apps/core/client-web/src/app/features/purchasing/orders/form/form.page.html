@@ -16,7 +16,7 @@
 
   <div class="form-body" [formGroup]="form">
 
-    @if (current()) {
+    @if (status(); as stage) {
       <div class="doc-status">
         <vx-badge [tone]="statusTone()" [struck]="status() === 'CANCELLED'">
           {{ 'purchasing.orders.status_label.' + status() | translate }}
@@ -41,10 +41,10 @@
         El recorrido completo, no solo dónde está. La insignia dice «Enviada»; esto dice
         que antes hubo una aprobación y que lo siguiente es recibir. Las etapas las
         declara el servidor: es la misma tabla con la que rechaza una transición. Va
-        dentro de `@if (current())` porque un documento que todavía no se ha guardado no
+        dentro de `@if (status(); …)` porque un documento que todavía no se ha guardado no
         está en ninguna etapa, y dibujarle el recorrido diría que sí.
       -->
-      <vx-lifecycle-strip documentType="purchase-order" [status]="status()" />
+      <vx-lifecycle-strip documentType="purchase-order" [status]="stage" />
     }
 
 

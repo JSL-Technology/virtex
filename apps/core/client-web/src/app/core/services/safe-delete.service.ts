@@ -3,7 +3,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { AskedId, Consent } from '@virtex/shared/types';
 import { AuthService } from './auth';
-import { VirtexTranslateStore } from '@virtex/shared/ui-i18n';
+import { FormatService } from '@virtex/shared/ui-i18n';
 import { DialogService } from './dialog.service';
 import { NotificationService } from './notification';
 
@@ -52,6 +52,7 @@ export class SafeDeleteService {
   private readonly dialog = inject(DialogService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatService);
 
   async run<A extends AskedId>(options: SafeDeleteOptions<A>): Promise<SafeDeleteOutcome> {
     const { keys, name } = options;
@@ -111,11 +112,6 @@ export class SafeDeleteService {
   /** «2 facturas, 1 cobro y 1 cotización», in the reader's language and list style. */
   private summary(dependents: { label: string; count: number }[]): string {
     const parts = dependents.map(({ label, count }) => `${count} ${this.translate.instant(label, { count })}`);
-    const lang = this.translate.getCurrentLang() || this.translate.getFallbackLang() || 'es';
-    try {
-      return new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).format(parts);
-    } catch {
-      return parts.join(', ');
-    }
+    return this.format.list(parts);
   }
 }

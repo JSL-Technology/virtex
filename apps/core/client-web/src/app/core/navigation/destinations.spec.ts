@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { DESTINATIONS, opensOneRecord, type Destination, type DestinationType } from '@virtex/shared/types';
+import { DESTINATIONS, type Destination, type DestinationType } from '@virtex/shared/types';
 import { ROUTE_INDEX, resolveRoute } from '../modules/module-registry';
 import { MOVED_ROUTES } from '../modules/moved-routes';
 import { AuthService } from '../services/auth';

@@ -2,7 +2,6 @@ import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -55,7 +54,6 @@ describeWithDb('the statement of cash flows', () => {
   let reporting: FinancialReportingService;
 
   let organizationId: string;
-  let ledgerId: string;
   let generalJournalId: string;
   const account: Record<string, string> = {};
 
@@ -114,7 +112,7 @@ describeWithDb('the statement of cash flows', () => {
     );
     organizationId = org.id;
 
-    const ledger = await dataSource.getRepository(Ledger).save(
+    await dataSource.getRepository(Ledger).save(
       dataSource.getRepository(Ledger).create({
         organizationId,
         name: 'Libro principal',
@@ -123,7 +121,6 @@ describeWithDb('the statement of cash flows', () => {
         isActive: true,
       }),
     );
-    ledgerId = ledger.id;
 
     const journals = await dataSource.getRepository(Journal).save([
       { organizationId, code: 'GENERAL', name: 'Diario general', type: 'GENERAL' as const },

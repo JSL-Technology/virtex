@@ -249,16 +249,16 @@
                   }
                 </td>
                 <td class="numeric adj-col-calc">
-                  @if (figure?.difference === null) {
+                  @if (!figure || figure.difference === 0) {
+                    <span class="text-tertiary">0</span>
+                  } @else if (figure.difference === null) {
                     <span class="text-tertiary" [title]="'inventory.adjustments.difference_unknown' | translate">—</span>
-                  } @else if (figure && figure.difference !== 0) {
+                  } @else {
                     <span class="adj-diff" [class]="signClass(figure.difference)">
                       <lucide-icon [img]="figure.difference > 0 ? UpIcon : DownIcon" size="14" aria-hidden="true"></lucide-icon>
                       <span class="sr-only">{{ (figure.difference > 0 ? 'inventory.adjustments.surplus' : 'inventory.adjustments.shortfall') | translate }}</span>
                       {{ figure.difference > 0 ? '+' : '' }}{{ figure.difference | vxNumber: '1.0-6' }}
                     </span>
-                  } @else {
-                    <span class="text-tertiary">0</span>
                   }
                 </td>
                 <td class="numeric">

@@ -62,17 +62,6 @@ import { refreshable } from '../../../../core/http/reads/refreshable';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EmployeeFormPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => (this.current()?.id ? `/hcm/employees/${this.current()!.id}/edit` : null),
-    ready: () => !!this.current(),
-    actions: {
-      severance: () => document.getElementById('balanceSheetAsOf')?.focus(),
-    },
-  });
 
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
@@ -486,13 +475,23 @@ export class EmployeeFormPage implements OnInit {
     if (this.canSeePay) this.compensationRead.load();
   }
 
-  /**
-   * The salary history is read-only here; it follows a change made elsewhere (QA M-06: it said
-   * «Sin salario registrado» after a 201). The form above is not reloaded — it may hold edits.
-   */
-  private readonly refreshCompensation = refreshWhenStale(() => {
-    this.compensationRead.reload();
-  });
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => (this.current()?.id ? `/hcm/employees/${this.current()!.id}/edit` : null),
+      ready: () => !!this.current(),
+      actions: {
+        severance: () => document.getElementById('balanceSheetAsOf')?.focus(),
+      },
+    });
+
+    // The salary history is read-only here; it follows a change made elsewhere (QA M-06: it said
+    // «Sin salario registrado» after a 201). The form above is not reloaded — it may hold edits.
+    refreshWhenStale(() => {
+      this.compensationRead.reload();
+    });
+  }
 
   private fail(error: unknown): void {
     this.saving.set(false);

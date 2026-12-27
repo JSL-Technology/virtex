@@ -1,10 +1,9 @@
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
-import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { Component, ChangeDetectionStrategy, inject, OnInit, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Edit, FileText, Filter, LucideAngularModule, MoreHorizontal, Pencil, PlusCircle, RotateCw, ScrollText, ShoppingCart, Trash2 } from 'lucide-angular';
+import { Edit, FileText, LucideAngularModule, Pencil, PlusCircle, RotateCw, ScrollText, ShoppingCart, Trash2 } from 'lucide-angular';
 import { Supplier } from '../../../core/models/supplier.model';
 import { SuppliersService } from '../../../core/api/suppliers.service';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
@@ -24,7 +23,6 @@ import { refreshable } from '../../../core/http/reads/refreshable';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SuppliersPage implements OnInit {
-  private readonly menuIntents = inject(DocumentIntentService);
   private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly suppliersMenu: ListMenuConfig<Supplier> = {

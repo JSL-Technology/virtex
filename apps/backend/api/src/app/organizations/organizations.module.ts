@@ -25,7 +25,6 @@ import { Branch } from './entities/branch.entity';
 import { UserBranchAccess } from './entities/user-branch-access.entity';
 import { BranchesService } from './services/branches.service';
 import { BranchesController } from './branches.controller';
-import { OrgSettingsService } from './services/org-settings.service';
 import { OrganizationLookupPort } from '../shared/tenancy/ports/active-tenant.ports';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
 

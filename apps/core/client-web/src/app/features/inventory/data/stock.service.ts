@@ -239,9 +239,9 @@ export interface StockTransfer {
   number: string;
   date: string;
   fromWarehouseId: string;
-  fromWarehouseName: string | null;
+  fromWarehouseName: string;
   toWarehouseId: string;
-  toWarehouseName: string | null;
+  toWarehouseName: string;
   notes: string | null;
   status: StockDocumentStatusValue;
   postedAt: string | null;

@@ -1,21 +1,23 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { BlockReasonPipe } from './block-reason.pipe';
 import { onlyInStatus } from './context-menu.types';
 
 /** The reason an action waits is written once, by the engine, in each language's own list style. */
 describe('BlockReasonPipe', () => {
   const words: Record<string, string> = { 's.SENT': 'Enviada', 's.PART': 'Recibida en parte', 's.DRAFT': 'Borrador' };
-  const pipe = (language: string) => {
+  const pipe = (language: 'es' | 'en') => {
     TestBed.configureTestingModule({
       providers: [
         BlockReasonPipe,
         {
           provide: TranslateService,
-          useValue: { currentLang: () => language, instant: (key: string, params?: { statuses?: string }) => words[key] ?? (params?.statuses ? `solo en ${params.statuses}` : key) },
+          useValue: { instant: (key: string, params?: { statuses?: string }) => words[key] ?? (params?.statuses ? `solo en ${params.statuses}` : key) },
         },
       ],
     });
+    TestBed.inject(LocaleStore).setLanguage(language);
     return TestBed.inject(BlockReasonPipe);
   };
 

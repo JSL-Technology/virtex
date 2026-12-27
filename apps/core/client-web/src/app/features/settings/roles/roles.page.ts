@@ -7,7 +7,6 @@ import { ReactiveFormsModule } from '@angular/forms';
 // ✅ CORREGIDO: Se importa el ícono 'X' que se usará como CloseIcon.
 import { LucideAngularModule, Plus, Edit, Trash, Copy, X } from 'lucide-angular';
 
-import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import {
   RolesService,
@@ -44,7 +43,6 @@ export class RolesManagementPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly rolesService = inject(RolesService);
   private readonly notificationService = inject(NotificationService);
-  private readonly translate = inject(TranslateService);
 
   /** Iconos */
   protected readonly PlusIcon = Plus;

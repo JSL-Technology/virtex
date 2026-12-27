@@ -41,7 +41,7 @@ export function sourceKey(source: Pick<CapitalizationSource, 'kind' | 'id' | 'ac
  * The capitalization the choice describes, or the problem with it: a posting needs the account it
  * is credited to, a link the purchase it comes from.
  */
-export function capitalizationOf(value: Partial<CapitalizationControls>): { input: CapitalizationInput } | { problem: string } {
+export function capitalizationOf(value: { [K in keyof CapitalizationControls]?: CapitalizationControls[K] | null }): { input: CapitalizationInput } | { problem: string } {
   if (value.mode === 'SOURCE') {
     const [kind, id] = (value.source ?? '').split('|');
     if (!kind || !id) return { problem: 'fixed_assets.capitalization.source_required' };

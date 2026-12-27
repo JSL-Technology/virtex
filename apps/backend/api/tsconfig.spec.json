@@ -7,10 +7,7 @@
     "types": ["jest", "node"],
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
-    "strictPropertyInitialization": false,
     "isolatedModules": false,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
     "rootDir": "../../.."
   },
   "include": [

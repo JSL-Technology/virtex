@@ -11,7 +11,8 @@ export function renderCopilotMarkdown(source: string): string {
   const lines = escapeHtml(source.replace(/\r\n?/g, '\n')).split('\n');
   const out: string[] = [];
   let paragraph: string[] = [];
-  let list: { tag: 'ul' | 'ol'; items: string[] } | null = null;
+  // Stated as a cast: the functions below reassign it, which the compiler does not follow.
+  let list = null as { tag: 'ul' | 'ol'; items: string[] } | null;
 
   const flushParagraph = () => {
     if (paragraph.length) out.push(`<p>${paragraph.map(inline).join('<br>')}</p>`);

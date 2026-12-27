@@ -1,6 +1,5 @@
 import { DestroyRef, Injectable, effect, inject, untracked } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
-import { FormatService } from '@virtex/shared/ui-i18n';
+import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
 import { TillStore } from '../state/till.store';
 import { DeviceSettingsService } from './device-settings.service';
 import {
@@ -18,8 +17,8 @@ import {
 export class CustomerDisplayPublisher {
   private readonly till = inject(TillStore);
   private readonly settings = inject(DeviceSettingsService);
-  private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
+  private readonly locale = inject(LocaleStore);
   private channel: BroadcastChannel | null = null;
   private channelName: string | null = null;
   private current: CustomerDisplayMessage | null = null;
@@ -43,7 +42,7 @@ export class CustomerDisplayPublisher {
   }
 
   private compose(): CustomerDisplayMessage {
-    const lang = this.translate.getCurrentLang() || 'es';
+    const lang = this.locale.language();
     const org = this.till.context()?.organization;
     const shop = org?.commercialName || org?.legalName || null;
     const currency = this.till.currency();

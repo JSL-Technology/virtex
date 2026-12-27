@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { PartnerLedgerPage } from './partner-ledger.page';
 import { StatementsService, documentRoute } from '../data/statements.service';

@@ -1,6 +1,5 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { DocumentShellComponent, DocumentTone } from './document-shell.component';
 
 /**

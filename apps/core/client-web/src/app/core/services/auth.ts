@@ -950,8 +950,9 @@ export class AuthService {
 
       this.notificationService.showSuccess('core.services.passkey_registered');
     } catch (error) {
-      // Passkey registration failed
-      this.notificationService.showError('core.services.passkey_could_not_registered');
+      // The device already holds a passkey of this account: the browser says so with this name.
+      const held = error instanceof Error && error.name === 'InvalidStateError';
+      this.notificationService.showError(held ? 'core.services.passkey_already_on_device' : 'core.services.passkey_could_not_registered');
       throw error;
     }
   }

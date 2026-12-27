@@ -1,5 +1,5 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { LocaleStore } from '@virtex/shared/ui-i18n';
+import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
 
 /**
  * Every ISO 3166-1 alpha-2 country code.
@@ -69,20 +69,20 @@ export interface CountryOption {
 @Injectable({ providedIn: 'root' })
 export class CountryNamesService {
   private readonly store = inject(LocaleStore);
+  private readonly format = inject(FormatService);
 
   /**
    * Every country, named in the reader's language, sorted as that language sorts.
    *
-   * Sorted with `Intl.Collator` rather than `localeCompare` defaults so that, for example, Spanish
-   * puts "Ãlbania" where a Spanish reader looks for it.
+   * Sorted by the one comparison the product has (`FormatService.comparator`), so «Åland» is where
+   * a reader of that language looks for it.
    */
   readonly options = computed<CountryOption[]>(() => {
-    const locale = this.store.locale();
     const display = this.display();
-    const collator = new Intl.Collator(locale, { sensitivity: 'base' });
+    const byName = this.format.comparator();
 
     return ISO_COUNTRY_CODES.map((code) => ({ code, name: display(code) })).sort((a, b) =>
-      collator.compare(a.name, b.name),
+      byName(a.name, b.name),
     );
   });
 

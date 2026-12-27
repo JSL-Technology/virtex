@@ -26,17 +26,6 @@ import { refreshable } from '../../../core/http/reads/refreshable';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorDebitNotePage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => `/accounts-payable/debit-notes/${this.id()}`,
-    ready: () => !!this.note(),
-    actions: {
-      'void': () => this.canVoid() && this.voidNote(),
-    },
-  });
 
   private readonly payables = inject(AccountsPayableService);
   private readonly consequences = inject(ConsequencesService);
@@ -59,6 +48,18 @@ export class VendorDebitNotePage implements OnInit {
 
   readonly tone = computed(() => DEBIT_NOTE_TONE[this.note()?.status ?? 'POSTED']);
   readonly canVoid = computed(() => this.note()?.status === 'POSTED' && this.note()?.vendorBill?.status !== 'VOID');
+
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => `/accounts-payable/debit-notes/${this.id()}`,
+      ready: () => !!this.note(),
+      actions: {
+        'void': () => this.canVoid() && this.voidNote(),
+      },
+    });
+  }
 
   ngOnInit(): void {
     this.noteRead.load();

@@ -1,5 +1,5 @@
 import { LEDGER_STATUS_VALUES } from '../contracts/accounting/ledger-statuses.contract';
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import type { BudgetControlMode } from '@virtex/shared/types';
@@ -59,15 +59,10 @@ export interface BudgetCheckResult extends LocalizedMessage {
  */
 @Injectable()
 export class BudgetControlService implements BudgetControlSource, OnModuleInit {
-  private readonly logger = new Logger(BudgetControlService.name);
 
   constructor(
     @InjectRepository(Budget)
     private readonly budgetRepository: Repository<Budget>,
-    @InjectRepository(JournalEntryLine)
-    private readonly journalEntryLineRepository: Repository<JournalEntryLine>,
-    @InjectRepository(Ledger)
-    private readonly ledgerRepository: Repository<Ledger>,
     private readonly registry: BudgetControlRegistry,
   ) {}
 

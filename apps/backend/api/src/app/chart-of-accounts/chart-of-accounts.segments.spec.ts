@@ -8,7 +8,6 @@ import { DataSource } from 'typeorm';
 import { getQueueToken } from '@nestjs/bullmq';
 import { AuditTrailService } from '../audit/audit.service';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
-import { AccountSegmentDefinition } from './entities/account-segment-definition.entity';
 import { BadRequestException } from '@nestjs/common';
 import { expectLocalizedError } from '../i18n/testing/expect-localized-error';
 

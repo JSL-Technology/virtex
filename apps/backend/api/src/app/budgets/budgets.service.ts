@@ -12,7 +12,7 @@ import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line
 import { BudgetLine } from './entities/budget-line.entity';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { Ledger } from '../accounting/entities/ledger.entity';
-import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
+import { AccountType } from '../chart-of-accounts/entities/account.entity';
 import { endOfMonthIso, startOfMonthIso, toIsoDate } from '../common/dates';
 import { roundAmount } from '../common/money';
 

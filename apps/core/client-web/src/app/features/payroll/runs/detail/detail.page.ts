@@ -60,15 +60,6 @@ import { refreshable } from '../../../../core/http/reads/refreshable';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PayrollRunDetailPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => (this.run()?.id ? `/payroll/runs/${this.run()!.id}` : null),
-    ready: () => !!this.run(),
-    actions: injectDocumentActions(() => this.actions(), () => this.inputsDirty()),
-  });
 
   /** Sortable by its headers (QA B-01). */
   readonly payslipsTable = sortable(() => this.payslips());
@@ -106,14 +97,6 @@ export class PayrollRunDetailPage implements OnInit {
   readonly inputs = signal<PayrollInput[]>([]);
   /** Inputs typed and not saved yet: a refresh must never overwrite them. */
   protected readonly inputsDirty = signal(false);
-
-  /**
-   * The run's status, payslips and totals follow an approval or a payment made in another tab
-   * (QA M-06: it read «CALCULADA» after being approved). Not while there are unsaved inputs.
-   */
-  private readonly refresh = refreshWhenStale(() => {
-    if (this.id && !this.inputsDirty()) this.runRead.load();
-  });
   private readonly conceptsRead = refreshable(() => this.payroll.listConcepts());
   readonly concepts = computed<PayrollConcept[]>(() => this.conceptsRead.value() ?? []);
   private readonly employeesRead = refreshable(() => this.hcm.listEmployees({ pageSize: 500 }));
@@ -151,6 +134,22 @@ export class PayrollRunDetailPage implements OnInit {
   readonly statusKey = computed(() =>
     this.status() ? `payroll.runs.status_label.${this.status()}` : null,
   );
+
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => (this.run()?.id ? `/payroll/runs/${this.run()!.id}` : null),
+      ready: () => !!this.run(),
+      actions: injectDocumentActions(() => this.actions(), () => this.inputsDirty()),
+    });
+
+    // The run's status, payslips and totals follow an approval or a payment made in another tab
+    // (QA M-06: it read «CALCULADA» after being approved). Not while there are unsaved inputs.
+    refreshWhenStale(() => {
+      if (this.id && !this.inputsDirty()) this.runRead.load();
+    });
+  }
 
   protected lineKindKey(kind: PayslipLineKindValue): string {
     return composeKey('payroll.runs.line_kind', kind);

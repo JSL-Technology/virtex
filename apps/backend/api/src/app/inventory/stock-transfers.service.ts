@@ -12,8 +12,9 @@ import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized
 import { toIsoDate } from '../common/dates';
 
 export interface StockTransferView extends StockTransfer {
-  fromWarehouseName: string | null;
-  toWarehouseName: string | null;
+  /** Both warehouses exist while the transfer does: their foreign keys see to it. */
+  fromWarehouseName: string;
+  toWarehouseName: string;
   lines: Array<StockTransferLine & { productName: string; sku: string | null; available: number | null }>;
 }
 
@@ -38,8 +39,8 @@ export class StockTransfersService {
     const qb = this.dataSource
       .getRepository(StockTransfer)
       .createQueryBuilder('transfer')
-      .leftJoin('transfer.fromWarehouse', 'origin')
-      .leftJoin('transfer.toWarehouse', 'destination')
+      .innerJoin('transfer.fromWarehouse', 'origin')
+      .innerJoin('transfer.toWarehouse', 'destination')
       .addSelect(['origin.id', 'origin.name', 'destination.id', 'destination.name'])
       .loadRelationCountAndMap('transfer.lineCount', 'transfer.lines')
       .where('transfer.organizationId = :organizationId', { organizationId })
@@ -55,8 +56,8 @@ export class StockTransfersService {
     const rows = await qb.getMany();
     return rows.map(({ fromWarehouse, toWarehouse, ...row }) => ({
       ...row,
-      fromWarehouseName: fromWarehouse?.name ?? null,
-      toWarehouseName: toWarehouse?.name ?? null,
+      fromWarehouseName: fromWarehouse!.name,
+      toWarehouseName: toWarehouse!.name,
     }));
   }
 
@@ -81,8 +82,8 @@ export class StockTransfersService {
     const { fromWarehouse, toWarehouse, ...rest } = transfer;
     return {
       ...rest,
-      fromWarehouseName: fromWarehouse?.name ?? null,
-      toWarehouseName: toWarehouse?.name ?? null,
+      fromWarehouseName: fromWarehouse!.name,
+      toWarehouseName: toWarehouse!.name,
       lines,
     } as StockTransferView;
   }

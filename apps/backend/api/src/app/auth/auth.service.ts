@@ -1,8 +1,7 @@
 
-import { Injectable, UnauthorizedException, Logger, Inject } from '@nestjs/common';
+import { Injectable, Logger, Inject } from '@nestjs/common';
 import { SessionSwitchPort } from './ports/session-switch.port';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
@@ -27,7 +26,6 @@ import {
   AuthLoginSuccessEvent,
 } from './events/auth.events';
 import { AuthenticatedUser } from '../security/principal';
-import { SafeUser } from './interfaces/authenticated-user.interface';
 import { AuthError } from './enums/auth-error.enum';
 import { AuthException } from './exceptions/auth.exception';
 import { LoginResultDto } from './dto/login-response.dto';
@@ -58,7 +56,6 @@ export class AuthService extends SessionSwitchPort {
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
     private readonly sessionService: SessionService,
     private readonly securityAnalysisService: SecurityAnalysisService,
     private readonly tokenService: TokenService,

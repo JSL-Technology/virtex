@@ -2,7 +2,6 @@ import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
-import { of } from 'rxjs';
 import { authServiceMock, readMock } from '../../../testing/service-mocks';
 import { ShortcutsService } from '../../core/keyboard/shortcuts.service';
 import { AuthService } from '../../core/services/auth';

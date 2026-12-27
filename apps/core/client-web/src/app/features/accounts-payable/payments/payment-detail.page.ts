@@ -32,17 +32,6 @@ import { refreshable } from '../../../core/http/reads/refreshable';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorPaymentDetailPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => `/accounts-payable/payments/${this.id()}`,
-    ready: () => !!this.payment(),
-    actions: {
-      'void': () => this.canVoid() && this.voidPayment(),
-    },
-  });
 
   private readonly payables = inject(AccountsPayableService);
   private readonly consequences = inject(ConsequencesService);
@@ -68,6 +57,18 @@ export class VendorPaymentDetailPage implements OnInit {
   readonly totalPaid = computed(() =>
     sumAmounts((this.payment()?.payments ?? []).map((line) => Number(line.amountPaid))),
   );
+
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => `/accounts-payable/payments/${this.id()}`,
+      ready: () => !!this.payment(),
+      actions: {
+        'void': () => this.canVoid() && this.voidPayment(),
+      },
+    });
+  }
 
   ngOnInit(): void {
     this.paymentRead.load();

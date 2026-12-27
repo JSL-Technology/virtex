@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { FormatService } from '@virtex/shared/ui-i18n';
+import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
 import { AuthService } from './auth.service';
 import { firstValueFrom, timeout } from 'rxjs';
 import { PosApiService, PosSale, PosSaleReturn, ShiftReport } from './pos-api.service';
@@ -24,6 +24,7 @@ export class DocumentsService {
   private readonly devices = inject(DevicesService);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
+  private readonly locale = inject(LocaleStore);
   private readonly auth = inject(AuthService);
   private readonly till = inject(TillStore);
   private readonly api = inject(PosApiService);
@@ -87,7 +88,7 @@ export class DocumentsService {
       t: (key, params) => this.translate.instant(key, params),
       money: (value) => this.format.money(value, currency),
       dateTime: (value) => this.format.date(value, 'dateTime'),
-      lang: this.translate.getCurrentLang() || 'es',
+      lang: this.locale.language(),
     };
   }
 }

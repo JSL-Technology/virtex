@@ -10,7 +10,6 @@ import { PlanLimit, LimitType } from './entities/plan-limit.entity';
 import { PlanFeature } from './entities/plan-feature.entity';
 import { UsageMetric } from './entities/usage-metric.entity';
 import { Organization } from '../organizations/entities/organization.entity';
-import { ConfigService } from '@nestjs/config';
 import { SaasResource } from './enums/saas-resource.enum';
 import { SAAS_FEATURE_KEYS, SAAS_PLANS, minorUnitFactor, saasBaseCurrency, type PlanConfig, type SaasFeatureKey } from './saas.config';
 import {
@@ -46,7 +45,6 @@ export class SaasService implements OnModuleInit {
     @InjectRepository(PlanFeature) private featureRepository: Repository<PlanFeature>,
     @InjectRepository(Organization) private orgRepository: Repository<Organization>,
     @InjectRepository(UsageMetric) private usageRepository: Repository<UsageMetric>,
-    private configService: ConfigService,
     private eventEmitter: EventEmitter2,
     private usageMetricRepository: UsageMetricRepository,
     private dataSource: DataSource,

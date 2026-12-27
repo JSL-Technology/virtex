@@ -53,7 +53,7 @@ let nextId = 0;
  * native `<select>` needs — hands `writeValue('')` to its accessor the instant the form is built.
  * Read as a real value that would send an empty id to the server on page load, once per field.
  */
-function isEmpty(value: unknown): boolean {
+function isEmpty(value: unknown): value is null | undefined | '' {
   return value === null || value === undefined || value === '';
 }
 

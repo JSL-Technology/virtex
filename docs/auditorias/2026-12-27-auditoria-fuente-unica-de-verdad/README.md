@@ -33,7 +33,7 @@ Con ✔, los corregidos. FU-01 va por la mitad (½): las listas cerradas ya tien
 | Id | Gravedad | Clase | Qué está repetido |
 |---|---|---|---|
 | FU-01 (½) | Alta | Contradicción | Las respuestas del servidor, declaradas otra vez en cada cliente |
-| FU-02 | Alta | Contradicción | Las reglas del compilador |
+| FU-02 ✔ | Alta | Contradicción | Las reglas del compilador |
 | FU-03 | Media | Copia | El tipo de leer, usado para enviar |
 | FU-04 | Media | Contradicción | La forma de una página |
 | FU-05 | Media | Copia | Permisos y eventos como texto suelto |

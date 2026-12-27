@@ -5,7 +5,7 @@ function build(anomaly: Record<string, unknown> | null, actors: string[] = []) {
   const repo = { findOne: jest.fn().mockResolvedValue(anomaly), save: jest.fn(async (row) => row) };
   const query = jest.fn().mockResolvedValue([]);
   const audit = { actorsOf: jest.fn().mockResolvedValue(actors) };
-  const service = new AnomaliesService(repo as never, {} as never, { query } as never, {} as never, audit as never);
+  const service = new AnomaliesService(repo as never, { query } as never, {} as never, audit as never);
   return { service, repo, query, audit };
 }
 

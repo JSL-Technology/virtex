@@ -20,7 +20,7 @@ import {
 } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
-import { LucideAngularModule, UserPlus, User, Trash2, Key, MoreHorizontal, FilePenLine, Ban, UserCog, Mail, RefreshCw, PowerOff, MapPin } from 'lucide-angular';
+import { LucideAngularModule, UserPlus, Trash2, Key, MoreHorizontal, FilePenLine, Ban, UserCog, Mail, RefreshCw, PowerOff, MapPin } from 'lucide-angular';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { UserBranchAccessDialogComponent } from './branch-access/branch-access.dialog';
@@ -111,7 +111,10 @@ export class UserManagementPage implements OnInit {
   private readonly presence = signal<ReadonlyMap<string, boolean>>(new Map());
   readonly users = computed<ApiUser[]>(() => {
     const presence = this.presence();
-    return (this.usersRead.value()?.data ?? []).map((user) => (presence.has(user.id) ? { ...user, isOnline: presence.get(user.id) } : user));
+    return (this.usersRead.value()?.data ?? []).map((user) => {
+      const isOnline = presence.get(user.id);
+      return isOnline === undefined ? user : { ...user, isOnline };
+    });
   });
   protected readonly rolesRead = refreshable(() => this.rolesService.getRoles().pipe(leaveToWindow()));
   roles = computed<Role[]>(() => this.rolesRead.value() ?? []);
@@ -153,21 +156,6 @@ export class UserManagementPage implements OnInit {
   readonly sortDirection = computed<'ASC' | 'DESC'>(() =>
     this.sort.state().key ? (this.sort.state().direction === 'asc' ? 'ASC' : 'DESC') : 'DESC',
   );
-  /** A new order is a new result set, from its first page. The initial state is `ngOnInit`'s load. */
-  private readonly reloadOnSort = (() => {
-    let initial = true;
-    return effect(() => {
-      this.sort.state();
-      if (initial) {
-        initial = false;
-        return;
-      }
-      untracked(() => {
-        this.currentPage.set(1);
-        this.usersRead.load();
-      });
-    });
-  })();
 
   totalPages = computed(() => Math.ceil(this.totalUsers() / this.pageSize()));
 
@@ -186,6 +174,22 @@ export class UserManagementPage implements OnInit {
     [UserStatus.ARCHIVED]: 'neutral',
     [UserStatus.INACTIVE]: 'neutral',
   };
+
+  constructor() {
+    /** A new order is a new result set, from its first page. The initial state is `ngOnInit`'s load. */
+    let initial = true;
+    effect(() => {
+      this.sort.state();
+      if (initial) {
+        initial = false;
+        return;
+      }
+      untracked(() => {
+        this.currentPage.set(1);
+        this.usersRead.load();
+      });
+    });
+  }
 
   ngOnInit(): void {
     this.buildForm();

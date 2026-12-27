@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, Input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { LucideAngularModule, Save, Plus, Trash2 } from 'lucide-angular';
+import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { JournalEntries } from '../../../core/services/journal-entries';
 import { JournalEntry as ApiJournalEntry } from '../../../core/api/journal-entries.service';

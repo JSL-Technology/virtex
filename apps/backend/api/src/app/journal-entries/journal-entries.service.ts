@@ -23,7 +23,7 @@ import {
   CreateJournalEntryDto,
   CreateJournalEntryLineDto,
 } from './dto/create-journal-entry.dto';
-import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
+import { Account } from '../chart-of-accounts/entities/account.entity';
 import {
   UpdateJournalEntryDto,
   ReverseJournalEntryDto,

@@ -2,7 +2,6 @@
 import { Controller, Post, Body, Get, Param } from '@nestjs/common';
 import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
-import { User } from '../../users/entities/user.entity/user.entity';
 import { LeadsService } from '../services/leads.service';
 import { CreateLeadDto } from '../dto/create-lead.dto';
 import { AuthenticatedUser } from '../../security/principal';

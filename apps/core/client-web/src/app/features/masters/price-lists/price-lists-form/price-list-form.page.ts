@@ -70,8 +70,6 @@ export class PriceListFormPage implements OnInit {
   isSaving = signal(false);
 
   protected readonly productChoices = inject(Choices).products('sale');
-
-  private priceListId: string | null = null;
   private readonly priceListRead = refreshable(() => this.priceListsService.getPriceListById(this.id()!), {
     answered: (priceList) => {
       this.selectedCurrency.set(priceList.currency);

@@ -34,17 +34,6 @@ const QUANTITY_EPSILON = 0.000001;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoodsReceiptPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => `/purchasing/receipts/${this.id()}`,
-    ready: () => !!this.receipt(),
-    actions: {
-      'void': () => this.canVoid() && this.voidReceipt(),
-    },
-  });
 
   private readonly purchasing = inject(PurchasingService);
   private readonly warehousesApi = inject(WarehousesService);
@@ -85,6 +74,18 @@ export class GoodsReceiptPage implements OnInit {
     const id = this.receipt()?.warehouseId;
     return id ? (this.warehouses().find((warehouse) => warehouse.id === id)?.name ?? null) : null;
   });
+
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => `/purchasing/receipts/${this.id()}`,
+      ready: () => !!this.receipt(),
+      actions: {
+        'void': () => this.canVoid() && this.voidReceipt(),
+      },
+    });
+  }
 
   ngOnInit(): void {
     this.warehousesRead.load();

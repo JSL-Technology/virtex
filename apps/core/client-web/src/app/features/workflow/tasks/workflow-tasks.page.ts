@@ -399,7 +399,7 @@ export class WorkflowTasksPage {
         id: task.id,
         title: task.name,
         detail: [this.label(task, task.outcome ?? ''), task.comment ? `«${task.comment}»` : null, task.definitionName].filter(Boolean).join(' · '),
-        when: task.completedAt ? new Date(task.completedAt).toLocaleString(this.translate.getCurrentLang()) : undefined,
+        when: task.completedAt ? this.format.date(task.completedAt, 'dateTime') : undefined,
         link: null,
       };
     }

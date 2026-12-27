@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, ILike, IsNull, Not, Repository } from 'typeorm';
 import { DocumentNodeKind, DocumentTemplateType } from '@virtex/shared/types';
@@ -42,7 +42,6 @@ export const TEMPLATES_FOLDER_NAME = 'Plantillas';
 
 @Injectable()
 export class DocumentsService {
-  private readonly logger = new Logger(DocumentsService.name);
 
   constructor(
     @InjectRepository(DocumentNode)

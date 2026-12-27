@@ -9,8 +9,7 @@
     "emitDeclarationOnly": false,
     "rootDir": "../..",
     "types": ["node"],
-    "allowJs": true,
-    "checkJs": false
+    "allowJs": true
   },
   "include": ["./**/*.ts", "../../apps/backend/api/src/**/*.d.ts"],
   "exclude": ["../../node_modules"]

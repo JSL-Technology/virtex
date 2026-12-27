@@ -237,9 +237,17 @@ export class ProductFormPage implements OnInit {
   isEditMode = signal(false);
   readonly saving = signal(false);
   imagePreview = signal<string | ArrayBuffer | null>(null);
-  private productId: string | null = null;
 
   constructor() {
+    // Preselect the standard rate on a new product once the market's rates are known.
+    effect(() => {
+      const standard = this.taxRates()[0];
+      const control = this.productForm?.get('taxRate');
+      if (standard !== undefined && control && control.value === null && !this.isEditMode()) {
+        control.setValue(standard, { emitEvent: false });
+      }
+    });
+
     effect(() => {
       const idValue = this.id();
       if (idValue) {
@@ -356,15 +364,6 @@ export class ProductFormPage implements OnInit {
   /** The fixed taxes in force, to charge per unit beside the rate (FAC-TX-01). */
   readonly fixedTaxes = computed(() => this.invoicingRead.value()?.fixedTaxes ?? []);
   private readonly invoicingRead = refreshable(() => this.invoices.context());
-
-  /** Preselect the standard rate on a new product once the market's rates are known. */
-  private readonly presetRate = effect(() => {
-    const standard = this.taxRates()[0];
-    const control = this.productForm?.get('taxRate');
-    if (standard !== undefined && control && control.value === null && !this.isEditMode()) {
-      control.setValue(standard, { emitEvent: false });
-    }
-  });
 
   private readonly productRead = refreshable(() => this.inventoryService.getProductById(this.id()!), {
     answered: (product) => {

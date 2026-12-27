@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { StatusBarComponent } from './status-bar.component';
 import { StatusBarService, CurrentPeriod } from './status-bar.service';
 import { AuthService } from '../../core/services/auth';

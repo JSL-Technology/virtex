@@ -6,7 +6,7 @@ import {
   SearchResult,
   SearchResultGroup as BaseSearchResultGroup,
 } from '../../core/services/search.service';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { SearchResultTextService } from '../../core/services/search-result-text.service';
 import { ListShellComponent } from '../../shared/components/gestures';
 import { RecordLinkDirective } from '../../shared/components/record-link';
@@ -28,7 +28,6 @@ interface SearchResultGroup extends BaseSearchResultGroup {
 export class GlobalSearchPage implements OnInit {
   private route = inject(ActivatedRoute);
   private searchService = inject(SearchService);
-  private readonly translate = inject(TranslateService);
 
 
   // Íconos

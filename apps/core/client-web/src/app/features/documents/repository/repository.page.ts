@@ -126,6 +126,9 @@ export class RepositoryPage {
   readonly atRoot = computed(() => this.currentFolderId() === null);
 
   constructor() {
+    // The name field takes the focus when its row opens: the person just asked to type a name.
+    effect(() => this.folderInput()?.nativeElement.focus());
+
     this.reload();
   }
 
@@ -187,9 +190,7 @@ export class RepositoryPage {
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
-  /** The name field, focused when the row opens: the user just asked to type a name. */
   private readonly folderInput = viewChild<ElementRef<HTMLInputElement>>('folderInput');
-  private readonly focusFolderInput = effect(() => this.folderInput()?.nativeElement.focus());
 
   /** What the new folder will be called, as typed. The row stays open until the server agrees. */
   readonly folderName = signal('');

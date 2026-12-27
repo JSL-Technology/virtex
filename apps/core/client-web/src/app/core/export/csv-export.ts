@@ -42,7 +42,7 @@ export interface CsvExportOptions {
    *
    * Not to format numbers: a locale-formatted amount is text, and text does not add up.
    */
-  locale?: string;
+  locale: string;
   /** Rows written above the table: title, period, ledger, currency. */
   preamble?: CsvValue[][];
 }
@@ -76,9 +76,8 @@ function cell(value: CsvValue, delimiter: string): string {
 }
 
 /** The complete CSV text, BOM included, ready to be written to a file. */
-export function toCsv(rows: CsvValue[][], options: CsvExportOptions = {}): string {
-  const locale = options.locale || 'es';
-  const delimiter = delimiterFor(locale);
+export function toCsv(rows: CsvValue[][], options: CsvExportOptions): string {
+  const delimiter = delimiterFor(options.locale);
 
   const lines = [...(options.preamble ?? []), ...rows].map((row) =>
     row.map((value) => cell(value, delimiter)).join(delimiter),

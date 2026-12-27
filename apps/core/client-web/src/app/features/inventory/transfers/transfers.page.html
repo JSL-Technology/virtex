@@ -39,8 +39,8 @@
           <tr appRowLink [appRowMenu]="row">
             <td><a class="table-link" [routerLink]="['/inventory/transfers', row.id]">{{ row.number }}</a></td>
             <td>{{ row.date | vxDate: 'date' : true }}</td>
-            <td>{{ row.fromWarehouseName ?? '—' }}</td>
-            <td>{{ row.toWarehouseName ?? '—' }}</td>
+            <td>{{ row.fromWarehouseName }}</td>
+            <td>{{ row.toWarehouseName }}</td>
             <td class="numeric">{{ row.lineCount ?? 0 }}</td>
             <td>
               <vx-badge [tone]="tones[row.status]" [struck]="row.status === 'CANCELLED'">{{ 'inventory.common.status.' + row.status.toLowerCase() | translate }}</vx-badge>

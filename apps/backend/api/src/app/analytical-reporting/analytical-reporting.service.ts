@@ -1,7 +1,7 @@
 import { LEDGER_STATUSES_SQL } from '../contracts/accounting/ledger-statuses.contract';
 
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, SelectQueryBuilder } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { AnalyticalQueryDto, PaginationOptionsDto } from './dto/analytical-query.dto';
 import { Dimension } from '../dimensions/entities/dimension.entity';
 import { BadRequestError } from '../i18n/localized.exception';

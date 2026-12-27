@@ -4,7 +4,6 @@ import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { NotificationsService } from './notifications.service';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../security/principal';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { InModule } from '../shared/product-scope/product-scope';

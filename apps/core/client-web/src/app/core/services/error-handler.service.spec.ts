@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService, TranslateStore, provideMissingTranslationHandler } from '@ngx-translate/core';
 
 import { ErrorHandlerService } from './error-handler.service';
-import { TranslateModule, VirtexMissingTranslationHandler, VirtexTranslateStore } from '@virtex/shared/ui-i18n';
+import { VirtexMissingTranslationHandler, VirtexTranslateStore } from '@virtex/shared/ui-i18n';
 import es from '../../../assets/i18n/es.core.json';
 
 /**

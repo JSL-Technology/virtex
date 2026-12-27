@@ -10,8 +10,6 @@ import {
   FormBuilder,
   FormGroup,
   Validators,
-  AbstractControl,
-  ValidationErrors,
   ReactiveFormsModule,
 } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
@@ -54,9 +52,7 @@ import {
   companyPayload,
   onTaxpayerKindChanged,
 } from './company-form';
-import { GeoMismatchModalComponent } from '../../../shared/components/geo-mismatch-modal/geo-mismatch-modal.component';
 import { AuthButtonComponent } from '../components/auth-button/auth-button.component';
-import { AuthInputComponent } from '../components/auth-input/auth-input.component';
 import { LanguageService } from '../../../core/services/language';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { NotificationService } from '../../../core/services/notification';
@@ -223,15 +219,13 @@ export class RegisterPage implements OnInit {
   });
 
   constructor() {
-    /**
-     * Re-shape the fiscal fields whenever the country changes.
-     *
-     * The previous version fell back to `'^[A-Za-z0-9\\-\\s]+$'` when the country carried no
-     * pattern — and the country service supplied `'.*'` on any load failure — so a network hiccup
-     * silently disabled tax-id validation and the user was told their input was fine until the
-     * server rejected it. There is no fallback pattern now: the country's own pattern applies, and
-     * when no country is loaded the fields carry only `required`, which cannot pass silently.
-     */
+    // Re-shape the fiscal fields whenever the country changes.
+    //
+    // The previous version fell back to `'^[A-Za-z0-9\\-\\s]+$'` when the country carried no
+    // pattern — and the country service supplied `'.*'` on any load failure — so a network hiccup
+    // silently disabled tax-id validation and the user was told their input was fine until the
+    // server rejected it. There is no fallback pattern now: the country's own pattern applies, and
+    // when no country is loaded the fields carry only `required`, which cannot pass silently.
     effect(() => {
       const config = this.currentCountryConfig();
       if (!config || !this.registerForm) return;

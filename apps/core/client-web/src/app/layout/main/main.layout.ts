@@ -185,21 +185,6 @@ export class MainLayout implements OnInit {
 
   private readonly modals = inject(ModalStackService);
 
-  /** Open, the drawer is a dialog: the focus inside, and nothing behind it answering. */
-  private readonly drawerIsModal = afterRenderEffect((onCleanup) => {
-    if (!this.drawerOpen()) return;
-    const drawer = this.drawer().nativeElement;
-    const leave = this.modals.enter(drawer);
-    drawer.focus();
-    onCleanup(() => {
-      leave();
-      // A window opened from the drawer has the focus already, and keeps it.
-      const active = document.activeElement;
-      if (active === document.body || drawer.contains(active)) this.shell.querySelector<HTMLElement>(this.afterDrawer)?.focus();
-      this.afterDrawer = DRAWER_BUTTON;
-    });
-  });
-
   openDrawer(): void {
     this.openMenu.set(null);
     this.drawerOpen.set(true);
@@ -215,21 +200,36 @@ export class MainLayout implements OnInit {
     return new Date(org.gracePeriodEnd) > new Date();
   }
 
-  /**
-   * The company's brand — colour, typeface, logo — comes from the server whenever a company opens,
-   * so every member sees the brand its administrator saved, not whatever this browser cached.
-   */
-  private readonly brandingFollowsCompany = effect(() => {
-    const organizationId = this.authService.currentUser()?.organizationId ?? null;
-    if (!organizationId) return;
-    untracked(() => this.branding.follow(organizationId));
-  });
+  constructor() {
+    // Open, the drawer is a dialog: the focus inside, and nothing behind it answering.
+    afterRenderEffect((onCleanup) => {
+      if (!this.drawerOpen()) return;
+      const drawer = this.drawer().nativeElement;
+      const leave = this.modals.enter(drawer);
+      drawer.focus();
+      onCleanup(() => {
+        leave();
+        // A window opened from the drawer has the focus already, and keeps it.
+        const active = document.activeElement;
+        if (active === document.body || drawer.contains(active)) this.shell.querySelector<HTMLElement>(this.afterDrawer)?.focus();
+        this.afterDrawer = DRAWER_BUTTON;
+      });
+    });
 
-  /** The bell lists the active company's notices; a switch reloads them. */
-  private readonly notificationsFollowCompany = effect(() => {
-    const organizationId = this.authService.currentUser()?.organizationId ?? null;
-    untracked(() => this.notificationCenter.setActiveOrganization(organizationId));
-  });
+    // The company's brand — colour, typeface, logo — comes from the server whenever a company opens,
+    // so every member sees the brand its administrator saved, not whatever this browser cached.
+    effect(() => {
+      const organizationId = this.authService.currentUser()?.organizationId ?? null;
+      if (!organizationId) return;
+      untracked(() => this.branding.follow(organizationId));
+    });
+
+    // The bell lists the active company's notices; a switch reloads them.
+    effect(() => {
+      const organizationId = this.authService.currentUser()?.organizationId ?? null;
+      untracked(() => this.notificationCenter.setActiveOrganization(organizationId));
+    });
+  }
 
   ngOnInit(): void {
     this.notificationCenter.initialize();

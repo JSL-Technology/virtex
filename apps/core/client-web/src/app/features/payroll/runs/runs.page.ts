@@ -1,4 +1,3 @@
-import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
@@ -55,7 +54,6 @@ const STATUS_TONE: Record<PayrollRunStatusValue, VxTone> = {
 export class PayrollRunsPage {
   private readonly menuIntents = inject(DocumentIntentService);
   private readonly menuAuth = inject(AuthService);
-  private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly runsMenu: ListMenuConfig<PayrollRun> = {
     resource: 'payroll-runs',

@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
-import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { RouterLink } from '@angular/router';
@@ -44,7 +43,6 @@ const STATUS_TONE: Record<PurchaseRequisitionStatusValue, VxTone> = {
 })
 export class RequisitionsPage implements OnInit {
   private readonly menuIntents = inject(DocumentIntentService);
-  private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly requisitionsMenu: ListMenuConfig<PurchaseRequisition> = {
     resource: 'purchase-requisitions',

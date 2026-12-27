@@ -8,7 +8,7 @@ import { NotificationService } from '../../../core/services/notification';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { Product } from '../../../core/models/product.model';
 
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxAmountComponent } from '../../../shared/components/amount';
@@ -41,6 +41,7 @@ export class ProductsPage implements OnInit {
   private readonly router = inject(Router);
   private readonly datasetExport = inject(DatasetExportService);
   private readonly translate = inject(TranslateService);
+  private readonly locale = inject(LocaleStore);
   /** Selección múltiple de la lista; alimenta las acciones en lote del menú contextual. */
   readonly selection = inject<ListSelectionService<Product>>(ListSelectionService);
 
@@ -213,7 +214,7 @@ export class ProductsPage implements OnInit {
     ]);
     downloadCsv(
       reportFilename(this.translate.instant('inventory.products.export_file'), String(items.length)),
-      toCsv([header, ...rows], { locale: this.translate.getCurrentLang() }),
+      toCsv([header, ...rows], { locale: this.locale.locale() }),
     );
   }
 

@@ -62,15 +62,6 @@ function distinctWarehouses(group: AbstractControl): ValidationErrors | null {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StockTransferFormPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => (this.current()?.id ? `/inventory/transfers/${this.current()!.id}` : null),
-    ready: () => !!this.current(),
-    actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
-  });
 
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
@@ -128,6 +119,16 @@ export class StockTransferFormPage implements OnInit {
   readonly tone = computed<VxTone>(() => STOCK_DOCUMENT_TONE[this.status() ?? 'DRAFT']);
 
   protected readonly productChoices = inject(Choices).products('stock');
+
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => (this.current()?.id ? `/inventory/transfers/${this.current()!.id}` : null),
+      ready: () => !!this.current(),
+      actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
+    });
+  }
 
   get lines(): FormArray {
     return this.form.get('lines') as FormArray;

@@ -8,7 +8,6 @@ import {
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { IntercompanyService } from './intercompany.service';
 import { CreateIntercompanyTransactionDto } from './dto/create-intercompany-transaction.dto';

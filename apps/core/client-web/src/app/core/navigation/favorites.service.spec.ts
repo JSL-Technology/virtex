@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { HttpTestingController } from '@angular/common/http/testing';
 
 import { FavoritesService, MAX_FAVORITES } from './favorites.service';
+import { Star } from 'lucide-angular';
 import { ActiveModuleService, Destination } from '../modules/active-module.service';
 import { ModuleManifest } from '../modules/module-manifest';
 import { AuthService } from '../services/auth';
@@ -20,7 +21,7 @@ describe('FavoritesService', () => {
   const destinations = new Map<string, Destination>(
     ['/accounting/journals', '/accounting/ledgers', '/invoices', '/customers'].map((route) => [
       route,
-      { route, path: `/e/acme${route}`, labelKey: route, icon: null, module: contabilidad },
+      { route, path: `/e/acme${route}`, labelKey: route, icon: Star, module: contabilidad },
     ]),
   );
 

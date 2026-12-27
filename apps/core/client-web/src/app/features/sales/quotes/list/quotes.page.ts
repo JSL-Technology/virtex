@@ -1,5 +1,4 @@
 import { FormsModule } from '@angular/forms';
-import { NavigationActionsService } from '../../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../../shared/components/context-menu';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../../shared/components/branch-picker';
@@ -48,7 +47,6 @@ export const QUOTE_TONE: Record<QuoteStatusValue, VxTone> = {
 })
 export class QuotesPage implements OnInit {
   private readonly menuIntents = inject(DocumentIntentService);
-  private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly quotesMenu: ListMenuConfig<Quote> = {
     resource: 'quotes',

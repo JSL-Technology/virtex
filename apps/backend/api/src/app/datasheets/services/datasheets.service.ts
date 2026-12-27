@@ -7,7 +7,6 @@ import { DatasheetBook } from '../entities/datasheet-book.entity';
 import { DatasheetSheet } from '../entities/datasheet-sheet.entity';
 import { DatasheetVersion } from '../entities/datasheet-version.entity';
 import { DatasheetPermission, DatasheetAccessRole } from '../entities/datasheet-permission.entity';
-import { User } from '../../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../../security/principal';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 
@@ -41,8 +40,6 @@ export class DatasheetsService {
   constructor(
     @InjectRepository(DatasheetBook)
     private bookRepo: Repository<DatasheetBook>,
-    @InjectRepository(DatasheetSheet)
-    private sheetRepo: Repository<DatasheetSheet>,
     @InjectRepository(DatasheetVersion)
     private versionRepo: Repository<DatasheetVersion>,
     @InjectRepository(DatasheetPermission)

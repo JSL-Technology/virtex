@@ -2,9 +2,7 @@
 import { Controller, Get, Post, Body, Patch, Param, Query } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { LedgersService } from './ledgers.service';
-import { Ledger } from './entities/ledger.entity';
 import { CreateLedgerDto, UpdateLedgerDto } from './dto/ledger.dto';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';

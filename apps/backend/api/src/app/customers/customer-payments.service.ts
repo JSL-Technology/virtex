@@ -30,7 +30,6 @@ import {
 } from '../journal-entries/dto/create-journal-entry.dto';
 import {
   BadRequestError,
-  ConflictError,
   NotFoundError,
 } from '../i18n/localized.exception';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';

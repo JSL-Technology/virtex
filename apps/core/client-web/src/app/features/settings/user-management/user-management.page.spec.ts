@@ -2,17 +2,15 @@ import { TranslateService } from '@ngx-translate/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { of, throwError } from 'rxjs';
+import { of } from 'rxjs';
 import { UserManagementPage } from './user-management.page';
 import { UsersService, InviteUserDto, UpdateUserDto } from '../../../core/api/users.service';
-import { RolesService, Role } from '../../../core/api/roles.service';
+import { RolesService } from '../../../core/api/roles.service';
 import { NotificationService } from '../../../core/services/notification';
 import { WebSocketService } from '../../../core/services/websocket.service';
 import { AuthService } from '../../../core/services/auth';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { LucideAngularModule, UserPlus, Save, X, Send, User, History, Trash2, Key, Search, Filter, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, FilePenLine, Ban, UserCog, Mail, ChevronLeft, ChevronRight, Plus, RefreshCw, Power, PowerOff, Building, Lock, Archive, UserCheck, Zap, FileInput, FileOutput, UserCircle2, LogOut } from 'lucide-angular';
-import { User as ApiUser } from '../../../shared/interfaces/user.interface';
 import { UserStatus } from '../../../shared/enums/user-status.enum';
 import { authServiceMock } from '../../../../testing/service-mocks';
 import { ContextMenuService } from '../../../shared/components/context-menu';
@@ -34,8 +32,6 @@ const mockRoles: any[] = [
 describe('UserManagementPage', () => {
   let component: UserManagementPage;
   let fixture: ComponentFixture<UserManagementPage>;
-  let usersService: UsersService;
-  let notificationService: NotificationService;
 
   const mockUsersService = {
     getUsers: jest.fn(() => of({ data: mockUsers, total: mockUsers.length })),
@@ -118,8 +114,6 @@ describe('UserManagementPage', () => {
 
     fixture = TestBed.createComponent(UserManagementPage);
     component = fixture.componentInstance;
-    usersService = TestBed.inject(UsersService);
-    notificationService = TestBed.inject(NotificationService);
     fixture.detectChanges();
   });
 
@@ -258,7 +252,7 @@ describe('UserManagementPage', () => {
    * step-up occurred, means a mutation cannot quietly be re-scoped to something weaker.
    */
   describe('re-authentication', () => {
-    it.each([
+    it.each<[string, StepUpActionId, () => void]>([
       ['invite', 'invite_user', () => {
         component.openInviteModal();
         component.userForm.patchValue({ firstName: 'A', lastName: 'B', email: 'a@b.com', roleId: '1' });
@@ -289,7 +283,7 @@ describe('UserManagementPage', () => {
      * `es2016`, where TypeScript downlevels `await` into the patched promise and `tick()` does
      * flush it: the test passed against a build of the component that production never runs.
      */
-    ])('requires step-up before %s', async (_label: string, action: StepUpActionId, act: () => void) => {
+    ])('requires step-up before %s', async (_label, action, act) => {
       act();
       // One turn of the microtask queue per `await` the page performs before the step-up call.
       await Promise.resolve();

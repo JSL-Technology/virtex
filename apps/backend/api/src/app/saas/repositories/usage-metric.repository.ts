@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { SaasResource } from '../enums/saas-resource.enum';
 import { UsageMetric } from '../entities/usage-metric.entity';
@@ -6,7 +6,6 @@ import { returnedRows } from '../../shared/database/returned-rows';
 
 @Injectable()
 export class UsageMetricRepository {
-  private readonly logger = new Logger(UsageMetricRepository.name);
 
   /**
    * Atomically increments usage count.

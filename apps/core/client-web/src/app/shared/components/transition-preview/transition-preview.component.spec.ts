@@ -1,7 +1,6 @@
 import { CONSENT_WINDOW } from '@virtex/shared/ui-consent';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { TransitionPreviewComponent } from './transition-preview.component';
 import { TransitionPreview } from '@virtex/shared/types';
 import { anyoneWhoCan } from '../../../../testing/screen-access';

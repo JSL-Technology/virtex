@@ -1,7 +1,6 @@
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DocumentTypeForApproval } from '@virtex/shared/types';
-import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../../currencies/exchange-rate-resolver.testing';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';

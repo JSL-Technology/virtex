@@ -9,11 +9,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
 import {
   type LucideIconData,
   AlertTriangle,
@@ -33,7 +31,7 @@ import {
   Share2,
   X,
 } from 'lucide-angular';
-import { TranslateModule, FormatService } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
 import type { FlowDocumentTypeValue, FlowStatusKind } from '@virtex/shared/types';
 import { FlowCanvasComponent, FlowCanvasEdge, FlowCanvasNode, layeredLayout } from '../../shared/flow';
 import { relationshipMapPath } from '../../shared/components/relationship-map-link';
@@ -121,6 +119,7 @@ export class RelationshipMapPage {
   private readonly destinations = inject(Destinations);
   private readonly router = inject(Router);
   private readonly format = inject(FormatService);
+  private readonly locale = inject(LocaleStore);
   private readonly translate = inject(TranslateService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
@@ -203,11 +202,6 @@ export class RelationshipMapPage {
 
   // ── Derived view ──
 
-  /** Bumps on a language change, so labels translated with `instant` are recomputed. */
-  private readonly lang = toSignal(this.translate.onLangChange.pipe(map((event) => event.lang)), {
-    initialValue: this.translate.getCurrentLang(),
-  });
-
   private readonly nodeByKey = computed(() => new Map((this.map()?.nodes ?? []).map((n) => [n.key, n])));
 
   /** Nodes and edges after the postings filter. The root is always kept. */
@@ -223,7 +217,7 @@ export class RelationshipMapPage {
   readonly hiddenPostings = computed(() => (this.map()?.nodes.length ?? 0) - this.visible().nodes.length);
 
   private readonly matches = computed(() => {
-    this.lang();
+    this.locale.language();
     const term = this.filter().trim().toLowerCase();
     if (!term) return null;
     const hits = new Set<string>();
@@ -287,7 +281,7 @@ export class RelationshipMapPage {
   });
 
   readonly canvasEdges = computed<FlowCanvasEdge<FlowEdge>[]>(() => {
-    this.lang();
+    this.locale.language();
     const around = this.neighbourhood();
     const selected = this.selectedKey();
     return this.visible().edges.map((edge) => {
@@ -452,7 +446,7 @@ export class RelationshipMapPage {
     // (QA R3-B10). This page had its own comma-only dialect.
     downloadCsv(
       `${this.translate.instant('relationship_map.csv.file')}-${(root.number ?? root.id).replace(/[^\w.-]+/g, '_')}.csv`,
-      toCsv([header, ...lines], { locale: this.translate.getCurrentLang() }),
+      toCsv([header, ...lines], { locale: this.locale.locale() }),
     );
   }
 

@@ -306,16 +306,6 @@ export class InvoiceDetailPage implements OnInit {
     return Number(net) + Number(item.taxAmount || 0);
   }
 
-  /**
-   * What a list row's menu asked of this invoice (QA R3-B08): the same methods its own buttons run,
-   * with their dialogs, checks and messages, once the invoice has loaded.
-   */
-  private readonly intents = handleDocumentIntents({
-    route: () => (this.id() ? `/invoices/${this.id()}` : null),
-    ready: () => this.invoice()?.id === this.id(),
-    actions: injectDocumentActions(() => this.actions()),
-  });
-
   /** What can be done with the document: declared once, for its bar and for its row in the list. */
   protected readonly actions = computed<MenuItem[]>(() => {
     const invoice = this.invoice();
@@ -349,6 +339,14 @@ export class InvoiceDetailPage implements OnInit {
   }
 
   constructor() {
+    // What a list row's menu asked of this invoice (QA R3-B08): the same methods its own buttons run,
+    // with their dialogs, checks and messages, once the invoice has loaded.
+    handleDocumentIntents({
+      route: () => (this.id() ? `/invoices/${this.id()}` : null),
+      ready: () => this.invoice()?.id === this.id(),
+      actions: injectDocumentActions(() => this.actions()),
+    });
+
     // An issued invoice is read here, not edited: when a payment or a credit note lands from
     // another tab, its balance and status follow (QA M-06: it stayed «parcial» after being paid).
     refreshWhenStale(() => {

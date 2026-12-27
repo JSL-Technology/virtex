@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { Router } from '@angular/router';
 import { throwError } from 'rxjs';
 import { StepConfiguration } from './step-configuration';

@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { InvoicesListPage } from './list.page';
 import { Invoice, InvoicesService, PaginatedInvoices } from '../../../core/services/invoices';
 import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';

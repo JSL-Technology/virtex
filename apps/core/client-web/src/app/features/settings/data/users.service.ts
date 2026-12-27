@@ -26,9 +26,10 @@ export interface UpdateProfileDto {
   preferredLanguage?: string;
   /** This person's date, number and time format; `null` returns every field to the company's. */
   regionalFormat?: RegionalFormat | null;
-  phone?: string;
-  jobTitle?: string;
-  email?: string;
+  /** `null` erases it. */
+  phone?: string | null;
+  /** `null` erases it. */
+  jobTitle?: string | null;
 }
 
 // Interfaz para la respuesta paginada

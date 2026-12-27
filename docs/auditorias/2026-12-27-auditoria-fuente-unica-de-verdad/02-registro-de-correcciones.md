@@ -364,3 +364,32 @@ Con las copias puestas otra vez a mano, los dos controles fallan y dicen el arch
 **Qué cambió.** `totalBilled` sale de la petición, de la entidad y del cliente web. Mandarlo da un 400. Era también el hallazgo TES-11 de la auditoría del 7 de noviembre, en su parte de clientes.
 
 **Control.** `create-customer.dto.spec.ts` y `check:schema-drift`, que avisa si la columna sobrevive a la versión siguiente.
+
+## FU-02 · Las reglas del compilador
+
+**Al ir a corregirlo apareció más.** La excepción del cliente web no era la única. También aflojaban la base el servidor, que callaba los nombres sin usar, y la caja, que dejaba fuera tres reglas. La web y la caja, además, llevaban escritas por separado las mismas opciones de Angular.
+
+Al quitar las excepciones salieron 114 errores en la web y 131 nombres sin usar en el servidor. No eran solo descuidos:
+
+| Lo que señaló el compilador | Qué pasaba de verdad |
+|---|---|
+| Las llaves de acceso de la cuenta se leían y no se usaban | El mismo teléfono se podía registrar dos veces como llave de acceso |
+| El idioma del traductor puede no estar listo | Cada pantalla resolvía el idioma por su cuenta. En una empresa dominicana, un estado financiero se descargaba separado por punto y coma, y los datos de un gráfico, por comas |
+| 22 servicios que una clase pedía y no usaba | Unían módulos que no se necesitan. Las dependencias prohibidas bajan de 985 a 954 |
+| El teléfono y el cargo del perfil pueden venir vacíos | El servidor decía que no, y los recibe así cada vez que alguien los borra |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Quitar solo `strict: false` de la web habría dejado las otras dos, y las opciones de Angular escritas dos veces.
+- *¿Quién es el dueño?* `tsconfig.base.json`; para la web y la caja, `tsconfig.angular.json`, que la amplía.
+- *¿Qué impide que vuelva?* El compilador señala el error, y un control impide que un proyecto afloje la regla para callarlo.
+- *¿Se puede desplegar sin parar?* Sí. No cambia la base ni ninguna respuesta.
+
+**Qué cambió**
+- Queda una sola excepción, en el servidor y con su motivo escrito: los campos de una entidad o de una petición los rellena la librería, no el constructor.
+- Registrar una llave de acceso manda las que la cuenta ya tiene, y el dispositivo se niega a repetirla. La pantalla dice «Este dispositivo ya tiene una llave de acceso de tu cuenta».
+- Las listas («A, B y C»), el orden alfabético y el separador de un CSV salen del idioma de la persona y del país de la empresa, que resuelve `LocaleStore`. El idioma del navegador ya no cuenta.
+- Quien trabaja en español en una empresa dominicana descarga siempre los CSV separados por comas, como los espera Excel donde los decimales llevan punto.
+
+**Prueba.** `webauthn.service.spec.ts` y `auth.spec.ts`, para la llave repetida. Con `strict: false` puesto otra vez en la web, el control falla y dice el archivo y la línea.
+
+**Control.** `verify:single-source` (regla `compiler-rules`): ningún `tsconfig` cambia una regla del compilador fuera de los dos archivos dueños.
