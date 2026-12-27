@@ -1,17 +1,16 @@
 import { randomUUID, webcrypto } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 import { EcfOfflineProfile, buildTillEcf, ecfSchemaName, signTillEcf } from '@virtex/shared/ecf';
 import { netTenders, percentageOf, roundAmount, sumAmounts } from '@virtex/shared/money';
 import { OfflineSigningKit, createDeviceKeyPair, deviceKeyFingerprint, devicePublicKey, internalNumberOf, openSigningKey } from '@virtex/shared/offline-signing';
 import {
   AppRoleHarness,
-  createTestOrganization,
   describeWithDb,
   openAppRoleHarness,
   purgeFiscalRecords,
 } from './common/database/testing/integration-db';
+import { createTestTaxpayer, uniqueTestTaxId } from './common/database/testing/test-taxpayer';
+import { testSigningCertificate } from './common/testing/test-signing-certificate';
 import { IssuedFiscalNumbersRegistry } from './contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { SelfIssuedPurchaseRegistry } from './contracts/fiscal-records/self-issued-purchase.contract';
 import { DgiiOfflineIssuingService } from './einvoicing/regimes/do/dgii-offline-issuing.service';
@@ -60,8 +59,10 @@ type Settlement = Array<{ method: 'cash' | 'card' | 'transfer' | 'other'; amount
 describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1)', () => {
   jest.setTimeout(120_000);
 
-  const FIXTURES = join(__dirname, '../../../../../tools/fixtures/signing-certificates');
-  const RNC = '131190316';
+  // The company's RNC is the suite's own, drawn for this run, and so is the certificate made for it:
+  // the RNC of a file on disk was shared with two other suites, which then could not run at once
+  // (`UQ_organizations_tax_id_country`).
+  const RNC = uniqueTestTaxId('DO');
   const TILL = 'CAJA-1';
   const HOUR = 3_600_000;
   const CASHIER = randomUUID();
@@ -88,7 +89,10 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   let audited: Array<{ entity: string; after: Record<string, unknown> }> = [];
 
   const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService);
-  const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
+  const certificate = vault.parsePkcs12(
+    testSigningCertificate({ country: 'DO', taxId: RNC, name: 'Emisor QA SRL', password: 'virtex-pruebas' }),
+    'virtex-pruebas',
+  );
   const signer = new EcfSignerService();
   const schema = new DgiiSchemaValidatorService();
 
@@ -140,11 +144,11 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     sent = [];
     audited = [];
     answer = async () => ({ status: 'ACCEPTED', messages: [], trackingId: randomUUID() });
-    organizationId = await createTestOrganization(db.admin, 'QA-Firma-Caja');
+    ({ id: organizationId } = await createTestTaxpayer(db.admin, 'QA-Firma-Caja', { taxId: RNC }));
     await db.admin.query(
-      `UPDATE organizations SET country = 'DO', tax_id = $2, legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1',
+      `UPDATE organizations SET legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1',
               timezone = 'America/Santo_Domingo', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`,
-      [organizationId, RNC],
+      [organizationId],
     );
     await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
     const product = async (name: string, kind: string, price: number): Promise<string> =>
@@ -386,7 +390,11 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
       };
       const profile = device.kit.profile as unknown as EcfOfflineProfile;
       await refused(withDocument((await signTillEcf(profile, sale, signingKey(device.kit, forged.privateKey))).xml), 'einvoicing.do.offline_document_signature_invalid');
-      const stranger = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-101010632.p12')), 'virtex-pruebas');
+      // Another company's certificate, valid in itself.
+      const stranger = vault.parsePkcs12(
+        testSigningCertificate({ country: 'DO', taxId: uniqueTestTaxId('DO'), name: 'Distribuidora del Cibao SRL', password: 'virtex-pruebas' }),
+        'virtex-pruebas',
+      );
       const der = stranger.certificatePem.replace(/-----[^-]+-----|\s/g, '');
       await refused(
         withDocument((await signTillEcf(profile, sale, { ...signingKey(device.kit, forged.privateKey), certificate: der })).xml),

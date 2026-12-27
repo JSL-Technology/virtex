@@ -37,6 +37,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { GroupScope } from '../shared/tenancy/group-scope';
 import type { AuthenticatedUser } from '../security/principal';
 import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
+import { assignTestTaxId } from '../common/database/testing/test-taxpayer';
 
 /**
  * Consolidated statements: NIIF 10 and NIC 21.
@@ -626,7 +627,13 @@ describeWithDb('group consolidation', () => {
 
   it('eliminates a sale from the parent to the subsidiary: revenue, cost and the open balances', async () => {
     await tradeBothCompanies();
-    await db.admin.query(`UPDATE organizations SET tax_id = CASE id WHEN $1 THEN '101010101' WHEN $2 THEN '76.123.456-7' END WHERE id IN ($1, $2)`, [parentId, subsidiaryId]);
+    // RNCs of their own, drawn for this run (fixed ones collided with other suites' companies,
+    // `UQ_organizations_tax_id_country`). Each side writes the other's with different separators: the
+    // match is on the digits.
+    const parentRnc = await assignTestTaxId(db.admin, parentId);
+    const subsidiaryRnc = await assignTestTaxId(db.admin, subsidiaryId, {
+      written: (rnc) => `${rnc.slice(0, 1)}.${rnc.slice(1, 3)}.${rnc.slice(3, 8)}-${rnc.slice(8)}`,
+    });
     await setCompanySettings(db.admin, parentId, { defaultAccountsReceivableId: parentAccount['receivable'], defaultSalesRevenueId: parentAccount['revenue'] });
     await setCompanySettings(db.admin, subsidiaryId, { defaultAccountsPayableId: subAccount['payable'] });
 
@@ -635,7 +642,7 @@ describeWithDb('group consolidation', () => {
       { accountId: parentAccount['receivable'], debit: 500 },
       { accountId: parentAccount['revenue'], credit: 500 },
     ]);
-    const [{ id: customerId }] = await db.admin.query(`INSERT INTO customers ("companyName", "taxId", organization_id) VALUES ('QA Subsidiaria', '761234567', $1) RETURNING id`, [parentId]);
+    const [{ id: customerId }] = await db.admin.query(`INSERT INTO customers ("companyName", "taxId", organization_id) VALUES ('QA Subsidiaria', $2, $1) RETURNING id`, [parentId, subsidiaryRnc]);
     await db.admin.query(
       `INSERT INTO invoices (organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total, balance,
                              total_in_base_currency, version, customer_id, status, exchange_rate, currency_code)
@@ -647,7 +654,7 @@ describeWithDb('group consolidation', () => {
       { accountId: subAccount['expense'], debit: 30_000 },
       { accountId: subAccount['payable'], credit: 30_000 },
     ]);
-    const [{ id: supplierId }] = await db.admin.query(`INSERT INTO suppliers (name, "taxId", organization_id) VALUES ('QA Matriz', '101-01010-1', $1) RETURNING id`, [subsidiaryId]);
+    const [{ id: supplierId }] = await db.admin.query(`INSERT INTO suppliers (name, "taxId", organization_id) VALUES ('QA Matriz', $2, $1) RETURNING id`, [subsidiaryId, `${parentRnc.slice(0, 3)}-${parentRnc.slice(3, 8)}-${parentRnc.slice(8)}`]);
     await db.admin.query(
       `INSERT INTO vendor_bills (organization_id, vendor_id, date, "dueDate", total, balance, status, currency_code, exchange_rate, total_in_base_currency,
                                  version, services_amount, goods_amount, tax_amount, tax_withheld, income_tax_withheld, tax_to_cost, tax_proportional,

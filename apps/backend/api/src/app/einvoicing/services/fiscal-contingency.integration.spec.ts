@@ -1,13 +1,13 @@
 import { ConfigService } from '@nestjs/config';
 import {
   AppRoleHarness,
-  createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   newId,
   openAppRoleHarness,
   purgeFiscalRecords,
 } from '../../common/database/testing/integration-db';
+import { createTestTaxpayer } from '../../common/database/testing/test-taxpayer';
 import { CertificateVaultService } from './certificate-vault.service';
 import { FiscalRangeService } from './fiscal-range.service';
 import { FiscalSubmissionService } from './fiscal-submission.service';
@@ -167,8 +167,8 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     verdict = { status: 'ACCEPTED', trackingId: 'TRACK-R', messages: [] };
     refused = () => false;
     ready = async () => undefined;
-    organizationId = await createTestOrganization(db.admin, 'QA-Contingencia');
-    await db.admin.query(`UPDATE organizations SET country = 'DO', tax_id = '131234569' WHERE id = $1`, [organizationId]);
+    // An RNC of its own, drawn for this run: a fixed one is shared with other suites (`UQ_organizations_tax_id_country`).
+    ({ id: organizationId } = await createTestTaxpayer(db.admin, 'QA-Contingencia'));
     await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
     [{ id: customerId }] = await db.admin.query(
       `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Cliente QA', $1, '101123451') RETURNING id`,

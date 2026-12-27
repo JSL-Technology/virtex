@@ -1,11 +1,11 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import {
   AppRoleHarness,
-  createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../../../common/database/testing/integration-db';
+import { createTestTaxpayer } from '../../../common/database/testing/test-taxpayer';
 import { IssuedFiscalNumbersRegistry } from '../../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../../../invoices/issued-fiscal-numbers.source';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from '../../entities/fiscal-document-event.entity';
@@ -89,11 +89,9 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
     voidAtDgii.mockReset();
     offeredAtDgii.mockReset();
     offeredAtDgii.mockResolvedValue({ offered: true, environment: 'TesteCF' });
-    organizationId = await createTestOrganization(db.admin, 'QA-ANECF');
-    await db.admin.query(`UPDATE "organizations" SET "country" = 'DO', "tax_id" = $2 WHERE "id" = $1`, [
-      organizationId,
-      `1${String(Date.now()).slice(-8)}`,
-    ]);
+    // An RNC of its own, valid and drawn for this test: one from the clock had no check digit, and two
+    // workers in the same millisecond held the same one (`UQ_organizations_tax_id_country`).
+    ({ id: organizationId } = await createTestTaxpayer(db.admin, 'QA-ANECF'));
     // E31 1–100 in force, with number 1 already on a document.
     await db.uow.within(organizationId, () => db.uow.transaction((manager) =>
       ranges.register(manager, { organizationId, countryCode: 'DO', documentType: 'E31', startsAt: 1, endsAt: 100, validUntil: '2027-12-31', today: TODAY }),

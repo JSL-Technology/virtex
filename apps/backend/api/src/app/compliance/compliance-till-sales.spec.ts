@@ -2,12 +2,12 @@ import { ReturnsService } from './returns/returns.service';
 import { ReturnDatasetFactory } from './returns/return-dataset';
 import {
   AppRoleHarness,
-  createTestOrganization,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
   purgeFiscalRecords,
 } from '../common/database/testing/integration-db';
+import { createTestTaxpayer } from '../common/database/testing/test-taxpayer';
 
 /**
  * FAC-CMP-01 / INV-01 (audit 2026-11-07): the 607 and the 608 answered 500 for EVERY Dominican tenant.
@@ -22,8 +22,9 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    organizationId = await createTestOrganization(db.admin, 'dgii-till');
-    await db.admin.query(`UPDATE organizations SET country = 'DO', tax_id = '131246753', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`, [organizationId]);
+    // An RNC of its own, drawn for this run: a fixed one is shared with other suites (`UQ_organizations_tax_id_country`).
+    ({ id: organizationId } = await createTestTaxpayer(db.admin, 'dgii-till'));
+    await db.admin.query(`UPDATE organizations SET fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`, [organizationId]);
     const sale = (ncf: string, status: string, voidReason: string | null) =>
       db.admin.query(
         `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",

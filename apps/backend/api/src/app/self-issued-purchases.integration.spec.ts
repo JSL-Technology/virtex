@@ -13,11 +13,11 @@ import { AuditLog } from './audit/entities/audit-log.entity';
 import { AccountBalancesService } from './chart-of-accounts/account-balances.service';
 import {
   AppRoleHarness,
-  createTestOrganization,
   describeWithDb,
   openAppRoleHarness,
   purgeFiscalRecords,
 } from './common/database/testing/integration-db';
+import { createTestTaxpayer } from './common/database/testing/test-taxpayer';
 import { IssuedFiscalNumbersRegistry } from './contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { PurchaseFiscalRecordsRegistry } from './contracts/fiscal-records/purchase-fiscal-records.registry';
 import { ReceivedDocumentAnswerRegistry } from './contracts/fiscal-records/received-document-answer.contract';
@@ -63,7 +63,8 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
 
   /** Two people with a valid cédula and one with none; the second is the first corrected. */
   const CEDULA = '00100000017';
-  const RNC = '131234569';
+  /** The company's RNC, drawn for each test: a fixed one is shared with other suites (`UQ_organizations_tax_id_country`). */
+  let RNC: string;
 
   let db: AppRoleHarness;
   let payables: AccountsPayableService;
@@ -192,10 +193,10 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
     approval = null;
     sent = [];
     verdict = { status: 'ACCEPTED', messages: [] };
-    organizationId = await createTestOrganization(db.admin, 'QA-Compras');
+    ({ id: organizationId, taxId: RNC } = await createTestTaxpayer(db.admin, 'QA-Compras'));
     await db.admin.query(
-      `UPDATE organizations SET country = 'DO', tax_id = $2, legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1' WHERE id = $1`,
-      [organizationId, RNC],
+      `UPDATE organizations SET legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1' WHERE id = $1`,
+      [organizationId],
     );
     [{ today }] = await db.admin.query(`SELECT to_char(now() AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD') AS today`);
     const accounts = new Map<string, string>();

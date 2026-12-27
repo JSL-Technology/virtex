@@ -13,6 +13,7 @@ import {
   newId,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
+import { createTestTaxpayer } from '../../common/database/testing/test-taxpayer';
 import { stateTestBooksCurrency } from '../../organizations/contracts/organization-settings.testing';
 import { I18nService } from '../../i18n/i18n.service';
 import { runWithLanguage } from '../../i18n/request-locale';
@@ -27,6 +28,8 @@ describeWithDb('the electronic fiscal archive', () => {
   let db: AppRoleHarness;
   let service: FiscalArchiveService;
   let organizationId: string;
+  /** The company's RNC, drawn for this run: a fixed one is shared with other suites (`UQ_organizations_tax_id_country`). */
+  let rnc: string;
   let otherOrganizationId: string;
   let folder: string;
 
@@ -75,9 +78,8 @@ describeWithDb('the electronic fiscal archive', () => {
     db = await openAppRoleHarness();
     folder = mkdtempSync(join(tmpdir(), 'fiscal-archive-'));
     service = new FiscalArchiveService(db.uow, new I18nService());
-    organizationId = await createTestOrganization(db.admin, 'QA-ARCHIVO');
+    ({ id: organizationId, taxId: rnc } = await createTestTaxpayer(db.admin, 'QA-ARCHIVO'));
     otherOrganizationId = await createTestOrganization(db.admin, 'QA-ARCHIVO-OTRA');
-    await db.admin.query(`UPDATE organizations SET country = 'DO', tax_id = '130456781' WHERE id = $1`, [organizationId]);
 
     const accepted = await submission(organizationId, { number: 'E310000000001', createdAt: '2026-11-30T15:00:00Z', payload: SIGNED });
     await db.admin.query(
@@ -121,7 +123,7 @@ describeWithDb('the electronic fiscal archive', () => {
   it('hands over a year whole: each signed document as it was, its answers and its record', () =>
     db.asTenant(organizationId, async () => {
       const archive = await open('2026');
-      expect(archive.fileName).toBe('130456781_archivo-fiscal_2026.zip');
+      expect(archive.fileName).toBe(`${rnc}_archivo-fiscal_2026.zip`);
       expect(archive.files).toEqual([
         'LEEME.txt',
         'SHA256SUMS.txt',
@@ -146,7 +148,7 @@ describeWithDb('the electronic fiscal archive', () => {
       expect(record.submission).toMatchObject({ fiscal_number: 'E310000000001', status: 'ACCEPTED', tracking_id: 'TRACK-1', response: { estado: 'Aceptado' } });
       expect(record.submission).not.toHaveProperty('payload');
       expect(record.history).toEqual(expect.any(Array));
-      expect(archive.text('LEEME.txt')).toContain('Identificación fiscal: 130456781');
+      expect(archive.text('LEEME.txt')).toContain(`Identificación fiscal: ${rnc}`);
     }));
 
   it('proves itself: every file is in SHA256SUMS.txt with its digest, and the index points at real files', () =>
@@ -195,7 +197,7 @@ describeWithDb('the electronic fiscal archive', () => {
   it('gives one month alone, in the language of whoever asks, and never another company’s', () =>
     db.asTenant(organizationId, async () => {
       const archive = await open('2026-11', 'en');
-      expect(archive.fileName).toBe('130456781_fiscal-archive_2026-11.zip');
+      expect(archive.fileName).toBe(`${rnc}_fiscal-archive_2026-11.zip`);
       expect(archive.files).toContain('issued/2026-11/E310000000001.xml');
       expect(archive.files.some((path) => path.includes('2026-12'))).toBe(false);
       expect(archive.text('index.csv')).toContain('Issued,E31,E310000000001,2026-11-30,101010632,"Cliente, S.R.L."');

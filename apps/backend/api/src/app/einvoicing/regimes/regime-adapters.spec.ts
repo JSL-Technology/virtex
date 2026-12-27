@@ -26,6 +26,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
+import { assignTestTaxId, uniqueTestTaxId } from '../../common/database/testing/test-taxpayer';
 
 /**
  * The six regime adapters, end to end: build the document the authority's schema describes, seal it
@@ -96,13 +97,14 @@ describeWithDb('the six regime adapters', () => {
         // A Colombian issuer, as its NIT and its clock say; each adapter is handed the market it serves.
         country: 'CO',
         legalName: `Emisor ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        taxId: '900123456',
         address: 'Av. Siempre Viva 742',
         timezone: 'America/Bogota',
         industry: 'Comercio',
       }),
     );
     organizationId = organization.id;
+    // A NIT of its own, drawn for this test: a fixed one collides with any other company holding it.
+    await assignTestTaxId(db.admin, organizationId, { country: 'CO' });
 
     const customer = await db.admin.getRepository(Customer).save(
       db.uow.getRepository(Customer).create({
@@ -162,7 +164,7 @@ describeWithDb('the six regime adapters', () => {
   });
 
   /**
-   * Re-stamp the issuer with the identifier its own authority validates.
+   * Move the issuer to `country`, with an identifier of that market drawn for it (returned).
    *
    * These are not interchangeable and each builder checks its own: a NIT is 9 digits plus a check
    * digit, a RUC 11, a CNPJ 14, a RUT carries a check character, a CUIT 11. An issuer carrying the
@@ -170,8 +172,10 @@ describeWithDb('the six regime adapters', () => {
    * cannot serve seven markets. The identifier is its market's, so the issuer moves to that market
    * with it.
    */
-  const issuerIs = (country: string, taxId: string, extra: Partial<Organization> = {}) =>
-    db.admin.getRepository(Organization).update(organizationId, { country, taxId, ...extra });
+  const issuerIs = async (country: string, extra: Partial<Organization> = {}): Promise<string> => {
+    await db.admin.getRepository(Organization).update(organizationId, { country, ...extra });
+    return assignTestTaxId(db.admin, organizationId, { country });
+  };
 
   const buyerIs = (taxId: string) =>
     db.admin.getRepository(Customer).update(customerId, { taxId });
@@ -303,6 +307,8 @@ describeWithDb('the six regime adapters', () => {
 
     it('names the document as SUNAT identifies it, and signs inside the UBL extension', () =>
       db.asTenant(organizationId, async () => {
+        // A Peruvian issuer, with a RUC: the key below was a Colombian NIT, which SUNAT never issued.
+        const ruc = await issuerIs('PE');
         await withSeries();
 
         const built = await adapter().build(
@@ -310,7 +316,7 @@ describeWithDb('the six regime adapters', () => {
         );
 
         // `RUC-Tipo-Serie-Correlativo`. SUNAT rejects a submission on this before reading it.
-        expect(built.documentKey).toBe('900123456-01-F001-00000123');
+        expect(built.documentKey).toBe(`${ruc}-01-F001-00000123`);
 
         const sealed = adapter().seal(built, certificate);
         expect(sealed.payload).toContain('ExtensionContent');
@@ -386,14 +392,14 @@ describeWithDb('the six regime adapters', () => {
   describe('Chile — SII', () => {
     const adapter = () => new SiiRegimeAdapter(vault, signatures, transport, ranges);
 
-    /** A CAF with its own RSA key, as the SII issues one. */
-    const caf = () => {
+    /** A CAF with its own RSA key, as the SII issues one, to the issuer with that RUT. */
+    const caf = (rut = uniqueTestTaxId('CL')) => {
       const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
       const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
       return {
         pem,
         xml:
-          '<AUTORIZACION><CAF version="1.0"><DA><RE>76192083-9</RE><RS>EMISOR</RS>' +
+          `<AUTORIZACION><CAF version="1.0"><DA><RE>${rut.slice(0, -1)}-${rut.slice(-1)}</RE><RS>EMISOR</RS>` +
           '<TD>33</TD><RNG><D>1</D><H>100</H></RNG><FA>2026-01-15</FA></DA>' +
           `<RSASK>${pem}</RSASK></CAF></AUTORIZACION>`,
       };
@@ -401,7 +407,8 @@ describeWithDb('the six regime adapters', () => {
 
     it('seals the timbre with the CAF key and the document with the certificate', () =>
       db.asTenant(organizationId, async () => {
-        const authorisation = caf();
+        const rut = await issuerIs('CL');
+        const authorisation = caf(rut);
         await registerRange({
           organizationId,
           countryCode: 'CL',
@@ -417,7 +424,6 @@ describeWithDb('the six regime adapters', () => {
           originComuna: 'Providencia',
           originCity: 'Santiago',
         });
-        await issuerIs('CL', '761920839');
         await buyerIs('770123456');
 
         const built = await adapter().build(
@@ -508,7 +514,7 @@ describeWithDb('the six regime adapters', () => {
           municipalityCode: '3550308',
           numericCode: '12345678',
         });
-        await issuerIs('BR', '12345678000195');
+        await issuerIs('BR');
         await buyerIs('98765432000110');
 
         const built = await adapter().build(

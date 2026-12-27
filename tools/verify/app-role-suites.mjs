@@ -19,7 +19,12 @@
  *   - a suite with a database is neither migrated nor on the list (a new suite starts migrated);
  *   - a suite on the list is migrated or gone (take it off: the list only shrinks);
  *   - a suite opens the harness and never closes it (its pools stay open and jest has to kill the
- *     worker, which hides the next leak).
+ *     worker, which hides the next leak);
+ *   - a suite writes a company's identifier itself (F-30). A company's identifier is unique in its
+ *     market (`UQ_organizations_tax_id_country`): two suites that wrote the same one could not run at
+ *     once, and a run cut off before its clean-up broke the next. A suite takes one of its own,
+ *     drawn, from `common/database/testing/test-taxpayer.ts`, the only writer. A suite on a database
+ *     of its own (`openMigrationProbe`) shares it with nobody, and may.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -56,6 +61,20 @@ for (const f of dbSuites) {
 for (const f of migrated) {
   const text = readFileSync(f, 'utf8');
   if (/openAppRoleHarness\(/.test(text) && !/\.close\(\)/.test(text)) problems.push(`opens the harness and never closes it: ${rel(f)}`);
+}
+// A value for `organizations.tax_id`: in SQL (`UPDATE … SET tax_id = …`, `INSERT INTO organizations
+// (… tax_id …)`) or through the entity (`getRepository(Organization).save/create/update/insert({ taxId })`).
+// Clearing it (`= NULL`, `taxId: null`) is a company without one, which a suite may need.
+const WRITES_IDENTIFIER = [
+  /\bUPDATE\s+"?organizations"?\s+SET\b[^;`]*?"?tax_id"?\s*=\s*(?!NULL\b)/i,
+  /\bINSERT\s+INTO\s+"?organizations"?\s*\([^)]*"?tax_id"?/i,
+  /getRepository\(Organization\)\s*\.\s*(?:update|save|insert|create)\((?:(?!\);)[\s\S])*?\btaxId\b(?!\s*:\s*null\b)/,
+];
+for (const f of dbSuites) {
+  const text = readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  if (!/openMigrationProbe\(/.test(text) && WRITES_IDENTIFIER.some((pattern) => pattern.test(text))) {
+    problems.push(`writes a company's identifier itself (draw one with common/database/testing/test-taxpayer.ts): ${rel(f)}`);
+  }
 }
 const present = new Set(dbSuites.map(rel));
 for (const entry of baseline) {

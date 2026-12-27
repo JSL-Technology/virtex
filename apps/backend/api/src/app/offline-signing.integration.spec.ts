@@ -1,6 +1,4 @@
 import { createHash, createPrivateKey, randomUUID, webcrypto } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { EcfOfflineProfile, ecfSchemaName, signTillEcf } from '@virtex/shared/ecf';
 import {
   OfflineSigningKit,
@@ -13,11 +11,12 @@ import {
 } from '@virtex/shared/offline-signing';
 import {
   AppRoleHarness,
-  createTestOrganization,
   describeWithDb,
   openAppRoleHarness,
   purgeFiscalRecords,
 } from './common/database/testing/integration-db';
+import { createTestTaxpayer, uniqueTestTaxId } from './common/database/testing/test-taxpayer';
+import { testSigningCertificate } from './common/testing/test-signing-certificate';
 import { IssuedFiscalNumbersRegistry } from './contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { DgiiOfflineIssuingService } from './einvoicing/regimes/do/dgii-offline-issuing.service';
 import { DgiiSchemaValidatorService } from './einvoicing/regimes/do/dgii-schema-validator.service';
@@ -44,7 +43,6 @@ import { PosSigningDevicesService } from './pos/pos-signing-devices.service';
 describeWithDb('a till authorised to sign without the server (R-05)', () => {
   jest.setTimeout(120_000);
 
-  const FIXTURES = join(__dirname, '../../../../../tools/fixtures/signing-certificates');
   const TILL = 'CAJA-1';
   const SUPERVISOR = randomUUID();
   const ADMIN = randomUUID();
@@ -58,7 +56,14 @@ describeWithDb('a till authorised to sign without the server (R-05)', () => {
   let devices: PosSigningDevicesService;
   let audited: Array<{ entity: string; after: Record<string, unknown> }> = [];
   const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as never);
-  const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
+  // The company's RNC is the suite's own, drawn for this run, and so is the certificate made for it:
+  // the RNC of a file on disk was shared with two other suites, which then could not run at once
+  // (`UQ_organizations_tax_id_country`).
+  const RNC = uniqueTestTaxId('DO');
+  const certificate = vault.parsePkcs12(
+    testSigningCertificate({ country: 'DO', taxId: RNC, name: 'Emisor QA SRL', password: 'virtex-pruebas' }),
+    'virtex-pruebas',
+  );
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
@@ -90,9 +95,9 @@ describeWithDb('a till authorised to sign without the server (R-05)', () => {
 
   beforeEach(async () => {
     audited = [];
-    organizationId = await createTestOrganization(db.admin, 'QA-Firma-Caja');
+    ({ id: organizationId } = await createTestTaxpayer(db.admin, 'QA-Firma-Caja', { taxId: RNC }));
     await db.admin.query(
-      `UPDATE organizations SET country = 'DO', tax_id = '131190316', legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1',
+      `UPDATE organizations SET legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1',
               fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`,
       [organizationId],
     );
@@ -203,7 +208,7 @@ describeWithDb('a till authorised to sign without the server (R-05)', () => {
       const [lease] = await db.admin.query(`SELECT * FROM pos_signing_leases WHERE organization_id = $1`, [organizationId]);
       expect(lease).toMatchObject({ id: kit.leaseId, device_id: device.id, certificate_thumbprint: kit.certificate.thumbprint, issued_to: SUPERVISOR });
       expect(JSON.stringify(lease)).not.toContain(kit.key.ciphertext.slice(0, 40));
-      expect(lease.issuer).toMatchObject({ emisor: { rnc: '131190316', razonSocial: 'Emisor QA SRL' }, tipoIngresos: '01' });
+      expect(lease.issuer).toMatchObject({ emisor: { rnc: RNC, razonSocial: 'Emisor QA SRL' }, tipoIngresos: '01' });
       expect(lease.issuer).not.toHaveProperty('layouts');
 
       const key = await openSigningKey(webcrypto as never, kit, device.pair.privateKey);

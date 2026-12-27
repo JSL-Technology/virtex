@@ -1,13 +1,12 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import {
   AppRoleHarness,
-  createTestOrganization,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
   purgeFiscalRecords,
 } from './common/database/testing/integration-db';
+import { createTestTaxpayer, uniqueTestTaxId } from './common/database/testing/test-taxpayer';
+import { testSigningCertificate } from './common/testing/test-signing-certificate';
 import { ReceivedDocumentAnswerRegistry } from './contracts/fiscal-records/received-document-answer.contract';
 import {
   ReceivedAuthorityStatus,
@@ -44,10 +43,12 @@ import { ReceivedDocumentAnswersService } from './einvoicing/services/received-d
 describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy to the DGII', () => {
   jest.setTimeout(120_000);
 
-  const COMPANY = '101010632';
+  // The company's RNC is drawn for this run, and its certificate made for it: the RNC of a file on
+  // disk was shared with another suite, which then could not run at once (`UQ_organizations_tax_id_country`).
+  // The supplier is a counterparty, no company of the database.
+  const COMPANY = uniqueTestTaxId('DO');
   const SUPPLIER = '131190316';
   const PASSWORD = 'virtex-pruebas';
-  const FIXTURES = join(__dirname, '../../../../../tools/fixtures/signing-certificates');
   const APPROVED: DgiiReceptionResult = { estado: 'Aceptado', mensajes: [], raw: { estado: 'Aprobación comercial aprobada', codigo: '1', mensaje: [] } };
   const REFUSED: DgiiReceptionResult = {
     estado: 'Rechazado',
@@ -75,13 +76,13 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    organizationId = await createTestOrganization(db.admin, 'QA-ACECF');
-    await db.admin.query(`UPDATE organizations SET country = 'DO', tax_id = $2, timezone = 'America/Santo_Domingo' WHERE id = $1`, [organizationId, COMPANY]);
+    ({ id: organizationId } = await createTestTaxpayer(db.admin, 'QA-ACECF', { taxId: COMPANY }));
+    await db.admin.query(`UPDATE organizations SET timezone = 'America/Santo_Domingo' WHERE id = $1`, [organizationId]);
     await db.admin.getRepository(SigningCertificate).save({
       organizationId,
       regime: 'DGII',
       alias: 'Firma de prueba',
-      encryptedPfx: await vault.encrypt(readFileSync(join(FIXTURES, `test-ecf-do-${COMPANY}.p12`))),
+      encryptedPfx: await vault.encrypt(testSigningCertificate({ country: 'DO', taxId: COMPANY, name: 'Receptor de Prueba SRL', password: PASSWORD })),
       encryptedPassword: await vault.encrypt(PASSWORD),
       isActive: true,
       notAfter: new Date(Date.now() + 86_400_000),

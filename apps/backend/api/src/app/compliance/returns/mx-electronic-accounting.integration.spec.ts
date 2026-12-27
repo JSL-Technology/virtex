@@ -35,6 +35,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
+import { assignTestTaxId } from '../../common/database/testing/test-taxpayer';
 
 /**
  * Mexico's electronic accounting: the three files of Anexo 24.
@@ -57,7 +58,8 @@ describeWithDb('Mexican electronic accounting', () => {
   const account: Record<string, string> = {};
 
   const ACTOR = '66666666-6666-4666-8666-666666666666';
-  const RFC = 'AAA010101AAA';
+  /** The company's RFC, drawn for each test: a fixed one collides with any other company holding it. */
+  let RFC: string;
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
@@ -105,10 +107,10 @@ describeWithDb('Mexican electronic accounting', () => {
         legalName: `SAT ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Mexico_City',
         country: 'MX',
-        taxId: RFC,
       }),
     );
     organizationId = org.id;
+    RFC = await assignTestTaxId(db.admin, organizationId, { country: 'MX' });
 
     await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({

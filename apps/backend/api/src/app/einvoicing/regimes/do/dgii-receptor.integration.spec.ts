@@ -2,12 +2,13 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
   AppRoleHarness,
-  createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
   purgeFiscalRecords,
 } from '../../../common/database/testing/integration-db';
+import { createTestTaxpayer, uniqueTestTaxId } from '../../../common/database/testing/test-taxpayer';
+import { testSigningCertificate } from '../../../common/testing/test-signing-certificate';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import {
@@ -27,7 +28,7 @@ import { DgiiReceptorAuthService } from './dgii-receptor-auth.service';
  * The company as an electronic receptor (audit 2026-12-10, C-04), against a real PostgreSQL, the
  * DGII's own XSD and real signatures made with the PKCS#12 fixtures a developer uploads.
  *
- * A supplier (RNC 131190316) sends the tenant (RNC 101010632) an e-CF; the tenant must answer
+ * A supplier (RNC 131190316) sends the tenant (an RNC drawn for the run) an e-CF; the tenant must answer
  * with a signed ARECF whose Estado and motive say what happened, and keep what it received.
  */
 describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => {
@@ -35,7 +36,10 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
 
   const FIXTURES = join(__dirname, '../../../../../../../../tools/fixtures/signing-certificates');
   const PASSWORD = 'virtex-pruebas';
-  const RECEPTOR = '101010632';
+  // The company's RNC is drawn for this run, and its certificate made for it: the RNC of a file on
+  // disk was shared with another suite, which then could not run at once (`UQ_organizations_tax_id_country`).
+  // The supplier and the other parties are counterparties, no company of the database: their files stay.
+  const RECEPTOR = uniqueTestTaxId('DO');
   const SUPPLIER = '131190316';
 
   const vault = new CertificateVaultService({
@@ -46,6 +50,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
   const builder = new EcfXmlBuilderService();
   const pfx = (rnc: string) => readFileSync(join(FIXTURES, `test-ecf-do-${rnc}.p12`));
   const supplierKey: LoadedCertificate = vault.parsePkcs12(pfx(SUPPLIER), PASSWORD);
+  const receptorPfx = testSigningCertificate({ country: 'DO', taxId: RECEPTOR, name: 'Receptor de Prueba SRL', password: PASSWORD });
 
   const config = {
     get: (key: string) => ({ API_PUBLIC_URL: 'https://erp.example.do/api/v1/', API_PREFIX: 'api/v1' } as Record<string, string>)[key],
@@ -88,16 +93,13 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
 
   beforeEach(async () => {
     announced.mockReset();
-    organizationId = await createTestOrganization(db.admin, 'QA-RECEPTOR');
-    await db.admin.query(`UPDATE "organizations" SET "country" = 'DO', "tax_id" = $2, "timezone" = 'America/Santo_Domingo' WHERE "id" = $1`, [
-      organizationId,
-      RECEPTOR,
-    ]);
+    ({ id: organizationId } = await createTestTaxpayer(db.admin, 'QA-RECEPTOR', { taxId: RECEPTOR }));
+    await db.admin.query(`UPDATE "organizations" SET "timezone" = 'America/Santo_Domingo' WHERE "id" = $1`, [organizationId]);
     await db.admin.getRepository(SigningCertificate).save({
       organizationId,
       regime: 'DGII',
       alias: 'Receptor de prueba',
-      encryptedPfx: await vault.encrypt(pfx(RECEPTOR)),
+      encryptedPfx: await vault.encrypt(receptorPfx),
       encryptedPassword: await vault.encrypt(PASSWORD),
       isActive: true,
       notAfter: new Date(Date.now() + 86_400_000),
@@ -283,7 +285,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
         const { tmpdir } = await import('os');
         const bundle = join(mkdtempSync(join(tmpdir(), 'anchors-')), 'do.pem');
         // An anchor that issued neither fixture: the supplier's self-signed certificate cannot chain to it.
-        writeFileSync(bundle, vault.parsePkcs12(pfx(RECEPTOR), PASSWORD).certificatePem);
+        writeFileSync(bundle, vault.parsePkcs12(receptorPfx, PASSWORD).certificatePem);
         const anchored = new DgiiReceptorService(
           db.uow.getRepository(ReceivedFiscalDocument),
           db.uow.getRepository(SigningCertificate),

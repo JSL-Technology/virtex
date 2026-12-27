@@ -1,11 +1,11 @@
 import { ConfigService } from '@nestjs/config';
 import {
   AppRoleHarness,
-  createTestOrganization,
   describeWithDb,
   openAppRoleHarness,
   purgeFiscalRecords,
 } from './common/database/testing/integration-db';
+import { createTestTaxpayer } from './common/database/testing/test-taxpayer';
 import { IssuedFiscalNumbersRegistry } from './contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { SelfIssuedPurchaseRegistry } from './contracts/fiscal-records/self-issued-purchase.contract';
 import { FiscalContingencyScope } from './einvoicing/entities/fiscal-contingency.entity';
@@ -49,7 +49,8 @@ import { taxCalculationFor } from './taxes/contracts/tax-calculation.testing';
 describeWithDb('a contingency, from the first paper sale to its last replacement (R-03, T1.4)', () => {
   jest.setTimeout(120_000);
 
-  const RNC = '131234569';
+  /** The company's RNC, drawn for each test: a fixed one is shared with other suites (`UQ_organizations_tax_id_country`). */
+  let RNC: string;
   const TILL = 'CAJA-1';
   const HOUR = 3_600_000;
 
@@ -132,11 +133,11 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
 
   beforeEach(async () => {
     sent = [];
-    organizationId = await createTestOrganization(db.admin, 'QA-Contingencia');
+    ({ id: organizationId, taxId: RNC } = await createTestTaxpayer(db.admin, 'QA-Contingencia'));
     await db.admin.query(
-      `UPDATE organizations SET country = 'DO', tax_id = $2, legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1',
+      `UPDATE organizations SET legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1',
               timezone = 'America/Santo_Domingo', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`,
-      [organizationId, RNC],
+      [organizationId],
     );
     await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
     [{ id: product }] = await db.admin.query(

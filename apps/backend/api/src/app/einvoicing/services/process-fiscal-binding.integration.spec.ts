@@ -2,11 +2,11 @@ import { randomUUID } from 'crypto';
 import { ProcessFiscalBinding } from './process-fiscal-binding';
 import {
   AppRoleHarness,
-  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
-  dropTestOrganization,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
+import { createTestTaxpayer } from '../../common/database/testing/test-taxpayer';
 
 /**
  * AUDIT-012 against PostgreSQL, as the application role: with two companies in the database, the
@@ -17,22 +17,24 @@ describeWithDb('ProcessFiscalBinding', () => {
   let db: AppRoleHarness;
   let bound: string;
   let other: string;
-  const taxIdOf = { bound: `13${String(Date.now()).slice(-7)}`, other: `10${String(Date.now()).slice(-7)}` };
+  const taxIdOf = { bound: '', other: '' };
 
   const binding = (env: Record<string, string>) =>
     new ProcessFiscalBinding({ get: (key: string) => env[key] } as never, db.uow);
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    bound = await createTestOrganization(db.admin, 'fiscal-bound');
-    other = await createTestOrganization(db.admin, 'fiscal-other');
-    await db.admin.query(`UPDATE organizations SET tax_id = $2 WHERE id = $1`, [bound, taxIdOf.bound]);
-    await db.admin.query(`UPDATE organizations SET tax_id = $2 WHERE id = $1`, [other, taxIdOf.other]);
+    // Valid RNCs of their own, drawn for this run: two from the clock had no check digit, and another
+    // worker in the same millisecond held the same ones (`UQ_organizations_tax_id_country`).
+    ({ id: bound, taxId: taxIdOf.bound } = await createTestTaxpayer(db.admin, 'fiscal-bound'));
+    ({ id: other, taxId: taxIdOf.other } = await createTestTaxpayer(db.admin, 'fiscal-other'));
   });
 
+  // Both in one call: `dropTestOrganization` closes the data source, so a second call deleted nothing
+  // and every run left the other company behind.
   afterAll(async () => {
-    await dropTestOrganization(db.admin, bound);
-    await dropTestOrganization(db.admin, other);
+    await deleteTestOrganizations(db?.admin, bound, other);
+    await db?.close();
   });
 
   afterAll(() => db?.close());

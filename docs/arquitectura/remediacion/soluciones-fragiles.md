@@ -1681,3 +1681,89 @@ corrección.
   server-calendar, cited-paths, architecture-docs y public-api-compat.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-30 · Las suites daban a su empresa un identificador fijo, y dos de ellas no podían correr a la vez
+
+El identificador fiscal de una empresa es único en su mercado: lo exige el índice
+`UQ_organizations_tax_id_country` (F-28). Pero las suites que emiten documentos le ponían a su
+empresa el RNC del certificado de pruebas que había en disco, y varias usaban el mismo.
+
+**Evidencia.** En `08cbb462`:
+
+- `131190316` era el RNC de la empresa en `offline-signing.integration.spec.ts` (línea 95) y en
+  `offline-documents.integration.spec.ts` (línea 64).
+- `131234569` estaba en cuatro suites:
+  - `einvoicing/services/fiscal-contingency.integration.spec.ts`, línea 171;
+  - `einvoicing/services/fiscal-preflight.integration.spec.ts`, línea 167;
+  - `contingency-cycle.integration.spec.ts`, línea 52;
+  - `self-issued-purchases.integration.spec.ts`, línea 66.
+- `130456781` estaba en `einvoicing/services/fiscal-archive.integration.spec.ts` (línea 80) y en
+  `database/fiscal-record-retention.integration.spec.ts` (línea 79).
+- `101010632` estaba en `einvoicing/regimes/do/dgii-receptor.integration.spec.ts` (línea 38) y en
+  `received-document-answers.integration.spec.ts` (línea 47).
+- Tenían un identificador fijo propio:
+  - `compliance/compliance-till-sales.spec.ts` (`131246753`);
+  - `compliance/dgii-reports.integration.spec.ts` (`130000001`);
+  - `consolidation/consolidation.spec.ts`, línea 629 (`101010101`);
+  - `compliance/returns/mx-electronic-accounting.integration.spec.ts` (RFC `AAA010101AAA`);
+  - `einvoicing/regimes/regime-adapters.spec.ts`: el NIT `900123456` (línea 99), un RUT y un CNPJ.
+- Dos suites sacaban el RNC del reloj:
+  - `dgii-range-void.integration.spec.ts`, líneas 93-96: `` `1${String(Date.now()).slice(-8)}` ``;
+  - `process-fiscal-binding.integration.spec.ts`, línea 20.
+
+  Ese número no lleva dígito verificador, así que no es un RNC. Y dos procesos de jest que
+  arrancan en el mismo milisegundo sacan el mismo.
+- La prueba de SUNAT de `regime-adapters.spec.ts`, línea 313, esperaba que la clave del documento
+  llevara `900123456`. Es un NIT colombiano: una factura peruana firmada con la identidad de un
+  emisor de otro país.
+- Así falló en la batería de L-9b (71 suites, `-w 3`). `offline-documents` y `offline-signing`
+  dieron `duplicate key value violates unique constraint "UQ_organizations_tax_id_country"`. Una
+  ejecución interrumpida antes de su limpieza había dejado en virtex_test la empresa
+  `70c9f3ec-496c-4d99-8b5e-7bfec624a12c`, «Emisor QA SRL», con el RNC 131190316. Las parejas que
+  comparten RNC tampoco pueden correr a la vez en dos procesos de jest: por eso hubo que correr
+  siete suites con `-w 1`.
+
+**Corrección.** Cada empresa de prueba recibe un identificador que no tiene nadie más.
+
+- `common/database/testing/test-taxpayer.ts` (nuevo):
+  - `uniqueTestTaxId(país)` genera un cuerpo al azar con la forma que usa la autoridad de cada
+    mercado: RNC, NIT, RUT, RUC, CNPJ o RFC de empresa. Luego prueba las terminaciones posibles
+    hasta que el validador del propio mercado acepta una (`validateTaxId`, el mismo que aplica el
+    registro), así que la aritmética de cada dígito verificador no está copiada en este archivo.
+    Si le piden un mercado para el que no tiene forma, lanza un error en vez de inventar un
+    identificador.
+  - `createTestTaxpayer` crea la empresa con un identificador nuevo. Si el índice dice que ya lo
+    tiene otra empresa, genera otro.
+  - `assignTestTaxId` hace lo mismo para una empresa que la suite creó por otro camino.
+    Su opción `written` da la grafía con separadores que necesita la consolidación.
+- `common/testing/test-signing-certificate.ts` (nuevo) fabrica durante la prueba el PKCS#12
+  autofirmado que escribe `tools/dev/generate-test-ecf-certificate.mjs`. El identificador va en
+  `serialNumber` y `organizationIdentifier`. Así, la empresa que firma no depende de un archivo
+  con el nombre de otro identificador. Los certificados en disco siguen siendo los de las
+  contrapartes, que no son empresas de la base.
+- `createTestOrganization` escribe el identificador en su única sentencia `INSERT`. Antes, un
+  `inTenantOf` que no existía no insertaba nada y aun así devolvía un id. Ahora lanza.
+- Las 17 suites usan estas funciones y sus aserciones comparan con el identificador generado. La de
+  SUNAT ahora tiene un emisor peruano con RUC.
+- `process-fiscal-binding` llamaba dos veces a `dropTestOrganization`. La primera llamada cierra
+  la fuente de datos, así que la segunda no borraba nada: en virtex_test quedaron ocho empresas
+  «fiscal-other». Ahora borra las dos y cierra una vez. El mismo error en otras suites es F-31.
+
+**Guarda.** `verify:app-role-suites` rechaza cualquier escritura de `organizations.tax_id` en una
+suite de base de datos: en SQL (`UPDATE … SET tax_id = …`, `INSERT INTO organizations (… tax_id …)`)
+o por la entidad (`getRepository(Organization).save/create/update/insert({ taxId })`). Vaciarlo
+(`NULL`) está permitido. Solo está exenta una suite con base propia (`openMigrationProbe`). Contra
+`08cbb462`, la guarda señala las 17 suites. `verify:boundaries` no empeora: baja de 702 a 697.
+
+**Pruebas.**
+
+- `common/database/testing/test-taxpayer.spec.ts`, en seis mercados: 200 identificadores por
+  mercado, todos aceptados por el validador del propio mercado y casi todos distintos. Un mercado
+  sin forma lanza.
+- Las 15 suites que compartían RNC pasaron a la vez con `-w 4`: 193/193. Antes, las parejas solo
+  podían correr con `-w 1`. Pasaron también `regime-adapters` (26/26) y `mx-electronic-accounting`
+  (9/9).
+- Las 140 suites que crean empresas con `createTestOrganization`, con `-w 3`: 140/140, 1060
+  pruebas. Esa ejecución dejó siete empresas sin borrar, de cinco suites distintas: es F-31.
+
+Estado: I · P · PG. Pendiente: CI.

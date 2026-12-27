@@ -2,12 +2,12 @@ import { ConfigService } from '@nestjs/config';
 import { EntityManager } from 'typeorm';
 import {
   AppRoleHarness,
-  createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
   purgeFiscalRecords,
 } from '../../common/database/testing/integration-db';
+import { createTestTaxpayer } from '../../common/database/testing/test-taxpayer';
 import { CertificateVaultService } from './certificate-vault.service';
 import { FiscalRangeService } from './fiscal-range.service';
 import { DOCUMENT_REFUSED, DOCUMENT_REFUSED_BEFORE_ISSUE, FiscalSubmissionService } from './fiscal-submission.service';
@@ -162,9 +162,10 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
   });
 
   beforeEach(async () => {
-    organizationId = await createTestOrganization(db.admin, 'QA-Prevalidacion');
+    // An RNC of its own, drawn for this run: a fixed one is shared with other suites (`UQ_organizations_tax_id_country`).
+    ({ id: organizationId } = await createTestTaxpayer(db.admin, 'QA-Prevalidacion'));
     await db.admin.query(
-      `UPDATE organizations SET country = 'DO', tax_id = '131234569', legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1' WHERE id = $1`,
+      `UPDATE organizations SET legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1' WHERE id = $1`,
       [organizationId],
     );
     await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);

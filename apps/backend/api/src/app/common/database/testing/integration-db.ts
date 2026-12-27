@@ -89,7 +89,12 @@ export async function newId(dataSource: DataSource): Promise<string> {
 export async function createTestOrganization(
   dataSource: DataSource,
   label: string,
-  options: { inTenantOf?: string; country?: string } = {},
+  options: {
+    inTenantOf?: string;
+    country?: string;
+    /** Its identifier: one drawn for the suite (`common/database/testing/test-taxpayer.ts`), never a fixed one. */
+    taxId?: string;
+  } = {},
 ): Promise<string> {
   const id = await newId(dataSource);
   const name = `${label} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -98,14 +103,16 @@ export async function createTestOrganization(
   const country = (options.country ?? 'DO').toUpperCase();
   const timezone = organizationTimeZone({ country, timezone: null });
   if (options.inTenantOf) {
-    await dataSource.query(
-      `INSERT INTO organizations (id, legal_name, country, timezone, tenant_id)
-       SELECT $1, $2, $3, $4, "tenant_id" FROM organizations WHERE id = $5`,
-      [id, name, country, timezone, options.inTenantOf],
-    );
-  } else {
-    await dataSource.query(`INSERT INTO organizations (id, legal_name, country, timezone) VALUES ($1, $2, $3, $4)`, [id, name, country, timezone]);
+    const [group] = await dataSource.query<Array<{ id: string }>>(`SELECT id FROM organizations WHERE id = $1`, [options.inTenantOf]);
+    if (!group) throw new Error(`createTestOrganization: no company ${options.inTenantOf} to place «${label}» in the tenant of`);
   }
+  // With no tenant named, `tenant_id` is NULL and `control_plane.place_new_legal_entity` gives the
+  // company a tenant of its own, under a customer of its own.
+  await dataSource.query(
+    `INSERT INTO organizations (id, legal_name, country, timezone, tax_id, tenant_id)
+     VALUES ($1, $2, $3, $4, $5, (SELECT "tenant_id" FROM organizations WHERE id = $6))`,
+    [id, name, country, timezone, options.taxId ?? null, options.inTenantOf ?? null],
+  );
   return id;
 }
 
