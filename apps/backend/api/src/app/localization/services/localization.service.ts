@@ -9,12 +9,12 @@ import {
   STRUCTURAL_CHECKS,
   allMarkets,
   fiscalIdentifierFor,
+  fiscalRegionRowFor,
   isKnownMarket,
   knownMarket,
   payrollImplemented,
   taxpayerKindAffectsValidation,
   validateTaxId,
-  type MarketDefinition,
 } from '../../markets';
 import {
   PublicCountryConfig,
@@ -165,7 +165,7 @@ export class LocalizationService implements OnModuleInit {
    */
   private async seedFiscalRegions() {
     for (const market of allMarkets()) {
-      const row = this.regionRowFor(market);
+      const row = fiscalRegionRowFor(market);
       const existing = await this.fiscalRegionRepository.findOne({
         where: { countryCode: market.code },
       });
@@ -180,33 +180,6 @@ export class LocalizationService implements OnModuleInit {
       }
     }
 
-  }
-
-  /**
-   * Project a market onto the columns of `fiscal_regions`.
-   *
-   * It used to also build an `identity_document_config` here, deriving each entry's code from its
-   * human label with `label.replace(/[^A-Za-z]/g, '').toUpperCase()`. That produced `RNCCDULA` for
-   * the Dominican Republic and `CDULAJURDICA` for Costa Rica — identifiers nobody chose, that no
-   * authority publishes, and that changed whenever somebody edited a label. Document types now
-   * live in `identity_document_types` with codes DECLARED in `IDENTITY_DOCUMENT_TYPES`.
-   */
-  private regionRowFor(market: MarketDefinition): Partial<FiscalRegion> {
-    const { profile } = market;
-    return {
-      countryCode: market.code,
-      name: profile.name,
-      baseCurrency: profile.currency,
-      fiscalAuthorityName: profile.fiscalAuthority,
-      provinceLabel: profile.address.divisionLabel,
-      postalCodeRegex: profile.address.postalCodePattern ?? null,
-      requiresElectronicInvoicing: market.einvoicing.required,
-      electronicInvoicingDriver: market.einvoicing.regime,
-      requiredFiscalReports: [...market.returns.obligations],
-      dateFormat: profile.formats.date,
-      thousandSeparator: profile.formats.thousandSeparator,
-      decimalSeparator: profile.formats.decimalSeparator,
-    } as Partial<FiscalRegion>;
   }
 
   /**
@@ -225,9 +198,8 @@ export class LocalizationService implements OnModuleInit {
 
     const region = await this.findRegionByCountryCode(market.code);
     if (!region) {
-      // Seeding runs at boot from the same list, so this means the boot seed failed. Surfacing it
-      // is better than handing the form a config whose fiscalRegionId is missing — that is exactly
-      // how tenants used to end up with no chart of accounts.
+      // A company's country is a reference to this catalogue (`FK_organizations_country`), so a
+      // market with no row cannot be registered: the form is told now, not after the payment.
       this.logger.error(
         `No existe fiscal_region para ${market.code} pese a estar en el catálogo de mercados`,
       );
@@ -318,7 +290,6 @@ export class LocalizationService implements OnModuleInit {
       dateFormat: profile.formats.date,
       thousandSeparator: profile.formats.thousandSeparator,
       decimalSeparator: profile.formats.decimalSeparator,
-      fiscalRegionId: region.id,
     };
   }
 

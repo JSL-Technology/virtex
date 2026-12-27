@@ -78,7 +78,6 @@ async function main() {
       taxId: '131190316',
       taxpayerKind: 'company',
       fiscalProfile: {},
-      fiscalRegionId: region.id,
       industry: 'technology',
       companySize: '11-50',
       address: 'Av. Winston Churchill 1515',

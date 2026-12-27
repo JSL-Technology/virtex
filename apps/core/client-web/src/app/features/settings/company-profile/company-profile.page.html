@@ -95,18 +95,10 @@
                                     <option [value]="c.code">{{ c.name }}</option>
                                 }
                             </select>
-                            @if (countryLocked()) {
-                                <lucide-icon [img]="LockIcon" size="16" class="country-lock" aria-hidden="true"></lucide-icon>
-                            }
+                            <lucide-icon [img]="LockIcon" size="16" class="country-lock" aria-hidden="true"></lucide-icon>
                         </div>
-                        @if (countryLocked()) {
-                            <p id="country-hint" class="field-hint">
-                                {{ 'settings.company_profile.country_locked' | translate: { country: countryName() } }}
-                            </p>
-                        }
-                        <p class="field-error"
-                           *ngIf="profileForm.get('country')?.touched && profileForm.get('country')?.invalid">
-                            {{ 'settings.company_profile.country_required' | translate }}
+                        <p id="country-hint" class="field-hint">
+                            {{ 'settings.company_profile.country_locked' | translate: { country: countryName() } }}
                         </p>
                     </div>
 

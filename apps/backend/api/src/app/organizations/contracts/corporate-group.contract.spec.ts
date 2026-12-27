@@ -37,6 +37,7 @@ describeWithDb('inSameCorporateGroup', () => {
       : (
           await db.admin.getRepository(Organization).save(
             db.admin.getRepository(Organization).create({
+              country: 'DO',
               legalName: `${name} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
               timezone: 'America/Santo_Domingo',
             }),

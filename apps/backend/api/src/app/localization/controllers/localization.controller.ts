@@ -108,8 +108,8 @@ export class LocalizationController {
    * Every screen that used to assume the Dominican Republic — the invoice's withholding and NCF, the
    * customer's taxpayer classification, the payment methods note, the fiscal returns page — asks
    * this instead. Authenticated, with the country from the session: a client naming its own market
-   * is a client that can be wrong about it. A tenant with no country gets the neutral pack, which
-   * claims nothing, rather than an error that would leave those screens unable to render.
+   * is a client that can be wrong about it. Every company has its market
+   * (`CompanyCountryIsOneFact1790203700000`); there is no «no country» to answer for.
    */
   @Get('country-pack')
   @AuthenticatedOnly(
@@ -117,7 +117,7 @@ export class LocalizationController {
       'numbering, the tax model, who owns the payment methods. Nothing tenant-specific or secret.',
   )
   async getTenantCountryPack(@CurrentUser() user: AuthenticatedUser) {
-    return publicCountryPack(await this.tenantCountry.resolveOrNull(user.organizationId));
+    return publicCountryPack(await this.tenantCountry.resolve(user.organizationId));
   }
 
   /**

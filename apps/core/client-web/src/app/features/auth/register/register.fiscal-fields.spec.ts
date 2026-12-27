@@ -53,7 +53,6 @@ const DO_WITH_FISCAL: CountryConfig = {
   dateFormat: 'dd/MM/yyyy',
   thousandSeparator: ',',
   decimalSeparator: '.',
-  fiscalRegionId: '11111111-1111-4111-8111-111111111111',
 };
 
 class FakeLoader implements TranslateLoader {

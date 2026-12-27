@@ -68,7 +68,7 @@ export class OrganizationResponseDto implements OrganizationContract, ShowsStore
   @Expose()
   // The entity stores it as `country` (ISO 3166-1 alpha-2); the field was never mapped, so every
   // session reported no country and amounts were formatted with a neutral locale.
-  @Transform(({ obj }) => isoCountry(obj.countryCode) ?? isoCountry(obj.country) ?? isoCountry(obj.fiscalRegion?.countryCode))
+  @Transform(({ obj }) => isoCountry(obj.countryCode) ?? isoCountry(obj.country))
   countryCode: string | null;
 
   @ApiPropertyOptional()

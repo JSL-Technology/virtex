@@ -33,7 +33,7 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
   };
 
   const organization = async (label: string) => {
-    const id = (await db.admin.getRepository(Organization).save({ legalName: `QA ${label} ${Date.now()}-${Math.random().toString(36).slice(2, 6)}` } as Organization)).id;
+    const id = (await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `QA ${label} ${Date.now()}-${Math.random().toString(36).slice(2, 6)}` } as Organization)).id;
     orgs.push(id);
     return id;
   };

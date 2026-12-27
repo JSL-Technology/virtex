@@ -105,8 +105,6 @@ export interface CountryConfig {
   dateFormat: string;
   thousandSeparator: string;
   decimalSeparator: string;
-
-  fiscalRegionId: string;
 }
 
 export interface SupportedCountry {
@@ -213,8 +211,8 @@ export class CountryService {
    * Load one country's configuration.
    *
    * Errors propagate. The previous implementation swallowed them and installed a fabricated config
-   * whose tax-id pattern was `.*` and whose `fiscalRegionId` was undefined — so a failed request
-   * left the form accepting any tax id and submitting a payload the server would reject. Callers
+   * whose tax-id pattern was `.*` — so a failed request left the form accepting any tax id and
+   * submitting a payload the server would reject. Callers
    * that need to survive a failure handle it explicitly; `loadFailed` lets the UI say what happened.
    */
   getCountryConfig(code: string): Observable<CountryConfig> {

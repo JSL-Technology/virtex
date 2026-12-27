@@ -15,8 +15,8 @@ export interface BankWithUsage extends Bank {
 
 /** What the official list for the company's country would add to its catalogue. */
 export interface ReferenceBanksStatus {
-  /** The company's country, or null when it has not stated one. */
-  country: string | null;
+  /** The company's market. */
+  country: string;
   /** How many institutions the official list for that country holds (0: no list shipped). */
   available: number;
   /** How many of them the catalogue does not have yet. */
@@ -24,7 +24,7 @@ export interface ReferenceBanksStatus {
 }
 
 export interface ReferenceBanksImport {
-  country: string | null;
+  country: string;
   added: number;
   /** Already in the catalogue, under its name, legal name, BIC or taxpayer number. */
   skipped: number;

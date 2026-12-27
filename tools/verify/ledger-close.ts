@@ -84,12 +84,10 @@ async function main(): Promise<void> {
   const stamp = Date.now();
   const actor = '00000000-0000-4000-8000-000000000001';
   const ctx = { actorUserId: actor };
-  const region = await localization.findRegionByCountryCode('DO');
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
     legalName: `QA Sonda Contabilidad ${stamp}`,
     country: 'DO',
-    fiscalRegionId: region!.id,
     address: 'Av. 27 de Febrero 100',
     city: 'Santo Domingo',
     state: '01',
@@ -336,12 +334,10 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
 
   const stamp = Date.now();
   const actor = '00000000-0000-4000-8000-000000000001';
-  const region = await localization.findRegionByCountryCode('DO');
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
     legalName: `QA Sonda Divisas ${stamp}`,
     country: 'DO',
-    fiscalRegionId: region!.id,
     address: 'Av. 27 de Febrero 100',
     city: 'Santo Domingo',
     state: '01',

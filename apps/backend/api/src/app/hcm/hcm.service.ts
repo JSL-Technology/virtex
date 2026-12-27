@@ -186,24 +186,15 @@ export class HcmService {
     identityDocumentTypeCode: string | null;
     identityDocumentCountry: string | null;
   }> {
-    const raw = dto.identityDocument?.trim() ?? '';
-
-    // The tenant country decides which documents exist and which are required. It is resolved
-    // strictly when there is a value to validate; when there is not, a tenant whose country was
-    // never set is allowed to clear the field rather than fail on an unrelated defect — but a
-    // tenant that DOES have a country still has its `required` payroll document enforced below.
-    const country = raw
-      ? await this.tenantCountry.resolve(organizationId)
-      : await this.tenantCountry.resolveOrNull(organizationId);
-    if (!raw && !country) {
-      return { identityDocument: null, identityDocumentTypeCode: null, identityDocumentCountry: null };
-    }
+    // The tenant country decides which documents exist and which are required: a blank one is
+    // refused where the country's payroll requires it (`enforceRequirement`), and cleared elsewhere.
+    const country = await this.tenantCountry.resolve(organizationId);
 
     const resolved = await this.identityDocuments.resolveParty({
       value: dto.identityDocument,
       typeCode: dto.identityDocumentType,
       documentCountry: dto.identityDocumentCountry,
-      fallbackCountry: country as string,
+      fallbackCountry: country,
       appliesTo: 'individual',
       usedFor: 'payroll',
       enforceRequirement: true,
@@ -250,7 +241,7 @@ export class HcmService {
     dto: Partial<CreateEmployeeDto>,
     organizationId: string,
   ): Promise<void> {
-    const country = await this.tenantCountry.resolveOrNull(organizationId);
+    const country = await this.tenantCountry.resolve(organizationId);
     const specs = payrollEngineFor(country)?.statutoryIdentifiers ?? [];
     if (!specs.length) return;
     for (const spec of specs) {
@@ -306,7 +297,7 @@ export class HcmService {
   async statutoryIdentifierTypesFor(
     organizationId: string,
   ): Promise<readonly StatutoryIdentifierSpec[]> {
-    const country = await this.tenantCountry.resolveOrNull(organizationId);
+    const country = await this.tenantCountry.resolve(organizationId);
     return payrollEngineFor(country)?.statutoryIdentifiers ?? [];
   }
 

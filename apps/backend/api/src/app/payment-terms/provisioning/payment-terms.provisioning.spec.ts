@@ -43,7 +43,7 @@ describeWithDb('the standard payment terms of a new company', () => {
   const fiscalPackage = (id: string, countryCode = 'DO') =>
     db.uow.run(id, () =>
       db.uow.transaction((manager) =>
-        registry.provision(TenantProvisioningPhase.FISCAL_PACKAGE, { id, countryCode, fiscalRegionId: null }, manager),
+        registry.provision(TenantProvisioningPhase.FISCAL_PACKAGE, { id, countryCode }, manager),
       ),
     );
   const termsOf = (organizationId: string) =>
@@ -115,11 +115,11 @@ describeWithDb('the standard payment terms of a new company', () => {
     let id = '';
     try {
       [{ id }] = await runner.query(
-        `INSERT INTO organizations (id, legal_name, timezone) VALUES (gen_random_uuid(), $1, 'America/Santo_Domingo') RETURNING id`,
+        `INSERT INTO organizations (id, legal_name, country, timezone) VALUES (gen_random_uuid(), $1, 'DO', 'America/Santo_Domingo') RETURNING id`,
         [`QA-arq11-provision-uncommitted ${Date.now()}`],
       );
       await runner.query(`SELECT set_config('app.current_organization', $1, true)`, [id]);
-      await registry.provision(TenantProvisioningPhase.FISCAL_PACKAGE, { id, countryCode: 'DO', fiscalRegionId: null }, runner.manager);
+      await registry.provision(TenantProvisioningPhase.FISCAL_PACKAGE, { id, countryCode: 'DO' }, runner.manager);
       const [{ count }] = await runner.query(`SELECT count(*)::int AS count FROM payment_terms WHERE organization_id = $1`, [id]);
       expect(count).toBe(4);
     } finally {

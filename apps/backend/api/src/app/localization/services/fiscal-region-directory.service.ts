@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { EntityManager, Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 import { FiscalRegionDirectory } from '../../contracts/tenant-provisioning/tenant-provisioning.contract';
 import { FiscalRegion } from '../entities/fiscal-region.entity';
 import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
@@ -16,16 +16,8 @@ export class FiscalRegionDirectoryService extends FiscalRegionDirectory {
     super();
   }
 
-  async regionIdFor(countryCode: string): Promise<string | null> {
+  async registers(countryCode: string): Promise<boolean> {
     // tenant-scope-guard-allow: `fiscal_regions` es catálogo global de regiones fiscales.
-    const region = await this.regions.findOne({ where: { countryCode: countryCode.toUpperCase() }, select: ['id'] });
-    return region?.id ?? null;
-  }
-
-  async countryOf(fiscalRegionId: string, manager?: EntityManager): Promise<string | null> {
-    const repo = manager ? manager.getRepository(FiscalRegion) : this.regions;
-    // tenant-scope-guard-allow: `fiscal_regions` es catálogo global de regiones fiscales.
-    const region = await repo.findOne({ where: { id: fiscalRegionId }, select: ['id', 'countryCode'] });
-    return region?.countryCode ?? null;
+    return this.regions.exists({ where: { countryCode: countryCode.toUpperCase() } });
   }
 }

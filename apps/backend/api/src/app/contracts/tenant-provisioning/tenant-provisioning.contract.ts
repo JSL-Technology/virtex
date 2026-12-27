@@ -4,13 +4,12 @@ import type { EntityManager } from 'typeorm';
 /**
  * What a provisioning step is told about the company it sets up.
  *
- * The country is the company's (`organizations.country`), upper-cased; the fiscal region is the
- * catalogue row it was registered under, which a step that needs the region's own data reads.
+ * The country is the company's (`organizations.country`): the market it is registered in, which
+ * names its fiscal-region row too — a step that needs the region's own data reads it by the country.
  */
 export interface ProvisionedTenant {
   readonly id: string;
   readonly countryCode: string;
-  readonly fiscalRegionId: string | null;
 }
 
 /**
@@ -122,18 +121,14 @@ export class TenantProvisioningRegistry {
 }
 
 /**
- * The fiscal region a country is registered under, for the company row (`fiscal_region_id`).
+ * Whether the fiscal-region catalogue registers a country.
  *
- * Identity resolves it when it creates a company; the catalogue belongs to localization
- * (Configuration), which binds this port, so Identity does not import it.
+ * A company's country is a reference to the catalogue (`FK_organizations_country`), so a company in
+ * a country it does not register cannot be stored. Identity asks before it writes, to refuse in
+ * words a person can act on rather than with the key's violation. The catalogue belongs to
+ * localization (Configuration), which binds this port, so Identity does not import it.
  */
 export abstract class FiscalRegionDirectory {
-  /** The `fiscal_regions` id for an ISO country code, or `null` when the country has none. */
-  abstract regionIdFor(countryCode: string): Promise<string | null>;
-
-  /**
-   * The country a region is registered for, or `null` when no such region exists: the region a
-   * company was registered under is what its fiscal package is applied for.
-   */
-  abstract countryOf(fiscalRegionId: string, manager?: EntityManager): Promise<string | null>;
+  /** Whether `fiscal_regions` has the row of an ISO 3166-1 alpha-2 code. */
+  abstract registers(countryCode: string): Promise<boolean>;
 }

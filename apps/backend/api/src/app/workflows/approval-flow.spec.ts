@@ -125,7 +125,7 @@ describeWithDb('approval flow', () => {
       await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [org]);
     }
     await db.admin.query(
-      `INSERT INTO organizations (id, legal_name) VALUES ($1, 'Aprobaciones S.R.L.'), ($2, 'Ajena S.A.')`,
+      `INSERT INTO organizations (id, legal_name, country) VALUES ($1, 'Aprobaciones S.R.L.', 'DO'), ($2, 'Ajena S.A.', 'DO')`,
       [ORG, OTHER_ORG],
     );
     await db.admin.query(

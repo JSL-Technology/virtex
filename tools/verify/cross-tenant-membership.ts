@@ -39,8 +39,8 @@ async function main() {
   const stamp = Date.now();
   const email = `shared-${stamp}@example.com`;
 
-  const orgA = await ds.getRepository(Organization).save({ legalName: `Cliente A ${stamp}` } as Organization);
-  const orgB = await ds.getRepository(Organization).save({ legalName: `Cliente B ${stamp}` } as Organization);
+  const orgA = await ds.getRepository(Organization).save({ country: 'DO', legalName: `Cliente A ${stamp}` } as Organization);
+  const orgB = await ds.getRepository(Organization).save({ country: 'DO', legalName: `Cliente B ${stamp}` } as Organization);
 
   const adminRole = await ds.getRepository(Role).save({
     name: 'Administrator', permissions: ['users:delete', 'billing:manage'], organizationId: orgA.id,

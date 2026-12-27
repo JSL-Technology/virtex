@@ -60,11 +60,11 @@ describeWithDb('same-tenant references', () => {
   it('refuses a cross-tenant reference at commit and accepts a same-tenant one', async () => {
     const stamp = Date.now();
     const [{ id: orgA }] = await ds.query(
-      `INSERT INTO organizations (legal_name, slug) VALUES ($1, $2) RETURNING id`,
+      `INSERT INTO organizations (legal_name, slug, country) VALUES ($1, $2, 'DO') RETURNING id`,
       [`QA-STR-A ${stamp}`, `qa-str-a-${stamp}`],
     );
     const [{ id: orgB }] = await ds.query(
-      `INSERT INTO organizations (legal_name, slug) VALUES ($1, $2) RETURNING id`,
+      `INSERT INTO organizations (legal_name, slug, country) VALUES ($1, $2, 'DO') RETURNING id`,
       [`QA-STR-B ${stamp}`, `qa-str-b-${stamp}`],
     );
     const [{ id: groupB }] = await ds.query(

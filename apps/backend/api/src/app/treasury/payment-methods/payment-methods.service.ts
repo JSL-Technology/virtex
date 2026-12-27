@@ -88,7 +88,7 @@ export class PaymentMethodsService {
    * fixes these codes for the 606» explains everything.
    */
   private async assertEditable(organizationId: string): Promise<void> {
-    const { payments } = marketFor(await this.tenantCountry.resolveOrNull(organizationId));
+    const { payments } = marketFor(await this.tenantCountry.resolve(organizationId));
     if (payments.catalogue === 'AUTHORITY_FIXED') {
       throw new ForbiddenError('treasury.payment_methods_fixed_in_market', {
         authority: payments.authority ?? '',

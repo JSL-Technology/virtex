@@ -117,10 +117,7 @@ describe('TenantOnboardingService', () => {
       getStrategy: jest.fn().mockReturnValue(mockStrategy)
   };
 
-  const mockFiscalRegions = {
-      regionIdFor: jest.fn().mockResolvedValue('region-do'),
-      countryOf: jest.fn().mockResolvedValue('DO'),
-  };
+  const mockFiscalRegions = { registers: jest.fn().mockResolvedValue(true) };
 
   const mockSubscriptions = { subscribe: jest.fn(async () => ({ id: 'subscription-1' })) };
 
@@ -213,7 +210,7 @@ describe('TenantOnboardingService', () => {
       passwordHash: 'hashed',
       organizationName: 'Test Org',
       taxId: '123456789',
-      fiscalRegionId: 'uuid-region',
+      countryCode: 'DO',
       industry: null,
       companySize: null,
       address: null,
@@ -234,7 +231,7 @@ describe('TenantOnboardingService', () => {
         async (cb: (m: unknown) => unknown) => cb(mockQueryRunner.manager),
       );
 
-    it('refuses a tax id already registered in the same fiscal region', async () => {
+    it('refuses a tax id already registered in the same market', async () => {
       runInTransaction();
       mockPendingStore.claim.mockResolvedValueOnce(pending);
       (mockQueryRunner.manager.findOne as jest.Mock).mockResolvedValueOnce({ id: 'existing-org' }); // an organization already holds the tax id
@@ -245,15 +242,15 @@ describe('TenantOnboardingService', () => {
       ).rejects.toThrow(ConflictException);
 
       expect(mockQueryRunner.manager.findOne).toHaveBeenCalledWith(Organization, {
-        where: { taxId: '123456789', fiscalRegionId: 'uuid-region' },
+        where: { taxId: '123456789', country: 'DO' },
       });
     });
 
-    it('allows the same tax id in a different fiscal region', async () => {
+    it('allows the same tax id in a different market', async () => {
       runInTransaction();
       mockPendingStore.claim.mockResolvedValueOnce(pending);
       (mockQueryRunner.manager.findOne as jest.Mock)
-        .mockResolvedValueOnce(null) // nothing in THIS region holds the tax id
+        .mockResolvedValueOnce(null) // nothing in THIS market holds the tax id
         .mockResolvedValueOnce({ id: 'plan-1', slug: 'pro' }); // the plan exists
       mockOrganizationsService.create.mockResolvedValue({ id: 'new-org', legalName: 'Test Org' });
       (mockQueryRunner.manager.create as jest.Mock).mockImplementation((_e, dto) => dto);
@@ -264,7 +261,7 @@ describe('TenantOnboardingService', () => {
       ).resolves.toBeDefined();
 
       expect(mockQueryRunner.manager.findOne).toHaveBeenCalledWith(Organization, {
-        where: { taxId: '123456789', fiscalRegionId: 'uuid-region' },
+        where: { taxId: '123456789', country: 'DO' },
       });
       // Claimed in the materialisation's own transaction, and completed there by the company it made.
       expect(mockPendingStore.claim).toHaveBeenCalledWith(mockQueryRunner.manager, 'pending-1');
@@ -475,7 +472,7 @@ describe('TenantOnboardingService', () => {
     };
 
     beforeEach(() => {
-      mockFiscalRegions.regionIdFor = jest.fn().mockResolvedValue('region-do');
+      mockFiscalRegions.registers.mockResolvedValue(true);
     });
 
     it('stores which editions were accepted, when, and from which address', async () => {
@@ -564,7 +561,7 @@ describe('TenantOnboardingService', () => {
     } as never;
 
     beforeEach(() => {
-      mockFiscalRegions.regionIdFor = jest.fn().mockResolvedValue('region-do');
+      mockFiscalRegions.registers.mockResolvedValue(true);
     });
 
     it('builds the pending company from the session identity, with an unusable password', async () => {
@@ -580,12 +577,23 @@ describe('TenantOnboardingService', () => {
           lastName: 'Pérez',
           organizationName: 'Segunda Empresa SRL',
           countryCode: 'DO',
-          fiscalRegionId: 'region-do',
           planSlug: 'pro',
           passwordHash: '!unusable',
         }),
         expect.any(Number),
       );
+      // The country is the market's only statement: no region id travels beside it.
+      expect(mockPendingStore.open).toHaveBeenCalledWith(expect.not.objectContaining({ fiscalRegionId: expect.anything() }), expect.any(Number));
+    });
+
+    it('refuses a market the fiscal catalogue does not register, before any payment', async () => {
+      mockFiscalRegions.registers.mockResolvedValue(false);
+
+      await expect(service.createPendingAdditionalCompany(identity, company, 'pro')).rejects.toMatchObject({
+        messageKey: 'auth.tax_configuration_country_not_available_right',
+      });
+      expect(mockFiscalRegions.registers).toHaveBeenCalledWith('do');
+      expect(mockPendingStore.open).not.toHaveBeenCalled();
     });
 
     it('refuses a company whose tax id is already on the platform, before any payment', async () => {

@@ -1,5 +1,6 @@
 import { DataSource, DataSourceOptions, EntityManager } from 'typeorm';
 import type { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
+import { organizationTimeZone } from '../../../shared/fiscal-clock';
 
 /**
  * What every database-backed suite needs, in one place.
@@ -88,18 +89,22 @@ export async function newId(dataSource: DataSource): Promise<string> {
 export async function createTestOrganization(
   dataSource: DataSource,
   label: string,
-  options: { inTenantOf?: string } = {},
+  options: { inTenantOf?: string; country?: string } = {},
 ): Promise<string> {
   const id = await newId(dataSource);
   const name = `${label} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  // Every company is in a market the catalogue registers (`CompanyCountryIsOneFact1790203700000`):
+  // the Dominican Republic unless the suite names another, in that market's clock.
+  const country = (options.country ?? 'DO').toUpperCase();
+  const timezone = organizationTimeZone({ country, timezone: null });
   if (options.inTenantOf) {
     await dataSource.query(
-      `INSERT INTO organizations (id, legal_name, timezone, tenant_id)
-       SELECT $1, $2, 'America/Santo_Domingo', "tenant_id" FROM organizations WHERE id = $3`,
-      [id, name, options.inTenantOf],
+      `INSERT INTO organizations (id, legal_name, country, timezone, tenant_id)
+       SELECT $1, $2, $3, $4, "tenant_id" FROM organizations WHERE id = $5`,
+      [id, name, country, timezone, options.inTenantOf],
     );
   } else {
-    await dataSource.query(`INSERT INTO organizations (id, legal_name, timezone) VALUES ($1, $2, 'America/Santo_Domingo')`, [id, name]);
+    await dataSource.query(`INSERT INTO organizations (id, legal_name, country, timezone) VALUES ($1, $2, $3, $4)`, [id, name, country, timezone]);
   }
   return id;
 }

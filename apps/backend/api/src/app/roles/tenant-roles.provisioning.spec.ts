@@ -44,8 +44,8 @@ describeWithDb('provisionTenantRoles', () => {
 
   it('creates the default roles in the new tenant and makes its creator administrator there only', async () => {
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const home = await ds.getRepository(Organization).save({ legalName: `Matriz ${stamp}` } as Organization);
-    const created = await ds.getRepository(Organization).save({ legalName: `Filial ${stamp}` } as Organization);
+    const home = await ds.getRepository(Organization).save({ country: 'DO', legalName: `Matriz ${stamp}` } as Organization);
+    const created = await ds.getRepository(Organization).save({ country: 'DO', legalName: `Filial ${stamp}` } as Organization);
     orgs.push(home.id, created.id);
     const homeRole = await ds
       .getRepository(Role)

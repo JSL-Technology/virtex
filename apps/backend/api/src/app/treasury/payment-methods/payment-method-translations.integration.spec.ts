@@ -23,8 +23,8 @@ describeWithDb('a payment method named in several languages', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    organizationId = await createTestOrganization(db.admin, 'payment-names');
-    await db.admin.query(`UPDATE organizations SET books_language = 'es', country = 'DO' WHERE id = $1`, [organizationId]);
+    organizationId = await createTestOrganization(db.admin, 'payment-names', { country: 'DO' });
+    await db.admin.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
     // As the DGII's catalogue seeds it: fixed by the authority.
     cashId = (
       await db.admin.query(
@@ -33,7 +33,8 @@ describeWithDb('a payment method named in several languages', () => {
         [organizationId],
       )
     )[0].id;
-    methods = new PaymentMethodsService(db.uow.getRepository(PaymentMethod), { resolveOrNull: async () => 'DO' } as never);
+    // The company's market, as the resolver reads it from its row (the suite is about the names).
+    methods = new PaymentMethodsService(db.uow.getRepository(PaymentMethod), { resolve: async () => 'DO' } as never);
   });
 
   afterAll(async () => {

@@ -2,6 +2,7 @@
 export * from './accounting';
 export * from './coverage';
 export * from './documents';
+export * from './fiscal-catalogue';
 export * from './identity';
 export * from './profile';
 export * from './payroll';

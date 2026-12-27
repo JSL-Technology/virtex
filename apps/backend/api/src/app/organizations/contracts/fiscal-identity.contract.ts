@@ -2,12 +2,12 @@ import { EntityManager } from 'typeorm';
 import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { fiscalAuthorityOf, resolveDocumentFiscalAttributes } from '../../markets';
 import { BadRequestError } from '../../i18n/localized.exception';
-import { companyOf } from './company.contract';
+import { companyOf, existingCompanyOf } from './company.contract';
 
 /** Who the company is before a tax authority: its market, its identifier and what kind of taxpayer. */
 export interface OrganizationFiscalIdentity {
-  /** ISO 3166-1 alpha-2, or null for a company that has not stated one. */
-  country: string | null;
+  /** ISO 3166-1 alpha-2: every company is in a market (`FK_organizations_country`). */
+  country: string;
   /** The identifier as recorded (RNC, RFC, NIT, RUC, CUIT…), or null when it has none yet. */
   taxId: string | null;
   /** `company` or `individual`, where the market tells them apart. */
@@ -27,15 +27,13 @@ export interface OrganizationFiscalIdentity {
  *
  * Electronic invoicing needs it to tie a signing certificate to the company in any market, and
  * reading the organization's row directly from another module couples it to how that row is laid out.
+ *
+ * @throws NotFoundError when the company does not exist, or the caller may not see it.
  */
-export async function organizationFiscalIdentity(
-  manager: EntityManager,
-  organizationId: string,
-): Promise<OrganizationFiscalIdentity | null> {
-  const organization = await companyOf(manager, organizationId);
-  if (!organization) return null;
+export async function organizationFiscalIdentity(manager: EntityManager, organizationId: string): Promise<OrganizationFiscalIdentity> {
+  const organization = await existingCompanyOf(manager, organizationId);
   return {
-    country: organization.country ? organization.country.toUpperCase() : null,
+    country: organization.country,
     taxId: organization.taxId ?? null,
     taxpayerKind: organization.taxpayerKind ?? null,
     legalName: organization.legalName ?? null,

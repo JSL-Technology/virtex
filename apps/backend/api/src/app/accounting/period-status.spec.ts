@@ -21,7 +21,7 @@ jest.mock('./provisioning/fiscal-calendar');
 const ensureMock = fiscalCalendar.ensureFiscalYearWithPeriods as jest.Mock;
 const ORG = 'org-1';
 /** The company's today, on the clock the function reads (no country, no zone: the default). */
-const today = fiscalDate(organizationTimeZone({ country: null, timezone: null }));
+const today = fiscalDate(organizationTimeZone({ country: 'DO', timezone: null }));
 const addDays = (iso: string, days: number) => {
   const date = new Date(`${iso}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
@@ -67,7 +67,7 @@ function managerFor(options: {
       if (where.startDate.value === today && options.current !== undefined) return options.current;
       return periods.length ? periods.shift() : null;
     }
-    if (entity.name === 'Organization') return { country: null, timezone: null };
+    if (entity.name === 'Organization') return { country: 'DO', timezone: null };
     return null;
   });
   const manager = {

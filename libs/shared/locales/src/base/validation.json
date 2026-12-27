@@ -2041,11 +2041,6 @@
     "en": "The Tax ID is required.",
     "pt": "A identificação fiscal é obrigatória."
   },
-  "validation.register_user.tax_region_id_not_valid": {
-    "es": "El ID de la región fiscal no es válido.",
-    "en": "The tax region ID is not valid.",
-    "pt": "O ID da região fiscal não é válido."
-  },
   "validation.run_consolidation.consolidation_cut_off_date_required": {
     "es": "La fecha de corte para la consolidación es obligatoria.",
     "en": "The consolidation cut-off date is required.",

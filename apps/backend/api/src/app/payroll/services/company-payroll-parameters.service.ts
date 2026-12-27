@@ -103,7 +103,7 @@ export class CompanyPayrollParametersService {
   }
 
   private async countryOf(organizationId: string): Promise<string> {
-    return (await this.tenantCountry.resolveOrNull(organizationId)) ?? '';
+    return this.tenantCountry.resolve(organizationId);
   }
 
   private async currencyOf(organizationId: string): Promise<string> {

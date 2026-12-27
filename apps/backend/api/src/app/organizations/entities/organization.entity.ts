@@ -6,7 +6,8 @@ import { blankToNullTransformer } from '../../common/database/blank-to-null.tran
 import { Tenant } from '../../control-plane/entities/tenant.entity';
 
 @Entity('organizations')
-@Index(['taxId', 'fiscalRegionId'], { unique: true, where: '"tax_id" IS NOT NULL' })
+// One fiscal identity per market (`CompanyCountryIsOneFact1790203700000`).
+@Index('UQ_organizations_tax_id_country', ['taxId', 'country'], { unique: true, where: '"tax_id" IS NOT NULL' })
 // A company's logo lives under its own prefix, so no row can be made to show another company's object.
 @Check('CHK_organizations_logo_storage_key', `"logo_storage_key" IS NULL OR "logo_storage_key" ~ ('^logos/' || "id"::text || '/[^/]+$')`)
 export class Organization {
@@ -87,12 +88,15 @@ export class Organization {
   postalCode: string | null;
 
   /**
-   * ISO 3166-1 alpha-2. Registration never used to set this, so every tenant in the database had
-   * a null country while its fiscal region said otherwise — two sources for one fact, one of them
-   * always empty.
+   * The market the company is registered in: ISO 3166-1 alpha-2, and a country the fiscal-region
+   * catalogue registers (`FK_organizations_country`). Set when the company is created and never
+   * changed: its chart of accounts, taxes and numbering were provisioned for it.
+   *
+   * It was nullable and stored twice — here, and as `fiscal_region_id`, whose row names a country
+   * too — and readers reconciled the two, each its own way (`CompanyCountryIsOneFact1790203700000`).
    */
-  @Column({ type: 'varchar', nullable: true })
-  country: string | null;
+  @Column({ type: 'varchar' })
+  country: string;
 
   /** Self-reported headcount band, collected at signup. */
   @Column({ type: 'varchar', name: 'company_size', nullable: true })
@@ -130,20 +134,16 @@ export class Organization {
   logoStorageKey: string | null;
 
   /**
-   * The tenant's fiscal region. A real uuid with a real foreign key: it was a bare `varchar` with
-   * no constraint, so a value referencing no row was storable, and the resulting tenant had no
-   * chart of accounts, no taxes and no fiscal identity.
+   * The company's fiscal region: the catalogue row its `country` names, reached by that column
+   * rather than stored beside it, so the two cannot disagree.
    */
-  @Column({ name: 'fiscal_region_id', type: 'uuid', nullable: true })
-  fiscalRegionId: string | null;
-
   // By entity name, not by class: the catalogue is localization's (Configuration), which Identity
   // may not import (ARQ-01). The join reads what `FiscalRegionRef` names.
-  @ManyToOne('FiscalRegion', { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne('FiscalRegion', { nullable: false, onDelete: 'RESTRICT' })
   // Named explicitly so the constraint the entity declares and the one the migration creates are
   // the same object; otherwise every `migration:generate` proposes dropping and recreating it.
-  @JoinColumn({ name: 'fiscal_region_id', foreignKeyConstraintName: 'FK_organizations_fiscal_region' })
-  fiscalRegion: FiscalRegionRef;
+  @JoinColumn({ name: 'country', referencedColumnName: 'countryCode', foreignKeyConstraintName: 'FK_organizations_country' })
+  fiscalRegion?: FiscalRegionRef;
 
   /**
    * The tenant its data lives in — and through it the customer that contracts VIRTEX and the cell

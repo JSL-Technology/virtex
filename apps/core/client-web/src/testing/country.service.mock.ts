@@ -40,7 +40,6 @@ export const DOMINICAN_CONFIG: CountryConfig = {
   dateFormat: 'dd/MM/yyyy',
   thousandSeparator: ',',
   decimalSeparator: '.',
-  fiscalRegionId: '11111111-1111-4111-8111-111111111111',
 };
 
 export const US_CONFIG: CountryConfig = {
@@ -69,7 +68,6 @@ export const US_CONFIG: CountryConfig = {
   dateFormat: 'MM/dd/yyyy',
   thousandSeparator: ',',
   decimalSeparator: '.',
-  fiscalRegionId: '22222222-2222-4222-8222-222222222222',
 };
 
 export const SUPPORTED_COUNTRIES: SupportedCountry[] = [

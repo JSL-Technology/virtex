@@ -82,8 +82,6 @@ export class CompanyProfilePage implements OnInit {
     discard: () => this.loadCompanyData(),
   };
 
-  /** Whether the country can still be changed; the server says. */
-  readonly countryLocked = signal(false);
 
   /** The selected country's configuration, or null while loading / for a country with none. */
   readonly config = signal<CountryConfig | null>(null);
@@ -133,7 +131,9 @@ export class CompanyProfilePage implements OnInit {
       city: [''],
       state: [''],
       postalCode: [''],
-      country: ['', Validators.required],
+      // Shown, never edited: the company's books were provisioned for its market, and the profile
+      // edit does not take a country. Disabled, so it never travels.
+      country: [{ value: '', disabled: true }],
       // Not required: signup does not ask for a company phone, so requiring it here made the
       // profile impossible to save without inventing one.
       phone: [''],
@@ -219,7 +219,6 @@ export class CompanyProfilePage implements OnInit {
     this.isLoading = true;
     this.organizationService.getProfile().subscribe({
       next: (data) => {
-        this.countryLocked.set(!!data.countryLocked);
         this.taxpayerKind.set(data.taxpayerKind === 'company' || data.taxpayerKind === 'individual' ? data.taxpayerKind : null);
         this.storedFiscalProfile = data.fiscalProfile ?? {};
         this.syncFiscalProfile();
@@ -235,7 +234,6 @@ export class CompanyProfilePage implements OnInit {
           phone: data.phone ?? '',
           website: data.website ?? '',
         });
-        if (data.countryLocked) this.profileForm.get('country')?.disable({ emitEvent: false });
         if (!this.canEdit()) this.profileForm.disable({ emitEvent: false });
         this.profileForm.markAsPristine();
         this.refreshState();

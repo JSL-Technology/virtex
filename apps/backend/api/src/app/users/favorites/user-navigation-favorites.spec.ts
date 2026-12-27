@@ -38,7 +38,7 @@ describeWithDb('los favoritos del menú guardados en el servidor', () => {
     const suffix = randomUUID();
     const orgs = await Promise.all(
       ['a', 'b'].map((tag) =>
-        db.admin.query(`INSERT INTO organizations (legal_name, slug) VALUES ($1, $2) RETURNING id`, [
+        db.admin.query(`INSERT INTO organizations (legal_name, slug, country) VALUES ($1, $2, 'DO') RETURNING id`, [
           `Favorites Test Org ${tag} ${suffix}`,
           `favorites-test-${tag}-${suffix}`,
         ]),

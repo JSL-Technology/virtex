@@ -32,7 +32,7 @@ describeWithDb('BranchesService', () => {
 
   beforeEach(async () => {
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const org = await db.admin.getRepository(Organization).save({ legalName: `Sucursales ${stamp}` } as Organization);
+    const org = await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `Sucursales ${stamp}` } as Organization);
     organizationId = org.id;
     const user = await db.admin.getRepository(User).save({
       firstName: 'Ana',

@@ -62,9 +62,9 @@ describe('LocalizationService — public country configuration', () => {
   }
 
   describe('getPublicCountryConfig', () => {
-    it('returns the fiscal region id the registration payload must reference', async () => {
+    it('describes the market by its country alone: the payload names no region of its own', async () => {
       const config = await makeService().getPublicCountryConfig('DO');
-      expect(config.fiscalRegionId).toBe(REGION_ID);
+      expect(config).not.toHaveProperty('fiscalRegionId');
       expect(config.countryCode).toBe('DO');
       //  `RNC`, no `RNC / Cédula`.
       //

@@ -97,13 +97,14 @@ export interface Bank {
 }
 
 export interface ReferenceBanksStatus {
-  country: string | null;
+  /** The company's market: every company is in one. */
+  country: string;
   available: number;
   missing: number;
 }
 
 export interface ReferenceBanksImport {
-  country: string | null;
+  country: string;
   added: number;
   skipped: number;
 }

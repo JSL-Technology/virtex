@@ -90,7 +90,7 @@ describeWithDb('ledger invariants (enforced by the database)', () => {
 
     await dataSource.query(`DELETE FROM organizations WHERE id = $1`, [ORG]);
     await dataSource.query(
-      `INSERT INTO organizations (id, legal_name) VALUES ($1, 'Invariantes S.R.L.')`,
+      `INSERT INTO organizations (id, legal_name, country) VALUES ($1, 'Invariantes S.R.L.', 'DO')`,
       [ORG],
     );
     await dataSource.query(
@@ -481,7 +481,7 @@ describeWithDb('ledger invariants (enforced by the database)', () => {
       const doomed = '9a000000-0000-4000-8000-00000000000f';
       await dataSource.query(`DELETE FROM organizations WHERE id = $1`, [doomed]);
       await dataSource.query(
-        `INSERT INTO organizations (id, legal_name) VALUES ($1, 'Para borrar')`,
+        `INSERT INTO organizations (id, legal_name, country) VALUES ($1, 'Para borrar', 'DO')`,
         [doomed],
       );
       const ledger = '9a000000-0000-4000-8000-00000000001f';

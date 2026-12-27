@@ -38,7 +38,6 @@ describeWithDb('pending_registrations row-level security', () => {
     taxId: null,
     taxpayerKind: 'company',
     fiscalProfile: null,
-    fiscalRegionId: null,
     industry: null,
     companySize: null,
     address: null,
@@ -83,8 +82,8 @@ describeWithDb('pending_registrations row-level security', () => {
 
   it('gives the application no way to the signups but their functions', async () => {
     const [{ id }] = await db.admin.query(
-      `INSERT INTO pending_registrations (email, "firstName", "lastName", password_hash, organization_name, plan_slug, expires_at)
-       VALUES ($1, 'Ana', 'Ajena', 'hash', 'Ajena SRL', 'starter', now() + interval '1 hour') RETURNING id`,
+      `INSERT INTO pending_registrations (email, "firstName", "lastName", password_hash, organization_name, country_code, plan_slug, expires_at)
+       VALUES ($1, 'Ana', 'Ajena', 'hash', 'Ajena SRL', 'DO', 'starter', now() + interval '1 hour') RETURNING id`,
       [address('ajena')],
     );
     const reach = async (m: { query: (sql: string, p?: unknown[]) => Promise<unknown> }) => ({
@@ -95,8 +94,8 @@ describeWithDb('pending_registrations row-level security', () => {
       removed: await m.query(`DELETE FROM pending_registrations WHERE id = $1`, [id]).then((result) => (result as [unknown, number])[1], refused),
       written: await m
         .query(
-          `INSERT INTO pending_registrations (email, "firstName", "lastName", password_hash, organization_name, plan_slug, expires_at)
-           VALUES ($1, 'Intrusa', 'QA', 'hash', 'Intrusa SRL', 'starter', now() + interval '1 hour')`,
+          `INSERT INTO pending_registrations (email, "firstName", "lastName", password_hash, organization_name, country_code, plan_slug, expires_at)
+           VALUES ($1, 'Intrusa', 'QA', 'hash', 'Intrusa SRL', 'DO', 'starter', now() + interval '1 hour')`,
           [address('intrusa')],
         )
         .then(() => 'written', refused),

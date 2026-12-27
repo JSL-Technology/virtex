@@ -100,7 +100,8 @@ async function insertTenant(ds: DataSource): Promise<void> {
   // The probe tenant is in a market wherever the column exists: only then do the per-market
   // backfills ahead write anything — the payroll concepts of TenantWorkingDefaults1789009800000, the
   // payment methods of CountryPacks1789010300000 — and a tenant with no market proved nothing about
-  // them (it let a write to a column renamed later pass unnoticed).
+  // them (it let a write to a column renamed later pass unnoticed). And CompanyCountryIsOneFact1790203700000
+  // refuses a company that names no market.
   if (columns.some((c) => c.column_name === 'country')) values.country = 'DO';
 
   const names = Object.keys(values);

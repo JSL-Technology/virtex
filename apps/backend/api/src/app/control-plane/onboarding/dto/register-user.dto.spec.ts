@@ -97,8 +97,8 @@ describe('RegisterUserDto', () => {
       ).toEqual([]);
     });
 
-    it('no longer depends on a client-supplied fiscalRegionId being present', async () => {
-      expect(await errorsFor({ fiscalRegionId: undefined, taxId: '131-12345-8' })).toContain('taxId');
+    it('judges the tax id by the country alone', async () => {
+      expect(await errorsFor({ taxId: '131-12345-8' })).toContain('taxId');
     });
   });
 

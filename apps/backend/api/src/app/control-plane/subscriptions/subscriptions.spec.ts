@@ -54,12 +54,12 @@ describeWithDb('subscriptions in the control plane', () => {
     const name = `QA suscripciones ${label} ${id.slice(0, 8)}`;
     if (inTenantOf) {
       await admin.query(
-        `INSERT INTO "organizations" ("id", "legal_name", "timezone", "tenant_id")
-         SELECT $1, $2, 'America/Santo_Domingo', "tenant_id" FROM "organizations" WHERE "id" = $3`,
+        `INSERT INTO "organizations" ("id", "legal_name", "country", "timezone", "tenant_id")
+         SELECT $1, $2, 'DO', 'America/Santo_Domingo', "tenant_id" FROM "organizations" WHERE "id" = $3`,
         [id, name, inTenantOf],
       );
     } else {
-      await admin.query(`INSERT INTO "organizations" ("id", "legal_name", "timezone") VALUES ($1, $2, 'America/Santo_Domingo')`, [id, name]);
+      await admin.query(`INSERT INTO "organizations" ("id", "legal_name", "country", "timezone") VALUES ($1, $2, 'DO', 'America/Santo_Domingo')`, [id, name]);
     }
     companies.push(id);
     return id;

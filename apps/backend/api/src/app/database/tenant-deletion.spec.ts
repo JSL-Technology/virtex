@@ -66,7 +66,7 @@ describeWithDb('tenant deletion', () => {
     ] = ids.map((row) => row.id);
 
     await query(
-      `INSERT INTO organizations (id, legal_name, timezone) VALUES ($1, $2, 'America/Santo_Domingo')`,
+      `INSERT INTO organizations (id, legal_name, country, timezone) VALUES ($1, $2, 'DO', 'America/Santo_Domingo')`,
       [org, `Inquilino borrable ${Date.now()}`],
     );
     await query(

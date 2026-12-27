@@ -36,7 +36,6 @@ describe('CompanyProfilePage', () => {
         postalCode: '20500',
         industry: 'TECHNOLOGY',
         country: 'US',
-        countryLocked: true,
       }),
     );
     organizations.updateProfile.mockReturnValue(of({ taxId: '129007988' }));
@@ -81,8 +80,8 @@ describe('CompanyProfilePage', () => {
     expect(component.taxIdLabel()).toBe('EIN');
   });
 
-  it('locks the country once the fiscal pack depends on it, and never sends it', () => {
-    expect(component.countryLocked()).toBe(true);
+  it('shows the company\'s market fixed, and never sends it', () => {
+    expect(component.profileForm.get('country')?.value).toBe('US');
     expect(component.profileForm.get('country')?.disabled).toBe(true);
 
     component.profileForm.get('city')?.setValue('Arlington');

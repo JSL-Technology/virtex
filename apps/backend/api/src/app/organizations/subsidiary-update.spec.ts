@@ -36,7 +36,7 @@ describeWithDb('OrganizationsService.updateSubsidiary', () => {
 
   beforeEach(async () => {
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    parentId = (await db.admin.getRepository(Organization).save({ legalName: `Matriz ${stamp}` } as Organization)).id;
+    parentId = (await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `Matriz ${stamp}` } as Organization)).id;
     // In the parent's tenant, as a subsidiary always is (`createSubsidiary`, `linkSubsidiary`): the
     // structure is visible only within the tenant of its companies (AUDIT-008).
     childId = await createTestOrganization(db.admin, `Filial ${stamp}`, { inTenantOf: parentId });

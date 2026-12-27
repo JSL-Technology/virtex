@@ -15,14 +15,13 @@ export interface PendingApplicant {
   taxId: string | null;
   taxpayerKind: string | null;
   fiscalProfile: Record<string, string> | null;
-  fiscalRegionId: string | null;
   industry: string | null;
   companySize: string | null;
   address: string | null;
   city: string | null;
   state: string | null;
   postalCode: string | null;
-  countryCode: string | null;
+  countryCode: string;
   planSlug: string;
   termsVersion: string | null;
   privacyVersion: string | null;
@@ -143,14 +142,13 @@ interface ClaimedRow {
   tax_id: string | null;
   taxpayer_kind: string | null;
   fiscal_profile: Record<string, string> | null;
-  fiscal_region_id: string | null;
   industry: string | null;
   company_size: string | null;
   address: string | null;
   city: string | null;
   state: string | null;
   postal_code: string | null;
-  country_code: string | null;
+  country_code: string;
   plan_slug: string;
   terms_version: string | null;
   privacy_version: string | null;
@@ -175,7 +173,6 @@ function claimed(row: ClaimedRow): ClaimedRegistration {
     taxId: row.tax_id,
     taxpayerKind: row.taxpayer_kind,
     fiscalProfile: row.fiscal_profile,
-    fiscalRegionId: row.fiscal_region_id,
     industry: row.industry,
     companySize: row.company_size,
     address: row.address,

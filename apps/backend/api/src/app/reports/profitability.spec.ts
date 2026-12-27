@@ -47,6 +47,7 @@ describeWithDb('profitability', () => {
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
       db.uow.getRepository(Organization).create({
+        country: 'DO',
         legalName: `Margen ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -362,6 +363,7 @@ describeWithDb('profitability', () => {
     // The other company is a fixture: the application neither creates nor deletes one here.
     const other = await db.admin.getRepository(Organization).save(
       db.admin.getRepository(Organization).create({
+        country: 'DO',
         legalName: `Otra ${Date.now()}`,
         timezone: 'America/Santo_Domingo',
       }),

@@ -1414,8 +1414,137 @@ No se veía por dos motivos:
 **Pruebas.**
 
 - `verify:upgrade-path` como propietario del esquema: «✓ Las 348 migraciones se aplican sobre una
-  base que ya tiene un inquilino».
+  base que ya tiene un inquilino». Medido con las dos migraciones de F-28 ya en el árbol; sin ellas
+  son 346.
 - `verify:migration-identities`: falla con la importación anterior y pasa con la nueva.
 - `database/seeds/tenant-defaults.spec.ts` y `tenant-bookkeeping.provisioner.spec.ts`: 17 de 17.
+
+Estado: I · P · PG. Pendiente: CI.
+
+## F-28 · El país de una empresa estaba en dos columnas, ambas opcionales, y el código las rellenaba con nada
+
+Es lo legacy L-9.
+
+**Evidencia.** En `db6e1530`:
+
+- `organizations` guardaba el mercado dos veces: `country` (texto, opcional) y `fiscal_region_id`
+  (uuid, opcional), cuya fila del catálogo vuelve a nombrar un país. Nada exigía que coincidieran,
+  ni que existiera alguno.
+- Tres caminos del propio código creaban empresas sin mercado:
+  - `control-plane/onboarding/tenant-onboarding.service.ts`, líneas 339-340: el alta directa
+    capturaba el fallo al buscar la región (`catch { fiscalRegionId = null; }`) y creaba la empresa
+    sin libros;
+  - `control-plane/onboarding/dev-tenant.seeder.ts`, líneas 122-132: si el alta fallaba, la semilla
+    «retrying minimal» creaba una empresa con `countryCode: null`;
+  - en el mismo servicio, línea 441, `provisionExistingTenant` existía para reparar en un arranque
+    posterior lo que el primer camino dejaba a medias, y el seeder lo llamaba
+    (`repairIfUnprovisioned`, línea 148).
+- Los lectores compensaban la ausencia:
+  - `organizations/contracts/tenant-country.resolver.ts`, líneas 65-68: el país era `country` o, si
+    faltaba, el de la región;
+  - líneas 86-90: `resolveOrNull` convertía cualquier fallo en `null`, también una empresa que no
+    existe;
+  - los contratos `companyCountryOf`, `organizationMarket` y `organizationFiscalIdentity`
+    devolvían `null` «for a company that has not stated one».
+- `organizations/organizations.service.ts`, líneas 80-93: la edición del perfil permitía fijar un
+  país «never recorded — legacy rows», con `countryLocked` en la pantalla para lo contrario.
+- `control-plane/onboarding/dto/register-user.dto.ts`, línea 103: `fiscalRegionId` se aceptaba
+  «for backwards compatibility only», y la pantalla lo seguía enviando.
+- El catálogo `fiscal_regions` solo se sembraba al arrancar (`LocalizationService.onModuleInit`).
+  CI migra y prueba sin arrancar, así que allí estaba vacío.
+- El índice único era `(tax_id, fiscal_region_id)`, y una empresa sin región escapaba de él.
+  `einvoicing/regimes/regime-adapters.spec.ts`, línea 88, creaba un emisor con el NIT `900123456`
+  en cada prueba y no borraba ninguno. En virtex_test quedaron 190 empresas «Emisor» con la misma
+  identidad fiscal.
+- Datos locales:
+  - empresas sin país ni región: 1578 en virtex_test, 37 en virtex_compat y 103 en virtex_probe;
+  - empresas con país y sin región: 425 en virtex_test;
+  - altas pendientes sin país: 5 en virtex_test.
+
+**Corrección.**
+
+- **Un dato, obligatorio.** `organizations.country` es `NOT NULL` con
+  `FK_organizations_country` → `fiscal_regions("countryCode")` (`ON DELETE RESTRICT`). La
+  identidad fiscal es única por `(tax_id, country)` (`UQ_organizations_tax_id_country`), y
+  `fiscal_region_id` desaparece. Como los códigos del catálogo van en mayúsculas, la FK también
+  rechaza `'do'`. La entidad declara la relación sobre la misma columna
+  (`referencedColumnName: 'countryCode'`), así que `check:schema-drift` la compara.
+- **El alta nombra su mercado.** `pending_registrations.country_code` es `NOT NULL` con
+  `FK_pending_registrations_country`. `pending_registration_open` y `pending_registration_claim`
+  pierden `fiscal_region_id`, y `open` rechaza la clave `fiscalRegionId` (`22023`).
+- **El catálogo existe sin arrancar.**
+  - La proyección mercado → fila (`fiscalRegionRowFor`, en `markets/queries/fiscal-catalogue.ts`)
+    la leen los dos escritores: la migración, que siembra los mercados vendidos, y el arranque,
+    que mantiene cada fila al día.
+  - Vive en `markets` porque una migración solo puede leer el catálogo de mercados.
+  - `localization/fiscal-catalogue.integration.spec.ts` falla, nombrando el mercado, si una base
+    migrada no registra alguno de los que se venden.
+- **Sin caminos a medias.**
+  - El alta directa ya no captura el fallo: o se crea todo, o nada.
+  - La semilla de desarrollo, si falla, no crea nada y dice por qué.
+  - `provisionExistingTenant`, `repairIfUnprovisioned` y la empresa «minimal» se eliminan.
+  - `attachDevelopmentEntitlement` sin plan lanza el error en vez de volver en silencio.
+  - Un mercado que el catálogo no registra se rechaza antes de cobrar
+    (`assertMarketRegistered`).
+- **Lectores honestos.**
+  - `TenantCountryResolver` tiene un único método, `resolve`, que lanza `NotFoundError` si la
+    empresa no existe. Se eliminan `resolveOrNull` y la lectura de la región.
+  - `existingCompanyOf`, `companyCountryOf`, `organizationMarket` y `organizationFiscalIdentity`
+    devuelven `country: string` y lanzan el error si la empresa no existe.
+  - Quitar las ramas «sin país» que aún tienen los lectores es L-9b.
+- **La pantalla.** El perfil muestra el país siempre fijo y nunca lo envía. `countryLocked`,
+  `UpdateOrganizationDto.country`, `fiscalRegionId` del formulario de alta y seis mensajes
+  huérfanos se retiran.
+- **Las migraciones.**
+  - `1790203700000-CompanyCountryIsOneFact`:
+    - siembra el catálogo con `ON CONFLICT DO NOTHING`, así que conserva los ids ya
+      referenciados;
+    - normaliza el país y lo completa desde la región;
+    - antes de restringir, se detiene ante una empresa sin mercado, de un mercado no registrado,
+      cuya región nombra otro país, o una identidad fiscal repetida en un mercado;
+    - down devuelve `fiscal_region_id` con la fila de cada país.
+  - `1790203710000-PendingRegistrationNamesItsMarket` se detiene ante un alta sin país o de un país
+    no registrado, rehace las dos funciones y conserva su dueño y sus permisos. Down las devuelve
+    con la región.
+- **Pruebas y herramientas.**
+  - `createTestOrganization` crea cada empresa en un mercado (DO salvo que la suite nombre otro),
+    con su huso.
+  - Los 49 literales de empresa de las specs, los 17 `INSERT` a mano y las herramientas nombran su
+    mercado.
+  - `regime-adapters.spec.ts` crea un emisor colombiano por prueba y lo borra, y lo mueve de
+    mercado junto con su identificador (`issuerIs('CL', …)`).
+- **Datos locales.** No los toca ninguna migración.
+  - Los restos de suites recibieron el mercado de su huso: CO para Bogotá y DO para el resto.
+  - Los 190 emisores duplicados se borraron con la excepción de retención declarada.
+  - Las 5 altas de herramientas sin país recibieron DO.
+
+**Pruebas.**
+
+- `organizations/company-country-is-one-fact.migration.spec.ts`, en PostgreSQL:
+  - se detiene ante las cuatro causas, sin cambiar nada;
+  - siembra todos los mercados y conserva el id referenciado;
+  - normaliza y completa desde la región, y elimina `fiscal_region_id`;
+  - rechaza empresa sin mercado (`23502`), `'ZZ'` y `'do'` (`23503`), identidad repetida
+    (`23505`) y borrar un mercado en uso;
+  - down y up otra vez.
+- `control-plane/onboarding/pending-registration-names-its-market.migration.spec.ts`:
+  - se detiene ante un alta sin país y otra en `'ZZ'`;
+  - abre y reclama por el país, y rechaza `fiscalRegionId`;
+  - rechaza un alta sin mercado o de un mercado no registrado;
+  - down devuelve la región del catálogo y up otra vez.
+- `localization/fiscal-catalogue.integration.spec.ts`: la base migrada registra cada mercado
+  vendido, tal como lo describe su paquete.
+- `accounting/provisioning/bookkeeping-reprovisioning.service.spec.ts`: `'ZZ'` ya no lleva a una
+  moneda de reserva; la base lo rechaza.
+- `tenant-onboarding.service.spec.ts`: la identidad fiscal se compara por país, y un mercado no
+  registrado se rechaza antes de cobrar.
+- Las 116 suites que crean empresas o altas, con el resto de la batería afectada: 1964 pruebas.
+- Verificadores como propietario del esquema, todos con salida 0: rls, upgrade-path (después de
+  F-27), tenancy-migration, fiscal-identity, tenancy, markets, provisioning, auth-contract,
+  invoicing, ledger, purchasing y collections. `verify:rls-runtime` como `virtex_app`.
+
+Huella del esquema en virtex_probe: antes `f08024daa3546556`; después de subir, y de subir otra vez
+tras bajar, `725d40ab2ffd207d`. Al bajar, la única diferencia es la columna que vuelve al final de
+`pending_registrations`.
 
 Estado: I · P · PG. Pendiente: CI.

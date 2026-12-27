@@ -96,7 +96,6 @@ async function main(): Promise<void> {
   const invoicingSettings = app.get(InvoicingSettingsService, { strict: false });
 
   const stamp = Date.now();
-  const region = await localization.findRegionByCountryCode('DO');
   // A plan, because every metered operation refuses an organization without one — correctly: an
   // unplanned tenant is a provisioning fault, not a licence to consume without limit.
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
@@ -104,7 +103,6 @@ async function main(): Promise<void> {
     legalName: `Sonda Facturación ${stamp}`,
     taxId: dominicanRnc(String(13100000 + (stamp % 800000))),
     country: 'DO',
-    fiscalRegionId: region!.id,
     address: 'Av. Winston Churchill 1099',
     city: 'Santo Domingo Este',
     state: '32',
@@ -1145,7 +1143,6 @@ async function main(): Promise<void> {
       legalName: `Sonda Facturación Colombia ${stamp}`,
       taxId: colombianNit(nitBase),
       country: 'CO',
-      fiscalRegionId: coRegion.id,
       address: 'Carrera 7 # 71-21',
       city: 'Bogotá',
       phone: '6015550100',
@@ -1192,7 +1189,6 @@ async function main(): Promise<void> {
       // so the probe can run again without colliding with the last one.
       taxId: `12-${String(stamp % 10_000_000).padStart(7, '0')}`,
       country: 'US',
-      fiscalRegionId: usRegion.id,
       address: '100 Main St',
       city: 'Austin',
       phone: '5125550100',

@@ -61,8 +61,8 @@ describeWithDb('automatic payment reminders', () => {
   const organization = async (): Promise<string> => {
     const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const [row]: Array<{ id: string }> = await db.admin.query(
-      `INSERT INTO "organizations" ("legal_name", "slug", "timezone")
-       VALUES ($1, $2, 'America/Santo_Domingo') RETURNING "id"`,
+      `INSERT INTO "organizations" ("legal_name", "slug", "country", "timezone")
+       VALUES ($1, $2, 'DO', 'America/Santo_Domingo') RETURNING "id"`,
       [`QA-RECORDATORIOS ${tag}`, `qa-rec-${tag}`],
     );
     // In service: a subscription in force, where the product keeps it.

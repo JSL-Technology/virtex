@@ -422,14 +422,9 @@ export class RegisterPage implements OnInit {
       return;
     }
 
-    // The country is the authoritative fiscal field, not the fiscal region.
-    //
-    // The server derives the region, chart of accounts and taxes from `countryCode` and
-    // deliberately IGNORES any `fiscalRegionId` the client sends (it is accepted only for
-    // backwards compatibility). Gating on `fiscalRegionId` therefore checked a value the backend
-    // no longer reads — and one that is null whenever the country catalogue does not carry it —
-    // so a user could fill in a fully valid, supported country and still be blocked here. The gate
-    // now verifies what actually matters: a country is chosen and its configuration has loaded.
+    // The country is the only fiscal statement of the market: the server reads the region, chart
+    // of accounts and taxes from `countryCode`. The gate verifies what matters: a country is chosen
+    // and its configuration has loaded.
     if (
       this.currentStep() === 4 &&
       (!this.registerForm.get('configuration.country')?.value || !this.currentCountryConfig())

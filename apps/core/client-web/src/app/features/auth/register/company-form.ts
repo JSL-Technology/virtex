@@ -23,7 +23,6 @@ export function buildConfigurationGroup(fb: FormBuilder): FormGroup {
     // validated at all.
     taxpayerKind: ['company', [Validators.required]],
     taxId: ['', [Validators.required]],
-    fiscalRegionId: [null],
     currency: ['', [Validators.required]],
     // Country-specific fiscal answers, added and removed as the country or the taxpayer kind
     // changes. Declared as an empty group rather than a fixed set, because which controls exist is
@@ -83,7 +82,6 @@ export function applyCountryConfig(configuration: FormGroup, config: CountryConf
   syncFiscalFields(configuration, config, fb);
 
   configuration.get('currency')?.setValue(config.currency, { emitEvent: false });
-  configuration.get('fiscalRegionId')?.setValue(config.fiscalRegionId ?? null, { emitEvent: false });
   configuration.get('country')?.setValue(config.countryCode, { emitEvent: false });
 }
 
@@ -166,8 +164,7 @@ export function companyPayload(value: {
   const plan = value.plan as { selectedPlanId: string; billingPeriod: string };
   return {
     organizationName: business.companyName,
-    // The country is the authoritative fiscal field. The server resolves the region from it and
-    // ignores any region id the client supplies.
+    // The only statement of the market: the region is the server's catalogue row for it.
     countryCode: configuration.country,
     taxpayerKind: configuration.taxpayerKind,
     taxId: configuration.taxId,

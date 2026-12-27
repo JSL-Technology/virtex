@@ -35,7 +35,7 @@ describeWithDb('data quality', () => {
   beforeEach(async () => {
     const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const [org]: Array<{ id: string }> = await db.admin.query(
-      `INSERT INTO "organizations" ("legal_name", "slug") VALUES ($1, $2) RETURNING "id"`,
+      `INSERT INTO "organizations" ("legal_name", "slug", "country") VALUES ($1, $2, 'DO') RETURNING "id"`,
       [`DQ ${tag}`, `dq-${tag}`],
     );
     organizationId = org.id;

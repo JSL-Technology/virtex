@@ -80,14 +80,14 @@ interface MaterializeAccountData {
   passwordHash: string;
   organizationName: string;
   taxId: string | null;
-  fiscalRegionId: string | null;
   industry: string | null;
   companySize: string | null;
   address: string | null;
   city: string | null;
   state: string | null;
   postalCode: string | null;
-  countryCode: string | null;
+  /** The market it is registered in; the catalogue registers it (`assertMarketRegistered`). */
+  countryCode: string;
   taxpayerKind: string | null;
   fiscalProfile: Record<string, string> | null;
 }
@@ -154,22 +154,19 @@ export class TenantOnboardingService {
   }
 
   /**
-   * Resolve the `fiscal_regions` row for a country code.
+   * Refuses a country the fiscal-region catalogue does not register.
    *
-   * The client's `fiscalRegionId` is deliberately ignored: it is attacker-controlled and, if it
-   * disagreed with `countryCode`, the tenant would be validated under one country's rules and
-   * provisioned under another's. The country is the single input; the row is derived from it.
+   * The company's country is a reference to the catalogue (`FK_organizations_country`), and so is
+   * the pending signup's: a market whose row the boot failed to write cannot hold either. Said
+   * here, before anybody is sent to pay, rather than by the key once they have.
    */
-  private async resolveFiscalRegionId(countryCode: string): Promise<string> {
-    const fiscalRegionId = await this.fiscalRegions.regionIdFor(countryCode.toUpperCase());
-    if (!fiscalRegionId) {
-      this.logger.error(
-        { event: 'fiscal_region_missing', countryCode },
-        '[REGISTRATION] Supported country has no fiscal_regions row; boot seeding failed.',
-      );
-      throw new InternalServerError('auth.tax_configuration_country_not_available_right');
-    }
-    return fiscalRegionId;
+  private async assertMarketRegistered(countryCode: string): Promise<void> {
+    if (await this.fiscalRegions.registers(countryCode)) return;
+    this.logger.error(
+      { event: 'fiscal_region_missing', countryCode },
+      '[REGISTRATION] Supported country has no fiscal_regions row: the catalogue the migrations seed lacks it.',
+    );
+    throw new InternalServerError('auth.tax_configuration_country_not_available_right');
   }
 
   /**
@@ -197,21 +194,14 @@ export class TenantOnboardingService {
     // `taxId.replace(/[^\d]/g, '')` deleted every non-digit for every country, which is not
     // normalisation but destruction. It reduced `DEM010203AB5` to `0102035`, so every Mexican
     // company incorporated on the same date collapsed to one stored value — and `organizations`
-    // carries a unique index on `(tax_id, fiscal_region_id)`, so the second one to sign up was
+    // carries a unique index on `(tax_id, country)`, so the second one to sign up was
     // rejected with a generic conflict, after paying. It also dropped the `K` from Chilean and
     // Guatemalan check characters and the type letter that separates a Venezuelan company from a
     // natural person. See `canonicalizeTaxId`.
     let taxId: string | null = null;
     if (data.taxId) {
-      taxId = data.countryCode
-        ? canonicalizeTaxId(data.countryCode, data.taxId)
-        : data.taxId.trim();
-
-      const whereClause: Record<string, unknown> = { taxId };
-      if (data.fiscalRegionId) {
-        whereClause.fiscalRegionId = data.fiscalRegionId;
-      }
-      const existingOrg = await manager.findOne(Organization, { where: whereClause });
+      taxId = canonicalizeTaxId(data.countryCode, data.taxId);
+      const existingOrg = await manager.findOne(Organization, { where: { taxId, country: data.countryCode } });
       if (existingOrg) {
         throw new ConflictError('auth.registration_could_not_completed_check_details');
       }
@@ -221,7 +211,6 @@ export class TenantOnboardingService {
       {
         legalName: data.organizationName,
         taxId: taxId || null,
-        fiscalRegionId: data.fiscalRegionId,
         industry: data.industry,
         companySize: data.companySize,
         address: data.address,
@@ -281,11 +270,10 @@ export class TenantOnboardingService {
     // Deliberately NOT an event listener. `emitAsync` swallows the distinction between "no
     // subscriber", "subscriber threw" and "subscriber succeeded", which is exactly how this got
     // lost; and provisioning must share the transaction, so a chart of accounts that fails
-    // half-written rolls back with the account rather than leaving a tenant nobody can use.
-    if (data.countryCode) {
-      const strategy = this.registrationStrategyFactory.getStrategy(data.countryCode);
-      await strategy.provision(organization, user, manager);
-    }
+    // half-written rolls back with the account rather than leaving a tenant nobody can use. Every
+    // company has its market, so every company gets its books: there is no alta without them.
+    const strategy = this.registrationStrategyFactory.getStrategy(data.countryCode);
+    await strategy.provision(organization, user, manager);
 
     // Kept as an integration point (outbound webhooks subscribe to it), but nothing the tenant
     // needs in order to function may depend on a listener existing.
@@ -316,6 +304,12 @@ export class TenantOnboardingService {
    * path, which must go through validation, email verification and payment. It exists so the dev
    * seeder can reuse the exact provisioning the paid flow uses (`materializeAccount`) instead of
    * hand-assembling a tenant that would drift from it.
+   *
+   * All of it or none of it. It used to swallow a country with no fiscal region
+   * (`catch { fiscalRegionId = null }`) and create the company without its books, «so the caller
+   * still gets a usable admin login» — a login into a company that could post nothing, which
+   * `provisionExistingTenant` then existed to repair on a later boot. A market the catalogue does
+   * not register, a plan that does not exist, a chart that fails to load: each refuses the tenant.
    */
   async provisionTenantDirect(input: {
     email: string;
@@ -323,23 +317,14 @@ export class TenantOnboardingService {
     lastName: string;
     password: string;
     organizationName: string;
-    countryCode: string | null;
+    countryCode: string;
     taxId?: string | null;
     taxpayerKind?: string | null;
     planSlug?: string | null;
   }): Promise<{ user: User; organization: Organization }> {
+    const countryCode = input.countryCode.trim().toUpperCase();
+    await this.assertMarketRegistered(countryCode);
     const passwordHash = await this.signupIdentity.trustedCredentialFor(input.password);
-    // Derive the fiscal region from the country (same rule as signup) so the tenant provisions its
-    // chart of accounts and taxes. If the country has no region configured, fall back to null —
-    // materializeAccount then skips provisioning and the caller still gets a usable admin login.
-    let fiscalRegionId: string | null = null;
-    if (input.countryCode) {
-      try {
-        fiscalRegionId = await this.resolveFiscalRegionId(input.countryCode);
-      } catch {
-        fiscalRegionId = null;
-      }
-    }
     return this.db.transaction(async (manager) => {
       const { user, organization } = await this.materializeAccount(
         {
@@ -351,14 +336,13 @@ export class TenantOnboardingService {
           passwordHash,
           organizationName: input.organizationName,
           taxId: input.taxId ?? null,
-          fiscalRegionId,
           industry: null,
           companySize: null,
           address: null,
           city: null,
           state: null,
           postalCode: null,
-          countryCode: input.countryCode,
+          countryCode,
           taxpayerKind: input.taxpayerKind ?? null,
           fiscalProfile: null,
         },
@@ -402,14 +386,15 @@ export class TenantOnboardingService {
       (await manager.findOne(Plan, { where: { isActive: true }, order: { monthlyPrice: 'DESC' } }));
 
     if (!plan) {
-      // No plans in the database means the SaaS catalogue has not been seeded. Leaving the tenant
-      // unsubscribed is honest — inventing a status with no plan behind it would exempt it from
-      // every limit in the product.
+      // No plans in the database means the SaaS catalogue has not been seeded. Inventing a status
+      // with no plan behind it would exempt the tenant from every limit in the product, and leaving
+      // it unsubscribed — what this did — made a company every guarded route refuses. Neither: the
+      // tenant is not created, and the transaction takes the rest of it back.
       this.logger.error(
         { event: 'dev_entitlement_no_plan', organizationId: organization.id },
-        '[BILLING] No SaaS plan available; development tenant left without a subscription.',
+        '[BILLING] No SaaS plan available; development tenant not created.',
       );
-      return;
+      throw new InternalServerError('auth.your_plan_could_not_activated_your', { organizationId: organization.id });
     }
 
     const periodStart = new Date();
@@ -422,79 +407,6 @@ export class TenantOnboardingService {
       { product: 'erp', plan, status: 'active', periodStart, periodEnd },
       { reason: PlanChangeReason.PLATFORM_GRANT },
     );
-  }
-
-  /**
-   * Give an EXISTING tenant the fiscal package it was created without.
-   *
-   * A tenant can only reach this state through a provisioning failure that was recovered from
-   * rather than rolled back — the dev seeder's minimal fallback is the one caller. Repairing is
-   * strictly better than leaving it: the alternative is an organization that can log in but has
-   * no chart of accounts, no taxes, no ledger, no journals and no open periods, which is not a
-   * degraded tenant but an unusable one, and nothing else in the system ever revisits it.
-   *
-   * Runs the same `strategy.provision` the paid signup runs, inside one transaction, so the
-   * repaired tenant is indistinguishable from one created correctly. Guarded on the exact broken
-   * state (`fiscalRegionId === null`): a tenant that already has a region keeps its books
-   * untouched, so calling this on a healthy tenant is a no-op rather than a double provisioning.
-   */
-  async provisionExistingTenant(input: {
-    organizationId: string;
-    countryCode: string;
-    taxpayerKind?: string | null;
-    planSlug?: string | null;
-  }): Promise<{ books: boolean; entitlement: boolean }> {
-    const fiscalRegionId = await this.resolveFiscalRegionId(input.countryCode);
-
-    return this.db.transaction(async (manager) => {
-      const repaired = { books: false, entitlement: false };
-
-      const organization = await manager.findOne(Organization, {
-        where: { id: input.organizationId },
-      });
-      if (!organization) {
-        return repaired;
-      }
-
-      // The two ways a directly-provisioned tenant is born crippled are independent: it can have
-      // books and no entitlement, or an entitlement and no books. Each is repaired on its own
-      // condition so neither hides the other.
-      if (!organization.fiscalRegionId) {
-        const owner = await manager.findOne(User, {
-          where: { organizationId: organization.id },
-          order: { createdAt: 'ASC' },
-        });
-
-        if (owner) {
-          organization.fiscalRegionId = fiscalRegionId;
-          organization.country = input.countryCode;
-          organization.taxpayerKind = input.taxpayerKind ?? organization.taxpayerKind;
-          await manager.save(Organization, organization);
-
-          const strategy = this.registrationStrategyFactory.getStrategy(input.countryCode);
-          await strategy.provision(organization, owner, manager);
-          repaired.books = true;
-        }
-      }
-
-      if (!organization.subscriptionStatus) {
-        await this.attachDevelopmentEntitlement(organization, input.planSlug ?? null, manager);
-        repaired.entitlement = organization.subscriptionStatus !== null;
-      }
-
-      return repaired;
-    })
-    .then(async (repaired) => {
-      // The principal is cached (`user_session:<id>`) WITH its copy of the organization, which the
-      // session shows, and what the company may use is cached under its billing generation
-      // (`ProductEntitlementsReader`) — so a repair that only touches the database keeps answering
-      // 403 until the caches expire, even across a fresh login. Dropping them is what makes the
-      // repair take effect now.
-      if (repaired.books || repaired.entitlement) {
-        await this.userCacheService.clearOrganizationMembers(input.organizationId);
-      }
-      return repaired;
-    });
   }
 
   /**
@@ -519,12 +431,12 @@ export class TenantOnboardingService {
       return null;
     }
 
-    const fiscalRegionId = await this.resolveFiscalRegionId(dto.countryCode);
+    await this.assertMarketRegistered(dto.countryCode);
 
     /**
      * The fiscal identity is checked BEFORE the customer is sent to Stripe.
      *
-     * `organizations` carries a unique index on `(tax_id, fiscal_region_id)`, and the only place
+     * `organizations` carries a unique index on `(tax_id, country)`, and the only place
      * that used to be evaluated was `materializeAccount` — which runs after the charge. So a
      * company that was already registered paid first and was told "no se pudo completar el
      * registro" second, and the platform then had to cancel the subscription and issue a refund.
@@ -535,7 +447,7 @@ export class TenantOnboardingService {
      * customer registering an additional company, which is now supported (see
      * `materializeAccount`).
      */
-    await this.assertTaxIdFree(dto.countryCode, dto.taxId, fiscalRegionId, dto.email);
+    await this.assertTaxIdFree(dto.countryCode, dto.taxId, dto.email);
 
     const passwordHash = await this.signupIdentity.credentialFor(dto.password);
 
@@ -558,7 +470,6 @@ export class TenantOnboardingService {
         dto.taxpayerKind as 'company' | 'individual' | undefined,
         dto.fiscalProfile ?? {},
       ),
-      fiscalRegionId,
       industry: dto.industry ?? null,
       companySize: dto.companySize ?? null,
       address: dto.address ?? null,
@@ -606,12 +517,11 @@ export class TenantOnboardingService {
   private async assertTaxIdFree(
     countryCode: string,
     taxId: string,
-    fiscalRegionId: string,
     email: string,
   ): Promise<void> {
     const canonicalTaxId = canonicalizeTaxId(countryCode, taxId);
     const duplicateOrg = await this.organizationRepository.findOne({
-      where: { taxId: canonicalTaxId, fiscalRegionId },
+      where: { taxId: canonicalTaxId, country: countryCode.toUpperCase() },
     });
     if (duplicateOrg) {
       // Why telling the caller "this tax id is already registered" is NOT an enumeration oracle
@@ -635,7 +545,6 @@ export class TenantOnboardingService {
           event: 'duplicate_taxid_registration_attempt',
           emailHash,
           countryCode,
-          fiscalRegionId,
         },
         '[SECURITY] Registration attempted with an already-registered fiscal identifier',
       );
@@ -668,8 +577,8 @@ export class TenantOnboardingService {
     const strategy = this.registrationStrategyFactory.getStrategy(dto.countryCode);
     await strategy.validate(dto as RegisterUserDto);
 
-    const fiscalRegionId = await this.resolveFiscalRegionId(dto.countryCode);
-    await this.assertTaxIdFree(dto.countryCode, dto.taxId, fiscalRegionId, identity.email);
+    await this.assertMarketRegistered(dto.countryCode);
+    await this.assertTaxIdFree(dto.countryCode, dto.taxId, identity.email);
 
     return this.pendingRegistrations.open(
       {
@@ -687,7 +596,6 @@ export class TenantOnboardingService {
         dto.taxpayerKind as 'company' | 'individual' | undefined,
         dto.fiscalProfile ?? {},
       ),
-      fiscalRegionId,
       industry: dto.industry ?? null,
       companySize: dto.companySize ?? null,
       address: dto.address ?? null,
@@ -843,7 +751,6 @@ export class TenantOnboardingService {
           passwordHash: pending.passwordHash,
           organizationName: pending.organizationName,
           taxId: pending.taxId,
-          fiscalRegionId: pending.fiscalRegionId,
           industry: pending.industry,
           companySize: pending.companySize,
           address: pending.address,

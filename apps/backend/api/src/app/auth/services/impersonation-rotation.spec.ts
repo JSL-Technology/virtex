@@ -49,7 +49,7 @@ describeWithDb('impersonation survives token rotation', () => {
     keys = new KeyManagementService({ get: () => undefined } as never);
     keys.onModuleInit();
 
-    org = await ds.getRepository(Organization).save({ legalName: `ROT ${unique()}` } as Organization);
+    org = await ds.getRepository(Organization).save({ country: 'DO', legalName: `ROT ${unique()}` } as Organization);
     const role = await db.asTenant(org.id, (m) =>
       m.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:view'], organizationId: org.id } as Role),
     );

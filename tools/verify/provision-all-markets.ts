@@ -73,7 +73,6 @@ async function main() {
       org = await organizations.create({
         legalName: `Probe ${code}`,
         country: code,
-        fiscalRegionId: region.id,
       });
     } catch (e) {
       failures.push(`${code}: organization could not be created — ${(e as Error).message}`);

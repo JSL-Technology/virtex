@@ -8,6 +8,7 @@ import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { CreateSubsidiaryDto, LinkSubsidiaryDto, UpdateSubsidiaryDto } from './dto/create-subsidiary.dto';
 import {
   FiscalRegionDirectory,
+  type ProvisionedTenant,
   TenantProvisioningPhase,
   TenantProvisioningRegistry,
 } from '../contracts/tenant-provisioning/tenant-provisioning.contract';
@@ -77,28 +78,12 @@ export class OrganizationsService {
   async update(id: string, updateOrganizationDto: UpdateOrganizationDto): Promise<Organization> {
     const organization = await this.findOne(id);
 
-    const previousCountry = (organization.country ?? '').trim().toUpperCase();
-    const nextCountry =
-      updateOrganizationDto.country !== undefined
-        ? (updateOrganizationDto.country ?? '').trim().toUpperCase()
-        : previousCountry;
-
-    // A provisioned tenant's country is fixed. Its fiscal region, chart of accounts, taxes and
-    // document sequences were all created for one jurisdiction, and letting a profile edit change
-    // it would leave every one of them pointing at the wrong country while future comprobantes kept
-    // numbering under the old regime. Setting a country that was never recorded — legacy rows
-    // carried null — is a correction and stays allowed.
-    if (previousCountry && nextCountry !== previousCountry && organization.fiscalRegionId) {
-      throw new BadRequestError('organizations.country_cannot_change_after_provisioning', {
-        current: previousCountry,
-      });
-    }
-
-    // The tax id and the country decide validity together — an RNC is not a RUT — so a change to
-    // either re-runs the check. A change to neither leaves a stored identifier untouched, so an
-    // edit to the logo or the phone does not force the tenant to re-confirm it.
-    const identityTouched =
-      updateOrganizationDto.taxId !== undefined || updateOrganizationDto.country !== undefined;
+    // The country is not on this door (`UpdateOrganizationDto`): it is fixed when the company is
+    // created, as its chart of accounts, taxes and numbering were provisioned for that market. A
+    // change to the tax id re-runs the market's check; an edit to the logo or the phone leaves a
+    // stored identifier untouched, so the tenant is not made to re-confirm it.
+    const country = organization.country;
+    const identityTouched = updateOrganizationDto.taxId !== undefined;
 
     const previousState = organization.state ?? null;
     const { fiscalProfile, ...changes } = updateOrganizationDto;
@@ -107,9 +92,8 @@ export class OrganizationsService {
     // The division of the address in the one form signup stores (`storedDivision`): where the
     // market codes its divisions, one of those codes and nothing else. A name used to get through
     // here, and the e-CF read it back by comparing it without accents (L-7). The country decides
-    // which divisions exist, so a change to either re-runs the check, as for the tax id.
-    if (updateOrganizationDto.state !== undefined || updateOrganizationDto.country !== undefined) {
-      const country = (organization.country ?? '').trim().toUpperCase();
+    // which divisions exist.
+    if (updateOrganizationDto.state !== undefined) {
       const market = knownMarket(country);
       if (market) {
         const state = storedDivision(country, organization.state);
@@ -124,12 +108,9 @@ export class OrganizationsService {
     }
 
     if (identityTouched) {
-      const country = (organization.country ?? '').trim().toUpperCase();
       const market = knownMarket(country);
       if (!market) {
-        throw new BadRequestError('organizations.country_country_not_available_yet', {
-          country: organization.country ?? '',
-        });
+        throw new BadRequestError('organizations.country_country_not_available_yet', { country });
       }
       if (!organization.taxId?.trim()) {
         throw new BadRequestError('organizations.label_required_name', {
@@ -152,7 +133,7 @@ export class OrganizationsService {
         });
       }
       // Store the canonical form and mark it verified, exactly as the other two doors do. The unique
-      // index on (tax_id, fiscal_region_id) compares the canonical value, so `900123456-8` and
+      // index on (tax_id, country) compares the canonical value, so `900123456-8` and
       // `9001234568` are the same tenant rather than two.
       organization.taxId = canonicalizeTaxId(country, organization.taxId);
       organization.taxIdVerifiedAt = new Date();
@@ -173,7 +154,7 @@ export class OrganizationsService {
    * — and kept to the keys the market asks for.
    */
   private checkedFiscalProfile(organization: Organization, values: Record<string, unknown>): Record<string, string> {
-    const country = (organization.country ?? '').trim().toUpperCase();
+    const country = organization.country;
     const kind =
       organization.taxpayerKind === TaxpayerKind.COMPANY || organization.taxpayerKind === TaxpayerKind.INDIVIDUAL
         ? organization.taxpayerKind
@@ -195,7 +176,7 @@ export class OrganizationsService {
    * answers do not depend on where the company is, and are not re-judged by a move.
    */
   private checkPlacesWithinDivision(organization: Organization): void {
-    const country = (organization.country ?? '').trim().toUpperCase();
+    const country = organization.country;
     const kind =
       organization.taxpayerKind === TaxpayerKind.COMPANY || organization.taxpayerKind === TaxpayerKind.INDIVIDUAL
         ? organization.taxpayerKind
@@ -402,8 +383,9 @@ export class OrganizationsService {
     }
 
     const taxId = canonicalizeTaxId(country, createSubsidiaryDto.taxId);
-    const fiscalRegionId = await this.fiscalRegions.regionIdFor(country);
-    if (!fiscalRegionId) {
+    // The country is a reference to the catalogue: a market whose row the boot failed to write is
+    // refused here, in words, rather than by the key.
+    if (!(await this.fiscalRegions.registers(country))) {
       throw new InternalServerError('organizations.tax_configuration_country_not_available_right');
     }
 
@@ -429,7 +411,7 @@ export class OrganizationsService {
 
       // Same rule the signup applies: one fiscal identity per market.
       const duplicate = await manager.findOne(Organization, {
-        where: { taxId, fiscalRegionId },
+        where: { taxId, country },
       });
       if (duplicate) {
         throw new ConflictError('organizations.organization_already_registered_with_label', { label: fiscalIdentifierLabel(country) });
@@ -440,7 +422,6 @@ export class OrganizationsService {
           legalName: createSubsidiaryDto.legalName,
           taxId,
           country,
-          fiscalRegionId,
           taxIdVerifiedAt: new Date(),
           timezone: parent.timezone,
           tenantId,
@@ -539,28 +520,15 @@ export class OrganizationsService {
   /**
    * Make a company able to operate: its taxes, its chart of accounts and its books — the
    * `FISCAL_PACKAGE` phase of `contracts/tenant-provisioning`, each step from the module that owns
-   * it (ARQ-01). Applied for the region the company was registered under, which is authoritative
-   * over any country typed elsewhere.
+   * it (ARQ-01). Applied for the market the company is registered in: its country.
    *
    * On `manager` when the caller has a transaction (the signup, a subsidiary): a company is either
    * able to keep books or is not created. Without one, in a transaction of its own that acts as the
    * company, so its rows pass the isolation policies.
    */
   async provisionFiscalPackage(organization: Organization, manager?: EntityManager): Promise<void> {
-    if (!organization.fiscalRegionId) {
-      throw new InternalServerError('localization.organization_id_has_no_tax_region', { id: organization.id });
-    }
-    const run = async (m: EntityManager): Promise<void> => {
-      const countryCode = await this.fiscalRegions.countryOf(organization.fiscalRegionId as string, m);
-      if (!countryCode) {
-        throw new NotFoundError('localization.tax_region_fiscal_region_id_not', { fiscalRegionId: organization.fiscalRegionId });
-      }
-      await this.provisioning.provision(
-        TenantProvisioningPhase.FISCAL_PACKAGE,
-        { id: organization.id, countryCode: countryCode.toUpperCase(), fiscalRegionId: organization.fiscalRegionId },
-        m,
-      );
-    };
+    const run = (m: EntityManager): Promise<void> =>
+      this.provisioning.provision(TenantProvisioningPhase.FISCAL_PACKAGE, provisionedTenant(organization), m);
     if (manager) return run(manager);
     return this.organizationRepository.manager.transaction(async (m) => {
       await stampTenantOnTransaction(m, organization.id);
@@ -611,10 +579,6 @@ export class OrganizationsService {
 }
 
 /** What a provisioning step is told about a company it sets up. */
-function provisionedTenant(organization: Organization) {
-  return {
-    id: organization.id,
-    countryCode: (organization.country ?? '').toUpperCase(),
-    fiscalRegionId: organization.fiscalRegionId ?? null,
-  };
+function provisionedTenant(organization: Organization): ProvisionedTenant {
+  return { id: organization.id, countryCode: organization.country };
 }

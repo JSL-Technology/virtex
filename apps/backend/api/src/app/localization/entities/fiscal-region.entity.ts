@@ -52,11 +52,11 @@ export class FiscalRegion {
   @Column({ default: false })
   requiresElectronicInvoicing: boolean;
 
-  @Column({ nullable: true })
-  fiscalAuthorityName: string; // 'DGII', 'DIAN', 'IRS'
+  @Column({ type: 'varchar', nullable: true })
+  fiscalAuthorityName: string | null; // 'DGII', 'DIAN', 'IRS'
 
-  @Column({ nullable: true })
-  electronicInvoicingDriver: string; // 'DGII_V1', 'DIAN_V2'
+  @Column({ type: 'varchar', nullable: true })
+  electronicInvoicingDriver: string | null; // 'DGII_V1', 'DIAN_V2'
 
   @Column({ default: false })
   requiresDigitalSignature: boolean;
@@ -82,8 +82,8 @@ export class FiscalRegion {
   @Column({ default: 'State' })
   provinceLabel: string; // 'Provincia', 'Departamento', 'Estado'
 
-  @Column({ nullable: true })
-  postalCodeRegex: string;
+  @Column({ type: 'varchar', nullable: true })
+  postalCodeRegex: string | null;
 
   // 7. Reportes Legales
   @Column({ type: 'text', array: true, default: [] })

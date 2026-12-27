@@ -5,7 +5,7 @@ import {
   TenantProvisioningStep,
 } from './tenant-provisioning.contract';
 
-const TENANT: ProvisionedTenant = { id: 'org-1', countryCode: 'DO', fiscalRegionId: 'region-do' };
+const TENANT: ProvisionedTenant = { id: 'org-1', countryCode: 'DO' };
 const MANAGER = {} as never;
 
 function step(

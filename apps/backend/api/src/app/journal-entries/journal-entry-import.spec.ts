@@ -93,6 +93,7 @@ describeWithDb('journal entry import', () => {
 
     const organization = await db.admin.getRepository(Organization).save(
       db.uow.getRepository(Organization).create({
+        country: 'DO',
         legalName: `Importación ${Date.now()}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -433,6 +434,7 @@ describeWithDb('journal entry import', () => {
         const result = await preview(balancedRows());
         const other = await db.admin.getRepository(Organization).save(
           db.uow.getRepository(Organization).create({
+            country: 'DO',
             legalName: `Otro ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),

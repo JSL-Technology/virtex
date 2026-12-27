@@ -32,7 +32,7 @@ describeWithDb('invitation redemption', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     ({ app: ds } = db);
-    org = await ds.getRepository(Organization).save({ legalName: `INV ${Date.now()}` } as Organization);
+    org = await ds.getRepository(Organization).save({ country: 'DO', legalName: `INV ${Date.now()}` } as Organization);
 
     const passwordService = {
       assertNotBreached: jest.fn().mockResolvedValue(undefined),

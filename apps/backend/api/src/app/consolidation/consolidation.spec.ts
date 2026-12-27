@@ -162,6 +162,7 @@ describeWithDb('group consolidation', () => {
       : [];
     const org = await db.admin.getRepository(Organization).save(
       db.admin.getRepository(Organization).create({
+        country: 'DO',
         legalName: `${name} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
         ...(placement ? { tenantId: placement.tenant_id } : {}),
@@ -733,6 +734,7 @@ describeWithDb('group consolidation', () => {
   it('never reaches a subsidiary that lives under another customer, with a person or without one', async () => {
     const stranger = await db.admin.getRepository(Organization).save(
       db.admin.getRepository(Organization).create({
+        country: 'DO',
         legalName: `Ajena ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),

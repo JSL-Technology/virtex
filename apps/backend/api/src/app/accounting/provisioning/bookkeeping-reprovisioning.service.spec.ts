@@ -44,9 +44,11 @@ describeWithDb('reprovisioning a company’s bookkeeping (FIN-AC-06)', () => {
     await db.asTenant(organizationId, () => service.reprovision(organizationId));
     expect(provision).toHaveBeenLastCalledWith(expect.anything(), 'MXN', expect.anything());
 
-    // A country the product is not sold in: the documented fallback, not a guess per caller.
-    await db.admin.query(`UPDATE organizations SET country = 'ZZ' WHERE id = $1`, [organizationId]);
-    await db.asTenant(organizationId, () => service.reprovision(organizationId));
-    expect(provision).toHaveBeenLastCalledWith(expect.anything(), 'USD', expect.anything());
+    // A country the product is not sold in cannot be a company's: the catalogue refuses it, so
+    // there is no currency to fall back to (`FK_organizations_country`).
+    await expect(db.admin.query(`UPDATE organizations SET country = 'ZZ' WHERE id = $1`, [organizationId])).rejects.toMatchObject({
+      code: '23503',
+      constraint: 'FK_organizations_country',
+    });
   });
 });

@@ -50,7 +50,7 @@ describeWithDb('el espacio de trabajo guardado en el servidor', () => {
     // haya sembrado datos, no tiene ninguna, y el INSERT fallaba con user_id en null.
     const suffix = randomUUID();
     const [org] = await db.admin.query(
-      `INSERT INTO organizations (legal_name, slug) VALUES ($1, $2) RETURNING id`,
+      `INSERT INTO organizations (legal_name, slug, country) VALUES ($1, $2, 'DO') RETURNING id`,
       [`Workspace Test Org ${suffix}`, `workspace-test-${suffix}`],
     );
     const [user] = await db.admin.query(

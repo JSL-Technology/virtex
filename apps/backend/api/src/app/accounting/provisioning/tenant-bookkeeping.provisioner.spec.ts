@@ -40,7 +40,9 @@ describeWithDb('tenant bookkeeping provisioning', () => {
     await db?.close();
   });
 
-  const provision = async (booksLanguage: 'es' | 'en' | 'pt', country: string | null = null) => {
+  // Dominican unless a test names the market: books kept in English or Portuguese in a Spanish-speaking
+  // market show that the books' language, not the country's, names the ledger and the journals.
+  const provision = async (booksLanguage: 'es' | 'en' | 'pt', country = 'DO') => {
     const organization = await db.admin.getRepository(Organization).save(
       db.admin.getRepository(Organization).create({
         legalName: `PROV ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,

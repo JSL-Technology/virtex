@@ -63,12 +63,10 @@ async function main(): Promise<void> {
   const actor = '00000000-0000-4000-8000-000000000001';
   // A second person: whoever submits a bill the three-way match holds may not release it (CMP-01).
   const approver = '00000000-0000-4000-8000-000000000002';
-  const region = await localization.findRegionByCountryCode('DO');
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
     legalName: `Sonda Compras ${stamp}`,
     country: 'DO',
-    fiscalRegionId: region!.id,
     address: 'Av. 27 de Febrero 100',
     city: 'Santo Domingo',
     state: '01',

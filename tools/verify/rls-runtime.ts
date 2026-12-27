@@ -874,8 +874,8 @@ async function main() {
     {
       email: 'rls-runtime-signup@example.test', firstName: 'Alta', lastName: 'Runtime', phone: null, phoneVerified: false,
       passwordHash: 'rls-runtime', organizationName: 'Alta Runtime', taxId: null, taxpayerKind: null, fiscalProfile: null,
-      fiscalRegionId: null, industry: null, companySize: null, address: null, city: null, state: null, postalCode: null,
-      countryCode: null, planSlug: 'starter', termsVersion: null, privacyVersion: null, termsAcceptedAt: null,
+      industry: null, companySize: null, address: null, city: null, state: null, postalCode: null,
+      countryCode: 'DO', planSlug: 'starter', termsVersion: null, privacyVersion: null, termsAcceptedAt: null,
       termsAcceptedIp: null, termsAcceptedUserAgent: null,
     },
     3_600_000,
@@ -893,8 +893,8 @@ async function main() {
     'altas: nadie la escribe directamente',
     await uow
       .query(
-        `INSERT INTO pending_registrations (email, "firstName", "lastName", password_hash, organization_name, plan_slug, expires_at)
-         VALUES ('rls-runtime-intrusa@example.test', 'I', 'I', 'h', 'I', 'starter', now() + interval '1 hour')`,
+        `INSERT INTO pending_registrations (email, "firstName", "lastName", password_hash, organization_name, country_code, plan_slug, expires_at)
+         VALUES ('rls-runtime-intrusa@example.test', 'I', 'I', 'h', 'I', 'DO', 'starter', now() + interval '1 hour')`,
       )
       .then(() => 'escrita', signupRefusal),
     'rechazado',

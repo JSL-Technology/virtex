@@ -168,7 +168,6 @@ export async function qaCompanySession(
       taxId: market.taxId,
       taxpayerKind: 'company',
       fiscalProfile: {},
-      fiscalRegionId: region.id,
       industry: 'technology',
       companySize: '1-10',
       address: 'Calle QA 3',

@@ -1151,7 +1151,6 @@
   "validation.register_user.state_whether_taxpayer_company_individual": "State whether the taxpayer is a company or an individual.",
   "validation.register_user.tax_id_must_text": "The Tax ID must be text.",
   "validation.register_user.tax_id_required": "The Tax ID is required.",
-  "validation.register_user.tax_region_id_not_valid": "The tax region ID is not valid.",
   "validation.run_consolidation.consolidation_cut_off_date_required": "The consolidation cut-off date is required.",
   "validation.set_password_from_invitation.password_cannot_exceed_128_characters": "The password cannot exceed 128 characters.",
   "validation.set_password_from_invitation.password_must_contain_uppercase_letter_lowercase": "The password must contain an uppercase letter, a lowercase letter and a number or symbol.",

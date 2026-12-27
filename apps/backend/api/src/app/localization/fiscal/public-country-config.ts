@@ -99,9 +99,6 @@ export interface PublicCountryConfig {
   dateFormat: string;
   thousandSeparator: string;
   decimalSeparator: string;
-
-  /** The `fiscal_regions` row the registration payload must reference. */
-  fiscalRegionId: string;
 }
 
 /**

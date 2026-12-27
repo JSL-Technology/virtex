@@ -1151,7 +1151,6 @@
   "validation.register_user.state_whether_taxpayer_company_individual": "Informe se o contribuinte é uma empresa ou uma pessoa física.",
   "validation.register_user.tax_id_must_text": "A identificação fiscal deve ser texto.",
   "validation.register_user.tax_id_required": "A identificação fiscal é obrigatória.",
-  "validation.register_user.tax_region_id_not_valid": "O ID da região fiscal não é válido.",
   "validation.run_consolidation.consolidation_cut_off_date_required": "A data de corte da consolidação é obrigatória.",
   "validation.set_password_from_invitation.password_cannot_exceed_128_characters": "A senha não pode ultrapassar 128 caracteres.",
   "validation.set_password_from_invitation.password_must_contain_uppercase_letter_lowercase": "A senha deve conter letra maiúscula, minúscula e um número ou símbolo.",

@@ -42,7 +42,7 @@ describeWithDb('AiRunNotifierService', () => {
     notifier = new AiRunNotifierService(db.uow, events, lock as never);
 
     org = randomUUID();
-    await db.admin.query(`INSERT INTO organizations (id, legal_name, slug) VALUES ($1, 'AI notices', $2)`, [org, `ai-notices-${org.slice(0, 8)}`]);
+    await db.admin.query(`INSERT INTO organizations (id, legal_name, slug, country) VALUES ($1, 'AI notices', $2, 'DO')`, [org, `ai-notices-${org.slice(0, 8)}`]);
     warehouse = randomUUID();
     await db.admin.query(`INSERT INTO warehouses (id, organization_id, name) VALUES ($1, $2, 'Central')`, [warehouse, org]);
     products = [randomUUID(), randomUUID(), randomUUID()];

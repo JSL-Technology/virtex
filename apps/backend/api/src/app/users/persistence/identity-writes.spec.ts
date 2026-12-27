@@ -50,8 +50,8 @@ describeWithDb('identity writes', () => {
     ({ app: ds } = db);
 
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    orgA = await ds.getRepository(Organization).save({ legalName: `IW A ${stamp}` } as Organization);
-    orgB = await ds.getRepository(Organization).save({ legalName: `IW B ${stamp}` } as Organization);
+    orgA = await ds.getRepository(Organization).save({ country: 'DO', legalName: `IW A ${stamp}` } as Organization);
+    orgB = await ds.getRepository(Organization).save({ country: 'DO', legalName: `IW B ${stamp}` } as Organization);
     roleA = await db.asTenant(orgA.id, (m) =>
       m.getRepository(Role).save({ name: `Admin A ${stamp}`, permissions: ['*'], organizationId: orgA.id } as Role),
     );
@@ -155,7 +155,7 @@ describeWithDb('identity writes', () => {
 
     const stranger = await db.admin.manager.findOneByOrFail(User, { id: person.id });
     stranger.firstName = 'Changed';
-    const other = await db.admin.getRepository(Organization).save({ legalName: `IW C ${Date.now()}` } as Organization);
+    const other = await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `IW C ${Date.now()}` } as Organization);
     await expect(db.asTenant(other.id, (m) => saveIdentity(m, stranger))).rejects.toThrow(/is not one this unit of work reads/);
     expect((await db.admin.query(`SELECT "firstName" FROM users WHERE id = $1`, [person.id]))[0].firstName).toBe('Ana');
   });

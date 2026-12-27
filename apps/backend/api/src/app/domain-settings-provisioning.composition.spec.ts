@@ -57,7 +57,7 @@ describeWithDb('a new company opens its settings in every domain', () => {
   };
   const provision = (organizationId: string) =>
     db.asTenant(organizationId, (manager) =>
-      provisioning.provision(TenantProvisioningPhase.FISCAL_PACKAGE, { id: organizationId, countryCode: 'DO', fiscalRegionId: null }, manager),
+      provisioning.provision(TenantProvisioningPhase.FISCAL_PACKAGE, { id: organizationId, countryCode: 'DO' }, manager),
     );
   const rowsOf = async (organizationId: string) => {
     const counts: Record<string, number> = {};

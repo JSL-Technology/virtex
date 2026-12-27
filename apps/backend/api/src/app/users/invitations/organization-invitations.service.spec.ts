@@ -74,8 +74,8 @@ describeWithDb('OrganizationInvitationsService', () => {
       decline: (id, userId) => asAddressee(userId, () => invitations.decline(id, userId)),
     };
 
-    orgA = await db.admin.getRepository(Organization).save({ legalName: `INV A ${unique()}` } as Organization);
-    orgB = await db.admin.getRepository(Organization).save({ legalName: `INV B ${unique()}` } as Organization);
+    orgA = await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `INV A ${unique()}` } as Organization);
+    orgB = await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `INV B ${unique()}` } as Organization);
     adminRoleB = await db.admin.getRepository(Role).save({ name: `Admin ${unique()}`, permissions: ['*'], organizationId: orgB.id } as Role);
     viewerRoleB = await db.admin.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:read'], organizationId: orgB.id } as Role);
 

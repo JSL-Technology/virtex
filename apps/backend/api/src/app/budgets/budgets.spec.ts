@@ -115,6 +115,7 @@ describeWithDb('budget control', () => {
     announced.length = 0;
     const org = await db.admin.getRepository(Organization).save(
       db.uow.getRepository(Organization).create({
+        country: 'DO',
         legalName: `Presupuesto ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),

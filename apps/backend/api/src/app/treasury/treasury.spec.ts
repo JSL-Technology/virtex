@@ -120,6 +120,7 @@ describeWithDb('treasury', () => {
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
       db.uow.getRepository(Organization).create({
+        country: 'DO',
         legalName: `TR ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -223,7 +224,7 @@ describeWithDb('treasury', () => {
   // ── bank catalogue: official list and retired BICs ────────────────────────
 
   describe('bank catalogue reference import', () => {
-    const setCountry = (country: string | null) =>
+    const setCountry = (country: string) =>
       db.admin.getRepository(Organization).update({ id: organizationId }, { country });
 
     it('offers nothing where the product ships no list for the country', () =>
@@ -231,8 +232,6 @@ describeWithDb('treasury', () => {
         await setCountry('MX');
         await expect(banks.referenceStatus(organizationId)).resolves.toEqual({ country: 'MX', available: 0, missing: 0 });
         await expect(banks.importReference(organizationId)).resolves.toEqual({ country: 'MX', added: 0, skipped: 0 });
-        await setCountry(null);
-        await expect(banks.referenceStatus(organizationId)).resolves.toMatchObject({ country: null, available: 0 });
       }));
 
     it('adds the Dominican list with only what an official source confirms, once', () =>
@@ -326,6 +325,7 @@ describeWithDb('treasury', () => {
       db.asTenant(organizationId, async () => {
         const other = await db.admin.getRepository(Organization).save(
           db.uow.getRepository(Organization).create({
+            country: 'DO',
             legalName: `TR other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),
@@ -461,6 +461,7 @@ describeWithDb('treasury', () => {
         const saved = await openAccount();
         const other = await db.admin.getRepository(Organization).save(
           db.uow.getRepository(Organization).create({
+            country: 'DO',
             legalName: `TR other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),
@@ -1181,6 +1182,7 @@ describeWithDb('treasury', () => {
 
         const other = await db.admin.getRepository(Organization).save(
           db.uow.getRepository(Organization).create({
+            country: 'DO',
             legalName: `TR other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),

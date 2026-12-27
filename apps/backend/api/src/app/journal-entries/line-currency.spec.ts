@@ -82,6 +82,7 @@ describeWithDb('journal entry lines in their own currency', () => {
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
       db.uow.getRepository(Organization).create({
+        country: 'DO',
         legalName: `Divisa ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),

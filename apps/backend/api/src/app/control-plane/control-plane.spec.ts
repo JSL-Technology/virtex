@@ -23,8 +23,8 @@ describeWithDb('control plane', () => {
   async function company(label: string, tenantId?: string, run: Pick<EntityManager, 'query'> = ds): Promise<string> {
     const id = await newId(ds);
     await run.query(
-      `INSERT INTO "organizations" ("id", "legal_name", "timezone"${tenantId ? ', "tenant_id"' : ''})
-       VALUES ($1, $2, 'America/Santo_Domingo'${tenantId ? ', $3' : ''})`,
+      `INSERT INTO "organizations" ("id", "legal_name", "country", "timezone"${tenantId ? ', "tenant_id"' : ''})
+       VALUES ($1, $2, 'DO', 'America/Santo_Domingo'${tenantId ? ', $3' : ''})`,
       tenantId ? [id, `QA ${label} ${id.slice(0, 8)}`, tenantId] : [id, `QA ${label} ${id.slice(0, 8)}`],
     );
     companies.push(id);
@@ -119,7 +119,7 @@ describeWithDb('control plane', () => {
     const id = await company('Existente');
     const [{ before }] = await ds.query(`SELECT count(*)::int AS "before" FROM "control_plane"."subscriber_organizations"`);
     await ds.query(
-      `INSERT INTO "organizations" ("id", "legal_name", "timezone") VALUES ($1, 'QA repetida', 'America/Santo_Domingo')
+      `INSERT INTO "organizations" ("id", "legal_name", "country", "timezone") VALUES ($1, 'QA repetida', 'DO', 'America/Santo_Domingo')
        ON CONFLICT ("id") DO NOTHING`,
       [id],
     );
@@ -318,7 +318,7 @@ describeWithDb('control plane (as virtex_app)', () => {
       [id, 'Como la aplicación'],
       [destination, 'Destino de la aplicación'],
     ] as const) {
-      await app.query(`INSERT INTO "organizations" ("id", "legal_name", "timezone") VALUES ($1, $2, 'America/Santo_Domingo')`, [
+      await app.query(`INSERT INTO "organizations" ("id", "legal_name", "country", "timezone") VALUES ($1, $2, 'DO', 'America/Santo_Domingo')`, [
         companyId,
         `QA ${label} ${companyId.slice(0, 8)}`,
       ]);
@@ -343,7 +343,7 @@ describeWithDb('control plane (as virtex_app)', () => {
 
   it('records the founder of a company as the owner of its contract', async () => {
     const id = await newId(owner);
-    await app.query(`INSERT INTO "organizations" ("id", "legal_name", "timezone") VALUES ($1, $2, 'America/Santo_Domingo')`, [
+    await app.query(`INSERT INTO "organizations" ("id", "legal_name", "country", "timezone") VALUES ($1, $2, 'DO', 'America/Santo_Domingo')`, [
       id,
       `QA Fundada por la aplicación ${id.slice(0, 8)}`,
     ]);

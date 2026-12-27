@@ -26,8 +26,6 @@ export interface OrganizationProfile {
    */
   fiscalProfile?: Record<string, string | string[]>;
   logoUrl?: string | null;
-  /** The country is fixed once the tenant is provisioned (its fiscal pack depends on it). */
-  countryLocked?: boolean;
 }
 
 export interface OrganizationMembership {

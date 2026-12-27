@@ -126,7 +126,7 @@ async function main() {
   const saas = app.get(SaasService);
 
   // The probe registers a real Dominican RNC, and `organizations` is uniquely indexed on
-  // (tax_id, fiscal_region_id). Without this the script passes once and then fails on every run
+  // (tax_id, country). Without this the script passes once and then fails on every run
   // after, on a machine where nothing has regressed.
   const purged = await purgeProbeAccounts(ds);
   if (purged > 0) console.log(`  · released ${purged} fiscal identity(ies) held by a previous run\n`);
@@ -136,7 +136,6 @@ async function main() {
   // ---------------------------------------------------------------------------------------
   const password = 'C0ntract!Probe#2026';
   const email = `http-contract-${Date.now()}@example.test`;
-  const region = await localization.findRegionByCountryCode('DO');
   const plan = (await saas.getPlans())[0];
 
   const pending = await openProbeSignup(app, {
@@ -150,7 +149,6 @@ async function main() {
       taxId: '130862346',
       taxpayerKind: 'company',
       fiscalProfile: {},
-      fiscalRegionId: region!.id,
       industry: 'technology',
       companySize: '1-10',
       address: 'Calle Probe 1',

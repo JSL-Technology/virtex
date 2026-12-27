@@ -60,7 +60,7 @@ async function main() {
   const localization = app.get(LocalizationService);
 
   // These identities are fixed and well-formed, and `organizations` is uniquely indexed on
-  // (tax_id, fiscal_region_id): without this the script passes once and fails on every run after.
+  // (tax_id, country): without this the script passes once and fails on every run after.
   const purged = await purgeProbeAccounts(ds);
   if (purged > 0) console.log(`  · released ${purged} fiscal identity(ies) held by a previous run\n`);
 
@@ -97,7 +97,6 @@ async function main() {
         taxId: identity.taxId,
         taxpayerKind: identity.kind,
         fiscalProfile: {},
-        fiscalRegionId: region.id,
         industry: 'technology',
         companySize: '1-10',
         address: 'Calle Probe 1',
@@ -250,7 +249,6 @@ async function main() {
   await purgeProbeAccounts(ds);
   {
     const [identity] = FISCAL_IDENTITIES;
-    const region = await localization.findRegionByCountryCode(identity.country);
     const pending = await openProbeSignup(app, {
       email: `provisioning-probe-race-${Date.now()}@example.test`,
       firstName: 'Provisioning',
@@ -261,7 +259,6 @@ async function main() {
       taxId: identity.taxId,
       taxpayerKind: identity.kind,
       fiscalProfile: {},
-      fiscalRegionId: region?.id ?? null,
       address: 'Calle Probe 1',
       city: 'Ciudad Probe',
       state: '32',
@@ -288,8 +285,8 @@ async function main() {
     );
     // Counted across every company: this verifier runs as the schema's owner (ci.yml).
     const [{ n: companies }] = await ds.query(
-      `SELECT count(*)::int AS n FROM organizations WHERE tax_id = $1 AND fiscal_region_id = $2`,
-      [identity.taxId, region?.id],
+      `SELECT count(*)::int AS n FROM organizations WHERE tax_id = $1 AND country = $2`,
+      [identity.taxId, identity.country],
     );
     check('concurrent completions of one signup produce one company', companies === 1, `${companies} companies`);
   }

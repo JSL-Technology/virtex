@@ -107,6 +107,7 @@ describeWithDb('bank reconciliation', () => {
   beforeEach(async () => {
     const org = await db.admin.getRepository(Organization).save(
       db.uow.getRepository(Organization).create({
+        country: 'DO',
         legalName: `REC ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -308,6 +309,7 @@ describeWithDb('bank reconciliation', () => {
       db.asTenant(organizationId, async () => {
         const other = await db.admin.getRepository(Organization).save(
           db.uow.getRepository(Organization).create({
+            country: 'DO',
             legalName: `REC other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),
@@ -497,6 +499,7 @@ describeWithDb('bank reconciliation', () => {
       db.asTenant(organizationId, async () => {
         const other = await db.admin.getRepository(Organization).save(
           db.uow.getRepository(Organization).create({
+            country: 'DO',
             legalName: `REC other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),
@@ -597,6 +600,7 @@ describeWithDb('bank reconciliation', () => {
       db.asTenant(organizationId, async () => {
         const other = await db.admin.getRepository(Organization).save(
           db.uow.getRepository(Organization).create({
+            country: 'DO',
             legalName: `REC other ${Date.now()}`,
             timezone: 'America/Santo_Domingo',
           }),

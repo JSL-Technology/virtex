@@ -22,6 +22,7 @@ import { AfipRegimeAdapter } from './ar/afip.adapter';
 import { FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types';
 import {
   AppRoleHarness,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
@@ -85,9 +86,15 @@ describeWithDb('the six regime adapters', () => {
     await db?.close();
   });
 
+  // One issuer per test, removed with what the test recorded for it: a fiscal identity is one
+  // company's in its market (`UQ_organizations_tax_id_country`), so none is left behind to collide.
+  afterEach(() => deleteTestOrganizations(db?.admin, organizationId));
+
   beforeEach(async () => {
     const organization = await db.admin.getRepository(Organization).save(
       db.uow.getRepository(Organization).create({
+        // A Colombian issuer, as its NIT and its clock say; each adapter is handed the market it serves.
+        country: 'CO',
         legalName: `Emisor ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         taxId: '900123456',
         address: 'Av. Siempre Viva 742',
@@ -160,10 +167,11 @@ describeWithDb('the six regime adapters', () => {
    * These are not interchangeable and each builder checks its own: a NIT is 9 digits plus a check
    * digit, a RUC 11, a CNPJ 14, a RUT carries a check character, a CUIT 11. An issuer carrying the
    * wrong shape is refused before anything is built, which is correct — and means one fixture
-   * cannot serve seven markets.
+   * cannot serve seven markets. The identifier is its market's, so the issuer moves to that market
+   * with it.
    */
-  const issuerIs = (taxId: string, extra: Partial<Organization> = {}) =>
-    db.admin.getRepository(Organization).update(organizationId, { taxId, ...extra });
+  const issuerIs = (country: string, taxId: string, extra: Partial<Organization> = {}) =>
+    db.admin.getRepository(Organization).update(organizationId, { country, taxId, ...extra });
 
   const buyerIs = (taxId: string) =>
     db.admin.getRepository(Customer).update(customerId, { taxId });
@@ -409,7 +417,7 @@ describeWithDb('the six regime adapters', () => {
           originComuna: 'Providencia',
           originCity: 'Santiago',
         });
-        await issuerIs('761920839');
+        await issuerIs('CL', '761920839');
         await buyerIs('770123456');
 
         const built = await adapter().build(
@@ -500,7 +508,7 @@ describeWithDb('the six regime adapters', () => {
           municipalityCode: '3550308',
           numericCode: '12345678',
         });
-        await issuerIs('12345678000195');
+        await issuerIs('BR', '12345678000195');
         await buyerIs('98765432000110');
 
         const built = await adapter().build(

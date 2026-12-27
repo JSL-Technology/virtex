@@ -48,8 +48,8 @@ describeWithDb('SSO domain claims', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     ({ app: ds, admin: owner } = db);
-    orgA = await owner.getRepository(Organization).save({ legalName: `DOM A ${unique()}` } as Organization);
-    orgB = await owner.getRepository(Organization).save({ legalName: `DOM B ${unique()}` } as Organization);
+    orgA = await owner.getRepository(Organization).save({ country: 'DO', legalName: `DOM A ${unique()}` } as Organization);
+    orgB = await owner.getRepository(Organization).save({ country: 'DO', legalName: `DOM B ${unique()}` } as Organization);
 
     const uow = new TenantUnitOfWork(ds);
     admin = new SsoAdminService(
@@ -124,7 +124,7 @@ describeWithDb('SSO domain claims', () => {
   describe('daily re-verification', () => {
     async function verifiedClaimWithIdp() {
       const domain = aDomain();
-      const org = await owner.getRepository(Organization).save({ legalName: `DOM R ${unique()}` } as Organization);
+      const org = await owner.getRepository(Organization).save({ country: 'DO', legalName: `DOM R ${unique()}` } as Organization);
       const claim = await db.asTenant(org.id, () => admin.addDomain(org.id, domain));
       publish(claim.dnsRecord.value);
       await db.asTenant(org.id, () => admin.verifyDomain(org.id, claim.id));

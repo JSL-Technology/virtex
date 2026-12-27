@@ -108,6 +108,7 @@ describeWithDb('general ledger and daybook', () => {
     approvalRequired = false;
     const org = await db.admin.getRepository(Organization).save(
       db.uow.getRepository(Organization).create({
+        country: 'DO',
         legalName: `Mayor ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         timezone: 'America/Santo_Domingo',
       }),
@@ -389,6 +390,7 @@ describeWithDb('general ledger and daybook', () => {
       // Another company is made and dropped as provisioning does, not by the application role.
       const other = await db.admin.getRepository(Organization).save(
         db.admin.getRepository(Organization).create({
+          country: 'DO',
           legalName: `Otra ${Date.now()}`,
           timezone: 'America/Santo_Domingo',
         }),

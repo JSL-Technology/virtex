@@ -34,10 +34,6 @@ export class UpdateOrganizationDto {
 
   @IsOptional()
   @IsString()
-  country?: string;
-
-  @IsOptional()
-  @IsString()
   phone?: string;
 
   @IsOptional()

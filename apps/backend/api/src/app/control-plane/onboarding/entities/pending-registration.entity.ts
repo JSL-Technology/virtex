@@ -7,7 +7,7 @@ import {
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
-import { Organization } from '../../../organizations/entities/organization.entity';
+import { Organization, type FiscalRegionRef } from '../../../organizations/entities/organization.entity';
 
 export enum PendingRegistrationStatus {
   PENDING = 'pending',
@@ -71,9 +71,6 @@ export class PendingRegistration {
   @Column({ name: 'fiscal_profile', type: 'jsonb', nullable: true })
   fiscalProfile: Record<string, string> | null;
 
-  @Column({ name: 'fiscal_region_id', type: 'varchar', nullable: true })
-  fiscalRegionId: string | null;
-
   @Column({ type: 'varchar', nullable: true })
   industry: string | null;
 
@@ -100,9 +97,18 @@ export class PendingRegistration {
   @Column({ name: 'postal_code', type: 'varchar', nullable: true })
   postalCode: string | null;
 
-  /** ISO 3166-1 alpha-2. Authoritative: the fiscal region is resolved from it. */
-  @Column({ name: 'country_code', type: 'varchar', length: 2, nullable: true })
-  countryCode: string | null;
+  /**
+   * The market the company will be registered in: ISO 3166-1 alpha-2, a country the fiscal-region
+   * catalogue registers (`FK_pending_registrations_country`). The only statement of it: the region
+   * is that catalogue row, never copied beside it (`PendingRegistrationNamesItsMarket1790203710000`).
+   */
+  @Column({ name: 'country_code', type: 'varchar', length: 2 })
+  countryCode: string;
+
+  // By entity name, as `Organization` does: the catalogue is localization's (ARQ-01).
+  @ManyToOne('FiscalRegion', { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'country_code', referencedColumnName: 'countryCode', foreignKeyConstraintName: 'FK_pending_registrations_country' })
+  fiscalRegion?: FiscalRegionRef;
 
   @Column({ name: 'plan_slug' })
   planSlug: string;

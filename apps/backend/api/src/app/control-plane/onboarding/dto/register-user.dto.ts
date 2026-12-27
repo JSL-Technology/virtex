@@ -17,7 +17,6 @@ import {
     MaxLength,
     Matches,
     IsOptional,
-    IsUUID,
 } from 'class-validator';
 import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_POLICY_REGEX, PASSWORD_POLICY_MESSAGE } from '../../../auth/dto/password-policy';
 import { NormalizeEmail } from '../../../common/transformers/normalize-email.transformer';
@@ -39,10 +38,11 @@ export class RegisterUserDto {
     /**
      * The market the tenant operates in, ISO 3166-1 alpha-2.
      *
-     * This is now the authoritative field and it is required. The payload used to carry only an
-     * optional `fiscalRegionId`, and everything downstream — tax id validation, the chart of
-     * accounts, the default taxes, the country registration strategy — was conditional on it
-     * being present. Omitting it produced a tenant with no fiscal identity and a success message.
+     * The only statement of the market, and required. The payload used to carry only an optional
+     * `fiscalRegionId`, and everything downstream — tax id validation, the chart of accounts, the
+     * default taxes, the country registration strategy — was conditional on it being present.
+     * Omitting it produced a tenant with no fiscal identity and a success message. The region is
+     * the catalogue's row for this country; the server reads it, nobody sends it.
      */
     @ApiProperty({ example: 'DO', description: 'ISO 3166-1 alpha-2 country code' })
     @IsString({ message: 'validation.register_user.country_required' })
@@ -98,16 +98,6 @@ export class RegisterUserDto {
     })
     @IsFiscalProfileValidForCountry()
     fiscalProfile?: Record<string, string>;
-
-    /**
-     * Accepted for backwards compatibility only. The server resolves the fiscal region from
-     * `countryCode`, so a client cannot select a region that disagrees with the country it
-     * validated against.
-     */
-    @ApiProperty({ example: 'uuid-of-region', description: 'Deprecated: derived from countryCode', required: false })
-    @IsUUID('4', { message: 'validation.register_user.tax_region_id_not_valid' })
-    @IsOptional()
-    fiscalRegionId?: string;
 
     @ApiProperty({ example: 'John', description: 'User First Name' })
     @IsNotEmpty({ message: 'validation.register_user.first_name_cannot_empty' })

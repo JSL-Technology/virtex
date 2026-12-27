@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { Organization } from '../entities/organization.entity';
-import { UnprocessableEntityError } from '../../i18n/localized.exception';
+import { NotFoundError } from '../../i18n/localized.exception';
 import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
@@ -20,23 +20,21 @@ import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work
  *
  * A default of `'DO'` is not a fallback, it is a wrong answer that looks like a right one. The
  * tenant's country decides which tax identifiers are valid, which documents exist, which payroll
- * rules apply and which chart of accounts was provisioned; there is no safe value to assume when
- * it is missing.
+ * rules apply and which chart of accounts was provisioned.
  *
- * ## Why it throws instead of defaulting
+ * ## One source
  *
- * `organizations.country` is nullable because registration did not always set it — the column's
- * own comment records that every tenant once had a null country while its fiscal region said
- * otherwise. Rather than guess, this falls back to the fiscal region (the second source for the
- * same fact) and, if both are empty, refuses. A tenant with no country cannot have its documents
- * validated, its payroll computed or its invoices numbered correctly, and saying so at the point
- * of use is how that gets fixed instead of silently producing Dominican output for a Chilean.
+ * `organizations.country` is required and a reference to the fiscal-region catalogue
+ * (`CompanyCountryIsOneFact1790203700000`), so every company has one, and this reads it and
+ * nothing else. It used to fall back to the company's fiscal region when the country was empty,
+ * and to offer `resolveOrNull`, which turned any failure — a company that does not exist, a
+ * database error — into «no country» for the caller to carry on with. Neither case is left to
+ * guess: a company that is not there is not found.
  *
  * ## Caching
  *
- * Per-organization and short-lived. A tenant's country changes essentially never, but it CAN
- * change (a correction during onboarding), and a process-lifetime cache would then serve the old
- * answer until the next deploy.
+ * Per-organization and short-lived. The country never changes once the company exists; the entry
+ * expires so that the map does not keep every company the process ever served.
  */
 const CACHE_TTL_MS = 60 * 1000;
 
@@ -52,7 +50,7 @@ export class TenantCountryResolver {
   /**
    * The tenant's ISO 3166-1 alpha-2 country.
    *
-   * @throws when neither the organization nor its fiscal region names one.
+   * @throws NotFoundError when the company does not exist, or the caller may not see it.
    */
   async resolve(organizationId: string): Promise<string> {
     const cached = this.cache.get(organizationId);
@@ -60,39 +58,13 @@ export class TenantCountryResolver {
 
     const organization = await this.organizations.findOne({
       where: { id: organizationId },
-      relations: { fiscalRegion: true },
+      select: { id: true, country: true },
     });
-
-    const country =
-      organization?.country?.trim().toUpperCase() ||
-      organization?.fiscalRegion?.countryCode?.trim().toUpperCase() ||
-      null;
-
-    if (!country) {
-      throw new UnprocessableEntityError('organizations.country_not_set', { organizationId });
+    if (!organization) {
+      throw new NotFoundError('organizations.organization_with_id_not_found', { id: organizationId });
     }
 
-    this.cache.set(organizationId, { country, at: Date.now() });
-    return country;
-  }
-
-  /**
-   * The tenant's country, or null when it has none.
-   *
-   * For callers that have something sensible to do with "unknown" — a list endpoint that should
-   * still render, say. A caller that is about to VALIDATE something must use `resolve` and let
-   * the error surface: validating against a guessed country is the defect this class replaces.
-   */
-  async resolveOrNull(organizationId: string): Promise<string | null> {
-    try {
-      return await this.resolve(organizationId);
-    } catch {
-      return null;
-    }
-  }
-
-  /** Drop a tenant's cached country. Called when an organization's country is updated. */
-  invalidate(organizationId: string): void {
-    this.cache.delete(organizationId);
+    this.cache.set(organizationId, { country: organization.country, at: Date.now() });
+    return organization.country;
   }
 }

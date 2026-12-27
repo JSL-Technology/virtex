@@ -4,7 +4,7 @@
  *
  * The defect this pins: registration persisted `taxId.replace(/[^\d]/g, '')`, deleting every
  * non-digit for every country. `organizations` carries a unique index on
- * `(tax_id, fiscal_region_id)`, so in the six markets where that stripped meaningful characters
+ * `(tax_id, country)`, so in the six markets where that stripped meaningful characters
  * two DIFFERENT companies collapsed to the same stored value, and the second one to sign up was
  * refused with a generic conflict — after paying. A unit test cannot show that: the failure is
  * the database constraint firing on the second insert, so the check has to reach a real database.
@@ -70,7 +70,7 @@ async function main() {
   const created: string[] = [];
 
   // The identities below are the same well-formed ones `verify:provisioning` registers, and
-  // `organizations` is uniquely indexed on (tax_id, fiscal_region_id). Two verification scripts
+  // `organizations` is uniquely indexed on (tax_id, country). Two verification scripts
   // sharing one database must not depend on the order they happen to run in: whichever ran second
   // failed on a duplicate key and reported it as the product colliding distinct taxpayers, which
   // is the precise opposite of what it proves.
@@ -98,7 +98,6 @@ async function main() {
         orgs.create({
           legalName: `Roundtrip ${country} ${Date.now()}`,
           taxId: canonical,
-          fiscalRegionId: region.id,
           country,
           taxpayerKind: TaxpayerKind.COMPANY,
           taxIdVerifiedAt: new Date(),
@@ -136,7 +135,6 @@ async function main() {
             orgs.create({
               legalName: `Collision ${country} ${value} ${stamp}`,
               taxId: canonicalizeTaxId(country, value),
-              fiscalRegionId: region.id,
               country,
               taxpayerKind: TaxpayerKind.COMPANY,
               taxIdVerifiedAt: new Date(),

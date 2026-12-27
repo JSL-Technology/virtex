@@ -109,7 +109,6 @@ async function main() {
       taxId: dominicanRnc(String(13200000 + (stamp % 700000))),
       taxpayerKind: 'company',
       fiscalProfile: {},
-      fiscalRegionId: region.id,
       industry: 'technology',
       companySize: '1-10',
       address: 'Calle QA 1',

@@ -622,11 +622,6 @@
     "en": "The country can't be changed: your company's chart of accounts, taxes and fiscal documents were set up for {{country}}. To operate in another country, add a new company.",
     "pt": "O país não pode ser alterado: o plano de contas, os impostos e os documentos fiscais da sua empresa foram configurados para {{country}}. Para operar em outro país, adicione uma nova empresa."
   },
-  "settings.company_profile.country_required": {
-    "es": "El país es requerido.",
-    "en": "The country is required.",
-    "pt": "O país é obrigatório."
-  },
   "settings.company_profile.ej_virtex_corp": {
     "es": "Ej. Virtex Corp S.A.",
     "en": "e.g. Virtex corp inc.",
