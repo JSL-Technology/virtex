@@ -53,8 +53,8 @@ describeWithDb('opening balances import', () => {
   };
   const account = async (code: string, postable = true) => {
     const [row] = await db.admin.query(
-      `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable")
-       VALUES ($1, $2, '{"es":"Cuenta"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', 1, $3) RETURNING id`,
+      `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable", effective_from)
+       VALUES ($1, $2, '{"es":"Cuenta"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', 1, $3, '2000-01-01') RETURNING id`,
       [organizationId, code, postable],
     );
     return row.id as string;

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { EinvoicingService, FiscalCertificateView } from '../../../../core/services/einvoicing';
 import { InvoicingContext } from '../../../../core/services/invoices';
@@ -66,7 +66,7 @@ export class SigningCertificateCardComponent {
     if (!state) return true;
     return !(state.emissionModeApplies && state.emissionMode === 'TRADITIONAL');
   });
-  readonly exampleName = computed(() => ({ authority: this.authority(), year: new Date().getFullYear() }));
+  readonly exampleName = computed(() => ({ authority: this.authority(), year: Number(tenantToday().slice(0, 4)) }));
 
   readonly form = this.fb.group({
     alias: ['', Validators.required],

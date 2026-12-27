@@ -62,13 +62,13 @@ describeWithDb('organization settings sections', () => {
 
   async function addAccount(org: string, code: string, type: string, postable = true): Promise<string> {
     const [row] = await db.admin.query(
-      `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable")
+      `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable", effective_from)
        VALUES ($1, $2, '{"es":"Cuenta"}', $3::accounts_type_enum,
                (CASE $3 WHEN 'ASSET' THEN 'CURRENT_ASSET' WHEN 'LIABILITY' THEN 'CURRENT_LIABILITY'
                         WHEN 'EQUITY' THEN 'OWNERS_EQUITY' WHEN 'REVENUE' THEN 'OPERATING_REVENUE'
                         ELSE 'OPERATING_EXPENSE' END)::accounts_category_enum,
                (CASE WHEN $3 IN ('ASSET','EXPENSE') THEN 'DEBIT' ELSE 'CREDIT' END)::accounts_nature_enum,
-               1, $4) RETURNING id`,
+               1, $4, '2000-01-01') RETURNING id`,
       [org, code, type, postable],
     );
     return row.id;

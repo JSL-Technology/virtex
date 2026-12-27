@@ -370,8 +370,8 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   );
   const writer = await ds
     .query(
-      `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, parent_id)
-       VALUES ($1, '1172', '{"es":"QA"}'::jsonb, 'REVENUE', 'OPERATING_REVENUE', 'CREDIT', true, 1, $2)`,
+      `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, parent_id, effective_from)
+       VALUES ($1, '1172', '{"es":"QA"}'::jsonb, 'REVENUE', 'OPERATING_REVENUE', 'CREDIT', true, 1, $2, '2020-01-01')`,
       [orgId, assets.id],
     )
     .then(

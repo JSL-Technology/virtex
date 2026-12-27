@@ -25,12 +25,26 @@
  *
  * ## What it checks
  *
- * A non-test TypeScript file under the API, the web or the POS that cuts the date part of the
- * current instant: `new Date()` or `new Date(Date.now())` followed by `.toISOString()` and then
- * `.slice(0, 10)`, `.substring(0, 10)`, `.substr(0, 10)` or `.split('T')[0]`. A UTC day is
- * sometimes the point — the once-a-day key of a job that runs for every tenant at once, a
- * platform-wide daily limit. Such a line carries `server-calendar-allow` and a reason within the
- * four lines above it.
+ * A non-test, non-migration TypeScript file under the API, the web or the POS that takes a calendar
+ * part from the current instant on a clock that is not the company's:
+ *
+ * - **in TypeScript**: `new Date()` or `new Date(Date.now())` followed by `.toISOString()` and a cut
+ *   of its year, month or day (`.slice(0, 4 | 7 | 10)`, `.substring`, `.substr`, `.split('T')[0]`);
+ *   or followed by `.getFullYear()`, `.getMonth()`, `.getDate()`, `.getDay()` or their `getUTC…`
+ *   forms: the runtime's zone, or UTC;
+ * - **in SQL** (L-9e): `CURRENT_DATE`, `LOCALTIMESTAMP`, `'now'::date`, `now()::date`,
+ *   `CURRENT_TIMESTAMP::date`, and `date_trunc('…', now())` with no zone or with the literal
+ *   `'UTC'`: the database session's `TimeZone`, or UTC. A column whose default was
+ *   `CURRENT_DATE` gave an account a first day nobody chose. `shared/database/company-calendar-sql`
+ *   gives the bounds of the company's day and month.
+ *
+ * A UTC day is sometimes the point — the once-a-day key of a job that runs for every tenant at once,
+ * a platform-wide daily limit, the year of a copyright line. Such a line carries
+ * `server-calendar-allow` and a reason within the four lines above it.
+ *
+ * It reads expressions, not values: `const now = new Date(); now.getUTCFullYear()` goes through. A
+ * reader of a date the caller passes in is not judged here; the company calendar it should come
+ * from is the contract's (`organizationToday`, `organizationCalendar`).
  *
  *     node tools/verify/server-calendar.mjs
  */
@@ -40,10 +54,19 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const SCAN_DIRS = ['apps/backend/api/src', 'apps/core/client-web/src', 'apps/pos/src'].map((dir) => join(ROOT, dir));
+// Migrations are history: what they wrote is the schema of their day, and `down` restores it.
+const MIGRATIONS = join('apps', 'backend', 'api', 'src', 'app', 'database', 'migrations');
 const ALLOW = 'server-calendar-allow';
 const NOW = String.raw`new\s+Date\s*\(\s*(?:Date\.now\(\s*\))?\s*\)`;
-const CUT = String.raw`(?:slice|substring|substr)\(\s*0\s*,\s*10\s*\)|split\(\s*['"\x60]T['"\x60]\s*\)\s*\[\s*0\s*\]`;
-const PATTERN = new RegExp(String.raw`${NOW}\s*\.\s*toISOString\(\s*\)\s*\.\s*(?:${CUT})`);
+const CUT = String.raw`(?:slice|substring|substr)\(\s*0\s*,\s*(?:4|7|10)\s*\)|split\(\s*['"\x60]T['"\x60]\s*\)\s*\[\s*0\s*\]`;
+const GETTER = String.raw`get(?:UTC)?(?:FullYear|Month|Date|Day)\(\s*\)`;
+const SQL_NOW = String.raw`(?:now\(\s*\)|current_timestamp)`;
+const PATTERNS = [
+  new RegExp(String.raw`${NOW}\s*\.\s*toISOString\(\s*\)\s*\.\s*(?:${CUT})`),
+  new RegExp(String.raw`${NOW}\s*\.\s*${GETTER}`),
+  new RegExp(String.raw`\bCURRENT_DATE\b|\bLOCALTIMESTAMP\b|'now'\s*::\s*date|${SQL_NOW}\s*\)?\s*::\s*date\b`, 'i'),
+  new RegExp(String.raw`date_trunc\(\s*'[a-z]+'\s*,\s*${SQL_NOW}\s*(?:\)|AT\s+TIME\s+ZONE\s+'(?:Etc/)?UTC')`, 'i'),
+];
 
 function collect(dir) {
   const out = [];
@@ -51,7 +74,7 @@ function collect(dir) {
     if (entry === 'node_modules' || entry === 'dist') continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...collect(full));
-    else if (entry.endsWith('.ts') && !entry.endsWith('.d.ts') && !entry.endsWith('.spec.ts')) out.push(full);
+    else if (entry.endsWith('.ts') && !entry.endsWith('.d.ts') && !entry.endsWith('.spec.ts') && !full.includes(MIGRATIONS)) out.push(full);
   }
   return out;
 }
@@ -89,7 +112,7 @@ for (const dir of SCAN_DIRS) {
     scanned++;
     const raw = readFileSync(file, 'utf8').split('\n');
     codeOf(raw).forEach((code, index) => {
-      if (!PATTERN.test(code)) return;
+      if (!PATTERNS.some((pattern) => pattern.test(code))) return;
       const context = raw.slice(Math.max(0, index - 4), index + 1).join('\n');
       if (context.includes(ALLOW)) return;
       violations.push(`${relative(ROOT, file)}:${index + 1}: ${raw[index].trim()}`);
@@ -102,7 +125,8 @@ if (violations.length) {
     `✗ verify:server-calendar — ${violations.length} place(s) take today from the UTC calendar:\n\n` +
       violations.map((line) => `  ${line}`).join('\n') +
       `\n\nA date a company sees is a day on its calendar. Use countryToday(country) or\n` +
-      `organizationToday(manager, organizationId) in the API, tenantToday() in the browser, or — when\n` +
+      `organizationToday(manager, organizationId) in the API, startOfCompanyDaySql / startOfCompanyMonthSql\n` +
+      `(shared/database/company-calendar-sql) in SQL, tenantToday() in the browser, or — when\n` +
       `one UTC day is the point (a cross-tenant job's run key, a platform-wide daily limit) — say so\n` +
       `with "${ALLOW}: <reason>" within the four lines above.`,
   );

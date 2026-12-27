@@ -152,7 +152,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
     const account: Record<string, string> = {};
     const make = async (key: string, code: string, type: AccountType, category: AccountCategory, nature: AccountNature) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.uow.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
+        db.uow.getRepository(Account).create({ effectiveFrom: '2000-01-01', organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true }),
       );
       account[key] = saved.id;
     };

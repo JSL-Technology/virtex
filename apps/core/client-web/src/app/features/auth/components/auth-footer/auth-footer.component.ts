@@ -22,6 +22,7 @@ import { LanguageSelector } from '../../../../shared/components/language-selecto
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuthFooterComponent {
+  // server-calendar-allow: the copyright year on public pages, before any company is known.
   readonly currentYear = new Date().getFullYear();
 
   /** The active language, for the legal links' prefix. */

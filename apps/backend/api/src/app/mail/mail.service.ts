@@ -110,6 +110,7 @@ export class MailService {
   private baseContext(): Record<string, unknown> {
     return {
       appName: this.appName,
+      // server-calendar-allow: the year of the copyright line, the same in every company's mail.
       currentYear: new Date().getFullYear(),
       appUrl: this.links.home(),
       logoUrl: this.links.brandTile(),

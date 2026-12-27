@@ -81,8 +81,8 @@ describeWithDb('importing a chart of accounts', () => {
     const insert = async (code: string, type: string, category: string, nature: string, isPostable: boolean, parent: string | null, role: string | null = null) =>
       (
         await db.admin.query(
-          `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, parent_id, system_role)
-           VALUES ($1, $2, '{"es":"Cuenta"}'::jsonb, $3, $4, $5, $6, 1, $7, $8) RETURNING id`,
+          `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, parent_id, system_role, effective_from)
+           VALUES ($1, $2, '{"es":"Cuenta"}'::jsonb, $3, $4, $5, $6, 1, $7, $8, '2000-01-01') RETURNING id`,
           [organizationId, code, type, category, nature, isPostable, parent, role],
         )
       )[0].id as string;

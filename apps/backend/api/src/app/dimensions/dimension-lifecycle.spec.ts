@@ -53,8 +53,8 @@ describeWithDb('dimension lifecycle', () => {
         [journal, organizationId],
       );
       await db.admin.query(
-        `INSERT INTO accounts (id, organization_id, code, name, type, category, nature, "isPostable", version)
-         VALUES ($1, $2, '6101', '{"es":"Gastos"}'::jsonb, 'EXPENSE', 'OPERATING_EXPENSE', 'DEBIT', true, 1)`,
+        `INSERT INTO accounts (id, organization_id, code, name, type, category, nature, "isPostable", version, effective_from)
+         VALUES ($1, $2, '6101', '{"es":"Gastos"}'::jsonb, 'EXPENSE', 'OPERATING_EXPENSE', 'DEBIT', true, 1, '2000-01-01')`,
         [account, organizationId],
       );
       await db.admin.query(

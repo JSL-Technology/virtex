@@ -121,7 +121,7 @@ describeWithDb('the balance sheet and the income statement, against books added 
     const account: Record<string, string> = {};
     for (const [key, code, type, category, nature, systemRole] of CHART) {
       const saved = await accounts.save(
-        accounts.create({ organizationId, code, name: { es: key }, type, category, nature, systemRole: systemRole ?? null, isPostable: true, isActive: true }),
+        accounts.create({ effectiveFrom: '2000-01-01', organizationId, code, name: { es: key }, type, category, nature, systemRole: systemRole ?? null, isPostable: true, isActive: true }),
       );
       account[key] = saved.id;
     }

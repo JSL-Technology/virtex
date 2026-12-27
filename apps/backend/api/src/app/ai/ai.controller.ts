@@ -43,6 +43,8 @@ import {
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
 import { InModule } from '../shared/product-scope/product-scope';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { organizationTimeZoneOf } from '../organizations/contracts/fiscal-today.contract';
+import { startOfCompanyMonthSql } from '../shared/database/company-calendar-sql';
 
 /**
  * The AI features, over HTTP.
@@ -101,16 +103,19 @@ export class AiController {
   @HasPermission(PERMISSIONS.AI_USAGE_VIEW)
   @ApiOperation({ summary: 'AI calls this month: count, credits and estimated cost, by feature.' })
   async usage(@CurrentUser() user: AuthenticatedUser) {
+    // The company's month, as its budget counts it (`AiSettingsService.spend`); it was the database
+    // session's month.
+    const timeZone = await organizationTimeZoneOf(this.db.manager, user.organizationId);
     const rows: Array<Record<string, unknown>> = await this.db.query(
       `SELECT "feature", "status", COUNT(*)::int AS "calls", COALESCE(SUM("credits"), 0)::int AS "credits",
               COALESCE(SUM("cost_micro_usd"), 0)::bigint AS "costMicroUsd",
               COALESCE(SUM("input_tokens"), 0)::bigint AS "inputTokens",
               COALESCE(SUM("output_tokens"), 0)::bigint AS "outputTokens"
          FROM "ai_requests"
-        WHERE "organization_id" = $1 AND "created_at" >= date_trunc('month', now())
+        WHERE "organization_id" = $1 AND "created_at" >= ${startOfCompanyMonthSql('$2')}
         GROUP BY "feature", "status"
         ORDER BY "feature", "status"`,
-      [user.organizationId],
+      [user.organizationId, timeZone],
     );
     return rows.map((row) => ({
       ...row,

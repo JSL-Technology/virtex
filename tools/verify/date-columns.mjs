@@ -84,6 +84,19 @@ const baseline = existsSync(BASELINE_PATH)
 const fresh = wrong.filter((entry) => !baseline.has(`${entry.rel}:${entry.property}`));
 const carried = wrong.length - fresh.length;
 
+// The ratchet only turns one way: an entry whose entity is now honest, or gone, leaves the baseline
+// in the same commit. Otherwise its place is free for the next entity to take unnoticed: the entry
+// for a warehouse entity that no longer exists sat here, carried, after the file was removed.
+const present = new Set(wrong.map((entry) => `${entry.rel}:${entry.property}`));
+const stale = [...baseline].filter((key) => !present.has(key));
+if (stale.length) {
+  console.error(
+    `date columns: ${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} no longer true; remove from ${BASELINE_PATH.replace(`${resolve(process.cwd())}/`, '')}:\n\n` +
+      stale.map((key) => `  ${key}`).join('\n'),
+  );
+  process.exit(1);
+}
+
 if (fresh.length === 0) {
   console.log(
     `date columns: ${checked} calendar date column(s) checked; ` +

@@ -194,6 +194,7 @@ describeWithDb('group consolidation', () => {
     ) => {
       const saved = await db.admin.getRepository(Account).save(
         db.admin.getRepository(Account).create({
+          effectiveFrom: '2000-01-01',
           organizationId: org.id,
           code,
           name: { es: label },

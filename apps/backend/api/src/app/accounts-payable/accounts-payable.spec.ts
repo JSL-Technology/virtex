@@ -213,6 +213,7 @@ describeWithDb('accounts payable', () => {
     ) => {
       const saved = await db.admin.getRepository(Account).save(
         db.uow.getRepository(Account).create({
+          effectiveFrom: '2000-01-01',
           organizationId,
           code,
           name: { es: code },
@@ -1809,6 +1810,7 @@ describeWithDb('accounts payable', () => {
         const bill = await taxedBill();
         const group = await db.admin.getRepository(Account).save(
           db.uow.getRepository(Account).create({
+            effectiveFrom: '2000-01-01',
             organizationId,
             code: '5100',
             name: { es: 'Gastos' },

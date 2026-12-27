@@ -150,6 +150,7 @@ describeWithDb('treasury', () => {
     ) => {
       const saved = await db.admin.getRepository(Account).save(
         db.uow.getRepository(Account).create({
+          effectiveFrom: '2000-01-01',
           organizationId,
           code,
           name: { es: code },
@@ -319,6 +320,7 @@ describeWithDb('treasury', () => {
         const other = { id: await createTestOrganization(db.admin, 'TR other') };
         const foreign = await db.admin.getRepository(Account).save(
           db.uow.getRepository(Account).create({
+            effectiveFrom: '2000-01-01',
             organizationId: other.id,
             code: '1102',
             name: { es: 'Banco ajeno' },

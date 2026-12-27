@@ -41,8 +41,8 @@ describeWithDb('ledger mapping rules (FIN-AC-05)', () => {
     const insert = async (orgId: string, code: string) =>
       (
         await db.admin.query(
-          `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version)
-           VALUES ($1, $2, '{"es":"Cuenta"}'::jsonb, 'EXPENSE', 'OPERATING_EXPENSE', 'DEBIT', true, 1) RETURNING id`,
+          `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, effective_from)
+           VALUES ($1, $2, '{"es":"Cuenta"}'::jsonb, 'EXPENSE', 'OPERATING_EXPENSE', 'DEBIT', true, 1, '2000-01-01') RETURNING id`,
           [orgId, code],
         )
       )[0].id as string;

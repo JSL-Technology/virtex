@@ -78,8 +78,8 @@ describeWithDb('tenant deletion', () => {
 
     // ── Chart of accounts, a journal and a bank account ──────────────────────
     await query(
-      `INSERT INTO accounts (id, organization_id, code, name, type, category, nature, "isPostable", version)
-       VALUES ($1, $2, '1101', '{"es":"Efectivo"}'::jsonb, 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, 1)`,
+      `INSERT INTO accounts (id, organization_id, code, name, type, category, nature, "isPostable", version, effective_from)
+       VALUES ($1, $2, '1101', '{"es":"Efectivo"}'::jsonb, 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, 1, '2000-01-01')`,
       [glAccount, org],
     );
     await query(

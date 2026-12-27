@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { TranslateModule, tenantToday } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../../../environments/environment';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
@@ -56,8 +56,11 @@ export class SequenceSettingsPage implements OnInit {
   readonly drafts = signal<Record<string, SeriesDraft>>({});
   /** The format tokens, passed as parameters so the reader sees them as they are typed. */
   readonly tokens = { prefix: '{prefix}', year: '{year}', number: '{number}', digits: '{number:N}' } as const;
-  /** The year a yearly series shows in its preview before it has numbered anything. */
-  private readonly thisYear = new Date().getFullYear();
+  /**
+   * The year a yearly series shows in its preview before it has numbered anything: the company's,
+   * on its own clock, as the server numbers it (not the browser's).
+   */
+  private readonly thisYear = Number(tenantToday().slice(0, 4));
 
   /** Rows with an edit that differs from what is saved. */
   readonly changedRows = computed(() => this.rows().filter((row) => this.changed(row)));

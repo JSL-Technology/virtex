@@ -54,8 +54,8 @@ describeWithDb('merging an account leaves posted history alone', () => {
 
     const account = (code: string, name: string) =>
       one(
-        `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version)
-         VALUES ($1, $2, $3::jsonb, 'EXPENSE', 'OPERATING_EXPENSE', 'DEBIT', true, 1) RETURNING id`,
+        `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, effective_from)
+         VALUES ($1, $2, $3::jsonb, 'EXPENSE', 'OPERATING_EXPENSE', 'DEBIT', true, 1, '2000-01-01') RETURNING id`,
         [organizationId, code, JSON.stringify({ es: name })],
       );
     sourceId = await account('6200', 'Gastos varios');

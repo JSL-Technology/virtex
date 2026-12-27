@@ -202,8 +202,8 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
     const accounts = new Map<string, string>();
     for (const [code, type, category, nature, role] of SELLER_ACCOUNTS) {
       const [row] = await db.admin.query(
-        `INSERT INTO accounts (organization_id, code, name, type, category, nature, system_role, "isPostable", "isActive", version)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, true, true, 1) RETURNING id`,
+        `INSERT INTO accounts (organization_id, code, name, type, category, nature, system_role, "isPostable", "isActive", version, effective_from)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, true, true, 1, '2000-01-01') RETURNING id`,
         [organizationId, code, JSON.stringify({ es: code }), type, category, nature, role],
       );
       accounts.set(code, row.id);

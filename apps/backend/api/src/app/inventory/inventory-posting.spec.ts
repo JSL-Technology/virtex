@@ -168,6 +168,7 @@ describeWithDb('inventory posting', () => {
     ) => {
       const saved = await db.admin.getRepository(Account).save(
         db.uow.getRepository(Account).create({
+          effectiveFrom: '2000-01-01',
           organizationId,
           code,
           name: { es: code },
@@ -580,6 +581,7 @@ describeWithDb('inventory posting', () => {
       await db.admin.getRepository(Journal).save({ organizationId, code: 'COMPRAS', name: 'Compras', type: 'PURCHASES' as const });
       const grni = await db.admin.getRepository(Account).save(
         db.uow.getRepository(Account).create({
+          effectiveFrom: '2000-01-01',
           organizationId,
           code: '2150',
           name: { es: '2150' },

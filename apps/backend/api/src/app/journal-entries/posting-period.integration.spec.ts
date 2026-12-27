@@ -40,7 +40,7 @@ describeWithDb('the period of an entry, against the real schema', () => {
     await db.admin.getRepository(Ledger).save({ organizationId, name: 'Principal', currency: 'DOP', isDefault: true, isActive: true });
     const journal = await db.admin.getRepository(Journal).save({ organizationId, code: 'GENERAL', name: 'Diario general', type: 'GENERAL' as const });
     const account = (code: string, type: AccountType, category: AccountCategory, nature: AccountNature) =>
-      db.admin.getRepository(Account).save(db.admin.getRepository(Account).create({ organizationId, code, name: { es: code }, type, category, nature, isPostable: true, isActive: true }));
+      db.admin.getRepository(Account).save(db.admin.getRepository(Account).create({ effectiveFrom: '2000-01-01', organizationId, code, name: { es: code }, type, category, nature, isPostable: true, isActive: true }));
     const cash = await account('1101', AccountType.ASSET, AccountCategory.CURRENT_ASSET, AccountNature.DEBIT);
     const sales = await account('4101', AccountType.REVENUE, AccountCategory.OPERATING_REVENUE, AccountNature.CREDIT);
     await db.admin.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);

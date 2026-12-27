@@ -66,7 +66,8 @@ export class TemporalValidityGuard implements CanActivate {
     }
 
     for (const account of accounts) {
-      if (account.effectiveFrom && transactionDate < toIsoDate(account.effectiveFrom)) {
+      // Every account has a first day: NOT NULL, stated by whoever wrote it (L-9e).
+      if (transactionDate < toIsoDate(account.effectiveFrom)) {
         throw new UnprocessableEntityError('financial_reporting.account_code_not_valid_until_effective', {
           code: account.code,
           effectiveFrom: toIsoDate(account.effectiveFrom),

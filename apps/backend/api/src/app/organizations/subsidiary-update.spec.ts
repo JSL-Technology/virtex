@@ -59,8 +59,8 @@ describeWithDb('OrganizationsService.updateSubsidiary', () => {
 
   const account = async (organizationId: string, isPostable: boolean): Promise<string> => {
     const [row] = await db.admin.query(
-      `INSERT INTO "accounts" ("organization_id", "code", "name", "type", "category", "nature", "isPostable", "isActive", "version")
-       VALUES ($1, $2, '{"es":"Inversión"}', 'ASSET', 'NON_CURRENT_ASSET', 'DEBIT', $3, true, 1) RETURNING "id"`,
+      `INSERT INTO "accounts" ("organization_id", "code", "name", "type", "category", "nature", "isPostable", "isActive", "version", "effective_from")
+       VALUES ($1, $2, '{"es":"Inversión"}', 'ASSET', 'NON_CURRENT_ASSET', 'DEBIT', $3, true, 1, '2000-01-01') RETURNING "id"`,
       [organizationId, `17${Math.floor(Math.random() * 1e6)}`, isPostable],
     );
     return row.id;

@@ -264,7 +264,9 @@ const AUTO_OPEN_YEARS_AHEAD = 1;
  */
 async function openYearOf(manager: EntityManager, organizationId: string, isoDate: string): Promise<void> {
   const year = Number(isoDate.slice(0, 4));
-  const thisYear = new Date().getUTCFullYear();
+  // The company's year, on its own clock (L-9e): `new Date().getUTCFullYear()` turned to next year at
+  // 20:00 on 31 December in Santo Domingo, and moved the window a year ahead for four hours.
+  const thisYear = Number((await organizationToday(manager, organizationId)).slice(0, 4));
   if (year < thisYear - AUTO_OPEN_YEARS_BACK || year > thisYear + AUTO_OPEN_YEARS_AHEAD) {
     return;
   }

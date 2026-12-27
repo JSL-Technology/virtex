@@ -145,6 +145,7 @@ describeWithDb('general ledger and daybook', () => {
     ) => {
       const row = await db.admin.getRepository(Account).save(
         db.uow.getRepository(Account).create({
+          effectiveFrom: '2000-01-01',
           organizationId,
           code,
           name: { es: label, en: label },
@@ -523,6 +524,7 @@ describeWithDb('general ledger and daybook', () => {
       });
       const other = await db.uow.getRepository(Account).save(
         db.uow.getRepository(Account).create({
+          effectiveFrom: '2000-01-01',
           organizationId,
           code: '1102',
           name: { es: 'Banco' },

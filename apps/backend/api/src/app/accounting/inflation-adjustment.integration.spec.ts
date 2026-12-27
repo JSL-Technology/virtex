@@ -117,7 +117,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
           isActive: true,
           fxTreatment,
           isInflationAdjustable: defaultInflationRestatement({ type, fxTreatment, isPostable: true, systemRole }),
-          effectiveFrom: '2020-01-01' as unknown as Date,
+          effectiveFrom: '2020-01-01',
         }),
       );
       account[key] = saved.id;

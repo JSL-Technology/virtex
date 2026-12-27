@@ -36,13 +36,13 @@ describeWithDb('accounting exports', () => {
     await db.admin.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
 
     const [cash] = await db.admin.query(
-      `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable")
-       VALUES ($1, '1101', '{"es":"Caja","en":"Cash"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', 1, true) RETURNING id`,
+      `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable", effective_from)
+       VALUES ($1, '1101', '{"es":"Caja","en":"Cash"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', 1, true, '2000-01-01') RETURNING id`,
       [organizationId],
     );
     const [sales] = await db.admin.query(
-      `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable")
-       VALUES ($1, '4101', '{"es":"Ventas"}', 'REVENUE', 'OPERATING_REVENUE', 'CREDIT', 1, true) RETURNING id`,
+      `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable", effective_from)
+       VALUES ($1, '4101', '{"es":"Ventas"}', 'REVENUE', 'OPERATING_REVENUE', 'CREDIT', 1, true, '2000-01-01') RETURNING id`,
       [organizationId],
     );
     const [ledger] = await db.admin.query(

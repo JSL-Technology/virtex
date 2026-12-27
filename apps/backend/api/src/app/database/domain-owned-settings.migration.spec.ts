@@ -31,8 +31,8 @@ describeWithDb('DomainOwnedSettings migration', () => {
   const account = async (organizationId: string) =>
     (
       await q.query(
-        `INSERT INTO "accounts" ("organization_id", "code", "name", "type", "category", "nature", "isPostable", "isActive", "version")
-         VALUES ($1, $2, '{"es":"Caja"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, true, 1) RETURNING "id"`,
+        `INSERT INTO "accounts" ("organization_id", "code", "name", "type", "category", "nature", "isPostable", "isActive", "version", "effective_from")
+         VALUES ($1, $2, '{"es":"Caja"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, true, 1, '2000-01-01') RETURNING "id"`,
         [organizationId, `11${Math.floor(Math.random() * 1e6)}`],
       )
     )[0].id as string;

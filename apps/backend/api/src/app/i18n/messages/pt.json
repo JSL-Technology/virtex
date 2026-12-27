@@ -2407,6 +2407,7 @@
   "chart_of_accounts.one_both_accounts_not_found": "Uma ou ambas as contas não foram encontradas.",
   "chart_of_accounts.one_more_specified_accounts_not_found": "Uma ou mais das contas informadas não foram encontradas.",
   "chart_of_accounts.parent_account_not_found": "A conta pai indicada não existe nesta empresa.",
+  "chart_of_accounts.validity_ends_before_it_begins": "O último dia da conta ({{effectiveTo}}) é anterior ao seu primeiro dia ({{effectiveFrom}}).",
   "chart_of_accounts.parent_cannot_be_descendant": "Uma conta não pode depender de si mesma nem de uma das suas subcontas.",
   "chart_of_accounts.parent_takes_postings": "A conta {{code}} não pode ficar sob {{parent}}: {{parent}} recebe lançamentos. Converta-a antes em conta de agrupamento.",
   "chart_of_accounts.reassigning_child_accounts": "Reatribuindo contas filhas...",

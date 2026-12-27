@@ -65,8 +65,8 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
 
     // The customer withheld 30 % of the ITBIS and 10 % of income tax on FAC-1.
     const account = await one(
-      `INSERT INTO accounts (organization_id, code, name, type, category, nature, version)
-       VALUES ($1, '1102', '{"es":"Banco"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', 1) RETURNING id`,
+      `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, effective_from)
+       VALUES ($1, '1102', '{"es":"Banco"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', 1, '2000-01-01') RETURNING id`,
       [org],
     );
     const bank = await one(`INSERT INTO bank_accounts (organization_id, name, currency_code, gl_account_id) VALUES ($1, 'QA Banco', 'DOP', $2) RETURNING id`, [org, account]);

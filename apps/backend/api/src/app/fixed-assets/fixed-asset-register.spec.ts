@@ -142,6 +142,7 @@ describeWithDb('fixed-asset register', () => {
     const make = async (key: string, code: string, type: AccountType, category: AccountCategory, nature: AccountNature) => {
       const saved = await db.admin.getRepository(Account).save(
         db.uow.getRepository(Account).create({
+          effectiveFrom: '2000-01-01',
           organizationId,
           code,
           name: { es: key },

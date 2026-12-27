@@ -40,8 +40,8 @@ describeWithDb('account determination: the settings column, else the chart role'
   const account = async (orgId: string, code: string, role: AccountRole | null) =>
     (
       await db.admin.query(
-        `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", system_role, version)
-         VALUES ($1, $2, $3::jsonb, 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, $4, 1) RETURNING id`,
+        `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", system_role, version, effective_from)
+         VALUES ($1, $2, $3::jsonb, 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, $4, 1, '2000-01-01') RETURNING id`,
         [orgId, code, JSON.stringify({ es: `Cuenta ${code}` }), role],
       )
     )[0].id as string;

@@ -5,6 +5,7 @@ import { AI_BUDGET_THRESHOLD } from '../../contracts/ai-insights/ai-budget.contr
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -90,6 +91,29 @@ describeWithDb('AiSettingsService', () => {
       await service.update(organizationId, '00000000-0000-4000-8000-0000000000a1', { monthlyBudgetUsd: 50 });
       await expect(service.assertCallAllowed(organizationId, 'copilot')).resolves.toBeUndefined();
     }));
+
+  // L-9e: the budget's month was UTC's, and the usage screen's the database session's.
+  it("counts the company's month on its own clock, not the server's", async () => {
+    const islands = await createTestOrganization(db.admin, 'ai-settings Kiritimati', { country: 'DO', timezone: 'Pacific/Kiritimati' });
+    try {
+      // UTC+14: the company's month begins fourteen hours before UTC's.
+      const companyMonth = `date_trunc('month', now() AT TIME ZONE 'Pacific/Kiritimati') AT TIME ZONE 'Pacific/Kiritimati'`;
+      await db.admin.query(
+        `INSERT INTO ai_requests (organization_id, feature, provider, model, status, credits, cost_micro_usd, latency_ms, created_at)
+         VALUES ($1, 'copilot', 'anthropic', 'claude-opus-5-5', 'SUCCEEDED', 1, 1000000, 10, ${companyMonth} - interval '1 minute'),
+                ($1, 'copilot', 'anthropic', 'claude-opus-5-5', 'SUCCEEDED', 1, 2000000, 10, ${companyMonth} + interval '1 minute')`,
+        [islands],
+      );
+      const [{ month }] = await db.admin.query(`SELECT to_char(now() AT TIME ZONE 'Pacific/Kiritimati', 'YYYY-MM') AS month`);
+
+      await db.asTenant(islands, async () => {
+        expect(await service.spend(islands)).toMatchObject({ month, monthUsd: 2 });
+      });
+    } finally {
+      // Not `dropTestOrganization`: that one closes the data source, and is the suite's last call.
+      await deleteTestOrganizations(db.admin, islands);
+    }
+  });
 
   it('a daily budget stops the day without touching the month', () =>
     db.asTenant(organizationId, async () => {

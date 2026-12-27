@@ -77,6 +77,16 @@ export interface MergePreview {
 /** A change to an account as it is read: its author reduced to who they are called. */
 export type AccountHistoryView = Omit<AccountHistory, 'changedByUser'> & { changedByUser: NamedPerson | null };
 
+/**
+ * An account's validity does not end before it begins: said here, in the company's language, before
+ * `CHK_accounts_validity` refuses it in the database.
+ */
+function assertValidityOrder(effectiveFrom: string, effectiveTo: string | null | undefined): void {
+  if (effectiveTo && effectiveTo < effectiveFrom) {
+    throw new BadRequestError('chart_of_accounts.validity_ends_before_it_begins', { effectiveFrom, effectiveTo });
+  }
+}
+
 @Injectable()
 export class ChartOfAccountsService {
   private readonly logger = new Logger(ChartOfAccountsService.name);
@@ -271,7 +281,8 @@ export class ChartOfAccountsService {
    * tenant still has open — not today (FIN-COA-01).
    *
    * `effective_from` is what keeps a retired or reclassified account out of the periods it does not
-   * belong to, and the column defaults to `CURRENT_DATE`. That default made every account of the
+   * belong to, and the column defaulted to `CURRENT_DATE` (it has no default since
+   * `AccountsStateTheirFirstDay1790203740000`: whoever writes an account states it). That default made every account of the
    * opening chart valid from the day the company signed up, so a company that signed up in November
    * could not post its opening balances, nor anything else from the year already under way: the
    * temporal guard answered 403 on account 1110 for a journal entry dated the 2nd. It bit every
@@ -467,11 +478,11 @@ export class ChartOfAccountsService {
     if (description) {
       entityData.description = typeof description === 'string' ? { [language]: description } : description;
     }
-    entityData.effectiveFrom = effectiveFrom
-      ? (effectiveFrom as unknown as Date)
-      : ((await ChartOfAccountsService.defaultEffectiveFrom(manager, organizationId)) as unknown as Date);
+    const firstDay = effectiveFrom ?? (await ChartOfAccountsService.defaultEffectiveFrom(manager, organizationId));
+    assertValidityOrder(firstDay, effectiveTo);
+    entityData.effectiveFrom = firstDay;
     if (effectiveTo) {
-      entityData.effectiveTo = effectiveTo as unknown as Date;
+      entityData.effectiveTo = effectiveTo;
     }
 
     const account = manager.create(Account, entityData);
@@ -679,11 +690,13 @@ export class ChartOfAccountsService {
         updatePayload.description =
           typeof description === 'string' ? { ...(account.description ?? {}), [language]: description } : description;
       }
+      // The dates as the calendar days they are: `new Date('2026-01-01')` was an instant, written back
+      // as a day only because the database session ran in UTC.
       if (effectiveFrom) {
-        updatePayload.effectiveFrom = new Date(effectiveFrom);
+        updatePayload.effectiveFrom = effectiveFrom;
       }
       if (effectiveTo) {
-        updatePayload.effectiveTo = new Date(effectiveTo);
+        updatePayload.effectiveTo = effectiveTo;
       }
 
 
@@ -715,6 +728,7 @@ export class ChartOfAccountsService {
       // The history keeps the account's own fields; the loaded `children` relation is not part of it.
       const previousValue = ChartOfAccountsService.historySnapshot(account);
 
+      assertValidityOrder(updatePayload.effectiveFrom ?? account.effectiveFrom, updatePayload.effectiveTo ?? account.effectiveTo);
       const updatedAccountEntity = accountRepo.merge(account, updatePayload);
 
       if (parentId !== undefined) {

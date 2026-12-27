@@ -87,8 +87,8 @@ describeWithDb('analytical_ledger_facts', () => {
     const one = async (sql: string, params: unknown[]) => (await db.admin.query(sql, params))[0].id as string;
     const account = async (org: string, code: string, name: string, type: string, category: string, nature: string) => {
       const id = await one(
-        `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version)
-         VALUES ($1, $2, $3::jsonb, $4, $5, $6, true, 1) RETURNING id`,
+        `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, effective_from)
+         VALUES ($1, $2, $3::jsonb, $4, $5, $6, true, 1, '2000-01-01') RETURNING id`,
         [org, code, JSON.stringify({ es: name }), type, category, nature],
       );
       await db.admin.query(`INSERT INTO account_segments (account_id, "order", value) VALUES ($1, 1, $2)`, [id, code]);

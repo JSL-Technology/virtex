@@ -259,8 +259,8 @@ describeWithDb('the chart of accounts as one tree (FIN-COA-04, FIN-COA-05)', () 
 
     const insert = async (code: string, type: string, isPostable: boolean, parentId: string | null): Promise<string> => {
       const [row] = await db.admin.query(
-        `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, parent_id)
-         VALUES ($1, $2, '{"es":"Cuenta"}'::jsonb, $3, $4, $5, $6, 1, $7) RETURNING id`,
+        `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, parent_id, effective_from)
+         VALUES ($1, $2, '{"es":"Cuenta"}'::jsonb, $3, $4, $5, $6, 1, $7, '2000-01-01') RETURNING id`,
         [
           organizationId,
           code,
@@ -380,8 +380,8 @@ describeWithDb('the chart of accounts as one tree (FIN-COA-04, FIN-COA-05)', () 
 
           const pid = await pidOf(second);
           await first.query(
-            `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, parent_id)
-             VALUES ($1, '7410', '{"es":"Cuenta"}'::jsonb, 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, 1, $2)`,
+            `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, parent_id, effective_from)
+             VALUES ($1, '7410', '{"es":"Cuenta"}'::jsonb, 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, 1, $2, '2000-01-01')`,
             [organizationId, parent],
           );
           const racing = second.query(`UPDATE accounts SET "isPostable" = true WHERE id = $1`, [parent]);

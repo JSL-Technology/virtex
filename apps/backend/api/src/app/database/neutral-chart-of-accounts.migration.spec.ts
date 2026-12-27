@@ -19,8 +19,8 @@ describeWithDb('NeutralChartOfAccounts migration', () => {
 
   const account = async (org: string, code: string, name: Record<string, string>, role: string | null, type = 'LIABILITY') => {
     const [row] = await ds.query(
-      `INSERT INTO accounts (organization_id, code, name, type, category, nature, system_role, version)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 1) RETURNING id`,
+      `INSERT INTO accounts (organization_id, code, name, type, category, nature, system_role, version, effective_from)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 1, '2000-01-01') RETURNING id`,
       [org, code, JSON.stringify(name), type, type === 'EXPENSE' ? 'OPERATING_EXPENSE' : 'CURRENT_LIABILITY', type === 'EXPENSE' ? 'DEBIT' : 'CREDIT', role],
     );
     return row.id as string;

@@ -89,8 +89,8 @@ describeWithDb('vendor bills import', () => {
     companyUnderTest = organizationId;
     const account = async (code: string) => {
       const [row] = await db.admin.query(
-        `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable")
-         VALUES ($1, $2, '{"es":"Cuenta"}', 'EXPENSE', 'OPERATING_EXPENSE', 'DEBIT', 1, true) RETURNING id`,
+        `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable", effective_from)
+         VALUES ($1, $2, '{"es":"Cuenta"}', 'EXPENSE', 'OPERATING_EXPENSE', 'DEBIT', 1, true, '2000-01-01') RETURNING id`,
         [organizationId, code],
       );
       return row.id as string;

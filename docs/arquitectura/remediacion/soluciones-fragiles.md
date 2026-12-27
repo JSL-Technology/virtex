@@ -2192,3 +2192,113 @@ infraestructura; CI lo corre.
 de jest y `typecheck:tools`, no solo los de su área.
 
 Estado: I · P · PG. Pendiente: CI; `infrastructure-environment` pendiente de infraestructura.
+
+## F-37 · El primer día de una cuenta y las ventanas de IA salían del reloj del servidor (L-9e)
+
+**Evidencia.** En `a13e6a10`:
+
+```
+accounts.effective_from = ('now'::text)::date        -- pg_attrdef: es CURRENT_DATE
+account.entity.ts:236   @Column({ name: 'effective_from', type: 'date', default: () => 'CURRENT_DATE' })
+account.entity.ts:237   effectiveFrom: Date;
+```
+
+`CURRENT_DATE` es el día del `TimeZone` de la sesión de base de datos. No es el calendario de la empresa
+ni uno fijo. La primera prueba de `accounts-state-their-first-day.migration.spec` lo demuestra sobre el
+esquema anterior: la misma cuenta, escrita sin fecha desde dos sesiones (`Pacific/Kiritimati` y
+`Pacific/Pago_Pago`), recibe dos primeros días distintos. `ChartOfAccountsService.create` resolvía la
+fecha (FIN-COA-01), pero el resto de escritores dependía del valor por defecto sin decirlo:
+
+- 23 `INSERT` crudos en 21 suites;
+- 36 escrituras por repositorio en 28 suites;
+- `verify:ledger-close`.
+
+Alrededor había otros puntos frágiles:
+
+- **Fechas tipadas como instantes.** `chart-of-accounts.service.ts:471-474` escribía
+  `effectiveFrom as unknown as Date`. En `:683` y `:686` hacía `new Date(effectiveFrom)`: un día
+  convertido en instante, que solo volvía a ser el mismo día porque la sesión corría en UTC.
+- **Ninguna regla impedía una vigencia que termina antes de empezar.** La edición cambiaba las dos
+  fechas por separado.
+- **Presupuesto de IA en UTC.**
+  - `ai-settings.service.ts:137` y `:139` usaban
+    `date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`.
+  - `:172` usaba `new Date().toISOString().slice(0, 7)` como clave de las alertas.
+- **Pantalla de uso de IA en el mes de la sesión.** `ai.controller.ts:110` usaba
+  `date_trunc('month', now())`. Eran dos «este mes» distintos, y ninguno era el de la empresa.
+- **Ventana de apertura automática de ejercicios en UTC.** `period-status.ts:267` usaba
+  `new Date().getUTCFullYear()`, así que el 31 de diciembre a las 20:00 en Santo Domingo la ventana ya
+  estaba en el año siguiente.
+- **Año del navegador.** `sequences.page.ts:60` y `signing-certificate-card.component.ts:69` tomaban
+  el año del navegador.
+- **El verificador solo veía días.** `verify:server-calendar` buscaba `.toISOString().slice(0, 10)` y
+  nada más. Con la regla nueva aplicada a `a13e6a10` encuentra diez sitios: estos ocho y dos años de
+  copyright.
+- **Baseline con entradas muertas.** `date-columns-baseline.json` arrastraba la entrada `expiryDate`
+  de una entidad de almacén de inventario (inventory/entities/warehouse.entity.ts) que ya no existe.
+  El verificador la contaba como «carried» y dejaba su hueco libre.
+
+**Corrección de raíz.**
+
+- **Migración `AccountsStateTheirFirstDay1790203740000`:**
+  - retira el `DEFAULT CURRENT_DATE`, de modo que un `INSERT` sin primer día falla con `23502:
+    effective_from`;
+  - añade `CHK_accounts_validity` (`effective_to IS NULL OR effective_to >= effective_from`);
+  - antes de aplicarse, se detiene si hay cuentas con la vigencia invertida y las lista; no cambia
+    ninguna fila;
+  - `down` restaura el valor por defecto y retira el check.
+- **Entidad.** `effectiveFrom: string` y `effectiveTo?: string | null`, sin valor por defecto y con
+  el `@Check`. Sale de la baseline de `date-columns`.
+- **Servicio.** `ChartOfAccountsService` escribe los días como días, sin `as unknown as Date` ni
+  `new Date(...)`. `assertValidityOrder` rechaza en el idioma de la empresa
+  (`chart_of_accounts.validity_ends_before_it_begins`, es/en/pt) lo que el check rechazaría en la base.
+  En el guard temporal sobra el «si tiene primer día».
+- **Escritores sin fecha.** Declaran su primer día:
+  - 26 inserciones, incluidas las de varias líneas y varias filas de `ledger-invariants` y
+    `approval-flow`;
+  - 38 escrituras por repositorio, incluidas las de `getRepository('accounts')` en `financial-audit`;
+  - la herramienta.
+  Las que mi barrido no cubría las encontró la base de datos en la ejecución completa, con `23502:
+  effective_from`.
+- **Calendario de la empresa en SQL.** `shared/database/company-calendar-sql` da los límites de su día
+  y de su mes (`startOfCompanyDaySql`, `startOfCompanyMonthSql`, `companyMonthSql`).
+  - `AiSettingsService.spend` cuenta el mes y el día de la empresa con su huso, y devuelve el mes
+    (`YYYY-MM`) leído en la misma consulta.
+  - `afterCall` usa ese mes como clave de las alertas.
+  - `AiController.usage` usa el mismo mes.
+- **Año de la empresa.** `openYearOf` usa el año de `organizationToday`, y el cliente usa
+  `tenantToday()`.
+- **`verify:server-calendar` ampliado.**
+  - En TypeScript: recortes a año, mes o día de `toISOString()`, y `get(UTC)FullYear/Month/Date/Day()`
+    sobre `new Date()`.
+  - En SQL: `CURRENT_DATE`, `LOCALTIMESTAMP`, `'now'::date`, `now()::date` y
+    `date_trunc('…', now())` sin huso o con `'UTC'` literal.
+  - Las migraciones quedan fuera porque son historia. Los dos años de copyright llevan
+    `server-calendar-allow` con su motivo.
+- **`verify:date-columns` falla con una entrada de la baseline que ya no es cierta.** El trinquete
+  solo gira en un sentido.
+
+**Límite documentado.** El verificador lee expresiones, no valores. `const now = new Date();
+now.getUTCFullYear()` pasa sin aviso. El calendario de quien recibe una fecha es el del contrato
+(`organizationToday`, `organizationCalendar`).
+
+**Pruebas.**
+
+- `accounts-state-their-first-day.migration.spec` (5/5) sobre una base propia:
+  - antes, dos sesiones daban dos días;
+  - se detiene en una cuenta invertida y la nombra;
+  - después: `23502: effective_from`, `23514: CHK_accounts_validity`, y las fechas declaradas se
+    respetan desde cualquier huso;
+  - ninguna columna del esquema tiene por defecto un día del servidor;
+  - `down` y `up` de nuevo.
+- `ai-settings.service.spec` › «counts the company's month on its own clock, not the server's». Una
+  empresa en `Pacific/Kiritimati` (UTC+14) gasta 1 USD un minuto antes de que empiece su mes y 2 USD un
+  minuto después. El mes cuenta 2, y la clave es su `YYYY-MM`. Con la consulta anterior el segundo gasto
+  caía en el mes UTC anterior.
+- `verify:server-calendar` ✓ (2801 archivos). Sobre `a13e6a10` marca los diez sitios.
+- `verify:date-columns` ✓ (14 entradas). Sobre `a13e6a10` marca la entrada muerta.
+- Migración aplicada a `virtex_test` y `virtex_appv`. Deriva: «No schema drift beyond the documented
+  objects».
+- tsc de la aplicación y de las specs: 0. Cliente: 9 suites y 96 pruebas.
+
+Estado: I · P · PG. Pendiente: CI.

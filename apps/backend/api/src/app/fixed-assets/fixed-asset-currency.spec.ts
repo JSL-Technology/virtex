@@ -134,7 +134,7 @@ describeWithDb('fixed-asset transaction currency', () => {
     await db.admin.getRepository(AccountingPeriod).save(periods);
     const make = async (key: string, code: string, type: AccountType, category: AccountCategory, nature: AccountNature, extra: Partial<Account> = {}) => {
       const saved = await db.admin.getRepository(Account).save(
-        db.uow.getRepository(Account).create({ organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true, ...extra }),
+        db.uow.getRepository(Account).create({ effectiveFrom: '2000-01-01', organizationId, code, name: { es: key }, type, category, nature, isPostable: true, isActive: true, ...extra }),
       );
       account[key] = saved.id;
     };

@@ -73,6 +73,7 @@ describeWithDb('the financial audit trail', () => {
       // because a bank account with no ledger account behind it cannot be posted to.
       const glAccount = await db.uow.getRepository(ACCOUNTS).save(
         db.uow.getRepository(ACCOUNTS).create({
+          effectiveFrom: '2000-01-01',
           organizationId,
           code: '1102',
           name: { es: 'Banco' },
@@ -169,6 +170,7 @@ describeWithDb('the financial audit trail', () => {
       await db.uow.manager.query(`INSERT INTO "account_defaults" ("organization_id") VALUES ($1)`, [organizationId]);
       const glAccount = await db.uow.getRepository(ACCOUNTS).save(
         db.uow.getRepository(ACCOUNTS).create({
+          effectiveFrom: '2000-01-01',
           organizationId, code: '1103', name: { es: 'Cuentas por cobrar' }, type: 'ASSET',
           category: 'CURRENT_ASSET', nature: 'DEBIT', isPostable: true, isActive: true,
         }),

@@ -93,6 +93,7 @@ describeWithDb('journal entry lines in their own currency', () => {
       (
         await db.admin.getRepository(Account).save(
           db.uow.getRepository(Account).create({
+            effectiveFrom: '2000-01-01',
             organizationId,
             code,
             name: { es: code },
@@ -190,6 +191,7 @@ describeWithDb('journal entry lines in their own currency', () => {
       bankFx = (
         await db.admin.getRepository(Account).save(
           db.uow.getRepository(Account).create({
+            effectiveFrom: '2000-01-01',
             organizationId,
             code: '1103',
             name: { es: 'Banco en divisa' },

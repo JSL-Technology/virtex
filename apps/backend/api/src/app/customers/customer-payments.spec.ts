@@ -150,6 +150,7 @@ describeWithDb('customer collections', () => {
     ) => {
       const saved = await db.admin.getRepository(Account).save(
         db.uow.getRepository(Account).create({
+          effectiveFrom: '2000-01-01',
           organizationId,
           code,
           name: { es: code },

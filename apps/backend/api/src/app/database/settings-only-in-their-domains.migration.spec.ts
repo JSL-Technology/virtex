@@ -79,8 +79,8 @@ describeWithDb('SettingsOnlyInTheirDomains migration', () => {
     await committed(async () => {
       await q.query(`INSERT INTO "organization_settings" ("organization_id", "base_currency") VALUES ($1, 'ARS')`, [org]);
       [{ id: excise }] = await q.query(
-        `INSERT INTO "accounts" ("organization_id", "code", "name", "type", "category", "nature", "isPostable", "isActive", "version")
-         VALUES ($1, '2105', '{"es":"Impuestos internos"}', 'LIABILITY', 'CURRENT_LIABILITY', 'CREDIT', true, true, 1) RETURNING "id"`,
+        `INSERT INTO "accounts" ("organization_id", "code", "name", "type", "category", "nature", "isPostable", "isActive", "version", "effective_from")
+         VALUES ($1, '2105', '{"es":"Impuestos internos"}', 'LIABILITY', 'CURRENT_LIABILITY', 'CREDIT', true, true, 1, '2000-01-01') RETURNING "id"`,
         [org],
       );
       await q.query(`UPDATE "ledger_settings" SET "inflation_adjustment_policy" = 'YEAR_END', "exchange_rate_type" = 'SELL' WHERE "organization_id" = $1`, [org]);

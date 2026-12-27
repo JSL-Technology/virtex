@@ -74,7 +74,7 @@ describeWithDb('system narratives: the record in the books language, the message
     const account = async (code: string, name: Record<string, string>, type: AccountType, category: AccountCategory, nature: AccountNature) =>
       (
         await db.admin.getRepository(Account).save(
-          db.uow.getRepository(Account).create({ organizationId, code, name, type, category, nature, isPostable: true, isActive: true }),
+          db.uow.getRepository(Account).create({ effectiveFrom: '2000-01-01', organizationId, code, name, type, category, nature, isPostable: true, isActive: true }),
         )
       ).id;
     bank = await account('1101', { es: 'Banco', en: 'Bank' }, AccountType.ASSET, AccountCategory.CURRENT_ASSET, AccountNature.DEBIT);

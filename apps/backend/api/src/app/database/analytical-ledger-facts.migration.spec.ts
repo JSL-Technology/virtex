@@ -33,8 +33,8 @@ describeWithDb('AnalyticalLedgerFacts migration', () => {
     const journal = await one(`INSERT INTO journals (organization_id, code, name, type) VALUES ($1, 'GENERAL', 'Diario general', 'GENERAL') RETURNING id`, [org]);
     const account = async (code: string, type: string, category: string, nature: string) => {
       const id = await one(
-        `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version)
-         VALUES ($1, $2, '{"es":"Cuenta"}'::jsonb, $3, $4, $5, true, 1) RETURNING id`,
+        `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, effective_from)
+         VALUES ($1, $2, '{"es":"Cuenta"}'::jsonb, $3, $4, $5, true, 1, '2000-01-01') RETURNING id`,
         [org, code, type, category, nature],
       );
       await q.query(`INSERT INTO account_segments (account_id, "order", value) VALUES ($1, 1, $2)`, [id, code]);

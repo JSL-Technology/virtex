@@ -136,6 +136,7 @@ describeWithDb('bank reconciliation', () => {
     ) => {
       const saved = await db.admin.getRepository(Account).save(
         db.uow.getRepository(Account).create({
+          effectiveFrom: '2000-01-01',
           organizationId,
           code,
           name: { es: code },
@@ -489,6 +490,7 @@ describeWithDb('bank reconciliation', () => {
         await stateTestBooksCurrency(db.uow, other.id, 'DOP');
         const foreign = await db.admin.getRepository(Account).save(
           db.uow.getRepository(Account).create({
+            effectiveFrom: '2000-01-01',
             organizationId: other.id,
             code: '5210',
             name: { es: 'Comisiones ajenas' },
@@ -596,6 +598,7 @@ describeWithDb('bank reconciliation', () => {
           .save({ organizationId: other.id, code: 'BANCOS', name: 'Bancos', type: 'BANK' as const });
         const otherAccounts = await db.admin.getRepository(Account).save([
           {
+            effectiveFrom: '2000-01-01',
             organizationId: other.id,
             code: '1102',
             name: { es: 'Banco ajeno' },
@@ -606,6 +609,7 @@ describeWithDb('bank reconciliation', () => {
             isActive: true,
           },
           {
+            effectiveFrom: '2000-01-01',
             organizationId: other.id,
             code: '4101',
             name: { es: 'Ingresos ajenos' },
@@ -869,6 +873,7 @@ describeWithDb('bank reconciliation', () => {
       beforeEach(async () => {
         const usdGl = await db.admin.getRepository(Account).save(
           db.uow.getRepository(Account).create({
+            effectiveFrom: '2000-01-01',
             organizationId,
             code: '1105',
             name: { es: 'Banco USD' },

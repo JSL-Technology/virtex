@@ -156,10 +156,10 @@ describeWithDb('approval flow', () => {
     );
     await db.admin.query(
       `INSERT INTO accounts
-         (id, organization_id, code, name, type, category, nature, version, "isPostable")
+         (id, organization_id, code, name, type, category, nature, version, "isPostable", effective_from)
        VALUES
-         ($1, $3, '1000', '{"es":"Caja"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', 1, true),
-         ($2, $3, '4000', '{"es":"Ventas"}', 'REVENUE', 'OPERATING_REVENUE', 'CREDIT', 1, true)`,
+         ($1, $3, '1000', '{"es":"Caja"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', 1, true, '2000-01-01'),
+         ($2, $3, '4000', '{"es":"Ventas"}', 'REVENUE', 'OPERATING_REVENUE', 'CREDIT', 1, true, '2000-01-01')`,
       [CASH, REVENUE, ORG],
     );
     await db.admin.query(
