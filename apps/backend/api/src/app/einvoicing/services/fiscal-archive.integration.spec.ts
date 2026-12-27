@@ -41,8 +41,8 @@ describeWithDb('the electronic fiscal archive', () => {
     const customerId = await newId(db.admin);
     await db.admin.query(`INSERT INTO customers (id, organization_id, "companyName") VALUES ($1, $2, 'Cliente, S.R.L.')`, [customerId, org]);
     await db.admin.query(
-      `INSERT INTO invoices (id, organization_id, "invoiceNumber", fiscal_number, fiscal_document_type, "customerName", customer_tax_id, "issueDate", "dueDate", subtotal, tax, total, total_in_base_currency, balance, status, currency_code, version, customer_id)
-       VALUES ($1, $2, $3, $4, $5, 'Cliente, S.R.L.', '101010632', $6::date, $6::date, 100, 18, 118, 118, 118, 'Pending', 'DOP', 1, $7)`,
+      `INSERT INTO invoices (id, organization_id, "invoiceNumber", fiscal_number, fiscal_document_type, "customerName", customer_tax_id, customer_tax_id_type, customer_tax_id_country, "issueDate", "dueDate", subtotal, tax, total, total_in_base_currency, balance, status, currency_code, version, customer_id)
+       VALUES ($1, $2, $3, $4, $5, 'Cliente, S.R.L.', '101010632', 'RNC', 'DO', $6::date, $6::date, 100, 18, 118, 118, 118, 'Pending', 'DOP', 1, $7)`,
       [invoiceId, org, `F-${invoiceId.slice(0, 8)}`, fields.number, fields.type ?? 'E31', fields.createdAt.slice(0, 10), customerId],
     );
     await db.admin.query(

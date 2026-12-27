@@ -313,6 +313,7 @@ export class PosReturnsService {
   ): Promise<FiscalNumberAssignment | null> {
     const adapter = this.numbering.forCountry(country);
     const paper = await this.contingencies.paperIssuing(organizationId, saleReturn.branchId, undefined, manager);
+    const currencyCode = await organizationBaseCurrency(manager, organizationId);
     const note = new Invoice();
     Object.assign(note, {
       organizationId,
@@ -325,7 +326,7 @@ export class PosReturnsService {
       tax: saleReturn.tax,
       subtotal: saleReturn.subtotal,
       total: saleReturn.total,
-      currencyCode: await organizationBaseCurrency(manager, organizationId),
+      currencyCode,
     });
     const assignment = await adapter.assignCreditNoteNumber({
       invoice: note,
@@ -333,7 +334,7 @@ export class PosReturnsService {
       manager,
       requestedType: null,
       ...noteEmissionOf(paper),
-      originalInvoice: posSaleAsInvoice(sale, timeZone),
+      originalInvoice: posSaleAsInvoice(sale, timeZone, currencyCode),
     });
     if (!assignment.fiscalNumber && !assignment.documentType) return null;
     await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, saleReturn.branchId, undefined, manager);

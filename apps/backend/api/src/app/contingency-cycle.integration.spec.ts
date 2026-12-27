@@ -1,4 +1,6 @@
 import { ConfigService } from '@nestjs/config';
+import { IdentityDocumentService } from './localization/services/identity-document.service';
+import { IdentityDocumentType } from './localization/entities/identity-document-type.entity';
 import {
   AppRoleHarness,
   describeWithDb,
@@ -126,6 +128,7 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
       contingencies,
       offline,
       {} as never,
+      new IdentityDocumentService(db.uow.getRepository(IdentityDocumentType)),
       rejections,
     );
     returns = new PosReturnsService(db.uow, stock, ledger, numbering, submissions, signing, contingencies);
@@ -239,6 +242,8 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
       const ticket = await ring();
       const credit = await ring({ customerTaxId: '101234563', customerName: 'Comprador SRL' });
       expect([ticket.fiscalDocumentType, credit.fiscalDocumentType]).toEqual(['B02', 'B01']);
+      // The buyer stored with the document the catalogue recognised: what the 607 files (L-8b).
+      expect(credit).toMatchObject({ customerTaxId: '101234563', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO' });
       // The note too, of what it sold on paper and of what it sold with an e-CF: it cannot issue one.
       const refund = (saleId: string) =>
         returns.returnSale(

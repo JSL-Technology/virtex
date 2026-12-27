@@ -165,6 +165,16 @@ export class ProcessSaleDto {
   customerTaxId?: string;
 
   /**
+   * Which of the market's documents `customerTaxId` is, by the identity-document catalogue's code
+   * (`RNC`, `CEDULA`). Omitted, the one document that accepts the number; a number two of them
+   * accept is refused until this names one (L-8b).
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(32, { message: 'validation.constraints.max_length|{"max":32}' })
+  customerTaxIdType?: string;
+
+  /**
    * How the customer paid (QA C-04). Several entries make a mixed payment. Optional so an older
    * till keeps working; when present it must cover the total, and only cash may exceed it — the
    * difference is the change.

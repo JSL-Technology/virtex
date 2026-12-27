@@ -9,7 +9,7 @@ import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
 import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime.contract';
-import { IdentityDocumentService } from '../localization/services/identity-document.service';
+import { PartyDocumentResolver } from '../localization/contracts/identity-document-catalogue.contract';
 import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
 
@@ -28,7 +28,7 @@ export class SuppliersService {
     private readonly supplierRepository: Repository<Supplier>,
     private readonly db: TenantUnitOfWork,
     private readonly saasService: SaasService,
-    private readonly identityDocuments: IdentityDocumentService,
+    private readonly identityDocuments: PartyDocumentResolver,
     private readonly tenantCountry: TenantCountryResolver,
     /** The company's payment terms: a supplier may only be given an active one of its own (ARQ-11). */
     private readonly paymentTerms: PaymentTerms,

@@ -107,9 +107,10 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     beforeAll(async () => {
       await db.admin.query(
         `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
-                                payments, amount_tendered, change_due, fiscal_number, fiscal_document_type, "customerName", customer_tax_id)
+                                payments, amount_tendered, change_due, fiscal_number, fiscal_document_type, "customerName", customer_tax_id,
+                                customer_tax_id_type, customer_tax_id_country)
          VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', $2, 100, 18, 118, 'cash', 'PAID', '2026-09-10T15:00:00Z', $3, 118, 0, 'B0100000001', 'B01',
-                 'Comprador SRL', '101234563')`,
+                 'Comprador SRL', '101234563', 'RNC', 'DO')`,
         [organizationId, JSON.stringify([{ lineSubtotal: 100, isService: false }]), JSON.stringify([{ method: 'cash', amount: 118 }])],
       );
     });
@@ -126,8 +127,8 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
         await expect(
           db.admin.query(
             `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, payments,
-                                    amount_tendered, change_due, customer_tax_id)
-             VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', '[]', 0, 0, 0, 'cash', 'PAID', '[]', 0, 0, '101234563')`,
+                                    amount_tendered, change_due, customer_tax_id, customer_tax_id_type, customer_tax_id_country)
+             VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', '[]', 0, 0, 0, 'cash', 'PAID', '[]', 0, 0, '101234563', 'RNC', 'DO')`,
             [organizationId],
           ),
         ).rejects.toThrow(/CHK_pos_sales_buyer_named/);
@@ -150,9 +151,10 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
         );
       const [sale] = await db.admin.query(
         `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
-                                payments, amount_tendered, change_due, fiscal_number, fiscal_document_type, "customerName", customer_tax_id)
+                                payments, amount_tendered, change_due, fiscal_number, fiscal_document_type, "customerName", customer_tax_id,
+                                customer_tax_id_type, customer_tax_id_country)
          VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', $2, 100, 18, 118, 'cash', 'PAID', '2026-08-02T15:00:00Z', $3, 118, 0, 'B0100000301', 'B01',
-                 'Comprador SRL', '101234563') RETURNING id`,
+                 'Comprador SRL', '101234563', 'RNC', 'DO') RETURNING id`,
         [organizationId, JSON.stringify([{ lineSubtotal: 100, isService: false }]), JSON.stringify([{ method: 'cash', amount: 118 }])],
       );
       await rejected('pos_sale_id', sale.id, 'B0100000301', 'E310000000301');
@@ -174,9 +176,10 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
         [organizationId],
       );
       const [invoice] = await db.admin.query(
-        `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", "customerName", customer_tax_id, "issueDate", "dueDate", subtotal, tax, total,
+        `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", "customerName", customer_tax_id, customer_tax_id_type, customer_tax_id_country,
+                               "issueDate", "dueDate", subtotal, tax, total,
                                total_in_base_currency, version, customer_id, status, fiscal_number, fiscal_document_type, issued_at, currency_code)
-         VALUES ('{"tipoIngreso": "01"}', $1, 'QA-0301', 'Cliente SRL', '101234563', '2026-08-02', '2026-08-02', 1000, 180, 1180, 1180, 1, $2, 'Pending',
+         VALUES ('{"tipoIngreso": "01"}', $1, 'QA-0301', 'Cliente SRL', '101234563', 'RNC', 'DO', '2026-08-02', '2026-08-02', 1000, 180, 1180, 1180, 1, $2, 'Pending',
                  'B0100000302', 'B01', '2026-08-02T16:00:00Z', 'DOP') RETURNING id`,
         [organizationId, customer.id],
       );

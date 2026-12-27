@@ -20,6 +20,8 @@ import {
 } from '../inventory/contracts/sellable-product.contract';
 import { ProductPicturesPort } from '../inventory/contracts/product-pictures.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { PartyDocumentResolver } from '../localization/contracts/identity-document-catalogue.contract';
+import { tillBuyerDocument } from './till-buyer';
 import {
   issuedDocumentFiscalAttributes,
   organizationFiscalIdentity,
@@ -190,6 +192,8 @@ export class PosService {
     private readonly offlineNumbers: PosOfflineNumbersService,
     /** The electronic documents tills sign by themselves while they have no connection (R-05). */
     private readonly offlineDocuments: PosOfflineDocumentsService,
+    /** Which document a buyer's tax identifier is, by the catalogue (L-8b). */
+    private readonly buyerDocuments: PartyDocumentResolver,
     /** What becomes of a ticket the authority rejected (audit 2026-12-12, N-02). */
     private readonly rejections?: FiscalRejectionService,
   ) {}
@@ -450,9 +454,15 @@ export class PosService {
         throw new ConflictError('pos.totals_changed', { subtotal, tax, total });
       }
 
-      // The buyer's tax identifier, without the separators it may have been keyed with. The document
-      // that credits them the tax names them too.
-      const buyerTaxId = dto.customerTaxId?.replace(/[\s-]/g, '').toUpperCase() || null;
+      // The buyer's tax identifier, in the catalogue's form for the document it is, which is stored
+      // beside it (L-8b). The document that credits them the tax names them too.
+      const buyer = await tillBuyerDocument(
+        this.buyerDocuments,
+        (await organizationFiscalIdentity(manager, organizationId)).country,
+        dto.customerTaxId,
+        dto.customerTaxIdType,
+      );
+      const buyerTaxId = buyer.customerTaxId;
       if (buyerTaxId && !dto.customerName?.trim()) throw new BadRequestError('pos.buyer_name_required');
       const tender = PosService.settleTenders(dto, total);
       const paymentMethod = tender.method ?? (dto.paymentMethod?.trim().toLowerCase() || null);
@@ -471,7 +481,7 @@ export class PosService {
         total,
         paymentMethod,
         customerName: dto.customerName?.trim() || null,
-        customerTaxId: buyerTaxId,
+        ...buyer,
         payments: tender.payments,
         amountTendered: tender.amountTendered,
         changeDue: tender.changeDue,

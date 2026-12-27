@@ -20,8 +20,10 @@ export class ReissueRejectedDto {
 
   /**
    * Which document the corrected identifier is, by the identity-document catalogue's key (QA-04):
-   * a passport is sent as a foreign identifier, an RNC as an RNC. Omitted, the catalogue recognises
-   * the number by its shape among the documents the company's country issues.
+   * a passport is sent as a foreign identifier, an RNC as an RNC. Omitted, a buyer named by another
+   * state's document keeps it, and any other is recognised among the documents the company's
+   * country issues, by each one's pattern and check digit; a value two of them accept is refused
+   * until this names one (L-8b).
    */
   @IsOptional()
   @IsString()

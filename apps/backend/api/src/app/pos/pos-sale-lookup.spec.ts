@@ -34,7 +34,7 @@ describeWithDb('Finding a till sale by its comprobante, against the real schema'
     await insert(organizationId, 'E320000000777');
     await insert(otherOrganizationId, 'E320000000888');
     const none = {} as never;
-    service = new PosService(none, db.uow.getRepository(PosSale), none, db.uow, none, none, none, none, none, none, none, none, none, none);
+    service = new PosService(none, db.uow.getRepository(PosSale), none, db.uow, none, none, none, none, none, none, none, none, none, none, none);
   });
 
   afterAll(async () => {

@@ -20,7 +20,6 @@ import {
 } from '../../organizations/contracts/fiscal-identity.contract';
 import { fiscalDate } from '../../shared/fiscal-clock';
 import { Invoice } from '../entities/invoice.entity';
-import type { Customer } from '../../customers/entities/customer.entity';
 import {
   EmissionKind,
   FiscalAdapter,
@@ -283,12 +282,14 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     return {
       purpose,
       emissionKind: context.emissionKind ?? null,
+      // The buyer as the document records them, and only so (L-8b): the number, the document it is
+      // and where the buyer is were frozen together when it was drafted, and a customer edited
+      // since does not change whom the document names.
       buyer: {
-        taxId: (invoice.customerTaxId ?? customer?.taxId ?? '').trim() || null,
-        // The kind of document the identifier is, as the document froze it with the number
-        // (QA-04); the customer's, for a document drafted before the kind was frozen.
-        ...buyerDocumentOf(invoice, customer),
-        countryCode: invoice.customerCountry ?? customer?.country ?? null,
+        taxId: invoice.customerTaxId ?? null,
+        documentCode: invoice.customerTaxIdType ?? null,
+        documentCountry: invoice.customerTaxIdCountry ?? null,
+        countryCode: invoice.customerCountry ?? null,
         taxpayerKind: !customer?.taxpayerType ? null : customer.taxpayerType === TaxpayerType.INDIVIDUAL ? 'individual' : 'company',
         // A buyer's market-specific fiscal data (a VAT condition) is not recorded on the customer yet.
         fiscalAttributes: null,
@@ -372,22 +373,4 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       series: drawn.series,
     };
   }
-}
-
-/**
- * The buyer's document kind: frozen on the document beside its number, or, on a document drafted
- * before it was, the customer's while the customer still holds that number. Never the kind of a
- * number the customer no longer has.
- */
-function buyerDocumentOf(
-  invoice: Pick<Invoice, 'customerTaxId' | 'customerTaxIdType' | 'customerTaxIdCountry'>,
-  customer: Pick<Customer, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'> | null | undefined,
-): { documentCode: string | null; documentCountry: string | null } {
-  if (invoice.customerTaxIdType) {
-    return { documentCode: invoice.customerTaxIdType, documentCountry: invoice.customerTaxIdCountry ?? null };
-  }
-  const sameNumber = !invoice.customerTaxId || invoice.customerTaxId === customer?.taxId;
-  return sameNumber
-    ? { documentCode: customer?.identityDocumentTypeCode ?? null, documentCountry: customer?.identityDocumentCountry ?? null }
-    : { documentCode: null, documentCountry: null };
 }

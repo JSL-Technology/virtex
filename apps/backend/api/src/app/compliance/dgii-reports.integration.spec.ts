@@ -46,8 +46,8 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     const invoice = (number: string, ncf: string | null, status: string, type: string, issueDate: string, original: string | null, extra: { voidReason?: string } = {}) =>
       one(
         `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                               total_in_base_currency, version, customer_id, status, type, original_invoice_id, customer_tax_id, void_reason, voided_at, currency_code)
-         VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA Cliente Fiscal', $4, $4, 1000, 180, 1180, 1180, 1, $5, $6::invoices_status_enum, $7::invoices_type_enum, $8, $9,
+                               total_in_base_currency, version, customer_id, status, type, original_invoice_id, customer_tax_id, customer_tax_id_type, customer_tax_id_country, void_reason, voided_at, currency_code)
+         VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA Cliente Fiscal', $4, $4, 1000, 180, 1180, 1180, 1, $5, $6::invoices_status_enum, $7::invoices_type_enum, $8, $9, 'RNC', 'DO',
                  $10, CASE WHEN $6::text = 'Void' THEN now() END, 'DOP') RETURNING id`,
         [org, number, ncf, issueDate, customer, status, type, original, CUSTOMER_RNC, extra.voidReason ?? null],
       );
@@ -165,10 +165,10 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
           const id = (
           await manager.query(
             `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                                   total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_id, currency_code)
+                                   total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_tax_id_type, customer_tax_id_country, customer_id, currency_code)
              VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA Cliente Fiscal', $4, $4, $5::numeric, $6::numeric, $5::numeric + $6::numeric, $5::numeric + $6::numeric, 1,
                      (CASE WHEN $7::text = 'CREDIT_NOTE' THEN 'Credit Note' ELSE 'Pending' END)::invoices_status_enum,
-                     $7::invoices_type_enum, $8, $9, (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1), 'DOP') RETURNING id`,
+                     $7::invoices_type_enum, $8, $9, 'RNC', 'DO', (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1), 'DOP') RETURNING id`,
             [org, number, ncf, issueDate, subtotal, tax, type, original, CUSTOMER_RNC],
           )
           )[0].id as string;
@@ -257,9 +257,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
         const id = (
           await manager.query(
             `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                                   total_in_base_currency, exchange_rate, version, customer_id, status, type, customer_tax_id, currency_code)
+                                   total_in_base_currency, exchange_rate, version, customer_id, status, type, customer_tax_id, customer_tax_id_type, customer_tax_id_country, currency_code)
              VALUES ('{"tipoIngreso": "01"}', $1, 'FAC-USD-1', 'B0100000031', 'QA Cliente Fiscal', '2026-12-10', '2026-12-10', 100, 18, 118,
-                     7493, 63.5, 1, $2, 'Pending', 'INVOICE', $3, 'USD') RETURNING id`,
+                     7493, 63.5, 1, $2, 'Pending', 'INVOICE', $3, 'RNC', 'DO', 'USD') RETURNING id`,
             [org, customer, CUSTOMER_RNC],
           )
         )[0].id as string;
@@ -337,9 +337,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       );
       const invoice = await one(
         `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, "customerName", "issueDate", "dueDate", subtotal, tax, total,
-                               total_in_base_currency, version, customer_id, status, type, customer_tax_id, currency_code)
+                               total_in_base_currency, version, customer_id, status, type, customer_tax_id, customer_tax_id_type, customer_tax_id_country, currency_code)
          VALUES ('{"tipoIngreso": "01"}', $1, 'FAC-G1', 'B1500000001', 'QA Ministerio', '2026-11-20', '2026-11-20', 10000, 1800, 11800, 11800, 1, $2,
-                 'Paid'::invoices_status_enum, 'INVOICE'::invoices_type_enum, $3, 'DOP') RETURNING id`,
+                 'Paid'::invoices_status_enum, 'INVOICE'::invoices_type_enum, $3, 'RNC', 'DO', 'DOP') RETURNING id`,
         [org, ministry, STATE_RNC],
       );
       const [{ gl }] = await db.admin.query(`SELECT gl_account_id AS gl FROM bank_accounts WHERE organization_id = $1 LIMIT 1`, [org]);
@@ -398,11 +398,11 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
           const id = (
             await manager.query(
               `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", fiscal_number, fiscal_document_type, "customerName", "issueDate", "dueDate",
-                                     subtotal, tax, total, total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_id, currency_code)
+                                     subtotal, tax, total, total_in_base_currency, version, status, type, original_invoice_id, customer_tax_id, customer_tax_id_type, customer_tax_id_country, customer_id, currency_code)
                VALUES ('{"tipoIngreso": "01"}', $1, $2, $3::text, left($3::text, 3), 'QA Cliente Fiscal', '2027-01-10', '2027-01-10', $4::numeric, $5::numeric,
                        $4::numeric + $5::numeric, $4::numeric + $5::numeric, 1,
                        (CASE WHEN $6::text = 'CREDIT_NOTE' THEN 'Credit Note' ELSE 'Pending' END)::invoices_status_enum,
-                       $6::invoices_type_enum, $7, $8, (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1), 'DOP') RETURNING id`,
+                       $6::invoices_type_enum, $7, $8, 'RNC', 'DO', (SELECT id FROM customers WHERE organization_id = $1 LIMIT 1), 'DOP') RETURNING id`,
               [org, number, ncf, subtotal, tax, type, original, CUSTOMER_RNC],
             )
           )[0].id as string;

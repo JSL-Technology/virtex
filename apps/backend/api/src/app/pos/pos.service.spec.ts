@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { PosService } from './pos.service';
 import { taxCalculationAt } from '../taxes/contracts/tax-calculation.testing';
+import { partyDocumentsAsDeclared } from '../localization/contracts/party-document-resolver.testing';
 import { PosShiftStatus } from './entities/pos-shift.entity';
 import { PosSaleStatus } from './entities/pos-sale.entity';
 
@@ -116,7 +117,7 @@ describe('PosService', () => {
       paperIssuing: jest.fn(async () => ({ declarationRequired: false, covered: true })),
       assertPaperAllowed: jest.fn(async () => undefined),
     };
-    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, tillTaxes, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never, {} as never);
+    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, tillTaxes, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never, {} as never, partyDocumentsAsDeclared());
     return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting, submissions, signing, contingencies };
   };
 
@@ -321,10 +322,26 @@ describe('PosService', () => {
           organization,
         });
 
-        const sale = await sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '1-01-23456-3' });
+        const sale = await sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '131-24679-6' });
 
-        expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ buyerTaxId: '101234563' }));
-        expect(sale).toMatchObject({ customerTaxId: '101234563', fiscalDocumentType: 'E31' });
+        expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ buyerTaxId: '131246796' }));
+        // With the document the catalogue recognised it as, stored beside it (L-8b).
+        expect(sale).toMatchObject({ customerTaxId: '131246796', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO', fiscalDocumentType: 'E31' });
+      });
+
+      it('refuses an identifier no document of the market accepts, before any number is drawn (L-8b)', async () => {
+        const assignTillReceiptNumber = jest.fn();
+        const { service } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) },
+          organization,
+        });
+
+        // Nine digits whose check digit is no RNC's: not stored by its shape.
+        await expect(sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '131000001' })).rejects.toMatchObject({
+          message: 'pos.buyer_document_invalid',
+        });
+        expect(assignTillReceiptNumber).not.toHaveBeenCalled();
       });
 
       it('refuses an identifier with no name — a crédito fiscal names who it is for', async () => {
@@ -823,7 +840,7 @@ describe('PosService — reports and voids', () => {
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
     const submissions: any = { handles: jest.fn(() => true) };
-    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, tillTaxes, submissions, {} as never, {} as never, {} as never, {} as never);
+    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, tillTaxes, submissions, {} as never, {} as never, {} as never, {} as never, partyDocumentsAsDeclared());
     return { service, inventory, manager, posting };
   };
 

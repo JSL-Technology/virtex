@@ -1,4 +1,6 @@
 import { randomUUID, webcrypto } from 'node:crypto';
+import { IdentityDocumentService } from './localization/services/identity-document.service';
+import { IdentityDocumentType } from './localization/entities/identity-document-type.entity';
 import { ConfigService } from '@nestjs/config';
 import { EcfOfflineProfile, buildTillEcf, ecfSchemaName, signTillEcf } from '@virtex/shared/ecf';
 import { netTenders, percentageOf, roundAmount, sumAmounts } from '@virtex/shared/money';
@@ -135,7 +137,8 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     documents = new PosOfflineDocumentsService(db.uow, kits, audit);
     till = new PosService(
       db.uow.getRepository(PosShift), db.uow.getRepository(PosSale), stock, db.uow, ledger, numbering, { resolve: async () => [] } as never, {} as never, taxCalculationFor(),
-      submissions, signing, contingencies, offline, documents, new FiscalRejectionService(db.uow, ranges),
+      submissions, signing, contingencies, offline, documents, new IdentityDocumentService(db.uow.getRepository(IdentityDocumentType)),
+      new FiscalRejectionService(db.uow, ranges),
     );
     returns = new PosReturnsService(db.uow, stock, ledger, numbering, submissions, signing, contingencies);
   });
@@ -348,7 +351,14 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
       const rung = await ringOffline(device, { type: 'E31', buyer: { taxId: '101234563', name: 'Comprador SRL' }, payments: [{ method: 'card', amount: 149.27 }] });
       // The cashier who rang it has left: the document proves it was rung on that till, and by whom.
       const sale = await handOver(rung.dto, operator(OTHER_CASHIER));
-      expect(sale).toMatchObject({ fiscalDocumentType: 'E31', customerTaxId: '101234563', cashierId: CASHIER, paymentMethod: 'card' });
+      expect(sale).toMatchObject({
+        fiscalDocumentType: 'E31',
+        customerTaxId: '101234563',
+        customerTaxIdType: 'RNC',
+        customerTaxIdCountry: 'DO',
+        cashierId: CASHIER,
+        paymentMethod: 'card',
+      });
       await until(rung.saleId, 'ACCEPTED');
       expect(sent).toEqual([rung.xml]);
 

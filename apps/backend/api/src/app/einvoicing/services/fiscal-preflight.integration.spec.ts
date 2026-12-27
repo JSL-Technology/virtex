@@ -100,6 +100,8 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
           customerId,
           customerName: 'Comprador QA SRL',
           customerTaxId: '101123451',
+          customerTaxIdType: 'RNC',
+          customerTaxIdCountry: 'DO',
           invoiceNumber: `QA-PRE-${documentType}-${drawn.number}`,
           type: InvoiceType.INVOICE,
           status: InvoiceStatus.PENDING,
@@ -235,6 +237,7 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
         Invoice,
         manager.create(Invoice, {
           organizationId, customerId, customerName: 'Comprador QA SRL', customerTaxId: '101123451',
+          customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO',
           invoiceNumber: `QA-OLD-${drawn.number}`, type: InvoiceType.INVOICE, status: InvoiceStatus.PENDING,
           issueDate: '2026-12-18', dueDate: '2027-01-17', currencyCode: 'DOP', exchangeRate: 1,
           subtotal: 1000, tax: 180, total: 1180, totalInBaseCurrency: 1180, balance: 1180,

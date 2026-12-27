@@ -1,3 +1,4 @@
+import { LocalizationProvisioningModule } from '../localization/localization-provisioning.module';
 import { TaxesModule } from '../taxes/taxes.module';
 import { PosRejectionService } from './pos-rejection.service';
 import { EinvoicingModule } from '../einvoicing/einvoicing.module';
@@ -34,7 +35,7 @@ import { PosOfflineDocumentsService } from './pos-offline-documents.service';
 @Module({
   // The numbering engine: a till sale draws the receipt its market hands consumers (QA R3-C02). It
   // posts through the global ledger-posting contract, so accounting is not imported here.
-  imports: [TenantDataModule.forFeature([PosShift, PosSale, PosSaleReturn, PosOfflineNumber, PosOfflinePolicy, PosSigningDevice, PosSigningLease]), InventoryModule, AuthModule, FiscalNumberingModule, PriceListsModule, TaxesModule, EinvoicingModule],
+  imports: [TenantDataModule.forFeature([PosShift, PosSale, PosSaleReturn, PosOfflineNumber, PosOfflinePolicy, PosSigningDevice, PosSigningLease]), InventoryModule, AuthModule, FiscalNumberingModule, PriceListsModule, TaxesModule, EinvoicingModule, LocalizationProvisioningModule],
   controllers: [PosController, PosOfflineSigningController],
   // The sales history's export (QA A-13).
   // The receipts already drawn, for the ranges registered after them.

@@ -32,6 +32,7 @@ import { AUTHORITY_VERDICTS, OwedBacklog, PROBE_PATIENCE_MINUTES, QueuePosition 
 import { SelfIssuedPurchaseRegistry, VENDOR_BILL_PURCHASES } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 import { purchaseAsInvoice } from '../self-issued-purchase-document';
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
+import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
@@ -1442,6 +1443,7 @@ export class FiscalSubmissionService {
     }
     if (document.posSaleId || document.posSaleReturnId) {
       const timeZone = await organizationTimeZoneOf(manager, organizationId);
+      const currencyCode = await organizationBaseCurrency(manager, organizationId);
       if (document.posSaleReturnId) {
         const saleReturn = await manager.findOne(PosSaleReturn, {
           where: { id: document.posSaleReturnId, organizationId },
@@ -1458,7 +1460,7 @@ export class FiscalSubmissionService {
         if (!referenceCode) throw new NotFoundError('einvoicing.invoice_not_found');
         return {
           ...base,
-          invoice: posReturnAsInvoice(saleReturn, sale, timeZone),
+          invoice: posReturnAsInvoice(saleReturn, sale, timeZone, currencyCode),
           modifies: {
             fiscalNumber: sale.fiscalNumber,
             issuedOn: fiscalDate(timeZone, sale.createdAt),
@@ -1470,12 +1472,13 @@ export class FiscalSubmissionService {
       }
       const sale = await manager.findOne(PosSale, { where: { id: document.posSaleId as string, organizationId } });
       if (!sale) throw new NotFoundError('einvoicing.invoice_not_found');
-      return { ...base, invoice: posSaleAsInvoice(sale, timeZone), settlement: settlementOf(sale) };
+      return { ...base, invoice: posSaleAsInvoice(sale, timeZone, currencyCode), settlement: settlementOf(sale) };
     }
     const invoice = await manager.findOne(Invoice, {
       where: { id: document.invoiceId as string, organizationId },
       // The customer too: the comprobante names the buyer's e-mail and contact, which the invoice
-      // does not copy (audit 2026-12-13, I-04), and the RNC and name fall back to it.
+      // does not copy (audit 2026-12-13, I-04). Whom it names — number, document, name — is the
+      // invoice's own, frozen when it was drafted (L-8b).
       relations: ['lineItems', 'customer'],
     });
     if (!invoice) throw new NotFoundError('einvoicing.invoice_not_found');

@@ -13,6 +13,12 @@ export class ReissueRejectedPosDto {
   @MaxLength(40, { message: 'validation.constraints.max_length|{"max":40}' })
   customerTaxId?: string | null;
 
+  /** Which of the market's documents it is, where the number alone does not say (L-8b). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(32, { message: 'validation.constraints.max_length|{"max":32}' })
+  customerTaxIdType?: string | null;
+
   @IsOptional()
   @IsString()
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })

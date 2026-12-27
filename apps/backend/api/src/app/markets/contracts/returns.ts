@@ -94,7 +94,8 @@ export interface ReturnSalesRecord {
   /**
    * Which document `counterpartyTaxId` is, as the document froze it beside the number (QA-04): the
    * identity-document catalogue's code and the country that issued it (`XX` for a passport). Null
-   * where it was never recorded; a generator then reads the number by its shape.
+   * exactly when there is no number: every sales document stores the two together (L-8b), so no
+   * generator reads a number by its shape.
    */
   counterpartyDocumentType: string | null;
   counterpartyDocumentCountry: string | null;

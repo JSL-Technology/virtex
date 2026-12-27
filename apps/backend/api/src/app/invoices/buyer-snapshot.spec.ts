@@ -29,8 +29,11 @@ describe('the buyer a document records', () => {
     });
   });
 
-  it('records no kind without a number, nor a country that is not a code', () => {
-    const anonymous = buyerSnapshotOf(customer({ taxId: undefined, country: 'Estados Unidos' }));
+  it('a customer without a number names no document, and a country that is not a code is none', () => {
+    // A number and its document, or neither (`CK_customers_identity_document`, L-8a).
+    const anonymous = buyerSnapshotOf(
+      customer({ taxId: null, identityDocumentTypeCode: null, identityDocumentCountry: null, country: 'Estados Unidos' }),
+    );
     expect(anonymous).toMatchObject({ customerTaxId: null, customerTaxIdType: null, customerTaxIdCountry: null, customerCountry: null });
   });
 

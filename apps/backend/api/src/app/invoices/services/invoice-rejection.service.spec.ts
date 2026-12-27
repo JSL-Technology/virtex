@@ -29,7 +29,9 @@ describe('InvoiceRejectionService — a document the authority never received (Q
       fiscalSequence: 1,
       fiscalSeries: '',
       fiscalNumberExpiresAt: '2027-12-31',
-      customerTaxId: '131000001',
+      customerTaxId: '131246796',
+      customerTaxIdType: 'RNC',
+      customerTaxIdCountry: 'DO',
       customerName: 'Zona Franca QA SRL',
       creditedTotal: 0,
       lineItems: [],
@@ -87,7 +89,7 @@ describe('InvoiceRejectionService — a document the authority never received (Q
     const events: any = { emit: jest.fn() };
     const customers: any = { resolveIdentityDocument: jest.fn() };
     const service = new InvoiceRejectionService(db, invoices, rejections, submissions, posting, events, customers);
-    return { service, document, locked, manager, rejections, invoices, submissions, posting };
+    return { service, document, locked, manager, rejections, invoices, submissions, posting, customers };
   };
 
   it('is sent again as the type the sale should have been, its unspent number back to its range', async () => {
@@ -139,5 +141,43 @@ describe('InvoiceRejectionService — a document the authority never received (Q
     locked.cause = UnreceivedCause.REJECTED;
     const saved = await service.annul('inv-44', { reason: 'Rechazado' } as never, 'org-1', 'u-1');
     expect(saved.cancellationMode).toBe(CancellationMode.REJECTED);
+  });
+
+  describe('which document a corrected buyer identifier is, decided before it is checked (L-8b)', () => {
+    const correct = async (dto: Record<string, unknown>, frozen: Partial<Invoice> = {}) => {
+      const parts = harness();
+      Object.assign(parts.document, frozen);
+      parts.customers.resolveIdentityDocument.mockImplementation(async (input: { taxId: string }) => ({
+        taxId: input.taxId.replace(/-/g, ''),
+        identityDocumentTypeCode: 'RESOLVED',
+        identityDocumentCountry: 'ZZ',
+      }));
+      const saved = await parts.service.reissue('inv-44', { reason: 'Identificación corregida', ...dto } as never, 'org-1', 'u-1');
+      return { saved, asked: parts.customers.resolveIdentityDocument.mock.calls.map(([input]: [unknown]) => input) };
+    };
+
+    it('is the document the correction names', async () => {
+      const { asked } = await correct({ customerTaxId: '001-1234567-8', customerTaxIdType: 'CEDULA', customerTaxIdCountry: 'do' });
+      expect(asked).toEqual([{ taxId: '001-1234567-8', identityDocumentTypeCode: 'CEDULA', identityDocumentCountry: 'DO' }]);
+    });
+
+    it("of a buyer named by another state's document, that same document: a passport does not become an RNC by its shape", async () => {
+      const { asked } = await correct(
+        { customerTaxId: '123456789' },
+        { customerTaxId: 'X1234567', customerTaxIdType: 'PASSPORT', customerTaxIdCountry: 'XX' },
+      );
+      expect(asked).toEqual([{ taxId: '123456789', identityDocumentTypeCode: 'PASSPORT', identityDocumentCountry: 'XX' }]);
+    });
+
+    it("of a domestic buyer, the one the market's own documents recognise", async () => {
+      const { asked } = await correct({ customerTaxId: '001-1234567-8' });
+      expect(asked).toEqual([{ taxId: '001-1234567-8' }]);
+    });
+
+    it('stores the number with the document the catalogue answered, and asks it once', async () => {
+      const { saved, asked } = await correct({ customerTaxId: '101-23456-3' });
+      expect(asked).toHaveLength(1);
+      expect(saved).toMatchObject({ customerTaxId: '101234563', customerTaxIdType: 'RESOLVED', customerTaxIdCountry: 'ZZ' });
+    });
   });
 });

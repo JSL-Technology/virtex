@@ -6,6 +6,7 @@ import { LocalizationTemplate } from './entities/localization-template.entity';
 import { TaxGroup } from './entities/tax-group.entity';
 import { LocalizationService } from './services/localization.service';
 import { TaxIdRegistryPort } from './contracts/tax-id.contract';
+import { PartyDocumentResolver } from './contracts/identity-document-catalogue.contract';
 import { IdentityDocumentService } from './services/identity-document.service';
 import { TaxScheme } from './entities/tax-scheme.entity';
 import { FiscalDocumentTypeDefinition } from './entities/fiscal-document-type-definition.entity';
@@ -65,9 +66,11 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
     // A new company's taxes: its share of the fiscal package (contracts/tenant-provisioning).
     CountryTaxesProvisioning,
     { provide: TaxIdRegistryPort, useExisting: LocalizationService },
+    { provide: PartyDocumentResolver, useExisting: IdentityDocumentService },
   ],
   exports: [
     TaxIdRegistryPort,
+    PartyDocumentResolver,
     LocalizationService,
     TaxDeterminationService,
     IdentityDocumentService,

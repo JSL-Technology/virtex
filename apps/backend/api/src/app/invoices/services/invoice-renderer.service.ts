@@ -269,18 +269,15 @@ export class InvoiceRendererService implements OnModuleDestroy {
     const taxColumnHeader =
       knownMarket(issuerCountry)?.taxes.principalTaxName ?? this.i18n.translate('invoice.pdf.tax_column_header', language);
 
-    // The buyer's document is named by ITS OWN row, resolved from what the customer record carries,
-    // not from the issuer's profile — a Dominican tenant invoicing a Colombian customer must print
-    // "NIT", not "Cédula" (M-07). A customer with no recorded type falls back to a neutral,
-    // translated label rather than the English literal `'ID'` the template used to embed.
-    // The kind is the one the document froze with the number it prints (QA-04); the customer's only
-    // for a document drafted before it was, and only while the customer still holds that number.
-    const frozenKind = invoice.customerTaxIdType
-      ? { code: invoice.customerTaxIdType, country: invoice.customerTaxIdCountry ?? issuerCountry }
-      : invoice.customer?.identityDocumentTypeCode && (!invoice.customerTaxId || invoice.customerTaxId === invoice.customer.taxId)
-        ? { code: invoice.customer.identityDocumentTypeCode, country: invoice.customer.identityDocumentCountry ?? issuerCountry }
+    // The buyer's document is named by ITS OWN row, not from the issuer's profile — a Dominican
+    // tenant invoicing a Colombian customer must print "NIT", not "Cédula" (M-07). It is the one the
+    // document froze with the number it prints (QA-04), and only that one (L-8b): a number always
+    // says which document it is (`CK_invoices_customer_tax_id_document`), and a buyer with none is
+    // printed with none.
+    const customerDoc =
+      invoice.customerTaxIdType && invoice.customerTaxIdCountry
+        ? findIdentityDocumentSpec(invoice.customerTaxIdCountry, invoice.customerTaxIdType)
         : null;
-    const customerDoc = frozenKind ? findIdentityDocumentSpec(frozenKind.country, frozenKind.code) : null;
 
     const format = (value: number): string =>
       withNumberSymbols(

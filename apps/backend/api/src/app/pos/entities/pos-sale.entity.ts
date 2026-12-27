@@ -1,3 +1,4 @@
+import { IdentityDocumentType } from '../../localization/contracts/identity-document-catalogue.contract';
 import { Audited } from '../../audit/audited.decorator';
 import {
   Check,
@@ -58,6 +59,13 @@ export interface PosPayment {
 @Entity({ name: 'pos_sales' })
 @Check('CHK_pos_sales_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Check('CHK_pos_sales_buyer_named', `"customer_tax_id" IS NULL OR "customerName" IS NOT NULL`)
+// The buyer's number and the document it is, or neither: the parties' own rule (L-8a), on the
+// document that names them (migration DocumentBuyersStateTheirDocument1790203770000, L-8b).
+@Check(
+  'CK_pos_sales_customer_tax_id_document',
+  `("customer_tax_id" IS NULL AND "customer_tax_id_type" IS NULL AND "customer_tax_id_country" IS NULL)
+    OR ("customer_tax_id" IS NOT NULL AND btrim("customer_tax_id") <> '' AND "customer_tax_id_type" IS NOT NULL AND "customer_tax_id_country" IS NOT NULL)`,
+)
 @Index('IDX_pos_sales_org_created', ['organizationId', 'createdAt'])
 @Index('UQ_pos_sales_org_idempotency_key', ['organizationId', 'idempotencyKey'], { unique: true, where: '"idempotency_key" IS NOT NULL' })
 @Index('IDX_pos_sales_org_shift', ['organizationId', 'shiftId'])
@@ -132,6 +140,26 @@ export class PosSale {
    */
   @Column({ name: 'customer_tax_id', type: 'varchar', length: 20, nullable: true })
   customerTaxId: string | null;
+
+  /**
+   * Which document `customerTaxId` is, by the identity-document catalogue's key, resolved when the
+   * sale was rung (L-8b): the e-CF names an RNC or a cédula by the document, never by the shape of
+   * the number. Both or neither, with the number (`CK_pos_sales_customer_tax_id_document`).
+   */
+  @Column({ name: 'customer_tax_id_type', type: 'varchar', length: 32, nullable: true })
+  customerTaxIdType: string | null;
+
+  /** The country that issued it, the catalogue's own (`FK_pos_sales_customer_tax_id_document`). */
+  @Column({ name: 'customer_tax_id_country', type: 'char', length: 2, nullable: true })
+  customerTaxIdCountry: string | null;
+
+  /** The catalogue entry the buyer's document is; declared for its foreign key. */
+  @ManyToOne(() => IdentityDocumentType, { nullable: true })
+  @JoinColumn([
+    { name: 'customer_tax_id_country', referencedColumnName: 'countryCode', foreignKeyConstraintName: 'FK_pos_sales_customer_tax_id_document' },
+    { name: 'customer_tax_id_type', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_pos_sales_customer_tax_id_document' },
+  ])
+  customerTaxIdDocument?: IdentityDocumentType | null;
 
   /** Each tender of the sale — one for a plain payment, several for a mixed one (QA C-04). */
   @Column({ type: 'jsonb', default: () => "'[]'" })

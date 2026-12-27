@@ -1,3 +1,4 @@
+import { IdentityDocumentType } from '../../localization/contracts/identity-document-catalogue.contract';
 import { Audited } from '../../audit/audited.decorator';
 import type { EarlyPaymentDiscountOffer, PaymentScheduleLine } from '@virtex/shared/types';
 import {
@@ -125,11 +126,13 @@ export enum PaymentMethod {
   `"consideration" <> 'GRATUITOUS' OR ("net_receivable" = 0 AND "balance" = 0 AND "service_charge" = 0 AND "tax_withheld" = 0 AND "income_tax_withheld" = 0)`,
 )
 @Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE', 'REJECTED', 'WITHDRAWN')`)
-// The buyer's document is named by both halves of the catalogue's key, and only beside a number
-// (migration InvoiceBuyerDocument1790131800000, QA-04).
+// The buyer's number and the document it is, by both halves of the catalogue's key, or neither
+// (migrations InvoiceBuyerDocument1790131800000, QA-04, and DocumentBuyersStateTheirDocument
+// 1790203770000, L-8b: a number no longer travels without its document).
 @Check(
   'CK_invoices_customer_tax_id_document',
-  `("customer_tax_id_type" IS NULL AND "customer_tax_id_country" IS NULL) OR ("customer_tax_id_type" IS NOT NULL AND "customer_tax_id_country" IS NOT NULL AND "customer_tax_id" IS NOT NULL)`,
+  `("customer_tax_id" IS NULL AND "customer_tax_id_type" IS NULL AND "customer_tax_id_country" IS NULL)
+    OR ("customer_tax_id" IS NOT NULL AND btrim("customer_tax_id") <> '' AND "customer_tax_id_type" IS NOT NULL AND "customer_tax_id_country" IS NOT NULL)`,
 )
 @Check('CK_invoices_customer_country', `"customer_country" IS NULL OR "customer_country" ~ '^[A-Z]{2}$'`)
 @Index('IDX_invoices_org_issue_date', ['organizationId', 'issueDate'])
@@ -265,8 +268,9 @@ export class Invoice {
    * Which document `customerTaxId` is, by the identity-document catalogue's key, frozen with it
    * (QA-04). A Dominican RNC and a passport are both "the buyer's identifier", and the e-CF sends
    * them in different elements; reading the kind from the customer at send time would describe the
-   * old number by a newer record. Both or neither (`CK_invoices_customer_tax_id_document`); null on
-   * a document whose kind was never known, which readers judge by the number's shape.
+   * old number by a newer record. Present exactly when the number is
+   * (`CK_invoices_customer_tax_id_document`), and one the catalogue declares
+   * (`FK_invoices_customer_tax_id_document`): no reader judges a number by its shape (L-8b).
    */
   @Column({ name: 'customer_tax_id_type', type: 'varchar', length: 32, nullable: true })
   customerTaxIdType?: string | null;
@@ -274,6 +278,14 @@ export class Invoice {
   /** The country that issued that document: `XX` for a passport, as the catalogue files it. */
   @Column({ name: 'customer_tax_id_country', type: 'char', length: 2, nullable: true })
   customerTaxIdCountry?: string | null;
+
+  /** The catalogue entry the buyer's document is; declared for its foreign key. */
+  @ManyToOne(() => IdentityDocumentType, { nullable: true })
+  @JoinColumn([
+    { name: 'customer_tax_id_country', referencedColumnName: 'countryCode', foreignKeyConstraintName: 'FK_invoices_customer_tax_id_document' },
+    { name: 'customer_tax_id_type', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_invoices_customer_tax_id_document' },
+  ])
+  customerTaxIdDocument?: IdentityDocumentType | null;
 
   /** Where the buyer is, ISO 3166-1 alpha-2, frozen at issuance (`PaisComprador` of an export). */
   @Column({ name: 'customer_country', type: 'char', length: 2, nullable: true })

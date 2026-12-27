@@ -117,7 +117,7 @@ export class InvoiceRejectionService {
         if (dto.documentType && dto.documentType.toUpperCase() !== submission.documentType) {
           throw new BadRequestError('invoices.rejection.replacement_type_fixed', { type: submission.documentType ?? '—' });
         }
-        await this.applyBuyerCorrections(invoice, dto, organizationId);
+        await this.applyBuyerCorrections(invoice, dto, organizationId, submission.countryCode);
         this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, invoice.customerTaxId ?? null, invoice.customerTaxIdCountry ?? null);
         const kept = await manager.save(invoice);
         await this.rejections.reissueReplacement(manager, organizationId, locked, { today, actorUserId, reason: dto.reason });
@@ -133,7 +133,7 @@ export class InvoiceRejectionService {
         throw new BadRequestError('invoices.rejection.note_type_fixed');
       }
       const typeChanges = Boolean(requested && requested !== invoice.fiscalDocumentType);
-      await this.applyBuyerCorrections(invoice, dto, organizationId);
+      await this.applyBuyerCorrections(invoice, dto, organizationId, submission.countryCode);
 
       if (reusable && !typeChanges) {
         this.rejections.assertBuyerQualifies(submission.countryCode, invoice.fiscalDocumentType ?? null, invoice.customerTaxId ?? null, invoice.customerTaxIdCountry ?? null);
@@ -339,34 +339,39 @@ export class InvoiceRejectionService {
    * The buyer as corrected. A corrected identifier is checked against the identity-document
    * catalogue like a customer's, and stored with the kind of document it is (QA-04): a number
    * stored without its kind would be sent by its shape, and a passport would go as an RNC again.
+   *
+   * Which document the corrected number is, decided before it is checked, never by retrying on a
+   * refusal (L-8b):
+   * - the one the correction names;
+   * - otherwise, for a buyer the document named by another state's document (a passport, a foreign
+   *   tax number), that same document: a foreign buyer's corrected number does not become a
+   *   domestic one by its shape;
+   * - otherwise the market's own documents recognise it, so a cédula keyed where an RNC was is a
+   *   cédula, and a value two documents accept is refused until the correction names one.
    */
-  private async applyBuyerCorrections(invoice: Invoice, dto: ReissueRejectedDto, organizationId: string): Promise<void> {
+  private async applyBuyerCorrections(
+    invoice: Invoice,
+    dto: ReissueRejectedDto,
+    organizationId: string,
+    market: string,
+  ): Promise<void> {
     if (dto.customerTaxId !== undefined) {
-      const taxId = dto.customerTaxId?.trim() || undefined;
-      const typed = dto.customerTaxIdType?.trim() || undefined;
-      let resolved;
-      try {
-        resolved = await this.customers.resolveIdentityDocument(
-          {
-            taxId,
-            identityDocumentTypeCode: typed,
-            identityDocumentCountry: dto.customerTaxIdCountry?.trim().toUpperCase() || undefined,
-          },
-          organizationId,
-        );
-      } catch (error) {
-        // With no kind named, the catalogue recognises only the company's own country's documents
-        // by their shape. A buyer the document named by a passport or a foreign tax number keeps
-        // that kind when the corrected number is none of those; the refusal is then that kind's.
-        if (typed || !taxId || !invoice.customerTaxIdType || !invoice.customerTaxIdCountry) throw error;
-        resolved = await this.customers.resolveIdentityDocument(
-          { taxId, identityDocumentTypeCode: invoice.customerTaxIdType, identityDocumentCountry: invoice.customerTaxIdCountry },
-          organizationId,
-        );
-      }
+      const taxId = dto.customerTaxId ?? undefined;
+      const named = dto.customerTaxIdType?.trim() || undefined;
+      const foreign =
+        !!invoice.customerTaxIdType && !!invoice.customerTaxIdCountry && invoice.customerTaxIdCountry.toUpperCase() !== market.toUpperCase();
+      const resolved = await this.customers.resolveIdentityDocument(
+        named
+          ? { taxId, identityDocumentTypeCode: named, identityDocumentCountry: dto.customerTaxIdCountry?.trim().toUpperCase() || undefined }
+          : foreign
+            ? { taxId, identityDocumentTypeCode: invoice.customerTaxIdType ?? undefined, identityDocumentCountry: invoice.customerTaxIdCountry ?? undefined }
+            : { taxId },
+        organizationId,
+      );
+      // A number and its document, or neither, as the resolver answers (`CK_invoices_customer_tax_id_document`).
       invoice.customerTaxId = resolved.taxId ?? null;
-      invoice.customerTaxIdType = resolved.taxId ? (resolved.identityDocumentTypeCode ?? null) : null;
-      invoice.customerTaxIdCountry = resolved.taxId ? (resolved.identityDocumentCountry ?? null) : null;
+      invoice.customerTaxIdType = resolved.identityDocumentTypeCode ?? null;
+      invoice.customerTaxIdCountry = resolved.identityDocumentCountry ?? null;
     }
     if (dto.customerName !== undefined) invoice.customerName = dto.customerName.trim();
     if (dto.customerAddress !== undefined) invoice.customerAddress = dto.customerAddress?.trim() || null;

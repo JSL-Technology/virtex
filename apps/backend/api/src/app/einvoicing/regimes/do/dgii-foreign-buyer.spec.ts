@@ -1,7 +1,6 @@
 import { EntityManager } from 'typeorm';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
-import { TaxpayerType } from '../../../markets';
 import { DgiiRegimeAdapter } from './dgii.adapter';
 import { dgiiBuyerIdentification, dgiiCountryName } from './dgii-buyer';
 import { EcfXmlBuilderService } from './ecf-xml-builder.service';
@@ -129,17 +128,25 @@ describe('a foreign buyer on the e-CF (QA-04)', () => {
     expect(xml).not.toContain('<RNCComprador>');
   });
 
-  it('a document drafted before the kind was frozen is judged by its customer and its number', async () => {
-    const legacy = { customerTaxIdType: null, customerTaxIdCountry: null, customerCountry: null };
-    const byCustomer = await xmlOf(
-      exportTo(legacy, 'E46', { taxId: 'X1234567', identityDocumentTypeCode: 'PASSPORT', identityDocumentCountry: 'XX', country: 'US' }),
+  it('names the buyer the document froze, never the customer as edited since (L-8b)', async () => {
+    // The customer record now holds a Dominican RNC; the invoice was drafted to their passport.
+    const xml = await xmlOf(
+      exportTo(
+        { customerTaxId: 'X1234567', customerTaxIdType: 'PASSPORT', customerTaxIdCountry: 'XX', customerCountry: 'US', customerName: 'John Doe' },
+        'E46',
+        { taxId: '131246796', identityDocumentTypeCode: 'RNC', identityDocumentCountry: 'DO', country: 'DO', companyName: 'Otra SRL' },
+      ),
     );
-    expect(tag(byCustomer, 'IdentificadorExtranjero')).toBe('X1234567');
-    expect(tag(byCustomer, 'PaisComprador')).toBe('Estados Unidos');
-    // A foreign customer recorded with no document type: still not an RNC.
-    const foreign = await xmlOf(exportTo({ ...legacy, customerTaxId: '123456789' }, 'E46', { taxId: '123456789', taxpayerType: TaxpayerType.FOREIGN }));
-    expect(tag(foreign, 'IdentificadorExtranjero')).toBe('123456789');
-    expect(foreign).not.toContain('<RNCComprador>');
+    expect(tag(xml, 'IdentificadorExtranjero')).toBe('X1234567');
+    expect(tag(xml, 'PaisComprador')).toBe('Estados Unidos');
+    expect(tag(xml, 'RazonSocialComprador')).toBe('John Doe');
+    expect(xml).not.toContain('<RNCComprador>');
+    // A foreign tax number made of digits is no RNC: the document says so, not its shape.
+    const digits = await xmlOf(
+      exportTo({ customerTaxId: '123456789', customerTaxIdType: 'FOREIGN_TAX_ID', customerTaxIdCountry: 'XX', customerCountry: 'US' }, 'E46'),
+    );
+    expect(tag(digits, 'IdentificadorExtranjero')).toBe('123456789');
+    expect(digits).not.toContain('<RNCComprador>');
   });
 
   it('a Dominican buyer is still an RNC, in digits', async () => {
@@ -170,12 +177,12 @@ describe('a foreign buyer on the e-CF (QA-04)', () => {
   });
 
   describe('the rule, alone', () => {
-    it('reads the frozen kind first, then the customer, then the number', () => {
+    it('reads the document the number is: a Dominican one in digits, any other as it was keyed', () => {
       expect(dgiiBuyerIdentification({ taxId: '001-1234567-8', documentType: 'CEDULA', documentCountry: 'DO' })).toEqual({ rnc: '00112345678' });
+      expect(dgiiBuyerIdentification({ taxId: '131-19031-6', documentType: 'RNC', documentCountry: 'DO' })).toEqual({ rnc: '131190316' });
       expect(dgiiBuyerIdentification({ taxId: '123456789', documentType: 'PASSPORT', documentCountry: 'XX' })).toEqual({ identificadorExtranjero: '123456789' });
-      expect(dgiiBuyerIdentification({ taxId: 'x-123 456', documentType: null, documentCountry: null })).toEqual({ identificadorExtranjero: 'X123456' });
-      expect(dgiiBuyerIdentification({ taxId: '131-19031-6', documentType: null, documentCountry: null })).toEqual({ rnc: '131190316' });
-      expect(dgiiBuyerIdentification({ taxId: '  ', documentType: null, documentCountry: null })).toEqual({});
+      expect(dgiiBuyerIdentification({ taxId: 'x-123 456', documentType: 'PASSPORT', documentCountry: 'XX' })).toEqual({ identificadorExtranjero: 'X123456' });
+      expect(dgiiBuyerIdentification(null)).toEqual({});
     });
 
     it('names a country only as the schema’s letters-only type takes it', () => {

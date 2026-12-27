@@ -1,4 +1,5 @@
 import { countryToday } from '../../shared/fiscal-clock';
+import type { PartyDocumentResolver } from '../contracts/identity-document-catalogue.contract';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { IdentityDocumentType } from '../entities/identity-document-type.entity';
@@ -98,8 +99,28 @@ export interface PartyDocumentInput {
   enforceRequirement?: boolean;
 }
 
+/** The catalogue row a declared document is stored as: what the boot seed writes for it. */
+export function identityDocumentRowOf(spec: IdentityDocumentTypeSpec): Partial<IdentityDocumentType> {
+  return {
+    countryCode: spec.countryCode,
+    code: spec.code,
+    labelKey: spec.labelKey,
+    labelVerbatim: spec.labelVerbatim ?? null,
+    example: spec.example ?? null,
+    pattern: spec.pattern,
+    checksum: spec.checksum,
+    canonicalForm: spec.canonicalForm,
+    appliesTo: spec.appliesTo,
+    requirement: spec.requirement,
+    usedFor: [...spec.usedFor],
+    isDefault: spec.isDefault ?? false,
+    issuingAuthority: spec.issuingAuthority ?? null,
+    sortOrder: spec.sortOrder,
+  };
+}
+
 @Injectable()
-export class IdentityDocumentService implements OnModuleInit {
+export class IdentityDocumentService implements OnModuleInit, PartyDocumentResolver {
   private readonly logger = new Logger(IdentityDocumentService.name);
   private cache: IdentityDocumentType[] | null = null;
   private cachedAt = 0;
@@ -136,7 +157,7 @@ export class IdentityDocumentService implements OnModuleInit {
       const existing = await this.repository.findOne({
         where: { countryCode: spec.countryCode, code: spec.code },
       });
-      const row = this.rowFor(spec);
+      const row = identityDocumentRowOf(spec);
       if (existing) {
         await this.repository.save({ ...existing, ...row });
       } else {
@@ -145,25 +166,6 @@ export class IdentityDocumentService implements OnModuleInit {
       }
     }
     this.invalidate();
-  }
-
-  private rowFor(spec: IdentityDocumentTypeSpec): Partial<IdentityDocumentType> {
-    return {
-      countryCode: spec.countryCode,
-      code: spec.code,
-      labelKey: spec.labelKey,
-      labelVerbatim: spec.labelVerbatim ?? null,
-      example: spec.example ?? null,
-      pattern: spec.pattern,
-      checksum: spec.checksum,
-      canonicalForm: spec.canonicalForm,
-      appliesTo: spec.appliesTo,
-      requirement: spec.requirement,
-      usedFor: [...spec.usedFor],
-      isDefault: spec.isDefault ?? false,
-      issuingAuthority: spec.issuingAuthority ?? null,
-      sortOrder: spec.sortOrder,
-    };
   }
 
   /** Drop the cache. Called after seeding and available to an admin that edits the catalogue. */

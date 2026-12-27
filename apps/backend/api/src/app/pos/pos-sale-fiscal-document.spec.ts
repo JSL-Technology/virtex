@@ -52,7 +52,7 @@ describe('a till sale as its e-CF', () => {
       { method: PaymentMethod.CASH, amount: 498 },
       { method: PaymentMethod.CREDIT_CARD, amount: 300 },
     ]);
-    const invoice = posSaleAsInvoice(sale(), 'America/Santo_Domingo');
+    const invoice = posSaleAsInvoice(sale(), 'America/Santo_Domingo', 'DOP');
     expect(invoice.issueDate).toBe('2026-12-10');
     // A till sale is always paid for (F-07).
     expect(invoice.consideration).toBe('ONEROUS');
@@ -100,7 +100,7 @@ describe('a till sale as its e-CF', () => {
     );
 
     const built = await adapter.build({
-      invoice: posSaleAsInvoice(sale(), 'America/Santo_Domingo'),
+      invoice: posSaleAsInvoice(sale(), 'America/Santo_Domingo', 'DOP'),
       settlement: settlementOf(sale()),
       organizationId: 'org-1',
       manager,
@@ -145,11 +145,13 @@ describe('a till sale as its e-CF', () => {
       fiscalSequence: 3,
       customerName: 'Comercial Alfa SRL',
       customerTaxId: '101010632',
+      customerTaxIdType: 'RNC',
+      customerTaxIdCountry: 'DO',
       fiscalNumberExpiresAt: '2027-12-31',
     } as Partial<PosSale>);
 
     const built = await adapter.build({
-      invoice: posSaleAsInvoice(taxpayerSale, 'America/Santo_Domingo'),
+      invoice: posSaleAsInvoice(taxpayerSale, 'America/Santo_Domingo', 'DOP'),
       settlement: settlementOf(taxpayerSale),
       organizationId: 'org-1',
       manager,
@@ -227,7 +229,7 @@ describe('a till sale as its e-CF', () => {
 
     it('cites the E32 it credits, refunds its ITBIS within thirty days, and the XSD accepts it', async () => {
       const built = await adapter().build({
-        invoice: posReturnAsInvoice(saleReturn(), sale(), 'America/Santo_Domingo'),
+        invoice: posReturnAsInvoice(saleReturn(), sale(), 'America/Santo_Domingo', 'DOP'),
         modifies,
         organizationId: 'org-1',
         manager,
@@ -261,6 +263,7 @@ describe('a till sale as its e-CF', () => {
           }),
           sale(),
           'America/Santo_Domingo',
+          'DOP',
         ),
         modifies,
         organizationId: 'org-1',
@@ -275,7 +278,7 @@ describe('a till sale as its e-CF', () => {
 
     it('a whole return annuls the E32 (CodigoModificacion 1)', async () => {
       const built = await adapter().build({
-        invoice: posReturnAsInvoice(saleReturn({ fullReturn: true }), sale(), 'America/Santo_Domingo'),
+        invoice: posReturnAsInvoice(saleReturn({ fullReturn: true }), sale(), 'America/Santo_Domingo', 'DOP'),
         modifies: { ...modifies, referenceCode: '1' },
         organizationId: 'org-1',
         manager,

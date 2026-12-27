@@ -837,8 +837,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         ...dgiiBuyerIdentification(buyerIdentityOf(invoice)),
         // Where the buyer is, on the one type whose schema states it (the 46); the builder leaves it
         // out of every other.
-        pais: dgiiCountryName(invoice.customerCountry ?? invoice.customer?.country) ?? undefined,
-        razonSocial: invoice.customerName || invoice.customer?.companyName || undefined,
+        pais: dgiiCountryName(invoice.customerCountry) ?? undefined,
+        razonSocial: invoice.customerName || undefined,
         direccion: invoice.customerAddress || undefined,
         // Where the buyer receives the comprobante, and whom to reach about it (I-04). The builder
         // drops an address that is not one, and the types whose schema has no such element.
@@ -1023,22 +1023,13 @@ function formasPago(invoice: Invoice): EcfFormaPago[] {
 }
 
 /**
- * The buyer's identifier and its kind, as the invoice froze them. A document drafted before the
- * kind was frozen reads the customer's kind only while the customer still holds that number.
+ * The buyer's identifier and the document it is, as the document froze them, and only so (L-8b):
+ * a customer edited after the document was drafted does not change whom it names. The three are
+ * stored together or not at all (`CK_invoices_customer_tax_id_document`).
  */
 function buyerIdentityOf(invoice: Invoice): BuyerIdentity {
-  const taxId = invoice.customerTaxId ?? invoice.customer?.taxId ?? null;
-  if (invoice.customerTaxIdType) {
-    return { taxId, documentType: invoice.customerTaxIdType, documentCountry: invoice.customerTaxIdCountry };
-  }
-  const customer = invoice.customer;
-  const sameNumber = !!customer && (!invoice.customerTaxId || invoice.customerTaxId === customer.taxId);
-  return {
-    taxId,
-    documentType: sameNumber ? customer?.identityDocumentTypeCode : null,
-    documentCountry: sameNumber ? customer?.identityDocumentCountry : null,
-    taxpayerType: customer?.taxpayerType ?? null,
-  };
+  const { customerTaxId: taxId, customerTaxIdType: documentType, customerTaxIdCountry: documentCountry } = invoice;
+  return taxId && documentType && documentCountry ? { taxId, documentType, documentCountry } : null;
 }
 
 /** `YYYY-MM-DD` (or an ISO datetime) as the DGII writes dates: `DD-MM-YYYY`. */

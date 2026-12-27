@@ -125,6 +125,8 @@ describe('the e-CF declares exactly what the invoice engine recorded', () => {
       fiscalAttributes: { tipoIngreso: '01' },
       customerName: 'Cliente SRL',
       customerTaxId: '101234563',
+      customerTaxIdType: 'RNC',
+      customerTaxIdCountry: 'DO',
       issueDate: '2026-12-13',
       dueDate: '2026-12-13',
       paymentMethod: PaymentMethod.CASH,

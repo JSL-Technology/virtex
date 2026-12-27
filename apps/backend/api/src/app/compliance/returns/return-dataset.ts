@@ -117,7 +117,6 @@ export class ReturnDatasetFactory {
     const organizationId = scope.organization.id;
 
     const documents = await manager.find(Invoice, {
-      relations: ['customer'],
       where: {
         organizationId,
         issueDate: Between(period.from, period.to),
@@ -160,9 +159,11 @@ export class ReturnDatasetFactory {
         fiscalNumber: document.fiscalNumber ?? '',
         documentType: document.fiscalDocumentType ?? null,
         issueDate,
-        counterpartyTaxId: document.customerTaxId ?? document.customer?.taxId ?? null,
-        counterpartyName: document.customerName ?? document.customer?.companyName ?? null,
-        // The kind of document the number is, frozen with it (QA-04): a passport is not filed as digits.
+        // Whom the document names, as it recorded them (L-8b): a customer edited since is not who
+        // the sale was made to. The number goes with the document it is, frozen with it (QA-04): a
+        // passport is not filed as digits.
+        counterpartyTaxId: document.customerTaxId ?? null,
+        counterpartyName: document.customerName,
         counterpartyDocumentType: document.customerTaxIdType ?? null,
         counterpartyDocumentCountry: document.customerTaxIdCountry ?? null,
         modifiedFiscalNumber: original?.fiscalNumber ?? null,
@@ -231,6 +232,8 @@ export class ReturnDatasetFactory {
       fiscal_document_type: string | null;
       sale_date: string;
       customer_tax_id: string | null;
+      customer_tax_id_type: string | null;
+      customer_tax_id_country: string | null;
       customer_name: string | null;
       items: TillItem[];
       tax: string;
@@ -249,7 +252,7 @@ export class ReturnDatasetFactory {
       // against the real schema so a rename cannot slip past again.
       `SELECT fiscal_number, fiscal_document_type,
               to_char("createdAt" AT TIME ZONE $2, 'YYYY-MM-DD') AS sale_date, items, tax, total,
-              customer_tax_id, "customerName" AS customer_name,
+              customer_tax_id, customer_tax_id_type, customer_tax_id_country, "customerName" AS customer_name,
               change_due, payments, "paymentMethod" AS payment_method, status, void_reason, fiscal_attributes,
               (SELECT fs.status FROM fiscal_submissions fs
                 WHERE fs.pos_sale_id = pos_sales.id AND fs.organization_id = pos_sales.organization_id
@@ -285,12 +288,12 @@ export class ReturnDatasetFactory {
         fiscalNumber: row.fiscal_number,
         documentType: row.fiscal_document_type,
         issueDate: row.sale_date,
-        // A buyer who gave their tax identifier at the till is named, as on the document.
+        // A buyer who gave their tax identifier at the till is named, as on the document, by the
+        // document the till resolved it as (L-8b).
         counterpartyTaxId: row.customer_tax_id,
         counterpartyName: row.customer_tax_id ? row.customer_name : null,
-        // A till records the number alone; its kind is read from its shape.
-        counterpartyDocumentType: null,
-        counterpartyDocumentCountry: null,
+        counterpartyDocumentType: row.customer_tax_id_type,
+        counterpartyDocumentCountry: row.customer_tax_id_country,
         modifiedFiscalNumber: null,
         netAmount: round(net),
         taxAmount: round(Number(row.tax)),
@@ -332,6 +335,8 @@ export class ReturnDatasetFactory {
       reason: string;
       modified_fiscal_number: string | null;
       customer_tax_id: string | null;
+      customer_tax_id_type: string | null;
+      customer_tax_id_country: string | null;
       customer_name: string | null;
       items: TillItem[];
       late: boolean;
@@ -342,7 +347,8 @@ export class ReturnDatasetFactory {
       `SELECT r.fiscal_number, r.fiscal_document_type,
               to_char(r.created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS return_date,
               r.subtotal, r.tax, r.total, r.refund_method, r.reason, r.items, r.late, r.fiscal_attributes,
-              s.fiscal_number AS modified_fiscal_number, s.customer_tax_id, s."customerName" AS customer_name,
+              s.fiscal_number AS modified_fiscal_number, s.customer_tax_id, s.customer_tax_id_type, s.customer_tax_id_country,
+              s."customerName" AS customer_name,
               (SELECT fs.status FROM fiscal_submissions fs
                 WHERE fs.pos_sale_return_id = r.id AND fs.organization_id = r.organization_id
                   AND fs.replaces_fiscal_number IS NULL) AS submission_status,
@@ -365,11 +371,11 @@ export class ReturnDatasetFactory {
         fiscalNumber: row.fiscal_number,
         documentType: row.fiscal_document_type,
         issueDate: row.return_date,
+        // The note names the sale's buyer, by the document the sale recorded (L-8b).
         counterpartyTaxId: row.customer_tax_id,
         counterpartyName: row.customer_tax_id ? row.customer_name : null,
-        // A till records the number alone; its kind is read from its shape.
-        counterpartyDocumentType: null,
-        counterpartyDocumentCountry: null,
+        counterpartyDocumentType: row.customer_tax_id_type,
+        counterpartyDocumentCountry: row.customer_tax_id_country,
         modifiedFiscalNumber: row.modified_fiscal_number,
         netAmount: round(Number(row.subtotal)),
         taxAmount: round(Number(row.tax)),

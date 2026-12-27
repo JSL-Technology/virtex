@@ -15,15 +15,14 @@ export type BuyerSnapshot = Pick<
 >;
 
 export function buyerSnapshotOf(customer: Customer): BuyerSnapshot {
-  const taxId = customer.taxId?.trim() || null;
-  // Both halves of the catalogue's key, and only with a number: the customer's own CHECK pairs them.
-  const documented = !!taxId && !!customer.identityDocumentTypeCode && !!customer.identityDocumentCountry;
+  // A customer's number goes with the document it is, or neither is there
+  // (`CK_customers_identity_document`, L-8a): the three travel together, as stored.
   return {
     customerName: customer.companyName,
     customerAddress: customer.address ?? null,
-    customerTaxId: taxId,
-    customerTaxIdType: documented ? (customer.identityDocumentTypeCode as string) : null,
-    customerTaxIdCountry: documented ? (customer.identityDocumentCountry as string).toUpperCase() : null,
+    customerTaxId: customer.taxId ?? null,
+    customerTaxIdType: customer.identityDocumentTypeCode ?? null,
+    customerTaxIdCountry: customer.identityDocumentCountry ?? null,
     customerCountry: isoCountry(customer.country),
   };
 }

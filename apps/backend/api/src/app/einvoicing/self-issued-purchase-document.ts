@@ -29,8 +29,8 @@ export function purchaseAsInvoice(purchase: SelfIssuedPurchase, countryCode: str
   const paymentMethod =
     purchase.paymentKind && PAYMENT_METHODS.has(purchase.paymentKind) ? (purchase.paymentKind as PaymentMethod) : PaymentMethod.CREDIT;
   const counterparty = purchase.counterparty;
-  // A supplier abroad whose record never said what its identifier is: it is a foreign one, and an
-  // all-digits one must not be read as a taxpayer number of this market.
+  // A supplier abroad that holds no document of any state is classified as foreign; one that holds a
+  // document is named by it, which says which state issued it (L-8a: never a number without it).
   const abroad = !!counterparty.country && counterparty.country.toUpperCase() !== countryCode.toUpperCase();
   const taxpayerType = abroad && !counterparty.documentType ? TaxpayerType.FOREIGN : counterparty.taxpayerType;
   const invoice = new Invoice();
@@ -54,10 +54,9 @@ export function purchaseAsInvoice(purchase: SelfIssuedPurchase, countryCode: str
     fiscalAttributes: {},
     customerName: counterparty.name,
     customerTaxId: counterparty.taxId,
+    // The supplier's number and the document it is travel together (`CK_suppliers_identity_document`).
     customerTaxIdType: counterparty.documentType,
-    // A supplier established abroad is identified by its own state's identifier even where the record
-    // never said which state issued it: where it is established is what there is.
-    customerTaxIdCountry: counterparty.documentCountry ?? (counterparty.documentType ? counterparty.country : null),
+    customerTaxIdCountry: counterparty.documentCountry,
     customerCountry: counterparty.country,
     customerAddress: counterparty.address,
     customer: {

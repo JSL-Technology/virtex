@@ -2547,3 +2547,160 @@ employee.entity.ts:154-155    «`(country, code)` is the catalogue's natural key
   seis regímenes usaba un número `20123456789` que no es ningún NIT válido; ahora usa el NIT
   900123456-8 y cada régimen pone el documento de su mercado. Suite completa: 614/614 suites,
   7406 pruebas.
+
+## F-40 · Una factura o una venta del TPV nombraba a su comprador por un número cuyo documento se adivinaba (L-8b1)
+
+**Evidencia.** En `879ea24c` (sin cambios desde `31b31b71`):
+
+```
+invoice.entity.ts                         CK_invoices_customer_tax_id_document: (type IS NULL AND country IS NULL)
+                                          OR (type IS NOT NULL AND country IS NOT NULL AND customer_tax_id IS NOT NULL)
+pos-sale.entity.ts                        customer_tax_id varchar(20): sin tipo ni país
+return-dataset.ts:162-163                 counterpartyTaxId: document.customerTaxId ?? document.customer?.taxId ?? null,
+                                          counterpartyName: document.customerName ?? document.customer?.companyName ?? null,
+return-dataset.ts:290, :369               // A till records the number alone; its kind is read from its shape.
+sales-607.ts:232-246                      return { id: digits, type: identificationType(digits) };   (9 dígitos → 1, 11 → 2)
+dgii-buyer.ts:49-54                       if (buyer.documentType && country) return country === DOMINICAN;
+                                          if (buyer.taxpayerType === TaxpayerType.FOREIGN) return false;
+                                          return !/[A-Za-z]/.test(raw);
+dgii.adapter.ts:840-841                   pais: dgiiCountryName(invoice.customerCountry ?? invoice.customer?.country)
+                                          razonSocial: invoice.customerName || invoice.customer?.companyName
+dgii.adapter.ts:1030-1039                 const taxId = invoice.customerTaxId ?? invoice.customer?.taxId ?? null;
+                                          documentType: sameNumber ? customer?.identityDocumentTypeCode : null,
+invoice-renderer.service.ts:279-283       : invoice.customer?.identityDocumentTypeCode && (!invoice.customerTaxId || …)
+                                            ? { code: invoice.customer.identityDocumentTypeCode, … }
+invoice-rejection.service.ts:343-371      try { resolve(sin tipo) } catch { resolve(con el tipo anterior) }
+self-issued-purchase-document.ts:57-60    customerTaxIdCountry: documentCountry ?? (documentType ? counterparty.country : null)
+pos.service.ts:455                        const buyerTaxId = dto.customerTaxId?.replace(/[\s-]/g, '').toUpperCase() || null;
+pos-rejection.service.ts:76               sale.customerTaxId = dto.customerTaxId?.replace(/[\s-]+/g, '') || null;
+pos-sale-fiscal-document.ts:100, :173     currencyCode: 'DOP',
+```
+
+- **La base aceptaba un número sin documento.** Sobre `31b31b71` (base `virtex_l8ev`):
+  - el CHECK de `invoices` ata el tipo al país, no el número a su tipo: un número sin tipo se acepta;
+  - `pg_constraint` no tiene ninguna clave de `invoices` hacia `identity_document_types`;
+  - `pos_sales` solo tiene `customerName` y `customer_tax_id`, así que una venta del TPV no puede decir
+    qué documento le dio el comprador.
+- **Cada lector adivinaba el documento a su manera.** Las tres reglas se ejecutaron sobre `31b31b71`
+  con una spec temporal:
+
+  ```
+  607, número sin tipo 123456789                          → ["123456789","1"]      (un RNC)
+  dgiiBuyerIdentification('123456789', sin tipo)          → {"rnc":"123456789"}
+  posSaleAsInvoice(venta, 'America/Lima').currencyCode    → "DOP"
+  ```
+
+  Un número fiscal extranjero de nueve dígitos, guardado sin tipo, se declaraba en el 607 y en el e-CF
+  como un RNC dominicano. Todas las líneas del TPV en el 607 se juzgaban por su forma, porque la
+  venta no guardaba otra cosa.
+- **Un documento se declaraba con el cliente del día del informe.** El conjunto de datos de las
+  declaraciones tomaba el número y el nombre del cliente vivo cuando la factura no los tenía. El
+  adaptador DGII y la plantilla impresa hacían lo mismo con el documento: un cliente editado
+  después cambiaba lo que decía una factura ya emitida.
+- **La corrección de un rechazo decidía el tipo con un `catch`.** Primero resolvía el número sin
+  tipo. Si eso fallaba por cualquier motivo, lo volvía a intentar con el tipo anterior de la
+  factura. El flujo dependía del error, no de una regla.
+- **El TPV guardaba lo que se tecleara.** Solo quitaba espacios y guiones. Nueve dígitos con un dígito
+  de control equivocado se guardaban como identificador del comprador. El documento fiscal de la
+  venta estaba en pesos dominicanos fueran cuales fueran el país y la moneda de la empresa.
+
+**Corrección de raíz.**
+
+- **Base de datos.** Migración `DocumentBuyersStateTheirDocument1790203770000`:
+  - `invoices`: `CK_invoices_customer_tax_id_document` pasa a «un número no vacío con su tipo y su
+    país, o ninguno de los tres», y se añade `FK_invoices_customer_tax_id_document` hacia
+    `identity_document_types (country_code, code)`;
+  - `pos_sales`: columnas `customer_tax_id_type` y `customer_tax_id_country`, con la misma regla
+    (`CK_pos_sales_customer_tax_id_document`) y su clave (`FK_pos_sales_customer_tax_id_document`);
+  - datos:
+    - un número en blanco pasa a NULL;
+    - una factura cuyo número es el de su cliente toma el documento del cliente, que lo tiene desde
+      L-8a;
+    - cualquier otro número sin documento detiene la migración sin cambiar nada y nombra cada fila,
+      porque qué documento era no se puede recuperar del número;
+  - `down` repone el CHECK anterior y quita las columnas del TPV. Conserva los documentos que las
+    facturas tomaron de su cliente.
+- **Un solo resolvedor.** El puerto `PartyDocumentResolver`
+  (`localization/contracts/identity-document-catalogue.contract.ts`) lo implementa
+  `IdentityDocumentService` y lo exporta `LocalizationProvisioningModule`. Clientes, proveedores y el
+  TPV lo usan por el puerto, no por la ruta interna del servicio.
+- **El TPV.**
+  - `tillBuyerDocument` (`pos/till-buyer.ts`) resuelve el identificador del comprador entre los
+    documentos del mercado de la empresa y guarda el número canónico, su tipo y su país.
+  - Un valor que aceptan dos documentos se rechaza hasta que el cajero dice cuál es
+    (`customerTaxIdType`, opcional en `ProcessSaleDto` y en la corrección de un rechazo).
+  - Un valor que no acepta ningún documento se rechaza antes de sacar número
+    (`pos.buyer_document_*`, en es, en y pt).
+  - La corrección de un rechazo usa la misma función, y `assertBuyerQualifies` recibe el país del
+    documento.
+  - `posSaleAsInvoice` y `posReturnAsInvoice` copian el tipo y el país, y reciben la moneda de la
+    empresa (`organizationBaseCurrency`) en vez de `'DOP'`.
+- **Los lectores leen solo el documento.**
+  - Conjunto de datos: el comprador de una factura es el suyo, sin `relations: ['customer']`, y las
+    filas del TPV seleccionan `customer_tax_id_type` y `customer_tax_id_country`.
+  - 607: el tipo sale de `DOMINICAN_IDENTIFICATION_TYPES` (`RNC` 1, `CEDULA` 2). Un documento
+    emitido fuera de la República Dominicana es un 3. Un número sin documento es un error de
+    invariante, igual que una línea sin tipo de ingreso, porque la base ya no lo admite.
+  - e-CF: `dgiiBuyerIdentification` recibe `{número, tipo, país} | null`. `buyerIdentityOf`, el país y
+    la razón social salen de la factura.
+  - Plantilla impresa y numeración: `documentToNumber` y `customerDoc` toman el documento de la
+    factura.
+  - `buyerSnapshotOf` congela el número, el tipo y el país del cliente al redactar.
+- **La corrección de un rechazo decide antes de comprobar.**
+  1. El documento que nombra la corrección.
+  2. Si no nombra ninguno y el comprador tenía un documento de otro Estado, ese mismo.
+  3. Si no, los documentos propios del mercado.
+
+  Se pregunta al catálogo una sola vez, sin `try/catch`.
+- **Compras autoemitidas.** El país del documento es el del proveedor. Sobra la suposición «si tiene
+  tipo, el país es donde está establecido», porque `CK_suppliers_identity_document` ya exige los dos.
+- **Pruebas sin base de datos.** `localization/contracts/party-document-resolver.testing.ts`
+  (`partyDocumentsAsDeclared`) es el resolvedor real sobre las filas que siembra el arranque
+  (`identityDocumentRowOf`, ahora exportada), con el mismo patrón que `tax-calculation.testing.ts`.
+  No es un doble que acepte cualquier cosa: un número que ningún documento declarado acepta se
+  rechaza igual que en producción.
+
+**Límite documentado.**
+
+- El correo y el contacto del comprador en el e-CF siguen saliendo del cliente vivo. Son datos de
+  entrega, no de identificación, y la factura no los copia (I-04).
+- Los seis constructores de los otros regímenes (DIAN, SRI, SUNAT, AFIP, NF-e, CFDI y SII) siguen
+  leyendo al cliente vivo y deducen su tipo por la clase de contribuyente. Es L-8b2.
+- El 606 identifica al proveedor por la longitud de su número (`identificationType`), porque el
+  documento de compra no guarda el tipo. Es L-8c.
+
+**Pruebas.**
+
+- `document-buyers-state-their-document.migration.spec` (5/5), sobre una base propia:
+  - antes, una factura con número sin documento y una venta del TPV con número se aceptan, y
+    `pos_sales` no tiene columnas de tipo;
+  - se detiene ante la factura cuyo cliente ya no tiene ese número y ante la venta del TPV con
+    comprador, las nombra y no cambia nada;
+  - un número en blanco pasa a NULL, y la factura con el número de su cliente toma `RNC`/`DO`;
+  - después, en las dos tablas:
+    - `23514` (CHECK) para un número sin documento, un documento sin número y un número en blanco;
+    - `23503` (FK) para un código inexistente y para el RNC bajo `CO`;
+    - un RNC, un pasaporte `XX` y ningún comprador se aceptan;
+  - `down` y `up` de nuevo.
+- `dgii-foreign-buyer.spec`: el e-CF nombra al comprador que congeló la factura (pasaporte `XX`)
+  aunque el cliente tenga hoy un RNC. Un identificador extranjero de solo dígitos va como
+  `IdentificadorExtranjero`, nunca como `RNCComprador`.
+- `returns.spec` (607):
+  - un pasaporte va como tipo 3 con sus letras;
+  - una cédula, como tipo 2 porque así la registró la venta;
+  - un número sin documento y un documento dominicano sin tipo de identificación se rechazan con su
+    motivo.
+- `invoice-rejection.service.spec`: cuatro pruebas de la regla:
+  - el documento nombrado;
+  - el pasaporte que se conserva;
+  - el reconocimiento propio del mercado;
+  - una sola consulta, cuyo resultado se guarda.
+- `pos.service.spec` y `pos-rejection.spec`: el TPV guarda `RNC`/`DO` junto a `131246796`, y rechaza
+  `131000001` (dígito de control inválido) con `pos.buyer_document_invalid` sin sacar número.
+- `contingency-cycle.integration.spec` y `offline-documents.integration.spec`, como `virtex_app`
+  con el catálogo de la base: la venta con crédito fiscal, en papel o firmada sin conexión, queda con
+  `RNC`/`DO`.
+- Nueve suites escribían compradores sin documento, y la nueva restricción las detuvo. Cada fixture
+  dice ahora qué documento es: `dgii-reports`, `compliance-till-sales`, `fiscal-archive`,
+  `fiscal-preflight`, `issued-invoice-snapshot`, `returns.service`, `invoice-ecf-amounts.property`,
+  `dgii-adapter-parties` y `pos-sale-fiscal-document`.

@@ -64,8 +64,8 @@ describe('DGII periodic returns', () => {
     documentType: 'E31',
     issueDate: '2026-08-15',
     counterpartyTaxId: '101234563',
-    counterpartyDocumentType: null,
-    counterpartyDocumentCountry: null,
+    counterpartyDocumentType: 'RNC',
+    counterpartyDocumentCountry: 'DO',
     counterpartyName: 'Cliente SRL',
     modifiedFiscalNumber: null,
     netAmount: 1000,
@@ -197,8 +197,11 @@ describe('DGII periodic returns', () => {
       expect(boxes[9]).toBe('');
     });
 
-    it('classifies an eleven-digit identifier as a cédula', async () => {
-      const body = await fileOf(sales607, dataset({ sales: [sale({ counterpartyTaxId: '00112345678' })] }));
+    it('files a cédula as type 2, by the document the sale recorded', async () => {
+      const body = await fileOf(
+        sales607,
+        dataset({ sales: [sale({ counterpartyTaxId: '00112345678', counterpartyDocumentType: 'CEDULA', counterpartyDocumentCountry: 'DO' })] }),
+      );
       expect(body.split('\r\n')[1].split('|')[1]).toBe('2');
     });
 
@@ -224,8 +227,21 @@ describe('DGII periodic returns', () => {
         expect(boxes.slice(0, 2)).toEqual(['123456789', '3']);
       });
 
-      it('a number recorded without its kind is no RNC when it has a letter', async () => {
-        expect((await firstBoxes(exportTo({ counterpartyTaxId: 'x-123 4567' }))).slice(0, 2)).toEqual(['X1234567', '3']);
+      it('files a passport as it was keyed, in the DGII tool\'s letters and digits', async () => {
+        const boxes = await firstBoxes(exportTo({ counterpartyTaxId: 'x-123 4567', counterpartyDocumentType: 'PASSPORT', counterpartyDocumentCountry: 'XX' }));
+        expect(boxes.slice(0, 2)).toEqual(['X1234567', '3']);
+      });
+
+      it('refuses a number without its document rather than read it by its shape (L-8b)', async () => {
+        await expect(
+          fileOf(sales607, dataset({ sales: [sale({ counterpartyTaxId: '101234563', counterpartyDocumentType: null, counterpartyDocumentCountry: null })] })),
+        ).rejects.toThrow('607: E310000000001 names a buyer by a number without its document');
+      });
+
+      it('refuses a Dominican document the 607 has no identification type for', async () => {
+        await expect(
+          fileOf(sales607, dataset({ sales: [sale({ counterpartyTaxId: '12345', counterpartyDocumentType: 'NOT_A_DOCUMENT', counterpartyDocumentCountry: 'DO' })] })),
+        ).rejects.toThrow('607: the Dominican document NOT_A_DOCUMENT has no identification type');
       });
 
       it('an RNC or a cédula the document named is filed as that kind', async () => {
@@ -279,6 +295,8 @@ describe('DGII periodic returns', () => {
         fiscalNumber: 'E320000000009',
         documentType: 'E32',
         counterpartyTaxId: '00112345678',
+        counterpartyDocumentType: 'CEDULA',
+        counterpartyDocumentCountry: 'DO',
         netAmount: 250000,
         taxAmount: 45000,
         total: 295000,
@@ -469,7 +487,7 @@ describe('DGII periodic returns', () => {
           sales: [
             sale(), // a crédito fiscal: not a factura de consumo
             consumer({ fiscalNumber: 'B0200000001', netAmount: 100, taxAmount: 18, serviceCharge: 10 }),
-            consumer({ fiscalNumber: 'E320000000001', documentType: 'E32', netAmount: 300000, taxAmount: 54000, counterpartyTaxId: '00112345678' }),
+            consumer({ fiscalNumber: 'E320000000001', documentType: 'E32', netAmount: 300000, taxAmount: 54000, counterpartyTaxId: '00112345678', counterpartyDocumentType: 'CEDULA', counterpartyDocumentCountry: 'DO' }),
             consumer({ fiscalNumber: 'B0200000002', netAmount: 999, taxAmount: 0, annulled: true }),
           ],
         }),
