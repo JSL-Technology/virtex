@@ -2056,6 +2056,7 @@
   "auth.no_active_impersonation_session_found_stop": "Nenhuma sessão de personificação ativa foi encontrada para encerrar.",
   "auth.no_previous_password_found_user": "Nenhuma senha anterior foi encontrada para este usuário.",
   "auth.no_session_refresh": "Não há sessão para renovar.",
+  "auth.no_subscription_plan_in_catalogue": "Não há nenhum plano de assinatura no catálogo, por isso a empresa não foi criada. Semeie o catálogo de planos e tente novamente.",
   "auth.no_txt_record_found_at_add_it": "Nenhum registro TXT encontrado em {{host}}. Adicione-o e aguarde a propagação do DNS.",
   "auth.no_verification_code_found_or_expired": "Não há um código de verificação vigente.",
   "auth.number_must_international_164_format_including": "O número deve estar no formato internacional E.164, incluindo o código do país (por exemplo, +528112345678).",

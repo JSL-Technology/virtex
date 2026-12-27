@@ -2071,3 +2071,31 @@ hecha sin haber corrido estas suites, que no usan la base de datos.
 **Pruebas.** Las tres suites: 24/24. `tsc` de los specs (incluye `ai-evaluation.eval.ts`): 0.
 
 Estado: I · P. Pendiente: CI.
+
+## F-35 · El alta de desarrollo sin planes respondía con el mensaje de un pago que se revierte
+
+**Evidencia.** En `b694b67a`, `npm run verify:message-params`:
+
+```
+✗ 1 message(s) would show a raw {{placeholder}}: the call site does not send it.
+  apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service.ts:397
+  auth.your_plan_could_not_activated_your  — missing: pendingId
+```
+
+Al cerrar L-9 (`fadb7d01`), `attachDevelopmentEntitlement` dejó de crear en silencio una empresa sin
+plan y pasó a lanzar un error. Para eso reutilicé el mensaje del alta pagada: «Tu pago está registrado
+y lo estamos revirtiendo automáticamente. Referencia: {{pendingId}}». En el camino del sembrador de
+desarrollo no hay pago ni referencia, así que el mensaje es falso y muestra `{{pendingId}}` sin
+sustituir. El verificador lo detectaba, pero no lo corrí al cerrar L-9.
+
+**Corrección de raíz.** El error tiene su propio mensaje, `auth.no_subscription_plan_in_catalogue`
+(es, en, pt), que dice lo que falta: el catálogo de planes está vacío y la empresa no se creó.
+
+**Pruebas.**
+
+- `tenant-onboarding.service.spec`, «refuses the tenant when the plan catalogue is empty, saying that
+  is what is missing». Es la primera prueba de `provisionTenantDirect`: 27/27.
+- `verify:message-params`: «957 keyed messages with placeholders: every one gets its parameters».
+- `verify:localized-errors` y las suites de `i18n` (68/68).
+
+Estado: I · P. Pendiente: CI.

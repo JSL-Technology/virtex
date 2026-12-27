@@ -548,6 +548,31 @@ describe('TenantOnboardingService', () => {
     });
   });
 
+  describe('provisionTenantDirect (the development seeder)', () => {
+    // It reused the signup's message, which tells a customer their payment is being reversed and
+    // quotes a reference it was never given (`{{pendingId}}`): there is no payment on this path.
+    it('refuses the tenant when the plan catalogue is empty, saying that is what is missing', async () => {
+      (mockDataSource.transaction as jest.Mock).mockImplementation(async (cb: (m: unknown) => unknown) => cb(mockQueryRunner.manager));
+      // Nothing holds the tax id, no plan has the slug, and no plan is active.
+      (mockQueryRunner.manager.findOne as jest.Mock).mockResolvedValue(null);
+      mockOrganizationsService.create.mockResolvedValue({ id: 'dev-org', legalName: 'Dev Org' });
+      (mockQueryRunner.manager.create as jest.Mock).mockImplementation((_e, dto) => dto);
+      (mockQueryRunner.manager.save as jest.Mock).mockResolvedValue([]);
+
+      await expectLocalizedError(
+        service.provisionTenantDirect({
+          email: 'dev@example.com',
+          firstName: 'Dev',
+          lastName: 'Seeder',
+          password: 'a long development password',
+          organizationName: 'Dev Org',
+          countryCode: 'DO',
+        }),
+        'auth.no_subscription_plan_in_catalogue',
+      );
+    });
+  });
+
   describe('createPendingAdditionalCompany', () => {
     const identity = { email: 'ana@example.com', firstName: 'Ana', lastName: 'Pérez' };
     const company = {

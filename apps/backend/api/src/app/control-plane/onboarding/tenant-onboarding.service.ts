@@ -394,7 +394,8 @@ export class TenantOnboardingService {
         { event: 'dev_entitlement_no_plan', organizationId: organization.id },
         '[BILLING] No SaaS plan available; development tenant not created.',
       );
-      throw new InternalServerError('auth.your_plan_could_not_activated_your', { organizationId: organization.id });
+      // Its own message: the signup one speaks of a payment being reversed, and there is no payment here.
+      throw new InternalServerError('auth.no_subscription_plan_in_catalogue');
     }
 
     const periodStart = new Date();

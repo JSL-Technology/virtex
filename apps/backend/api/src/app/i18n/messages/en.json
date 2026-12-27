@@ -2056,6 +2056,7 @@
   "auth.no_active_impersonation_session_found_stop": "No active impersonation session was found to stop.",
   "auth.no_previous_password_found_user": "No previous password was found for this user.",
   "auth.no_session_refresh": "There is no session to refresh.",
+  "auth.no_subscription_plan_in_catalogue": "There is no subscription plan in the catalogue, so the company was not created. Seed the plan catalogue and try again.",
   "auth.no_txt_record_found_at_add_it": "No TXT record was found at {{host}}. Add it and wait for DNS to propagate.",
   "auth.no_verification_code_found_or_expired": "There is no verification code in force.",
   "auth.number_must_international_164_format_including": "The number must be in international E.164 format, including the country code (for example, +528112345678).",
