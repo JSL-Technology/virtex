@@ -10,7 +10,7 @@ import { AuthService } from '../../../core/services/auth';
 import { ReCaptchaV3Service } from 'ng-recaptcha-19';
 import { of, throwError, Observable } from 'rxjs';
 import { CountryService } from '../../../core/services/country.service';
-import { MockCountryService, US_CONFIG } from '../../../../testing/country.service.mock';
+import { MockCountryService, MockGeoLocationService, US_CONFIG } from '../../../../testing/country.service.mock';
 import { LanguageService } from '../../../core/services/language';
 import { TranslateLoader, provideTranslateLoader } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
@@ -55,11 +55,6 @@ class MockLanguageService {
     // Since LanguageService is injected as public property, we just need to ensure the mock has the method.
     // If it's a Signal, it's a function.
     currentLang = jest.fn().mockReturnValue('es');
-}
-
-class MockGeoLocationService {
-    getGeoLocation = jest.fn().mockReturnValue(of({ country: 'DO' }));
-    mismatchSignal = jest.fn().mockReturnValue(null);
 }
 
 describe('RegisterPage', () => {

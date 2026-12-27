@@ -15,6 +15,7 @@ import { injectScreenAccess } from '../../../core/modules/screen-access';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { PurchaseAgreement, PurchasingService } from '../data/purchasing.service';
 import { AGREEMENT_TONE } from './agreements.page';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * One purchase agreement: its prices, what each line has used —read by the server from the orders
@@ -38,9 +39,14 @@ export class PurchaseAgreementPage implements OnInit {
 
   readonly id = input.required<string>();
 
-  readonly agreement = signal<PurchaseAgreement | null>(null);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly agreementRead = refreshable(() => this.purchasing.agreement(this.id()), {
+    failed: 'purchasing.agreements.load_one_failed',
+    answered: (agreement) => {
+      this.startRelease(agreement);
+      this.tab?.setTitle(agreement.number);
+    },
+  });
+  readonly agreement = computed<PurchaseAgreement | null>(() => this.agreementRead.value() ?? null);
   readonly busy = signal(false);
 
   /** How many of each line the next order takes. */
@@ -51,26 +57,7 @@ export class PurchaseAgreementPage implements OnInit {
   protected readonly releasing = computed(() => this.agreement()?.status === 'ACTIVE' && this.access.canEdit());
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.purchasing
-      .agreement(this.id())
-      .subscribe({
-        next: (agreement) => {
-          this.agreement.set(agreement);
-          this.startRelease(agreement);
-          this.tab?.setTitle(agreement.number);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.agreements.load_one_failed'));
-          this.loading.set(false);
-        },
-      });
+    this.agreementRead.load();
   }
 
   async activate(agreement: PurchaseAgreement): Promise<void> {
@@ -117,7 +104,7 @@ export class PurchaseAgreementPage implements OnInit {
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess(doneKey);
-        this.load();
+        this.agreementRead.load();
       },
       error: (error: unknown) => this.fail(error),
     });

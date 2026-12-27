@@ -2,10 +2,8 @@
   titleKey="masters.payment_terms.payment_terms"
   subtitleKey="masters.payment_terms.set_on_the_customer"
   [count]="terms().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="!loading() && !error() && terms().length === 0"
-  (reload)="load()"
+  [read]="customersRead"
+  [empty]="!customersRead.loading() && terms().length === 0"
 >
   <vx-empty-state listEmpty titleKey="masters.payment_terms.empty_title" descriptionKey="masters.payment_terms.empty_help" />
 

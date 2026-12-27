@@ -3,12 +3,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
-import { authServiceMock } from '../../../testing/service-mocks';
+import { authServiceMock, readMock } from '../../../testing/service-mocks';
 import { ShortcutsService } from '../../core/keyboard/shortcuts.service';
 import { AuthService } from '../../core/services/auth';
 import { BrandingService } from '../../core/services/branding';
 import { LanguageService } from '../../core/services/language';
 import { NotificationService } from '../../core/services/notification';
+import { NonePipe } from '../../core/http/reads/none.pipe';
 import { NotificationCenterService } from '../../core/services/notification-center.service';
 import { SidebarResizeService } from '../../core/services/sidebar-resize.service';
 import { ThemeService } from '../../core/services/theme';
@@ -41,9 +42,9 @@ describe('MainLayout', () => {
         provideRouter([{ path: '**', component: MainLayout }]),
         { provide: ViewportService, useValue: { compact } },
         { provide: AuthService, useValue: auth },
-        { provide: BrandingService, useValue: { loadFromServer: () => of(null) } },
+        { provide: BrandingService, useValue: { follow: jest.fn() } },
         { provide: NotificationService, useValue: { showInfo: jest.fn() } },
-        { provide: NotificationCenterService, useValue: { initialize: jest.fn(), setActiveOrganization: jest.fn(), unreadCount: () => 0, notifications: () => [], loadFailed: () => false } },
+        { provide: NotificationCenterService, useValue: { initialize: jest.fn(), setActiveOrganization: jest.fn(), unreadCount: () => 0, notifications: () => [], read: readMock() } },
         { provide: LanguageService, useValue: { availableLanguages: [], currentLanguage: () => 'es' } },
         { provide: ThemeService, useValue: { mode: () => 'light' } },
         { provide: SidebarResizeService, useValue: { widthStyle: () => null } },
@@ -53,7 +54,7 @@ describe('MainLayout', () => {
         { provide: DesktopWindowService, useValue: { isDesktop: () => false, isMac: () => false, isWindows: () => false, showsWindowControls: () => false } },
         { provide: ShortcutsService, useValue: { createMenu: () => [], matches: () => false, matchCreate: () => null, capturing: () => false } },
       ],
-    }).overrideComponent(MainLayout, { set: { imports: [ClickOutsideDirective, RoleNamePipe, TranslateModule, ...FORMAT_PIPES], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
+    }).overrideComponent(MainLayout, { set: { imports: [ClickOutsideDirective, NonePipe, RoleNamePipe, TranslateModule, ...FORMAT_PIPES], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
     fixture = TestBed.createComponent(MainLayout);
     document.body.append(document.createElement('app-root'));
     document.querySelector('app-root')?.append(fixture.nativeElement);

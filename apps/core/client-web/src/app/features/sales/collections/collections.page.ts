@@ -25,6 +25,7 @@ import {
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** The filters offered, in the order a collector works through them. */
 const ACTIONS: CollectionAction[] = ['call', 'firm_reminder', 'reminder', 'courtesy_reminder', 'await_promise', 'wait'];
@@ -73,14 +74,28 @@ export class CollectionsPage implements OnInit {
   protected readonly tones: ReminderTone[] = ['cordial', 'formal', 'firm'];
   protected readonly outcomes: CallOutcome[] = ['reached', 'no_answer', 'promised', 'disputed', 'wrong_contact', 'paid_already'];
 
-  readonly worklist = signal<CollectionsWorklist | null>(null);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly worklistRead = refreshable(() => this.api.worklist({ action: this.filter(), limit: 200 }), {
+    failed: 'errors.unexpected',
+    answered: (list) => {
+      const current = this.selected();
+      const reopen =
+        (this.pendingDraftId && list.items.find((item) => item.draftReminderId === this.pendingDraftId)) ||
+        (current && list.items.find((item) => item.invoiceId === current.invoiceId));
+      this.pendingDraftId = null;
+      if (reopen) this.open(reopen);
+      else if (current) this.close();
+    },
+  });
+  readonly worklist = computed<CollectionsWorklist | null>(() => this.worklistRead.value() ?? null);
   readonly filter = signal<CollectionAction | null>(null);
 
   /** The invoice being worked on, and its history. */
   readonly selected = signal<CollectionsWorklistItem | null>(null);
-  readonly activities = signal<CollectionActivity[]>([]);
+  private readonly selectedId = computed(() => this.selected()?.invoiceId ?? null);
+  private readonly activitiesRead = refreshable(() => this.api.activities(this.selectedId()!), { answered: (activities) => this.adoptDraft(activities) });
+  readonly activities = computed<CollectionActivity[]>(() => (this.activitiesRead.value() ?? []).filter((activity) => activity.status !== 'CANCELLED'));
+  /** The invoice was just opened: the reminder starts from the draft there is, if there is one. */
+  private startsFromDraft = false;
 
   // The reminder being written.
   readonly tone = signal<ReminderTone>('formal');
@@ -109,34 +124,12 @@ export class CollectionsPage implements OnInit {
 
   ngOnInit(): void {
     this.pendingDraftId = this.route.snapshot.queryParamMap.get('draft');
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.api.worklist({ action: this.filter(), limit: 200 }).subscribe({
-      next: (list) => {
-        this.worklist.set(list);
-        this.loading.set(false);
-        const current = this.selected();
-        const reopen =
-          (this.pendingDraftId && list.items.find((item) => item.draftReminderId === this.pendingDraftId)) ||
-          (current && list.items.find((item) => item.invoiceId === current.invoiceId));
-        this.pendingDraftId = null;
-        if (reopen) this.open(reopen);
-        else if (current) this.close();
-      },
-      error: (error) => {
-        this.loading.set(false);
-        this.error.set(this.notifications.httpErrorMessage(error, 'errors.unexpected'));
-      },
-    });
+    this.worklistRead.load();
   }
 
   setFilter(action: CollectionAction | null): void {
     this.filter.set(this.filter() === action ? null : action);
-    this.load();
+    this.worklistRead.load();
   }
 
   open(item: CollectionsWorklistItem): void {
@@ -149,26 +142,31 @@ export class CollectionsPage implements OnInit {
       this.draftId.set(null);
       this.resetLog();
     }
-    this.api.activities(item.invoiceId).subscribe({
-      next: (activities) => {
-        this.activities.set(activities.filter((activity) => activity.status !== 'CANCELLED'));
-        // An open draft (the assistant's, or one kept earlier) is what the reminder starts from.
-        const draft = activities.find((activity) => activity.status === 'DRAFT' && activity.kind === 'REMINDER');
-        if (draft && switching) {
-          this.draftId.set(draft.id);
-          this.message.set(draft.message ?? '');
-          if (draft.tone) this.tone.set(draft.tone);
-          // Only an address still on the customer: a contact removed since is not offered.
-          if (draft.recipient && item.addresses.includes(draft.recipient)) this.to.set(draft.recipient);
-        }
-      },
-      error: () => this.activities.set([]),
-    });
+    this.startsFromDraft ||= switching;
+    this.activitiesRead.load();
+  }
+
+  /** An open draft (the assistant's, or one kept earlier) is what the reminder starts from. */
+  private adoptDraft(activities: CollectionActivity[]): void {
+    const starting = this.startsFromDraft;
+    this.startsFromDraft = false;
+    const draft = activities.find((activity) => activity.status === 'DRAFT' && activity.kind === 'REMINDER');
+    if (!draft || !starting) return;
+    this.draftId.set(draft.id);
+    this.message.set(draft.message ?? '');
+    if (draft.tone) this.tone.set(draft.tone);
+    // Only an address still on the customer: a contact removed since is not offered.
+    if (draft.recipient && this.selected()?.addresses.includes(draft.recipient)) this.to.set(draft.recipient);
+  }
+
+  /** What comes back is for this invoice, and they may be writing to another customer by then. */
+  private stillOn(item: CollectionsWorklistItem): boolean {
+    return this.selectedId() === item.invoiceId;
   }
 
   close(): void {
     this.selected.set(null);
-    this.activities.set([]);
+    this.activitiesRead.clear();
   }
 
   compose(): void {
@@ -178,7 +176,7 @@ export class CollectionsPage implements OnInit {
     this.api.compose(item.invoiceId, this.tone()).subscribe({
       next: ({ message }) => {
         this.composing.set(false);
-        this.message.set(message);
+        if (this.stillOn(item)) this.message.set(message);
       },
       error: (error) => {
         this.composing.set(false);
@@ -192,9 +190,9 @@ export class CollectionsPage implements OnInit {
     if (!item) return;
     this.api.saveDraft(item.invoiceId, { tone: this.tone(), message: this.message() || undefined, to: this.to() || undefined }).subscribe({
       next: (draft) => {
-        this.draftId.set(draft.id);
+        if (this.stillOn(item)) this.draftId.set(draft.id);
         this.notifications.showSuccess('collections.draft_saved');
-        this.load();
+        this.worklistRead.load();
       },
       error: (error) => this.notifications.showHttpError(error, 'errors.unexpected'),
     });
@@ -216,10 +214,12 @@ export class CollectionsPage implements OnInit {
       .subscribe({
         next: ({ to }) => {
           this.sending.set(false);
-          this.draftId.set(null);
-          this.message.set('');
+          if (this.stillOn(item)) {
+            this.draftId.set(null);
+            this.message.set('');
+          }
           this.notifications.showSuccess('collections.reminder_sent', { to });
-          this.load();
+          this.worklistRead.load();
         },
         error: (error) => {
           this.sending.set(false);
@@ -239,11 +239,11 @@ export class CollectionsPage implements OnInit {
       says: () => ({}),
       // Undone, the same words are a draft again; they may be looking at another invoice by then.
       changed: (draft: CollectionActivity | void) => {
-        if (this.selected()?.invoiceId === item.invoiceId) {
+        if (this.stillOn(item)) {
           this.draftId.set(draft ? draft.id : null);
           this.message.set((draft && draft.message) || '');
         }
-        this.load();
+        this.worklistRead.load();
       },
       failed: 'errors.unexpected',
     });
@@ -270,9 +270,9 @@ export class CollectionsPage implements OnInit {
       .subscribe({
         next: () => {
           this.logging.set(false);
-          this.resetLog();
+          if (this.stillOn(item)) this.resetLog();
           this.notifications.showSuccess('collections.activity_recorded');
-          this.load();
+          this.worklistRead.load();
         },
         error: (error) => {
           this.logging.set(false);

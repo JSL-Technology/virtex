@@ -16,6 +16,7 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { AccountsPayableService, PaymentBatch } from '../../../core/services/accounts-payable';
 import { PAYMENT_TONE } from './payments.page';
 import { sumAmounts } from '@virtex/shared/money';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * One payment to suppliers, read: the account it left, every bill it settled — cash, withholding,
@@ -55,9 +56,11 @@ export class VendorPaymentDetailPage implements OnInit {
 
   protected readonly VoidIcon = Ban;
 
-  readonly payment = signal<PaymentBatch | null>(null);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly paymentRead = refreshable(() => this.payables.payment(this.id()), {
+    failed: 'accounts_payable.payments.load_one_failed',
+    answered: (payment) => this.tab?.setTitle(payment.number),
+  });
+  readonly payment = computed<PaymentBatch | null>(() => this.paymentRead.value() ?? null);
   readonly busy = signal(false);
 
   readonly tone = computed(() => PAYMENT_TONE[this.payment()?.status ?? 'PAID']);
@@ -67,23 +70,7 @@ export class VendorPaymentDetailPage implements OnInit {
   );
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.payables.payment(this.id()).subscribe({
-      next: (payment) => {
-        this.payment.set(payment);
-        this.tab?.setTitle(payment.number);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(error, 'accounts_payable.payments.load_one_failed'));
-        this.loading.set(false);
-      },
-    });
+    this.paymentRead.load();
   }
 
   entryLink(entryId: string | null | undefined): string | null {
@@ -100,7 +87,7 @@ export class VendorPaymentDetailPage implements OnInit {
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('accounts_payable.payments.voided', { number: payment.number });
-        this.load();
+        this.paymentRead.load();
       },
       error: (error: unknown) => {
         this.busy.set(false);

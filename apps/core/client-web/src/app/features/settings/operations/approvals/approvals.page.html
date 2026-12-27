@@ -1,6 +1,6 @@
 <div class="s-page">
   <ng-template appSettingsActions>
-    @if (canEdit() && !loading() && !draft() && freeTypes().length > 0) {
+    @if (canEdit() && rulesRead.value() && !draft() && freeTypes().length > 0) {
       <button type="button" class="primary-button" (click)="startNew()">{{ 'settings.approvals.new' | translate }}</button>
     }
   </ng-template>
@@ -11,10 +11,10 @@
     <a routerLink="/workflows" [appCanOpen]="'/workflows'">{{ 'settings.approvals.go_workflows' | translate }}</a>
   </p>
 
-  @if (loading()) {
+  @if (rulesRead.state() === 'loading') {
     <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
-  } @else if (loadError(); as message) {
-    <vx-error-state [detail]="message" (retry)="load()" />
+  } @else if (rulesRead.error(); as message) {
+    <vx-error-state [detail]="message" (retry)="rulesRead.load()" />
   } @else {
     @if (draft(); as d) {
       <form class="form-section" (ngSubmit)="save()" [attr.aria-busy]="saving()">

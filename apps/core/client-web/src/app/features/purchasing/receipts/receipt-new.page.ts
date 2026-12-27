@@ -16,6 +16,8 @@ import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.c
 import type { DocumentLot } from '../../inventory/data/stock.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { roundTyped } from '@virtex/shared/money';
+import { refreshable } from '../../../core/http/reads/refreshable';
+import { VxErrorStateComponent } from '../../../shared/components/feedback';
 
 const QUANTITY_EPSILON = 0.000001;
 const round6 = (value: number): number => roundTyped(value, 6);
@@ -44,7 +46,7 @@ interface ReceiptLineValue {
 @Component({
   selector: 'app-goods-receipt-new-page',
   standalone: true,
-  imports: [NonePipe, VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent, LotLinesEditorComponent],
+  imports: [VxErrorStateComponent, NonePipe, VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent, LotLinesEditorComponent],
   templateUrl: './receipt-new.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -68,12 +70,18 @@ export class GoodsReceiptNewPage implements OnInit {
     lines: this.fb.array([]),
   });
 
-  readonly orders = signal<PurchaseOrder[]>([]);
-  readonly order = signal<PurchaseOrder | null>(null);
-  readonly warehouses = signal<Warehouse[]>([]);
+  protected readonly ordersRead = refreshable(() => this.purchasing.listOrders(1, 200, null, { receivable: true }));
+  readonly orders = computed<PurchaseOrder[]>(() => this.ordersRead.value()?.rows ?? []);
+  private readonly selected = signal<string>('');
+  protected readonly orderRead = refreshable(() => this.purchasing.getOrder(this.selected()), {
+    failed: 'purchasing.receipts.order_load_failed',
+    answered: (order) => this.outstandingOf(order),
+  });
+  readonly order = computed<PurchaseOrder | null>(() => this.orderRead.value() ?? null);
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list());
+  readonly warehouses = computed<Warehouse[]>(() => (this.warehousesRead.value() ?? []).filter((warehouse) => warehouse.isActive));
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
-  readonly loadingOrder = signal(false);
 
   readonly hasLines = computed(() => (this.order()?.lines.length ?? 0) > 0);
 
@@ -87,15 +95,9 @@ export class GoodsReceiptNewPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.warehousesApi.list().subscribe({
-      next: (rows) => this.warehouses.set(rows.filter((warehouse) => warehouse.isActive)),
-      error: () => this.warehouses.set([]),
-    });
+    this.warehousesRead.load();
     // The orders goods can still arrive against: sent, or partly received.
-    this.purchasing.listOrders(1, 200, null, { receivable: true }).subscribe({
-      next: (page) => this.orders.set(page.rows),
-      error: () => this.orders.set([]),
-    });
+    this.ordersRead.load();
     this.form.get('orderId')?.valueChanges.subscribe((id: string) => this.selectOrder(id));
     const preset = this.orderId();
     if (preset) this.form.patchValue({ orderId: preset });
@@ -149,34 +151,28 @@ export class GoodsReceiptNewPage implements OnInit {
 
   private selectOrder(id: string): void {
     this.lines.clear();
-    this.order.set(null);
-    if (!id) return;
-    this.loadingOrder.set(true);
-    this.purchasing.getOrder(id).subscribe({
-      next: (order) => {
-        this.loadingOrder.set(false);
-        this.order.set(order);
-        for (const line of order.lines) {
-          const outstanding = round6(Number(line.quantity) - Number(line.receivedQuantity ?? 0));
-          if (!line.id || outstanding <= QUANTITY_EPSILON) continue;
-          this.lines.push(
-            this.fb.group({
-              lineId: [line.id],
-              description: [line.description],
-              ordered: [Number(line.quantity)],
-              outstanding: [outstanding],
-              quantity: [outstanding, [Validators.min(0), Validators.max(outstanding)]],
-              productId: [line.productId ?? null],
-              lots: [[] as DocumentLot[]],
-            }),
-          );
-        }
-      },
-      error: (error: unknown) => {
-        this.loadingOrder.set(false);
-        this.notifications.showHttpError(error, 'purchasing.receipts.order_load_failed');
-      },
-    });
+    this.selected.set(id);
+    if (id) this.orderRead.load();
+    else this.orderRead.clear();
+  }
+
+  private outstandingOf(order: PurchaseOrder): void {
+    this.lines.clear();
+    for (const line of order.lines) {
+      const outstanding = round6(Number(line.quantity) - Number(line.receivedQuantity ?? 0));
+      if (!line.id || outstanding <= QUANTITY_EPSILON) continue;
+      this.lines.push(
+        this.fb.group({
+          lineId: [line.id],
+          description: [line.description],
+          ordered: [Number(line.quantity)],
+          outstanding: [outstanding],
+          quantity: [outstanding, [Validators.min(0), Validators.max(outstanding)]],
+          productId: [line.productId ?? null],
+          lots: [[] as DocumentLot[]],
+        }),
+      );
+    }
   }
 
   private validate(): boolean {

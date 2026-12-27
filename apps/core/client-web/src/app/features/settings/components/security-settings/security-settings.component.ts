@@ -27,6 +27,7 @@ import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
 import { authorization } from '../../../../core/services/step-up-actions';
 import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 type SetupStep = 'INTRO' | 'EMAIL_VERIFY' | 'QR_SETUP' | 'BACKUP_CODES';
 
@@ -99,9 +100,9 @@ export class SecuritySettingsComponent implements OnInit {
   protected readonly HardDriveIcon = HardDrive;
   readonly registeringPasskey = signal(false);
 
+  protected readonly passkeysRead = refreshable(() => this.authService.listPasskeys());
   /** The account's registered passkeys, and the UI state for renaming/removing them. */
-  readonly passkeys = signal<Passkey[]>([]);
-  readonly passkeysLoading = signal(false);
+  readonly passkeys = computed<Passkey[]>(() => this.passkeysRead.value() ?? []);
   readonly editingPasskeyId = signal<string | null>(null);
   readonly editingPasskeyName = signal('');
   readonly removingPasskeyId = signal<string | null>(null);
@@ -131,7 +132,7 @@ export class SecuritySettingsComponent implements OnInit {
         { defaultValue: undefined },
       );
       // A new credential was (or may have been) added; refresh the managed list either way.
-      this.loadPasskeys();
+      this.passkeysRead.load();
     } catch {
       // Already reported by AuthService (or the step-up prompt).
     } finally {
@@ -177,8 +178,11 @@ export class SecuritySettingsComponent implements OnInit {
   backupCodes = signal<string[]>([]);
   hasSavedBackupCodes = signal(false);
 
+  protected readonly sessionsRead = refreshable(() =>
+    this.securityService.getActiveSessions().pipe(leaveToWindow(), takeUntilDestroyed(this.destroyRef)),
+  );
   // Sessions
-  sessions = signal<Session[]>([]);
+  sessions = computed<Session[]>(() => this.sessionsRead.value() ?? []);
   expandedSessionId = signal<string | null>(null);
 
   /** Sessions grouped by device — browser, system and kind — current group first (QA M-10). */
@@ -244,7 +248,7 @@ export class SecuritySettingsComponent implements OnInit {
     }).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
       next: () => {
-        this.loadSessions();
+        this.sessionsRead.load();
         this.notificationService.showSuccess('auth.other_sessions_have_closed');
       },
       error: () => this.notificationService.showError('settings.security.errors.revoke_failed'),
@@ -259,26 +263,8 @@ export class SecuritySettingsComponent implements OnInit {
 
   ngOnInit() {
     this.is2faEnabled.set(!!this.currentUser()?.isTwoFactorEnabled);
-    this.loadSessions();
-    this.loadPasskeys();
-  }
-
-  loadSessions() {
-    this.securityService.getActiveSessions()
-      .pipe(leaveToWindow(), takeUntilDestroyed(this.destroyRef))
-      .subscribe(sessions => this.sessions.set(sessions));
-  }
-
-  // --- Passkeys ---
-
-  loadPasskeys() {
-    this.passkeysLoading.set(true);
-    this.authService.listPasskeys()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (passkeys) => { this.passkeys.set(passkeys); this.passkeysLoading.set(false); },
-        error: () => this.passkeysLoading.set(false),
-      });
+    this.sessionsRead.load();
+    this.passkeysRead.load();
   }
 
   /** The label to show: the owner's name, or a fallback derived from the sync state. */
@@ -304,7 +290,7 @@ export class SecuritySettingsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {
-          this.passkeys.update((list) => list.map((p) => (p.id === updated.id ? updated : p)));
+          this.passkeysRead.update((list) => list.map((p) => (p.id === updated.id ? updated : p)));
           this.cancelRenamePasskey();
           this.notificationService.showSuccess('settings.security.passkey_renamed');
         },
@@ -323,7 +309,7 @@ export class SecuritySettingsComponent implements OnInit {
     ).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
       next: () => {
-        this.passkeys.update((list) => list.filter((p) => p.id !== passkey.id));
+        this.passkeysRead.update((list) => list.filter((p) => p.id !== passkey.id));
         this.removingPasskeyId.set(null);
         this.notificationService.showSuccess('settings.security.passkey_removed');
       },
@@ -494,7 +480,7 @@ export class SecuritySettingsComponent implements OnInit {
     }).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
       next: () => {
-        this.loadSessions();
+        this.sessionsRead.load();
         this.notificationService.showSuccess('settings.security.session_revoked');
       },
       error: () => this.notificationService.showError('settings.security.errors.revoke_failed')

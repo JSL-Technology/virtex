@@ -30,6 +30,7 @@ const TEMPLATE_TYPES: readonly DocumentTemplateType[] = ['INVOICE', 'QUOTE', 'EM
 export type RepositoryView = 'files' | 'templates';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The tenant's document repository.
@@ -94,10 +95,17 @@ export class RepositoryPage {
 
   /** Where we are. Null is the root. */
   readonly currentFolderId = signal<string | null>(null);
-  readonly breadcrumb = signal<DocumentNode[]>([]);
-  readonly items = signal<DocumentNode[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  /** The folder on screen: the templates view is of the whole library. */
+  private readonly folder = computed(() => (this.inTemplates() ? null : this.currentFolderId()));
+  private readonly trailRead = refreshable(() => this.documents.breadcrumb(this.folder()!));
+  readonly breadcrumb = computed<DocumentNode[]>(() => this.trailRead.value() ?? []);
+  protected readonly listRead = refreshable(() => {
+    const search = this.search() || undefined;
+    if (!this.inTemplates()) return this.documents.list({ parentId: this.currentFolderId(), search });
+    const type = this.templateFilter();
+    return this.documents.list(type ? { templateType: type, search } : { templatesOnly: true, search });
+  });
+  readonly items = computed<DocumentNode[]>(() => this.listRead.value()?.rows ?? []);
   readonly busy = signal(false);
 
   /**
@@ -295,40 +303,9 @@ export class RepositoryPage {
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   private reload(): void {
-    this.loading.set(true);
-    this.failed.set(false);
-
-    const query = this.inTemplates()
-      ? {
-          // One or the other: the server reads `templatesOnly` as «any kind but NONE», which would
-          // override a specific kind if both were sent.
-          ...(this.templateFilter() ? { templateType: this.templateFilter() as DocumentTemplateType } : { templatesOnly: true }),
-          search: this.search() || undefined,
-        }
-      : { parentId: this.currentFolderId(), search: this.search() || undefined };
-    this.documents
-      .list(query)
-      .subscribe({
-        next: (page) => {
-          this.items.set(page.rows);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.items.set([]);
-          this.loading.set(false);
-          this.failed.set(true);
-        },
-      });
-
-    const folderId = this.inTemplates() ? null : this.currentFolderId();
-    if (folderId) {
-      this.documents.breadcrumb(folderId).subscribe({
-        next: (trail) => this.breadcrumb.set(trail),
-        error: () => this.breadcrumb.set([]),
-      });
-    } else {
-      this.breadcrumb.set([]);
-    }
+    this.listRead.load();
+    if (this.folder()) this.trailRead.load();
+    else this.trailRead.clear();
   }
 
   private fail(error: unknown): void {

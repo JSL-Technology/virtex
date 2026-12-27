@@ -1,13 +1,12 @@
-import { Component, ChangeDetectionStrategy, OnInit, computed, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { Component, ChangeDetectionStrategy, OnInit, computed, inject } from '@angular/core';
 import { LucideAngularModule, Clock } from 'lucide-angular';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { CustomersService } from '../../../core/api/customers.service';
-import { ErrorHandlerService } from '../../../core/services/error-handler.service';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 interface PaymentTermInUse {
   name: string;
@@ -44,15 +43,12 @@ export class PaymentTermsPage implements OnInit {
   protected readonly ClockIcon = Clock;
 
   private readonly customers = inject(CustomersService);
-  private readonly errors = inject(ErrorHandlerService);
 
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  private readonly rows = signal<{ paymentTerms?: string | null; paymentTermDays?: number | null }[]>([]);
+  protected readonly customersRead = refreshable(() => this.customers.getCustomers());
 
   readonly terms = computed<PaymentTermInUse[]>(() => {
     const byName = new Map<string, PaymentTermInUse>();
-    for (const row of this.rows()) {
+    for (const row of this.customersRead.value() ?? []) {
       const name = (row.paymentTerms ?? '').trim();
       const days = row.paymentTermDays ?? null;
       if (!name && days === null) continue;
@@ -70,21 +66,6 @@ export class PaymentTermsPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.customers.getCustomers().subscribe({
-      next: (list) => {
-        this.rows.set(list ?? []);
-        this.loading.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.error.set(this.errors.keyFor(err));
-        this.loading.set(false);
-      },
-    });
+    this.customersRead.load();
   }
 }

@@ -1,4 +1,4 @@
-@if (!failed() && visible().length) {
+@if (!messagesRead.error() && visible().length) {
   <section class="mail-inbox card" [attr.aria-label]="k('inbound_mail.inbox_title', purpose()) | translate">
     <h3 class="mail-inbox__title">
       <lucide-icon [img]="MailIcon" size="16" aria-hidden="true"></lucide-icon>

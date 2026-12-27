@@ -2,10 +2,8 @@
   titleKey="inventory.categories.categories"
   subtitleKey="inventory.categories.organize_your_products_into_categories"
   [count]="categories().length"
-  [loading]="loading()"
-  [error]="failed() ? 'common.load_failed' : null"
+  [read]="categoriesRead"
   [empty]="isEmpty()"
-  (reload)="reload()"
 >
   <button appEditOnly
     listActions

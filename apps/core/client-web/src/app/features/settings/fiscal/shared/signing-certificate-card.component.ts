@@ -11,6 +11,7 @@ import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { VxFileInputComponent } from '../../../../shared/components/file-input/file-input.component';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * The certificate that signs the company's electronic documents — in any market whose regime signs
@@ -54,7 +55,10 @@ export class SigningCertificateCardComponent {
   /** A certificate was loaded or switched off: readiness should be read again. */
   readonly changed = output<void>();
 
-  readonly certificates = signal<FiscalCertificateView[]>([]);
+  protected readonly certificatesRead = refreshable(() => this.einvoicing.listCertificates(), {
+    failed: 'settings.fiscal.certificates_could_not_loaded',
+  });
+  readonly certificates = computed<FiscalCertificateView[]>(() => this.certificatesRead.value() ?? []);
   readonly uploading = signal(false);
   readonly selectedFile = signal<File | null>(null);
 
@@ -86,14 +90,7 @@ export class SigningCertificateCardComponent {
     effect(() => {
       if (!this.required() || !this.allowed() || this.loaded) return;
       this.loaded = true;
-      untracked(() => this.load());
-    });
-  }
-
-  private load(): void {
-    this.einvoicing.listCertificates().subscribe({
-      next: (rows) => this.certificates.set(rows),
-      error: () => this.notifications.showError('settings.fiscal.certificates_could_not_loaded'),
+      untracked(() => this.certificatesRead.load());
     });
   }
 
@@ -120,7 +117,7 @@ export class SigningCertificateCardComponent {
         this.form.reset();
         this.selectedFile.set(null);
         this.uploading.set(false);
-        this.load();
+        this.certificatesRead.load();
         this.changed.emit();
       },
       error: (err) => {
@@ -136,7 +133,7 @@ export class SigningCertificateCardComponent {
     this.einvoicing.deactivateCertificate(certificate, consent).subscribe({
       next: () => {
         this.notifications.showInfo('settings.fiscal.certificate_deactivated');
-        this.load();
+        this.certificatesRead.load();
         this.changed.emit();
       },
       error: (error: unknown) => this.notifications.showHttpError(error, 'settings.fiscal.certificate_could_not_deactivated'),

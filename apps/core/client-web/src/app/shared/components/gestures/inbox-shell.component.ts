@@ -1,11 +1,13 @@
-import { ChangeDetectionStrategy, Component, TemplateRef, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, TemplateRef, computed, input } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, CheckCircle } from 'lucide-angular';
 import { injectMissingReads } from '../../../core/http/reads/window-surface';
 import type { InboxItem, InboxSection } from '../../../core/inbox/inbox-item';
 import { VxErrorStateComponent } from '../feedback/error-state.component';
+import { VxRefreshingComponent } from '../feedback/refreshing.component';
 import { VxUnknownStateComponent } from '../feedback/unknown-state.component';
 import { InboxListComponent } from './inbox-list.component';
+import { ReadShell } from './read-shell';
 
 export type { InboxAction, InboxItem, InboxSection } from '../../../core/inbox/inbox-item';
 
@@ -33,25 +35,19 @@ export type { InboxAction, InboxItem, InboxSection } from '../../../core/inbox/i
 @Component({
   selector: 'vx-inbox-shell',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, InboxListComponent, VxErrorStateComponent, VxUnknownStateComponent],
+  imports: [TranslateModule, LucideAngularModule, InboxListComponent, VxErrorStateComponent, VxRefreshingComponent, VxUnknownStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inbox-shell.component.html',
   styleUrls: ['./inbox-shell.component.scss'],
 })
-export class InboxShellComponent {
+export class InboxShellComponent extends ReadShell {
   readonly titleKey = input.required<string>();
   readonly subtitleKey = input<string | null>(null);
 
   readonly sections = input.required<InboxSection[]>();
 
-  readonly loading = input(false);
-  /** Clave i18n o mensaje ya localizado; ver `ListShellComponent.error`. */
-  readonly error = input<string | null>(null);
-
   /** Plantilla de las acciones de un elemento. Recibe el `InboxItem` como `$implicit`. */
   readonly itemActions = input<TemplateRef<{ $implicit: InboxItem }> | null>(null);
-
-  readonly reload = output<void>();
 
   private readonly reads = injectMissingReads();
 
@@ -69,8 +65,8 @@ export class InboxShellComponent {
   }
 
   protected readonly state = computed<'loading' | 'error' | 'unknown' | 'clear' | 'content'>(() => {
-    if (this.loading()) return 'loading';
-    if (this.error()) return 'error';
+    if (this.waiting()) return 'loading';
+    if (this.failure()) return 'error';
     // «Todo al día» es la respuesta buena, y solo se da cuando se sabe (V-22).
     if (this.pending() === 0 && !this.sections().some((section) => section.incomplete)) return this.reads.some() ? 'unknown' : 'clear';
     return 'content';

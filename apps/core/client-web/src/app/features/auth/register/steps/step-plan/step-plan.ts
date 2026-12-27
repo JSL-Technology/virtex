@@ -57,7 +57,7 @@ export class StepPlan {
     // Re-quote whenever the market changes. The catalogue is priced per country, so a plan card
     // rendered before the country was chosen is a price for a different market.
     effect(() => {
-      const code = this.countryService.currentCountry()?.countryCode;
+      const code = this.countryService.chosen()?.countryCode;
       if (code) this.billingService.loadPlans(code);
     });
 
@@ -102,11 +102,11 @@ export class StepPlan {
     }));
   });
 
-  plansState = this.billingService.plansState;
+  protected readonly plansRead = this.billingService.plansRead;
 
   /** BCP 47 tag for formatting: the country's own locale where known, else the UI language. */
   private localeFor(currency: string): string {
-    const config = this.countryService.currentCountry();
+    const config = this.countryService.chosen();
     if (config?.currency === currency && config.locale) return config.locale;
     return this.languageService.currentLang() ?? 'es';
   }
@@ -120,7 +120,7 @@ export class StepPlan {
   }
 
   retry(): void {
-    this.billingService.loadPlans();
+    this.plansRead.load();
   }
 
   selectPlan(planId: string) {

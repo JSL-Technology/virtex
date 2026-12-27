@@ -504,6 +504,11 @@
     "en": "Refresh",
     "pt": "Atualizar"
   },
+  "common.refreshing": {
+    "es": "Actualizando…",
+    "en": "Refreshing…",
+    "pt": "Atualizando…"
+  },
   "common.retry": {
     "es": "Reintentar",
     "en": "Try again",

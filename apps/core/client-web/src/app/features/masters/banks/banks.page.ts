@@ -14,6 +14,7 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The tenant's bank catalogue: the institutions it deals with.
@@ -51,12 +52,15 @@ export class BanksPage implements OnInit {
   protected readonly DeleteIcon = Trash2;
   protected readonly ImportIcon = Landmark;
 
-  readonly banks = signal<Bank[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly banksRead = refreshable(() => this.treasury.listBanks(), { failed: 'masters.banks.load_failed' });
+  readonly banks = computed<Bank[]>(() => this.banksRead.value() ?? []);
   readonly busy = signal(false);
+  protected readonly referenceRead = refreshable(() => this.treasury.referenceBanks());
   /** What the official list for the company's country would add; null until known or when absent. */
-  readonly reference = signal<ReferenceBanksStatus | null>(null);
+  readonly reference = computed<ReferenceBanksStatus | null>(() => {
+    const status = this.referenceRead.value();
+    return status === undefined ? null : status.available > 0 ? status : null;
+  });
   readonly importing = signal(false);
   /** «República Dominicana», in the reader's language. */
   readonly referenceCountry = computed(() => this.countryNames.nameOf(this.reference()?.country));
@@ -70,27 +74,8 @@ export class BanksPage implements OnInit {
   }
 
   load(): void {
-    this.loadReference();
-    this.loading.set(true);
-    this.error.set(null);
-    this.treasury.listBanks().subscribe({
-      next: (banks) => {
-        this.banks.set(banks);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(error, 'masters.banks.load_failed'));
-        this.loading.set(false);
-      },
-    });
-  }
-
-  /** Whether there is an official list to import from; a failure only hides the offer. */
-  loadReference(): void {
-    this.treasury.referenceBanks().subscribe({
-      next: (status) => this.reference.set(status.available > 0 ? status : null),
-      error: () => this.reference.set(null),
-    });
+    this.referenceRead.load();
+    this.banksRead.load();
   }
 
   importReference(): void {

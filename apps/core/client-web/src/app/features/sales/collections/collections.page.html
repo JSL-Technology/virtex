@@ -2,12 +2,12 @@
   titleKey="collections.title"
   subtitleKey="collections.subtitle"
   [count]="worklist()?.total ?? null"
-  [loading]="loading() && !worklist()"
-  [error]="error()"
-  [empty]="!loading() && !items().length"
-  (reload)="load()"
+  [loading]="worklistRead.loading() && !worklist()"
+  [error]="worklistRead.error()"
+  [empty]="!worklistRead.loading() && !items().length"
+  (reload)="worklistRead.load()"
 >
-  <button listActions type="button" class="secondary-button" [disabled]="loading()" (click)="load()">
+  <button listActions type="button" class="secondary-button" [disabled]="worklistRead.loading()" (click)="worklistRead.load()">
     <lucide-icon [img]="RefreshIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'collections.refresh' | translate }}</span>
   </button>

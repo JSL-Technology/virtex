@@ -5,7 +5,7 @@
   "
   [subtitle]="'inventory.product_form.fill_details_your_product_service' | translate"
   [dirty]="productForm.dirty"
-  [saving]="isLoading()"
+  [saving]="working()"
   [invalid]="productForm.invalid"
   [problems]="problems()"
   [form]="productForm"
@@ -252,7 +252,7 @@
               <!-- The unit a document quantifies this item in; the e-CF maps it to the authority's code. -->
               <select id="unitOfMeasure" formControlName="unitOfMeasure">
                 @for (unit of unitOptions(); track unit.symbol) {
-                  <option [value]="unit.symbol">{{ unit.symbol }} · {{ unit.name ?? (unit.nameKey ?? '' | translate) }}</option>
+                  <option [value]="unit.symbol">{{ unit.label }}</option>
                 }
               </select>
             </div>
@@ -276,7 +276,7 @@
                   <select id="purchaseUnitOfMeasure" formControlName="purchaseUnitOfMeasure">
                     <option [ngValue]="null">{{ 'inventory.product_form.same_as_stock_unit' | translate: { unit: stockUnit() } }}</option>
                     @for (unit of otherUnits(); track unit.symbol) {
-                      <option [ngValue]="unit.symbol">{{ unit.symbol }} · {{ unit.name ?? (unit.nameKey ?? '' | translate) }}</option>
+                      <option [ngValue]="unit.symbol">{{ unit.label }}</option>
                     }
                   </select>
                 </div>
@@ -285,7 +285,7 @@
                   <select id="salesUnitOfMeasure" formControlName="salesUnitOfMeasure">
                     <option [ngValue]="null">{{ 'inventory.product_form.same_as_stock_unit' | translate: { unit: stockUnit() } }}</option>
                     @for (unit of otherUnits(); track unit.symbol) {
-                      <option [ngValue]="unit.symbol">{{ unit.symbol }} · {{ unit.name ?? (unit.nameKey ?? '' | translate) }}</option>
+                      <option [ngValue]="unit.symbol">{{ unit.label }}</option>
                     }
                   </select>
                 </div>
@@ -307,7 +307,7 @@
                           [value]="row.unitOfMeasure" (change)="setPackaging(i, { unitOfMeasure: $any($event.target).value })">
                           <option value="">{{ 'inventory.product_form.packaging_choose' | translate }}</option>
                           @for (unit of otherUnits(); track unit.symbol) {
-                            <option [value]="unit.symbol" [selected]="row.unitOfMeasure === unit.symbol">{{ unit.symbol }} · {{ unit.name ?? (unit.nameKey ?? '' | translate) }}</option>
+                            <option [value]="unit.symbol" [selected]="row.unitOfMeasure === unit.symbol">{{ unit.label }}</option>
                           }
                         </select>
                       </td>

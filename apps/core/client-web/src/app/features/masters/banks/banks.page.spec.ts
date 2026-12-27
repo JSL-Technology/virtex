@@ -67,7 +67,7 @@ describe('BanksPage', () => {
 
   afterEach(() => {
     // Every load also asks whether there is an official list to offer; these tests do not care.
-    http.match(REFERENCE).forEach((request) => request.flush(noReference));
+    http.match(REFERENCE).filter((request) => !request.cancelled).forEach((request) => request.flush(noReference));
     http.verify();
     jest.clearAllMocks();
   });

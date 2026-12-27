@@ -24,6 +24,7 @@ import {
 } from '../data/exchange-rates.service';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { VxFileInputComponent } from '../../../shared/components/file-input/file-input.component';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -70,11 +71,28 @@ export class ExchangeRatesPage implements OnInit {
   protected readonly DeleteIcon = Trash2;
   protected readonly rateTypes = EXCHANGE_RATE_TYPES;
 
-  readonly rows = signal<ExchangeRateRow[]>([]);
-  readonly currencies = signal<Currency[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly total = signal(0);
+  protected readonly rowsRead = refreshable(
+    () =>
+      this.rates.history({
+        currency: this.currencyFilter() || null,
+        rateType: this.typeFilter() || null,
+        scope: this.scopeFilter(),
+        from: this.fromFilter() || null,
+        to: this.toFilter() || null,
+        page: this.page(),
+        limit: this.limit(),
+      }),
+    {
+      failed: 'currencies.rates.load_failed',
+    },
+  );
+  readonly rows = computed<ExchangeRateRow[]>(() => this.rowsRead.value()?.items ?? []);
+  protected readonly currenciesRead = refreshable(() => this.currenciesApi.getCurrencies());
+  readonly currencies = computed<Currency[]>(() => {
+    const list = this.currenciesRead.value();
+    return list === undefined ? [] : [...(list ?? [])].sort((a, b) => a.code.localeCompare(b.code));
+  });
+  readonly total = computed(() => this.rowsRead.latest()?.total ?? 0);
   readonly page = signal(1);
   readonly limit = signal(100);
   readonly currencyFilter = signal('');
@@ -83,21 +101,32 @@ export class ExchangeRatesPage implements OnInit {
   /** The dates the rates are listed for, both ends optional; bound two ways with the period field. */
   readonly fromFilter = signal<string | null>(null);
   readonly toFilter = signal<string | null>(null);
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
+  readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
 
   readonly recording = signal(false);
   readonly saving = signal(false);
   readonly importing = signal(false);
   readonly importText = signal('');
   readonly importPreview = computed(() => parseRateTable(this.importText()));
-  readonly resolved = signal<ResolvedRate | null>(null);
-  readonly resolveError = signal<string | null>(null);
+  /** The rate a document of that day would convert at: looked up on request. */
+  private readonly wanted = signal<{ from: string; to: string; date: string; rateType: ExchangeRateType | null } | null>(null);
+  protected readonly resolvedRead = refreshable(
+    () => {
+      const { from, to, date, rateType } = this.wanted()!;
+      return this.rates.resolve(from, to, date, rateType);
+    },
+    { failed: 'currencies.rates.no_rate' },
+  );
+  readonly resolved = computed<ResolvedRate | null>(() => this.resolvedRead.value() ?? null);
 
   /** The company's functional currency: what a rate is usually quoted into. */
   readonly baseCurrency = computed(() => this.locale.currency());
 
   /** Who publishes the official rate in the company's currency, and whether it arrives on its own (FINB-03). */
-  readonly officialSource = signal<OfficialRateSource | null>(null);
+  private readonly sourcesRead = refreshable(() => this.rates.officialSources());
+  readonly officialSource = computed<OfficialRateSource | null>(
+    () => this.sourcesRead.value()?.find((source) => source.quoteCurrency === this.baseCurrency()) ?? null,
+  );
   /** Which of the three things the company is told: it arrives on its own, not yet, or it is entered here. */
   readonly officialSourceState = computed<'automatic' | 'not_active' | 'manual' | null>(() => {
     const source = this.officialSource();
@@ -126,15 +155,8 @@ export class ExchangeRatesPage implements OnInit {
     const base = this.baseCurrency() ?? '';
     this.form.patchValue({ toCurrency: base });
     this.lookup.patchValue({ to: base });
-    this.rates.officialSources().subscribe({
-      next: (sources) => this.officialSource.set(sources.find((source) => source.quoteCurrency === base) ?? null),
-      // Where the official rate comes from is a help, not the page: without it the page works as before.
-      error: () => this.officialSource.set(null),
-    });
-    this.currenciesApi.getCurrencies().subscribe({
-      next: (list) => this.currencies.set([...(list ?? [])].sort((a, b) => a.code.localeCompare(b.code))),
-      error: () => this.currencies.set([]),
-    });
+    this.sourcesRead.load();
+    this.currenciesRead.load();
     this.load();
   }
 
@@ -142,29 +164,7 @@ export class ExchangeRatesPage implements OnInit {
     //  An inverted period has no rates: the field says so, and the list stays as it was rather
     //  than turning into an empty one that reads as «no rates» — whichever filter asked.
     if (!orderedRange({ from: this.fromFilter(), to: this.toFilter() })) return;
-    this.loading.set(true);
-    this.error.set(null);
-    this.rates
-      .history({
-        currency: this.currencyFilter() || null,
-        rateType: this.typeFilter() || null,
-        scope: this.scopeFilter(),
-        from: this.fromFilter() || null,
-        to: this.toFilter() || null,
-        page: this.page(),
-        limit: this.limit(),
-      })
-      .subscribe({
-        next: (result) => {
-          this.rows.set(result.items);
-          this.total.set(result.total);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'currencies.rates.load_failed'));
-          this.loading.set(false);
-        },
-      });
+    this.rowsRead.load();
   }
 
   applyFilters(): void {
@@ -263,13 +263,12 @@ export class ExchangeRatesPage implements OnInit {
   resolve(): void {
     const raw = this.lookup.getRawValue();
     if (this.lookup.invalid) return;
-    this.resolveError.set(null);
-    this.resolved.set(null);
-    this.rates
-      .resolve((raw.from ?? '').toUpperCase(), (raw.to ?? '').toUpperCase(), raw.date as string, (raw.rateType || null) as ExchangeRateType | null)
-      .subscribe({
-        next: (result) => this.resolved.set(result),
-        error: (error: unknown) => this.resolveError.set(this.notifications.httpErrorMessage(error, 'currencies.rates.no_rate')),
-      });
+    this.wanted.set({
+      from: (raw.from ?? '').toUpperCase(),
+      to: (raw.to ?? '').toUpperCase(),
+      date: raw.date as string,
+      rateType: (raw.rateType || null) as ExchangeRateType | null,
+    });
+    this.resolvedRead.load();
   }
 }

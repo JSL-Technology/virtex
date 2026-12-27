@@ -5,11 +5,9 @@
   [subtitle]="documentSubtitle()"
   [statusKey]="statusKey()"
   [statusTone]="statusTone()"
-  [loading]="loading()"
-  [error]="failed() ? 'payroll.run_not_found' : null"
+  [read]="runRead"
   backLabelKey="payroll.runs.title"
   (back)="back()"
-  (reload)="reload()"
 >
   <ng-container documentActions>
     <vx-action-bar [actions]="actions()" [busy]="busy()" [unsaved]="inputsDirty()" />
@@ -32,6 +30,9 @@
               }
             </select>
           </label>
+          @if (cashRead.error(); as error) {
+            <p class="field-error" role="alert">{{ error }}</p>
+          }
           <p class="section-note">
             {{ 'payroll.runs.pay_amount' | translate }}: <strong>{{ payrollRun.totalNet | vxMoney: payrollRun.currencyCode }}</strong>
           </p>

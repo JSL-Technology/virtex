@@ -2,10 +2,8 @@
   titleKey="currencies.rates.title"
   subtitleKey="currencies.rates.subtitle"
   [count]="total()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="rowsRead"
   [empty]="empty()"
-  (reload)="load()"
 >
   <button listActions *appHasPermission="'exchange_rates:manage'" type="button" class="secondary-button" (click)="importing.set(!importing()); recording.set(false)">
     <lucide-icon [img]="ImportIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -196,7 +194,7 @@
             }
           </span>
         }
-        @if (resolveError(); as message) {
+        @if (resolvedRead.error(); as message) {
           <span class="negative">{{ message }}</span>
         }
       </div>
@@ -248,7 +246,7 @@
     [pageSize]="limit()"
     [total]="total()"
     [pageSizes]="[50, 100, 250]"
-    [disabled]="loading()"
+    [disabled]="rowsRead.loading()"
     (pageChange)="goToPage($event)"
     (pageSizeChange)="changePageSize($event)"
   />

@@ -56,7 +56,7 @@ export class VxLifecycleStripComponent {
   readonly status = input.required<string>();
 
   constructor() {
-    void this.lifecycles.load();
+    this.lifecycles.load();
   }
 
   private readonly lifecycle = computed(() =>

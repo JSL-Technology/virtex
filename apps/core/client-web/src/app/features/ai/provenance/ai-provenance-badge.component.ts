@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { TranslatePipe } from '@ngx-translate/core';
 import { composeKey } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { VxBadgeComponent } from '../../../shared/components/badge/badge.component';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 export type AiProvenanceSource = 'AI_COPILOT' | 'AI_CAPTURE' | 'AI_AGENT' | 'AI_RECONCILIATION' | 'AI_MAIL' | 'AI_MCP';
 
@@ -44,19 +45,16 @@ export class AiProvenanceBadgeComponent {
   readonly entityType = input.required<string>();
   readonly entityId = input<string | null | undefined>(null);
 
-  readonly provenance = signal<AiProvenance[]>([]);
+  private readonly provenanceRead = refreshable(() =>
+    this.http.get<AiProvenance[] | null>(`${environment.apiUrl}/ai/provenance/${encodeURIComponent(this.entityType())}/${encodeURIComponent(this.entityId()!)}`),
+  );
+  readonly provenance = computed<AiProvenance[]>(() => this.provenanceRead.value() ?? []);
   protected readonly k = composeKey;
 
   constructor() {
-    effect((onCleanup) => {
-      const id = this.entityId();
-      const type = this.entityType();
-      this.provenance.set([]);
-      if (!id) return;
-      const request = this.http
-        .get<AiProvenance[]>(`${environment.apiUrl}/ai/provenance/${encodeURIComponent(type)}/${encodeURIComponent(id)}`)
-        .subscribe({ next: (rows) => this.provenance.set(rows ?? []), error: () => this.provenance.set([]) });
-      onCleanup(() => request.unsubscribe());
+    effect(() => {
+      if (this.entityId()) this.provenanceRead.load();
+      else this.provenanceRead.clear();
     });
   }
 

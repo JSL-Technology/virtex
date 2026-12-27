@@ -148,6 +148,7 @@
 //  se quedaba en cero y «Tipos de cambio» decía «1–2 de 2» sin enseñar ninguna tasa (auditoría V-15).
 //  En un teléfono no hay sitio para dos desplazamientos: se desplaza la página.
 .ls__body {
+  position: relative;
   flex: 1;
   min-height: 18rem;
   contain: size;

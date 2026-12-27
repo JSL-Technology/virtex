@@ -1,12 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of, startWith, switchMap } from 'rxjs';
+import { refreshable } from '../../../core/http/reads/refreshable';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import {
@@ -46,7 +45,7 @@ const STATUS_TONE: Record<PurchaseRequisitionStatus, VxTone> = {
   templateUrl: './requisitions.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RequisitionsPage {
+export class RequisitionsPage implements OnInit {
   private readonly menuIntents = inject(DocumentIntentService);
   private readonly menuNavigation = inject(NavigationActionsService);
 
@@ -58,7 +57,7 @@ export class RequisitionsPage {
       const path = `/purchasing/requisitions/${req.id}/edit`;
       return [
         ...rowSections(purchaseRequisitionActions(req, (action) => this.menuIntents.request(path, action))),
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.refresh() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.requisitionsRead.load() }] },
       ];
     },
   };
@@ -70,23 +69,12 @@ export class RequisitionsPage {
 
   protected readonly PlusCircleIcon = PlusCircle;
 
-  /** Bumped to ask again — the row menu's «Refrescar». */
-  private readonly refreshTick = signal(0);
+  protected readonly requisitionsRead = refreshable(() => this.purchasing.listRequisitions());
+  readonly requisitions = computed<PurchaseRequisition[]>(() => this.requisitionsRead.value()?.rows ?? []);
 
-  refresh(): void {
-    this.refreshTick.update((tick) => tick + 1);
+  ngOnInit(): void {
+    this.requisitionsRead.load();
   }
-
-  private readonly page = toSignal(
-    toObservable(this.refreshTick).pipe(
-      switchMap(() => this.purchasing.listRequisitions().pipe(catchError(() => of(null)), startWith(undefined))),
-    ),
-    { initialValue: undefined },
-  );
-
-  readonly requisitions = computed<PurchaseRequisition[]>(() => this.page()?.rows ?? []);
-  readonly loading = computed(() => this.page() === undefined);
-  readonly failed = computed(() => this.page() === null);
 
   statusTone(status: PurchaseRequisitionStatus): VxTone {
     return STATUS_TONE[status] ?? 'neutral';

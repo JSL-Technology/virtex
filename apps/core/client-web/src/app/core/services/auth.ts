@@ -936,6 +936,7 @@ export class AuthService {
   async registerPasskey(): Promise<void> {
     try {
       // 1. Get options from backend
+      // screen-reads-allow: one step of an action, not something a screen shows.
       const options = await firstValueFrom(this.http.get<PublicKeyCredentialCreationOptionsJSON>(`${this.apiUrl}/webauthn/register/options`));
 
       // 2. Pass options to browser

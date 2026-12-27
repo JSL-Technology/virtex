@@ -6,7 +6,7 @@ import {
   OnInit,
   ChangeDetectionStrategy,
   inject,
-  signal,
+  computed, signal,
   input,
   ChangeDetectorRef,
   DestroyRef,
@@ -39,11 +39,10 @@ import { UsersService } from '../../../core/api/users.service';
 import { StepUpService } from '../../../core/services/step-up.service';
 import { SecuritySettingsComponent } from '../components/security-settings/security-settings.component';
 import { PhoneVerificationModalComponent } from '../components/phone-verification-modal/phone-verification-modal.component';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 import { FileUtil } from '../../../shared/utils/file.util';
 import { samePasswordValidator, strongPasswordValidator } from '../../../shared/validators/password.validator';
-import { catchError, of } from 'rxjs';
 import { IntlPhoneInputComponent } from '../../../shared/components/intl-phone-input/intl-phone-input.component';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { PasswordStrengthComponent } from '../../../shared/components/password-strength/password-strength.component';
@@ -138,18 +137,11 @@ export class MyProfilePage implements OnInit {
   // Phone Verification State
   showPhoneModal = signal(false);
 
-  // Job Titles List (Loaded from backend) with Error Handling
-  jobTitles = toSignal(
-    this.usersService.getJobTitles().pipe(
-      catchError((err) => {
-        console.error('Failed to load job titles', err);
-        return of([] as string[]);
-      })
-    ),
-    { initialValue: [] }
-  );
+  private readonly jobTitlesRead = refreshable(() => this.usersService.getJobTitles());
+  protected readonly jobTitles = computed(() => this.jobTitlesRead.value() ?? []);
 
   ngOnInit(): void {
+    this.jobTitlesRead.load();
     const user = this.currentUser();
 
     this.profileForm = this.fb.group({

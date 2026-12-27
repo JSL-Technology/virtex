@@ -8,11 +8,11 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
-import { NotificationService } from '../../../core/services/notification';
 import { STOCK_LEVELS, StockLevel, StockOnHandRow, StockService } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Stock on hand: what each warehouse holds of each product, valued at average cost.
@@ -31,7 +31,6 @@ import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 export class StockPage implements OnInit {
   private readonly stock = inject(StockService);
   private readonly warehousesApi = inject(WarehousesService);
-  private readonly notifications = inject(NotificationService);
 
   /** From the URL: `?warehouseId=` opens the screen on one warehouse; `?level=out`, on what has run out. */
   readonly warehouseId = input<string>();
@@ -40,14 +39,28 @@ export class StockPage implements OnInit {
   protected readonly AdjustIcon = ClipboardCheck;
   protected readonly TransferIcon = ArrowLeftRight;
 
-  readonly rows = signal<StockOnHandRow[]>([]);
-  readonly warehouses = signal<Warehouse[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly total = signal(0);
+  protected readonly rowsRead = refreshable(
+    () =>
+      this.stock.onHand({
+        warehouseId: this.warehouseFilter() || null,
+        search: this.search() || undefined,
+        level: this.levelFilter() || undefined,
+        // What runs short always brings its rows at zero: they are the ones asked for.
+        includeZero: (!this.levelFilter() && this.includeZero()) || undefined,
+        page: this.page(),
+        limit: this.limit(),
+      }),
+    {
+      failed: 'inventory.stock.load_failed',
+    },
+  );
+  readonly rows = computed<StockOnHandRow[]>(() => this.rowsRead.value()?.items ?? []);
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list());
+  readonly warehouses = computed<Warehouse[]>(() => this.warehousesRead.value() ?? []);
+  readonly total = computed(() => this.rowsRead.latest()?.total ?? 0);
   /** How many products those rows are about: what the alert that leads here counts. */
-  readonly products = signal(0);
-  readonly totalValue = signal(0);
+  readonly products = computed(() => this.rowsRead.value()?.products ?? 0);
+  readonly totalValue = computed(() => this.rowsRead.value()?.totalValue ?? 0);
   readonly page = signal(1);
   readonly limit = signal(100);
   readonly search = signal('');
@@ -57,44 +70,13 @@ export class StockPage implements OnInit {
   protected readonly levels = STOCK_LEVELS;
   protected readonly k = composeKey;
 
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
+  readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
 
   ngOnInit(): void {
     this.warehouseFilter.set(this.warehouseId() ?? '');
     this.levelFilter.set(STOCK_LEVELS.find((level) => level === this.level()) ?? '');
-    this.warehousesApi.list().subscribe({
-      next: (rows) => this.warehouses.set(rows),
-      error: () => this.warehouses.set([]),
-    });
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.stock
-      .onHand({
-        warehouseId: this.warehouseFilter() || null,
-        search: this.search() || undefined,
-        level: this.levelFilter() || undefined,
-        // What runs short always brings its rows at zero: they are the ones asked for.
-        includeZero: (!this.levelFilter() && this.includeZero()) || undefined,
-        page: this.page(),
-        limit: this.limit(),
-      })
-      .subscribe({
-        next: (result) => {
-          this.rows.set(result.items);
-          this.total.set(result.total);
-          this.products.set(result.products);
-          this.totalValue.set(result.totalValue);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'inventory.stock.load_failed'));
-          this.loading.set(false);
-        },
-      });
+    this.warehousesRead.load();
+    this.rowsRead.load();
   }
 
   onSearch(term: string): void {
@@ -104,12 +86,12 @@ export class StockPage implements OnInit {
 
   applyFilters(): void {
     this.page.set(1);
-    this.load();
+    this.rowsRead.load();
   }
 
   goToPage(page: number): void {
     this.page.set(page);
-    this.load();
+    this.rowsRead.load();
   }
 
   changePageSize(size: number): void {

@@ -14,6 +14,7 @@ import { PaymentMethodsService } from '../../../core/api/payment-methods.service
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxNameTranslationsComponent } from '../../../shared/components/name-translations';
 import { PAYMENT_SETTLEMENT_KINDS, type LocalizedName, type PaymentMethodRow, type PaymentSettlementKind } from '@virtex/shared/types';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The company's payment methods.
@@ -58,9 +59,8 @@ export class PaymentMethodsPage implements OnInit {
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly kinds = PAYMENT_SETTLEMENT_KINDS;
 
-  readonly methods = signal<PaymentMethodRow[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly methodsRead = refreshable(() => this.api.list(), { failed: 'masters.payment_methods.load_failed' });
+  readonly methods = computed<PaymentMethodRow[]>(() => this.methodsRead.value() ?? []);
   readonly busy = signal(false);
 
   /** `'new'`, a method's id while it is edited, or null. One editor at a time. */
@@ -93,22 +93,7 @@ export class PaymentMethodsPage implements OnInit {
   readonly translating = signal(false);
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.api.list().subscribe({
-      next: (rows) => {
-        this.methods.set(rows);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(err, 'masters.payment_methods.load_failed'));
-        this.loading.set(false);
-      },
-    });
+    this.methodsRead.load();
   }
 
   kindLabel(kind: PaymentSettlementKind): string {
@@ -175,7 +160,7 @@ export class PaymentMethodsPage implements OnInit {
         this.notifications.showSuccess(
           editing === 'new' ? 'masters.payment_methods.created' : 'masters.payment_methods.updated',
         );
-        this.load();
+        this.methodsRead.load();
       },
       error: (err: unknown) => {
         this.busy.set(false);
@@ -194,7 +179,7 @@ export class PaymentMethodsPage implements OnInit {
           method.isActive ? 'masters.payment_methods.retired' : 'masters.payment_methods.reinstated',
           { name: method.name },
         );
-        this.load();
+        this.methodsRead.load();
       },
       error: (err: unknown) => {
         this.busy.set(false);

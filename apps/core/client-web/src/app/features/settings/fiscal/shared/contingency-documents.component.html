@@ -45,12 +45,12 @@
       }
     }
 
-    @if (failed()) {
+    @if (pageRead.error(); as why) {
       <p role="alert">
-        {{ 'settings.fiscal.contingency.load_failed' | translate }}
-        <button type="button" class="text-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+        {{ why }}
+        <button type="button" class="text-button" (click)="pageRead.load()">{{ 'common.retry' | translate }}</button>
       </p>
-    } @else if (page(); as shown) {
+    } @else if (pageRead.value(); as shown) {
       @if (shown.items.length === 0) {
         <p class="section-note">{{ 'settings.fiscal.contingency.no_documents' | vxNone }}</p>
       } @else {

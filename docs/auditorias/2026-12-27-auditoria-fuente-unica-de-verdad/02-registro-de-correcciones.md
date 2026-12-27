@@ -225,3 +225,60 @@ Eran 13 y ahora son 11, porque dos no servían: «Gasto por Depreciación» y «
 - La factura de venta todavía acepta por la API un producto retirado del catálogo; la caja lo rechaza. El campo ya no lo ofrece.
 
 **Control.** `verify:single-source` (regla `choices`), con nueve archivos de Contabilidad apuntados como pendientes: falla cuando dejen de hacer falta.
+
+## FU-48 · Leer y volver a leer una pantalla
+
+**Al ir a corregirlo apareció más.** Todo esto venía de que cada pantalla guardaba por su cuenta la respuesta, si estaba cargando y si había fallado.
+
+*Un dato con el nombre de otro*
+
+| Dónde | Qué hacía |
+|---|---|
+| Las reglas del país, `core/services/country.service.ts` | Una sola variable servía para el país del registro, el de la empresa y el último que se hubiera mirado. Con una filial mexicana, las facturas de una empresa dominicana decían «SAT». En la lista de facturas nadie lo cargaba, y salía «—» o el país de la conexión |
+| La suscripción, en Ajustes | Pedía los planes sin decir el país: los enseñaba en la moneda base de la plataforma, y a la empresa se le cobra en la de su mercado |
+| La campana, los trabajos en curso y el período de la barra de estado | Al cambiar de empresa se quedaban con lo de la anterior. El sondeo de los trabajos no se detenía nunca |
+| La antigüedad de saldos | Al cambiar de sucursal o de fecha podía enseñar lo que se debe en la anterior |
+| Cobranza | El borrador de un cliente se escribía encima del de otro |
+| La ficha de un producto | Mientras llegaban las unidades de medida, usaba el símbolo guardado como si fuera el nombre de un texto: pedía al catálogo uno llamado «und», que no existe. Lo vio `verify:screens` |
+| Transferencias, y la liquidación de un empleado | Las existencias de otro almacén; la cifra de otra fecha |
+
+*Un fallo que no se decía*
+
+| Dónde | Qué hacía |
+|---|---|
+| La factura nueva | La primera vez que el servidor no podía calcular los totales, dejaba de preguntar: «Calculando importes» para siempre |
+| El detalle de una factura y la página de contacto legal | Si fallaban, seguían «cargando» sin fin |
+| La suscripción | Un fallo se leía como «todavía no tienes plan» |
+| El editor de lotes y el buscador del mapa de relaciones | «No hay lotes» mientras preguntaba; «no hay resultados» cuando falló |
+| El perfil de la empresa | Se dibujaba un formulario vacío |
+| Las órdenes y las requisiciones de compra | El fallo era una nota dentro de la lista, sin manera de reintentar |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Anular la petición anterior en cada pantalla arreglaba la carrera y dejaba 143 maneras de hacerlo. Ahora una pantalla declara qué pregunta y no guarda nada más.
+- *¿Quién es el dueño?* `refreshable`, en `core/http/reads`. Tiene la respuesta, si está cargando, el error y cómo volver a pedir. Los armazones de lista, documento, borrador, bandeja y página la reciben entera, `[read]`. `answersByKey` es la misma pieza para cuando cada línea pregunta lo suyo.
+- *¿Qué impide que vuelva?* `verify:single-source` (regla `screen-reads`). Lee el código, no el nombre del método: encuentra todo `GET` cuya respuesta espera una pantalla por su cuenta, por cualquiera de los caminos de Angular y RxJS. Al escribirlo halló lecturas que el conteo de la auditoría no veía, entre ellas la de la antigüedad de saldos.
+- *¿Se puede desplegar sin parar?* Sí. Solo cambia el cliente, y pregunta a las mismas rutas.
+
+**Qué cambió**
+- Todas las pantallas y los servicios que leen, menos los de Contabilidad: 322 lecturas en 169 archivos. El cliente queda con 1,820 líneas menos.
+- Al cambiar de pregunta, lo anterior se quita en ese momento. Al volver a preguntar lo mismo, lo que hay se queda y se avisa de que se está actualizando. Si esa actualización falla, se dice, y no se borra lo que la persona estaba leyendo.
+- El fallo sale siempre en el mismo sitio y con «Reintentar». Desaparecen los avisos flotantes que lo repetían.
+- El país de la empresa lo contesta `CountryPackService`; `CountryService` se queda con el del formulario que se está llenando.
+
+**Prueba**
+
+| Antes | Ahora |
+|---|---|
+| ![El filtro dice «Todos» y la lista está vacía](capturas/fuv-carrera-respuesta-vieja.png) | ![El filtro dice «Todos» y la lista es la de todos](capturas/fuv-carrera-respuesta-nueva.png) |
+
+Es el mismo recorrido con la misma demora: se elige «Cobrada», enseguida «Todos», y la primera respuesta llega 2.5 segundos tarde.
+
+`refreshable.spec.ts` prueba la regla. Cinco pruebas de pantallas se corrieron también contra el código anterior, y las cinco fallan allí: las entregas antiguas de un webhook, la lista de la campana y su aviso en vivo, el período tras cambiar de empresa, y los totales de una factura después de un cálculo rechazado.
+
+**Lo que queda dicho**
+- El indicador de trabajos en curso solo conoce los que había al abrir la página o al cambiar de empresa. Quien encola uno no lo avisa. Las tres colas que lo alimentan son de Contabilidad.
+- Las flechas de anterior y siguiente del detalle de una factura solo conocen las últimas 50, y varias listas siguen cortadas. Es V-30.
+
+**Control.** `verify:single-source` (regla `screen-reads`), con 54 archivos de Contabilidad apuntados como pendientes: falla cuando dejen de hacer falta.
+
+**Para la sesión de Contabilidad.** Son sus pantallas y los cuatro estados financieros. No se tocaron. La lista está en `tools/verify/single-source/screen-reads.mjs`.

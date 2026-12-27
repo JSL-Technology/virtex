@@ -3,8 +3,7 @@
   titleKey="ai.predictions.title"
   subtitleKey="ai.predictions.subtitle"
   [count]="total()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="rowsRead"
   [empty]="empty()"
   [searchable]="true"
   [search]="search()"
@@ -194,8 +193,10 @@
             <tr class="pred-detail">
               <td [attr.colspan]="sort() === 'top_sellers' ? 10 : 9">
                 <div class="pred-detail__body">
-                  @if (seriesLoading()) {
+                  @if (seriesRead.loading()) {
                     <p class="text-tertiary">{{ 'ai.predictions.loading_chart' | translate }}</p>
+                  } @else if (seriesRead.error(); as error) {
+                    <vx-error-state [titleKey]="error" (retry)="seriesRead.load()" />
                   } @else if (series(); as data) {
                     <app-forecast-chart [series]="data" />
                   }
@@ -224,7 +225,7 @@
     [pageSize]="limit()"
     [total]="total()"
     [pageSizes]="[25, 50, 100, 200]"
-    [disabled]="loading()"
+    [disabled]="rowsRead.loading()"
     (pageChange)="goToPage($event)"
     (pageSizeChange)="changePageSize($event)"
   />

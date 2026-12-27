@@ -36,6 +36,7 @@ import { PurchaseOrderAction, purchaseOrderActions } from '../../data/purchase-o
 import { roundTyped } from '@virtex/shared/money';
 import { Choices } from '../../../../shared/choices';
 import { ProductChoice } from '@virtex/shared/types';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Raising, approving, sending and receiving a purchase order.
@@ -100,7 +101,13 @@ export class PurchaseOrderFormPage implements OnInit {
 
   protected readonly productChoices = inject(Choices).products('purchase');
 
-  readonly current = signal<PurchaseOrder | null>(null);
+  private readonly orderRead = refreshable(() => this.purchasing.getOrder(this.id!), {
+    answered: (order) => {
+      this.fill(order);
+      this.receiptsRead.load();
+    },
+  });
+  readonly current = computed<PurchaseOrder | null>(() => this.orderRead.value() ?? null);
   readonly problems = signal<DraftProblem[]>([]);
 
   readonly isNew = computed(() => !this.current());
@@ -160,18 +167,20 @@ export class PurchaseOrderFormPage implements OnInit {
   }
 
   /** Deliveries recorded against the order, with the entry each one posted. */
-  readonly receipts = signal<PurchaseOrderReceipt[]>([]);
+  private readonly receiptsRead = refreshable(() => this.purchasing.orderReceipts(this.id!));
+  readonly receipts = computed<PurchaseOrderReceipt[]>(() => this.receiptsRead.value() ?? []);
 
   readonly subtotal = signal(0);
   readonly taxTotal = signal(0);
   readonly total = signal(0);
 
+  protected readonly currencyCodesRead = refreshable(() => this.currencies.getCurrencies());
   /**
    * The order's currency (QA A-12): it starts on the books currency — the API already defaulted to
    * it, but the screen offered no choice and showed amounts in the USD fallback. A foreign
    * supplier's order can be raised in its own currency.
    */
-  readonly currencyCodes = signal<string[]>([]);
+  readonly currencyCodes = computed<string[]>(() => (this.currencyCodesRead.value() ?? []).map((currency) => currency.code));
   readonly currencyOptions = computed(() => {
     const codes = new Set([this.locale.currency(), ...this.currencyCodes()].filter((code): code is string => !!code));
     const own = this.current()?.currencyCode;
@@ -201,22 +210,13 @@ export class PurchaseOrderFormPage implements OnInit {
       },
     );
 
-    this.currencies.getCurrencies().subscribe({
-      next: (all) => this.currencyCodes.set(all.map((currency) => currency.code)),
-      error: () => this.currencyCodes.set([]),
-    });
+    this.currencyCodesRead.load();
     this.currencyCode.set(this.locale.currency() ?? '');
     this.form.get('currencyCode')?.valueChanges.subscribe((code: string) => this.currencyCode.set(code || null));
 
     if (!this.id && this.supplierId) this.form.patchValue({ supplierId: this.supplierId });
     if (this.id) {
-      this.purchasing.getOrder(this.id).subscribe({
-        next: (order) => {
-          this.load(order);
-          this.loadReceipts(order.id);
-        },
-        error: () => undefined, // The form itself says why its record is not here.
-      });
+      this.orderRead.load();
     } else {
       this.addLine();
     }
@@ -431,13 +431,6 @@ export class PurchaseOrderFormPage implements OnInit {
     void this.router.navigate(['/accounts-payable/new'], { queryParams: { purchaseOrderId: order.id } });
   }
 
-  private loadReceipts(orderId: string): void {
-    this.purchasing.orderReceipts(orderId).subscribe({
-      next: (receipts) => this.receipts.set(receipts),
-      error: () => this.receipts.set([]),
-    });
-  }
-
   /** The order will not be delivered in full: close what is outstanding, keep what arrived (CMP-15). */
   async closeOrder(): Promise<void> {
     const { id, number } = this.current()!;
@@ -485,7 +478,11 @@ export class PurchaseOrderFormPage implements OnInit {
   }
 
   private load(order: PurchaseOrder): void {
-    this.current.set(order);
+    this.orderRead.set(order);
+    this.fill(order);
+  }
+
+  private fill(order: PurchaseOrder): void {
     this.lines.clear();
     for (const line of order.lines ?? []) {
       this.lines.push(

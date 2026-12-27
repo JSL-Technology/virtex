@@ -13,6 +13,7 @@ import { VxUnknownStateComponent } from './unknown-state.component';
 export { VxSpinnerComponent } from './spinner.component';
 export { VxEmptyStateComponent } from './empty-state.component';
 export { VxErrorStateComponent } from './error-state.component';
+export { VxRefreshingComponent } from './refreshing.component';
 export { VxUnknownStateComponent } from './unknown-state.component';
 
 export const VX_FEEDBACK = [

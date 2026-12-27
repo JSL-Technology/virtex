@@ -18,6 +18,7 @@ import { CountryPackService } from '../../../core/api/country-pack.service';
 import { roundTyped } from '@virtex/shared/money';
 import { isOwedBill } from '@virtex/shared/types';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -74,7 +75,20 @@ export class VendorDebitNoteFormPage implements OnInit {
     reason: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(500)]],
   });
 
-  readonly bills = signal<VendorBill[]>([]);
+  /** The bill the note is for: what it was charged to is where its return usually goes. */
+  private readonly chosenRead = refreshable(() => this.payables.getVendorBillById(this.form.controls.vendorBillId.value), {
+    answered: (full) => {
+      const charged = full.lines?.find((line) => line.expenseAccountId)?.expenseAccountId;
+      if (charged && !this.form.controls.expenseAccountId.value) this.form.patchValue({ expenseAccountId: charged });
+    },
+  });
+  protected readonly billsRead = refreshable(() => this.payables.getVendorBills(), {
+    answered: () => {
+      const preset = this.billId();
+      if (preset) this.form.patchValue({ vendorBillId: preset });
+    },
+  });
+  readonly bills = computed<VendorBill[]>(() => (this.billsRead.value() ?? []).filter(isOwedBill));
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
 
@@ -101,24 +115,10 @@ export class VendorDebitNoteFormPage implements OnInit {
     // The counterpart defaults to the account the bill charged: a return undoes that charge.
     // Listening before the bills load, so the bill the page opens on gets its default too.
     this.form.controls.vendorBillId.valueChanges.subscribe((id) => {
-      if (!id || this.form.controls.expenseAccountId.value) return;
-      this.payables.getVendorBillById(id).subscribe({
-        next: (full) => {
-          const charged = full.lines?.find((line) => line.expenseAccountId)?.expenseAccountId;
-          if (charged && !this.form.controls.expenseAccountId.value) {
-            this.form.patchValue({ expenseAccountId: charged });
-          }
-        },
-      });
+      if (id && !this.form.controls.expenseAccountId.value) this.chosenRead.load();
+      else this.chosenRead.clear();
     });
-    this.payables.getVendorBills().subscribe({
-      next: (bills) => {
-        this.bills.set(bills.filter(isOwedBill));
-        const preset = this.billId();
-        if (preset) this.form.patchValue({ vendorBillId: preset });
-      },
-      error: () => this.bills.set([]),
-    });
+    this.billsRead.load();
   }
 
   save(): void {

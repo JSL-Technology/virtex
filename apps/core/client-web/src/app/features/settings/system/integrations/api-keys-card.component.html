@@ -14,12 +14,12 @@
         <a [href]="contract" target="_blank" rel="noopener">{{ 'settings.integrations.api_keys.contract' | translate }}</a>
       </p>
 
-      @if (state() === 'failed') {
+      @if (keysRead.error(); as why) {
         <p role="alert">
-          {{ 'common.load_failed' | translate }}
-          <button type="button" class="text-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+          {{ why }}
+          <button type="button" class="text-button" (click)="keysRead.load()">{{ 'common.retry' | translate }}</button>
         </p>
-      } @else if (state() === 'ready') {
+      } @else if (keysRead.state() === 'ready') {
         @if (shown().length) {
           <div class="table-scroll">
             <table class="data-table">
@@ -108,6 +108,6 @@
   </section>
 
   @if (issuing()) {
-    <vx-api-key-dialog [replaces]="replacing()" (issued)="load()" (dismissed)="issuing.set(null)" />
+    <vx-api-key-dialog [replaces]="replacing()" (issued)="keysRead.load()" (dismissed)="issuing.set(null)" />
   }
 }

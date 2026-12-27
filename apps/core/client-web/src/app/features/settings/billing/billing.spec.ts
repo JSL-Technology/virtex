@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { provideTranslateService } from '@ngx-translate/core';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { BillingPage } from './billing.page';
 import { BillingOverview, BillingService } from '../../../core/services/billing';
+import { readMock } from '../../../../testing/service-mocks';
 import { StepUpService } from '../../../core/services/step-up.service';
 import { SettingsShellService } from '../shell/settings-shell.service';
 import { Router, provideRouter } from '@angular/router';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 
 /**
  * The billing screen has one way to change plan, and it is the server's to route.
@@ -30,7 +32,7 @@ describe('BillingPage', () => {
 
   const billing = {
     plans: signal([{ id: 'p-pro', slug: 'pro', name: 'Pro', description: '', monthlyPrice: 7900, currency: 'USD', minorUnits: 100 }]),
-    plansState: signal('loaded'),
+    plansRead: readMock(),
     getUsage: jest.fn(() => of([])),
     getOverview: jest.fn(() => of(overview())),
     getInvoices: jest.fn(() => of([])),
@@ -44,7 +46,7 @@ describe('BillingPage', () => {
     requireStepUp: jest.fn((_scope: unknown, _vcr: unknown, action: () => unknown) => action()),
   };
 
-  const create = async (search = '', canEdit = true) => {
+  const create = async (search = '', canEdit = true, countryCode = 'US') => {
     await TestBed.configureTestingModule({
       imports: [BillingPage],
       providers: [
@@ -56,6 +58,7 @@ describe('BillingPage', () => {
         { provide: SettingsShellService, useValue: { canEdit: signal(canEdit) } },
       ],
     }).compileComponents();
+    TestBed.inject(LocaleStore).setTenantContext({ countryCode } as never);
     await TestBed.inject(Router).navigateByUrl(`/#settings/billing${search}`);
     fixture = TestBed.createComponent(BillingPage);
     page = fixture.componentInstance;
@@ -134,6 +137,28 @@ describe('BillingPage', () => {
     const element: HTMLElement = fixture.nativeElement;
     expect(element.textContent).toContain('billing.billed_through_parent');
     expect(element.querySelector('.plan-card, .plan-change')).toBeNull();
+  });
+
+  // It asked for the plans without saying where the company is, and quoted them in the platform's
+  // base currency to a company billed in its market's.
+  it('quotes the plans of the company’s own market', async () => {
+    await create('', true, 'DO');
+    expect(billing.loadPlans).toHaveBeenCalledWith('DO');
+  });
+
+  // «No tienes un plan: elige uno» was what a company with a plan read when it could not be read.
+  it('says the plan could not be read, and does not offer to choose one as if there were none', async () => {
+    billing.getOverview.mockReturnValue(throwError(() => ({ status: 503 })));
+    await create();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('vx-error-state')).not.toBeNull();
+    expect(element.textContent).not.toContain('settings.billing.plans');
+    expect(element.querySelector('.plan-card')).toBeNull();
+
+    billing.getOverview.mockReturnValue(of(overview()));
+    element.querySelector<HTMLButtonElement>('vx-error-state button')?.click();
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Starter');
   });
 
   /** Choosing a plan and the card are `billing:manage`; reading what is paid is not (V-06). */

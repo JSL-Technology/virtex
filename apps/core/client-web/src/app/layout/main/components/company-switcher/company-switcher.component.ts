@@ -81,7 +81,7 @@ export class CompanySwitcherComponent implements OnInit {
 
   ngOnInit(): void {
     // A failure here only hides the section; the switcher itself must keep working.
-    this.invitations.refresh().subscribe({ error: () => undefined });
+    this.invitations.read.load();
   }
 
   /**
@@ -103,7 +103,7 @@ export class CompanySwitcherComponent implements OnInit {
       error: () => {
         this.answering.set(null);
         this.invitationError.set('main.company_switcher.invitation_answer_failed');
-        this.invitations.refresh().subscribe({ error: () => undefined });
+        this.invitations.read.load();
       },
     });
   }

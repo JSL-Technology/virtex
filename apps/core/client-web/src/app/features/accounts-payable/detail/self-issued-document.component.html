@@ -93,8 +93,8 @@
           </ul>
         </details>
       }
-    } @else if (loadFailed()) {
-      <vx-error-state titleKey="accounts_payable.detail.self_issued_load_failed" [retryable]="true" (retry)="refresh()" />
+    } @else if (documentRead.error(); as error) {
+      <vx-error-state [titleKey]="error" [retryable]="true" (retry)="documentRead.load()" />
     } @else if (!bill().supplierFiscalNumber) {
       <p class="section-note">{{ 'accounts_payable.detail.self_issued_not_yet' | translate: { authority: authority() } }}</p>
     }

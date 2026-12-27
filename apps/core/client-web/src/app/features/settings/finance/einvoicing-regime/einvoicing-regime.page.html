@@ -19,7 +19,7 @@
     <!-- How the company issues and what it can issue today: the same card in every market. -->
     <vx-emission-mode-card
       [context]="invoicing()"
-      (changed)="loadInvoicingState()"
+      (changed)="invoicingRead.load()"
     />
 
     <!-- The authority's environment, a suspended exchange and documents to review (audit 2026-12-13). -->
@@ -164,10 +164,10 @@
       [emissionMode]="invoicing()?.emissionMode ?? 'BOTH'"
       [emissionModeApplies]="invoicing()?.emissionModeApplies === true"
       [secretKind]="secretKind()"
-      (changed)="loadInvoicingState()"
+      (changed)="invoicingRead.load()"
     />
 
     <!-- The certificate that signs this market's documents, filed under its regime. -->
-    <vx-signing-certificate-card [context]="invoicing()" (changed)="loadInvoicingState()" />
+    <vx-signing-certificate-card [context]="invoicing()" (changed)="invoicingRead.load()" />
   }
 </div>

@@ -1,15 +1,15 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Printer, Sparkles } from 'lucide-angular';
-import { Subscription, timer } from 'rxjs';
 import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { NotificationService } from '../../../core/services/notification';
 import { ManagerReport, ManagerReportService, ManagerReportSummary } from './manager-report.service';
-import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { VxEmptyStateComponent, VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
 import { PageShellComponent } from '../../../shared/components/gestures';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const POLL_MS = 5000;
 const pending = (status: string | undefined | null) => status === 'QUEUED' || status === 'RUNNING';
@@ -32,7 +32,7 @@ export function previousPeriod(date = new Date()): string {
 @Component({
   selector: 'app-manager-report-page',
   standalone: true,
-  imports: [PageShellComponent, VxEmptyStateComponent, FormsModule, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [VxErrorStateComponent, VxSpinnerComponent, PageShellComponent, VxEmptyStateComponent, FormsModule, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './manager-report.page.html',
   styleUrl: './manager-report.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,14 +41,31 @@ export class ManagerReportPage implements OnInit {
   private readonly api = inject(ManagerReportService);
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
-  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly WriteIcon = Sparkles;
   protected readonly PrintIcon = Printer;
 
-  readonly reports = signal<ManagerReportSummary[]>([]);
-  readonly report = signal<ManagerReport | null>(null);
-  readonly loading = signal(true);
+  protected readonly reportsRead = refreshable(() => this.api.list(), {
+    failed: 'ai.manager_report.load_failed',
+    answered: (rows) => {
+      if (this.shown()) return;
+      const first = this.route.snapshot.queryParamMap.get('id') ?? rows.find((row) => row.status === 'SUCCEEDED')?.id ?? rows[0]?.id;
+      if (first) this.open(first);
+    },
+  });
+  readonly reports = computed<ManagerReportSummary[]>(() => this.reportsRead.value() ?? []);
+  private readonly shown = signal<string | null>(null);
+  /** The one on screen; while it is being written, looked at again until it is. */
+  protected readonly reportRead = refreshable(() => this.api.get(this.shown()!), {
+    failed: 'ai.manager_report.load_failed',
+    answered: (report) => {
+      if (report.period) this.period.set(report.period);
+      // The list names each one's state.
+      if (this.reports().some((row) => row.id === report.id && row.status !== report.status)) this.reportsRead.load();
+    },
+    again: (report) => pending(report.status) && POLL_MS,
+  });
+  readonly report = computed<ManagerReport | null>(() => this.reportRead.value() ?? null);
   readonly requesting = signal(false);
   /** The month asked for, `YYYY-MM`; the latest closed one by default. */
   readonly period = signal(previousPeriod());
@@ -58,34 +75,13 @@ export class ManagerReportPage implements OnInit {
   readonly writing = computed(() => pending(this.report()?.status));
   readonly unavailable = computed(() => (this.report()?.facts?.['unavailable'] as string[] | undefined) ?? []);
 
-  private polling: Subscription | null = null;
-
   ngOnInit(): void {
-    this.destroyRef.onDestroy(() => this.polling?.unsubscribe());
-    const wanted = this.route.snapshot.queryParamMap.get('id');
-    this.api.list().subscribe({
-      next: (rows) => {
-        this.reports.set(rows);
-        this.loading.set(false);
-        const first = wanted ?? rows.find((row) => row.status === 'SUCCEEDED')?.id ?? rows[0]?.id;
-        if (first) this.open(first);
-      },
-      error: (error) => {
-        this.loading.set(false);
-        this.notifications.showHttpError(error, 'ai.manager_report.load_failed');
-      },
-    });
+    this.reportsRead.load();
   }
 
   open(id: string): void {
-    this.api.get(id).subscribe({
-      next: (report) => {
-        this.report.set(report);
-        if (report.period) this.period.set(report.period);
-        this.pollWhilePending(report);
-      },
-      error: (error) => this.notifications.showHttpError(error, 'ai.manager_report.load_failed'),
-    });
+    this.shown.set(id);
+    this.reportRead.load();
   }
 
   write(): void {
@@ -93,9 +89,9 @@ export class ManagerReportPage implements OnInit {
     this.api.request(this.period()).subscribe({
       next: (report) => {
         this.requesting.set(false);
-        this.report.set(report);
-        this.refreshList();
-        this.pollWhilePending(report);
+        this.shown.set(report.id);
+        this.reportRead.set(report);
+        this.reportsRead.load();
       },
       error: (error) => {
         this.requesting.set(false);
@@ -106,25 +102,5 @@ export class ManagerReportPage implements OnInit {
 
   print(): void {
     window.print();
-  }
-
-  private refreshList(): void {
-    this.api.list().subscribe({ next: (rows) => this.reports.set(rows), error: () => undefined });
-  }
-
-  private pollWhilePending(report: ManagerReport): void {
-    this.polling?.unsubscribe();
-    if (!pending(report.status)) return;
-    this.polling = timer(POLL_MS).subscribe(() => {
-      this.api.get(report.id).subscribe({
-        next: (next) => {
-          if (this.report()?.id !== next.id) return;
-          this.report.set(next);
-          if (pending(next.status)) this.pollWhilePending(next);
-          else this.refreshList();
-        },
-        error: () => this.pollWhilePending(report),
-      });
-    });
   }
 }

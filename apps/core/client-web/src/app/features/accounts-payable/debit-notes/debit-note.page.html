@@ -5,11 +5,9 @@
   [subtitle]="note()?.vendorBill?.vendor?.name ?? null"
   [statusKey]="note() ? 'accounts_payable.debit_notes.status.' + note()!.status.toLowerCase() : null"
   [statusTone]="tone()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="noteRead"
   backLabelKey="accounts_payable.debit_notes.back"
   (back)="goToList()"
-  (reload)="load()"
 >
   <ng-container documentActions>
     @if (canVoid()) {

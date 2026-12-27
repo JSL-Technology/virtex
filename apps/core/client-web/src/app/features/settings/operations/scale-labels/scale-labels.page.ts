@@ -17,6 +17,7 @@ import { NotificationService } from '../../../../core/services/notification';
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../../shell';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { VxSpinnerComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /** One prefix's layout, as the API keeps it (`GET/PUT /pos/scale-label-formats`). */
 export interface ScaleLabelFormatRow {
@@ -138,9 +139,11 @@ export class ScaleLabelSettingsPage implements OnInit {
 
   readonly saved = signal<ScaleLabelFormatRow[]>([]);
   readonly rows = signal<ScaleLabelFormatRow[]>([]);
-  readonly loading = signal(true);
-  readonly loadError = signal<string | null>(null);
-  readonly forbidden = signal(false);
+  protected readonly rowsRead = refreshable(() => this.http.get<ScaleLabelFormatRow[]>(this.url), {
+    failed: 'settings.scale_labels.load_failed',
+    answered: (rows) => this.adopt(rows),
+  });
+  readonly forbidden = computed(() => (this.rowsRead.reason() as { status?: number } | null)?.status === 403);
   readonly saving = signal(false);
   readonly canEdit = computed(() => this.shell?.canEdit() ?? true);
 
@@ -157,29 +160,17 @@ export class ScaleLabelSettingsPage implements OnInit {
   };
 
   ngOnInit(): void {
-    this.load();
+    this.rowsRead.load();
     if (this.shell) {
       this.shell.register(this.changes);
       this.destroyRef.onDestroy(() => this.shell?.unregister(this.changes));
     }
   }
 
-  load(): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.http.get<ScaleLabelFormatRow[]>(this.url).subscribe({
-      next: (rows) => {
-        const clean = rows.map(toRow);
-        this.saved.set(clean);
-        this.rows.set(clean);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.forbidden.set((error as { status?: number })?.status === 403);
-        this.loadError.set(this.notifications.httpErrorMessage(error, 'settings.scale_labels.load_failed'));
-      },
-    });
+  private adopt(rows: ScaleLabelFormatRow[]): void {
+    const clean = rows.map(toRow);
+    this.saved.set(clean);
+    this.rows.set(clean);
   }
 
   add(): void {
@@ -213,10 +204,9 @@ export class ScaleLabelSettingsPage implements OnInit {
     return new Promise((resolve) =>
       this.http.put<ScaleLabelFormatRow[]>(this.url, { formats }).subscribe({
         next: (rows) => {
-          const clean = rows.map(toRow);
           this.saving.set(false);
-          this.saved.set(clean);
-          this.rows.set(clean);
+          this.rowsRead.set(rows);
+          this.adopt(rows);
           this.notifications.showSuccess('settings.scale_labels.saved');
           resolve(true);
         },

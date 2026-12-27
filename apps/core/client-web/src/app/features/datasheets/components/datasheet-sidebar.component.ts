@@ -1,10 +1,10 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { firstValueFrom } from 'rxjs';
 import { NotificationService } from '../../../core/services/notification';
-import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { refreshable } from '../../../core/http/reads/refreshable';
+import { VxErrorStateComponent } from '../../../shared/components/feedback';
 import { DatasheetImportService, Dataset, IMPORT_ROW_LIMIT } from '../services/datasheet-import.service';
 import type { CellContent, CellType } from './sheet-cells';
 import { TranslateService } from '@ngx-translate/core';
@@ -23,7 +23,7 @@ const nameOf = ({ id, set }: Dataset): string => `${id}.${set}`;
 @Component({
   selector: 'app-datasheet-sidebar',
   standalone: true,
-  imports: [NonePipe, TranslateModule],
+  imports: [NonePipe, TranslateModule, VxErrorStateComponent],
   template: `
     <div class="ds-side">
       <div class="ds-side__tabs" role="tablist">
@@ -46,6 +46,9 @@ const nameOf = ({ id, set }: Dataset): string => `${id}.${set}`;
           <p class="ds-side__hint">{{ 'datasheets.cell_type_hint' | translate }}</p>
         } @else {
           <h3 class="ds-side__heading">{{ 'datasheets.import_wizard' | translate }}</h3>
+          @if (datasetsRead.error(); as message) {
+            <vx-error-state [titleKey]="message" (retry)="datasetsRead.load()" />
+          }
           <label class="ds-side__label" for="datasheet-dataset">{{ 'datasheets.import_what' | translate }}</label>
           <select id="datasheet-dataset" class="ds-side__select" (change)="choose($any($event.target).value)">
             @for (dataset of datasets(); track nameOf(dataset)) {
@@ -109,11 +112,18 @@ export class DatasheetSidebarComponent {
   protected readonly nameOf = nameOf;
   protected readonly shown = linkedSignal(() => this.activeTab());
 
-  protected readonly datasets = toSignal(this.importService.datasets().pipe(leaveToWindow()));
+  protected readonly datasetsRead = refreshable(() => this.importService.datasets());
+  protected readonly datasets = this.datasetsRead.value;
   private readonly name = signal<string | null>(null);
   protected readonly chosen = computed(() => this.datasets()?.find((dataset) => nameOf(dataset) === this.name()) ?? this.datasets()?.[0]);
   protected readonly columns = linkedSignal(() => this.chosen()?.columns ?? []);
   protected readonly importing = signal(false);
+
+  constructor() {
+    effect(() => {
+      if (this.shown() === 'import') this.datasetsRead.ensure();
+    });
+  }
 
   protected choose(name: string): void {
     this.name.set(name);

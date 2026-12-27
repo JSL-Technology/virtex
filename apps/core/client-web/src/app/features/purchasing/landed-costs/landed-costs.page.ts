@@ -20,6 +20,7 @@ import {
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { sumAmounts } from '@virtex/shared/money';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Landed costs (audit 2026-11-07, CMP-21): freight, customs and insurance applied to goods already
@@ -43,11 +44,18 @@ export class LandedCostsPage implements OnInit {
   /** What is being written above the list, if anything: a cost to apply, or a kind of cost. */
   readonly open = signal<'apply' | 'types' | null>(null);
 
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly types = signal<LandedCostType[]>([]);
-  readonly applied = signal<LandedCostApplication[]>([]);
-  readonly receipts = signal<GoodsReceiptRow[]>([]);
+  protected readonly costsRead = refreshable(
+    () =>
+      forkJoin({
+        types: this.purchasing.landedCostTypes(),
+        applied: this.purchasing.landedCosts(),
+        receipts: this.purchasing.receipts({ status: 'POSTED', limit: 50 }),
+      }),
+    { failed: 'purchasing.landed_costs.load_failed' },
+  );
+  readonly types = computed<LandedCostType[]>(() => this.costsRead.value()?.types ?? []);
+  readonly applied = computed<LandedCostApplication[]>(() => this.costsRead.value()?.applied ?? []);
+  readonly receipts = computed<GoodsReceiptRow[]>(() => this.costsRead.value()?.receipts.items ?? []);
   readonly methods: LandedCostMethod[] = ['VALUE', 'QUANTITY', 'WEIGHT', 'VOLUME'];
 
   readonly typeDraft = signal<{ name: string; allocationMethod: LandedCostMethod; glAccountId: string | null }>({
@@ -69,32 +77,11 @@ export class LandedCostsPage implements OnInit {
   protected readonly accountChoices = inject(Choices).accounts('landed_cost');
 
   ngOnInit(): void {
-    this.load();
+    this.costsRead.load();
   }
 
   toggle(form: 'apply' | 'types'): void {
     this.open.update((current) => (current === form ? null : form));
-  }
-
-  load(): void {
-    this.loading.set(true);
-    forkJoin({
-      types: this.purchasing.landedCostTypes(),
-      applied: this.purchasing.landedCosts(),
-      receipts: this.purchasing.receipts({ status: 'POSTED', limit: 50 }),
-    }).subscribe({
-      next: ({ types, applied, receipts }) => {
-        this.types.set(types);
-        this.applied.set(applied);
-        this.receipts.set(receipts.items);
-        this.error.set(null);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.landed_costs.load_failed'));
-        this.loading.set(false);
-      },
-    });
   }
 
   /** What went into the value of the stock still on hand (the rest is cost of sales). */
@@ -120,7 +107,7 @@ export class LandedCostsPage implements OnInit {
       next: () => {
         this.open.set('apply');
         this.typeDraft.set({ name: '', allocationMethod: 'VALUE', glAccountId: null });
-        this.load();
+        this.costsRead.load();
       },
       error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.landed_costs.not_saved'),
     });
@@ -147,7 +134,7 @@ export class LandedCostsPage implements OnInit {
           this.open.set(null);
           this.notifications.showSuccess('purchasing.landed_costs.applied');
           this.draft.set({ landedCostId: '', receiptIds: [], amount: null, reference: '' });
-          this.load();
+          this.costsRead.load();
         },
         error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.landed_costs.not_saved'),
       });
@@ -157,7 +144,7 @@ export class LandedCostsPage implements OnInit {
     const consent = await this.consequences.ask('void_landed_cost');
     if (!consent) return;
     this.purchasing.voidLandedCost(id, consent).subscribe({
-      next: () => this.load(),
+      next: () => this.costsRead.load(),
       error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.landed_costs.not_saved'),
     });
   }

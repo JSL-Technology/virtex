@@ -1,4 +1,4 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Search, X } from 'lucide-angular';
 import { refreshWhenStale } from '../../../core/data/data-version.service';
@@ -6,7 +6,9 @@ import { injectMissingReads } from '../../../core/http/reads/window-surface';
 import { KeyboardScrollDirective } from '../../directives/keyboard-scroll.directive';
 import { VxEmptyStateComponent } from '../feedback/empty-state.component';
 import { VxErrorStateComponent } from '../feedback/error-state.component';
+import { VxRefreshingComponent } from '../feedback/refreshing.component';
 import { VxUnknownStateComponent } from '../feedback/unknown-state.component';
+import { ReadShell } from './read-shell';
 
 /**
  * El gesto LIST: encontrar un conjunto de registros.
@@ -45,15 +47,16 @@ import { VxUnknownStateComponent } from '../feedback/unknown-state.component';
 @Component({
   selector: 'vx-list-shell',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, VxEmptyStateComponent, VxErrorStateComponent, VxUnknownStateComponent, KeyboardScrollDirective],
+  imports: [TranslateModule, LucideAngularModule, VxEmptyStateComponent, VxErrorStateComponent, VxRefreshingComponent, VxUnknownStateComponent, KeyboardScrollDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './list-shell.component.html',
   styleUrls: ['./list-shell.component.scss'],
 })
-export class ListShellComponent {
+export class ListShellComponent extends ReadShell {
   constructor() {
+    super();
     refreshWhenStale(() => {
-      if (this.refreshOnReturn()) this.reload.emit();
+      if (this.refreshOnReturn()) this.again();
     });
   }
 
@@ -75,20 +78,6 @@ export class ListShellComponent {
   /** Número de registros mostrados. `null` lo oculta — no todas las listas lo saben. */
   readonly count = input<number | null>(null);
 
-  readonly loading = input(false);
-  /**
-   * Qué salió mal, o `null`.
-   *
-   * Acepta indistintamente una clave i18n (`accounting.periods.load_failed`) o un mensaje ya
-   * localizado del servidor: se pasa por el pipe de traducción, que devuelve intacto lo que no
-   * resuelve. Dos entradas para lo mismo obligarían a cada página a elegir, y la mitad elegiría mal.
-   *
-   * También `true`, de la página que solo sabe que falló: se dice con el mensaje común. Cuatro
-   * listas lo pasaban y el título del error decía «true».
-   */
-  readonly error = input<string | null, string | boolean | null>(null, {
-    transform: (value) => (value === true ? 'common.load_failed' : value || null),
-  });
   readonly empty = input(false);
 
   /**
@@ -99,9 +88,6 @@ export class ListShellComponent {
   readonly searchable = input(false);
   readonly search = model('');
   readonly searchPlaceholderKey = input('shell.search');
-
-  /** Emite cuando el usuario pide recargar tras un error o desde la barra. */
-  readonly reload = output<void>();
 
   /**
    * Coming back to a list after changing its data elsewhere — paying an invoice from another tab,
@@ -128,8 +114,8 @@ export class ListShellComponent {
 
   /** Un solo estado a la vez, resuelto aquí para que la plantilla no encadene condiciones. */
   protected readonly state = computed<'loading' | 'error' | 'unknown' | 'filtered' | 'empty' | 'content'>(() => {
-    if (this.loading()) return 'loading';
-    if (this.error()) return 'error';
+    if (this.waiting()) return 'loading';
+    if (this.failure()) return 'error';
     if (this.empty() && this.reads.some()) return 'unknown';
     if (this.filtered()) return 'filtered';
     if (this.empty()) return 'empty';

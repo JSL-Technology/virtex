@@ -53,6 +53,31 @@ describe('NotificationCenterService', () => {
     expect(service.notifications()).toEqual([]);
   });
 
+  it('never shows one company the notices of another, whichever answers first', () => {
+    const { service, http } = setup();
+    const ask = () => http.expectOne((r) => r.url.endsWith('/notifications'));
+    service.setActiveOrganization('org-a');
+    ask().flush([notice()]);
+    service.setActiveOrganization('org-b');
+    // While its own arrive, and when they do not.
+    expect(service.notifications()).toEqual([]);
+    ask().flush('', { status: 503, statusText: 'Error' });
+    expect(service.notifications()).toEqual([]);
+    expect(service.read.state()).toBe('failed');
+  });
+
+  // It was added to the empty list, and the answer on its way, asked before it existed, replaced it.
+  it('does not lose a notice that arrives while the list is being read', () => {
+    const { service, http } = setup();
+    const ask = () => http.expectOne((r) => r.url.endsWith('/notifications') && r.method === 'GET');
+    service.setActiveOrganization('org-a');
+    const before = ask();
+    live.next(notice({ id: 'mine', organizationId: 'org-a' }));
+    expect(before.cancelled).toBe(true);
+    ask().flush([notice({ id: 'mine', organizationId: 'org-a' }), notice()]);
+    expect(service.notifications().map((n) => n.id)).toEqual(['mine', 'n-1']);
+  });
+
   it('keeps a live notice about another company out of this one’s bell', () => {
     const { service, http } = setup();
     service.setActiveOrganization('org-a');

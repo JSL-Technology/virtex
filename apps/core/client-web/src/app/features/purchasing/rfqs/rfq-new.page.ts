@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,6 +14,7 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { PurchaseRequisition, PurchasingService } from '../data/purchasing.service';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Asking several suppliers for a price: what is needed —typed here, or taken from an approved
@@ -49,7 +50,8 @@ export class RfqNewPage implements OnInit {
   /** The field a supplier is looked for in; choosing one invites it and empties the field. */
   readonly invited = new FormControl<string | null>(null);
 
-  readonly requisitions = signal<PurchaseRequisition[]>([]);
+  private readonly requisitionsRead = refreshable(() => this.purchasing.listRequisitions(1, 100));
+  readonly requisitions = computed<PurchaseRequisition[]>(() => (this.requisitionsRead.value()?.rows ?? []).filter((one) => one.status === 'APPROVED'));
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
 
@@ -75,10 +77,7 @@ export class RfqNewPage implements OnInit {
   ngOnInit(): void {
     this.addLine();
     this.form.markAsPristine();
-    this.purchasing.listRequisitions(1, 100).subscribe({
-      next: ({ rows }) => this.requisitions.set(rows.filter((one) => one.status === 'APPROVED')),
-      error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.rfqs.requisitions_failed'),
-    });
+    this.requisitionsRead.load();
     const preset = this.requisitionId();
     if (preset) this.form.patchValue({ requisitionId: preset });
   }

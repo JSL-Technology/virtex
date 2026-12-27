@@ -15,7 +15,6 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
-import { NotificationService } from '../../../core/services/notification';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Supplier } from '../../../core/models/supplier.model';
 import {
@@ -26,6 +25,7 @@ import {
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 export const DEBIT_NOTE_TONE: Record<VendorDebitNoteStatus, VxTone> = { POSTED: 'ok', VOIDED: 'neutral' };
 
@@ -80,68 +80,54 @@ export class VendorDebitNotesPage implements OnInit {
             { id: 'void', label: 'accounts_payable.debit_notes.void', icon: Ban, danger: true, permission: 'accounts_payable:void', visible: () => note.status === 'POSTED', run: () => ask('void') },
           ],
         },
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.rowsRead.load() }] },
       ];
     },
   };
 
   private readonly payables = inject(AccountsPayableService);
-  private readonly notifications = inject(NotificationService);
   protected readonly branches = inject(BranchesService);
 
   protected readonly NewIcon = FileMinus;
   protected readonly tones = DEBIT_NOTE_TONE;
 
-  readonly rows = signal<VendorDebitNoteRow[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly total = signal(0);
-  readonly page = signal(1);
-  readonly limit = signal(50);
-  readonly supplierFilter = signal<string | null>(null);
-  readonly statusFilter = signal<VendorDebitNoteStatus | ''>('');
-  readonly branchFilter = signal<string | null>(null);
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
-
-  protected readonly supplierChoices = inject(Choices).suppliers('any');
-  protected readonly supplierName = (supplier: Supplier): string => supplier.name;
-
-  ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.payables
-      .debitNotes({
+  protected readonly rowsRead = refreshable(
+    () =>
+      this.payables.debitNotes({
         supplierId: this.supplierFilter(),
         status: this.statusFilter() || null,
         branchId: this.branchFilter(),
         page: this.page(),
         limit: this.limit(),
-      })
-      .subscribe({
-        next: (result) => {
-          this.rows.set(result.items);
-          this.total.set(result.total);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'accounts_payable.debit_notes.load_failed'));
-          this.loading.set(false);
-        },
-      });
+      }),
+    {
+      failed: 'accounts_payable.debit_notes.load_failed',
+    },
+  );
+  readonly rows = computed<VendorDebitNoteRow[]>(() => this.rowsRead.value()?.items ?? []);
+  readonly total = computed(() => this.rowsRead.latest()?.total ?? 0);
+  readonly page = signal(1);
+  readonly limit = signal(50);
+  readonly supplierFilter = signal<string | null>(null);
+  readonly statusFilter = signal<VendorDebitNoteStatus | ''>('');
+  readonly branchFilter = signal<string | null>(null);
+  readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
+
+  protected readonly supplierChoices = inject(Choices).suppliers('any');
+  protected readonly supplierName = (supplier: Supplier): string => supplier.name;
+
+  ngOnInit(): void {
+    this.rowsRead.load();
   }
 
   applyFilters(): void {
     this.page.set(1);
-    this.load();
+    this.rowsRead.load();
   }
 
   goToPage(page: number): void {
     this.page.set(page);
-    this.load();
+    this.rowsRead.load();
   }
 
   changePageSize(size: number): void {

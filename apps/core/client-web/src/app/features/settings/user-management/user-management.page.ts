@@ -7,7 +7,7 @@ import {
   inject,
   signal,
   computed,
-  OnDestroy,
+  DestroyRef,
   ViewContainerRef,
   effect,
   untracked,
@@ -36,10 +36,10 @@ import { User as ApiUser } from '../../../shared/interfaces/user.interface';
 import { UserStatus } from '../../../shared/enums/user-status.enum';
 import { WebSocketService } from '../../../core/services/websocket.service';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
-import { debounceTime, distinctUntilChanged, Subject, Subscription } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { StepUpService } from '../../../core/services/step-up.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { VxSpinnerComponent } from '../../../shared/components/feedback';
+import { VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VX_SELECT } from '../../../shared/components/select';
@@ -49,6 +49,7 @@ import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { StepUpShown, authorization } from '../../../core/services/step-up-actions';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 @Component({
   selector: 'app-user-management-page',
@@ -59,12 +60,12 @@ import { StepUpShown, authorization } from '../../../core/services/step-up-actio
     LucideAngularModule,
     TranslateModule,
     HasPermissionDirective,
-    ...VX_FORM_A11Y, ...VX_SELECT, VxSpinnerComponent, VxPagerComponent, VxBadgeComponent,
+    ...VX_FORM_A11Y, ...VX_SELECT, VxErrorStateComponent, VxSpinnerComponent, VxPagerComponent, VxBadgeComponent,
     UserBranchAccessDialogComponent, VxDialogComponent, ...VX_CONTEXT_MENU],
   templateUrl: './user-management.page.html',
   styleUrls: ['./user-management.page.scss'],
 })
-export class UserManagementPage implements OnInit, OnDestroy {
+export class UserManagementPage implements OnInit {
   /** Sortable by its headers (QA B-01). */
   readonly invitationsTable = sortable(() => this.sentInvitations(), { name: (invitation) => `${invitation.firstName} ${invitation.lastName}`, role: (invitation) => roleLabel(this.translate, invitation.roleName) });
   private readonly translate = inject(TranslateService);
@@ -81,6 +82,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
   // previous guard expected that proof in a request header no client ever sent.
   private stepUp = inject(StepUpService);
   private viewContainerRef = inject(ViewContainerRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   // Iconos
   protected readonly UserPlusIcon = UserPlus;
@@ -93,12 +95,30 @@ export class UserManagementPage implements OnInit, OnDestroy {
   userForm!: FormGroup;
 
   // Estado
-  users = signal<ApiUser[]>([]);
-  roles = signal<Role[]>([]);
+  protected readonly usersRead = refreshable(
+    () =>
+      this.usersService.getUsers({
+        page: this.currentPage(),
+        pageSize: this.pageSize(),
+        searchTerm: this.searchTerm(),
+        statusFilter: this.statusFilter(),
+        sortColumn: this.sortColumn(),
+        sortDirection: this.sortDirection(),
+      }),
+    { failed: 'settings.user_management.users_could_not_loaded', answered: () => this.presence.set(new Map()) },
+  );
+  /** Who came or went since the list was read: the server tells it one person at a time. */
+  private readonly presence = signal<ReadonlyMap<string, boolean>>(new Map());
+  readonly users = computed<ApiUser[]>(() => {
+    const presence = this.presence();
+    return (this.usersRead.value()?.data ?? []).map((user) => (presence.has(user.id) ? { ...user, isOnline: presence.get(user.id) } : user));
+  });
+  protected readonly rolesRead = refreshable(() => this.rolesService.getRoles().pipe(leaveToWindow()));
+  roles = computed<Role[]>(() => this.rolesRead.value() ?? []);
 
   protected readonly roleName = (role: Role): string => roleLabel(this.translate, role.name);
   protected readonly roleId = (role: Role): string => role.id;
-  loading = signal(true);
+  protected readonly saving = signal(false);
   isEditMode = signal(false);
   userModalOpen = signal(false);
   selectedUser: ApiUser | null = null;
@@ -112,7 +132,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
    * 50 en nómina). El paginador ofrece 25/50/100 y esta señal recuerda lo elegido.
    */
   pageSize = signal(25);
-  totalUsers = signal(0);
+  readonly totalUsers = computed(() => this.usersRead.latest()?.total ?? 0);
   protected readonly statusOptions = [
     { value: 'all', labelKey: 'users.views.all' },
     { value: 'ACTIVE', labelKey: 'user.status.active' },
@@ -144,13 +164,10 @@ export class UserManagementPage implements OnInit, OnDestroy {
       }
       untracked(() => {
         this.currentPage.set(1);
-        this.loadUsers();
+        this.usersRead.load();
       });
     });
   })();
-
-  private searchSubject = new Subject<string>();
-  private subscriptions = new Subscription();
 
   totalPages = computed(() => Math.ceil(this.totalUsers() / this.pageSize()));
 
@@ -158,7 +175,8 @@ export class UserManagementPage implements OnInit, OnDestroy {
    * Invitations sent to people who already have an account. They are not members yet — they have
    * been ASKED — so they are listed apart from the table of members, and can be withdrawn.
    */
-  sentInvitations = signal<SentInvitation[]>([]);
+  private readonly invitationsRead = refreshable(() => this.usersService.getSentInvitations());
+  readonly sentInvitations = computed<SentInvitation[]>(() => this.invitationsRead.value() ?? []);
 
   /** Lo que significa cada situación de una cuenta. El color lo pone `vx-badge`, una vez. */
   private readonly statusToneMap: Record<UserStatus, VxTone> = {
@@ -171,34 +189,14 @@ export class UserManagementPage implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.buildForm();
-    this.loadRoles();
-    this.loadUsers();
-    this.loadSentInvitations();
+    this.rolesRead.load();
+    this.usersRead.load();
+    this.invitationsRead.load();
 
-    const searchSubscription = this.searchSubject
-      .pipe(debounceTime(300), distinctUntilChanged())
-      .subscribe((term) => {
-        this.searchTerm.set(term);
-        this.currentPage.set(1);
-        this.loadUsers();
-      });
-
-    const wsSubscription = this.webSocketService
+    this.webSocketService
       .listen<{ userId: string; isOnline: boolean }>('user-status-update')
-      .subscribe((data) => {
-        this.users.update((currentUsers) =>
-          currentUsers.map((user) =>
-            user.id === data.userId ? { ...user, isOnline: data.isOnline } : user
-          )
-        );
-      });
-
-    this.subscriptions.add(searchSubscription);
-    this.subscriptions.add(wsSubscription);
-  }
-
-  ngOnDestroy(): void {
-    this.subscriptions.unsubscribe();
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ userId, isOnline }) => this.presence.update((known) => new Map(known).set(userId, isOnline)));
   }
 
   buildForm(): void {
@@ -213,55 +211,16 @@ export class UserManagementPage implements OnInit, OnDestroy {
     });
   }
 
-  loadUsers(): void {
-    this.loading.set(true);
-    const options = {
-      page: this.currentPage(),
-      pageSize: this.pageSize(),
-      searchTerm: this.searchTerm(),
-      statusFilter: this.statusFilter(),
-      sortColumn: this.sortColumn(),
-      sortDirection: this.sortDirection(),
-    };
-
-    this.usersService.getUsers(options).subscribe({
-      next: (response) => {
-        this.users.set(response.data);
-        this.totalUsers.set(response.total);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.notificationService.showError('settings.user_management.users_could_not_loaded');
-        this.loading.set(false);
-      },
-    });
-  }
-
-  loadSentInvitations(): void {
-    this.usersService.getSentInvitations().subscribe({
-      next: (list) => this.sentInvitations.set(list ?? []),
-      // The member list is what matters on this page; a missing side panel must not block it.
-      error: () => this.sentInvitations.set([]),
-    });
-  }
-
   async revokeInvitation(invitation: SentInvitation): Promise<void> {
     const consent = await this.consequences.ask('withdraw_invitation', { name: `${invitation.firstName} ${invitation.lastName}`.trim() || invitation.email });
     if (!consent) return;
     this.usersService.revokeInvitation(invitation.id, consent).subscribe({
       next: () => {
-        this.sentInvitations.update((list) => list.filter((item) => item.id !== invitation.id));
+        this.invitationsRead.update((list) => list.filter((item) => item.id !== invitation.id));
         this.notificationService.showSuccess('settings.user_management.invitation_revoked');
       },
       error: (error: unknown) => this.notificationService.showHttpError(error, 'settings.user_management.invitation_revoke_failed'),
     });
-  }
-
-  loadRoles(): void {
-    this.rolesService
-      .getRoles()
-      .pipe(leaveToWindow())
-      .subscribe((roles) => this.roles.set(roles));
   }
 
   openInviteModal(): void {
@@ -305,7 +264,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
       return;
     }
 
-    this.loading.set(true);
+    this.saving.set(true);
     const formValue = this.userForm.value;
 
     if (this.isEditMode()) {
@@ -323,13 +282,13 @@ export class UserManagementPage implements OnInit, OnDestroy {
           next: () => {
             this.notificationService.showSuccess('settings.user_management.user_updated_successfully');
             this.closeUserModal();
-            this.loadUsers();
+            this.usersRead.load();
           },
           error: (err) => {
             this.notificationService.showHttpError(err, 'errors.update_user');
-            this.loading.set(false);
+            this.saving.set(false);
           },
-          complete: () => this.loading.set(false),
+          complete: () => this.saving.set(false),
         });
     } else {
       const payload: InviteUserDto = {
@@ -346,14 +305,14 @@ export class UserManagementPage implements OnInit, OnDestroy {
           next: () => {
             this.notificationService.showSuccess('settings.user_management.user_invited_successfully');
             this.closeUserModal();
-            this.loadUsers();
-            this.loadSentInvitations();
+            this.usersRead.load();
+            this.invitationsRead.load();
           },
           error: (err) => {
             this.notificationService.showHttpError(err, 'errors.invite_user');
-            this.loading.set(false);
+            this.saving.set(false);
           },
-          complete: () => this.loading.set(false),
+          complete: () => this.saving.set(false),
         });
     }
   }
@@ -424,7 +383,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.notificationService.showSuccess('settings.user_management.user_deleted_successfully');
-          this.loadUsers();
+          this.usersRead.load();
         },
         error: (err) => this.notificationService.showHttpError(err, 'errors.delete_user'),
       });
@@ -480,7 +439,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.notificationService.showSuccess('settings.user_management.user_has_blocked_their_session_closed');
-          this.loadUsers();
+          this.usersRead.load();
         },
         error: (err) =>
           this.notificationService.showHttpError(err, 'errors.block_user'),
@@ -501,14 +460,15 @@ export class UserManagementPage implements OnInit, OnDestroy {
   }
 
   onSearch(event: Event): void {
-    const term = (event.target as HTMLInputElement).value;
-    this.searchSubject.next(term);
+    this.searchTerm.set((event.target as HTMLInputElement).value);
+    this.currentPage.set(1);
+    this.usersRead.loadSoon();
   }
 
   applyStatusFilter(status: string): void {
     this.statusFilter.set(status);
     this.currentPage.set(1);
-    this.loadUsers();
+    this.usersRead.load();
   }
 
   sortTable(column: 'firstName' | 'email' | 'status'): void {
@@ -518,13 +478,13 @@ export class UserManagementPage implements OnInit, OnDestroy {
   changePageSize(size: number): void {
     this.pageSize.set(size);
     this.currentPage.set(1);
-    this.loadUsers();
+    this.usersRead.load();
   }
 
   changePage(page: number): void {
     if (page > 0 && page <= this.totalPages()) {
       this.currentPage.set(page);
-      this.loadUsers();
+      this.usersRead.load();
     }
   }
 

@@ -14,6 +14,7 @@ import { VX_SELECT } from '../../../../shared/components/select';
 import { RolesService, Role } from '../../data/roles.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { CanOpenDirective } from '../../../../core/modules/can-open.directive';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 export const APPROVAL_DOCUMENT_TYPES = ['VENDOR_BILL', 'PAYMENT_BATCH', 'JOURNAL_ENTRY', 'PERIOD_REOPENING', 'AUDIT_ADJUSTMENT'] as const;
 type ApprovalDocumentType = (typeof APPROVAL_DOCUMENT_TYPES)[number];
@@ -67,10 +68,15 @@ export class ApprovalPoliciesPage implements OnInit {
   private readonly translate = inject(TranslateService);
 
   protected readonly documentTypes = APPROVAL_DOCUMENT_TYPES;
-  readonly policies = signal<ApprovalPolicy[]>([]);
-  readonly roleList = signal<Role[]>([]);
-  readonly loading = signal(true);
-  readonly loadError = signal<string | null>(null);
+  /** The rules, and the roles they name: a rule without its roles' names says nobody. */
+  protected readonly rulesRead = refreshable(
+    () => forkJoin({ policies: this.policiesApi.list<ApprovalPolicy>(), roles: this.roles.getRoles() }),
+    { failed: 'settings.approvals.load_failed' },
+  );
+  readonly policies = computed<ApprovalPolicy[]>(() =>
+    (this.rulesRead.value()?.policies ?? []).map((policy) => ({ ...policy, steps: [...policy.steps].sort((a, b) => a.order - b.order) })),
+  );
+  readonly roleList = computed<Role[]>(() => this.rulesRead.value()?.roles ?? []);
   readonly saving = signal(false);
   readonly draft = signal<PolicyDraft | null>(null);
 
@@ -83,23 +89,7 @@ export class ApprovalPoliciesPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    forkJoin({ policies: this.policiesApi.list<ApprovalPolicy>(), roles: this.roles.getRoles() }).subscribe({
-      next: ({ policies, roles }) => {
-        this.policies.set(policies.map((policy) => ({ ...policy, steps: [...policy.steps].sort((a, b) => a.order - b.order) })));
-        this.roleList.set(roles);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.loadError.set(this.notifications.httpErrorMessage(error, 'settings.approvals.load_failed'));
-      },
-    });
+    this.rulesRead.load();
   }
 
   readonly roleLabel = (role: Role): string => roleLabel(this.translate, role.name);
@@ -180,7 +170,7 @@ export class ApprovalPoliciesPage implements OnInit {
         this.saving.set(false);
         this.draft.set(null);
         this.notifications.showSuccess('settings.approvals.saved');
-        this.load();
+        this.rulesRead.load();
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -195,7 +185,7 @@ export class ApprovalPoliciesPage implements OnInit {
     this.policiesApi.remove(policy.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('settings.approvals.deleted');
-        this.load();
+        this.rulesRead.load();
       },
       error: (error: unknown) => this.notifications.showHttpError(error, 'settings.approvals.delete_failed'),
     });

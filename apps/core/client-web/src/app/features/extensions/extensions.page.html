@@ -9,17 +9,16 @@
   titleKey="page_titles.extensions"
   [embedded]="embedded()"
   [count]="extensions().length"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="extensionsRead"
   [empty]="extensions().length === 0"
-  (reload)="refresh()"
+  (reload)="consentsRead.load()"
 >
   <ng-container listActions>
     <a class="secondary-button" routerLink="/extensions/run">
       <lucide-icon [img]="PlayIcon" [size]="16" aria-hidden="true"></lucide-icon>
       <span>{{ 'extensions.open_runtime' | translate }}</span>
     </a>
-    <button type="button" class="secondary-button" (click)="refresh()" [disabled]="loading()">
+    <button type="button" class="secondary-button" (click)="refresh()" [disabled]="extensionsRead.refreshing()">
       <lucide-icon [img]="RefreshIcon" [size]="16" aria-hidden="true"></lucide-icon>
       <span>{{ 'common.refresh' | translate }}</span>
     </button>

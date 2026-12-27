@@ -1,10 +1,10 @@
 <div class="s-page">
   <p class="section-note">{{ 'settings.scale_labels.intro' | translate }}</p>
 
-  @if (loading()) {
+  @if (rowsRead.state() === 'loading') {
     <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
-  } @else if (loadError(); as message) {
-    <vx-error-state [detail]="message" [retryable]="!forbidden()" (retry)="load()" />
+  } @else if (rowsRead.error(); as message) {
+    <vx-error-state [detail]="message" [retryable]="!forbidden()" (retry)="rowsRead.load()" />
   } @else {
     @if (rows().length === 0) {
       <p class="section-note" data-testid="scale-labels-empty">{{ 'settings.scale_labels.empty' | vxNone }}</p>

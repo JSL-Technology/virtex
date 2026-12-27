@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, Plus } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -7,8 +7,8 @@ import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
-import { NotificationService } from '../../../core/services/notification';
 import { PurchasingService, Rfq, RfqStatus } from '../data/purchasing.service';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 export const RFQ_TONE: Record<RfqStatus, VxTone> = { DRAFT: 'neutral', SENT: 'info', AWARDED: 'ok', CANCELLED: 'danger' };
 
@@ -25,32 +25,14 @@ export const RFQ_TONE: Record<RfqStatus, VxTone> = { DRAFT: 'neutral', SENT: 'in
 })
 export class RfqsPage implements OnInit {
   private readonly purchasing = inject(PurchasingService);
-  private readonly notifications = inject(NotificationService);
 
   protected readonly NewIcon = Plus;
   protected readonly tones = RFQ_TONE;
-
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly rfqs = signal<Rfq[]>([]);
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rfqs().length === 0);
+  protected readonly rfqsRead = refreshable(() => this.purchasing.rfqs(), { failed: 'purchasing.rfqs.load_failed' });
+  readonly rfqs = computed<Rfq[]>(() => this.rfqsRead.value() ?? []);
+  readonly empty = computed(() => !this.rfqsRead.loading() && !this.rfqsRead.error() && this.rfqs().length === 0);
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.purchasing.rfqs().subscribe({
-      next: (rows) => {
-        this.rfqs.set(rows);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.rfqs.load_failed'));
-        this.loading.set(false);
-      },
-    });
+    this.rfqsRead.load();
   }
 }

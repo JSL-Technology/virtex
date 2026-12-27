@@ -3,13 +3,12 @@ import { DocumentIntentService } from '../../../core/navigation/document-intent.
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { PhonePipe } from '../../../shared/pipes/phone.pipe';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
-import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Edit, FilePen, FileText, HandCoins, LucideAngularModule, Pencil, PlusCircle, RotateCw, ScrollText, Trash2 } from 'lucide-angular';
 import { Customer } from '../../../core/models/customer.model';
 import { CustomersService } from '../../../core/api/customers.service';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
-import { NotificationService } from '../../../core/services/notification';
 import { SafeDeleteService } from '../../../core/services/safe-delete.service';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
@@ -17,6 +16,7 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { VxBadgeComponent } from '../../../shared/components/badge';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 @Component({
   selector: 'app-customers-page',
@@ -51,7 +51,7 @@ export class CustomersPage implements OnInit {
             { id: 'delete', label: 'contacts.customers.delete', icon: Trash2, danger: true, permission: 'customers:delete', visible: () => !customer.isFinalConsumer, run: () => this.deleteCustomer(customer) },
           ],
         },
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadCustomers() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.customersRead.load() }] },
       ];
     },
   };
@@ -65,28 +65,15 @@ export class CustomersPage implements OnInit {
   protected readonly TrashIcon = Trash2;
 
   private customersService = inject(CustomersService);
-  private notificationService = inject(NotificationService);
   private readonly safeDelete = inject(SafeDeleteService);
 
-  customers = signal<Customer[]>([]);
-  isLoading = signal<boolean>(true);
+  protected readonly customersRead = refreshable(() => this.customersService.getCustomers(), {
+    failed: 'contacts.customers.customers_could_not_loaded',
+  });
+  customers = computed<Customer[]>(() => this.customersRead.value() ?? []);
 
   ngOnInit(): void {
-    this.loadCustomers();
-  }
-
-  loadCustomers(): void {
-    this.isLoading.set(true);
-    this.customersService.getCustomers().subscribe({
-      next: (data) => {
-        this.customers.set(data);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.notificationService.showError('contacts.customers.customers_could_not_loaded');
-        this.isLoading.set(false);
-      },
-    });
+    this.customersRead.load();
   }
 
   /** Deleting asks first what still uses the customer, and offers to deactivate it (QA A-08). */
@@ -106,6 +93,6 @@ export class CustomersPage implements OnInit {
         deactivated: 'contacts.customers.customer_deactivated',
       },
     });
-    if (outcome !== 'cancelled') this.loadCustomers();
+    if (outcome !== 'cancelled') this.customersRead.load();
   }
 }

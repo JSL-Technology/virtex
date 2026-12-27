@@ -2,9 +2,8 @@
   titleKey="contacts.suppliers.suppliers"
   subtitleKey="contacts.suppliers.manage_your_suppliers_information"
   [count]="suppliers().length"
-  [loading]="isLoading()"
+  [read]="suppliersRead"
   [empty]="suppliers().length === 0"
-  (reload)="loadSuppliers()"
 >
   <a listActions routerLink="/contacts/suppliers/new" class="primary-button">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>

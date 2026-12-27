@@ -73,7 +73,7 @@
                 </td>
                 @if (editable()) {
                   <td class="numeric" [class.negative]="short(i)" [class.text-tertiary]="!short(i)">
-                    {{ available()[i] !== null && available()[i] !== undefined ? (available()[i]! | vxNumber: '1.0-6') : '—' }}
+                    {{ available()[i] === null ? '—' : (available()[i] | vxNumber: '1.0-6') }}
                   </td>
                 }
                 <td class="numeric">

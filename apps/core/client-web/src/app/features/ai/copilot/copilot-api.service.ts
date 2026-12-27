@@ -212,6 +212,7 @@ export class CopilotApiService {
         let response = await this.post(conversationId, text, abort.signal);
         if (response.status === 401) {
           // Renew the session the way every other call does, then try once more.
+          // screen-reads-allow: what it answers is not used.
           await firstValueFrom(this.capabilities()).catch(() => undefined);
           response = await this.post(conversationId, text, abort.signal);
         }

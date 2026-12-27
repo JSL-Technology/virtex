@@ -8,6 +8,7 @@ import { provideTestCountryPack } from '../../../core/api/country-pack.service.t
 import type { VendorBill } from '../../../core/services/accounts-payable';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
+import { notificationMock } from '../../../../testing/service-mocks';
 import { offerOf } from '../../../../testing/document-actions';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { VendorBillDetailPage } from './detail.page';
@@ -17,7 +18,7 @@ describe('VendorBillDetailPage', () => {
   let httpMock: HttpTestingController;
   let address: ReplaySubject<ParamMap>;
   const dialog = { prompt: jest.fn(), confirm: jest.fn() };
-  const notifications = { showSuccess: jest.fn(), showWarning: jest.fn(), showHttpError: jest.fn(), showError: jest.fn() };
+  const notifications = notificationMock();
   const AP = `${environment.apiUrl}/accounts-payable`;
 
   const show = (over: Partial<VendorBill> = {}) => {
@@ -86,14 +87,16 @@ describe('VendorBillDetailPage', () => {
 
   it('reads the bill once however many times it was read before, and another after one that failed', () => {
     show();
-    fixture.componentInstance.reload();
-    fixture.componentInstance.reload();
+    fixture.componentInstance['billRead'].load();
+    fixture.componentInstance['billRead'].load();
     address.next(convertToParamMap({ id: 'b2' }));
+    TestBed.tick();
     const second = httpMock.match(`${AP}/b2`);
     expect(second.length).toBe(1);
     second[0].flush({}, { status: 500, statusText: 'Server Error' });
-    expect(fixture.componentInstance.errorKey()).toBe('accounts_payable.detail.supplier_bill_could_not_loaded');
+    expect(fixture.componentInstance['billRead'].error()).toBe('accounts_payable.detail.supplier_bill_could_not_loaded');
     address.next(convertToParamMap({ id: 'b3' }));
+    TestBed.tick();
     expect(httpMock.match(`${AP}/b3`).length).toBe(1);
   });
 
@@ -101,7 +104,7 @@ describe('VendorBillDetailPage', () => {
     show();
     expect(offered('record-supplier-document')).toBe(true);
     expect(fixture.nativeElement.querySelector('app-self-issued-document')).toBeNull();
-    fixture.componentInstance.bill.update((bill) => ({ ...(bill as VendorBill), selfIssuedDocumentType: 'E41' }));
+    fixture.componentInstance['billRead'].update((shown) => ({ ...shown, bill: { ...shown.bill, selfIssuedDocumentType: 'E41' } }));
     fixture.detectChanges();
     expect(offered('record-supplier-document')).toBe(false);
     expect(fixture.nativeElement.querySelector('app-self-issued-document')).not.toBeNull();

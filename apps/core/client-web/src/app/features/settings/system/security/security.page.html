@@ -10,6 +10,8 @@
           <span>{{ 'settings.security.mfa_require' | translate }}</span>
         </label>
         <p class="section-note">{{ 'settings.security.mfa_impact' | translate }}</p>
+      } @else if (policyRead.error(); as why) {
+        <vx-error-state [detail]="why" (retry)="policyRead.load()" />
       } @else {
         <vx-spinner withLabel labelKey="settings.sections.loading" />
       }
@@ -72,13 +74,13 @@
       }
     </div>
 
-    @if (trailError(); as message) {
-      <vx-error-state [detail]="message" (retry)="loadTrail()" />
+    @if (trailRead.error(); as message) {
+      <vx-error-state [detail]="message" (retry)="trailRead.load()" />
     } @else if (trail(); as result) {
       @if (result.rows.length === 0) {
         <vx-empty-state [titleKey]="filtered() ? 'settings.security.trail_empty_filtered' : 'settings.security.trail_empty'" />
       } @else {
-        <div class="table-container" [attr.aria-busy]="trailLoading()">
+        <div class="table-container" [attr.aria-busy]="trailRead.refreshing()">
           <table class="data-table data-table--stacked">
             <thead>
               <tr>
@@ -141,18 +143,24 @@
             </tbody>
           </table>
         </div>
+      }
+    } @else {
+      <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
+    }
+
+    <!-- Fuera de las filas: con cada página, los botones no se van y vuelven bajo el puntero. -->
+    @if (trailRead.latest(); as last) {
+      @if (last.rows.length > 0) {
         <div class="sec__pager">
-          <span>{{ 'settings.security.page_of' | translate: { page: result.page, total: result.total } }}</span>
-          <button type="button" class="secondary-button" [disabled]="result.page <= 1 || trailLoading()" (click)="goToPage(result.page - 1)">
+          <span>{{ 'settings.security.page_of' | translate: { page: page(), total: last.total } }}</span>
+          <button type="button" class="secondary-button" [disabled]="page() <= 1 || trailRead.refreshing()" (click)="goToPage(page() - 1)">
             {{ 'common.previous_page' | translate }}
           </button>
-          <button type="button" class="secondary-button" [disabled]="!result.hasMore || trailLoading()" (click)="goToPage(result.page + 1)">
+          <button type="button" class="secondary-button" [disabled]="!last.hasMore || trailRead.refreshing()" (click)="goToPage(page() + 1)">
             {{ 'common.next_page' | translate }}
           </button>
         </div>
       }
-    } @else {
-      <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
     }
   </section>
 }

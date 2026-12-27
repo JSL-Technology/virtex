@@ -150,7 +150,7 @@
           [contingency]="contingency"
           [authority]="rules.authority"
           [documentTypes]="documentTypes()"
-          (changed)="load(); changed.emit()"
+          (changed)="overviewRead.load(); changed.emit()"
         />
       }
     </div>

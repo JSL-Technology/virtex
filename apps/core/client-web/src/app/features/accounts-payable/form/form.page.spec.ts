@@ -583,7 +583,8 @@ describe('VendorBillFormPage', () => {
   // H-09: la fila visible seguía atada a la línea en blanco con la que se abre el formulario.
   it('shows what the purchase order brought, and sends what is corrected in the row', () => {
     flushPickers();
-    (component as any).prefillFromPurchaseOrder('po-1');
+    component['opening'].purchaseOrderId = 'po-1';
+    component['orderRead'].load();
     httpMock.expectOne(`${API}/procurement/orders/po-1`).flush({
       id: 'po-1',
       number: 'PO-2026-000001',

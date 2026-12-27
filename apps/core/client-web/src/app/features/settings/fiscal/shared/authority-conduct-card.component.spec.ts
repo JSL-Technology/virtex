@@ -6,8 +6,7 @@ import { AuthorityEnvironment, AuthorityStatus, AuthoritySuspension, SubmissionF
 import { DialogService } from '../../../../core/services/dialog.service';
 import { StepUpSubject, authorization } from '../../../../core/services/step-up-actions';
 import { StepUpService } from '../../../../core/services/step-up.service';
-import { CountryService } from '../../../../core/services/country.service';
-import { signal } from '@angular/core';
+import { provideMutableTestCountryPack } from '../../../../core/api/country-pack.service.testing';
 import { AuthService } from '../../../../core/services/auth';
 import { authServiceMock } from '../../../../../testing/service-mocks';
 import { environment } from '../../../../../environments/environment';
@@ -29,7 +28,8 @@ describe('AuthorityConductCardComponent', () => {
   const dialog = { confirm: jest.fn(async () => confirmed), prompt: jest.fn(async () => prompts.shift() ?? null) };
   // The re-authentication itself is the step-up service's; here it passes and runs the action.
   const stepUp = { requireStepUp: jest.fn((_subject: StepUpSubject, _ref: unknown, action: () => unknown) => action()) };
-  const countries = { currentCountry: signal({ fiscalAuthority: 'DGII' }) };
+  /** The company's own market. */
+  let market: ReturnType<typeof provideMutableTestCountryPack>;
 
   /** An authority that answers, with nothing waiting for it. */
   const working: AuthorityStatus = {
@@ -73,6 +73,7 @@ describe('AuthorityConductCardComponent', () => {
     dialog.prompt.mockClear();
     stepUp.requireStepUp.mockClear();
     prompts.length = 0;
+    market = provideMutableTestCountryPack();
     await TestBed.configureTestingModule({
       imports: [AuthorityConductCardComponent],
       providers: [
@@ -81,7 +82,7 @@ describe('AuthorityConductCardComponent', () => {
         { provide: AuthService, useFactory: () => authServiceMock({ user: { id: 'u1' }, permissions: held }) },
         { provide: DialogService, useValue: dialog },
         { provide: StepUpService, useValue: stepUp },
-        { provide: CountryService, useValue: countries },
+        market.provider,
       ],
     }).compileComponents();
   });
@@ -199,13 +200,14 @@ describe('AuthorityConductCardComponent', () => {
       expect(text()).toContain('settings.fiscal.authority.announced_down');
     });
 
-    it('is read again when asked, and the rest of the card stands when it cannot be', () => {
+    // It vanished: whoever had just asked for it again was left with no state at all.
+    it('is read again when asked, and what was known stands when it cannot be', () => {
       create(production);
       const again = [...fixture.nativeElement.querySelectorAll('.authority-status button')].find((b) => b.textContent.includes('common.refresh'));
       again.click();
       httpMock.expectOne(`${regime}/authority/status`).flush('', { status: 500, statusText: 'Error' });
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.authority-status')).toBeNull();
+      expect(text()).toContain('settings.fiscal.authority.exchange_up');
       expect(fixture.nativeElement.querySelector('.authority-environments')).not.toBeNull();
     });
   });
@@ -332,13 +334,9 @@ describe('AuthorityConductCardComponent', () => {
     });
 
     it("names the authority from the company's invoicing context, before any country is loaded", () => {
-      countries.currentCountry.set(null as never);
-      try {
-        create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale], undefined, { fiscalAuthority: 'DGII' });
-        expect(fixture.componentInstance.fiscalAuthority()).toBe('DGII');
-      } finally {
-        countries.currentCountry.set({ fiscalAuthority: 'DGII' });
-      }
+      market.set(null);
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale], undefined, { fiscalAuthority: 'DGII' });
+      expect(fixture.componentInstance.fiscalAuthority()).toBe('DGII');
     });
 
     it('retrying a document is changing an invoice: whoever may not is not offered it (V-06)', () => {

@@ -12,10 +12,10 @@
     <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/subsidiaries">{{ 'branches.settings.go_structure' | translate }}</a>
   </p>
 
-  @if (loading()) {
+  @if (branchesRead.loading()) {
     <vx-spinner size="lg" withLabel labelKey="branches.settings.loading" />
-  } @else if (loadError(); as message) {
-    <vx-error-state [detail]="message" (retry)="load()" />
+  } @else if (branchesRead.error(); as message) {
+    <vx-error-state [detail]="message" (retry)="branchesRead.load()" />
   } @else if (branches().length === 0) {
     <vx-empty-state
       [icon]="MapPinIcon"

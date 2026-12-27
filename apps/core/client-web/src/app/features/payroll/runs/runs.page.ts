@@ -6,7 +6,6 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, RotateCw } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { NotificationService } from '../../../core/services/notification';
@@ -23,6 +22,7 @@ import { RowLinkDirective } from '../../../shared/directives/row-link.directive'
 import { AuthService } from '../../../core/services/auth';
 import { rowSections } from '../../../shared/components/action-bar';
 import { payrollRunActions } from '../data/payroll-run.actions';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Lo que significa cada estado de una nómina, no de qué color se pinta.
@@ -70,7 +70,7 @@ export class PayrollRunsPage {
       const viewerId = this.menuAuth.currentUser()?.id ?? null;
       return [
         ...rowSections(payrollRunActions(run, viewerId, (action) => this.menuIntents.request(path, action))),
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.reload() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.runsRead.load() }] },
       ];
     },
   };
@@ -84,9 +84,8 @@ export class PayrollRunsPage {
 
   protected readonly AddIcon = Plus;
 
-  readonly runs = signal<PayrollRun[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly runsRead = refreshable(() => this.payroll.listRuns());
+  readonly runs = computed<PayrollRun[]>(() => this.runsRead.value()?.rows ?? []);
   readonly creating = signal(false);
   readonly busy = signal(false);
 
@@ -104,10 +103,10 @@ export class PayrollRunsPage {
   }
   readonly newType = signal<PayrollRunType>('REGULAR');
 
-  readonly isEmpty = computed(() => !this.loading() && this.runs().length === 0);
+  readonly isEmpty = computed(() => !this.runsRead.loading() && this.runs().length === 0);
 
   constructor() {
-    this.reload();
+    this.runsRead.load();
   }
 
   create(): void {
@@ -143,15 +142,6 @@ export class PayrollRunsPage {
   /** `2026-09`. The period, not the pay date: two runs can pay on the same day. */
   periodOf(run: PayrollRun): string {
     return `${run.periodYear}-${String(run.periodMonth).padStart(2, '0')}`;
-  }
-
-  private reload(): void {
-    this.loading.set(true);
-    this.payroll.listRuns().pipe(catchError(() => of(null))).subscribe((page) => {
-      this.runs.set(page?.rows ?? []);
-      this.loading.set(false);
-      this.failed.set(page === null);
-    });
   }
 }
 

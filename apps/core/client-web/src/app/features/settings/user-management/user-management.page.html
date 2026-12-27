@@ -18,14 +18,17 @@
 
         <input type="search" class="users__search" [attr.aria-label]="'users.search_users' | translate" [placeholder]="'users.search_users' | translate" #searchInput (input)="onSearch($event)" [value]="searchTerm()" />
 
-        <button type="button" class="icon-button" [attr.aria-label]="'common.refresh' | translate" [title]="'common.refresh' | translate" (click)="loadUsers()">
+        <button type="button" class="icon-button" [attr.aria-label]="'common.refresh' | translate" [title]="'common.refresh' | translate" (click)="usersRead.load()">
           <lucide-icon [img]="RefreshCwIcon" size="16" aria-hidden="true"></lucide-icon>
         </button>
       </div>
 
-        <div class="users__loading" *ngIf="loading()">
-          <vx-spinner size="lg" />
-        </div>
+        @if (usersRead.loading()) {
+          <div class="users__loading"><vx-spinner size="lg" /></div>
+        }
+        @if (usersRead.error(); as why) {
+          <vx-error-state [detail]="why" (retry)="usersRead.load()" />
+        }
 
         <div class="table-scroll">
           <table [appSort]="sort" [appTableMenu]="rowMenus" class="data-table">
@@ -69,7 +72,7 @@
                     </button>
                 </td>
               </tr>
-              <tr *ngIf="!loading() && users().length === 0">
+              <tr *ngIf="usersRead.value() && users().length === 0">
                 <td colspan="5" class="text-center">{{ 'settings.user_management.no_users_found' | vxNone }}</td>
               </tr>
             </tbody>
@@ -85,7 +88,7 @@
         [page]="currentPage()"
         [pageSize]="pageSize()"
         [total]="totalUsers()"
-        [disabled]="loading()"
+        [disabled]="usersRead.refreshing()"
         (pageChange)="changePage($event)"
         (pageSizeChange)="changePageSize($event)"
       />
@@ -139,7 +142,7 @@
 @if (userModalOpen()) {
   <vx-dialog
     [titleKey]="isEditMode() ? 'settings.user_management.edit_user' : 'settings.user_management.invite_new_user'"
-    [busy]="loading()"
+    [busy]="saving()"
     [closeOnScrim]="false"
     (dismissed)="closeUserModal()"
   >
@@ -188,9 +191,9 @@
         </div>
     </form>
     <ng-container dialogActions>
-      <button type="button" class="secondary-button" [disabled]="loading()" (click)="closeUserModal()">{{ 'settings.user_management.cancel' | translate }}</button>
+      <button type="button" class="secondary-button" [disabled]="saving()" (click)="closeUserModal()">{{ 'settings.user_management.cancel' | translate }}</button>
       <!-- Not disabled while invalid: a disabled button says nothing; pressing it now names each missing field. -->
-      <button type="button" class="primary-button" (click)="save()" [disabled]="loading()">
+      <button type="button" class="primary-button" (click)="save()" [disabled]="saving()">
         {{ (isEditMode() ? 'common.save_changes' : 'settings.user_management.send_invitation') | translate }}
       </button>
     </ng-container>

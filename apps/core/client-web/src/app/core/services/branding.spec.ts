@@ -28,7 +28,7 @@ describe('BrandingService — the logo', () => {
 
   it('shows the logo the server sends, and keeps no copy of its link', () => {
     const { service, http } = start();
-    service.loadFromServer().subscribe();
+    service.follow('org-a');
     http.expectOne(url).flush(company);
     TestBed.flushEffects();
 
@@ -36,6 +36,22 @@ describe('BrandingService — the logo', () => {
     expect(localStorage.getItem('branding_logoUrl')).toBeNull();
     expect(localStorage.getItem('branding_settings')).not.toContain('logoUrl');
     expect(JSON.parse(localStorage.getItem('branding_settings') ?? '{}').accentColor).toBe('#112233');
+  });
+
+  it('a new logo does not undo the colour being tried out, and another company does', () => {
+    const { service, http } = start();
+    service.follow('org-a');
+    http.expectOne(url).flush(company);
+    service.updateSettings({ accentColor: '#abcdef' });
+
+    service.uploadLogo(new File([''], 'logo.png')).subscribe();
+    http.expectOne(`${url}/logo`).flush({ ...company, logoUrl: `${link}2` });
+    expect(service.settings()).toMatchObject({ accentColor: '#abcdef', logoUrl: `${link}2` });
+    expect(service.previewDiffers()).toBe(true);
+
+    service.follow('org-b');
+    http.expectOne(url).flush({ accentColor: '#001122', fontFamily: 'Inter', borderRadius: 4, logoUrl: null });
+    expect(service.settings()).toMatchObject({ accentColor: '#001122', logoUrl: null });
   });
 
   it('starts with no logo, and removes the link an earlier version kept', () => {

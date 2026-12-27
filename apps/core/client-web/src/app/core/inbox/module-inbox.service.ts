@@ -1,9 +1,10 @@
-import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import type { ModuleInbox } from '@virtex/shared/types';
-import { firstValueFrom } from 'rxjs';
+import { map } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { refreshable } from '../http/reads/refreshable';
 import { AuthService } from '../services/auth';
 import { ActiveOrganizationService } from '../tenancy/active-organization.service';
 
@@ -32,21 +33,28 @@ export class ModuleInboxService {
   /** De quién y en qué empresa: lo pendiente de otra persona, o de otra empresa, no es de esta. */
   private readonly owner = computed(() => `${this.auth.currentUser()?.id ?? ''}@${this.tenancy.organization()?.id ?? ''}`);
 
-  /** Vuelve a «no se sabe» en cuanto cambia la persona o la empresa. */
-  private readonly state = linkedSignal<string, ModuleInbox[] | null>({ source: this.owner, computation: () => null });
-  private readonly loading = signal(false);
+  private readonly read = refreshable(() => {
+    const owner = this.owner();
+    return this.http.get<ModuleInbox[]>(`${environment.apiUrl}/me/inbox`).pipe(map((modules) => ({ owner, modules: modules ?? [] })));
+  });
 
-  readonly modules = computed<readonly ModuleInbox[]>(() => this.state() ?? []);
+  /** Lo contestado, mientras sea de quien está mirando: vuelve a «no se sabe» en cuanto cambia la persona o la empresa. */
+  private readonly answer = computed(() => {
+    const answer = this.read.value();
+    return answer?.owner === this.owner() ? answer.modules : null;
+  });
+
+  readonly modules = computed<readonly ModuleInbox[]>(() => this.answer() ?? []);
 
   /** Alguna vez contestó. Antes de eso, cero pendientes no quiere decir nada. */
-  readonly known = computed(() => this.state() !== null);
+  readonly known = computed(() => this.answer() !== null);
 
   readonly total = computed(() => this.modules().reduce((sum, module) => sum + module.count, 0));
 
   /** Todo lo que se cuenta se pudo leer. Si no, el total es un mínimo, y quien lo lee debe saberlo. */
   readonly complete = computed(() => this.modules().every((module) => module.complete));
 
-  readonly isLoading = this.loading.asReadonly();
+  readonly isLoading = this.read.refreshing;
 
   /** Lo pendiente de un módulo, para su insignia. Cero si no tiene nada o aún no se ha pedido. */
   countFor(moduleId: string): number {
@@ -60,17 +68,7 @@ export class ModuleInboxService {
    * afirmación mucho más fuerte —y más peligrosa— que «no pude preguntar». La ventana que pidió la
    * lectura ya avisa de que falta (`readFailuresInterceptor`).
    */
-  async refresh(): Promise<void> {
-    const owner = this.owner();
-    this.loading.set(true);
-    try {
-      const modules = await firstValueFrom(this.http.get<ModuleInbox[]>(`${environment.apiUrl}/me/inbox`));
-      // La respuesta de la empresa de antes, si se cambió mientras llegaba, no es la de ahora.
-      if (owner === this.owner()) this.state.set(modules ?? []);
-    } catch (error) {
-      console.info('[inbox] no se pudo leer el trabajo pendiente', error);
-    } finally {
-      this.loading.set(false);
-    }
+  refresh(): void {
+    this.read.load();
   }
 }

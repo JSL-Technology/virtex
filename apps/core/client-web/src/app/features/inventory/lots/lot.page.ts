@@ -15,6 +15,7 @@ import { StockSourcePipe } from '../data/stock-source';
 import { LOT_STATUS_TONE } from './lots.page';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -50,9 +51,11 @@ export class StockLotPage implements OnInit {
   protected readonly RecallIcon = Ban;
   protected readonly DatesIcon = CalendarCog;
 
-  readonly trace = signal<StockLotTrace | null>(null);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly traceRead = refreshable(() => this.stock.lot(this.id()), {
+    failed: 'inventory.lots.load_one_failed',
+    answered: (trace) => this.tab?.setTitle(trace.lot.code),
+  });
+  readonly trace = computed<StockLotTrace | null>(() => this.traceRead.value() ?? null);
   readonly busy = signal(false);
 
   readonly lot = computed(() => this.trace()?.lot ?? null);
@@ -64,22 +67,7 @@ export class StockLotPage implements OnInit {
   readonly onHand = computed(() => (this.trace()?.balances ?? []).reduce((sum, row) => sum + Number(row.quantity), 0));
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.stock.lot(this.id()).subscribe({
-      next: (trace) => {
-        this.show(trace);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(error, 'inventory.lots.load_one_failed'));
-        this.loading.set(false);
-      },
-    });
+    this.traceRead.load();
   }
 
   async hold(): Promise<void> {
@@ -144,11 +132,6 @@ export class StockLotPage implements OnInit {
     void this.router.navigateByUrl(this.organization.urlFor('/inventory/lots'));
   }
 
-  private show(trace: StockLotTrace): void {
-    this.trace.set(trace);
-    this.tab?.setTitle(trace.lot.code);
-  }
-
   /** What the questions name: this lot, of this product. */
   private named(): { code: string; product: string } {
     const lot = this.lot();
@@ -160,7 +143,7 @@ export class StockLotPage implements OnInit {
     request.subscribe({
       next: (trace) => {
         this.busy.set(false);
-        this.show(trace);
+        this.traceRead.set(trace);
         this.notifications.showSuccess(done, { code: trace.lot.code });
       },
       error: (error: unknown) => {

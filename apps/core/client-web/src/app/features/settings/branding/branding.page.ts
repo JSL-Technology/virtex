@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, signal, ChangeDetectionStrategy, computed, input } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, ChangeDetectionStrategy, computed, effect, input, untracked } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -105,6 +105,13 @@ export class BrandingPage implements OnInit {
     { id: 'Source Code Pro', styleKey: 'settings.branding.font_style.monospace' },
   ];
 
+  constructor() {
+    // The form shows what is saved each time it changes: read, saved or reset.
+    effect(() => {
+      if (this.brandingService.company()) untracked(() => this.syncForm());
+    });
+  }
+
   ngOnInit(): void {
     const current = this.brandingService.settings();
     this.brandingForm = this.fb.group({
@@ -121,7 +128,7 @@ export class BrandingPage implements OnInit {
 
     if (this.view() === 'company') {
       // What the server holds, not what this browser last cached.
-      this.brandingService.loadFromServer().subscribe(() => this.syncForm());
+      this.brandingService.reload();
       if (this.shell) {
         this.shell.register(this.changes);
         this.destroyRef.onDestroy(() => {
@@ -207,10 +214,7 @@ export class BrandingPage implements OnInit {
     const consent = await this.consequences.ask('reset_branding');
     if (!consent) return;
     this.brandingService.resetCompany(consent).subscribe({
-      next: () => {
-        this.syncForm();
-        this.notifications.showSuccess('settings.branding.reset_done');
-      },
+      next: () => this.notifications.showSuccess('settings.branding.reset_done'),
       error: (error: unknown) => this.notifications.showHttpError(error, 'settings.branding.save_failed'),
     });
   }

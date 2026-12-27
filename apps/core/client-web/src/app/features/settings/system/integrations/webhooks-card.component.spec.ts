@@ -208,6 +208,23 @@ describe('WebhooksCardComponent', () => {
     discardPeriodicTasks();
   }));
 
+  // The automatic look answered with the newest page alone, and took the older ones off the screen.
+  it('leaves what is on screen alone once the person has gone on to older ones', fakeAsync(() => {
+    start([webhook({ pending: 1 })]);
+    press(`${P}.log`);
+    const log = `${base}/w1/deliveries`;
+    http.expectOne(log).flush({ data: [delivery({ status: 'PENDING', nextAttemptAt: new Date().toISOString(), lastAttempt: null })], nextCursor: 'more' });
+    fixture.detectChanges();
+    press(`${P}.older`, dialog());
+    http.expectOne(`${log}?cursor=more`).flush({ data: [delivery({ id: 'd2' })], nextCursor: null });
+    fixture.detectChanges();
+
+    tick(9_000);
+    http.expectNone(log);
+    expect(dialog()?.querySelectorAll('vx-badge')).toHaveLength(2);
+    discardPeriodicTasks();
+  }));
+
   it('shows what failed and why, message included, and sends it again', () => {
     start([webhook({ failed: 1 })]);
     press(`${P}.log`);

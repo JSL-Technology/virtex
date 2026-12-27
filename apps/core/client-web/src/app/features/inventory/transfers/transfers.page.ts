@@ -11,13 +11,13 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
-import { NotificationService } from '../../../core/services/notification';
 import { StockTransfer, StockDocumentStatus, StockService } from '../data/stock.service';
 import { STOCK_DOCUMENT_TONE } from '../adjustments/adjustment-form.page';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { rowSections } from '../../../shared/components/action-bar';
 import { stockTransferActions } from '../data/stock-transfer.actions';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** Transfers between warehouses: drafts, and what was posted, newest first. */
 @Component({
@@ -38,39 +38,24 @@ export class StockTransfersPage implements OnInit {
       const path = `/inventory/transfers/${doc.id}`;
       return [
         ...rowSections(stockTransferActions(doc, (action) => this.menuIntents.request(path, action))),
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.rowsRead.load() }] },
       ];
     },
   };
 
   private readonly stock = inject(StockService);
-  private readonly notifications = inject(NotificationService);
 
   protected readonly PlusIcon = PlusCircle;
   protected readonly tones = STOCK_DOCUMENT_TONE;
 
-  readonly rows = signal<StockTransfer[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly rowsRead = refreshable(() => this.stock.transfers({ status: this.statusFilter() || undefined }), {
+    failed: 'inventory.transfers.load_failed',
+  });
+  readonly rows = computed<StockTransfer[]>(() => this.rowsRead.value() ?? []);
   readonly statusFilter = signal<StockDocumentStatus | ''>('');
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
+  readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.stock.transfers({ status: this.statusFilter() || undefined }).subscribe({
-      next: (rows) => {
-        this.rows.set(rows);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(error, 'inventory.transfers.load_failed'));
-        this.loading.set(false);
-      },
-    });
+    this.rowsRead.load();
   }
 }

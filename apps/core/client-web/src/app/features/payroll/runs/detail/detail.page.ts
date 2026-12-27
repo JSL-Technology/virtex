@@ -5,7 +5,7 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
-import { Observable, catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { Observable } from 'rxjs';
 import { TreasuryService, CashPositionRow } from '../../../accounting/data/treasury.service';
 import { DocumentShellComponent, DocumentTone } from '../../../../shared/components/gestures';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
@@ -29,6 +29,7 @@ import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PayrollRunAction, payrollRunActions } from '../../data/payroll-run.actions';
 import { RevealDirective } from '../../../../shared/directives/reveal.directive';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * One payroll run, from draft to paid.
@@ -86,8 +87,21 @@ export class PayrollRunDetailPage implements OnInit {
   protected readonly RemoveIcon = Trash2;
 
   private readonly auth = inject(AuthService);
-  readonly run = signal<PayrollRun | null>(null);
-  readonly payslips = signal<Payslip[]>([]);
+  /**
+   * The payroll first: reading its payslips asks for the password, and the prompt says which one.
+   * Without a payroll there is nothing to ask it for.
+   */
+  protected readonly runRead = refreshable(() => this.payroll.getRun(this.id!), {
+    failed: 'payroll.run_not_found',
+    answered: () => {
+      this.payslipsRead.load();
+      this.inputsRead.load();
+    },
+  });
+  readonly run = computed<PayrollRun | null>(() => this.runRead.value() ?? null);
+  private readonly payslipsRead = refreshable(() => this.payroll.payslips(this.id!, this.documentTitle()));
+  readonly payslips = computed<Payslip[]>(() => this.payslipsRead.value() ?? []);
+  private readonly inputsRead = refreshable(() => this.payroll.listInputs(this.id!, this.documentTitle()), { answered: (rows) => this.takeInputs(rows) });
   readonly inputs = signal<PayrollInput[]>([]);
   /** Inputs typed and not saved yet: a refresh must never overwrite them. */
   protected readonly inputsDirty = signal(false);
@@ -97,17 +111,16 @@ export class PayrollRunDetailPage implements OnInit {
    * (QA M-06: it read «CALCULADA» after being approved). Not while there are unsaved inputs.
    */
   private readonly refresh = refreshWhenStale(() => {
-    if (this.id && !this.inputsDirty()) this.load(this.id);
+    if (this.id && !this.inputsDirty()) this.runRead.load();
   });
-  readonly concepts = signal<PayrollConcept[]>([]);
-  readonly employees = signal<Employee[]>([]);
-  readonly loading = signal(true);
+  private readonly conceptsRead = refreshable(() => this.payroll.listConcepts());
+  readonly concepts = computed<PayrollConcept[]>(() => this.conceptsRead.value() ?? []);
+  private readonly employeesRead = refreshable(() => this.hcm.listEmployees({ pageSize: 500 }));
+  readonly employees = computed<Employee[]>(() => (this.employeesRead.value()?.rows ?? []).filter((employee) => employee.employmentStatus !== 'TERMINATED'));
   readonly busy = signal(false);
   readonly openPayslip = signal<string | null>(null);
 
   readonly status = computed(() => this.run()?.status ?? null);
-  /** Set when the run could not be read at all, so the shell offers a retry instead of a blank. */
-  readonly failed = signal(false);
   private readonly access = injectScreenAccess();
   readonly editable = computed(() => this.status() === 'DRAFT' && this.access.canEdit());
 
@@ -169,7 +182,10 @@ export class PayrollRunDetailPage implements OnInit {
   );
 
   ngOnInit(): void {
-    if (this.id) this.load(this.id);
+    if (!this.id) return;
+    this.runRead.load();
+    this.conceptsRead.load();
+    this.employeesRead.load();
   }
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
@@ -192,7 +208,21 @@ export class PayrollRunDetailPage implements OnInit {
    * and warns before an overdraft instead of letting the bank go negative in silence (QA M-07).
    */
   readonly paying = signal(false);
-  readonly payingAccounts = signal<CashPositionRow[]>([]);
+  protected readonly cashRead = refreshable(() => this.treasury.cashPosition(), {
+    failed: 'payroll.runs.pay_accounts_failed',
+    answered: () => {
+      const accounts = this.payingAccounts();
+      const net = Number(this.run()?.totalNet ?? 0);
+      const covering = accounts.find((row) => Number(row.balanceInBaseCurrency) >= net);
+      this.payFromAccountId.set((covering ?? accounts[0])?.bankAccountId ?? null);
+      if (accounts.length === 0) this.notifications.showError('payroll.runs.pay_no_bank_accounts');
+    },
+  });
+  /** The accounts in the payroll's currency. */
+  readonly payingAccounts = computed<CashPositionRow[]>(() => {
+    const currency = this.run()?.currencyCode;
+    return (this.cashRead.value()?.accounts ?? []).filter((row) => !currency || row.currencyCode === currency);
+  });
   readonly payFromAccountId = signal<string | null>(null);
   readonly payFromAccount = computed(
     () => this.payingAccounts().find((row) => row.bankAccountId === this.payFromAccountId()) ?? null,
@@ -211,24 +241,9 @@ export class PayrollRunDetailPage implements OnInit {
   }
 
   pay(): void {
-    const run = this.run();
-    if (!run) return;
+    if (!this.run()) return;
     this.paying.set(true);
-    this.treasury.cashPosition().subscribe({
-      next: (position) => {
-        const inCurrency = position.accounts.filter(
-          (row) => !run.currencyCode || row.currencyCode === run.currencyCode,
-        );
-        this.payingAccounts.set(inCurrency);
-        const net = Number(run.totalNet ?? 0);
-        const covering = inCurrency.find((row) => Number(row.balanceInBaseCurrency) >= net);
-        this.payFromAccountId.set((covering ?? inCurrency[0])?.bankAccountId ?? null);
-        if (inCurrency.length === 0) {
-          this.notifications.showError('payroll.runs.pay_no_bank_accounts');
-        }
-      },
-      error: (err) => this.notifications.showHttpError(err, 'payroll.runs.pay_accounts_failed'),
-    });
+    this.cashRead.load();
   }
 
   async confirmPay(): Promise<void> {
@@ -309,12 +324,16 @@ export class PayrollRunDetailPage implements OnInit {
     this.payroll.replaceInputs(this.id!, items as PayrollInput[], this.documentTitle()).subscribe({
       next: (rows) => {
         this.busy.set(false);
-        this.inputs.set(rows);
-        this.inputsDirty.set(false);
+        this.takeInputs(rows);
         this.notifications.showSuccess('payroll.runs.inputs_saved');
       },
       error: (error: unknown) => this.fail(error),
     });
+  }
+
+  private takeInputs(rows: PayrollInput[]): void {
+    this.inputs.set(rows);
+    this.inputsDirty.set(false);
   }
 
   /** Which calculation a concept uses, so the grid shows hours or an amount, not both. */
@@ -338,49 +357,11 @@ export class PayrollRunDetailPage implements OnInit {
   private act(request: Observable<PayrollRun>): void {
     this.busy.set(true);
     request.subscribe({
-      next: () => { this.busy.set(false); this.load(this.id!); },
+      next: () => {
+        this.busy.set(false);
+        this.runRead.load();
+      },
       error: (error: unknown) => this.fail(error),
-    });
-  }
-
-  reload(): void {
-    if (this.id) this.load(this.id);
-  }
-
-  private load(id: string): void {
-    this.loading.set(true);
-    this.failed.set(false);
-    //  The payroll first: reading its payslips asks for the password, and the prompt says which one.
-    //  Without a payroll there is nothing to ask it for.
-    const run$ = this.payroll.getRun(id).pipe(
-      catchError(() => of(null)),
-      switchMap((run) =>
-        forkJoin({
-          run: of(run),
-          payslips: run ? this.payroll.payslips(id, run.name).pipe(catchError(() => of([] as Payslip[]))) : of([] as Payslip[]),
-          inputs: run ? this.payroll.listInputs(id, run.name).pipe(catchError(() => of([] as PayrollInput[]))) : of([] as PayrollInput[]),
-        }),
-      ),
-    );
-    forkJoin({
-      protectedData: run$,
-      concepts: this.payroll.listConcepts().pipe(catchError(() => of([] as PayrollConcept[]))),
-      employees: this.hcm.listEmployees({ pageSize: 500 }).pipe(catchError(() => of(null))),
-    })
-      //  Si alguna fuente terminara sin emitir, `forkJoin` no llamaría a `subscribe` y la pestaña
-      //  se quedaría en «Cargando» para siempre (QA A-03). `finalize` garantiza que la carga acabe.
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe(({ protectedData: { run, payslips, inputs }, concepts, employees }) => {
-      this.run.set(run);
-      this.payslips.set(payslips);
-      this.inputs.set(inputs);
-      this.inputsDirty.set(false);
-      this.concepts.set(concepts);
-      this.employees.set(
-        (employees?.rows ?? []).filter((employee) => employee.employmentStatus !== 'TERMINATED'),
-      );
-      this.loading.set(false);
-      this.failed.set(!run);
     });
   }
 

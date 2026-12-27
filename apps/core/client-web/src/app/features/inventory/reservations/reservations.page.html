@@ -2,10 +2,8 @@
   titleKey="inventory.reservations.title"
   subtitleKey="inventory.reservations.subtitle"
   [count]="total()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="rowsRead"
   [empty]="empty()"
-  (reload)="load()"
 >
   @if (narrowed()) {
     <a listActions routerLink="/inventory/reservations" class="secondary-button">
@@ -89,7 +87,7 @@
     [pageSize]="limit()"
     [total]="total()"
     [pageSizes]="[50, 100, 250]"
-    [disabled]="loading()"
+    [disabled]="rowsRead.loading()"
     (pageChange)="goToPage($event)"
     (pageSizeChange)="changePageSize($event)"
   />

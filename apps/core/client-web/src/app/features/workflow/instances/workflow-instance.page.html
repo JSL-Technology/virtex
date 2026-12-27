@@ -1,9 +1,9 @@
-@if (loading()) {
+@if (detailRead.state() === 'loading') {
   <div class="wri-state" role="status" aria-live="polite">{{ 'workflow_engine.loading' | translate }}</div>
-} @else if (error(); as message) {
+} @else if (detailRead.error(); as message) {
   <div class="wri-state wri-state--error" role="alert">
     <p>{{ message }}</p>
-    <button type="button" class="secondary-button" (click)="load(id())">{{ 'workflow_engine.retry' | translate }}</button>
+    <button type="button" class="secondary-button" (click)="detailRead.load()">{{ 'workflow_engine.retry' | translate }}</button>
   </div>
 } @else if (detail(); as d) {
   @let run = d.instance;
@@ -30,7 +30,7 @@
           <lucide-icon [img]="replayCursor() === null ? PlayIcon : PauseIcon" [size]="16" aria-hidden="true" />
           {{ (replayCursor() === null ? 'workflow_engine.instance.replay' : 'workflow_engine.instance.stop_replay') | translate }}
         </button>
-        <button type="button" class="icon-button" (click)="load(id())" [attr.aria-label]="'workflow_engine.instance.refresh' | translate" [title]="'workflow_engine.instance.refresh' | translate">
+        <button type="button" class="icon-button" (click)="detailRead.load()" [attr.aria-label]="'workflow_engine.instance.refresh' | translate" [title]="'workflow_engine.instance.refresh' | translate">
           <lucide-icon [img]="RefreshIcon" [size]="16" />
         </button>
         @if (canRun() && run.status === 'FAILED') {

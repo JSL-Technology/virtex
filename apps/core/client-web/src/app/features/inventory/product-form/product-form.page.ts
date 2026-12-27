@@ -1,14 +1,12 @@
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, input, effect, computed } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { InvoicesService } from '../../../core/services/invoices';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import { LocaleStore, TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, Image, ScanBarcode, Sparkles, X } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
 import { AiService, ExternalProductReference, ProductMatch, ProductSuggestion } from '../../ai/data/ai.service';
 import { BarcodeScannerComponent } from '../../ai/barcode-scanner/barcode-scanner.component';
 import { AuthService } from '../../../core/services/auth';
@@ -28,13 +26,14 @@ import { UnitOfMeasure, UnitsOfMeasureService } from '../../masters/data/units-o
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
 import { ProductTrackingService } from '../data/product-tracking.service';
+import { ProductUnitsService } from '../data/product-units.service';
 import { TRACKING_METHODS, TrackingMethod } from '../data/stock.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
-import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { EditLockDirective, EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
 import { roundTyped } from '@virtex/shared/money';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** The form's controls and their label keys: what the problem summary names. */
 const PRODUCT_FIELD_LABELS: Record<string, string> = {
@@ -78,8 +77,9 @@ export class ProductFormPage implements OnInit {
   private readonly organization = inject(ActiveOrganizationService);
   private readonly warehousesApi = inject(WarehousesService);
 
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list());
   /** Where the opening stock can go; the field shows only when there is a choice. */
-  readonly warehouses = signal<Warehouse[]>([]);
+  readonly warehouses = computed<Warehouse[]>(() => (this.warehousesRead.value() ?? []).filter((warehouse) => warehouse.isActive));
 
   protected readonly ImageIcon = Image;
   protected readonly SparklesIcon = Sparkles;
@@ -90,6 +90,7 @@ export class ProductFormPage implements OnInit {
 
   private readonly ai = inject(AiService);
   private readonly translate = inject(TranslateService);
+  private readonly locale = inject(LocaleStore);
   private readonly auth = inject(AuthService);
 
   /**
@@ -97,9 +98,9 @@ export class ProductFormPage implements OnInit {
    * provider's health are the server's to know. A failure answers "no" and the photo is simply
    * stored, which is what the form did before there was any AI.
    */
-  private readonly aiStatus = toSignal(this.ai.status().pipe(catchError(() => of(null))), { initialValue: null });
+  private readonly aiRead = refreshable(() => this.ai.status());
   readonly canUseAi = computed(
-    () => !this.isEditMode() && !!this.aiStatus()?.vision.available && this.auth.hasPermissions(['ai_vision:use']),
+    () => !this.isEditMode() && !!this.aiRead.value()?.vision.available && this.auth.hasPermissions(['ai_vision:use']),
   );
 
   /** Where the photo is in its journey: stored, being read, read, or failed. */
@@ -107,8 +108,16 @@ export class ProductFormPage implements OnInit {
   /** Photos stored for this draft, claimed by the product when it is created. */
   private readonly imageIds = signal<string[]>([]);
   readonly suggestion = signal<ProductSuggestion | null>(null);
-  /** Products that already carry a barcode just scanned. */
-  readonly scanMatches = signal<ProductMatch[]>([]);
+  /** The barcode just scanned. It is in its field either way: what is known about it is a bonus. */
+  private readonly scanned = signal<string>('');
+  private readonly scannedRead = refreshable(() => this.ai.lookupBarcode(this.scanned()), {
+    answered: ({ check, reference }) => {
+      if (check === 'invalid') this.notificationService.showWarning('ai.scan.check_failed');
+      if (reference) this.applyReference(reference);
+    },
+  });
+  /** Products that already carry it. */
+  readonly scanMatches = computed<ProductMatch[]>(() => this.scannedRead.value()?.existing ?? []);
   readonly duplicates = computed<ProductMatch[]>(() => {
     const all = [...this.scanMatches(), ...(this.suggestion()?.possibleDuplicates ?? [])];
     return all.filter((match, index) => all.findIndex((other) => other.id === match.id) === index);
@@ -116,7 +125,7 @@ export class ProductFormPage implements OnInit {
   /** The camera scanner is open. */
   readonly scanning = signal(false);
   /** What a public product database said about the barcode, shown for the person to check. */
-  readonly reference = signal<ExternalProductReference | null>(null);
+  readonly reference = computed<ExternalProductReference | null>(() => this.scannedRead.value()?.reference ?? null);
   /**
    * The AI and the public references fill everything except money: price and cost are the
    * company's own, and until someone sets them the product would sell at zero.
@@ -151,9 +160,9 @@ export class ProductFormPage implements OnInit {
   /** Qué falta antes de guardar. Se llena al pulsar, no mientras se teclea el primer campo. */
   readonly problems = signal<DraftProblem[]>([]);
   /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
-  readonly recordName = signal<string | null>(null);
 
   productForm!: FormGroup;
+  protected readonly categoriesRead = refreshable(() => this.categoriesService.list());
   /**
    * The tenant's own categories.
    *
@@ -161,19 +170,27 @@ export class ProductFormPage implements OnInit {
    * the template — a demo catalogue from a computer shop, offered to every tenant in every market
    * as the only three things they could be selling.
    */
-  readonly categories = signal<ProductCategory[]>([]);
+  readonly categories = computed<ProductCategory[]>(() => this.categoriesRead.value() ?? []);
 
+  protected readonly unitsRead = refreshable(() => this.unitsApi.list());
   /**
    * The units the field offers. The product's own unit is always among them — a code the catalogue
-   * does not list (an import, a unit retired later) must not be silently replaced on save.
+   * does not list (an import, a unit retired later) must not be silently replaced on save. It is
+   * offered by its symbol alone, which is all that is known of it: passed as a catalogue key, the
+   * screen asked for a text called «und» while the units were on their way.
    */
-  private readonly units = signal<UnitOfMeasure[]>([]);
-  readonly unitOptions = computed<Pick<UnitOfMeasure, 'symbol' | 'nameKey' | 'name'>[]>(() => {
-    const units = this.units();
+  private readonly units = computed<UnitOfMeasure[]>(() => this.unitsRead.value() ?? []);
+  readonly unitOptions = computed<Array<{ symbol: string; label: string }>>(() => {
+    this.locale.language();
+    const units: Array<Pick<UnitOfMeasure, 'symbol' | 'nameKey' | 'name'>> = this.units().length
+      ? this.units()
+      : [{ symbol: 'UND', nameKey: 'uom.unit' }];
     const current = this.currentUnit();
-    return current && !units.some((unit) => unit.symbol === current)
-      ? [{ symbol: current, nameKey: current }, ...units]
-      : units.length ? units : [{ symbol: 'UND', nameKey: 'uom.unit' }];
+    const offered = current && !units.some((unit) => unit.symbol === current) ? [{ symbol: current }, ...units] : units;
+    return offered.map(({ symbol, name, nameKey }: Pick<UnitOfMeasure, 'symbol' | 'nameKey' | 'name'>) => {
+      const words = name ?? (nameKey ? this.translate.instant(nameKey) : '');
+      return { symbol, label: words ? `${symbol} · ${words}` : symbol };
+    });
   });
   private readonly currentUnit = signal<string | null>(null);
 
@@ -219,7 +236,7 @@ export class ProductFormPage implements OnInit {
     return Number.isFinite(n) ? n : null;
   }
   isEditMode = signal(false);
-  isLoading = signal(true);
+  readonly saving = signal(false);
   imagePreview = signal<string | ArrayBuffer | null>(null);
   private productId: string | null = null;
 
@@ -228,21 +245,19 @@ export class ProductFormPage implements OnInit {
       const idValue = this.id();
       if (idValue) {
         this.isEditMode.set(true);
-        this.loadProductData(idValue);
+        this.productRead.load();
       } else {
         this.isEditMode.set(false);
-        this.isLoading.set(false);
       }
     });
   }
 
   ngOnInit(): void {
-    this.loadCategories();
-    this.loadUnits();
-    this.warehousesApi.list().subscribe({
-      next: (rows) => this.warehouses.set(rows.filter((warehouse) => warehouse.isActive)),
-      error: () => this.warehouses.set([]),
-    });
+    this.aiRead.load();
+    this.invoicingRead.load();
+    this.categoriesRead.load();
+    this.unitsRead.load();
+    this.warehousesRead.load();
     this.productForm = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(255)]],
       sku: [''],
@@ -338,10 +353,10 @@ export class ProductFormPage implements OnInit {
   }
 
   /** The rates the tenant's market levies, highest first — the standard rate leads. */
-  readonly taxRates = computed(() => this.invoicingContext()?.taxRates ?? []);
+  readonly taxRates = computed(() => this.invoicingRead.value()?.taxRates ?? []);
   /** The fixed taxes in force, to charge per unit beside the rate (FAC-TX-01). */
-  readonly fixedTaxes = computed(() => this.invoicingContext()?.fixedTaxes ?? []);
-  private readonly invoicingContext = toSignal(this.invoices.context().pipe(leaveToWindow()), { initialValue: null });
+  readonly fixedTaxes = computed(() => this.invoicingRead.value()?.fixedTaxes ?? []);
+  private readonly invoicingRead = refreshable(() => this.invoices.context());
 
   /** Preselect the standard rate on a new product once the market's rates are known. */
   private readonly presetRate = effect(() => {
@@ -352,67 +367,41 @@ export class ProductFormPage implements OnInit {
     }
   });
 
-  /**
-   * Load the catalogue's categories.
-   *
-   * A failure is not fatal: the field simply offers nothing, and the rest of the form still saves.
-   * Blocking the whole product form because one dropdown could not be filled would be a worse
-   * outcome than a product filed under nothing.
-   */
-  /** Load the unit catalogue. Like categories, a failure leaves the field with the default only. */
-  private loadUnits(): void {
-    this.unitsApi.list().subscribe({
-      next: (rows) => this.units.set(rows),
-      error: () => this.units.set([]),
-    });
-  }
-
-  private loadCategories(): void {
-    this.categoriesService.list().subscribe({
-      next: (rows) => this.categories.set(rows),
-      error: () => this.categories.set([]),
-    });
-  }
-
-  loadProductData(id: string): void {
-    this.isLoading.set(true);
-    this.inventoryService.getProductById(id).subscribe({
-      next: (product) => {
-        this.recordName.set(product.name);
-        this.productForm.patchValue(product);
-        this.attributes.set(
-          Object.entries(product.attributes ?? {}).map(([key, value]) => ({ key, value: String(value) })),
-        );
-        this.fiscalCodes.set({ ...(product.fiscalCodes ?? {}) });
-        this.currentUnit.set(product.unitOfMeasure ?? null);
-        this.stockUnit.set(product.unitOfMeasure ?? 'UND');
-        this.packagings.set(
-          (product.unitConversions ?? []).map((row) => ({ unitOfMeasure: row.unitOfMeasure, factor: Number(row.factor) })),
-        );
-        this.onHand.set(Number(product.stock ?? 0));
-        this.trackingValue.set(product.trackingMethod ?? 'NONE');
-        this.expiryValue.set(Boolean(product.tracksExpiry));
-        if ((product.trackingMethod ?? 'NONE') !== 'NONE') this.productForm.get('tracksExpiry')?.enable({ emitEvent: false });
-        // Tracking changes only with nothing in stock: said here, enforced by the server.
-        if (Number(product.stock ?? 0) !== 0) {
-          this.productForm.get('trackingMethod')?.disable({ emitEvent: false });
-          this.productForm.get('tracksExpiry')?.disable({ emitEvent: false });
-        }
-        //  Las existencias son el saldo de los movimientos: se ven aquí y se cambian con un ajuste
-        //  de inventario, que tiene almacén, motivo, número y asiento. El costo de lo que ya se tiene
-        //  también: cambiarlo revalúa existencias, y eso es un ajuste.
-        this.productForm.get('stock')?.disable({ emitEvent: false });
-        if (Number(product.stock ?? 0) !== 0 && product.kind !== 'SERVICE') {
-          this.productForm.get('cost')?.disable({ emitEvent: false });
-        }
-        if (product.imageUrl) {
-          this.imagePreview.set(product.imageUrl);
-        }
-        this.isLoading.set(false);
-      },
-      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
-    });
-  }
+  private readonly productRead = refreshable(() => this.inventoryService.getProductById(this.id()!), {
+    answered: (product) => {
+      this.productForm.patchValue(product);
+      this.attributes.set(
+        Object.entries(product.attributes ?? {}).map(([key, value]) => ({ key, value: String(value) })),
+      );
+      this.fiscalCodes.set({ ...(product.fiscalCodes ?? {}) });
+      this.currentUnit.set(product.unitOfMeasure ?? null);
+      this.stockUnit.set(product.unitOfMeasure ?? 'UND');
+      this.packagings.set(
+        (product.unitConversions ?? []).map((row) => ({ unitOfMeasure: row.unitOfMeasure, factor: Number(row.factor) })),
+      );
+      this.onHand.set(Number(product.stock ?? 0));
+      this.trackingValue.set(product.trackingMethod ?? 'NONE');
+      this.expiryValue.set(Boolean(product.tracksExpiry));
+      if ((product.trackingMethod ?? 'NONE') !== 'NONE') this.productForm.get('tracksExpiry')?.enable({ emitEvent: false });
+      // Tracking changes only with nothing in stock: said here, enforced by the server.
+      if (Number(product.stock ?? 0) !== 0) {
+        this.productForm.get('trackingMethod')?.disable({ emitEvent: false });
+        this.productForm.get('tracksExpiry')?.disable({ emitEvent: false });
+      }
+      //  Las existencias son el saldo de los movimientos: se ven aquí y se cambian con un ajuste
+      //  de inventario, que tiene almacén, motivo, número y asiento. El costo de lo que ya se tiene
+      //  también: cambiarlo revalúa existencias, y eso es un ajuste.
+      this.productForm.get('stock')?.disable({ emitEvent: false });
+      if (Number(product.stock ?? 0) !== 0 && product.kind !== 'SERVICE') {
+        this.productForm.get('cost')?.disable({ emitEvent: false });
+      }
+      if (product.imageUrl) {
+        this.imagePreview.set(product.imageUrl);
+      }
+    },
+  });
+  readonly recordName = computed<string | null>(() => this.productRead.value()?.name ?? null);
+  protected readonly working = computed(() => this.saving() || this.productRead.loading());
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -565,16 +554,8 @@ export class ProductFormPage implements OnInit {
       control.setValue(code);
       control.markAsDirty();
     }
-    this.ai.lookupBarcode(code).subscribe({
-      next: (lookup) => {
-        this.scanMatches.set(lookup.existing);
-        if (lookup.check === 'invalid') this.notificationService.showWarning('ai.scan.check_failed');
-        this.reference.set(lookup.reference);
-        if (lookup.reference) this.applyReference(lookup.reference);
-      },
-      // The code is in the field either way; what is known about it is a bonus.
-      error: () => this.scanMatches.set([]),
-    });
+    this.scanned.set(code);
+    this.scannedRead.load();
   }
 
   /** Fill only what the person has not typed, from a public reference they are shown and can check. */
@@ -601,6 +582,7 @@ export class ProductFormPage implements OnInit {
   // ── Lots and serial numbers (V4) ───────────────────────────────────────────────────────────
   protected readonly trackingMethods = TRACKING_METHODS;
   private readonly productTracking = inject(ProductTrackingService);
+  private readonly productUnits = inject(ProductUnitsService);
   readonly trackingValue = signal<TrackingMethod>('NONE');
   readonly expiryValue = signal(false);
   readonly openingStock = signal(0);
@@ -665,7 +647,7 @@ export class ProductFormPage implements OnInit {
       delete (formValue as { warehouseId?: unknown }).warehouseId;
     }
 
-    this.isLoading.set(true);
+    this.saving.set(true);
 
     const operation = productId
       ? this.inventoryService.updateProduct(productId, formValue as UpdateProductDto)
@@ -673,7 +655,10 @@ export class ProductFormPage implements OnInit {
 
     operation.subscribe({
       next: () => {
-        if (productId) this.productTracking.forget(productId);
+        if (productId) {
+          this.productTracking.forget(productId);
+          this.productUnits.forget(productId);
+        }
         this.notificationService.showSuccess(this.isEditMode() ? 'inventory.product_form.product_updated' : 'inventory.product_form.product_created');
         //  Esta ventana ya cumplió: el registro existe y la página se va a la lista. Si se dejara
         //  abierta seguiría anunciándose como «el formulario nuevo», y el siguiente clic en «Nuevo»
@@ -687,7 +672,7 @@ export class ProductFormPage implements OnInit {
           err,
           this.isEditMode() ? 'inventory.product_form.error_updating_product' : 'inventory.product_form.error_creating_product',
         );
-        this.isLoading.set(false);
+        this.saving.set(false);
         // The field the server named is marked and listed, not only mentioned (QA R3-B01).
         if (applyServerFieldErrors(this.productForm, this.errorHandler.describe(err).fieldErrors)) {
           this.problems.set(draftProblems(this.productForm, PRODUCT_FIELD_LABELS));

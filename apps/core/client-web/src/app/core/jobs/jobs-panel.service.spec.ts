@@ -1,11 +1,14 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
+import { ActiveOrganizationService } from '../tenancy/active-organization.service';
 import { JobsPanelService, TenantJob } from './jobs-panel.service';
 
 /**
- * Lo que hay que garantizar aquí no es que la lista llegue: es que el sondeo se detenga.
+ * Lo que hay que garantizar aquí no es que la lista llegue: es que el sondeo se detenga, y que sea de
+ * la empresa que se está mirando.
  *
  * Un panel que vuelve a preguntar cada cinco segundos para siempre multiplica el coste de cada
  * sesión abierta para cambiar un número que casi nunca cambia. Y un fallo de red no puede vaciar
@@ -23,86 +26,77 @@ describe('JobsPanelService', () => {
     failedReason: null,
   });
 
+  const company = signal<{ id: string } | null>(null);
   let get: jest.Mock;
-  let service: JobsPanelService;
 
-  const build = () => {
-    get = jest.fn().mockReturnValue(of([]));
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [JobsPanelService, { provide: HttpClient, useValue: { get } }],
-    });
-    return TestBed.inject(JobsPanelService);
+  const open = () => {
+    const service = TestBed.inject(JobsPanelService);
+    TestBed.tick();
+    return service;
   };
 
   beforeEach(() => {
     jest.useFakeTimers();
-    service = build();
+    company.set({ id: 'o1' });
+    get = jest.fn().mockReturnValue(of([]));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: HttpClient, useValue: { get } },
+        { provide: ActiveOrganizationService, useValue: { organization: company } },
+      ],
+    });
   });
 
-  afterEach(() => {
-    service.stop();
-    jest.useRealTimers();
-  });
+  afterEach(() => jest.useRealTimers());
 
-  it('con la cola vacía no programa ninguna consulta más', async () => {
-    await service.refresh();
-
+  it('con la cola vacía no programa ninguna consulta más', () => {
+    open();
     jest.advanceTimersByTime(60_000);
-
     expect(get).toHaveBeenCalledTimes(1);
   });
 
-  it('mientras haya algo en marcha, vuelve a preguntar', async () => {
-    get.mockReturnValue(of([job('active')]));
-
-    await service.refresh();
+  it('mientras haya algo en marcha, vuelve a preguntar, y se detiene en cuanto el último termina', () => {
+    get.mockReturnValueOnce(of([job('active')])).mockReturnValueOnce(of([job('active')])).mockReturnValue(of([job('completed')]));
+    const service = open();
     jest.advanceTimersByTime(5000);
-
     expect(get).toHaveBeenCalledTimes(2);
-  });
-
-  it('se detiene en cuanto el último trabajo termina', async () => {
-    get.mockReturnValueOnce(of([job('active')])).mockReturnValue(of([job('completed')]));
-
-    await service.refresh();
-    jest.advanceTimersByTime(5000);
-    await Promise.resolve();
-    await Promise.resolve();
-    const tras = get.mock.calls.length;
-
+    expect(service.running()).toHaveLength(1);
     jest.advanceTimersByTime(60_000);
-
-    expect(get).toHaveBeenCalledTimes(tras);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(service.running()).toHaveLength(0);
   });
 
-  it('un fallo conserva lo último conocido en vez de vaciar la lista', async () => {
-    get.mockReturnValueOnce(of([job('active')]));
-    await service.refresh();
-    expect(service.jobs()).toHaveLength(1);
-
-    get.mockReturnValue(throwError(() => new Error('sin red')));
-    await service.refresh();
-
+  it('un fallo conserva lo último conocido en vez de vaciar la lista, y se sigue preguntando', () => {
+    get.mockReturnValueOnce(of([job('active')])).mockReturnValue(throwError(() => new Error('sin red')));
+    const service = open();
+    jest.advanceTimersByTime(10_000);
+    expect(get).toHaveBeenCalledTimes(3);
     expect(service.jobs()).toHaveLength(1);
   });
 
-  it('separa los que fallaron de los que siguen', async () => {
+  it('separa los que fallaron de los que siguen', () => {
     get.mockReturnValue(of([job('active'), job('failed'), job('completed'), job('waiting')]));
-
-    await service.refresh();
-
+    const service = open();
     expect(service.running().map((j) => j.state)).toEqual(['active', 'waiting']);
     expect(service.failed().map((j) => j.state)).toEqual(['failed']);
   });
 
-  it('detener limpia el reloj y la lista', async () => {
+  it('al cambiar de empresa no enseña los trabajos de la anterior mientras llegan los suyos', () => {
+    get.mockReturnValueOnce(of([job('failed')])).mockReturnValue(NEVER);
+    const service = open();
+    expect(service.failed()).toHaveLength(1);
+    company.set({ id: 'o2' });
+    TestBed.tick();
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(service.failed()).toHaveLength(0);
+  });
+
+  it('sin empresa deja de preguntar y no enseña nada', () => {
     get.mockReturnValue(of([job('active')]));
-    await service.refresh();
-
-    service.stop();
+    const service = open();
+    company.set(null);
+    TestBed.tick();
     jest.advanceTimersByTime(60_000);
-
     expect(service.jobs()).toEqual([]);
     expect(get).toHaveBeenCalledTimes(1);
   });

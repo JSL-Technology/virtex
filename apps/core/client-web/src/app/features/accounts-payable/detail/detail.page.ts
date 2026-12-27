@@ -1,19 +1,10 @@
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
-import {
-  Component,
-  ChangeDetectionStrategy,
-  computed,
-  DestroyRef,
-  inject,
-  OnInit,
-  signal,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, ChangeDetectionStrategy, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChevronLeft, LucideAngularModule } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
-import { combineLatest, EMPTY, forkJoin, of, Subject } from 'rxjs';
-import { catchError, startWith, switchMap } from 'rxjs/operators';
+import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   AccountsPayableService,
@@ -43,6 +34,7 @@ import { SelfIssuedDocumentComponent } from './self-issued-document.component';
 import { roundTyped } from '@virtex/shared/money';
 import { isOwedBill } from '@virtex/shared/types';
 import { VxDueDateComponent } from '../../../shared/components/date';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** The number typed is of a document the company issues, electronic or on paper: only the person knows where it came from. */
 const OWN_DOCUMENT_REFUSALS: ReadonlySet<string> = new Set(['accounts_payable.self_issued_document_typed', 'accounts_payable.self_issued_document_on_paper']);
@@ -68,7 +60,7 @@ const OWN_DOCUMENT_REFUSALS: ReadonlySet<string> = new Set(['accounts_payable.se
   templateUrl: './detail.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class VendorBillDetailPage implements OnInit {
+export class VendorBillDetailPage {
   protected readonly isOwedBill = isOwedBill;
   /**
    * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
@@ -95,15 +87,36 @@ export class VendorBillDetailPage implements OnInit {
   /** Optional: the page is also reachable through the router outlet, where there is no tab. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
-  readonly bill = signal<VendorBill | null>(null);
+  private readonly id = toSignal(this.route.paramMap.pipe(map((params) => params.get('id'))), { initialValue: null });
+  /** The bill the address names, with what has been paid of it and returned. */
+  protected readonly billRead = refreshable(
+    () => {
+      const id = this.id()!;
+      return forkJoin({
+        bill: this.accountsPayable.getVendorBillById(id),
+        // Payments are not worth losing the bill over: a caller without the permission still gets the document.
+        payments: this.accountsPayable.listPayments(id).pipe(catchError(() => of([] as VendorPayment[]))),
+        debitNotes: this.accountsPayable.debitNotes({ vendorBillId: id, limit: 200 }).pipe(catchError(() => of({ items: [] as VendorDebitNoteRow[] }))),
+      });
+    },
+    {
+      failed: 'accounts_payable.detail.supplier_bill_could_not_loaded',
+      answered: ({ bill }) => {
+        if (bill.journalEntryId) this.fixedAssetSourcesRead.load();
+        this.tab?.setTitle(this.documentTitle(bill));
+      },
+    },
+  );
+  readonly bill = computed<VendorBill | null>(() => this.billRead.value()?.bill ?? null);
   /**
    * What this bill debited to fixed-asset accounts and nobody registered as an asset yet (FINB-15):
    * each one, a «register as a fixed asset» that opens the asset's form on it.
    */
-  readonly fixedAssetSources = signal<CapitalizationSource[]>([]);
+  private readonly fixedAssetSourcesRead = refreshable(() => this.fixedAssets.capitalizationSources({ vendorBillId: this.id()!, pageSize: 50 }));
+  readonly fixedAssetSources = computed<CapitalizationSource[]>(() => (this.bill()?.journalEntryId && this.fixedAssetSourcesRead.value()?.rows) || []);
   private readonly fixedAssets = inject(FixedAssetsService);
-  readonly payments = signal<VendorPayment[]>([]);
-  readonly debitNotes = signal<VendorDebitNoteRow[]>([]);
+  readonly payments = computed<VendorPayment[]>(() => this.billRead.value()?.payments ?? []);
+  readonly debitNotes = computed<VendorDebitNoteRow[]>(() => this.billRead.value()?.debitNotes.items ?? []);
   /** Payments still standing: a voided one gave back everything it settled. */
   readonly livePayments = computed(() => this.payments().filter((payment) => payment.paymentBatch?.status !== 'VOID'));
   /** What can be done with the bill: declared once, for its bar and for its row in the list. */
@@ -128,8 +141,8 @@ export class VendorBillDetailPage implements OnInit {
     void steps[action]();
   }
 
-  readonly isLoading = signal(true);
-  readonly errorKey = signal<string | null>(null);
+  /** An action on the bill is on its way. */
+  readonly busy = signal(false);
 
   /** The bill's tax was said line by line, not as one figure. */
   readonly hasLineRates = computed(() => (this.bill()?.lines ?? []).some((line) => line.taxRate !== null && line.taxRate !== undefined));
@@ -192,28 +205,14 @@ export class VendorBillDetailPage implements OnInit {
     );
   });
 
-  ngOnInit(): void {
-    this.follow();
+  constructor() {
+    effect(() => {
+      if (this.id()) this.billRead.load();
+    });
   }
-
-  /** Asks for the bill on screen again. */
-  private readonly again = new Subject<void>();
-  private readonly destroyed = inject(DestroyRef);
 
   /** Read-only: a payment or a debit note from another tab updates the bill on return (QA M-06). */
-  private readonly refresh = refreshWhenStale(() => this.load());
-
-  /** A posted bill's purchases still waiting to be registered as fixed assets; none for someone who cannot see them. */
-  private loadFixedAssetSources(bill: VendorBill): void {
-    if (!bill.journalEntryId) {
-      this.fixedAssetSources.set([]);
-      return;
-    }
-    this.fixedAssets
-      .capitalizationSources({ vendorBillId: bill.id, pageSize: 50 })
-      .pipe(catchError(() => of({ rows: [] as CapitalizationSource[] })))
-      .subscribe((page) => this.fixedAssetSources.set(page.rows));
-  }
+  private readonly refresh = refreshWhenStale(() => this.billRead.load());
 
   /** The new asset's form, opened on what of this bill is waiting to be registered. */
   fixedAssetParams(source: CapitalizationSource, bill: VendorBill): Record<string, string> {
@@ -228,60 +227,6 @@ export class VendorBillDetailPage implements OnInit {
     };
   }
 
-  reload(): void {
-    this.load();
-  }
-
-  private load(): void {
-    this.again.next();
-  }
-
-  /**
-   * The bill the address names, and again whenever one is asked for. The address is followed once:
-   * following it on each reload left a watcher more after every action, all reading the next bill.
-   * A bill that cannot be read says so and leaves the page able to read another.
-   */
-  private follow(): void {
-    combineLatest([this.route.paramMap, this.again.pipe(startWith(undefined))])
-      .pipe(
-        switchMap(([params]) => {
-          const id = params.get('id');
-          if (!id) {
-            this.handleError('accounts_payable.detail.bill_not_found');
-            return EMPTY;
-          }
-          this.isLoading.set(true);
-          return forkJoin({
-            bill: this.accountsPayable.getVendorBillById(id),
-            // A bill with payments cannot be annulled, and the payments are worth seeing anyway.
-            // A failure here must not take the whole page down with it.
-            payments: this.accountsPayable
-              .listPayments(id)
-              .pipe(catchError(() => of([] as VendorPayment[]))),
-            debitNotes: this.accountsPayable
-              .debitNotes({ vendorBillId: id, limit: 200 })
-              .pipe(catchError(() => of({ items: [] as VendorDebitNoteRow[] }))),
-          }).pipe(
-            catchError(() => {
-              this.handleError('accounts_payable.detail.supplier_bill_could_not_loaded');
-              return EMPTY;
-            }),
-          );
-        }),
-        takeUntilDestroyed(this.destroyed),
-      )
-      .subscribe(({ bill, payments, debitNotes }) => {
-        this.debitNotes.set(debitNotes.items);
-        this.bill.set(bill);
-        this.loadFixedAssetSources(bill);
-        //  Ya se conoce el NCF: la pestaña deja de llamarse por el UUID de la ruta.
-        this.tab?.setTitle(this.documentTitle(bill));
-        this.payments.set(payments);
-        this.errorKey.set(null);
-        this.isLoading.set(false);
-      });
-  }
-
   async submitForApproval(): Promise<void> {
     const bill = this.bill();
     if (!bill) return;
@@ -290,20 +235,19 @@ export class VendorBillDetailPage implements OnInit {
     const consent = await this.consequences.ask('submit_supplier_bill', { number: this.numberOf(bill) });
     if (!consent) return;
 
-    this.isLoading.set(true);
-    this.accountsPayable.submitForApproval(id, consent).subscribe({
+    this.busy.set(true);
+    this.accountsPayable.submitForApproval(id, consent).pipe(finalize(() => this.busy.set(false))).subscribe({
       //  What happened, not what was asked: with no approval policy the bill is already posted, and one
       //  that does not match its order is held. All three answered «se envió a aprobación» (V-14).
       next: ({ status }) => {
         if (status === 'ON_HOLD') this.notifications.showWarning('accounts_payable.detail.submitted.on_hold');
         else if (status === 'PENDING_APPROVAL') this.notifications.showSuccess('accounts_payable.detail.submitted.pending_approval');
         else this.notifications.showSuccess('accounts_payable.detail.submitted.open');
-        this.load();
+        this.billRead.load();
       },
       error: (error: unknown) => {
         // With its parameters: «falta la cédula de {{supplier}}» names the supplier.
         this.notifications.showHttpError(error, 'accounts_payable.detail.bill_could_not_submitted_approval');
-        this.isLoading.set(false);
       },
     });
   }
@@ -318,15 +262,14 @@ export class VendorBillDetailPage implements OnInit {
     if (!id) return;
     const consent = await this.consequences.ask('release_match_hold');
     if (!consent) return;
-    this.isLoading.set(true);
-    this.accountsPayable.releaseMatchHold(id, consent).subscribe({
+    this.busy.set(true);
+    this.accountsPayable.releaseMatchHold(id, consent).pipe(finalize(() => this.busy.set(false))).subscribe({
       next: () => {
         this.notifications.showSuccess('accounts_payable.detail.hold_released');
-        this.load();
+        this.billRead.load();
       },
       error: (error: unknown) => {
         this.notifications.showHttpError(error, 'accounts_payable.detail.hold_not_released');
-        this.isLoading.set(false);
       },
     });
   }
@@ -353,7 +296,7 @@ export class VendorBillDetailPage implements OnInit {
     this.accountsPayable.recordSupplierFiscalNumber(id, document, issuedElsewhere).subscribe({
       next: () => {
         this.notifications.showSuccess('accounts_payable.detail.document_recorded');
-        this.load();
+        this.billRead.load();
       },
       error: (error: unknown) => {
         // The number is of a document the company issues, not the supplier: ask where it came from.
@@ -390,7 +333,7 @@ export class VendorBillDetailPage implements OnInit {
     this.accountsPayable.recordFiscalAttributes(bill.id, answers).subscribe({
       next: () => {
         this.notifications.showSuccess('accounts_payable.detail.fiscal_attributes_recorded');
-        this.load();
+        this.billRead.load();
       },
       error: (error: unknown) => {
         this.notifications.showHttpError(error, 'accounts_payable.detail.fiscal_attributes_not_recorded');
@@ -406,15 +349,14 @@ export class VendorBillDetailPage implements OnInit {
     const consent = await this.consequences.ask('void_supplier_bill', { number: this.numberOf(bill) });
     if (!consent) return;
 
-    this.isLoading.set(true);
-    this.accountsPayable.voidBill(id, consent).subscribe({
+    this.busy.set(true);
+    this.accountsPayable.voidBill(id, consent).pipe(finalize(() => this.busy.set(false))).subscribe({
       next: () => {
         this.notifications.showSuccess('accounts_payable.detail.invoice_voided');
-        this.load();
+        this.billRead.load();
       },
       error: (error: unknown) => {
         this.notifications.showHttpError(error, 'accounts_payable.detail.bill_could_not_annulled');
-        this.isLoading.set(false);
       },
     });
   }
@@ -461,11 +403,6 @@ export class VendorBillDetailPage implements OnInit {
 
   goToList(): void {
     void this.router.navigate(['/accounts-payable']);
-  }
-
-  private handleError(key: string): void {
-    this.errorKey.set(key);
-    this.isLoading.set(false);
   }
 
   backToList(): void {

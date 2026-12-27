@@ -15,6 +15,7 @@ import { UsersService } from '../../data/users.service';
 import { SettingsShellService } from '../../shell';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxSpinnerComponent, VxErrorStateComponent, VxEmptyStateComponent } from '../../../../shared/components/feedback';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /** The action types the trail records (`ActionType` on the server). */
 export const AUDIT_ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT', 'LOGIN_FAILED', 'REFRESH', 'IMPERSONATE', 'READ', 'EXPORT'] as const;
@@ -114,14 +115,37 @@ export class SecuritySettingsPage implements OnInit {
   /** Changing the policy is the owner's; anyone who may open the section may read it. */
   readonly canEdit = computed(() => this.shell?.canEdit() ?? true);
 
-  readonly requireMfa = signal<boolean | null>(null);
+  protected readonly policyRead = refreshable(
+    () => this.http.get<{ requireMfa: boolean }>(`${environment.apiUrl}/organizations/security-settings`),
+    { failed: 'settings.security.mfa_load_failed' },
+  );
+  readonly requireMfa = computed<boolean | null>(() => this.policyRead.value()?.requireMfa ?? null);
   readonly savingMfa = signal(false);
 
-  readonly trail = signal<AuditPage | null>(null);
-  readonly trailLoading = signal(false);
-  readonly trailError = signal<string | null>(null);
-  readonly entities = signal<string[]>([]);
-  readonly people = signal<Person[]>([]);
+  protected readonly trailRead = refreshable(
+    () => {
+      let params = new HttpParams().set('page', String(this.page())).set('pageSize', String(PAGE_SIZE));
+      for (const [key, value] of Object.entries(this.filters())) {
+        if (value) params = params.set(key, String(value));
+      }
+      return this.http.get<AuditPage>(`${environment.apiUrl}/audit`, { params });
+    },
+    { failed: 'settings.security.trail_load_failed' },
+  );
+  readonly trail = computed<AuditPage | null>(() => this.trailRead.value() ?? null);
+  protected readonly entitiesRead = refreshable(() => this.http.get<string[]>(`${environment.apiUrl}/audit/entities`));
+  readonly entities = computed<string[]>(() => this.entitiesRead.value() ?? []);
+  /**
+   * The member list is its own permission. Without it the trail still names every actor; only the
+   * «who» filter is not offered.
+   */
+  private readonly peopleRead = refreshable(() => this.users.getUsers({ page: 1, pageSize: 100 }));
+  readonly people = computed<Person[]>(() =>
+    (this.peopleRead.value()?.data ?? []).map((user) => ({
+      id: user.id,
+      name: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email,
+    })),
+  );
   readonly expanded = signal<string | null>(null);
   readonly filters = signal<AuditFilters>({ ...NO_FILTERS });
   /** Any filter beyond the default one is applied. */
@@ -146,27 +170,13 @@ export class SecuritySettingsPage implements OnInit {
       this.initTrail();
       return;
     }
-    this.http.get<{ requireMfa: boolean }>(`${environment.apiUrl}/organizations/security-settings`).subscribe({
-      next: ({ requireMfa }) => this.requireMfa.set(requireMfa),
-      error: (error: unknown) => this.notifications.showHttpError(error, 'settings.security.mfa_load_failed'),
-    });
+    this.policyRead.load();
   }
 
   private initTrail(): void {
     if (!this.canReadTrail) return;
-    this.http.get<string[]>(`${environment.apiUrl}/audit/entities`).subscribe({
-      next: (entities) => this.entities.set(entities),
-      error: () => this.entities.set([]),
-    });
-    // The member list is its own permission. Without it the trail still names every actor; only
-    // the «who» filter is not offered.
-    this.users.getUsers({ page: 1, pageSize: 100 }).subscribe({
-      next: ({ data }) =>
-        this.people.set(
-          data.map((user) => ({ id: user.id, name: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email })),
-        ),
-      error: () => this.people.set([]),
-    });
+    this.entitiesRead.load();
+    this.peopleRead.load();
     this.loadTrail();
   }
 
@@ -186,7 +196,7 @@ export class SecuritySettingsPage implements OnInit {
     this.http.patch<{ requireMfa: boolean }>(`${environment.apiUrl}/organizations/security-settings`, { requireMfa: next }).subscribe({
       next: ({ requireMfa }) => {
         this.savingMfa.set(false);
-        this.requireMfa.set(requireMfa);
+        this.policyRead.set({ requireMfa });
         this.notifications.showSuccess(requireMfa ? 'settings.security.mfa_enabled' : 'settings.security.mfa_disabled');
       },
       error: (error: unknown) => {
@@ -213,27 +223,10 @@ export class SecuritySettingsPage implements OnInit {
     this.loadTrail();
   }
 
-  loadTrail(): void {
-    const filters = this.filters();
+  private loadTrail(): void {
     //  An inverted period has no trail. The period field already says so, on both of its dates;
     //  the trail keeps what it showed rather than an error with a «retry» that cannot help.
-    if (!orderedRange(filters)) return;
-    let params = new HttpParams().set('page', String(this.page())).set('pageSize', String(PAGE_SIZE));
-    for (const [key, value] of Object.entries(filters)) {
-      if (value) params = params.set(key, String(value));
-    }
-    this.trailLoading.set(true);
-    this.trailError.set(null);
-    this.http.get<AuditPage>(`${environment.apiUrl}/audit`, { params }).subscribe({
-      next: (page) => {
-        this.trail.set(page);
-        this.trailLoading.set(false);
-      },
-      error: (error: unknown) => {
-        this.trailLoading.set(false);
-        this.trailError.set(this.notifications.httpErrorMessage(error, 'settings.security.trail_load_failed'));
-      },
-    });
+    if (orderedRange(this.filters())) this.trailRead.load();
   }
 
   toggle(row: AuditRow): void {

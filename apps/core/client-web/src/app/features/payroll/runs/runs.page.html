@@ -1,4 +1,5 @@
 <vx-list-shell
+  [read]="runsRead"
   titleKey="payroll.runs.title"
   [count]="runs().length"
   [empty]="isEmpty()"
@@ -33,9 +34,6 @@
     </div>
   }
 
-  @if (failed()) {
-    <p class="section-note">{{ 'common.load_failed' | translate }}</p>
-  } @else {
   <div class="table-container card">
     <table [appTableMenu]="runsMenu" [appSort]="table.sort" class="data-table">
       <thead>
@@ -71,5 +69,4 @@
       </tbody>
     </table>
   </div>
-  }
 </vx-list-shell>

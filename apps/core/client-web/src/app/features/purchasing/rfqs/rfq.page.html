@@ -3,11 +3,9 @@
   [subtitle]="rfq()?.title ?? null"
   [statusKey]="rfq() ? 'purchasing.rfqs.status.' + rfq()!.status : null"
   [statusTone]="tone()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="rfqRead"
   backLabelKey="purchasing.rfqs.back"
   (back)="goToList()"
-  (reload)="load()"
 >
   <ng-container documentActions>
     @if (rfq(); as doc) {

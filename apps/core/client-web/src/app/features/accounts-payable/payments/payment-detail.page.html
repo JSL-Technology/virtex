@@ -5,11 +5,9 @@
   [subtitle]="payment()?.bankAccount?.name ?? null"
   [statusKey]="payment() ? 'accounts_payable.payments.status.' + payment()!.status.toLowerCase() : null"
   [statusTone]="tone()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="paymentRead"
   backLabelKey="accounts_payable.payments.back"
   (back)="goToList()"
-  (reload)="load()"
 >
   <ng-container documentActions>
     @if (canVoid()) {

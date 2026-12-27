@@ -124,6 +124,7 @@ export class CompanyUnavailablePage {
     this.retrying.set(true);
     this.stillUnavailable.set(false);
 
+    // screen-reads-allow: entra en la empresa; el botón espera la respuesta.
     this.auth
       .adoptOrganization(slug)
       .pipe(takeUntilDestroyed(this.destroyRef))

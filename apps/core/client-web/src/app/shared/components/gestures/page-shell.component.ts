@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { ArrowLeft, LucideAngularModule } from 'lucide-angular';
 import { VxErrorStateComponent } from '../feedback/error-state.component';
+import { VxRefreshingComponent } from '../feedback/refreshing.component';
+import { ReadShell } from './read-shell';
 
 /**
  * El marco de la pantalla que no es una lista, una ficha, un borrador ni una bandeja: un informe, un
@@ -23,21 +25,17 @@ import { VxErrorStateComponent } from '../feedback/error-state.component';
  */
 @Component({
   selector: 'vx-page-shell',
-  imports: [TranslateModule, LucideAngularModule, VxErrorStateComponent],
+  imports: [TranslateModule, LucideAngularModule, VxErrorStateComponent, VxRefreshingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './page-shell.component.html',
   styleUrl: './page-shell.component.scss',
 })
-export class PageShellComponent {
+export class PageShellComponent extends ReadShell {
   /** Clave i18n del título. `title` lo sustituye cuando ya viene compuesto: «Buenos días, Ana». */
   readonly titleKey = input('');
   readonly title = input<string | null>(null);
   readonly subtitleKey = input('');
   readonly subtitle = input<string | null>(null);
-
-  readonly loading = input(false);
-  /** Clave i18n o mensaje ya localizado; ver `ListShellComponent.error`. */
-  readonly error = input<string | null>(null);
 
   /** `reading`: un asistente o un formulario, que no gana nada con el ancho de un monitor. */
   readonly width = input<'full' | 'reading'>('full');
@@ -46,9 +44,8 @@ export class PageShellComponent {
   readonly backLabelKey = input<string | null>(null);
 
   readonly back = output<void>();
-  readonly reload = output<void>();
 
-  protected readonly state = computed(() => (this.loading() ? 'loading' : this.error() ? 'error' : 'content'));
+  protected readonly state = computed(() => (this.waiting() ? 'loading' : this.failure() ? 'error' : 'content'));
   protected readonly SKELETON = [1, 2, 3] as const;
   protected readonly BackIcon = ArrowLeft;
 }

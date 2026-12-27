@@ -1,4 +1,3 @@
-import { visitorRegion } from '../../../core/i18n/visitor-region';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import {
   ChangeDetectionStrategy,
@@ -11,8 +10,6 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
 import {
   AbstractControl,
   ControlValueAccessor,
@@ -22,7 +19,8 @@ import {
   Validator,
 } from '@angular/forms';
 
-import { CountryService, SupportedCountry } from '../../../core/services/country.service';
+import { refreshable } from '../../../core/http/reads/refreshable';
+import { CountryService } from '../../../core/services/country.service';
 import { callingCodeForRegion, exampleNationalNumber, formatNational, isValidPhone, regionForE164, toE164 } from '../../utils/phone.util';
 import { CountryNamesService } from '../../../core/i18n/countries';
 
@@ -95,9 +93,8 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
    * The markets the product serves, each with its ISO code and calling code. Without the list the
    * field still works: the country it is on needs nothing from the server.
    */
-  readonly countries = toSignal(this.countryService.getSupportedCountries().pipe(catchError(() => of<SupportedCountry[]>([]))), {
-    initialValue: [],
-  });
+  readonly countries = computed(() => this.countriesRead.value() ?? []);
+  private readonly countriesRead = refreshable(() => this.countryService.getSupportedCountries());
 
   /** The selected ISO region (`DO`, `MX`, …) and the national number the user is typing. */
   readonly region = signal<string>('');
@@ -143,11 +140,12 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
   private onValidatorChange: () => void = () => undefined;
 
   ngOnInit(): void {
+    this.countriesRead.load();
     // Default to the company's country, else the one detected for this visitor, else the one their
     // browser's language suggests — so most users never touch the selector, wherever they are.
     const tenant = this.localeStore.tenantContext()?.countryCode;
     const detected =
-      this.suggestedRegion || tenant || this.countryService.currentCountryCode() || visitorRegion() || '';
+      this.suggestedRegion || tenant || this.countryService.chosenCode();
     if (!this.region()) this.region.set(detected.toUpperCase());
   }
 

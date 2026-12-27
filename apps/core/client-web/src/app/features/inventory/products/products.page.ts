@@ -20,6 +20,7 @@ import { DatasetExportService } from '../../../core/export/dataset-export';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { downloadCsv, reportFilename, toCsv } from '../../../core/export/csv-export';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 @Component({
   selector: 'app-products-page',
@@ -51,10 +52,9 @@ export class ProductsPage implements OnInit {
   protected readonly TrashIcon = Trash2;
   protected readonly MoreIcon = EllipsisVertical;
 
+  protected readonly allProductsRead = refreshable(() => this.inventoryService.getProducts(), { failed: 'inventory.products.load_failed' });
   // Estado con Signals
-  private allProducts = signal<Product[]>([]);
-  isLoading = signal<boolean>(true);
-  error = signal<string | null>(null);
+  private allProducts = computed<Product[]>(() => this.allProductsRead.value() ?? []);
   searchTerm = signal<string>('');
 
   // Productos filtrados para mostrar en la tabla
@@ -89,7 +89,7 @@ export class ProductsPage implements OnInit {
         id: 'crud',
         items: [
           { id: 'new', label: 'inventory.products.new_product', icon: PlusCircle, permission: 'products:create', run: () => this.newProduct() },
-          { id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadProducts() },
+          { id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.allProductsRead.load() },
           { id: 'export', label: 'actions.export', icon: Download, run: () => this.datasetExport.export('products') },
         ],
       },
@@ -125,23 +125,7 @@ export class ProductsPage implements OnInit {
   };
 
   ngOnInit(): void {
-    this.loadProducts();
-  }
-
-  loadProducts(): void {
-    this.isLoading.set(true);
-    this.error.set(null);
-    this.inventoryService.getProducts().subscribe({
-      next: (products) => {
-        this.allProducts.set(products);
-        this.isLoading.set(false);
-      },
-      error: (err) => {
-        this.error.set('inventory.products.load_failed');
-        this.isLoading.set(false);
-        this.notificationService.showError(this.error()!);
-      }
-    });
+    this.allProductsRead.load();
   }
 
 
@@ -191,7 +175,7 @@ export class ProductsPage implements OnInit {
       attributes: product.attributes,
     };
     this.inventoryService.createProduct(dto).subscribe({
-      next: () => { this.notificationService.showSuccess('inventory.products.product_created'); this.loadProducts(); },
+      next: () => { this.notificationService.showSuccess('inventory.products.product_created'); this.allProductsRead.load(); },
       error: (err) => this.notificationService.showHttpError(err, 'inventory.products.error_creating_product'),
     });
   }
@@ -199,7 +183,7 @@ export class ProductsPage implements OnInit {
   /** Archivar = desactivar: el producto deja de ofrecerse sin perder su historia. */
   protected archiveProduct(product: Product): void {
     this.inventoryService.updateProduct(product.id, { status: 'Inactive' }).subscribe({
-      next: () => { this.notificationService.showSuccess('inventory.products.product_deactivated', { name: product.name }); this.loadProducts(); },
+      next: () => { this.notificationService.showSuccess('inventory.products.product_deactivated', { name: product.name }); this.allProductsRead.load(); },
       error: (err) => this.notificationService.showHttpError(err, 'inventory.products.error_updating_product'),
     });
   }
@@ -244,7 +228,7 @@ export class ProductsPage implements OnInit {
 
   protected archiveMany(items: Product[]): void {
     forkJoin(items.map((p) => this.inventoryService.updateProduct(p.id, { status: 'Inactive' }))).subscribe({
-      next: () => { this.deactivated(items); this.selection.clear(); this.loadProducts(); },
+      next: () => { this.deactivated(items); this.selection.clear(); this.allProductsRead.load(); },
       error: (err) => this.notificationService.showHttpError(err, 'inventory.products.error_updating_product'),
     });
   }
@@ -276,7 +260,7 @@ export class ProductsPage implements OnInit {
         });
       }
       this.selection.clear();
-      this.loadProducts();
+      this.allProductsRead.load();
     });
   }
 
@@ -296,7 +280,7 @@ export class ProductsPage implements OnInit {
         deactivated: 'inventory.products.product_deactivated',
       },
     });
-    if (outcome !== 'cancelled') this.loadProducts();
+    if (outcome !== 'cancelled') this.allProductsRead.load();
   }
 
 }

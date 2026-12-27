@@ -2,9 +2,8 @@
   titleKey="masters.banks.banks"
   subtitleKey="masters.banks.subtitle"
   [count]="banks().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="!loading() && !error() && banks().length === 0"
+  [read]="banksRead"
+  [empty]="!banksRead.loading() && !banksRead.error() && banks().length === 0"
   (reload)="load()"
 >
   @if (canImport()) {

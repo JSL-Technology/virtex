@@ -12,7 +12,6 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { CanOpenDirective } from '../../../../core/modules/can-open.directive';
-import { NotificationService } from '../../../../core/services/notification';
 import { Quote, QuoteStatus, QuotesService } from '../data/quotes.service';
 import { RowLinkDirective } from '../../../../shared/directives/row-link.directive';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
@@ -21,6 +20,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { rowSections } from '../../../../shared/components/action-bar';
 import { quoteActions } from '../data/quote.actions';
 import { VxEmptyStateComponent } from '../../../../shared/components/feedback';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /** The colour each state carries. Expired overrides the stored state: it is what matters. */
 export const QUOTE_TONE: Record<QuoteStatus, VxTone> = {
@@ -59,7 +59,7 @@ export class QuotesPage implements OnInit {
       const path = `/quotes/${quote.id}/edit`;
       return [
         ...rowSections(quoteActions(quote, (action) => this.menuIntents.request(path, action))),
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.rowsRead.load() }] },
       ];
     },
   };
@@ -68,47 +68,32 @@ export class QuotesPage implements OnInit {
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.rows(), { customer: (quote) => quote.customer?.companyName ?? quote.customer?.name, status: (quote) => this.translate.instant(this.statusKey(quote)) });
   private readonly quotes = inject(QuotesService);
-  private readonly notifications = inject(NotificationService);
 
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly statuses = QUOTE_STATUSES;
 
-  readonly rows = signal<Quote[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly rowsRead = refreshable(() => this.quotes.list(this.filter() ?? undefined, this.branchFilter()), {
+    failed: 'sales.quotes.load_failed',
+  });
+  readonly rows = computed<Quote[]>(() => this.rowsRead.value() ?? []);
   readonly filter = signal<QuoteStatus | null>(null);
   /** Empty: every branch the person may see. */
   readonly branchFilter = signal<string | null>(null);
   protected readonly branches = inject(BranchesService);
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
+  readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.quotes.list(this.filter() ?? undefined, this.branchFilter()).subscribe({
-      next: (rows) => {
-        this.rows.set(rows);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.error.set(this.notifications.httpErrorMessage(error, 'sales.quotes.load_failed'));
-      },
-    });
+    this.rowsRead.load();
   }
 
   setBranch(branchId: string | null): void {
     this.branchFilter.set(branchId);
-    this.load();
+    this.rowsRead.load();
   }
 
   setFilter(status: QuoteStatus | null): void {
     this.filter.set(status);
-    this.load();
+    this.rowsRead.load();
   }
 
   tone(quote: Quote): VxTone {

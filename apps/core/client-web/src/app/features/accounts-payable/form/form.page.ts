@@ -3,7 +3,7 @@ import { VxOptionCodePipe } from '../../../shared/components/fiscal-fields';
 import {
   Component,
   ChangeDetectionStrategy,
-  computed,
+  computed, DestroyRef,
   effect,
   inject,
   OnInit,
@@ -23,8 +23,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, Trash2, FileText, Sparkles, Paperclip } from 'lucide-angular';
-import { of } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
 import type { PaymentMethodRow } from '@virtex/shared/types';
@@ -75,6 +74,7 @@ import {
 } from './bill-figures';
 import { roundTyped } from '@virtex/shared/money';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** The date pickers hand back `YYYY-MM-DD` already; this only normalises what the API returns. */
 function isoOf(value: string | Date): string {
@@ -163,13 +163,24 @@ export class VendorBillFormPage implements OnInit {
   protected readonly authority = computed(() => this.countryPack.pack()?.fiscalAuthority ?? '—');
   /** What the server would record the bill with as it stands. */
   protected readonly quotes = inject(BillQuoteStore);
+  protected readonly paymentMethodsRead = refreshable(() => this.paymentMethodsApi.active(), {
+    answered: (methods) => {
+      if (methods.length === 0) return;
+      const control = this.form.get('paymentMethodCode');
+      if (control && !control.dirty && !methods.some((method) => method.code === control.value)) {
+        control.setValue(methods[0].code, { emitEvent: false });
+      }
+    },
+  });
   /**
    * The company's own payment methods, as it keeps them. What an authority calls one is the method's
    * own business (`payment_methods.fiscal_code`), not a code on every purchase: a Dominican
    * company's methods carry the DGII's 606 codes because its methods do, not because this screen
    * holds that catalogue.
    */
-  protected readonly paymentMethods = signal<ReadonlyArray<Pick<PaymentMethodRow, 'code' | 'name' | 'nameTranslations'>>>([]);
+  protected readonly paymentMethods = computed<ReadonlyArray<Pick<PaymentMethodRow, 'code' | 'name' | 'nameTranslations'>>>(
+    () => this.paymentMethodsRead.value() ?? [],
+  );
 
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
@@ -199,6 +210,7 @@ export class VendorBillFormPage implements OnInit {
   /** The mail message this bill was opened from, and whether it is the message's only bill. */
   readonly mailSource = signal<{ messageId: string; single: boolean } | null>(null);
   private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // ── The supplier's document ────────────────────────────────────────────────
   //
@@ -207,7 +219,8 @@ export class VendorBillFormPage implements OnInit {
   // behind any line of the 606.
 
   /** Whether the plan and the server can read documents now; asked only of someone who may. */
-  private readonly visionAvailable = signal(false);
+  private readonly engineRead = refreshable(() => this.ai.status());
+  private readonly visionAvailable = computed(() => !!this.engineRead.value()?.vision.available);
   /** What attaching the supplier's document does here, for this company and this market. */
   protected readonly documentIntro = computed(() => {
     if (this.canRead()) return 'accounts_payable.capture.intro_read';
@@ -437,7 +450,8 @@ export class VendorBillFormPage implements OnInit {
   form!: FormGroup;
   readonly isEditMode = signal(false);
   readonly billId = signal<string | null>(null);
-  readonly isLoading = signal(false);
+  private readonly saving = signal(false);
+  readonly isLoading = computed(() => this.saving() || this.billRead.loading() || this.orderRead.loading());
   /** A figure of the folded part was read from a document: the part opens to show it. */
   readonly showOtherAmounts = signal(false);
   /** The document read states its tax and not its lines' rates; settled once the rates in force are known. */
@@ -445,8 +459,9 @@ export class VendorBillFormPage implements OnInit {
 
   protected readonly supplierChoices = inject(Choices).suppliers('document');
 
+  protected readonly currenciesRead = refreshable(() => this.currenciesService.getCurrencies());
   /** The currencies the tenant transacts in. Same source the sales invoice uses. */
-  readonly currencies = signal<Currency[]>([]);
+  readonly currencies = computed<Currency[]>(() => this.currenciesRead.value() ?? []);
   /** What a line may be charged to, for the server: the same answer a save is held to. */
   protected readonly accountChoices = inject(Choices).accounts('purchase');
 
@@ -513,11 +528,11 @@ export class VendorBillFormPage implements OnInit {
 
   ngOnInit(): void {
     if (this.auth.hasPermissions(['ai_bill_capture:use'])) {
-      this.ai.status().pipe(catchError(() => of(null))).subscribe((status) => this.visionAvailable.set(!!status?.vision.available));
+      this.engineRead.load();
     }
     this.initForm();
     this.loadPickers();
-    this.loadPaymentMethods();
+    this.paymentMethodsRead.load();
     this.checkMode();
   }
 
@@ -567,21 +582,6 @@ export class VendorBillFormPage implements OnInit {
       answered[field.key] = value.trim();
     }
     return Object.keys(answered).length ? answered : undefined;
-  }
-
-  /** The company's active payment methods; a bill that has none of them yet takes the first. */
-  private loadPaymentMethods(): void {
-    this.paymentMethodsApi.active().subscribe({
-      next: (methods) => {
-        if (methods.length === 0) return;
-        this.paymentMethods.set(methods);
-        const control = this.form.get('paymentMethodCode');
-        if (control && !control.dirty && !methods.some((method) => method.code === control.value)) {
-          control.setValue(methods[0].code, { emitEvent: false });
-        }
-      },
-      error: () => undefined,
-    });
   }
 
   private initForm(): void {
@@ -758,28 +758,26 @@ export class VendorBillFormPage implements OnInit {
    * A supplier's bill that arrived by mail and was read, but left for a person: what was read
    * fills the form exactly as a document uploaded here would, and the file comes with it.
    */
-  private prefillFromMail(messageId: string, attachmentId: string): void {
-    this.inboundMail.messages('BILLS', ['NEEDS_REVIEW']).subscribe({
-      next: (messages) => {
-        const message = messages.find((item) => item.id === messageId);
-        const bills = ((message?.review?.['bills'] as Array<{ attachmentId: string; fileName: string; suggestion: BillCaptureSuggestion }>) ?? []);
-        const item = bills.find((bill) => bill.attachmentId === attachmentId);
-        if (!item) return;
-        this.capture.set(item.suggestion);
-        this.applyCapture(item.suggestion);
-        this.keepAttachment({
-          id: item.suggestion.attachment.id,
-          vendorBillId: null,
-          fileName: item.suggestion.attachment.fileName,
-          mimeType: item.suggestion.attachment.mimeType,
-          fileSize: 0,
-          createdAt: '',
-        });
-        this.mailSource.set({ messageId, single: bills.length === 1 });
-      },
-      error: (err) => this.notifications.showHttpError(err, 'inbound_mail.message_not_found'),
-    });
-  }
+  private readonly mailRead = refreshable(() => this.inboundMail.messages('BILLS', ['NEEDS_REVIEW']), {
+    answered: (messages) => {
+      const { fromMail, attachment } = this.opening;
+      const message = messages.find((item) => item.id === fromMail);
+      const bills = ((message?.review?.['bills'] as Array<{ attachmentId: string; fileName: string; suggestion: BillCaptureSuggestion }>) ?? []);
+      const item = bills.find((bill) => bill.attachmentId === attachment);
+      if (!message || !item) return;
+      this.capture.set(item.suggestion);
+      this.applyCapture(item.suggestion);
+      this.keepAttachment({
+        id: item.suggestion.attachment.id,
+        vendorBillId: null,
+        fileName: item.suggestion.attachment.fileName,
+        mimeType: item.suggestion.attachment.mimeType,
+        fileSize: 0,
+        createdAt: '',
+      });
+      this.mailSource.set({ messageId: message.id, single: bills.length === 1 });
+    },
+  });
 
   /**
    * A supplier's e-CF the company's electronic receptor accepted: the server reads the signed
@@ -797,47 +795,39 @@ export class VendorBillFormPage implements OnInit {
     });
   }
 
-  private prefillFromPurchaseOrder(orderId: string): void {
-    this.isLoading.set(true);
-    this.purchasing.getOrder(orderId).subscribe({
-      next: (order) => {
-        this.sourceOrder.set({ id: order.id, number: order.number });
-        const seeds: BillLineSeed[] = (order.lines ?? [])
-          .map((line) => {
-            const billed = Number(line.billedQuantity ?? 0);
-            const received = Number(line.receivedQuantity ?? 0);
-            // What arrived and has not been billed; for an order billed before delivery, what
-            // was ordered and has not been billed.
-            const pending = received > billed ? received - billed : Number(line.quantity) - billed;
-            return {
-              product: line.description,
-              quantity: roundTyped(pending, 6),
-              unitPrice: Number(line.unitPrice),
-              productId: line.productId ?? '',
-              purchaseOrderLineId: line.id ?? '',
-              unitOfMeasure: line.unitOfMeasure ?? '',
-              taxRate: Number(line.taxRate ?? 0),
-            };
-          })
-          .filter((seed) => seed.quantity > 0);
+  private readonly orderRead = refreshable(() => this.purchasing.getOrder(this.opening.purchaseOrderId!), {
+    answered: (order) => {
+      this.sourceOrder.set({ id: order.id, number: order.number });
+      const seeds: BillLineSeed[] = (order.lines ?? [])
+        .map((line) => {
+          const billed = Number(line.billedQuantity ?? 0);
+          const received = Number(line.receivedQuantity ?? 0);
+          // What arrived and has not been billed; for an order billed before delivery, what
+          // was ordered and has not been billed.
+          const pending = received > billed ? received - billed : Number(line.quantity) - billed;
+          return {
+            product: line.description,
+            quantity: roundTyped(pending, 6),
+            unitPrice: Number(line.unitPrice),
+            productId: line.productId ?? '',
+            purchaseOrderLineId: line.id ?? '',
+            unitOfMeasure: line.unitOfMeasure ?? '',
+            taxRate: Number(line.taxRate ?? 0),
+          };
+        })
+        .filter((seed) => seed.quantity > 0);
 
-        this.lines.clear();
-        for (const seed of seeds) this.lines.push(this.createLine(seed));
-        if (this.lines.length === 0) this.addLine();
+      this.lines.clear();
+      for (const seed of seeds) this.lines.push(this.createLine(seed));
+      if (this.lines.length === 0) this.addLine();
 
-        this.form.patchValue({
-          vendorId: order.supplierId,
-          currencyCode: order.currencyCode ?? this.form.get('currencyCode')?.value,
-        });
-        this.isLoading.set(false);
-        this.syncFigures();
-      },
-      error: (err) => {
-        this.isLoading.set(false);
-        this.notifications.showHttpError(err, 'procurement.order_not_found');
-      },
-    });
-  }
+      this.form.patchValue({
+        vendorId: order.supplierId,
+        currencyCode: order.currencyCode ?? this.form.get('currencyCode')?.value,
+      });
+      this.syncFigures();
+    },
+  });
 
   get lines(): FormArray {
     return this.form.get('lines') as FormArray;
@@ -864,117 +854,104 @@ export class VendorBillFormPage implements OnInit {
   }
 
   private loadPickers(): void {
-    this.currenciesService.getCurrencies().subscribe({
-      next: (list) => this.currencies.set(list ?? []),
-      //  A failed load must not leave an empty list that silently blanks the field.
-      error: () => this.currencies.set([]),
-    });
-
-    /**
-     * The currency the books are kept in, which is what a bill is in unless somebody says
-     * otherwise — and what the SERVER already defaults to when the field is omitted. Reading it
-     * from the same place the payment screen in this module reads it keeps one answer.
-     *
-     * Only applied while the field is still empty: an edit loads the bill's own currency, and a
-     * user who has already chosen one is not overruled by a response that arrives afterwards.
-     */
-    this.treasury.cashPosition().subscribe({
-      next: (position) => {
-        const control = this.form.get('currencyCode');
-        if (control && !control.value) control.setValue(position.baseCurrency);
-      },
-      error: () => undefined,
-    });
+    this.currenciesRead.load();
+    this.booksRead.load();
   }
 
-  private checkMode(): void {
-    // A new bill from this supplier — from the supplier's row menu (QA R3-B08).
-    const presetSupplier = this.route.snapshot?.queryParamMap?.get('supplierId');
-    if (presetSupplier && !this.route.snapshot?.paramMap?.get('id')) {
-      this.form.get('vendorId')?.setValue(presetSupplier);
-    }
-    const fromOrder = this.route.snapshot?.queryParamMap?.get('purchaseOrderId');
-    if (fromOrder && !this.route.snapshot?.paramMap?.get('id')) {
-      this.prefillFromPurchaseOrder(fromOrder);
-    }
-    const fromMail = this.route.snapshot?.queryParamMap?.get('fromMail');
-    const mailAttachment = this.route.snapshot?.queryParamMap?.get('attachment');
-    if (fromMail && mailAttachment && !this.route.snapshot?.paramMap?.get('id')) {
-      this.prefillFromMail(fromMail, mailAttachment);
-    }
-    const fromReceived = this.route.snapshot?.queryParamMap?.get('fromReceived');
-    if (fromReceived && !this.route.snapshot?.paramMap?.get('id')) {
-      this.prefillFromReceived(fromReceived);
-    }
-    this.route.paramMap
-      .pipe(
-        switchMap((params) => {
-          const id = params.get('id');
-          if (!id) return of(null);
-          this.isEditMode.set(true);
-          this.billId.set(id);
-          this.isLoading.set(true);
-          return this.accountsPayable.getVendorBillById(id);
-        }),
-      )
-      .subscribe({
-        next: (bill) => {
-          if (!bill) return;
-          this.recordedAttributes.set({ ...(bill.fiscalAttributes ?? {}) });
-          this.syncFiscalFields();
-          if (bill.issuedElsewhere) this.ownPaperNumber.set(bill.supplierFiscalNumber?.trim().toUpperCase() ?? null);
-          this.form.patchValue({
-            vendorId: bill.vendorId,
-            issuer: bill.selfIssuedDocumentType ? 'COMPANY' : 'SUPPLIER',
-            selfIssuedDocumentType: bill.selfIssuedDocumentType ?? '',
-            supplierFiscalNumber: bill.supplierFiscalNumber ?? '',
-            issuedElsewhere: bill.issuedElsewhere === true,
-            supplierInvoiceNumber: bill.supplierInvoiceNumber ?? '',
-            date: isoOf(bill.date),
-            dueDate: isoOf(bill.dueDate),
-            currencyCode: bill.currencyCode,
-            branchId: bill.branchId ?? null,
-            fiscalAttributes: { ...(bill.fiscalAttributes ?? {}) },
-            paymentMethodCode: bill.paymentMethodCode ?? '',
-            ...recordedExceptions(bill),
-            taxToCost: bill.taxToCost,
-            taxProportional: bill.taxProportional,
-            exciseAmount: bill.exciseAmount,
-            otherTaxes: bill.otherTaxes,
-            serviceCharge: bill.serviceCharge,
-          });
+  /**
+   * The currency the books are kept in, which is what a bill is in unless somebody says
+   * otherwise — and what the SERVER already defaults to when the field is omitted. Reading it
+   * from the same place the payment screen in this module reads it keeps one answer.
+   *
+   * Only applied while the field is still empty: an edit loads the bill's own currency, and a
+   * user who has already chosen one is not overruled by a response that arrives afterwards.
+   */
+  private readonly booksRead = refreshable(() => this.treasury.cashPosition(), {
+    answered: ({ baseCurrency }) => {
+      const control = this.form.get('currencyCode');
+      if (control && !control.value) control.setValue(baseCurrency);
+    },
+  });
 
-          this.lines.clear();
-          for (const line of bill.lines ?? []) {
-            this.lines.push(
-              this.createLine({
-                product: line.product,
-                quantity: line.quantity,
-                unitPrice: line.unitPrice,
-                expenseAccountId: line.expenseAccountId ?? '',
-                productId: line.productId ?? '',
-                purchaseOrderLineId: line.purchaseOrderLineId ?? '',
-                unitOfMeasure: line.unitOfMeasure ?? '',
-                nature: line.nature ?? undefined,
-                taxRate: line.taxRate ?? null,
-              }),
-            );
-          }
-          if (this.lines.length === 0) this.addLine();
-          this.accountsPayable.billAttachments(bill.id).subscribe({
-            next: (list) => this.attachments.set(list),
-            error: () => this.attachments.set([]),
-          });
+  /** What this form was opened with: a new bill from a supplier's menu, an order, a message or a document received. */
+  private readonly opening = ((query) => ({
+    supplierId: query?.get('supplierId') ?? null,
+    purchaseOrderId: query?.get('purchaseOrderId') ?? null,
+    fromMail: query?.get('fromMail') ?? null,
+    attachment: query?.get('attachment') ?? null,
+    fromReceived: query?.get('fromReceived') ?? null,
+  }))(this.route.snapshot?.queryParamMap);
 
-          this.showOtherAmounts.set([bill.taxToCost, bill.taxProportional, bill.exciseAmount, bill.otherTaxes, bill.serviceCharge].some((value) => Number(value) > 0));
-          this.isLoading.set(false);
-          this.syncFigures();
-        },
-        error: () => {
-          this.notifications.showError('accounts_payable.form.invoice_could_not_loaded');
-          this.isLoading.set(false);
-        },
+  /** The bill being edited, or none for a new one. */
+  private readonly billRead = refreshable(() => this.accountsPayable.getVendorBillById(this.billId()!), {
+    failed: 'accounts_payable.form.invoice_could_not_loaded',
+    answered: (bill) => {
+      this.recordedAttributes.set({ ...(bill.fiscalAttributes ?? {}) });
+      this.syncFiscalFields();
+      if (bill.issuedElsewhere) this.ownPaperNumber.set(bill.supplierFiscalNumber?.trim().toUpperCase() ?? null);
+      this.form.patchValue({
+        vendorId: bill.vendorId,
+        issuer: bill.selfIssuedDocumentType ? 'COMPANY' : 'SUPPLIER',
+        selfIssuedDocumentType: bill.selfIssuedDocumentType ?? '',
+        supplierFiscalNumber: bill.supplierFiscalNumber ?? '',
+        issuedElsewhere: bill.issuedElsewhere === true,
+        supplierInvoiceNumber: bill.supplierInvoiceNumber ?? '',
+        date: isoOf(bill.date),
+        dueDate: isoOf(bill.dueDate),
+        currencyCode: bill.currencyCode,
+        branchId: bill.branchId ?? null,
+        fiscalAttributes: { ...(bill.fiscalAttributes ?? {}) },
+        paymentMethodCode: bill.paymentMethodCode ?? '',
+        ...recordedExceptions(bill),
+        taxToCost: bill.taxToCost,
+        taxProportional: bill.taxProportional,
+        exciseAmount: bill.exciseAmount,
+        otherTaxes: bill.otherTaxes,
+        serviceCharge: bill.serviceCharge,
       });
+
+      this.lines.clear();
+      for (const line of bill.lines ?? []) {
+        this.lines.push(
+          this.createLine({
+            product: line.product,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            expenseAccountId: line.expenseAccountId ?? '',
+            productId: line.productId ?? '',
+            purchaseOrderLineId: line.purchaseOrderLineId ?? '',
+            unitOfMeasure: line.unitOfMeasure ?? '',
+            nature: line.nature ?? undefined,
+            taxRate: line.taxRate ?? null,
+          }),
+        );
+      }
+      if (this.lines.length === 0) this.addLine();
+      this.attachmentsRead.load();
+      this.showOtherAmounts.set([bill.taxToCost, bill.taxProportional, bill.exciseAmount, bill.otherTaxes, bill.serviceCharge].some((value) => Number(value) > 0));
+      this.syncFigures();
+    },
+  });
+
+  private readonly attachmentsRead = refreshable(() => this.accountsPayable.billAttachments(this.billId()!), {
+    answered: (list) => this.attachments.set(list),
+  });
+
+  private checkMode(): void {
+    if (!this.route.snapshot?.paramMap?.get('id')) {
+      const { supplierId, purchaseOrderId, fromMail, attachment, fromReceived } = this.opening;
+      if (supplierId) this.form.get('vendorId')?.setValue(supplierId);
+      if (purchaseOrderId) this.orderRead.load();
+      if (fromMail && attachment) this.mailRead.load();
+      if (fromReceived) this.prefillFromReceived(fromReceived);
+    }
+
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.billId.set(params.get('id'));
+      if (!this.billId()) return;
+      this.isEditMode.set(true);
+      this.billRead.load();
+    });
   }
 
   /** Qué falta antes de guardar. Entra en las líneas y nombra la que falla. */
@@ -1007,7 +984,7 @@ export class VendorBillFormPage implements OnInit {
 
     this.problems.set([]);
 
-    this.isLoading.set(true);
+    this.saving.set(true);
     const value = this.form.getRawValue();
     const typed = value as BillFormValue;
     const editing = this.isEditMode();
@@ -1068,7 +1045,7 @@ export class VendorBillFormPage implements OnInit {
       variant: 'warning',
     });
     if (!confirmed) return;
-    this.isLoading.set(true);
+    this.saving.set(true);
     this.submit({ ...dto, allowPossibleDuplicate: true });
   }
 
@@ -1087,7 +1064,7 @@ export class VendorBillFormPage implements OnInit {
             ? 'accounts_payable.form.invoice_updated'
             : 'accounts_payable.form.invoice_created',
         );
-        this.isLoading.set(false);
+        this.saving.set(false);
         // The bill was the message's only one: the message is done and leaves the mail inbox.
         const source = this.mailSource();
         if (source?.single && !this.isEditMode()) void this.mailArchive.archive('BILLS', source.messageId);
@@ -1099,7 +1076,7 @@ export class VendorBillFormPage implements OnInit {
       error: (error: unknown) => {
         // Nothing on the document tells it from one already recorded: ask, rather than refuse.
         if (!this.isEditMode() && !dto.allowPossibleDuplicate && serverKey(error) === 'accounts_payable.possible_duplicate_bill') {
-          this.isLoading.set(false);
+          this.saving.set(false);
           void this.confirmPossibleDuplicate(dto, error);
           return;
         }
@@ -1110,7 +1087,7 @@ export class VendorBillFormPage implements OnInit {
         // reported as "could not save the bill", which is why a DTO that could never validate went
         // unnoticed for as long as it did.
         this.notifications.showHttpError(error, 'accounts_payable.form.error_saving_invoice');
-        this.isLoading.set(false);
+        this.saving.set(false);
       },
     });
   }

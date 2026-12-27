@@ -121,7 +121,7 @@ export class OverviewPage implements OnInit, TabAware {
   }
 
   refresh(): void {
-    void this.modules.refresh();
+    this.modules.refresh();
     for (const panel of [this.decisions, this.events, this.figures, this.activity]) panel.load();
   }
 

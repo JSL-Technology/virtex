@@ -3,7 +3,9 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, ArrowLeft, PanelRight } from 'lucide-angular';
 import { VxBadgeComponent, VxTone } from '../badge';
 import { VxErrorStateComponent } from '../feedback/error-state.component';
+import { VxRefreshingComponent } from '../feedback/refreshing.component';
 import { RelationshipMapLinkComponent } from '../relationship-map-link';
+import { ReadShell } from './read-shell';
 
 /**
  * Cómo se pinta el estado de un documento. Semántico, nunca decorativo.
@@ -35,12 +37,12 @@ export type DocumentTone = VxTone;
 @Component({
   selector: 'vx-document-shell',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, VxBadgeComponent, VxErrorStateComponent, RelationshipMapLinkComponent],
+  imports: [TranslateModule, LucideAngularModule, VxBadgeComponent, VxErrorStateComponent, VxRefreshingComponent, RelationshipMapLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './document-shell.component.html',
   styleUrls: ['./document-shell.component.scss'],
 })
-export class DocumentShellComponent {
+export class DocumentShellComponent extends ReadShell {
   /** Nombre del documento, ya compuesto: `Factura B0100000123`. No es una clave i18n. */
   readonly title = input.required<string>();
   /** Segunda línea: el cliente, el proveedor, la fecha. Ya compuesta. */
@@ -51,10 +53,6 @@ export class DocumentShellComponent {
   readonly statusTone = input<DocumentTone>('neutral');
   /** Por qué el estado dice lo que dice, ya localizado, cuando no es el estado guardado (QA-20). */
   readonly statusReason = input<string | null>(null);
-
-  readonly loading = input(false);
-  /** Clave i18n o mensaje ya localizado; ver `ListShellComponent.error`. */
-  readonly error = input<string | null>(null);
 
   /** Muestra la flecha de volver. Ausente cuando el documento es la ventana entera. */
   readonly backLabelKey = input<string | null>(null);
@@ -71,7 +69,6 @@ export class DocumentShellComponent {
   readonly relationshipMapId = input<string | null | undefined>(null);
 
   readonly back = output<void>();
-  readonly reload = output<void>();
   readonly toggleAside = output<void>();
 
   /** Bloques del esqueleto de carga. Constante: la plantilla no crea un array por ciclo. */
@@ -81,8 +78,8 @@ export class DocumentShellComponent {
   protected readonly AsideIcon = PanelRight;
 
   protected readonly state = computed<'loading' | 'error' | 'content'>(() => {
-    if (this.loading()) return 'loading';
-    if (this.error()) return 'error';
+    if (this.waiting()) return 'loading';
+    if (this.failure()) return 'error';
     return 'content';
   });
 }

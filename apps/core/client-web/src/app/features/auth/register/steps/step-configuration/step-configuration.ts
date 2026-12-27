@@ -15,6 +15,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { CountryNamesService } from '../../../../../core/i18n/countries';
 import { CountryFlagComponent } from '../../../../../shared/components/country-flag/country-flag.component';
 import { VxOptionCodePipe } from '../../../../../shared/components/fiscal-fields';
+import { refreshable } from '../../../../../core/http/reads/refreshable';
 
 /**
  * The fiscal identity step: country, tax id, and the fiscal address.
@@ -48,7 +49,8 @@ export class StepConfiguration {
   private router = inject(Router);
   private readonly translate = inject(TranslateService);
 
-  readonly countries = signal<SupportedCountry[]>([]);
+  protected readonly countriesRead = refreshable(() => this.countryService.getSupportedCountries());
+  readonly countries = computed<SupportedCountry[]>(() => this.countriesRead.value() ?? []);
   private readonly countryNames = inject(CountryNamesService);
 
   /**
@@ -62,9 +64,8 @@ export class StepConfiguration {
       .map((country) => ({ code: country.countryCode, name: this.countryNames.nameOf(country.countryCode) || country.name }))
       .sort((a, b) => collator.compare(a.name, b.name));
   });
-  readonly countriesFailed = signal(false);
 
-  readonly config = computed(() => this.countryService.currentCountry());
+  readonly config = computed(() => this.countryService.chosen());
   /** The selected country in the reader's language, for the sentences that name it. */
   readonly configCountryName = computed(() => {
     const config = this.config() as { countryCode?: string; code?: string; name?: string } | null;
@@ -153,15 +154,7 @@ export class StepConfiguration {
   });
 
   constructor() {
-    this.countryService.getSupportedCountries().subscribe({
-      next: (countries) => {
-        this.countries.set(countries);
-        this.countriesFailed.set(false);
-      },
-      // No hardcoded fallback list. Offering a country the server cannot provision is the exact
-      // failure this replaces; an honest error is better than a signup that cannot complete.
-      error: () => this.countriesFailed.set(true),
-    });
+    this.countriesRead.load();
   }
 
   /** The taxpayer kind currently chosen, read reactively so the field list follows it. */
@@ -196,7 +189,7 @@ export class StepConfiguration {
 
   onCountryChange(event: Event) {
     const countryCode = (event.target as HTMLSelectElement).value;
-    this.countryService.getCountryConfig(countryCode).subscribe({ error: () => undefined });
+    this.countryService.choose(countryCode);
 
     // Keep the URL in step with the selection, so a reload preserves it.
     // URL shape: /:lang/:country/auth/register

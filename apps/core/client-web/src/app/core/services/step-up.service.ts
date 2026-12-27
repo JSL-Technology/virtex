@@ -126,6 +126,7 @@ export class StepUpService {
         complete: () => resultSubject.complete(),
       });
 
+    // screen-reads-allow: one step of an action, not something a screen shows.
     this.alreadyVerified(scope)
       .pipe(take(1))
       .subscribe((held) => {
@@ -213,6 +214,7 @@ export class StepUpService {
     viewContainerRef: ViewContainerRef,
   ): Observable<boolean> {
     return new Observable<boolean>((subscriber) => {
+      // screen-reads-allow: one step of an action, not something a screen shows.
       this.challenge()
         .pipe(take(1))
         .subscribe((challenge) => {

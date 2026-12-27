@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NgControl } from '@angular/forms';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of, switchMap } from 'rxjs';
+import { EMPTY } from 'rxjs';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -10,6 +9,7 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
 import { ProductTracking, ProductTrackingService } from '../data/product-tracking.service';
 import { DocumentLot, StockLotRow, StockService, TrackingMethod } from '../data/stock.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { refreshable } from '../../../core/http/reads/refreshable';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 /** Quantities are compared to the micro-unit, as the server does. */
@@ -83,16 +83,13 @@ export class LotLinesEditorComponent implements ControlValueAccessor {
   readonly trackingMethod = input<TrackingMethod | null>(null);
   readonly tracksExpiry = input<boolean | null>(null);
 
-  private readonly looked = toSignal(
-    toObservable(this.productId).pipe(switchMap((id) => this.trackingApi.of(id))),
-    { initialValue: null as ProductTracking | null },
-  );
+  private readonly trackingRead = refreshable(() => this.trackingApi.of(this.productId()));
   readonly tracking = computed<ProductTracking | null>(() => {
     const method = this.trackingMethod();
     if (method) {
       return { productId: this.productId() ?? '', name: '', trackingMethod: method, tracksExpiry: Boolean(this.tracksExpiry()) };
     }
-    return this.looked();
+    return this.trackingRead.value() ?? null;
   });
   readonly tracked = computed(() => {
     const method = this.tracking()?.trackingMethod;
@@ -112,16 +109,11 @@ export class LotLinesEditorComponent implements ControlValueAccessor {
         }
       : null,
   );
-  readonly available = toSignal(
-    toObservable(this.availableRequest).pipe(
-      switchMap((request) =>
-        request
-          ? this.stock.availableLots(request.productId, request).pipe(catchError(() => of([] as StockLotRow[])))
-          : of([] as StockLotRow[]),
-      ),
-    ),
-    { initialValue: [] as StockLotRow[] },
-  );
+  protected readonly availableRead = refreshable(() => {
+    const request = this.availableRequest();
+    return request ? this.stock.availableLots(request.productId, request) : EMPTY;
+  });
+  readonly available = computed(() => this.availableRead.value() ?? []);
 
   readonly rows = signal<EditableLot[]>([]);
   readonly disabled = signal(false);
@@ -149,6 +141,11 @@ export class LotLinesEditorComponent implements ControlValueAccessor {
 
   constructor() {
     if (this.ngControl) this.ngControl.valueAccessor = this;
+    effect(() => {
+      this.productId();
+      this.trackingRead.load();
+    });
+    effect(() => (this.availableRequest() ? this.availableRead.load() : this.availableRead.clear()));
     // A line whose product changes starts its lots over: another product's lots mean nothing.
     let previous: string | null | undefined;
     effect(() => {

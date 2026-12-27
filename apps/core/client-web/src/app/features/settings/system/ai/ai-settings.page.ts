@@ -12,6 +12,7 @@ import { AiPolicyPanelComponent } from '../../../ai/policy/ai-policy-panel.compo
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { VxSpinnerComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 type Availability = 'available' | 'not_in_plan' | 'provider_missing' | 'engine_offline';
 
@@ -61,8 +62,8 @@ export class AiSettingsPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
 
-  readonly overview = signal<AiOverview | null>(null);
-  readonly loadError = signal(false);
+  protected readonly overviewRead = refreshable(() => this.ai.overview());
+  readonly overview = computed<AiOverview | null>(() => this.overviewRead.value() ?? null);
   readonly starting = signal<'forecast' | 'anomaly' | null>(null);
   protected readonly runKinds = ['forecast', 'anomaly'] as const;
 
@@ -125,15 +126,7 @@ export class AiSettingsPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loadError.set(false);
-    this.ai.overview().subscribe({
-      next: (overview) => this.overview.set(overview),
-      error: () => this.loadError.set(true),
-    });
+    this.overviewRead.load();
   }
 
   run(kind: 'forecast' | 'anomaly'): void {
@@ -143,7 +136,7 @@ export class AiSettingsPage implements OnInit {
       next: () => {
         this.starting.set(null);
         this.notifications.showSuccess('ai.admin.run_queued');
-        this.load();
+        this.overviewRead.load();
       },
       error: (err) => {
         this.starting.set(null);

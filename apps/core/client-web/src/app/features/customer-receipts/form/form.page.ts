@@ -22,6 +22,7 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { roundTyped } from '@virtex/shared/money';
 import { RECEIPT_SETTLEMENT_KINDS, type PaymentStatement, isOwedInvoice } from '@virtex/shared/types';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Recording a collection from a customer.
@@ -86,7 +87,8 @@ export class CustomerReceiptFormPage implements OnInit {
   /** The invoice the receipt was opened for («Registrar cobro» on an invoice), if any. */
   private presetInvoiceId: string | null = null;
   /** Until a customer is chosen there is nothing to say about their invoices. */
-  readonly customerChosen = signal(false);
+  private readonly customerId = signal('');
+  readonly customerChosen = computed(() => !!this.customerId());
 
   /** Only what brings money in: a receipt does not record a sale on credit. */
   protected readonly payments = paymentChoices(RECEIPT_SETTLEMENT_KINDS);
@@ -94,7 +96,16 @@ export class CustomerReceiptFormPage implements OnInit {
   form!: FormGroup;
   protected readonly customerChoices = inject(Choices).customers('any');
 
-  readonly bankAccounts = signal<BankAccount[]>([]);
+  protected readonly bankAccountsRead = refreshable(() => this.treasury.listBankAccounts(), {
+    answered: (data) => {
+      const first = data.find((account) => account.isActive);
+      if (first) {
+        this.form.patchValue({ bankAccountId: first.id, currencyCode: first.currencyCode });
+        this.currency.set(first.currencyCode);
+      }
+    },
+  });
+  readonly bankAccounts = computed<BankAccount[]>(() => this.bankAccountsRead.value() ?? []);
 
   /** «BHD Corriente (DOP)»: la moneda importa tanto como el nombre para elegir una cuenta. */
   protected readonly bankAccountLabel = (account: BankAccount): string =>
@@ -102,7 +113,43 @@ export class CustomerReceiptFormPage implements OnInit {
   protected readonly bankAccountId = (account: BankAccount): string => account.id;
 
   /** Everything this customer still owes, in any currency. */
-  private readonly receivableInvoices = signal<Invoice[]>([]);
+  private readonly invoicesRead = refreshable(() => this.invoicesApi.getInvoices({ customerId: this.customerId(), limit: 200 }), {
+    answered: () => {
+      const open = this.receivableInvoices();
+      const preset = this.presetInvoiceId ? open.find((invoice) => invoice.id === this.presetInvoiceId) : null;
+      this.presetInvoiceId = null;
+      if (preset) {
+        // Collecting a specific invoice: receive it in that invoice's currency when an account can.
+        if (preset.currencyCode !== this.currency()) {
+          const account = this.bankAccounts().find((a) => a.isActive && a.currencyCode === preset.currencyCode);
+          if (account) {
+            this.form.patchValue({ bankAccountId: account.id });
+            this.onBankAccountChange(account);
+          }
+        }
+        this.autoAllocate = false;
+        this.pushLine(preset, preset.balance);
+        if (!Number(this.form.get('amountReceived')?.value)) {
+          this.form.patchValue({ amountReceived: preset.balance });
+        }
+        this.recomputeTotals();
+      } else if (this.autoAllocate) {
+        this.allocate();
+      }
+    },
+  });
+  private readonly receivableInvoices = computed<Invoice[]>(() =>
+    (this.invoicesRead.value()?.items ?? [])
+      .filter(isOwedInvoice)
+      .sort((a, b) => (a.dueDate || a.issueDate).localeCompare(b.dueDate || b.issueDate)),
+  );
+  /** Opened to collect one invoice: whose it is chooses the customer. */
+  private readonly presetRead = refreshable(() => this.invoicesApi.getInvoiceById(this.presetInvoiceId!), {
+    answered: ({ customerId }) => {
+      this.form.patchValue({ customerId });
+      this.onCustomerChange(customerId);
+    },
+  });
   /**
    * What this receipt can settle: the open invoices in the receipt's own currency. A dollar receipt
    * against a peso invoice used to be offered here and applied one-for-one, booking a fictitious
@@ -116,7 +163,8 @@ export class CustomerReceiptFormPage implements OnInit {
   /** Recomputed on every keystroke, so the arithmetic is visible before it is committed. */
   readonly totals = signal({ applied: 0, unapplied: 0 });
   /** What this customer has already paid ahead, per currency. */
-  readonly advances = signal<CustomerAdvance[]>([]);
+  private readonly advancesRead = refreshable(() => this.receipts.advances(this.customerId()));
+  readonly advances = computed<CustomerAdvance[]>(() => this.advancesRead.value() ?? []);
 
   readonly activeBankAccounts = computed(() =>
     this.bankAccounts().filter((account) => account.isActive),
@@ -153,17 +201,7 @@ export class CustomerReceiptFormPage implements OnInit {
       lines: this.fb.array([]),
     });
 
-    this.treasury.listBankAccounts().subscribe({
-      next: (data) => {
-        this.bankAccounts.set(data);
-        const first = data.find((account) => account.isActive);
-        if (first) {
-          this.form.patchValue({ bankAccountId: first.id, currencyCode: first.currencyCode });
-          this.currency.set(first.currencyCode);
-        }
-      },
-      error: () => this.bankAccounts.set([]),
-    });
+    this.bankAccountsRead.load();
 
     this.form.valueChanges.subscribe(() => this.recomputeTotals());
     this.form.get('amountReceived')?.valueChanges.subscribe(() => {
@@ -180,13 +218,7 @@ export class CustomerReceiptFormPage implements OnInit {
       this.onCustomerChange(presetCustomer);
     } else if (this.presetInvoiceId) {
       // Opened from «Próximos vencimientos», which knows the invoice but not its customer.
-      this.invoicesApi.getInvoiceById(this.presetInvoiceId).subscribe({
-        next: (invoice) => {
-          this.form.patchValue({ customerId: invoice.customerId });
-          this.onCustomerChange(invoice.customerId);
-        },
-        error: () => (this.presetInvoiceId = null),
-      });
+      this.presetRead.load();
     }
   }
 
@@ -218,50 +250,14 @@ export class CustomerReceiptFormPage implements OnInit {
   /** Only what the customer still owes can be collected, so only that is offered. */
   onCustomerChange(customerId: string): void {
     this.lines.clear();
-    this.receivableInvoices.set([]);
-    this.advances.set([]);
+    this.invoicesRead.clear();
+    this.advancesRead.clear();
     this.form.patchValue({ advanceApplied: 0 });
-    this.customerChosen.set(!!customerId);
+    this.customerId.set(customerId);
     if (!customerId) return;
 
-    this.invoicesApi.getInvoices({ customerId, limit: 200 }).subscribe({
-      next: (page) => {
-        // A draft is not a receivable. Offering one led to a receipt the server refuses, with the
-        // user left staring at an invoice the page had just shown them as collectible.
-        const open = page.items
-          .filter(isOwedInvoice)
-          .sort((a, b) => (a.dueDate || a.issueDate).localeCompare(b.dueDate || b.issueDate));
-        this.receivableInvoices.set(open);
-
-        const preset = this.presetInvoiceId ? open.find((invoice) => invoice.id === this.presetInvoiceId) : null;
-        this.presetInvoiceId = null;
-        if (preset) {
-          // Collecting a specific invoice: receive it in that invoice's currency when an account can.
-          if (preset.currencyCode !== this.currency()) {
-            const account = this.bankAccounts().find((a) => a.isActive && a.currencyCode === preset.currencyCode);
-            if (account) {
-              this.form.patchValue({ bankAccountId: account.id });
-              this.onBankAccountChange(account);
-            }
-          }
-          this.autoAllocate = false;
-          this.pushLine(preset, preset.balance);
-          if (!Number(this.form.get('amountReceived')?.value)) {
-            this.form.patchValue({ amountReceived: preset.balance });
-          }
-          this.recomputeTotals();
-        } else if (this.autoAllocate) {
-          this.allocate();
-        }
-      },
-      error: () => this.receivableInvoices.set([]),
-    });
-
-    // Money the customer already left on account: it settles an invoice without them paying twice.
-    this.receipts.advances(customerId).subscribe({
-      next: (data) => this.advances.set(data),
-      error: () => this.advances.set([]),
-    });
+    this.invoicesRead.load();
+    this.advancesRead.load();
   }
 
   /** Fill the draw with everything on account, up to what this receipt still needs. */

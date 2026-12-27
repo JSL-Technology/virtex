@@ -40,15 +40,10 @@ export class NotificationsPage {
   /** Sin leer. Es el número que importa: cuántas quedan por atender, no cuántas hay. */
   readonly unreadCount = computed(() => this.notifications().filter((n) => !n.read).length);
 
-  /** Only when there is nothing older to show: a list that may be stale is better than none. */
-  readonly loadError = computed(() =>
-    this.notificationCenter.loadFailed() && this.notifications().length === 0 ? 'notifications.load_failed' : null,
-  );
-
   constructor() {
     // Asked again on arrival: the shell reads the list once per company, and a page about what is
     // new has to be about now.
-    this.notificationCenter.fetchNotifications();
+    this.notificationCenter.read.load();
   }
 
   private groupNotificationsByDate(notifications: Notification[]): NotificationGroup[] {

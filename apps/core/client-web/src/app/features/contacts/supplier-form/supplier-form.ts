@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, OnInit, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed } from '@angular/core';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,7 +13,6 @@ import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_SELECT } from '../../../shared/components/select';
 import { SupplierBankAccount } from '../../../core/models/supplier.model';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of } from 'rxjs';
 import {
   IdentityDocumentsService,
   IdentityDocumentTypeOption,
@@ -23,6 +22,7 @@ import { formPayload } from '../../../shared/utils/form-payload.util';
 import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
 import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 @Component({
   selector: 'app-supplier-form-page',
   standalone: true,
@@ -50,7 +50,10 @@ export class SupplierForm implements OnInit {
    * once, with nothing recording which had been entered — while the 606 filing that reports
    * purchases has to state it.
    */
-  protected readonly documentTypes = signal<IdentityDocumentTypeOption[]>([]);
+  private readonly documentTypesRead = refreshable(() => this.identityDocuments.list({ appliesTo: 'both', usedFor: 'invoicing' }), {
+    answered: (types) => this.applyDocumentTypes(types),
+  });
+  protected readonly documentTypes = computed<IdentityDocumentTypeOption[]>(() => this.documentTypesRead.value() ?? []);
 
   /** Every country, in the reader's language. See `CountryNamesService`. */
   protected readonly countries = this.countryNames.options;
@@ -88,11 +91,12 @@ export class SupplierForm implements OnInit {
   /** Qué falta antes de guardar. Se llena al pulsar, no mientras se teclea el primer campo. */
   readonly problems = signal<DraftProblem[]>([]);
   /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
-  readonly recordName = signal<string | null>(null);
+  readonly recordName = computed<string | null>(() => this.supplierRead.value()?.name ?? null);
 
   supplierForm!: FormGroup;
   isEditMode = signal(false);
-  isLoading = signal(true);
+  private readonly saving = signal(false);
+  readonly isLoading = computed(() => this.saving() || this.supplierRead.loading());
   private supplierId: string | null = null;
 
   /**
@@ -100,7 +104,6 @@ export class SupplierForm implements OnInit {
    * existing supplier's recorded type, which would be a data change disguised as a render.
    */
   private applyDocumentTypes(types: IdentityDocumentTypeOption[]): void {
-    this.documentTypes.set(types);
     const control = this.supplierForm?.get('identityDocumentTypeCode');
     if (control && !control.value) {
       const preset = types.find((type) => type.isDefault) ?? types[0];
@@ -169,10 +172,7 @@ export class SupplierForm implements OnInit {
       reason?.updateValueAndValidity();
     });
 
-    this.identityDocuments
-      .list({ appliesTo: 'both', usedFor: 'invoicing' })
-      .pipe(catchError(() => of([] as IdentityDocumentTypeOption[])))
-      .subscribe((types) => this.applyDocumentTypes(types));
+    this.documentTypesRead.load();
 
     this.supplierForm
       .get('identityDocumentTypeCode')
@@ -181,7 +181,8 @@ export class SupplierForm implements OnInit {
     this.supplierId = this.route.snapshot.paramMap.get('id');
     if (this.supplierId) {
       this.isEditMode.set(true);
-      this.loadSupplierData(this.supplierId);
+      this.supplierRead.load();
+      this.bankAccountsRead.load();
     } else {
       // Opened from a bill read from a photo or its XML: the name and identifier it states. Only these
       // two, and only as a starting point to review. The identifier as it is: one from abroad has
@@ -191,39 +192,25 @@ export class SupplierForm implements OnInit {
       const taxId = query?.get('taxId')?.trim().slice(0, 50);
       if (name) this.supplierForm.patchValue({ name });
       if (taxId) this.supplierForm.patchValue({ taxId });
-      this.isLoading.set(false);
     }
   }
 
-  loadSupplierData(id: string): void {
-    this.suppliersService.getSupplierById(id).subscribe({
-      next: (supplier) => {
-        this.recordName.set(supplier.name);
-        this.supplierForm.patchValue(supplier);
-        this.isLoading.set(false);
-        this.loadBankAccounts(id);
-      },
-      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
-    });
-  }
+  /** The supplier being edited, or none for a new one. The form itself says why its record is not here. */
+  private readonly supplierRead = refreshable(() => this.suppliersService.getSupplierById(this.supplierId!), {
+    answered: (supplier) => this.supplierForm.patchValue(supplier),
+  });
 
   // ── Default expense account (CMP-17) ─────────────────────────────────────────
   protected readonly accountChoices = inject(Choices).accounts('purchase');
 
   // ── Bank accounts (CMP-17) ──────────────────────────────────────────────────
-  readonly bankAccounts = signal<SupplierBankAccount[]>([]);
+  private readonly bankAccountsRead = refreshable(() => this.suppliersService.listBankAccounts(this.supplierId!));
+  readonly bankAccounts = computed<SupplierBankAccount[]>(() => this.bankAccountsRead.value() ?? []);
   readonly bankDraft = signal<{ bankName: string; accountNumber: string; accountType: 'CHECKING' | 'SAVINGS' }>({
     bankName: '',
     accountNumber: '',
     accountType: 'CHECKING',
   });
-
-  private loadBankAccounts(id: string): void {
-    this.suppliersService.listBankAccounts(id).subscribe({
-      next: (accounts) => this.bankAccounts.set(accounts),
-      error: () => this.bankAccounts.set([]),
-    });
-  }
 
   patchBankDraft(patch: Partial<{ bankName: string; accountNumber: string; accountType: 'CHECKING' | 'SAVINGS' }>): void {
     this.bankDraft.update((draft) => ({ ...draft, ...patch }));
@@ -240,7 +227,7 @@ export class SupplierForm implements OnInit {
       next: () => {
         this.bankDraft.set({ bankName: '', accountNumber: '', accountType: 'CHECKING' });
         this.notificationService.showSuccess('masters.supplier_bank.added');
-        this.loadBankAccounts(id);
+        this.bankAccountsRead.load();
       },
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });
@@ -258,7 +245,7 @@ export class SupplierForm implements OnInit {
     const id = this.supplierId;
     if (!id) return;
     this.suppliersService.makeDefaultBankAccount(id, accountId, this.accountSubject(accountId)).subscribe({
-      next: () => this.loadBankAccounts(id),
+      next: () => this.bankAccountsRead.load(),
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });
   }
@@ -267,7 +254,7 @@ export class SupplierForm implements OnInit {
     const id = this.supplierId;
     if (!id) return;
     this.suppliersService.removeBankAccount(id, accountId, this.accountSubject(accountId)).subscribe({
-      next: () => this.loadBankAccounts(id),
+      next: () => this.bankAccountsRead.load(),
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });
   }
@@ -302,7 +289,7 @@ export class SupplierForm implements OnInit {
 
     this.problems.set([]);
 
-    this.isLoading.set(true);
+    this.saving.set(true);
     const { taxpayerType, taxRegime, currencyCode, ...rest } = this.supplierForm.getRawValue();
 
     //  «Sin clasificar» es la opción vacía del select, y `@IsEnum` rechaza la cadena vacía —
@@ -334,7 +321,7 @@ export class SupplierForm implements OnInit {
           err,
           this.isEditMode() ? 'masters.supplier_form.error_updating_supplier' : 'masters.supplier_form.error_creating_supplier',
         );
-        this.isLoading.set(false);
+        this.saving.set(false);
       },
     });
   }

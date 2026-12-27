@@ -11,6 +11,7 @@ import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /** What the authority issues with a range, where it issues anything (the CAF, a technical key). */
 export type FiscalRangeSecretKind = 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
@@ -55,8 +56,8 @@ export class FiscalRangesCardComponent implements OnInit {
   /** A range was registered, retired or reactivated: whatever depends on it should be read again. */
   readonly changed = output<void>();
 
-  readonly ranges = signal<FiscalRange[]>([]);
-  readonly loading = signal(true);
+  readonly rangesRead = refreshable(() => this.api.ranges(), { failed: 'settings.pages.einvoicing.load_failed' });
+  readonly ranges = computed<FiscalRange[]>(() => this.rangesRead.value() ?? []);
   readonly saving = signal(false);
   readonly showForm = signal(false);
   /** Sortable by its headers (QA B-01). */
@@ -103,7 +104,7 @@ export class FiscalRangesCardComponent implements OnInit {
       control.setValidators(required ? [Validators.required] : []);
       control.updateValueAndValidity({ emitEvent: false });
     });
-    this.load();
+    this.rangesRead.load();
   }
 
   documentTypeLabel(code: string): string {
@@ -149,7 +150,7 @@ export class FiscalRangesCardComponent implements OnInit {
           // Emptied for the next one: keeping the values made a second click register the same
           // range again (QA U35).
           this.form.reset({ documentType: value.documentType, series: '', startsAt: 1, endsAt: 1, validUntil: '', authorizationCode: '', secret: '' });
-          this.load();
+          this.rangesRead.load();
           this.changed.emit();
         },
         error: (error) => {
@@ -166,7 +167,7 @@ export class FiscalRangesCardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.load();
+          this.rangesRead.load();
           this.changed.emit();
         },
         error: (error) => this.notifications.showHttpError(error, 'settings.pages.einvoicing.save_failed'),
@@ -180,23 +181,5 @@ export class FiscalRangesCardComponent implements OnInit {
     if (range.remaining === 0) return { key: 'settings.fiscal.range_status_exhausted', tone: 'danger' };
     if (range.runningLow) return { key: 'settings.fiscal.range_status_running_low', tone: 'warning' };
     return { key: 'settings.fiscal.range_status_active', tone: 'ok' };
-  }
-
-  /** Read the ranges again: also what the page asks for when something else closed numbers of one. */
-  load(): void {
-    this.loading.set(true);
-    this.api
-      .ranges()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.ranges.set(rows);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.loading.set(false);
-          this.notifications.showError('settings.pages.einvoicing.load_failed');
-        },
-      });
   }
 }

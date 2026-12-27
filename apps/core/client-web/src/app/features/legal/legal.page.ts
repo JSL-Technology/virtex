@@ -1,15 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { catchError, map, of } from 'rxjs';
+import { map } from 'rxjs';
 import { LEGAL_DOCUMENTS, LegalDocumentEdition, LegalDocumentId } from '@virtex/shared/types';
 import { AuthLayoutComponent } from '../auth/components/auth-layout/auth-layout.component';
 import { LanguageService } from '../../core/services/language';
 import { environment } from '../../../environments/environment';
+import { refreshable } from '../../core/http/reads/refreshable';
+import { VxErrorStateComponent } from '../../shared/components/feedback';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
 /** Which public page this is. The three documents plus the contact page. */
@@ -45,12 +47,12 @@ interface LegalInfoResponse {
 @Component({
   selector: 'app-legal-page',
   standalone: true,
-  imports: [AuthLayoutComponent, RouterLink, TranslateModule, FormsModule, ...VX_FORM_A11Y],
+  imports: [AuthLayoutComponent, RouterLink, TranslateModule, FormsModule, VxErrorStateComponent, ...VX_FORM_A11Y],
   templateUrl: './legal.page.html',
   styleUrls: ['./legal.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LegalPage {
+export class LegalPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
   private readonly translate = inject(TranslateService);
@@ -88,15 +90,14 @@ export class LegalPage {
   });
 
   /** Where customers write. The server's answer; never empty, because the server falls back too. */
-  readonly supportEmail = toSignal(
-    this.http.get<LegalInfoResponse>(`${environment.apiUrl}/legal/info`).pipe(
-      map((info) => info.supportEmail),
-      catchError(() => of(null)),
-    ),
-    { initialValue: null },
-  );
+  readonly supportEmail = computed(() => this.infoRead.value()?.supportEmail ?? null);
+  protected readonly infoRead = refreshable(() => this.http.get<LegalInfoResponse>(`${environment.apiUrl}/legal/info`));
 
   readonly appName = computed(() => this.translate.instant('app_title'));
+
+  ngOnInit(): void {
+    this.infoRead.load();
+  }
 
   // ── Contact form ─────────────────────────────────────────────────────────────
   readonly topics = CONTACT_TOPICS;

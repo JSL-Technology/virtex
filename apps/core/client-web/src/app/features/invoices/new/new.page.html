@@ -232,7 +232,7 @@
                         number in 0 (QA C-06).
                       -->
                       @if (taxByDestination()) {
-                        <span class="tax-determined" [class.line-amount--stale]="totalsPending()">
+                        <span class="tax-determined" [class.line-amount--stale]="totalsRead.refreshing()">
                           @if (line.value.taxTreatment !== 'TAXED') {
                             {{ 0 | vxPercent: '1.0-3' }}
                           } @else if (totals().lines[i]; as priced) {
@@ -251,7 +251,7 @@
                         <input type="number" appPercent step="0.01" min="0" max="100" formControlName="taxRate" [attr.aria-label]="taxColumnHeader() ?? ('invoices.new.tax_column_header' | translate)" />
                       }
                     </td>
-                    <td class="line-amount numeric" [class.line-amount--stale]="totalsPending()">
+                    <td class="line-amount numeric" [class.line-amount--stale]="totalsRead.refreshing()">
                       @if (totals().lines[i]; as priced) {
                         <vx-amount [value]="priced.subtotal" />
                       } @else {
@@ -327,7 +327,7 @@
               document discount, knew nothing of excise, and applied whatever withholding rate the
               form carried instead of the buyer's regime.
             -->
-            @if (totalsPending()) {
+            @if (totalsRead.refreshing()) {
               <p class="section-note">{{ 'invoices.new.calculating_amounts' | translate }}</p>
             }
             <ng-container *ngTemplateOutlet="totalsList; context: { $implicit: 'panel' }" />
@@ -492,7 +492,7 @@
   </div>
   </div>
   <ng-template #totalsList let-variant>
-  <dl class="totals" [attr.aria-busy]="totalsPending()" [attr.data-variant]="variant">
+  <dl class="totals" [attr.aria-busy]="totalsRead.refreshing()" [attr.data-variant]="variant">
     <div class="totals__line">
       <dt>{{ 'invoices.new.subtotal' | translate }}</dt>
       <dd><vx-amount [value]="totals().subtotal" /></dd>

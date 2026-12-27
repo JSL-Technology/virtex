@@ -1,6 +1,6 @@
 <div class="s-page">
-  @if (loadError()) {
-    <vx-error-state titleKey="ai.admin.load_failed" (retry)="load()" />
+  @if (overviewRead.error()) {
+    <vx-error-state titleKey="ai.admin.load_failed" (retry)="overviewRead.load()" />
   } @else if (overview(); as o) {
     <!-- The settings first: what the company allows (changed with ai_settings:manage) and its agents. -->
     <app-ai-policy-panel />
@@ -125,7 +125,7 @@
                 {{ (isActive(r.latest) ? 'ai.admin.running' : (r.latest?.status === 'FAILED' ? 'ai.admin.run_again' : 'ai.admin.run_now')) | translate }}
               </button>
               @if (isActive(r.latest)) {
-                <button type="button" class="text-button" (click)="load()">{{ 'ai.admin.refresh' | translate }}</button>
+                <button type="button" class="text-button" (click)="overviewRead.load()">{{ 'ai.admin.refresh' | translate }}</button>
               }
             </div>
           </article>

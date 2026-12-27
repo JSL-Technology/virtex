@@ -7,6 +7,7 @@ import { AuthService } from '../../../../core/services/auth';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
 import { ArchiveCounts, FiscalArchiveOverview, FiscalSettingsService } from '../../data/fiscal-settings.service';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 interface ArchiveYear extends ArchiveCounts {
   year: string;
@@ -37,8 +38,9 @@ export class FiscalArchiveCardComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly archiveRead = refreshable(() => this.api.fiscalArchive());
   /** Null until read, and for whoever may not read it: nothing is shown. */
-  protected readonly archive = signal<FiscalArchiveOverview | null>(null);
+  protected readonly archive = computed<FiscalArchiveOverview | null>(() => this.archiveRead.value() ?? null);
   /** The years whose months are listed. */
   protected readonly open = signal<ReadonlySet<string>>(new Set());
   /** The period being downloaded: one at a time. */
@@ -60,10 +62,7 @@ export class FiscalArchiveCardComponent implements OnInit {
 
   ngOnInit(): void {
     if (!this.auth.hasPermissions(NEEDED)) return;
-    this.api
-      .fiscalArchive()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (archive) => this.archive.set(archive), error: () => this.archive.set(null) });
+    this.archiveRead.load();
   }
 
   /** The month as a date without a time: `2026-12` is December in every time zone. */

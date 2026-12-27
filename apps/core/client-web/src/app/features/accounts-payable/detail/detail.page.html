@@ -11,7 +11,7 @@
 >
   <ng-container documentActions>
     <app-ai-provenance-badge entityType="vendor_bill" [entityId]="billData.id" />
-    <vx-action-bar [actions]="actions()" [busy]="isLoading()" />
+    <vx-action-bar [actions]="actions()" [busy]="busy() || billRead.refreshing()" />
   </ng-container>
 
   <div class="doc-view">
@@ -73,7 +73,7 @@
       </section>
 
       @if (billData.selfIssuedDocumentType) {
-        <app-self-issued-document [bill]="billData" (reissued)="reload()" />
+        <app-self-issued-document [bill]="billData" (reissued)="billRead.load()" />
       }
 
       @if (fixedAssetSources().length > 0) {
@@ -306,10 +306,8 @@
 } @else {
 <vx-document-shell
   [title]="'accounts_payable.detail.supplier_bill' | translate"
-  [loading]="isLoading()"
-  [error]="errorKey()"
+  [read]="billRead"
   backLabelKey="accounts_payable.detail.back_list"
   (back)="goToList()"
-  (reload)="goToList()"
 ></vx-document-shell>
 }

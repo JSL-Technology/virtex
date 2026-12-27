@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Plus, Pencil, Trash2, PlusCircle } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -15,6 +14,7 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
 import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** One row as the table draws it: the category plus how deep it sits in the tree. */
 interface CategoryRow {
@@ -60,9 +60,8 @@ export class CategoriesPage {
   protected readonly EditIcon = Pencil;
   protected readonly DeleteIcon = Trash2;
 
-  readonly categories = signal<ProductCategory[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly categoriesRead = refreshable(() => this.categoriesService.list({ includeInactive: this.includeInactive() }));
+  readonly categories = computed<ProductCategory[]>(() => this.categoriesRead.value() ?? []);
   readonly busy = signal(false);
   /** Retired categories are hidden by default; they are history, not choices. */
   readonly includeInactive = signal(false);
@@ -70,7 +69,7 @@ export class CategoriesPage {
   readonly creating = signal(false);
   readonly editing = signal<string | null>(null);
 
-  readonly isEmpty = computed(() => !this.loading() && this.categories().length === 0);
+  readonly isEmpty = computed(() => !this.categoriesRead.loading() && this.categories().length === 0);
 
   /**
    * The tree, flattened for a table, parents before their children.
@@ -111,12 +110,12 @@ export class CategoriesPage {
   );
 
   constructor() {
-    this.reload();
+    this.categoriesRead.load();
   }
 
   toggleInactive(): void {
     this.includeInactive.update((value) => !value);
-    this.reload();
+    this.categoriesRead.load();
   }
 
   create(name: string, code: string, parentId: string): void {
@@ -129,7 +128,7 @@ export class CategoriesPage {
         next: () => {
           this.busy.set(false);
           this.creating.set(false);
-          this.reload();
+          this.categoriesRead.load();
         },
         error: (error) => this.fail(error),
       });
@@ -149,7 +148,7 @@ export class CategoriesPage {
         next: () => {
           this.busy.set(false);
           this.editing.set(null);
-          this.reload();
+          this.categoriesRead.load();
         },
         error: (error) => this.fail(error),
       });
@@ -177,7 +176,7 @@ export class CategoriesPage {
     this.categoriesService.update(category.id, { isActive }).subscribe({
       next: () => {
         this.busy.set(false);
-        this.reload();
+        this.categoriesRead.load();
       },
       error: (error) => this.fail(error),
     });
@@ -191,22 +190,10 @@ export class CategoriesPage {
     this.categoriesService.remove(category.id, consent).subscribe({
       next: () => {
         this.busy.set(false);
-        this.reload();
+        this.categoriesRead.load();
       },
       error: (error) => this.fail(error),
     });
-  }
-
-  reload(): void {
-    this.loading.set(true);
-    this.categoriesService
-      .list({ includeInactive: this.includeInactive() })
-      .pipe(catchError(() => of(null)))
-      .subscribe((rows) => {
-        this.categories.set(rows ?? []);
-        this.loading.set(false);
-        this.failed.set(rows === null);
-      });
   }
 
   /**

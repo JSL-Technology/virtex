@@ -125,6 +125,7 @@
   "common.record_in_use": "“{{name}}” appears on {{summary}}. Those documents are kept, so the record is too.",
   "common.referenced_record_not_found": "One of the referenced records does not exist or is not available in this company.",
   "common.refresh": "Refresh",
+  "common.refreshing": "Refreshing…",
   "common.retry": "Try again",
   "common.rows_per_page": "Rows per page",
   "common.save": "Save",

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal, computed } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -9,6 +9,7 @@ import { NotificationService } from '../../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { DraftProblem, DraftShellComponent, draftProblems } from '../../../../shared/components/gestures';
 import { bicValidator } from '../../../../shared/validators/bank-identifiers.validator';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * One institution in the bank catalogue.
@@ -36,11 +37,26 @@ export class BankFormPage implements OnInit {
   @Input() id?: string;
 
   form!: FormGroup;
+  private readonly bankRead = refreshable(() => this.treasury.findBank(this.id!), {
+    answered: (bank) => {
+      this.form.patchValue({
+        name: bank.name,
+        legalName: bank.legalName ?? '',
+        taxId: bank.taxId ?? '',
+        kind: bank.kind ?? '',
+        swiftBic: bank.swiftBic ?? '',
+        countryCode: bank.countryCode ?? '',
+        localCode: bank.localCode ?? '',
+        isActive: bank.isActive,
+      });
+      this.form.markAsPristine();
+    },
+  });
   readonly isEditMode = signal(false);
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
   /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
-  readonly recordName = signal<string | null>(null);
+  readonly recordName = computed<string | null>(() => this.bankRead.value()?.name ?? null);
   protected readonly kinds = BANK_KINDS;
 
   ngOnInit(): void {
@@ -58,23 +74,7 @@ export class BankFormPage implements OnInit {
 
     if (this.id) {
       this.isEditMode.set(true);
-      this.treasury.findBank(this.id).subscribe({
-        next: (bank) => {
-          this.recordName.set(bank.name);
-          this.form.patchValue({
-            name: bank.name,
-            legalName: bank.legalName ?? '',
-            taxId: bank.taxId ?? '',
-            kind: bank.kind ?? '',
-            swiftBic: bank.swiftBic ?? '',
-            countryCode: bank.countryCode ?? '',
-            localCode: bank.localCode ?? '',
-            isActive: bank.isActive,
-          });
-          this.form.markAsPristine();
-        },
-        error: () => undefined, // The form itself says why its record is not here.
-      });
+      this.bankRead.load();
     }
   }
 

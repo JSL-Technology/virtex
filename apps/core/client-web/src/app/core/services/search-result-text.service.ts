@@ -1,9 +1,9 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of } from 'rxjs';
 import { FormatService } from '@virtex/shared/ui-i18n';
 import { IdentityDocumentsService } from '../api/identity-documents.service';
 import { SearchResult } from './search.service';
+import { refreshable } from '../http/reads/refreshable';
 
 /**
  * How a search result reads, in one place for both places that show results.
@@ -19,9 +19,16 @@ export class SearchResultTextService {
   private readonly format = inject(FormatService);
   private readonly identityDocuments = inject(IdentityDocumentsService);
 
-  /** Catalogue code → the identifier's own name ("RNC", "CNPJ", "EIN"…). Loaded once. */
-  private documentLabels = new Map<string, string>();
-  private labelsRequested = false;
+  /** Catalogue code → the identifier's own name ("RNC", "CNPJ", "EIN"…). */
+  private readonly documentsRead = refreshable(() => this.identityDocuments.list());
+  private readonly documentLabels = computed(
+    () => new Map((this.documentsRead.value() ?? []).map((type): [string, string] => [type.code, type.labelVerbatim ?? this.translate.instant(type.labelKey)])),
+  );
+
+  /** Whoever shows results asks for it with them: their descriptions name the document. */
+  prepare(): void {
+    this.documentsRead.ensure();
+  }
 
   /** A result's title: a key when it is prose, the plain string when it is data (a product name). */
   title(item: SearchResult): string {
@@ -39,11 +46,10 @@ export class SearchResultTextService {
    * «Identificación fiscal: null».
    */
   describe(item: SearchResult): string {
-    this.loadLabels();
     const params = { ...(item.descriptionParams ?? {}) };
     if (Object.values(params).some((value) => value === null || value === undefined || value === '')) return '';
     params['documentLabel'] = item.documentTypeCode
-      ? (this.documentLabels.get(item.documentTypeCode) ?? item.documentTypeCode)
+      ? (this.documentLabels().get(item.documentTypeCode) ?? item.documentTypeCode)
       : this.translate.instant('search.result.tax_id_label');
     return this.translate.instant(item.descriptionKey, params);
   }
@@ -59,18 +65,5 @@ export class SearchResultTextService {
     const key = `invoices.status.${item.status.toLowerCase().replace(/\s+/g, '_')}`;
     const text = this.translate.instant(key);
     return text === key ? item.status : text;
-  }
-
-  private loadLabels(): void {
-    if (this.labelsRequested) return;
-    this.labelsRequested = true;
-    this.identityDocuments
-      .list()
-      .pipe(catchError(() => of([])))
-      .subscribe((types) => {
-        this.documentLabels = new Map<string, string>(
-          types.map((type): [string, string] => [type.code, type.labelVerbatim ?? this.translate.instant(type.labelKey)]),
-        );
-      });
   }
 }

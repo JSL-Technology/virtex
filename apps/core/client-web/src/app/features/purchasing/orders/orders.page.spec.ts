@@ -65,18 +65,18 @@ describe('OrdersPage', () => {
     fixture.detectChanges();
 
     expect(component.orders().map((order) => order.number)).toEqual(['PO-2026-000001']);
-    expect(component.loading()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('OfiSuministros SRL');
     httpMock.verify();
   });
 
   it('distinguishes "nothing yet" from "still loading"', () => {
     // The old page could not: its four rows were there before any request existed.
-    expect(component.loading()).toBe(true);
+    expect(fixture.nativeElement.querySelector('.ls__skeleton')).not.toBeNull();
 
     httpMock.expectOne((c) => c.url === `${API}/procurement/orders`).flush({ ...page, rows: [], total: 0 });
     fixture.detectChanges();
 
-    expect(component.loading()).toBe(false);
+    expect(fixture.nativeElement.querySelector('vx-empty-state')).not.toBeNull();
     expect(component.orders()).toEqual([]);
     httpMock.verify();
   });
@@ -87,7 +87,7 @@ describe('OrdersPage', () => {
       .flush({ message: 'boom' }, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(component.failed()).toBe(true);
+    expect(fixture.nativeElement.querySelector('vx-error-state')).not.toBeNull();
     expect(component.orders()).toEqual([]);
     httpMock.verify();
   });

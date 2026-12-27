@@ -12,6 +12,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../shared/components/date';
 import { VxNameTranslationsComponent } from '../../../../shared/components/name-translations';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 @Component({
   selector: 'app-tax-form-page',
   standalone: true,
@@ -30,7 +31,8 @@ export class TaxFormPage implements OnInit {
   private readonly locale = inject(LocaleStore);
   taxForm!: FormGroup;
   isEditMode = signal(false);
-  isLoading = signal(true);
+  readonly saving = signal(false);
+  protected readonly taxRead = refreshable(() => this.taxesService.getTaxById(this.id!), { answered: (tax) => this.taxForm.patchValue(tax) });
   taxTypes = Object.values(TaxType);
   readonly taxTypeLabel = taxTypeLabel;
   /**
@@ -74,19 +76,8 @@ export class TaxFormPage implements OnInit {
     });
     if (this.id) {
       this.isEditMode.set(true);
-      this.loadTaxData(this.id);
-    } else {
-      this.isLoading.set(false);
+      this.taxRead.load();
     }
-  }
-  loadTaxData(id: string): void {
-    this.taxesService.getTaxById(id).subscribe({
-      next: (tax) => {
-        this.taxForm.patchValue(tax);
-        this.isLoading.set(false);
-      },
-      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
-    });
   }
   saveTax(): void {
     if (this.taxForm.invalid) {
@@ -107,7 +98,7 @@ export class TaxFormPage implements OnInit {
       return;
     }
     this.problems.set([]);
-    this.isLoading.set(true);
+    this.saving.set(true);
     const { countryCode, ...rest } = this.taxForm.getRawValue();
     // «No country» is the absence of one, which the server takes as null and refuses as ''.
     const formValue = { ...rest, countryCode: countryCode || null };
@@ -124,7 +115,7 @@ export class TaxFormPage implements OnInit {
       },
       error: (error) => {
         this.notificationService.showHttpError(error, this.isEditMode() ? 'masters.tax_form.error_updating_tax' : 'masters.tax_form.error_creating_tax');
-        this.isLoading.set(false);
+        this.saving.set(false);
       },
     });
   }

@@ -5,11 +5,9 @@
   [subtitle]="receipt()?.supplierName ?? null"
   [statusKey]="receipt() ? 'purchasing.receipts.status.' + receipt()!.status.toLowerCase() : null"
   [statusTone]="tone()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="receiptRead"
   backLabelKey="purchasing.receipts.back"
   (back)="goToList()"
-  (reload)="load()"
 >
   <ng-container documentActions>
     @if (canVoid()) {

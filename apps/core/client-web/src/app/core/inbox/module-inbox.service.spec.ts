@@ -30,49 +30,46 @@ describe('ModuleInboxService', () => {
     inbox = TestBed.inject(ModuleInboxService);
   });
 
-  const answer = async (modules: ModuleInbox[]) => {
-    const refreshed = inbox.refresh();
+  const answer = (modules: ModuleInbox[]) => {
+    inbox.refresh();
     http.expectOne((request) => request.url.endsWith('/me/inbox')).flush(modules);
-    await refreshed;
   };
 
-  it('does not know anything until it has asked', async () => {
+  it('does not know anything until it has asked', () => {
     expect(inbox.known()).toBe(false);
-    await answer([sales(3)]);
+    answer([sales(3)]);
     expect(inbox.known()).toBe(true);
     expect(inbox.countFor('ventas')).toBe(3);
     expect(inbox.countFor('compras')).toBe(0);
   });
 
-  it('says when what it counted is a floor', async () => {
-    await answer([sales(3), { ...sales(0, false), moduleId: 'compras' }]);
+  it('says when what it counted is a floor', () => {
+    answer([sales(3), { ...sales(0, false), moduleId: 'compras' }]);
     expect(inbox.total()).toBe(3);
     expect(inbox.complete()).toBe(false);
   });
 
-  it('keeps what it had when the question fails: emptying it would say there is nothing', async () => {
-    await answer([sales(3)]);
-    const refreshed = inbox.refresh();
+  it('keeps what it had when the question fails: emptying it would say there is nothing', () => {
+    answer([sales(3)]);
+    inbox.refresh();
     http.expectOne((request) => request.url.endsWith('/me/inbox')).flush(null, { status: 503, statusText: 'Unavailable' });
-    await refreshed;
     expect(inbox.total()).toBe(3);
   });
 
-  it('forgets it when the company or the person changes', async () => {
-    await answer([sales(3)]);
+  it('forgets it when the company or the person changes', () => {
+    answer([sales(3)]);
     organization.set({ id: 'o2' });
     expect(inbox.known()).toBe(false);
     expect(inbox.total()).toBe(0);
-    await answer([sales(1)]);
+    answer([sales(1)]);
     user.set({ id: 'u2' });
     expect(inbox.total()).toBe(0);
   });
 
-  it('drops the answer of the company that was left while it travelled', async () => {
-    const refreshed = inbox.refresh();
+  it('drops the answer of the company that was left while it travelled', () => {
+    inbox.refresh();
     organization.set({ id: 'o2' });
     http.expectOne((request) => request.url.endsWith('/me/inbox')).flush([sales(9)]);
-    await refreshed;
     expect(inbox.known()).toBe(false);
   });
 });

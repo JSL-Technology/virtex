@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 
 import { LucideAngularModule, FileText } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { Payslip, PayrollService } from '../../../core/api/payroll.service';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * A person's own payslips.
@@ -31,19 +31,14 @@ export class MyPayslipsPage {
 
   protected readonly FileIcon = FileText;
 
-  readonly payslips = signal<Payslip[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly payslipsRead = refreshable(() => this.payroll.myPayslips());
+  readonly payslips = computed<Payslip[]>(() => this.payslipsRead.value() ?? []);
   readonly open = signal<string | null>(null);
 
-  readonly isEmpty = computed(() => !this.loading() && this.payslips().length === 0);
+  readonly isEmpty = computed(() => !this.payslipsRead.loading() && this.payslips().length === 0);
 
   constructor() {
-    this.payroll.myPayslips().pipe(catchError(() => of(null))).subscribe((rows) => {
-      this.payslips.set(rows ?? []);
-      this.loading.set(false);
-      this.failed.set(rows === null);
-    });
+    this.payslipsRead.load();
   }
 
   toggle(id: string): void {

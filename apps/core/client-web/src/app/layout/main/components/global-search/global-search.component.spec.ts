@@ -37,7 +37,7 @@ describe('GlobalSearchComponent', () => {
         { provide: SearchService, useValue: { search } },
         { provide: Router, useValue: router },
         { provide: AuthService, useValue: authServiceMock() },
-        { provide: SearchResultTextService, useValue: { title: (item: { title: string }) => item.title, describe: () => '', amount: () => '', status: () => '' } },
+        { provide: SearchResultTextService, useValue: { prepare: jest.fn(), title: (item: { title: string }) => item.title, describe: () => '', amount: () => '', status: () => '' } },
       ],
     });
     fixture = TestBed.createComponent(BarComponent);

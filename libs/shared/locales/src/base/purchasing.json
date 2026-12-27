@@ -1353,11 +1353,6 @@
     "en": "Approved requisition",
     "pt": "Requisição aprovada"
   },
-  "purchasing.rfqs.requisitions_failed": {
-    "es": "No se pudieron cargar las requisiciones aprobadas.",
-    "en": "The approved requisitions could not be loaded.",
-    "pt": "Não foi possível carregar as requisições aprovadas."
-  },
   "purchasing.rfqs.response_due": {
     "es": "Respuesta hasta",
     "en": "Reply by",

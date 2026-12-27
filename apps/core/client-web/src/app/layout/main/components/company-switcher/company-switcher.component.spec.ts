@@ -8,6 +8,7 @@ import { AuthService } from '../../../../core/services/auth';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { of } from 'rxjs';
 import { DialogService } from '../../../../core/services/dialog.service';
+import { readMock } from '../../../../../testing/service-mocks';
 import { agreedTo, answering } from '../../../../../testing/consequences';
 import { OrganizationInvitationsService } from '../../../../core/services/organization-invitations.service';
 
@@ -31,7 +32,7 @@ describe('CompanySwitcherComponent', () => {
   let remember: jest.Mock;
   const activeSlug = signal<string | null>('cliente-a');
   const received = signal<Array<Record<string, unknown>>>([]);
-  let invitations: { received: typeof received; refresh: jest.Mock; accept: jest.Mock; decline: jest.Mock };
+  let invitations: { received: typeof received; read: ReturnType<typeof readMock>; accept: jest.Mock; decline: jest.Mock };
   let reloadSession: jest.Mock;
   let dialog: ReturnType<typeof answering>;
 
@@ -45,7 +46,7 @@ describe('CompanySwitcherComponent', () => {
     reloadSession = jest.fn(() => of(true));
     invitations = {
       received,
-      refresh: jest.fn(() => of([])),
+      read: readMock(),
       accept: jest.fn(() => of({ messageKey: 'users.invitation_accepted', organizationId: 'org-c' })),
       decline: jest.fn(() => of({ messageKey: 'users.invitation_declined' })),
     };
@@ -154,7 +155,7 @@ describe('CompanySwitcherComponent', () => {
     const INVITATION = { id: 'inv-1', organizationId: 'org-c', organizationName: 'Cliente C', roleName: 'Lector' };
 
     it('las pide al servidor al iniciarse', () => {
-      expect(invitations.refresh).toHaveBeenCalled();
+      expect(invitations.read.load).toHaveBeenCalled();
     });
 
     it('aceptar llama al servidor y vuelve a leer la sesión: la lista de empresas nunca se edita en el cliente', () => {

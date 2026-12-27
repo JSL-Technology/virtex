@@ -51,6 +51,7 @@
 
   <div class="ds__main">
     <div class="ds__body">
+      <vx-refreshing [read]="read()" />
       @switch (state()) {
         @case ('loading') {
           <div class="ds__skeleton" role="status" [attr.aria-busy]="true">
@@ -61,7 +62,7 @@
           </div>
         }
         @case ('error') {
-          <vx-error-state class="ds__state" [titleKey]="error()!" (retry)="reload.emit()" />
+          <vx-error-state class="ds__state" [titleKey]="failure()!" (retry)="again()" />
         }
         @default {
           <ng-content></ng-content>

@@ -186,11 +186,10 @@ describe('FavoritesService', () => {
 
     user.set({ id: 'u1', organizationId: 'o2' });
     TestBed.tick();
-    late.flush({ routes: ['/invoices'] }); // contesta tarde, para la empresa anterior
-    await flush();
+    expect(late.cancelled).toBe(true); // era para la empresa anterior
     expect(routes(service)).toEqual([]);
 
-    http.expectOne(URL).flush({ routes: ['/customers'] });
+    http.expectOne((request) => request.url === URL).flush({ routes: ['/customers'] });
     await flush();
     expect(routes(service)).toEqual(['/customers']);
   });

@@ -1,9 +1,7 @@
 <vx-page-shell
   titleKey="ai.cashflow.title"
   subtitleKey="ai.cashflow.subtitle"
-  [loading]="loading()"
-  [error]="error()"
-  (reload)="load()"
+  [read]="overviewRead"
 >
   <button pageActions type="button" class="secondary-button" [disabled]="refreshing() || runInProgress()" (click)="refresh()">
     <lucide-icon [img]="RefreshIcon" size="16" aria-hidden="true"></lucide-icon>

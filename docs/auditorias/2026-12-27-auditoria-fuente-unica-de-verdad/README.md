@@ -81,7 +81,7 @@ Con ✔, los corregidos.
 | FU-46 | Baja | Contradicción | Qué dirección es interna |
 | | | | **Cliente contra cliente** |
 | FU-47 ✔ | Alta | Contradicción | Elegir una cuenta o un producto |
-| FU-48 | Alta | Contradicción | Leer y volver a leer una pantalla |
+| FU-48 ✔ | Alta | Contradicción | Leer y volver a leer una pantalla |
 | FU-49 | Media | Contradicción | Dos servicios para la misma dirección |
 | FU-50 | Media | Copia | Pantallas gemelas |
 | FU-51 | Baja | Contradicción | De porcentaje a fracción |

@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { composeKey } from '@virtex/shared/types';
 import { FORMAT_PIPES, FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
-import { Subscription, firstValueFrom } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
@@ -13,8 +13,9 @@ import { VxPagerComponent } from '../../../../shared/components/pager';
 import { VxTab, VxTabsComponent } from '../../../../shared/components/tabs';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { submissionTone } from '../../../../shared/fiscal/submission-status';
-import { Contingency, FiscalContingencyService, PaperDocument, PaperDocumentPage, ReplacementBatch, ReplacementState } from '../../data/fiscal-contingency.service';
+import { Contingency, FiscalContingencyService, PaperDocument, ReplacementBatch, ReplacementState } from '../../data/fiscal-contingency.service';
 import { FiscalDocumentTypeView, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 const PAGE_SIZE = 25;
 /** How many are replaced per request: each is numbered and checked there, so an answer takes seconds. */
@@ -64,10 +65,26 @@ export class ContingencyDocumentsComponent {
   protected readonly k = composeKey;
   protected readonly tone = submissionTone;
   protected readonly pageSize = PAGE_SIZE;
-  protected readonly page = signal<PaperDocumentPage | null>(null);
   protected readonly number = signal(1);
   protected readonly state = signal<string>('PENDING');
-  protected readonly failed = signal(false);
+  protected readonly pageRead = refreshable(
+    () =>
+      this.api.documents({
+        contingencyId: this.contingencyId(),
+        state: this.state() as ReplacementState,
+        limit: PAGE_SIZE,
+        offset: (this.number() - 1) * PAGE_SIZE,
+      }),
+    {
+      failed: 'settings.fiscal.contingency.load_failed',
+      // The last one of a page was replaced: step back rather than show an empty one.
+      answered: (page) => {
+        if (page.items.length === 0 && this.number() > 1) this.go(this.number() - 1);
+      },
+    },
+  );
+  /** How many there are in each state is the same whichever is being looked at. */
+  private readonly counts = computed(() => this.pageRead.latest()?.counts);
   /** The document being replaced or sent again. */
   protected readonly busy = signal<string | null>(null);
   protected readonly run = signal<Run | null>(null);
@@ -77,14 +94,13 @@ export class ContingencyDocumentsComponent {
     STATES.map((state) => ({
       id: state,
       labelKey: composeKey('settings.fiscal.contingency.state', state),
-      badge: this.page()?.counts[state] ?? 0,
-      badgeTone: state === 'ATTENTION' && this.page()?.counts[state] ? 'danger' : 'neutral',
+      badge: this.counts()?.[state] ?? 0,
+      badgeTone: state === 'ATTENTION' && this.counts()?.[state] ? 'danger' : 'neutral',
     })),
   );
-  protected readonly total = computed(() => this.page()?.counts[this.state() as ReplacementState] ?? 0);
-  protected readonly pending = computed(() => this.page()?.counts.PENDING ?? 0);
+  protected readonly total = computed(() => this.counts()?.[this.state() as ReplacementState] ?? 0);
+  protected readonly pending = computed(() => this.counts()?.PENDING ?? 0);
 
-  private loading?: Subscription;
   private left = false;
   private readonly contingencyId = computed(() => this.contingency().id);
 
@@ -94,7 +110,7 @@ export class ContingencyDocumentsComponent {
       untracked(() => {
         const { attention, pending, inProcess } = this.contingency();
         const counts: Record<ReplacementState, number> = { ATTENTION: attention, PENDING: pending, IN_PROCESS: inProcess, REPLACED: 1 };
-        this.page.set(null);
+        this.pageRead.clear();
         this.stop();
         this.run.set(null);
         this.show(FIRST.find((state) => counts[state] > 0) as ReplacementState);
@@ -102,7 +118,6 @@ export class ContingencyDocumentsComponent {
     });
     this.destroyRef.onDestroy(() => {
       this.left = true;
-      this.loading?.unsubscribe();
       this.stop();
     });
   }
@@ -110,27 +125,12 @@ export class ContingencyDocumentsComponent {
   protected show(state: string): void {
     this.state.set(state);
     this.number.set(1);
-    this.load();
+    this.pageRead.load();
   }
 
   protected go(page: number): void {
     this.number.set(page);
-    this.load();
-  }
-
-  protected load(): void {
-    this.loading?.unsubscribe();
-    this.loading = this.api
-      .documents({ contingencyId: this.contingencyId(), state: this.state() as ReplacementState, limit: PAGE_SIZE, offset: (this.number() - 1) * PAGE_SIZE })
-      .subscribe({
-        next: (page) => {
-          this.failed.set(false);
-          this.page.set(page);
-          // The last one of a page was replaced: step back rather than show an empty one.
-          if (page.items.length === 0 && this.number() > 1) this.go(this.number() - 1);
-        },
-        error: () => this.failed.set(true),
-      });
+    this.pageRead.load();
   }
 
   protected typeLabel(code: string): string {
@@ -240,7 +240,7 @@ export class ContingencyDocumentsComponent {
 
   private settled(): void {
     this.busy.set(null);
-    this.load();
+    this.pageRead.load();
     this.changed.emit();
   }
 }

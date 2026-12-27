@@ -1,7 +1,7 @@
 <vx-list-shell
   titleKey="customer_receipts.list.customer_receipts"
   [count]="items().length"
-  [loading]="isLoading()"
+  [read]="itemsRead"
   [empty]="items().length === 0"
   (reload)="load()"
 >

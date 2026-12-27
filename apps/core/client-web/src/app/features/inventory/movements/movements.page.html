@@ -2,8 +2,7 @@
   titleKey="inventory.movements.title"
   subtitleKey="inventory.movements.subtitle"
   [count]="total()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="rowsRead"
   [empty]="empty()"
   (reload)="load()"
 >
@@ -111,7 +110,7 @@
     [pageSize]="limit()"
     [total]="total()"
     [pageSizes]="[50, 100, 250]"
-    [disabled]="loading()"
+    [disabled]="rowsRead.loading()"
     (pageChange)="goToPage($event)"
     (pageSizeChange)="changePageSize($event)"
   />

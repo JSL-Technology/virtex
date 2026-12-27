@@ -11,6 +11,7 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { AgentRun, AgentsApiService, CopilotFeedbackReport, CopilotProposalEntry, ReplenishmentSettings } from './agents.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { OpensDirective, RecordLinkDirective } from '../../../shared/components/record-link';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Admin › AI › Agents: the replenishment agent's settings, a run on request, and the log of
@@ -34,10 +35,14 @@ export class AiAgentsPanelComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   protected readonly k = composeKey;
 
-  readonly settings = signal<ReplenishmentSettings | null>(null);
-  readonly runs = signal<AgentRun[]>([]);
-  readonly proposals = signal<CopilotProposalEntry[]>([]);
-  readonly feedback = signal<CopilotFeedbackReport | null>(null);
+  protected readonly settingsRead = refreshable(() => this.api.replenishmentSettings());
+  readonly settings = computed<ReplenishmentSettings | null>(() => this.settingsRead.value() ?? null);
+  protected readonly runsRead = refreshable(() => this.api.runs());
+  readonly runs = computed<AgentRun[]>(() => this.runsRead.value() ?? []);
+  protected readonly proposalsRead = refreshable(() => this.api.copilotProposals());
+  readonly proposals = computed<CopilotProposalEntry[]>(() => this.proposalsRead.value() ?? []);
+  protected readonly feedbackRead = refreshable(() => this.api.copilotFeedback());
+  readonly feedback = computed<CopilotFeedbackReport | null>(() => this.feedbackRead.value() ?? null);
   readonly running = signal(false);
   /** Turning the agent on and bounding it is `ai_agents:manage`; reading what it did is not. */
   protected readonly canManage = computed(() => this.auth.hasPermissions(['ai_agents:manage']));
@@ -48,20 +53,20 @@ export class AiAgentsPanelComponent implements OnInit {
   ngOnInit(): void {
     // Not asked of a plan without agents: the API answers 403 and the console says so.
     if (this.agentsInPlan) {
-      this.api.replenishmentSettings().subscribe({ next: (settings) => this.settings.set(settings), error: () => this.settings.set(null) });
+      this.settingsRead.load();
     }
     this.loadLog();
   }
 
   loadLog(): void {
-    this.api.runs().subscribe({ next: (runs) => this.runs.set(runs), error: () => this.runs.set([]) });
-    this.api.copilotProposals().subscribe({ next: (rows) => this.proposals.set(rows), error: () => this.proposals.set([]) });
-    this.api.copilotFeedback().subscribe({ next: (report) => this.feedback.set(report), error: () => this.feedback.set(null) });
+    this.runsRead.load();
+    this.proposalsRead.load();
+    this.feedbackRead.load();
   }
 
   update(changes: Partial<ReplenishmentSettings>): void {
     this.api.updateReplenishment(changes).subscribe({
-      next: (settings) => this.settings.set(settings),
+      next: (settings) => this.settingsRead.set(settings),
       error: (error) => this.notifications.showHttpError(error, 'ai.agents.save_failed'),
     });
   }

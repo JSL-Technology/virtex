@@ -1,9 +1,10 @@
 import { visitorRegion } from '../i18n/visitor-region';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, shareReplay, tap } from 'rxjs';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../environments/environment';
-import { GeoLocationService } from './geo-location.service';
+import { refreshable } from '../http/reads/refreshable';
 
 export interface AdministrativeDivision {
   code: string;
@@ -132,28 +133,34 @@ const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = {
 @Injectable({ providedIn: 'root' })
 export class CountryService {
   private http = inject(HttpClient);
-  private geoLocation = inject(GeoLocationService);
-
-  /** The country currently selected, or null while it is loading or has failed to load. */
-  readonly currentCountry = signal<CountryConfig | null>(null);
-
-  /** True when the last attempt to load a country configuration failed. */
-  readonly loadFailed = signal(false);
+  private readonly language = inject(LocaleStore).language;
 
   /**
-   * The country in force, lower-case for URLs; until one is loaded, the visitor's likely one from
-   * their browser (`visitorRegion`). It used to be the Dominican Republic for everybody.
+   * The country a form is being filled under: the sign-up's, or a new company's. Never the country
+   * of the company somebody is working in, which its own pack answers (`CountryPackService`).
+   *
+   * One signal used to hold both, and whichever country anybody had last looked at: opening the
+   * Mexican option of «Nueva subsidiaria» made a Dominican company's invoices speak of the SAT
+   * (audit 2026-12-27, FU-48).
    */
-  readonly currentCountryCode = computed(
-    () => this.currentCountry()?.countryCode.toLowerCase() ?? (visitorRegion() ?? '').toLowerCase(),
-  );
+  private readonly asked = signal('');
+  private readonly chosenRead = refreshable(() => this.configOf(this.asked()));
+
+  /** Its rules; null while they are on their way, and when they could not be read: never another's. */
+  readonly chosen = computed<CountryConfig | null>(() => this.chosenRead.value() ?? null);
+
+  /** Its rules could not be read, so nothing can be validated under it. */
+  readonly chosenFailed = computed(() => this.chosenRead.state() === 'failed');
+
+  /** Its code, lower-case for URLs; before there is one, the visitor's likely one from their browser. */
+  readonly chosenCode = computed(() => (this.asked() || visitorRegion() || '').toLowerCase());
 
   readonly currencySymbol = computed(() => {
-    const currency = this.currentCountry()?.currency;
+    const currency = this.chosen()?.currency;
     return currency ? (CURRENCY_SYMBOLS[currency] ?? currency) : '';
   });
 
-  private configCache = new Map<string, Observable<CountryConfig>>();
+  private readonly configCache = new Map<string, Observable<CountryConfig>>();
   private supportedCountries$?: Observable<SupportedCountry[]>;
 
   /**
@@ -184,74 +191,33 @@ export class CountryService {
     this.supportedCountries$ = undefined;
   }
 
-  /**
-   * Detect the visitor's country by IP and load its configuration.
-   *
-   * Without an answer, the country their browser's language suggests when the product serves it,
-   * and otherwise the first market the product serves — never a market assumed for everybody.
-   */
-  detectAndSetCountry(): void {
-    const load = (code: string) => this.getCountryConfig(code).subscribe({ error: () => undefined });
-    const fallback = () =>
-      this.getSupportedCountries().subscribe({
-        next: (countries) => {
-          const browser = visitorRegion();
-          const code = countries.find((c) => c.countryCode === browser)?.countryCode ?? countries[0]?.countryCode;
-          if (code) load(code);
-        },
-        error: () => undefined,
-      });
-    this.geoLocation.getGeoLocation().subscribe({
-      next: (res) => (res?.country ? load(res.country) : fallback()),
-      error: () => fallback(),
-    });
+  /** The form is about this country from now on. Choosing it again asks for its rules again. */
+  choose(code: string): void {
+    this.asked.set((code ?? '').trim().toUpperCase());
+    this.chosenRead.load();
   }
 
   /**
-   * Load one country's configuration.
+   * One country's rules, and nothing else: asking does not choose it.
    *
-   * Errors propagate. The previous implementation swallowed them and installed a fabricated config
-   * whose tax-id pattern was `.*` and whose `fiscalRegionId` was undefined — so a failed request
-   * left the form accepting any tax id and submitting a payload the server would reject. Callers
-   * that need to survive a failure handle it explicitly; `loadFailed` lets the UI say what happened.
+   * Errors propagate. An earlier version swallowed them and answered a fabricated config whose tax-id
+   * pattern was `.*`, so a failed request left the form accepting any tax id and submitting a payload
+   * the server would reject.
    */
-  getCountryConfig(code: string): Observable<CountryConfig> {
-    const normalized = (code ?? '').trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(normalized)) {
-      const cached = this.currentCountry();
-      if (cached) return of(cached);
-      // Not a country code: the visitor's likely one, if it is one at all.
-      const visitor = visitorRegion();
-      return visitor ? this.getCountryConfig(visitor) : throwError(() => new Error(`Not a country code: "${code}"`));
-    }
-
-    const current = this.currentCountry();
-    if (current?.countryCode === normalized) {
-      return of(current);
-    }
-
-    let request = this.configCache.get(normalized);
+  configOf(code: string): Observable<CountryConfig> {
+    const country = (code ?? '').trim().toUpperCase();
+    // Its labels come in the language they were asked in.
+    const about = `${this.language()}/${country}`;
+    let request = this.configCache.get(about);
     if (!request) {
-      request = this.http
-        .get<CountryConfig>(`${environment.apiUrl}/localization/config/${normalized}`)
-        .pipe(shareReplay({ bufferSize: 1, refCount: false }));
-      this.configCache.set(normalized, request);
+      request = this.http.get<CountryConfig>(`${environment.apiUrl}/localization/config/${country}`).pipe(
+        // A failure is not kept: the next one asks again.
+        tap({ error: () => this.configCache.delete(about) }),
+        shareReplay({ bufferSize: 1, refCount: false }),
+      );
+      this.configCache.set(about, request);
     }
-
-    return request.pipe(
-      tap({
-        next: (config) => {
-          this.currentCountry.set(config);
-          this.loadFailed.set(false);
-        },
-        error: () => {
-          // Do not install a fabricated configuration. A country whose rules could not be loaded
-          // is a country the form must not let the user submit under.
-          this.configCache.delete(normalized);
-          this.loadFailed.set(true);
-        },
-      }),
-    );
+    return request;
   }
 
   /**

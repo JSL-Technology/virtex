@@ -2,10 +2,8 @@
   titleKey="purchasing.rfqs.title"
   subtitleKey="purchasing.rfqs.subtitle"
   [count]="rfqs().length"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="rfqsRead"
   [empty]="empty()"
-  (reload)="load()"
 >
   <a listActions *appHasPermission="'procurement:manage'" routerLink="/purchasing/rfqs/new" class="primary-button">
     <lucide-icon [img]="NewIcon" size="16" aria-hidden="true"></lucide-icon>

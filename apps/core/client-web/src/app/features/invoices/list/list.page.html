@@ -2,13 +2,11 @@
   titleKey="invoices.list.invoices"
   subtitleKey="invoices.list.full_invoicing_management_document_tracking"
   [count]="total()"
-  [loading]="isLoading()"
-  [error]="error()"
-  [empty]="!isLoading() && invoices().length === 0"
+  [read]="invoicesRead"
+  [empty]="invoices().length === 0"
   [searchable]="true"
   [(search)]="searchTerm"
   searchPlaceholderKey="invoices.list.search_customer_invoice_number"
-  (reload)="loadInvoices()"
 >
   <button listActions class="secondary-button" type="button" (click)="exportToCsv()">
     <lucide-icon [img]="SpreadsheetIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -132,7 +130,7 @@
     [page]="page()"
     [pageSize]="limit()"
     [total]="total()"
-    [disabled]="isLoading()"
+    [disabled]="invoicesRead.refreshing()"
     (pageChange)="goToPage($event)"
     (pageSizeChange)="changePageSize($event)"
   />

@@ -3,11 +3,9 @@
   [subtitle]="lot()?.productName ?? null"
   [statusKey]="lot() ? statusKey(lot()!.status) : null"
   [statusTone]="tone()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="traceRead"
   backLabelKey="inventory.lots.back"
   (back)="goToList()"
-  (reload)="load()"
 >
   <ng-container documentActions>
     @if (lot()) {

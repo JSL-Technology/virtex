@@ -17,6 +17,7 @@ import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { VxSpinnerComponent, VxEmptyStateComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 import { Warehouse, WarehousesService } from '../../../masters/data/warehouses.service';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /** Letters, digits and dashes, starting with a letter or digit — the same rule the server applies. */
 const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
@@ -73,10 +74,15 @@ export class BranchesSettingsPage implements OnInit {
   protected readonly MapPinIcon = MapPin;
   protected readonly PlusIcon = Plus;
 
-  readonly branches = signal<Branch[]>([]);
-  readonly warehouses = signal<Warehouse[]>([]);
-  readonly loading = signal(true);
-  readonly loadError = signal<string | null>(null);
+  protected readonly branchesRead = refreshable(() => this.api.list(), { failed: 'branches.settings.load_failed' });
+  readonly branches = computed<Branch[]>(() => this.branchesRead.value() ?? []);
+  protected readonly warehousesRead = refreshable(() =>
+    this.warehousesApi.list().pipe(
+      catchError(() => of([] as Warehouse[])),
+      takeUntilDestroyed(this.destroyRef),
+    ),
+  );
+  readonly warehouses = computed<Warehouse[]>(() => (this.warehousesRead.value() ?? []).filter((w) => w.isActive));
   readonly saving = signal(false);
   /** The branch being edited; `null` while creating; `undefined` while the form is closed. */
   readonly editing = signal<Branch | null | undefined>(undefined);
@@ -102,38 +108,14 @@ export class BranchesSettingsPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-    this.warehousesApi
-      .list()
-      .pipe(
-        catchError(() => of([] as Warehouse[])),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((rows) => this.warehouses.set(rows.filter((w) => w.isActive)));
+    this.branchesRead.load();
+    this.warehousesRead.load();
 
     // `#settings/branches/new`: open the form on arrival, then leave the fragment at the section.
     if (this.router.url.split('#')[1] === 'settings/branches/new') {
       this.openCreate();
       void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: 'settings/branches', replaceUrl: true });
     }
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.api
-      .list()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.branches.set(rows);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.loadError.set(this.notifications.httpErrorMessage(error, 'branches.settings.load_failed'));
-          this.loading.set(false);
-        },
-      });
   }
 
   openCreate(): void {
@@ -209,7 +191,7 @@ export class BranchesSettingsPage implements OnInit {
         this.notifications.showSuccess(editing ? 'branches.settings.updated' : 'branches.settings.created');
         this.closeForm();
         // Reloaded rather than patched: marking a headquarters changes another row too.
-        this.load();
+        this.branchesRead.load();
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -234,7 +216,7 @@ export class BranchesSettingsPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (saved) => {
-          this.branches.update((rows) => rows.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)));
+          this.branchesRead.update((rows) => rows.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)));
           this.notifications.showSuccess(active ? 'branches.settings.activated' : 'branches.settings.deactivated');
         },
         error: (error: unknown) => this.notifications.showHttpError(error, 'branches.settings.save_failed'),
@@ -249,7 +231,7 @@ export class BranchesSettingsPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.branches.update((rows) => rows.filter((row) => row.id !== branch.id));
+          this.branchesRead.update((rows) => rows.filter((row) => row.id !== branch.id));
           this.notifications.showSuccess('branches.settings.deleted');
         },
         // `in_use` explains that it issued documents and that deactivating is the way.

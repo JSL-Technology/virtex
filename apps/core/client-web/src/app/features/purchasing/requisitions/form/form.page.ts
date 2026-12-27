@@ -30,6 +30,7 @@ import { PurchaseRequisitionAction, purchaseRequisitionActions } from '../../dat
 import { roundTyped } from '@virtex/shared/money';
 import { Choices } from '../../../../shared/choices';
 import { ProductChoice } from '@virtex/shared/types';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Raising and deciding a purchase requisition.
@@ -87,7 +88,8 @@ export class RequisitionFormPage implements OnInit {
 
   form!: FormGroup;
   readonly saving = signal(false);
-  readonly current = signal<PurchaseRequisition | null>(null);
+  private readonly requisitionRead = refreshable(() => this.purchasing.getRequisition(this.id!), { answered: (requisition) => this.fill(requisition) });
+  readonly current = computed<PurchaseRequisition | null>(() => this.requisitionRead.value() ?? null);
   readonly problems = signal<DraftProblem[]>([]);
 
   readonly isNew = computed(() => !this.current());
@@ -146,10 +148,7 @@ export class RequisitionFormPage implements OnInit {
     });
 
     if (this.id) {
-      this.purchasing.getRequisition(this.id).subscribe({
-        next: (requisition) => this.load(requisition),
-        error: () => undefined, // The form itself says why its record is not here.
-      });
+      this.requisitionRead.load();
     } else {
       this.addLine();
     }
@@ -371,7 +370,11 @@ export class RequisitionFormPage implements OnInit {
   }
 
   private load(requisition: PurchaseRequisition): void {
-    this.current.set(requisition);
+    this.requisitionRead.set(requisition);
+    this.fill(requisition);
+  }
+
+  private fill(requisition: PurchaseRequisition): void {
     this.lines.clear();
     for (const line of requisition.lines ?? []) {
       this.lines.push(

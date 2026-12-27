@@ -1,5 +1,5 @@
 import { SettingsShellService } from '../shell/settings-shell.service';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
 import { translateOrLiteral, FormatService } from '@virtex/shared/ui-i18n';
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, ViewContainerRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -18,6 +18,7 @@ import { VxBadgeComponent, type VxTone } from '../../../shared/components/badge'
 import { VxPaymentCardComponent } from '../../../shared/components/payment-card';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { authorization } from '../../../core/services/step-up-actions';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** What the person went to do on the provider's page, and what we know of it. */
 interface Outcome {
@@ -43,6 +44,8 @@ export class BillingPage implements OnInit {
   private viewContainerRef = inject(ViewContainerRef);
   private readonly arrival = inject(Arrival);
 
+  private readonly locale = inject(LocaleStore);
+
   protected readonly CreditCardIcon = CreditCard;
   protected readonly DownloadIcon = Download;
   protected readonly CheckCircleIcon = CheckCircle;
@@ -52,11 +55,14 @@ export class BillingPage implements OnInit {
   protected readonly ExternalLinkIcon = ExternalLink;
   protected readonly AlertTriangleIcon = AlertTriangle;
 
-  usageMetrics = signal<UsageMetric[]>([]);
+  protected readonly usageMetricsRead = refreshable(() => this.billingService.getUsage());
+  usageMetrics = computed<UsageMetric[]>(() => this.usageMetricsRead.value() ?? []);
 
-  overview = signal<BillingOverview | null>(null);
-  overviewLoading = signal(true);
-  invoices = signal<BillingInvoice[]>([]);
+  /** The plan, and what hangs from it: how much of it is used, and its invoices. All of the same plan. */
+  protected readonly overviewRead = refreshable(() => this.billingService.getOverview(), { answered: (overview) => this.follow(overview) });
+  readonly overview = computed<BillingOverview | null>(() => this.overviewRead.value() ?? null);
+  protected readonly invoicesRead = refreshable(() => this.billingService.getInvoices());
+  invoices = computed<BillingInvoice[]>(() => this.invoicesRead.value() ?? []);
 
   selectedPlan = signal<string | null>(null);
   isRedirecting = signal(false);
@@ -66,7 +72,7 @@ export class BillingPage implements OnInit {
   protected readonly outcome = signal<Outcome | null>(null);
 
   availablePlans = this.billingService.plans;
-  plansState = this.billingService.plansState;
+  protected readonly plansRead = this.billingService.plansRead;
 
   /**
    * Whether the organization has a provider subscription in force. Only that one has a portal and a
@@ -95,7 +101,8 @@ export class BillingPage implements OnInit {
     const { session_id: sessionId, plan_change: planChange } = this.arrival.take('session_id', 'plan_change');
     if (sessionId) this.confirm('billing.checkout', () => this.billingService.confirmCheckout(sessionId));
     else if (planChange === 'confirmed') this.confirm('billing.plan_change', () => this.billingService.reconcileSubscription());
-    else this.refreshBillingData();
+    else this.overviewRead.load();
+    this.billingService.loadPlans(this.locale.tenantContext()?.countryCode);
   }
 
   /**
@@ -107,42 +114,23 @@ export class BillingPage implements OnInit {
    */
   private confirm(what: Outcome['what'], ask: () => Observable<BillingOverview | null>): void {
     this.outcome.set({ what, state: 'confirming' });
-    this.overviewLoading.set(true);
     ask().subscribe((overview) => {
       if (!overview) {
         this.outcome.set({ what, state: 'unconfirmed', retry: () => this.confirm(what, ask) });
-        this.refreshBillingData();
+        this.overviewRead.load();
         return;
       }
       this.outcome.set({ what, state: 'applied' });
-      this.show(overview);
+      this.overviewRead.set(overview);
+      this.follow(overview);
     });
   }
 
-  refreshBillingData(): void {
-    this.overviewLoading.set(true);
-    this.billingService.getOverview().subscribe((overview) => this.show(overview));
-  }
-
-  /** The plan, and what hangs from it: how much of it is used, and its invoices. All of the same plan. */
-  private show(overview: BillingOverview | null): void {
-    this.overview.set(overview);
-    this.overviewLoading.set(false);
-    this.billingService.getUsage().subscribe((usage) => this.usageMetrics.set(usage));
-    this.loadInvoices(overview);
-  }
-
   /** The invoices are the paying company's: a company billed through its parent has none to list. */
-  private loadInvoices(overview: BillingOverview | null): void {
-    if (overview?.billedThrough) {
-      this.invoices.set([]);
-      return;
-    }
-    this.billingService.getInvoices().subscribe(list => this.invoices.set(list));
-  }
-
-  retryLoadPlans(): void {
-    this.billingService.loadPlans();
+  private follow(overview: BillingOverview): void {
+    this.usageMetricsRead.load();
+    if (overview.billedThrough) this.invoicesRead.clear();
+    else this.invoicesRead.load();
   }
 
   /** Whether this person may change what the company pays (`billing:manage`); the rest is read. */

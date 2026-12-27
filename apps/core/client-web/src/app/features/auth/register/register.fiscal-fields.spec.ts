@@ -15,7 +15,7 @@ import { CountryService, CountryConfig } from '../../../core/services/country.se
 import { LanguageService } from '../../../core/services/language';
 import { GeoLocationService } from '../../../core/services/geo-location.service';
 import { UsersService } from '../../../core/api/users.service';
-import { signal, computed } from '@angular/core';
+import { MockCountryService, MockGeoLocationService } from '../../../../testing/country.service.mock';
 
 // A DO config that mirrors PRODUCTION: the DGII income type is a required select.
 const DO_WITH_FISCAL: CountryConfig = {
@@ -71,35 +71,17 @@ class MockLanguage {
   currentLang = jest.fn().mockReturnValue('es');
   currentLanguage = jest.fn().mockReturnValue('es');
 }
-class MockGeo {
-  getGeoLocation = jest.fn().mockReturnValue(of({ country: 'DO' }));
-  checkAndNotifyMismatch = jest.fn();
-}
 class MockUsers {
   updateUser = jest.fn().mockReturnValue(of({}));
-}
-
-// Country service that has ALREADY loaded the DO config before the component is created —
-// exactly what CountryGuard does before activating /es/do/auth/register.
-class PreloadedCountryService {
-  private cfg = signal<CountryConfig | null>(DO_WITH_FISCAL);
-  readonly currentCountry = this.cfg.asReadonly();
-  readonly currentCountryCode = computed(() => (this.cfg()?.countryCode ?? 'DO').toLowerCase());
-  readonly currencySymbol = computed(() => 'RD$');
-  readonly loadFailed = signal(false);
-  detectAndSetCountry = jest.fn();
-  getSupportedCountries = jest.fn(() =>
-    of([{ countryCode: 'DO', name: 'RD', currency: 'DOP', callingCode: '1' }]),
-  );
-  getCountryConfig = jest.fn(() => of(DO_WITH_FISCAL));
-  lookupTaxId = jest.fn(() => of({ countryCode: 'DO', taxId: '', valid: true, found: false, legalName: null, status: null }));
-  setConfig(c: CountryConfig | null) { this.cfg.set(c); }
 }
 
 describe('RegisterPage — DO fiscal field (production-shaped config)', () => {
   let component: RegisterPage;
 
   beforeEach(async () => {
+    // Its rules are ALREADY here when the page is created: `CountryGuard` reads them first.
+    const countries = new MockCountryService();
+    countries.setConfig(DO_WITH_FISCAL);
     await TestBed.configureTestingModule({
       imports: [RegisterPage, NoopAnimationsModule],
       providers: [
@@ -109,9 +91,9 @@ describe('RegisterPage — DO fiscal field (production-shaped config)', () => {
         provideRouter([]),
         { provide: AuthService, useClass: MockAuthService },
         { provide: ReCaptchaV3Service, useClass: MockRecaptcha },
-        { provide: CountryService, useClass: PreloadedCountryService },
+        { provide: CountryService, useValue: countries },
         { provide: LanguageService, useClass: MockLanguage },
-        { provide: GeoLocationService, useClass: MockGeo },
+        { provide: GeoLocationService, useClass: MockGeoLocationService },
         { provide: UsersService, useClass: MockUsers },
       ],
     });

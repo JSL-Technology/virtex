@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 import { NotificationService } from '../../../core/services/notification';
 import { CopilotApiService } from '../copilot/copilot-api.service';
 import { ProposalPage } from './proposal.page';
+import { notificationMock } from '../../../../testing/service-mocks';
 import { anyoneWhoCan } from '../../../../testing/screen-access';
 
 const PENDING = {
@@ -29,7 +30,7 @@ describe('ProposalPage', () => {
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'p1' }) } } },
         { provide: CopilotApiService, useValue: api },
-        { provide: NotificationService, useValue: { showHttpError: jest.fn() } },
+        { provide: NotificationService, useValue: notificationMock() },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ProposalPage);

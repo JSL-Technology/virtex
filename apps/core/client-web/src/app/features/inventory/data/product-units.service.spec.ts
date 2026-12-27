@@ -34,11 +34,15 @@ describe('ProductUnitsService (INV-14)', () => {
     expect(seen).toEqual([chair, chair]);
   });
 
-  it('answers null on failure and asks again next time', () => {
-    let answer: ProductUnits | null | undefined;
-    service.unitsOf('p1').subscribe((units) => (answer = units));
+  // «Not known» was answered as «it has no other units», and a line of a product sold by the box
+  // was priced by the piece.
+  it('says it could not read them, instead of answering that there are none, and asks again next time', () => {
+    const answered = jest.fn();
+    let refused: { status?: number } | undefined;
+    service.unitsOf('p1').subscribe({ next: answered, error: (error) => (refused = error) });
     http.expectOne(`${environment.apiUrl}/inventory/p1/units`).flush('no', { status: 500, statusText: 'Error' });
-    expect(answer).toBeNull();
+    expect(answered).not.toHaveBeenCalled();
+    expect(refused?.status).toBe(500);
     service.unitsOf('p1').subscribe();
     http.expectOne(`${environment.apiUrl}/inventory/p1/units`).flush(chair);
   });

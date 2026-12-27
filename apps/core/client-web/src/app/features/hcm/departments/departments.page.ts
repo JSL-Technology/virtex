@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Plus, Pencil, Trash2 } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -10,6 +9,7 @@ import { Department, HcmService } from '../../../core/api/hcm.service';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Departments: the company's own structure, and the cost centre each part posts to.
@@ -40,9 +40,8 @@ export class DepartmentsPage {
   protected readonly EditIcon = Pencil;
   protected readonly DeleteIcon = Trash2;
 
-  readonly departments = signal<Department[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly departmentsRead = refreshable(() => this.hcm.listDepartments());
+  readonly departments = computed<Department[]>(() => this.departmentsRead.value() ?? []);
   readonly busy = signal(false);
 
   readonly creating = signal(false);
@@ -50,10 +49,10 @@ export class DepartmentsPage {
   readonly nameError = signal(false);
   readonly editing = signal<string | null>(null);
 
-  readonly isEmpty = computed(() => !this.loading() && this.departments().length === 0);
+  readonly isEmpty = computed(() => !this.departmentsRead.loading() && this.departments().length === 0);
 
   constructor() {
-    this.reload();
+    this.departmentsRead.load();
   }
 
   create(nameInput: HTMLInputElement, costInput: HTMLInputElement): void {
@@ -76,7 +75,7 @@ export class DepartmentsPage {
         costInput.value = '';
         this.busy.set(false);
         this.creating.set(false);
-        this.reload();
+        this.departmentsRead.load();
       },
       error: (error) => this.fail(error),
     });
@@ -96,7 +95,7 @@ export class DepartmentsPage {
     this.hcm
       .updateDepartment(department.id, { name: trimmed, costCenter: costCenter.trim() || undefined })
       .subscribe({
-        next: () => { this.busy.set(false); this.editing.set(null); this.reload(); },
+        next: () => { this.busy.set(false); this.editing.set(null); this.departmentsRead.load(); },
         error: (error) => this.fail(error),
       });
   }
@@ -107,7 +106,7 @@ export class DepartmentsPage {
 
     this.busy.set(true);
     this.hcm.removeDepartment(department.id, consent).subscribe({
-      next: () => { this.busy.set(false); this.reload(); },
+      next: () => { this.busy.set(false); this.departmentsRead.load(); },
       error: (error) => this.fail(error),
     });
   }
@@ -116,15 +115,6 @@ export class DepartmentsPage {
   private nameTaken(name: string, exceptId?: string): boolean {
     const wanted = name.trim().toLocaleLowerCase();
     return this.departments().some((d) => d.id !== exceptId && d.name.trim().toLocaleLowerCase() === wanted);
-  }
-
-  private reload(): void {
-    this.loading.set(true);
-    this.hcm.listDepartments().pipe(catchError(() => of(null))).subscribe((rows) => {
-      this.departments.set(rows ?? []);
-      this.loading.set(false);
-      this.failed.set(rows === null);
-    });
   }
 
   private fail(error: unknown): void {

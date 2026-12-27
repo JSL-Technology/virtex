@@ -35,10 +35,11 @@
       </div>
     }
     @case ('error') {
-      <vx-error-state class="ps__state" [titleKey]="error()!" (retry)="reload.emit()" />
+      <vx-error-state class="ps__state" [titleKey]="failure()!" (retry)="again()" />
     }
     @default {
       <div class="ps__body" [class.ps__body--reading]="width() === 'reading'">
+        <vx-refreshing [read]="read()" />
         <ng-content></ng-content>
       </div>
     }

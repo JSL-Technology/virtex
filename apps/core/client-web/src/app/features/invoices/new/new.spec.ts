@@ -388,6 +388,29 @@ describe('NewInvoicePage', () => {
     discardPeriodicTasks();
   }));
 
+  // The first refusal ended the pipeline that asked: the figures stayed «calculando» for good,
+  // whatever was corrected afterwards.
+  it('prices the form again after one the server would not price', fakeAsync(() => {
+    choose('c-30');
+    component.lineItems.at(0).patchValue({ description: 'Consultoría', quantity: 2, unitPrice: 1000 });
+    tick(300);
+    expect(component.totals().total).toBe(2304);
+
+    invoicesService.preview.mockReturnValueOnce(throwError(() => ({ status: 422 })));
+    component.lineItems.at(0).patchValue({ unitPrice: -1 });
+    tick(300);
+    // None rather than those of another form.
+    expect(component.totals().total).toBe(0);
+    expect(component['totalsRead'].refreshing()).toBe(false);
+
+    component.lineItems.at(0).patchValue({ unitPrice: 1000 });
+    expect(component['totalsRead'].refreshing()).toBe(true);
+    tick(300);
+    expect(component.totals().total).toBe(2304);
+    expect(component['totalsRead'].refreshing()).toBe(false);
+    discardPeriodicTasks();
+  }));
+
   it('asks for nothing while the form cannot be priced', fakeAsync(() => {
     // No customer: the buyer's regime decides the withholding, so there is nothing to ask for and
     // asking would answer 400 on every keystroke of an empty form.

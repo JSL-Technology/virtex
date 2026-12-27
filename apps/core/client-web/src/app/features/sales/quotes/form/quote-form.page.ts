@@ -6,7 +6,7 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } fr
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 
-import { Observable, Subject, debounceTime, merge, switchMap, tap, catchError, of, map } from 'rxjs';
+import { Observable, merge, tap, of, map } from 'rxjs';
 import { PriceListsService } from '../../../masters/data/price-lists.service';
 import { TranslateModule, FORMAT_PIPES, FormatService, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -27,7 +27,7 @@ import { Quote, QuoteInput, QuotesService } from '../data/quotes.service';
 import { QUOTE_TONE } from '../list/quotes.page';
 import { AiProvenanceBadgeComponent } from '../../../ai/provenance/ai-provenance-badge.component';
 import { InboundMailArchive } from '../../../inbound-mail/inbound-mail-archive.service';
-import { InboundMailService } from '../../../inbound-mail/inbound-mail.service';
+import { InboundMailService, InboundMessage } from '../../../inbound-mail/inbound-mail.service';
 import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
 import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
@@ -35,6 +35,7 @@ import { RecordLinkDirective } from '../../../../shared/components/record-link';
 import { QuoteAction, quoteActions } from '../data/quote.actions';
 import { Choices } from '../../../../shared/choices';
 import { ProductChoice } from '@virtex/shared/types';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 const DEFAULT_VALIDITY_DAYS = 15;
 
@@ -93,8 +94,33 @@ export class QuoteFormPage implements OnInit {
   private readonly priceListsApi = inject(PriceListsService);
   /** The units each product's lines can be in (INV-14); prices scale by the factor of the one chosen. */
   readonly lineUnits = inject(ProductUnitsService).forForm();
-  /** Lines whose price follows the customer's price list (FAC-PL-01); see `onUnitPriceTyped`. */
-  private readonly repriceRequests = new Subject<void>();
+  /** What the customer's list says for the lines whose price follows it (FAC-PL-01); see `onUnitPriceTyped`. */
+  private readonly pricesRead = refreshable(
+    () => {
+      const { customerId, currencyCode, issueDate } = this.form.getRawValue();
+      const targets = this.lines.controls.filter((line) => line.get('productId')?.value && line.get('autoPrice')?.value);
+      if (targets.length === 0) return of(null);
+      const lines = targets.map((line) => ({
+        productId: line.get('productId')!.value as string,
+        //  Las listas tarifan por unidad de inventario (INV-14).
+        quantity: quantityInStockUnits(Number(line.get('quantity')!.value) || 1, line.get('unitFactor')!.value),
+      }));
+      return this.priceListsApi.resolvePrices({ customerId, currencyCode, date: issueDate, lines }).pipe(map((priced) => ({ targets, priced })));
+    },
+    {
+      answered: (answer) =>
+        answer?.priced.forEach((priced, k) => {
+          const line = answer.targets[k];
+          if (!line.get('autoPrice')?.value || line.get('productId')?.value !== priced.productId) return;
+          line.patchValue({
+            ...(priced.price !== null
+              ? { unitPrice: pricePerLineUnit(priced.price, line.get('unitFactor')!.value), stockUnitPrice: priced.price }
+              : {}),
+            priceListName: priced.source === 'PRICE_LIST' ? priced.priceListName : '',
+          });
+        }),
+    },
+  );
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
   @Input() id?: string;
@@ -109,14 +135,22 @@ export class QuoteFormPage implements OnInit {
   protected readonly RemoveIcon = Trash2;
 
   form!: FormGroup;
-  readonly current = signal<Quote | null>(null);
+  private readonly quoteRead = refreshable(() => this.quotes.get(this.id!), { answered: (quote) => this.fill(quote) });
+  readonly current = computed<Quote | null>(() => this.quoteRead.value() ?? null);
+  /** The customer's e-mail the quote is opened from; without it, the quote starts empty. */
+  private readonly mailRead = refreshable(() => this.inboundMail.messages('ORDERS', ['NEEDS_REVIEW']), {
+    answered: (messages) => this.prefill(messages.find((message) => message.id === this.fromMail)),
+    refused: () => this.addLine(),
+  });
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
-  readonly totals = signal<InvoicePreview | null>(null);
-  readonly totalsPending = signal(false);
-  readonly currencyCodes = signal<string[]>([]);
+  private readonly priced = signal<QuoteInput | null>(null);
+  protected readonly totalsRead = refreshable(() => this.quotes.preview(this.priced()!));
+  /** The last ones stay, marked, while the new ones are worked out; a form that cannot be priced shows none. */
+  readonly totals = computed<InvoicePreview | null>(() => this.totalsRead.latest() ?? null);
+  protected readonly currencyCodesRead = refreshable(() => this.currencies.getCurrencies());
+  readonly currencyCodes = computed<string[]>(() => (this.currencyCodesRead.value() ?? []).map((currency) => currency.code));
   readonly currencyCode = signal<string>('');
-  private readonly previewRequests = new Subject<QuoteInput>();
 
   readonly status = computed(() => this.current()?.status ?? null);
   readonly editableByStatus = computed(() => !this.current() || this.status() === 'DRAFT');
@@ -190,23 +224,8 @@ export class QuoteFormPage implements OnInit {
     this.currencyCode.set(this.locale.currency() ?? '');
     this.form.get('currencyCode')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((code: string) => this.currencyCode.set(code));
 
-    this.currencies.getCurrencies().subscribe({
-      next: (all) => this.currencyCodes.set(all.map((currency) => currency.code)),
-      error: () => this.currencyCodes.set([]),
-    });
+    this.currencyCodesRead.load();
 
-    // `switchMap` drops the answer to a superseded question; an unpriceable form shows no figures
-    // rather than stale ones — the reason surfaces on save.
-    this.previewRequests
-      .pipe(
-        debounceTime(300),
-        switchMap((input) => this.quotes.preview(input).pipe(catchError(() => of(null)))),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((preview) => {
-        this.totals.set(preview);
-        this.totalsPending.set(false);
-      });
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.requestPreview());
 
     //  Prices follow the customer's list: re-asked when the customer, currency or date moves, or a
@@ -217,52 +236,11 @@ export class QuoteFormPage implements OnInit {
       this.form.get('issueDate')!.valueChanges,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.repriceRequests.next());
-    this.repriceRequests
-      .pipe(
-        debounceTime(250),
-        switchMap(() => {
-          const { customerId, currencyCode, issueDate } = this.form.getRawValue();
-          const targets = this.lines.controls.filter((line) => line.get('productId')?.value && line.get('autoPrice')?.value);
-          if (targets.length === 0) return of(null);
-          return this.priceListsApi
-            .resolvePrices({
-              customerId,
-              currencyCode,
-              date: issueDate,
-              //  Las listas tarifan por unidad de inventario (INV-14).
-              lines: targets.map((line) => ({
-                productId: line.get('productId')!.value as string,
-                quantity: quantityInStockUnits(Number(line.get('quantity')!.value) || 1, line.get('unitFactor')!.value),
-              })),
-            })
-            .pipe(
-              map((priced) => ({ targets, priced })),
-              catchError(() => of(null)),
-            );
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((answer) => {
-        answer?.priced.forEach((priced, k) => {
-          const line = answer.targets[k];
-          if (!line.get('autoPrice')?.value || line.get('productId')?.value !== priced.productId) return;
-          line.patchValue({
-            ...(priced.price !== null
-              ? { unitPrice: pricePerLineUnit(priced.price, line.get('unitFactor')!.value), stockUnitPrice: priced.price }
-              : {}),
-            priceListName: priced.source === 'PRICE_LIST' ? priced.priceListName : '',
-          });
-        });
-      });
-
+      .subscribe(() => this.pricesRead.loadSoon());
     if (this.id) {
-      this.quotes.get(this.id).subscribe({
-        next: (quote) => this.load(quote),
-        error: () => undefined, // The form itself says why its record is not here.
-      });
+      this.quoteRead.load();
     } else if (this.fromMail) {
-      this.prefillFromMail(this.fromMail);
+      this.mailRead.load();
     } else {
       this.addLine();
     }
@@ -273,47 +251,41 @@ export class QuoteFormPage implements OnInit {
    * product it was matched to (at its catalogue price) or, unmatched, as the customer wrote it —
    * with a price of zero for the person to set. The customer's reference and wishes go to the notes.
    */
-  private prefillFromMail(messageId: string): void {
-    this.inboundMail.messages('ORDERS', ['NEEDS_REVIEW']).subscribe({
-      next: (messages) => {
-        const message = messages.find((item) => item.id === messageId);
-        const order = message?.review?.['order'] as
-          | {
-              customer: { id: string } | null;
-              items: Array<{ description: string; quantity: number; productId: string | null; productName: string | null; unitPrice: number | null }>;
-              requestedDate: string | null;
-              customerReference: string | null;
-              notes: string | null;
-            }
-          | undefined;
-        if (!order) {
-          this.addLine();
-          return;
+  private prefill(message: InboundMessage | undefined): void {
+    const order = message?.review?.['order'] as
+      | {
+          customer: { id: string } | null;
+          items: Array<{ description: string; quantity: number; productId: string | null; productName: string | null; unitPrice: number | null }>;
+          requestedDate: string | null;
+          customerReference: string | null;
+          notes: string | null;
         }
-        this.mailSource = messageId;
-        this.form.patchValue({
-          customerId: order.customer?.id ?? '',
-          notes: [`${message!.from}: ${message!.subject}`, order.customerReference ? `Ref. ${order.customerReference}` : null, order.requestedDate ? `→ ${order.requestedDate}` : null, order.notes]
-            .filter(Boolean)
-            .join(' · ')
-            .slice(0, 1000),
-        });
-        for (const item of order.items) {
-          this.addLine();
-          this.lines.at(this.lines.length - 1).patchValue({
-            productId: item.productId ?? '',
-            description: item.productName ?? item.description,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice ?? 0,
-            // A matched product takes the customer's list price, as the server would.
-            autoPrice: Boolean(item.productId),
-          });
-        }
-        this.repriceRequests.next();
-        if (!order.items.length) this.addLine();
-      },
-      error: () => this.addLine(),
+      | undefined;
+    if (!message || !order) {
+      this.addLine();
+      return;
+    }
+    this.mailSource = message.id;
+    this.form.patchValue({
+      customerId: order.customer?.id ?? '',
+      notes: [`${message.from}: ${message.subject}`, order.customerReference ? `Ref. ${order.customerReference}` : null, order.requestedDate ? `→ ${order.requestedDate}` : null, order.notes]
+        .filter(Boolean)
+        .join(' · ')
+        .slice(0, 1000),
     });
+    for (const item of order.items) {
+      this.addLine();
+      this.lines.at(this.lines.length - 1).patchValue({
+        productId: item.productId ?? '',
+        description: item.productName ?? item.description,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice ?? 0,
+        // A matched product takes the customer's list price, as the server would.
+        autoPrice: Boolean(item.productId),
+      });
+    }
+    this.pricesRead.loadSoon();
+    if (!order.items.length) this.addLine();
   }
 
   /** The mail message this quote was opened from; it leaves the inbox once the quote is saved. */
@@ -353,7 +325,7 @@ export class QuoteFormPage implements OnInit {
       .get('quantity')!
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        if (group.get('autoPrice')?.value) this.repriceRequests.next();
+        if (group.get('autoPrice')?.value) this.pricesRead.loadSoon();
       });
     return group;
   }
@@ -387,7 +359,7 @@ export class QuoteFormPage implements OnInit {
       if (line.get('productId')?.value !== product.id) return;
       this.applyUnit(index, units.salesUnit);
     });
-    this.repriceRequests.next();
+    this.pricesRead.loadSoon();
   }
 
   /** The units a line's product can be in; the line's own alone while they load. */
@@ -403,7 +375,7 @@ export class QuoteFormPage implements OnInit {
   /** A line moved to another unit: its factor and — unless its price was typed — its price. */
   onUnitChange(index: number, unit: string): void {
     this.applyUnit(index, unit);
-    this.repriceRequests.next();
+    this.pricesRead.loadSoon();
   }
 
   private applyUnit(index: number, unit: string): void {
@@ -565,12 +537,9 @@ export class QuoteFormPage implements OnInit {
       !!input.customerId &&
       input.lines.length > 0 &&
       input.lines.every((line) => line.description && line.quantity > 0 && line.unitPrice >= 0);
-    if (!priceable) {
-      this.totals.set(null);
-      return;
-    }
-    this.totalsPending.set(true);
-    this.previewRequests.next(input);
+    if (!priceable) return this.totalsRead.clear();
+    this.priced.set(input);
+    this.totalsRead.loadSoon();
   }
 
   private act(request: Observable<Quote>, successKey: string, after?: (quote: Quote) => void): void {
@@ -591,7 +560,11 @@ export class QuoteFormPage implements OnInit {
   }
 
   private load(quote: Quote): void {
-    this.current.set(quote);
+    this.quoteRead.set(quote);
+    this.fill(quote);
+  }
+
+  private fill(quote: Quote): void {
     this.tab?.setTitle(quote.quoteNumber);
     this.lines.clear({ emitEvent: false });
     for (const line of quote.lines ?? []) {
@@ -622,7 +595,7 @@ export class QuoteFormPage implements OnInit {
     );
     this.currencyCode.set(quote.currencyCode);
     // The stored figures, not a recomputation: they are what the customer was shown.
-    this.totals.set({
+    this.totalsRead.set({
       subtotal: quote.subtotal,
       discountTotal: quote.discountTotal,
       tax: quote.taxTotal,

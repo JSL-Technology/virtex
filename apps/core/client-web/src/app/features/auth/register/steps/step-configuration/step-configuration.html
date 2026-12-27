@@ -6,11 +6,11 @@
 
   <!-- The country list could not be loaded. Say so instead of offering a stale hardcoded list
        whose entries the server may not be able to provision. -->
-  <div class="config-alert" *ngIf="countriesFailed()">
+  <div class="config-alert" *ngIf="countriesRead.error()">
     {{ 'auth.step_configuration.we_couldn_load_country_list_reload' | translate }}
   </div>
 
-  <div class="config-alert" *ngIf="countryService.loadFailed()">
+  <div class="config-alert" *ngIf="countryService.chosenFailed()">
     {{ 'auth.step_configuration.we_couldn_load_tax_settings_country' | translate }}
   </div>
 
@@ -22,7 +22,7 @@
         <!-- The flag of the country in force, from the shared component (with an emoji fallback);
              a missing file used to fall back to the Dominican flag for every country. -->
         <div class="flag-icon">
-          <app-country-flag [country]="countryService.currentCountryCode()"></app-country-flag>
+          <app-country-flag [country]="countryService.chosenCode()"></app-country-flag>
         </div>
         <select id="country" formControlName="country" (change)="onCountryChange($event)" class="custom-select">
           <option *ngFor="let c of countryOptions()" [value]="c.code">{{ c.name }}</option>

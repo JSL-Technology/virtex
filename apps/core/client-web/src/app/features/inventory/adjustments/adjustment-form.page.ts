@@ -6,7 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2, ArrowDownRight, ArrowUpRight, AlertTriangle, Undo2, CheckCircle2 } from 'lucide-angular';
 
-import { Observable, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, FormatService, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems, lineMessage } from '../../../shared/components/gestures';
@@ -33,10 +33,12 @@ import {
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
 import type { DocumentLot } from '../data/stock.service';
+import { stockOfLines } from '../data/stock-of-lines';
 import { OpensDirective } from '../../../shared/components/record-link';
 import { roundTyped } from '@virtex/shared/money';
 import type { ProductChoice } from '@virtex/shared/types';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 export const STOCK_DOCUMENT_TONE: Record<StockDocumentStatus, VxTone> = {
   DRAFT: 'draft',
@@ -139,14 +141,51 @@ export class InventoryAdjustmentFormPage implements OnInit {
     lines: this.fb.array([]),
   });
 
-  readonly current = signal<InventoryAdjustment | null>(null);
-  readonly warehouses = signal<Warehouse[]>([]);
+  private readonly recordRead = refreshable(() => this.stock.adjustment(this.id()!), {
+    answered: (adjustment) => {
+      this.fill(adjustment);
+      this.offerRecovery();
+    },
+  });
+  readonly current = computed<InventoryAdjustment | null>(() => this.recordRead.value() ?? null);
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list(), {
+    answered: (rows) => {
+      if (!this.form.value.warehouseId && !this.id()) {
+        // The default warehouse first: most counts happen where most stock is — unless the
+        // adjustment was opened from a product, which goes where that product is held.
+        const preferred = rows.find((warehouse) => warehouse.isDefault && warehouse.isActive) ?? rows.find((w) => w.isActive);
+        if (preferred) this.form.patchValue({ warehouseId: preferred.id });
+        if (this.productId()) this.whereHeldRead.load();
+      }
+    },
+  });
+  readonly warehouses = computed<Warehouse[]>(() =>
+    (this.warehousesRead.value() ?? []).filter((warehouse) => warehouse.isActive || warehouse.id === this.form.value.warehouseId),
+  );
+  /** Opened from a product: goes to the warehouse that holds it, so the line shows a real balance. */
+  private readonly whereHeldRead = refreshable(() => this.stock.onHand({ productId: this.productId()!, limit: 50 }), {
+    answered: ({ items }) => {
+      const [best] = [...items].sort((a, b) => Number(b.quantityOnHand) - Number(a.quantityOnHand));
+      if (!best || !this.warehouses().some((warehouse) => warehouse.id === best.warehouseId)) return;
+      this.form.patchValue({ warehouseId: best.warehouseId });
+      this.form.markAsPristine();
+    },
+  });
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
-  /** What the chosen warehouse holds of each line's product, by line index. */
-  readonly onHand = signal<Record<number, number | null>>({});
+  /** What the chosen warehouse holds of each line's product, or of the lot the line names (V4). */
+  protected readonly stockHeld = stockOfLines(() =>
+    this.lines.controls.map(({ value }) => ({
+      productId: value.productId as string,
+      warehouseId: this.form.getRawValue().warehouseId as string,
+      lot: (value.lots as DocumentLot[] | undefined)?.[0],
+    })),
+  );
+  readonly onHand = this.stockHeld.held;
   /** Whether the chosen date can be posted to, checked as soon as it is chosen. */
-  readonly dateReadiness = signal<AdjustmentDateReadiness | null>(null);
+  private readonly postingDate = signal<string>('');
+  private readonly dateRead = refreshable(() => this.stock.adjustmentDateReadiness(this.postingDate()));
+  readonly dateReadiness = computed<AdjustmentDateReadiness | null>(() => this.dateRead.value() ?? null);
   /** Lines whose balance moved since the count, when posting was refused for it. */
   readonly conflicts = signal<BalanceConflict[] | null>(null);
   /** A copy of unsaved work found in this browser, waiting for the person to keep or drop it. */
@@ -231,30 +270,12 @@ export class InventoryAdjustmentFormPage implements OnInit {
     this.form
       .get('warehouseId')
       ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.refreshOnHand());
-    this.warehousesApi.list().subscribe({
-      next: (rows) => {
-        this.warehouses.set(rows.filter((warehouse) => warehouse.isActive || warehouse.id === this.form.value.warehouseId));
-        if (!this.form.value.warehouseId && !this.id()) {
-          // The default warehouse first: most counts happen where most stock is — unless the
-          // adjustment was opened from a product, which goes where that product is held.
-          const preferred = rows.find((warehouse) => warehouse.isDefault && warehouse.isActive) ?? rows.find((w) => w.isActive);
-          if (preferred) this.form.patchValue({ warehouseId: preferred.id });
-          if (this.productId()) this.placeAtProductWarehouse(this.productId()!);
-        }
-      },
-      // Someone who may read adjustments but not warehouses still sees the document's own name.
-      error: () => this.warehouses.set([]),
-    });
+      .subscribe(() => this.stockHeld.refresh());
+    this.warehousesRead.load();
     this.form
       .get('date')
-      ?.valueChanges.pipe(
-        debounceTime(250),
-        distinctUntilChanged(),
-        switchMap((date: string) => (date ? this.stock.adjustmentDateReadiness(date).pipe(catchError(() => of(null))) : of(null))),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((readiness) => this.dateReadiness.set(readiness));
+      ?.valueChanges.pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((date: string) => this.checkDate(date));
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
       this.revision.update((n) => n + 1);
       // The summary follows the form: a fixed problem leaves it as soon as it is fixed.
@@ -267,37 +288,23 @@ export class InventoryAdjustmentFormPage implements OnInit {
     const id = this.id();
     this.autosave = new DraftAutosave(`inventory-adjustment.${this.organization.slug() ?? 'org'}.${id ?? 'new'}`);
     if (id) {
-      this.stock.adjustment(id).subscribe({
-        next: (adjustment) => {
-          this.load(adjustment);
-          this.offerRecovery();
-        },
-        error: () => undefined, // The form itself says why its record is not here.
-      });
+      this.recordRead.load();
     } else {
       this.addLine(this.productId() ?? '');
-      this.stock.adjustmentDateReadiness(this.form.value.date).pipe(catchError(() => of(null))).subscribe((r) => this.dateReadiness.set(r));
+      this.checkDate(this.form.value.date);
       this.offerRecovery();
     }
   }
 
   addLine(productId = ''): void {
     this.lines.push(this.lineGroup({ productId }));
-    if (productId) this.refreshOnHand(this.lines.length - 1);
+    if (productId) this.stockHeld.refresh(this.lines.length - 1);
+    else this.stockHeld.follow();
   }
 
   removeLine(index: number): void {
     this.lines.removeAt(index);
-    const shift = <T>(record: Record<number, T>): Record<number, T> => {
-      const out: Record<number, T> = {};
-      Object.entries(record).forEach(([key, value]) => {
-        const n = Number(key);
-        if (n < index) out[n] = value;
-        else if (n > index) out[n - 1] = value;
-      });
-      return out;
-    };
-    this.onHand.set(shift(this.onHand()));
+    this.stockHeld.follow();
     this.form.markAsDirty();
   }
 
@@ -466,7 +473,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
     this.form.patchValue({ date: value.date, warehouseId: value.warehouseId, reason: value.reason, notes: value.notes });
     this.form.markAsDirty();
     this.tab?.markDirty(true);
-    this.refreshOnHand();
+    this.stockHeld.refresh();
     this.recovered.set(null);
   }
 
@@ -477,27 +484,16 @@ export class InventoryAdjustmentFormPage implements OnInit {
 
   // ── Internals ─────────────────────────────────────────────────────────────
 
+  private checkDate(date: string): void {
+    this.postingDate.set(date);
+    if (date) this.dateRead.load();
+    else this.dateRead.clear();
+  }
+
   private offerRecovery(): void {
     if (!this.editable()) return;
     const stored = this.autosave?.load();
     if (stored) this.recovered.set({ savedAt: stored.savedAt });
-  }
-
-  /** Opened from a product: go to the warehouse that holds it, so the line shows a real balance. */
-  private placeAtProductWarehouse(productId: string): void {
-    this.stock
-      .onHand({ productId, limit: 50 })
-      .pipe(catchError(() => of(null)))
-      .subscribe((result) => {
-        const rows = result?.items ?? [];
-        if (rows.length === 0) return;
-        const best = [...rows].sort((a, b) => Number(b.quantityOnHand) - Number(a.quantityOnHand))[0];
-        if (this.warehouses().some((warehouse) => warehouse.id === best.warehouseId)) {
-          this.form.patchValue({ warehouseId: best.warehouseId });
-          this.form.markAsPristine();
-        }
-        this.refreshOnHand();
-      });
   }
 
   private estimate(index: number, line: { countedQuantity: unknown; quantityChange: unknown; unitCost: unknown; newUnitCost: unknown }): LineFigures {
@@ -628,45 +624,9 @@ export class InventoryAdjustmentFormPage implements OnInit {
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         const index = this.lines.controls.indexOf(group);
-        if (index >= 0) this.refreshOnHand(index);
+        if (index >= 0) this.stockHeld.refresh(index);
       });
     return group;
-  }
-
-  /** What the warehouse holds of the line's product (or of every line's), from the register. */
-  protected refreshOnHand(index?: number): void {
-    const warehouseId = this.form.value.warehouseId as string;
-    const indexes = index === undefined ? this.lines.controls.map((_, i) => i) : [index];
-    for (const i of indexes) {
-      const productId = this.lines.at(i)?.value.productId as string;
-      if (!productId || !warehouseId) {
-        this.onHand.update((all) => ({ ...all, [i]: null }));
-        continue;
-      }
-      // A line of one lot counts what that lot holds here (V4); a new lot holds nothing yet.
-      const [lot] = (this.lines.at(i)?.value.lots as DocumentLot[] | undefined) ?? [];
-      const held$: Observable<number | null> = lot
-        ? this.stock.availableLots(productId, { warehouseId, sellableOnly: false }).pipe(
-            map((rows) => {
-              const code = lot.code?.trim().toUpperCase();
-              const found = rows.find((row) => (lot.lotId ? row.id === lot.lotId : row.code.toUpperCase() === code));
-              return Number(found?.quantityOnHand ?? 0);
-            }),
-            catchError(() => of(null)),
-          )
-        : this.stock.onHand({ productId, warehouseId, includeZero: true, limit: 1 }).pipe(
-            map((result) => Number(result.items[0]?.quantityOnHand ?? 0)),
-            catchError(() => of(null)),
-          );
-      held$.subscribe((held) => {
-        // A late answer for a line that has since changed product, lot or warehouse is dropped.
-        const [current] = (this.lines.at(i)?.value.lots as DocumentLot[] | undefined) ?? [];
-        if (this.lines.at(i)?.value.productId !== productId || this.form.value.warehouseId !== warehouseId) return;
-        if ((current?.lotId ?? current?.code ?? null) !== (lot?.lotId ?? lot?.code ?? null)) return;
-        this.onHand.update((all) => ({ ...all, [i]: held }));
-        this.revision.update((n) => n + 1);
-      });
-    }
   }
 
   private balanceConflicts(error: unknown): BalanceConflict[] | null {
@@ -691,11 +651,14 @@ export class InventoryAdjustmentFormPage implements OnInit {
   }
 
   private load(adjustment: InventoryAdjustment): void {
-    this.current.set(adjustment);
+    this.recordRead.set(adjustment);
+    this.fill(adjustment);
+  }
+
+  private fill(adjustment: InventoryAdjustment): void {
     this.tab?.setTitle(adjustment.number);
     this.lines.clear({ emitEvent: false });
-    const held: Record<number, number | null> = {};
-    (adjustment.lines ?? []).forEach((line, index) => {
+    (adjustment.lines ?? []).forEach((line) => {
       this.lines.push(
         this.lineGroup({
           productId: line.productId,
@@ -715,9 +678,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
         }),
         { emitEvent: false },
       );
-      held[index] = line.onHand ?? line.quantityBefore ?? null;
     });
-    this.onHand.set(held);
     this.form.patchValue(
       {
         date: String(adjustment.date).slice(0, 10),
@@ -727,13 +688,16 @@ export class InventoryAdjustmentFormPage implements OnInit {
       },
       { emitEvent: false },
     );
+    this.stockHeld.state((adjustment.lines ?? []).map((line) => line.onHand ?? line.quantityBefore));
     if (this.editable()) {
       this.form.enable({ emitEvent: false });
-      this.refreshOnHand();
+      this.stockHeld.refresh();
     } else {
       this.form.disable({ emitEvent: false });
     }
-    this.dateReadiness.set(adjustment.readiness?.date ?? null);
+    this.postingDate.set(String(adjustment.date).slice(0, 10));
+    if (adjustment.readiness?.date) this.dateRead.set(adjustment.readiness.date);
+    else this.dateRead.clear();
     this.form.markAsPristine();
     this.form.markAsUntouched();
     this.problems.set([]);

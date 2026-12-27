@@ -25,6 +25,7 @@ import { CanvasEdge, CanvasNode, CanvasPrefs, WorkflowCanvasComponent } from '..
 import { setSummaryLocale, summarizePredicate } from '../designer/predicate-summary';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const REFRESH_MS = 15000;
 const REPLAY_STEP_MS = 650;
@@ -88,9 +89,17 @@ export class WorkflowInstancePage {
 
   private readonly canvas = viewChild(WorkflowCanvasComponent);
 
-  readonly detail = signal<WorkflowInstanceDetail | null>(null);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly detailRead = refreshable(() => this.service.getInstance(this.id()), {
+    failed: 'workflow_engine.load_failed',
+    answered: (detail) => {
+      // Two runs of the same process open side by side must not read the same: the subject, else when it started.
+      const what = detail.instance.subject?.label || this.format.date(detail.instance.createdAt, 'dateTime');
+      this.tab?.setTitle(`${detail.definition?.name ?? this.translate.instant('workflow_engine.nav.instances')} · ${what}`);
+    },
+    // A running one moves on its own (timers, other people's answers).
+    again: (detail) => detail.instance.status === 'RUNNING' && REFRESH_MS,
+  });
+  readonly detail = computed<WorkflowInstanceDetail | null>(() => this.detailRead.value() ?? null);
   readonly busy = signal(false);
   readonly sideTab = signal<'summary' | 'data' | 'history'>('summary');
   /** Replay: how many transitions are shown; null shows them all. */
@@ -277,14 +286,9 @@ export class WorkflowInstancePage {
   constructor() {
     effect(() => setSummaryLocale(this.localeStore.locale()));
     effect(() => {
-      const id = this.id();
-      if (id) untracked(() => this.load(id));
+      if (this.id()) this.detailRead.load();
     });
 
-    // A running instance moves on its own (timers, other people's answers): keep it current.
-    const timer = setInterval(() => {
-      if (this.isRunning() && document.visibilityState === 'visible' && this.replayCursor() === null && !this.busy()) this.load(this.id(), true);
-    }, REFRESH_MS);
     let replay: ReturnType<typeof setInterval> | null = null;
     effect(() => {
       const cursor = this.replayCursor();
@@ -302,29 +306,7 @@ export class WorkflowInstancePage {
       });
     });
     inject(DestroyRef).onDestroy(() => {
-      clearInterval(timer);
       if (replay) clearInterval(replay);
-    });
-  }
-
-  load(id: string, quiet = false): void {
-    if (!id) return;
-    if (!quiet) {
-      this.loading.set(true);
-      this.error.set(null);
-    }
-    this.service.getInstance(id).subscribe({
-      next: (detail) => {
-        this.detail.set(detail);
-        this.loading.set(false);
-        // Two runs of the same process open side by side must not read the same: the subject, else when it started.
-        const what = detail.instance.subject?.label || this.format.date(detail.instance.createdAt, 'dateTime');
-        this.tab?.setTitle(`${detail.definition?.name ?? this.translate.instant('workflow_engine.nav.instances')} · ${what}`);
-      },
-      error: (err: unknown) => {
-        if (!quiet) this.error.set(this.notifications.httpErrorMessage(err, 'workflow_engine.load_failed'));
-        this.loading.set(false);
-      },
     });
   }
 
@@ -346,12 +328,12 @@ export class WorkflowInstancePage {
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('workflow_engine.cancelled');
-        this.load(instance.id, true);
+        this.detailRead.load();
       },
       error: (err: unknown) => {
         this.busy.set(false);
         this.notifications.showHttpError(err, 'workflow_engine.cancel_failed');
-        this.load(instance.id, true);
+        this.detailRead.load();
       },
     });
   }
@@ -366,7 +348,7 @@ export class WorkflowInstancePage {
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('workflow_engine.retried');
-        this.load(instance.id, true);
+        this.detailRead.load();
       },
       error: (err: unknown) => {
         this.busy.set(false);

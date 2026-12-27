@@ -70,7 +70,7 @@
       </form>
     }
 
-    @if (loading()) {
+    @if (rangesRead.loading()) {
       <p class="section-note">{{ 'common.loading' | translate }}</p>
     } @else if (ranges().length === 0) {
       <p class="section-note">{{ 'settings.pages.einvoicing.no_ranges' | vxNone }}</p>

@@ -7,10 +7,10 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
-import { NotificationService } from '../../../core/services/notification';
 import { STOCK_LOT_STATUSES, StockLotRow, StockLotStatus, StockService } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** The expiry windows the screen offers: the ones a pharmacy or a grocer plans with. */
 export const EXPIRY_WINDOWS = ['', 'expired', '30', '60', '90', '180'] as const;
@@ -43,7 +43,6 @@ function dayFromToday(days: number): string {
 export class StockLotsPage implements OnInit {
   private readonly stock = inject(StockService);
   private readonly warehousesApi = inject(WarehousesService);
-  private readonly notifications = inject(NotificationService);
 
   /** From the URL. */
   readonly productId = input<string>();
@@ -54,39 +53,10 @@ export class StockLotsPage implements OnInit {
   protected readonly windows = EXPIRY_WINDOWS;
   protected readonly tone = LOT_STATUS_TONE;
 
-  readonly rows = signal<StockLotRow[]>([]);
-  readonly warehouses = signal<Warehouse[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly total = signal(0);
-  readonly page = signal(1);
-  readonly limit = signal(100);
-  readonly status = signal<StockLotStatus | ''>('');
-  readonly warehouseFilter = signal('');
-  readonly window = signal<ExpiryWindow>('');
-  readonly search = signal('');
-  readonly includeEmpty = signal(false);
-
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
-  readonly narrowed = computed(() => Boolean(this.productId()));
-
-  ngOnInit(): void {
-    this.warehouseFilter.set(this.warehouseId() ?? '');
-    const expiring = this.expiring() as ExpiryWindow | undefined;
-    if (expiring && (EXPIRY_WINDOWS as readonly string[]).includes(expiring)) this.window.set(expiring);
-    this.warehousesApi.list().subscribe({
-      next: (rows) => this.warehouses.set(rows),
-      error: () => this.warehouses.set([]),
-    });
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    const window = this.window();
-    this.stock
-      .lots({
+  protected readonly lotsRead = refreshable(
+    () => {
+      const window = this.window();
+      return this.stock.lots({
         productId: this.productId() || null,
         warehouseId: this.warehouseFilter() || null,
         status: this.status() || null,
@@ -95,28 +65,41 @@ export class StockLotsPage implements OnInit {
         includeEmpty: this.includeEmpty() || undefined,
         page: this.page(),
         limit: this.limit(),
-      })
-      .subscribe({
-        next: (result) => {
-          this.rows.set(result.items);
-          this.total.set(result.total);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'inventory.lots.load_failed'));
-          this.loading.set(false);
-        },
       });
+    },
+    { failed: 'inventory.lots.load_failed' },
+  );
+  readonly rows = computed<StockLotRow[]>(() => this.lotsRead.value()?.items ?? []);
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list());
+  readonly warehouses = computed<Warehouse[]>(() => this.warehousesRead.value() ?? []);
+  readonly total = computed(() => this.lotsRead.latest()?.total ?? 0);
+  readonly page = signal(1);
+  readonly limit = signal(100);
+  readonly status = signal<StockLotStatus | ''>('');
+  readonly warehouseFilter = signal('');
+  readonly window = signal<ExpiryWindow>('');
+  readonly search = signal('');
+  readonly includeEmpty = signal(false);
+
+  readonly empty = computed(() => !this.lotsRead.loading() && this.rows().length === 0);
+  readonly narrowed = computed(() => Boolean(this.productId()));
+
+  ngOnInit(): void {
+    this.warehouseFilter.set(this.warehouseId() ?? '');
+    const expiring = this.expiring() as ExpiryWindow | undefined;
+    if (expiring && (EXPIRY_WINDOWS as readonly string[]).includes(expiring)) this.window.set(expiring);
+    this.warehousesRead.load();
+    this.lotsRead.load();
   }
 
   applyFilters(): void {
     this.page.set(1);
-    this.load();
+    this.lotsRead.load();
   }
 
   goToPage(page: number): void {
     this.page.set(page);
-    this.load();
+    this.lotsRead.load();
   }
 
   changePageSize(size: number): void {

@@ -8,9 +8,7 @@ import {
   input,
   model,
   signal,
-  viewChild,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+  viewChild, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import {
@@ -25,13 +23,12 @@ import {
   User,
   type LucideIconData,
 } from 'lucide-angular';
-import { EMPTY, Subject, of } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 import { ambientRead } from '../../../../core/http/reads/read-failure';
 import { SearchResultGroup, SearchService } from '../../../../core/services/search.service';
 import { SearchResultTextService } from '../../../../core/services/search-result-text.service';
 import { VxSpinnerComponent } from '../../../../shared/components/feedback';
 import { RecordLinkDirective } from '../../../../shared/components/record-link';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 const GROUP_ICONS: Record<string, LucideIconData> = { customers: User, products: Box, invoices: Receipt };
 
@@ -66,50 +63,19 @@ export class GlobalSearchComponent {
   /** Compact only: it has the whole bar. Whoever draws the bar gives it up. */
   readonly expanded = model(false);
 
-  protected readonly results = signal<SearchResultGroup[]>([]);
+  private readonly query = signal('');
+  protected readonly resultsRead = refreshable(() => this.search.search(this.query(), ambientRead()), { answered: () => this.text.prepare() });
+  protected readonly results = computed<SearchResultGroup[]>(() => this.resultsRead.value() ?? []);
   protected readonly showsResults = signal(false);
-  protected readonly loading = signal(false);
-  /** The last search did not come back: «no results» is not known. */
-  protected readonly failed = signal(false);
 
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private readonly opener = viewChild<ElementRef<HTMLButtonElement>>('opener');
-  private readonly typed = new Subject<string>();
 
   protected readonly SearchIcon = Search;
   protected readonly BackIcon = ArrowLeft;
   protected readonly NothingIcon = FileSearch;
   protected readonly OpenIcon = ChevronRight;
   protected readonly AllIcon = ArrowRight;
-
-  constructor() {
-    this.typed
-      .pipe(
-        debounceTime(300),
-        map((query) => query.trim()),
-        distinctUntilChanged(),
-        switchMap((query) => {
-          this.showsResults.set(query !== '');
-          this.loading.set(query !== '');
-          this.failed.set(false);
-          if (!query) {
-            this.results.set([]);
-            return EMPTY;
-          }
-          return this.search.search(query, ambientRead()).pipe(
-            catchError(() => {
-              this.failed.set(true);
-              return of<SearchResultGroup[]>([]);
-            }),
-          );
-        }),
-        takeUntilDestroyed(),
-      )
-      .subscribe((results) => {
-        this.results.set(results);
-        this.loading.set(false);
-      });
-  }
 
   /** Puts the cursor in the field, with what it holds selected, ready to type over. */
   focus(): void {
@@ -124,7 +90,12 @@ export class GlobalSearchComponent {
   }
 
   protected type(query: string): void {
-    this.typed.next(query);
+    const asked = query.trim();
+    if (asked === this.query()) return;
+    this.query.set(asked);
+    this.showsResults.set(asked !== '');
+    if (asked) this.resultsRead.loadSoon();
+    else this.resultsRead.clear();
   }
 
   protected resume(): void {

@@ -16,7 +16,6 @@ import {
 } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  AuthorityEnvironment,
   AuthorityStatus,
   AuthoritySuspension,
   FiscalEnvironment,
@@ -25,7 +24,7 @@ import {
   SubmissionHistory,
   WaitingDocument,
 } from '../../data/fiscal-settings.service';
-import { CountryService } from '../../../../core/services/country.service';
+import { CountryPackService } from '../../../../core/api/country-pack.service';
 import { InvoicingContext } from '../../../../core/services/invoices';
 import { StepUpService } from '../../../../core/services/step-up.service';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
@@ -36,6 +35,7 @@ import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { StepUpSubject, authorization } from '../../../../core/services/step-up-actions';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
   TEST: 'settings.fiscal.authority.env_test',
@@ -87,7 +87,7 @@ export class AuthorityConductCardComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly stepUp = inject(StepUpService);
   private readonly viewContainerRef = inject(ViewContainerRef);
-  private readonly countries = inject(CountryService);
+  private readonly countryPack = inject(CountryPackService);
   private readonly format = inject(FormatService);
   private readonly locale = inject(LocaleStore);
 
@@ -97,20 +97,29 @@ export class AuthorityConductCardComponent implements OnInit {
   /** What the page already knows of the company's market: the authority is named from it. */
   readonly context = input<InvoicingContext | null>(null);
 
-  readonly environment = signal<FiscalEnvironment | null>(null);
-  readonly offered = signal<FiscalEnvironment[]>([]);
-  readonly limitations = signal<Partial<Record<FiscalEnvironment, string[]>>>({});
-  readonly suspension = signal<AuthoritySuspension | null>(null);
+  private readonly environmentRead = refreshable(() => this.api.authorityEnvironment());
+  readonly environment = computed<FiscalEnvironment | null>(() => this.environmentRead.value()?.environment ?? null);
+  readonly offered = computed<FiscalEnvironment[]>(() => this.environmentRead.value()?.offered ?? []);
+  readonly limitations = computed<Partial<Record<FiscalEnvironment, string[]>>>(() => this.environmentRead.value()?.limitations ?? {});
+  protected readonly suspensionRead = refreshable(() => this.api.authoritySuspension());
+  readonly suspension = computed<AuthoritySuspension | null>(() => this.suspensionRead.value()?.suspension ?? null);
+  protected readonly statusRead = refreshable(() => this.api.authorityStatus());
   /** Where the exchange stands; null until read, or where it could not be. */
-  readonly status = signal<AuthorityStatus | null>(null);
-  readonly refreshing = signal(false);
-  readonly review = signal<SubmissionForReview[]>([]);
+  readonly status = computed<AuthorityStatus | null>(() => this.statusRead.value() ?? null);
+  protected readonly reviewRead = refreshable(() => this.api.submissionsForReview());
+  readonly review = computed<SubmissionForReview[]>(() => this.reviewRead.value() ?? []);
   readonly busy = signal(false);
   /** The row whose history is open, and that history once loaded. */
   readonly historyOf = signal<string | null>(null);
-  readonly history = signal<SubmissionHistory | null>(null);
+  private readonly historyRead = refreshable(() => this.api.submissionHistory(this.historyOf() ?? ''), {
+    refused: (reason) => {
+      this.historyOf.set(null);
+      this.notifications.showHttpError(reason, 'settings.fiscal.authority.history_failed');
+    },
+  });
+  readonly history = computed<SubmissionHistory | null>(() => this.historyRead.value() ?? null);
   readonly fiscalAuthority = computed(
-    () => this.context()?.fiscalAuthority || this.countries.currentCountry()?.fiscalAuthority || '—',
+    () => this.context()?.fiscalAuthority || this.countryPack.pack()?.fiscalAuthority || '—',
   );
 
   /** Nothing to choose where the market offers a single environment, or none. */
@@ -131,54 +140,15 @@ export class AuthorityConductCardComponent implements OnInit {
   }
 
   load(): void {
-    this.api
-      .authorityEnvironment()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (view) => this.show(view),
-        error: () => {
-          this.offered.set([]);
-          this.limitations.set({});
-        },
-      });
-    this.api
-      .authoritySuspension()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (view) => this.suspension.set(view.suspension), error: () => this.suspension.set(null) });
-    this.loadStatus();
-    this.api
-      .submissionsForReview()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (rows) => this.review.set(rows), error: () => this.review.set([]) });
-  }
-
-  /** Read again whether the authority answers and what waits for it. */
-  loadStatus(): void {
-    this.refreshing.set(true);
-    this.api
-      .authorityStatus()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (status) => {
-          this.refreshing.set(false);
-          this.status.set(status);
-        },
-        error: () => {
-          this.refreshing.set(false);
-          this.status.set(null);
-        },
-      });
+    this.environmentRead.load();
+    this.suspensionRead.load();
+    this.statusRead.load();
+    this.reviewRead.load();
   }
 
   /** Down as the company's own exchanges found it, or as the authority says of itself. */
   isDown(status: AuthorityStatus): boolean {
     return status.exchange.unreachableSince !== null || status.exchange.announcedAvailable === false;
-  }
-
-  private show(view: AuthorityEnvironment): void {
-    this.environment.set(view.environment);
-    this.offered.set(view.offered);
-    this.limitations.set(view.limitations ?? {});
   }
 
   async choose(next: FiscalEnvironment): Promise<void> {
@@ -198,7 +168,7 @@ export class AuthorityConductCardComponent implements OnInit {
       .subscribe({
         next: (view) => {
           this.busy.set(false);
-          this.show(view);
+          this.environmentRead.set(view);
           this.notifications.showSuccess('settings.fiscal.authority.changed');
           this.load();
         },
@@ -288,25 +258,9 @@ export class AuthorityConductCardComponent implements OnInit {
   }
 
   toggleHistory(row: SubmissionForReview): void {
-    if (this.historyOf() === row.id) {
-      this.historyOf.set(null);
-      this.history.set(null);
-      return;
-    }
-    this.historyOf.set(row.id);
-    this.history.set(null);
-    this.api
-      .submissionHistory(row.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (history) => {
-          if (this.historyOf() === row.id) this.history.set(history);
-        },
-        error: (error) => {
-          this.historyOf.set(null);
-          this.notifications.showHttpError(error, 'settings.fiscal.authority.history_failed');
-        },
-      });
+    this.historyRead.clear();
+    this.historyOf.update((open) => (open === row.id ? null : row.id));
+    if (this.historyOf()) this.historyRead.load();
   }
 
   /**

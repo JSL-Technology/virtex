@@ -1,27 +1,31 @@
-import { Component, OnInit, inject, linkedSignal, signal, viewChild } from '@angular/core';
+import { Component, OnInit, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FORMAT_PIPES, LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
 import { Database, FileSpreadsheet, LucideAngularModule, PanelRight, RefreshCw, Save } from 'lucide-angular';
 import { firstValueFrom, forkJoin, of } from 'rxjs';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 import { NotificationService } from '../../../../core/services/notification';
 import { ViewportService } from '../../../../core/services/viewport.service';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
-import { VxErrorStateComponent } from '../../../../shared/components/feedback';
+import { VxErrorStateComponent, VxSpinnerComponent } from '../../../../shared/components/feedback';
 import { EditOnlyDirective } from '../../../../shared/directives/edit-only.directive';
 import { DatasheetGridComponent, SelectedCell } from '../../components/datasheet-grid.component';
 import { DatasheetSidebarComponent } from '../../components/datasheet-sidebar.component';
-import { DatasheetSheet, DatasheetVariablesService, ERPVariable } from '../../services/datasheet-variables.service';
+import { DatasheetVariablesService, ERPVariable } from '../../services/datasheet-variables.service';
 
 @Component({
   selector: 'app-datasheet-editor',
   standalone: true,
-  imports: [DatasheetGridComponent, DatasheetSidebarComponent, EditOnlyDirective, LucideAngularModule, TranslateModule, VxErrorStateComponent, ...FORMAT_PIPES],
+  imports: [DatasheetGridComponent, DatasheetSidebarComponent, EditOnlyDirective, LucideAngularModule, TranslateModule, VxErrorStateComponent, VxSpinnerComponent, ...FORMAT_PIPES],
   styleUrl: './datasheet-editor.page.scss',
   template: `
-    @if (loadError(); as error) {
-      <vx-error-state [titleKey]="error" (retry)="open()" />
+    @if (bookRead.error(); as message) {
+      <vx-error-state [titleKey]="message" (retry)="bookRead.load()" />
+    }
+    @if (bookRead.loading()) {
+      <vx-spinner />
     }
     @if (book(); as book) {
       <div class="editor-container">
@@ -164,41 +168,41 @@ export class DatasheetEditorPage implements OnInit {
   protected readonly takenAt = signal<string | null>(null);
 
   /**
-   * The book could not be read. The grid would then be blank under the real book's id, and saving
-   * it would replace the person's cells with nothing: the editor is not shown and does not save.
+   * What the grid is built with: the figures it can use and the sheet it opens on. There is no editor
+   * until both are known, nor if they could not be read: the grid would be blank under the real
+   * book's id, and saving it would replace the person's cells with nothing.
    */
-  readonly loadError = signal<string | null>(null);
-
-  /**
-   * What the grid is built with, once: the figures it can use and the sheet it opens on. `null` until
-   * both are known, so that what is on the grid is always the book and saving it saves the book.
-   */
-  protected readonly book = signal<{ variables: ERPVariable[]; sheet: DatasheetSheet | null } | null>(null);
+  protected readonly bookRead = refreshable(
+    () => {
+      const id = this.route.snapshot.paramMap.get('id');
+      return forkJoin({
+        variables: this.variablesService.getVariables(),
+        saved: id && id !== 'new' ? this.variablesService.getBook(id) : of(null),
+      });
+    },
+    {
+      failed: 'datasheets.load_failed',
+      answered: ({ saved }) => {
+        const sheet = saved?.sheets?.[0];
+        this.bookId = saved?.id;
+        this.sheetId = sheet?.id;
+        this.bookName.set(saved?.name ?? this.translate.instant('datasheets.untitled_book'));
+        //  La hoja se llama por su nombre, no por el UUID con el que se abrió la pestaña.
+        if (saved) this.tab?.setTitle(saved.name);
+        this.takenAt.set(saved?.mode === 'snapshot' ? (sheet?.snapshot?.takenAt ?? new Date().toISOString()) : null);
+      },
+    },
+  );
+  protected readonly book = computed(() => {
+    const read = this.bookRead.value();
+    return read && { variables: read.variables, sheet: read.saved?.sheets?.[0] ?? null };
+  });
   private bookId: string | undefined;
   private sheetId: string | undefined;
 
   ngOnInit(): void {
     if (this.access.canEdit()) this.tab?.registerSaveHandler(() => this.saveBook());
-    void this.open();
-  }
-
-  protected async open(): Promise<void> {
-    this.loadError.set(null);
-    const id = this.route.snapshot.paramMap.get('id');
-    const saved = id && id !== 'new' ? this.variablesService.getBook(id) : of(null);
-    try {
-      const [variables, book] = await firstValueFrom(forkJoin([this.variablesService.getVariables(), saved]));
-      const sheet = book?.sheets?.[0] ?? null;
-      this.bookId = book?.id;
-      this.sheetId = sheet?.id;
-      this.bookName.set(book?.name ?? this.translate.instant('datasheets.untitled_book'));
-      //  La hoja se llama por su nombre, no por el UUID con el que se abrió la pestaña.
-      if (book) this.tab?.setTitle(book.name);
-      this.takenAt.set(book?.mode === 'snapshot' ? (sheet?.snapshot?.takenAt ?? new Date().toISOString()) : null);
-      this.book.set({ variables, sheet });
-    } catch (error) {
-      this.loadError.set(this.notificationService.httpErrorMessage(error, 'datasheets.load_failed'));
-    }
+    this.bookRead.load();
   }
 
   /** A snapshot keeps the figures as they are now; going live asks for today's. */

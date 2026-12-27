@@ -1,12 +1,13 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, signal, inject, computed } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, of, throwError } from 'rxjs';
-import { map, catchError, tap } from 'rxjs/operators';
+import { map, catchError } from 'rxjs/operators';
 import { Plan } from '../models/plan.model';
 import { IS_PUBLIC_API } from '../tokens/http-context.tokens';
 import { environment } from '../../../environments/environment';
 import { NotificationService } from './notification';
+import { refreshable } from '../http/reads/refreshable';
 
 export interface BillingPaymentMethod {
   brand: string;
@@ -55,8 +56,6 @@ export interface BillingInvoice {
   hostedUrl: string | null;
 }
 
-export type PlansLoadState = 'loading' | 'loaded' | 'error';
-
 /** One row of `GET /saas/usage`: a metered quota, or a capability the plan includes or not. */
 export type UsageMetric =
   | { resource: string; type: 'numeric'; used: number; limit: number; isUnlimited: boolean; period: 'monthly' | 'lifetime' }
@@ -70,60 +69,38 @@ export class BillingService {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
 
-  readonly plans = signal<Plan[]>([]);
-  readonly plansState = signal<PlansLoadState>('loading');
+  /** The market the catalogue is quoted for; '' while it is not known, and then in the base currency. */
+  private readonly market = signal('');
 
-  /** The market the catalogue is currently quoted for; remembered across reloads. */
-  private country?: string;
-
-  constructor() {
-    this.loadPlans();
-  }
+  // Public on purpose: plans are shown on the unauthenticated registration page. IS_PUBLIC_API tells
+  // the auth interceptor NOT to attempt a token refresh or a forced logout if this ever 401s, which
+  // bounced an anonymous visitor to /auth/login just for viewing plans.
+  readonly plansRead = refreshable(() =>
+    this.http.get<Plan[]>(`${this.apiUrl}/saas/plans`, {
+      params: this.market() ? { country: this.market() } : {},
+      context: new HttpContext().set(IS_PUBLIC_API, true),
+    }),
+  );
+  readonly plans = computed<Plan[]>(() => this.plansRead.value() ?? []);
 
   /**
-   * Load the catalogue for a market.
+   * The catalogue of a market.
    *
    * The country is not optional decoration: it decides the currency AND the amount, which the
-   * server resolves together from one table. Calling this without it — which is what the app did
-   * everywhere — meant every visitor was quoted the base currency while Checkout billed the
-   * market currency. Passing it is what makes the price on the card the price on the invoice.
+   * server resolves together from one table. Without it every visitor was quoted the base currency
+   * while Checkout billed the market's; so was a company choosing another plan in its settings.
    */
-  loadPlans(countryCode?: string): void {
-    this.plansState.set('loading');
-    this.country = countryCode ?? this.country;
-    // Public on purpose: plans are shown on the unauthenticated registration page.
-    // IS_PUBLIC_API tells the auth interceptor NOT to attempt a token refresh /
-    // forced logout if this ever 401s — otherwise an anonymous visitor gets
-    // bounced to /auth/login just for viewing plans.
-    this.http.get<Plan[]>(`${this.apiUrl}/saas/plans`, {
-      params: this.country ? { country: this.country } : {},
-      context: new HttpContext().set(IS_PUBLIC_API, true),
-    }).pipe(
-      tap(plans => {
-        this.plans.set(plans ?? []);
-        this.plansState.set('loaded');
-      }),
-      catchError(err => {
-        console.error('Failed to load plans', err);
-        this.plansState.set('error');
-        return of([]);
-      })
-    ).subscribe();
+  loadPlans(countryCode: string | null | undefined): void {
+    this.market.set((countryCode ?? '').toUpperCase());
+    this.plansRead.load();
   }
 
   getUsage(): Observable<UsageMetric[]> {
-    return this.http.get<UsageMetric[]>(`${this.apiUrl}/saas/usage`).pipe(
-      catchError(() => of([]))
-    );
+    return this.http.get<UsageMetric[]>(`${this.apiUrl}/saas/usage`);
   }
 
-  getOverview(): Observable<BillingOverview | null> {
-    return this.http.get<BillingOverview>(`${this.apiUrl}/payment/overview`).pipe(
-      catchError(err => {
-        console.error('Failed to load billing overview', err);
-        return of(null);
-      })
-    );
+  getOverview(): Observable<BillingOverview> {
+    return this.http.get<BillingOverview>(`${this.apiUrl}/payment/overview`);
   }
 
   /** Reconciles the org's plan after returning from Checkout (no webhook needed). */
@@ -150,12 +127,7 @@ export class BillingService {
   }
 
   getInvoices(): Observable<BillingInvoice[]> {
-    return this.http.get<BillingInvoice[]>(`${this.apiUrl}/payment/invoices`).pipe(
-      catchError(err => {
-        console.error('Failed to load invoices', err);
-        return of([]);
-      })
-    );
+    return this.http.get<BillingInvoice[]>(`${this.apiUrl}/payment/invoices`);
   }
 
   /**

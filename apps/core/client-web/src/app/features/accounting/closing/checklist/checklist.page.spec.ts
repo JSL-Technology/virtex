@@ -69,7 +69,10 @@ describe('ChecklistPage', () => {
 
   afterEach(() => {
     // The close assistant on the page asks for its own view; it has its own spec.
-    httpMock.match((request) => request.url.includes('/ai/close-assistant')).forEach((request) => request.flush(null));
+    httpMock
+      .match((request) => request.url.includes('/ai/close-assistant'))
+      .filter((request) => !request.cancelled)
+      .forEach((request) => request.flush(null));
     httpMock.verify();
   });
 

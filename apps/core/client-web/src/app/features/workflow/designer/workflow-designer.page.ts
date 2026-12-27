@@ -13,8 +13,7 @@ import {
   input,
   signal,
   untracked,
-  viewChild,
-} from '@angular/core';
+  viewChild, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   F_A11Y_CONFIG,
@@ -106,6 +105,8 @@ import {
   WorkflowCanvasComponent,
 } from './workflow-canvas.component';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { refreshable } from '../../../core/http/reads/refreshable';
+import { VxErrorStateComponent } from '../../../shared/components/feedback';
 
 type ControlScheme = 'default' | 'select' | 'scroll';
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
@@ -125,6 +126,9 @@ interface StoredPrefs extends CanvasPrefs {
 /** In-memory clipboard shared by every designer tab, for when the system clipboard is unavailable. */
 let sessionClipboard: DesignerClipboard | null = null;
 
+/** What a version is published by, whether or not it is the one on screen. */
+type Publishable = Pick<WorkflowDefinition, 'id' | 'name' | 'version'>;
+
 /**
  * The Business Workflow designer.
  *
@@ -143,6 +147,7 @@ let sessionClipboard: DesignerClipboard | null = null;
   selector: 'app-workflow-designer-page',
   standalone: true,
   imports: [
+    VxErrorStateComponent,
     NonePipe,
     VxDatePipe,
     TranslateModule,
@@ -239,9 +244,13 @@ export class WorkflowDesignerPage {
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly importInput = viewChild<ElementRef<HTMLInputElement>>('importInput');
 
-  readonly definition = signal<WorkflowDefinition | null>(null);
-  readonly loading = signal(true);
-  readonly loadError = signal<string | null>(null);
+  /** The version on screen: the one in the address, until another is opened in this same tab. */
+  private readonly shownId = linkedSignal(() => this.id());
+  protected readonly definitionRead = refreshable(() => this.service.getDefinition(this.shownId()), {
+    failed: 'workflow_engine.load_failed',
+    answered: (definition) => this.adopt(definition),
+  });
+  readonly definition = computed<WorkflowDefinition | null>(() => this.definitionRead.value() ?? null);
   readonly saveState = signal<SaveState>('saved');
   readonly lastSavedAt = signal<Date | null>(null);
   readonly publishing = signal(false);
@@ -261,12 +270,15 @@ export class WorkflowDesignerPage {
   readonly prefs = signal<StoredPrefs>(loadPrefs());
   readonly layoutMenuOpen = signal(false);
   readonly versionsOpen = signal(false);
-  readonly versions = signal<WorkflowVersionSummary[] | null>(null);
+  protected readonly versionsRead = refreshable(() => this.service.catalogue(), { failed: 'workflow_engine.load_failed' });
+  /** This process in the catalogue: its versions, and which one is live. */
+  private readonly catalogued = computed(() => this.versionsRead.value()?.find((item) => item.key === this.definition()?.key));
+  readonly versions = computed<WorkflowVersionSummary[] | null>(() => (this.versionsRead.value() ? (this.catalogued()?.versions ?? []) : null));
   /** Warnings the server wants acknowledged before publishing; the dialog is open while set. */
   readonly publishWarnings = signal<WorkflowIssue[] | null>(null);
   /** Whether the process has a live version other than this one (an archived one can be reactivated when not). */
-  readonly hasLiveVersion = signal(true);
-  private pendingPublish: { consent: Consent<'publish_process'>; rollback: boolean } | null = null;
+  readonly hasLiveVersion = computed(() => !this.versionsRead.value() || !!this.catalogued()?.published);
+  private pendingPublish: { what: Publishable; consent: Consent<'publish_process'>; rollback: boolean } | null = null;
 
   readonly canDesign = computed(() => this.auth.hasPermissions(['workflow_engine:design']));
   readonly readOnly = computed(() => {
@@ -453,8 +465,7 @@ export class WorkflowDesignerPage {
     this.applyScheme(this.prefs().scheme);
 
     effect(() => {
-      const id = this.id();
-      if (id) untracked(() => this.load(id));
+      if (this.shownId()) this.definitionRead.load();
     });
 
     // The tab's «unsaved changes» follows the store, never the DOM events of the inspector.
@@ -496,20 +507,7 @@ export class WorkflowDesignerPage {
 
   // ── Loading ─────────────────────────────────────────────────────────────────
 
-  private load(id: string): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.service.getDefinition(id).subscribe({
-      next: (definition) => this.apply(definition),
-      error: (err: unknown) => {
-        this.loadError.set(this.notifications.httpErrorMessage(err, 'workflow_engine.load_failed'));
-        this.loading.set(false);
-      },
-    });
-  }
-
-  private apply(definition: WorkflowDefinition): void {
-    this.definition.set(definition);
+  private adopt(definition: WorkflowDefinition): void {
     const graph = definition.graph ?? { nodes: [], edges: [] };
     this.store.load({
       name: definition.name,
@@ -524,11 +522,10 @@ export class WorkflowDesignerPage {
     this.catalogs.people.bring(referencedPeople(graph.nodes ?? []));
     this.saveState.set('saved');
     this.lastSavedAt.set(new Date(definition.updatedAt));
-    this.loading.set(false);
     this.tab?.setTitle(definition.name);
     this.tab?.markClean();
     this.validateNow();
-    if (definition.status === 'ARCHIVED') this.refreshVersions();
+    if (definition.status === 'ARCHIVED') this.versionsRead.load();
   }
 
   /**
@@ -552,8 +549,7 @@ export class WorkflowDesignerPage {
   }
 
   reload(): void {
-    const id = this.id();
-    if (id) this.load(id);
+    if (this.shownId()) this.definitionRead.load();
   }
 
   // ── Saving ──────────────────────────────────────────────────────────────────
@@ -597,7 +593,7 @@ export class WorkflowDesignerPage {
       }),
     )
       .then((saved) => {
-        this.definition.set(saved);
+        this.definitionRead.set(saved);
         this.store.markSaved(revision);
         this.saveState.set(this.store.dirty() ? 'dirty' : 'saved');
         this.lastSavedAt.set(new Date());
@@ -716,20 +712,19 @@ export class WorkflowDesignerPage {
       return;
     }
     const consent = await this.consequences.ask('publish_process', { name: definition.name, version: definition.version });
-    if (consent) this.publishWith(consent);
+    if (consent) this.publishWith(definition, consent);
   }
 
   /** The yes holds while the author reads the warnings the server found: it is one decision, not two. */
-  private publishWith(consent: Consent<'publish_process'>, rollback = false, acknowledgeWarnings = false): void {
-    const definition = this.definition();
-    if (!definition || this.publishing()) return;
+  private publishWith(what: Publishable, consent: Consent<'publish_process'>, rollback = false, acknowledgeWarnings = false): void {
+    if (this.publishing()) return;
     this.publishing.set(true);
-    this.service.publish(definition.id, consent, rollback, acknowledgeWarnings).subscribe({
+    this.service.publish(what.id, consent, rollback, acknowledgeWarnings).subscribe({
       next: (published) => {
         this.publishing.set(false);
         this.publishWarnings.set(null);
-        this.definition.set(published);
-        this.hasLiveVersion.set(true);
+        this.definitionRead.set(published);
+        this.versionsRead.reload();
         this.store.clearSelection();
         this.notifications.showSuccess('workflow_engine.published', { version: published.version });
         this.tab?.emit({ type: TabEvent.RECORD_SAVED, entity: 'workflow_definition', id: published.id });
@@ -741,13 +736,13 @@ export class WorkflowDesignerPage {
           // The server found warnings: the author reads each one and decides, in one dialog,
           // instead of publishing past a yellow badge they may never have opened (QA C-01).
           const warnings = paramsOf(err)['issues'];
-          this.pendingPublish = { consent, rollback };
+          this.pendingPublish = { what, consent, rollback };
           this.publishWarnings.set(Array.isArray(warnings) ? (warnings as WorkflowIssue[]) : []);
           return;
         }
         if (key === 'workflow_engine.stale_version') {
-          const again = await this.consequences.ask('publish_process', { name: definition.name, version: definition.version }, 'restore');
-          if (again) this.publishWith(again, true, acknowledgeWarnings);
+          const again = await this.consequences.ask('publish_process', { name: what.name, version: what.version }, 'restore');
+          if (again) this.publishWith(what, again, true, acknowledgeWarnings);
           return;
         }
         const issues = paramsOf(err)['issues'];
@@ -765,7 +760,7 @@ export class WorkflowDesignerPage {
     this.publishWarnings.set(null);
     const pending = this.pendingPublish;
     this.pendingPublish = null;
-    if (pending) this.publishWith(pending.consent, pending.rollback, true);
+    if (pending) this.publishWith(pending.what, pending.consent, pending.rollback, true);
   }
 
   /** An archived version with nothing live in its place: make it live again (QA A-07). */
@@ -773,7 +768,7 @@ export class WorkflowDesignerPage {
     const definition = this.definition();
     if (!definition) return;
     const consent = await this.consequences.ask('publish_process', { name: definition.name, version: definition.version }, 'reactivate');
-    if (consent) this.publishWith(consent, true);
+    if (consent) this.publishWith(definition, consent, true);
   }
 
   // ── Versions ────────────────────────────────────────────────────────────────
@@ -781,21 +776,7 @@ export class WorkflowDesignerPage {
   openVersions(): void {
     this.closePopovers();
     this.versionsOpen.set(true);
-    this.refreshVersions();
-  }
-
-  private refreshVersions(): void {
-    const definition = this.definition();
-    if (!definition) return;
-    this.versions.set(null);
-    this.service.catalogue().subscribe({
-      next: (catalogue) => {
-        const entry = catalogue.find((item) => item.key === definition.key);
-        this.versions.set(entry?.versions ?? []);
-        this.hasLiveVersion.set(!!entry?.published);
-      },
-      error: () => this.versions.set([]),
-    });
+    this.versionsRead.load();
   }
 
   openVersion(id: string): void {
@@ -803,23 +784,19 @@ export class WorkflowDesignerPage {
     const definition = this.definition();
     if (this.tab) this.tab.replaceRoute(`/workflows/${id}/edit`, { title: definition?.name ?? '' });
     else void this.router.navigateByUrl(this.tenancy.urlFor(`workflows/${id}/edit`));
-    if (id !== this.id()) this.load(id);
+    this.shownId.set(id);
   }
 
   /** Make an earlier version live again. It is validated like any publish; warnings are shown. */
   async restoreVersion(id: string): Promise<void> {
     const version = this.versions()?.find((v) => v.id === id);
-    const consent = await this.consequences.ask('publish_process', { name: this.definition()?.name ?? '', version: version?.version ?? '' }, 'restore');
+    if (!version) return;
+    const what: Publishable = { id, name: this.definition()?.name ?? '', version: version.version };
+    const consent = await this.consequences.ask('publish_process', { name: what.name, version: what.version }, 'restore');
     if (!consent) return;
     this.openVersion(id);
-    // The version loads read-only; publishing it as a rollback is the restore.
-    const wait = setInterval(() => {
-      if (this.definition()?.id === id && !this.loading()) {
-        clearInterval(wait);
-        this.publishWith(consent, true);
-      }
-    }, 100);
-    setTimeout(() => clearInterval(wait), 10_000);
+    // The version opens read-only; publishing it as a rollback is the restore.
+    this.publishWith(what, consent, true);
   }
 
   async unpublish(): Promise<void> {
@@ -829,7 +806,9 @@ export class WorkflowDesignerPage {
     if (!consent) return;
     this.service.unpublish(definition.id, consent).subscribe({
       next: (updated) => {
-        this.definition.set(updated);
+        this.definitionRead.set(updated);
+        // Whether something is live in its place is what tells what can be done with it now.
+        this.versionsRead.load();
         this.notifications.showSuccess('workflow_engine.unpublished');
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.save_failed'),
@@ -844,7 +823,7 @@ export class WorkflowDesignerPage {
         // The tab's route is the page's own, without the company prefix; the router's is the full URL.
         if (this.tab) this.tab.replaceRoute(`/workflows/${draft.id}/edit`, { title: draft.name });
         else void this.router.navigateByUrl(this.tenancy.urlFor(`workflows/${draft.id}/edit`));
-        if (draft.id !== this.id()) this.load(draft.id);
+        this.shownId.set(draft.id);
         this.notifications.showSuccess('workflow_engine.draft_ready', { version: draft.version });
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.save_failed'),

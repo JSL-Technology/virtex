@@ -7,6 +7,7 @@ import { NotificationService } from '../../../core/services/notification';
 import { VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
 import { SettingsActionsDirective, SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
 import { RegionalFormatEditorComponent } from './regional-format-editor.component';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const same = (a: RegionalFormat, b: RegionalFormat): boolean =>
   JSON.stringify(normaliseRegionalFormat(a)) === JSON.stringify(normaliseRegionalFormat(b));
@@ -34,8 +35,8 @@ const same = (a: RegionalFormat, b: RegionalFormat): boolean =>
         </ng-template>
       }
       <div class="s-page">
-        @if (loadFailed()) {
-          <vx-error-state titleKey="settings.regional_format.load_failed" (retry)="load()" />
+        @if (savedRead.error(); as why) {
+          <vx-error-state [detail]="why" (retry)="savedRead.load()" />
         } @else if (saved()) {
           <section class="form-section">
             <p class="section-note" role="note">{{ 'settings.regional_format.company_note' | translate }}</p>
@@ -81,11 +82,14 @@ export class RegionalFormatPage implements OnInit {
 
   protected readonly canEdit = computed(() => this.shell?.canEdit() ?? true);
   protected readonly saving = signal(false);
-  protected readonly loadFailed = signal(false);
 
   // ── Company ─────────────────────────────────────────────────────────────
+  protected readonly savedRead = refreshable(() => this.service.company(), {
+    failed: 'settings.regional_format.load_failed',
+    answered: (format) => this.draft.set(format),
+  });
   /** What the server holds; null until read. */
-  protected readonly saved = signal<RegionalFormat | null>(null);
+  protected readonly saved = computed<RegionalFormat | null>(() => this.savedRead.value() ?? null);
   protected readonly draft = signal<RegionalFormat>({});
   protected readonly dirty = computed(() => this.saved() !== null && !same(this.draft(), this.saved()!));
 
@@ -104,22 +108,11 @@ export class RegionalFormatPage implements OnInit {
       this.shell?.autosaves.set(true);
       return;
     }
-    this.load();
+    this.savedRead.load();
     if (this.shell) {
       this.shell.register(this.changes);
       this.destroyRef.onDestroy(() => this.shell?.unregister(this.changes));
     }
-  }
-
-  load(): void {
-    this.loadFailed.set(false);
-    this.service.company().subscribe({
-      next: (format) => {
-        this.saved.set(format);
-        this.draft.set(format);
-      },
-      error: () => this.loadFailed.set(true),
-    });
   }
 
   isEmpty(format: RegionalFormat): boolean {
@@ -164,7 +157,7 @@ export class RegionalFormatPage implements OnInit {
       this.service.saveCompany(format).subscribe({
         next: (saved) => {
           this.saving.set(false);
-          this.saved.set(saved);
+          this.savedRead.set(saved);
           this.draft.set(saved);
           this.notifications.showSuccess('settings.regional_format.saved_company');
           resolve(true);

@@ -10,6 +10,7 @@ import { DialogService } from '../../../../core/services/dialog.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { Contingency, ContingencyOverview, PaperDocument, PaperDocumentPage } from '../../data/fiscal-contingency.service';
 import { answered } from '../../../../../testing/consequences';
+import { notificationMock } from '../../../../../testing/service-mocks';
 import { ContingencyCardComponent } from './contingency-card.component';
 
 /**
@@ -21,7 +22,7 @@ describe('ContingencyCardComponent', () => {
   let fixture: ComponentFixture<ContingencyCardComponent>;
   let http: HttpTestingController;
   let permissions: string[];
-  const notifications = { showSuccess: jest.fn(), showWarning: jest.fn(), showError: jest.fn(), showHttpError: jest.fn() };
+  const notifications = notificationMock();
   const prompts: Array<string | null> = [];
   const dialogs = { confirm: jest.fn(async () => true), prompt: jest.fn(async () => prompts.shift() ?? null) };
   const base = `${environment.apiUrl}/einvoicing/contingencies`;

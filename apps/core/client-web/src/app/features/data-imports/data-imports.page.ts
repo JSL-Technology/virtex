@@ -18,6 +18,7 @@ import { transferStatusKey, transferStatusTone } from '../data-exports/transfer-
 import { NonePipe } from '../../core/http/reads/none.pipe';
 import { PageShellComponent } from '../../shared/components/gestures';
 import { VxSpinnerComponent } from '../../shared/components/feedback';
+import { refreshable } from '../../core/http/reads/refreshable';
 
 /** Above this the file is refused by the API anyway; said before uploading it. */
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -73,9 +74,11 @@ export class DataImportsPage implements OnInit {
   protected readonly statusTone = transferStatusTone;
   protected readonly statusKey = transferStatusKey;
 
-  readonly datasets = signal<DataTransferDataset[]>([]);
+  protected readonly datasetsRead = refreshable(() => this.transfer.datasets(), { failed: 'data_imports.datasets_failed' });
+  readonly datasets = computed<DataTransferDataset[]>(() => this.datasetsRead.value() ?? []);
   readonly importable = computed(() => this.datasets().filter((dataset) => dataset.importable));
-  readonly history = signal<DataTransferRun[]>([]);
+  private readonly historyRead = refreshable(() => this.transfer.runs('IMPORT'));
+  readonly history = computed<DataTransferRun[]>(() => this.historyRead.value() ?? []);
   readonly selectedDatasetId = signal<string | null>(null);
   readonly selectedFile = signal<File | null>(null);
   readonly busy = signal<'validate' | 'commit' | null>(null);
@@ -112,14 +115,8 @@ export class DataImportsPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.transfer
-      .datasets()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (datasets) => this.datasets.set(datasets),
-        error: (error: unknown) => this.notifications.showHttpError(error, 'data_imports.datasets_failed'),
-      });
-    this.loadHistory();
+    this.datasetsRead.load();
+    this.historyRead.load();
   }
 
   labelOf(datasetId: string): string {
@@ -224,22 +221,12 @@ export class DataImportsPage implements OnInit {
           } else if (report.status === 'VALIDATED') {
             this.notifications.showSuccess('data_imports.validated', { count: report.totalRows });
           }
-          this.loadHistory();
+          this.historyRead.load();
         },
         error: (error: unknown) => {
           this.busy.set(null);
           this.notifications.showHttpError(error, 'data_imports.import_failed');
         },
-      });
-  }
-
-  private loadHistory(): void {
-    this.transfer
-      .runs('IMPORT')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (runs) => this.history.set(runs),
-        error: () => this.history.set([]),
       });
   }
 }

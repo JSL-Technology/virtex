@@ -2,13 +2,11 @@
   titleKey="inventory.products.product_inventory"
   subtitleKey="inventory.products.manage_every_product_service_your_company"
   [count]="filteredProducts().length"
-  [loading]="isLoading()"
-  [error]="error()"
+  [read]="allProductsRead"
   [empty]="filteredProducts().length === 0"
   [searchable]="true"
   [(search)]="searchTerm"
   searchPlaceholderKey="inventory.products.search_name_sku_category"
-  (reload)="loadProducts()"
 >
   <a
     listActions

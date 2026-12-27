@@ -99,6 +99,9 @@
           <lucide-icon [img]="RevealIcon" size="14"></lucide-icon>
           <span>{{ 'hcm.employees.form.show_sensitive_fields' | translate }}</span>
         </button>
+        @if (revealedRead.error(); as error) {
+          <p class="field-error" role="alert">{{ error }}</p>
+        }
         @if (revealed()) {
           <p class="section-note">
             {{ 'hcm.employees.form.document' | translate }}: <strong>{{ revealed()!.identityDocument || '—' }}</strong>
@@ -246,7 +249,7 @@
         <div class="form-grid">
           <label class="field" for="balanceSheetAsOf">
             <span>{{ 'hcm.employees.form.last_day' | translate }}</span>
-            <vx-date-field inputId="balanceSheetAsOf" [value]="severanceDate()" (valueChange)="severanceDate.set(($event ?? ''))" />
+            <vx-date-field inputId="balanceSheetAsOf" [value]="severanceDate()" (valueChange)="changeSeveranceDate($event)" />
           </label>
           <div class="field">
             <span>&nbsp;</span>
@@ -256,8 +259,8 @@
           </div>
         </div>
 
-        @if (severanceError()) {
-          <p class="field-error">{{ severanceError()! | translate }}</p>
+        @if (severanceRead.error(); as error) {
+          <p class="field-error" role="alert">{{ error }}</p>
         }
 
         @if (severance(); as result) {

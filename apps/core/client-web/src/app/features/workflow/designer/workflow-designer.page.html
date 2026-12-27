@@ -1,9 +1,9 @@
-@if (loading()) {
+@if (definitionRead.state() === 'loading') {
   <div class="wd-state" role="status" aria-live="polite">
     <span class="wd-spinner" aria-hidden="true"></span>
     {{ 'workflow_engine.loading' | translate }}
   </div>
-} @else if (loadError(); as message) {
+} @else if (definitionRead.error(); as message) {
   <div class="wd-state wd-state--error" role="alert">
     <p>{{ message }}</p>
     <button type="button" class="secondary-button" (click)="reload()">{{ 'workflow_engine.retry' | translate }}</button>
@@ -395,6 +395,8 @@
             }
           </ul>
         }
+      } @else if (versionsRead.error(); as message) {
+        <vx-error-state [detail]="message" (retry)="versionsRead.load()" />
       } @else {
         <p role="status">{{ 'workflow_engine.loading' | translate }}</p>
       }

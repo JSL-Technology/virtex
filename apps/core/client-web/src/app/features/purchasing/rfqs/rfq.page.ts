@@ -15,6 +15,7 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { PurchasingService, QuoteStanding, Rfq, RfqComparison } from '../data/purchasing.service';
 import { RFQ_TONE } from './rfqs.page';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 interface QuotedPrice {
   unitPrice: number | null;
@@ -53,10 +54,22 @@ export class RfqPage implements OnInit {
 
   readonly id = input.required<string>();
 
-  readonly rfq = signal<Rfq | null>(null);
-  readonly comparison = signal<RfqComparison | null>(null);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly rfqRead = refreshable(
+    () =>
+      this.purchasing.rfq(this.id()).pipe(
+        //  A draft has not been asked of anybody yet: there is nothing to compare.
+        switchMap((rfq) => (rfq.status === 'DRAFT' ? of(null) : this.purchasing.rfqComparison(rfq.id)).pipe(map((comparison) => ({ rfq, comparison })))),
+      ),
+    {
+      failed: 'purchasing.rfqs.load_one_failed',
+      answered: ({ rfq }) => {
+        this.startQuote(rfq);
+        this.tab?.setTitle(rfq.number);
+      },
+    },
+  );
+  readonly rfq = computed<Rfq | null>(() => this.rfqRead.value()?.rfq ?? null);
+  readonly comparison = computed<RfqComparison | null>(() => this.rfqRead.value()?.comparison ?? null);
   readonly busy = signal(false);
 
   /** What a supplier answered, one price per line of the request. */
@@ -74,31 +87,7 @@ export class RfqPage implements OnInit {
   protected readonly standingOf = standingOf;
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.purchasing
-      .rfq(this.id())
-      .pipe(
-        //  A draft has not been asked of anybody yet: there is nothing to compare.
-        switchMap((rfq) => (rfq.status === 'DRAFT' ? of(null) : this.purchasing.rfqComparison(rfq.id)).pipe(map((comparison) => ({ rfq, comparison })))),
-      )
-      .subscribe({
-        next: ({ rfq, comparison }) => {
-          this.rfq.set(rfq);
-          this.comparison.set(comparison);
-          this.startQuote(rfq);
-          this.tab?.setTitle(rfq.number);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.rfqs.load_one_failed'));
-          this.loading.set(false);
-        },
-      });
+    this.rfqRead.load();
   }
 
   async send(rfq: Rfq): Promise<void> {
@@ -179,7 +168,7 @@ export class RfqPage implements OnInit {
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess(doneKey);
-        this.load();
+        this.rfqRead.load();
       },
       error: (error: unknown) => this.fail(error),
     });

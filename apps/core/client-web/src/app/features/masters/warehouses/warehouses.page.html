@@ -1,10 +1,8 @@
 <vx-list-shell
   titleKey="masters.warehouses.warehouses"
   [count]="warehouses().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="!loading() && !error() && warehouses().length === 0"
-  (reload)="load()"
+  [read]="warehousesRead"
+  [empty]="!warehousesRead.loading() && warehouses().length === 0"
 >
   <button listActions type="button" class="primary-button" appRequires="wms:manage" (click)="toggleCreate()">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>

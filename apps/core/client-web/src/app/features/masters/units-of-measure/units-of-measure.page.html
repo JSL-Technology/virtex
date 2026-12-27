@@ -2,10 +2,8 @@
   titleKey="masters.units_of_measure.units_measure"
   subtitleKey="masters.units_of_measure.subtitle"
   [count]="units().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="!loading() && !error() && units().length === 0"
-  (reload)="load()"
+  [read]="unitsRead"
+  [empty]="!unitsRead.loading() && units().length === 0"
 >
   @if (access.canEdit()) {
     <button listActions type="button" class="primary-button" (click)="toggleCreate()" [attr.aria-expanded]="creating()">

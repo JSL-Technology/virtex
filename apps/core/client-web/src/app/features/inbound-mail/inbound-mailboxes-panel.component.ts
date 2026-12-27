@@ -7,6 +7,7 @@ import { ConsequencesService } from '../../core/consequences/consequences.servic
 import { NotificationService } from '../../core/services/notification';
 import { AuthService } from '../../core/services/auth';
 import { InboundMailbox, InboundMailPurpose, InboundMailService } from './inbound-mail.service';
+import { refreshable } from '../../core/http/reads/refreshable';
 
 const PURPOSES: InboundMailPurpose[] = ['BILLS', 'ORDERS'];
 
@@ -30,25 +31,20 @@ export class InboundMailboxesPanelComponent implements OnInit {
   private readonly auth = inject(AuthService);
 
   readonly purposes = PURPOSES;
-  private readonly unavailable = signal(false);
+  private readonly mailboxesRead = refreshable(() => this.api.mailboxes());
   /** The addresses are a secret: only who manages them sees the panel, and only once they were read. */
-  readonly canManage = computed(() => this.auth.hasPermissions(['inbound_mail:manage']) && !this.unavailable());
-  readonly configured = signal(true);
-  readonly mailboxes = signal<Partial<Record<InboundMailPurpose, InboundMailbox>>>({});
+  readonly canManage = computed(() => this.auth.hasPermissions(['inbound_mail:manage']) && this.mailboxesRead.state() !== 'failed');
+  readonly configured = computed(() => this.mailboxesRead.value()?.configured ?? true);
+  readonly mailboxes = computed<Partial<Record<InboundMailPurpose, InboundMailbox>>>(() =>
+    Object.fromEntries((this.mailboxesRead.value()?.mailboxes ?? []).map((mailbox) => [mailbox.purpose, mailbox])),
+  );
   readonly busy = signal<InboundMailPurpose | null>(null);
   protected readonly CopyIcon = Copy;
   protected readonly RotateIcon = RefreshCw;
   protected readonly k = composeKey;
 
   ngOnInit(): void {
-    if (!this.canManage()) return;
-    this.api.mailboxes().subscribe({
-      next: ({ configured, mailboxes }) => {
-        this.configured.set(configured);
-        this.mailboxes.set(Object.fromEntries(mailboxes.map((mailbox) => [mailbox.purpose, mailbox])));
-      },
-      error: () => this.unavailable.set(true),
-    });
+    if (this.canManage()) this.mailboxesRead.load();
   }
 
   create(purpose: InboundMailPurpose): void {
@@ -91,7 +87,10 @@ export class InboundMailboxesPanelComponent implements OnInit {
   }
 
   private store(mailbox: InboundMailbox): void {
-    this.mailboxes.update((map) => ({ ...map, [mailbox.purpose]: mailbox }));
+    this.mailboxesRead.update((read) => ({
+      ...read,
+      mailboxes: [...read.mailboxes.filter(({ purpose }) => purpose !== mailbox.purpose), mailbox],
+    }));
     this.busy.set(null);
   }
 

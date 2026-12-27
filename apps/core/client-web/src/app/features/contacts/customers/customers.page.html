@@ -2,9 +2,8 @@
   titleKey="contacts.customers.customers"
   subtitleKey="contacts.customers.manage_your_customer_database_history"
   [count]="customers().length"
-  [loading]="isLoading()"
+  [read]="customersRead"
   [empty]="customers().length === 0"
-  (reload)="loadCustomers()"
 >
   <a listActions routerLink="/contacts/customers/new" class="primary-button">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>

@@ -99,7 +99,7 @@ describe('SecuritySettingsPage', () => {
     //  Said once, where it is fixed: on the period, with both of its dates marked — not a second
     //  time over the trail with a «retry» that cannot help.
     const root = fixture.nativeElement as HTMLElement;
-    expect(page.trailError()).toBeNull();
+    expect(page['trailRead'].error()).toBeNull();
     expect(root.querySelector('.vx-date-range__message')?.textContent).toContain('common.date_range_inverted');
     expect(root.querySelectorAll('.vx-date-range__input[aria-invalid="true"]')).toHaveLength(2);
   });

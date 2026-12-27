@@ -16,8 +16,8 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { GoodsReceipt, PurchasingService } from '../data/purchasing.service';
 import { GOODS_RECEIPT_TONE } from './receipts.page';
-import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const QUANTITY_EPSILON = 0.000001;
 
@@ -61,10 +61,13 @@ export class GoodsReceiptPage implements OnInit {
 
   protected readonly VoidIcon = Ban;
 
-  readonly receipt = signal<GoodsReceipt | null>(null);
-  readonly warehouses = signal<Warehouse[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly receiptRead = refreshable(() => this.purchasing.receipt(this.id()), {
+    failed: 'purchasing.receipts.load_one_failed',
+    answered: (receipt) => this.tab?.setTitle(receipt.number),
+  });
+  readonly receipt = computed<GoodsReceipt | null>(() => this.receiptRead.value() ?? null);
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list());
+  readonly warehouses = computed<Warehouse[]>(() => this.warehousesRead.value() ?? []);
   readonly busy = signal(false);
 
   readonly tone = computed(() => GOODS_RECEIPT_TONE[this.receipt()?.status ?? 'POSTED']);
@@ -84,27 +87,8 @@ export class GoodsReceiptPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.warehousesApi.list().subscribe({
-      next: (rows) => this.warehouses.set(rows),
-      error: () => this.warehouses.set([]),
-    });
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.purchasing.receipt(this.id()).subscribe({
-      next: (receipt) => {
-        this.receipt.set(receipt);
-        this.tab?.setTitle(receipt.number);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.receipts.load_one_failed'));
-        this.loading.set(false);
-      },
-    });
+    this.warehousesRead.load();
+    this.receiptRead.load();
   }
 
   entryLink(entryId: string | null): string | null {
@@ -120,7 +104,7 @@ export class GoodsReceiptPage implements OnInit {
     this.purchasing.voidReceipt(receipt.id, consent).subscribe({
       next: (voided) => {
         this.busy.set(false);
-        this.receipt.set(voided);
+        this.receiptRead.set(voided);
         this.notifications.showSuccess('purchasing.receipts.voided', { number: voided.number });
       },
       error: (error: unknown) => {
@@ -155,7 +139,7 @@ export class GoodsReceiptPage implements OnInit {
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('purchasing.receipts.return_done');
-        this.purchasing.receipt(receipt.id).pipe(leaveToWindow()).subscribe((fresh) => this.receipt.set(fresh));
+        this.receiptRead.load();
       },
       error: (error: unknown) => {
         this.busy.set(false);

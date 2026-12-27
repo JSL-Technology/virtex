@@ -5,9 +5,9 @@ import { VxBranchPickerComponent } from '../../../shared/components/branch-picke
 import { LucideAngularModule, RefreshCw } from 'lucide-angular';
 import { ActivatedRoute } from '@angular/router';
 
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
-import { AgingReport, AgingService } from '../../../core/api/aging.service';
-import { toIsoDate } from '../financial-statements/report-period';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
+import { AgingService } from '../../../core/api/aging.service';
+import { refreshable } from '../../../core/http/reads/refreshable';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
@@ -57,12 +57,14 @@ export class AgingPage {
 
   protected readonly RefreshIcon = RefreshCw;
 
-  readonly asOfDate = signal(toIsoDate(new Date()));
+  readonly asOfDate = signal(tenantToday());
   /** Empty: every branch the reader may see. */
   readonly branchFilter = signal<string | null>(null);
-  readonly report = signal<AgingReport | null>(null);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly reportRead = refreshable(
+    () => this.api[this.side](this.asOfDate(), this.branchFilter()),
+    { failed: 'reports.common.report_could_not_loaded' },
+  );
+  readonly report = this.reportRead.value;
 
   readonly titleKey =
     this.side === 'payables' ? 'reports.aging.accounts_payable_ageing' : 'reports.aging.accounts_receivable_ageing';
@@ -85,39 +87,18 @@ export class AgingPage {
   });
 
   constructor() {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.failed.set(false);
-    const request =
-      this.side === 'payables'
-        ? this.api.payables(this.asOfDate(), this.branchFilter())
-        : this.api.receivables(this.asOfDate(), this.branchFilter());
-
-    request.subscribe({
-      next: (report) => {
-        this.report.set(report);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.report.set(null);
-        this.failed.set(true);
-        this.loading.set(false);
-      },
-    });
+    this.reportRead.load();
   }
 
   onBranchChange(branchId: string | null): void {
     this.branchFilter.set(branchId);
-    this.load();
+    this.reportRead.load();
   }
 
   onDateChange(value: string): void {
     if (!value) return;
     this.asOfDate.set(value);
-    this.load();
+    this.reportRead.load();
   }
 
   bucketAmount(buckets: { label: string; amount: number }[], label: string): number {

@@ -34,7 +34,7 @@ export class StepAccountInfo implements OnInit {
   private readonly countryService = inject(CountryService);
 
   /** The country being signed up in: the phone field starts there (QA A-12). */
-  readonly signupCountry = computed(() => this.countryService.currentCountry()?.countryCode ?? null);
+  readonly signupCountry = computed(() => this.countryService.chosen()?.countryCode ?? null);
 
   readonly UserIcon = User;
   readonly MailIcon = Mail;

@@ -7,6 +7,8 @@ import { StepConfiguration } from './step-configuration';
 import { CountryService } from '../../../../../core/services/country.service';
 import { MockCountryService, US_CONFIG } from '../../../../../../testing/country.service.mock';
 import { provideTranslateService } from '@ngx-translate/core';
+import { NotificationService } from '../../../../../core/services/notification';
+import { notificationMock } from '../../../../../../testing/service-mocks';
 
 /**
  * The same shape `RegisterPage` builds. `taxpayerKind` and the `fiscalProfile` sub-group are part
@@ -74,6 +76,7 @@ describe('StepConfiguration', () => {
         imports: [StepConfiguration, ReactiveFormsModule],
         providers: [
           provideTranslateService(),
+          { provide: NotificationService, useValue: notificationMock() },
           { provide: CountryService, useValue: failing },
           { provide: Router, useValue: mockRouter },
         ],
@@ -84,14 +87,15 @@ describe('StepConfiguration', () => {
       f.detectChanges();
 
       expect(f.componentInstance.countries()).toEqual([]);
-      expect(f.componentInstance.countriesFailed()).toBe(true);
+      expect(f.componentInstance['countriesRead'].state()).toBe('failed');
+      expect((f.nativeElement as HTMLElement).textContent).toContain('auth.step_configuration.we_couldn_load_country_list_reload');
     });
   });
 
   it('loads the country config and keeps the URL in step on change', () => {
     component.onCountryChange({ target: { value: 'US' } } as unknown as Event);
 
-    expect(countryService.getCountryConfig).toHaveBeenCalledWith('US');
+    expect(countryService.choose).toHaveBeenCalledWith('US');
     expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/es/us/auth/register');
   });
 

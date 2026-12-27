@@ -25,6 +25,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../shared/components/date';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Where the tenant is registered to collect sales tax, and at what rate.
@@ -58,8 +59,10 @@ export class TaxJurisdictionsPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly jurisdictions = signal<TaxJurisdiction[]>([]);
-  readonly loading = signal(true);
+  protected readonly jurisdictionsRead = refreshable(() => this.api.jurisdictions(), {
+    failed: 'settings.pages.tax_jurisdictions.load_failed',
+  });
+  readonly jurisdictions = computed<TaxJurisdiction[]>(() => this.jurisdictionsRead.value() ?? []);
   readonly saving = signal(false);
   readonly showForm = signal(false);
 
@@ -118,24 +121,7 @@ export class TaxJurisdictionsPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  private load(): void {
-    this.loading.set(true);
-    this.api
-      .jurisdictions()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.jurisdictions.set(rows);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.loading.set(false);
-          this.notifications.showError('settings.pages.tax_jurisdictions.load_failed');
-        },
-      });
+    this.jurisdictionsRead.load();
   }
 
   toggleForm(): void {
@@ -179,7 +165,7 @@ export class TaxJurisdictionsPage implements OnInit {
             ratePercent: 0,
             effectiveFrom: tenantToday(),
           });
-          this.load();
+          this.jurisdictionsRead.load();
         },
         error: (error) => {
           this.saving.set(false);
@@ -195,7 +181,7 @@ export class TaxJurisdictionsPage implements OnInit {
       .deleteJurisdiction(row.id, consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => this.load(),
+        next: () => this.jurisdictionsRead.load(),
         error: (error: unknown) => this.notifications.showHttpError(error, 'settings.pages.tax_jurisdictions.delete_failed'),
       });
   }

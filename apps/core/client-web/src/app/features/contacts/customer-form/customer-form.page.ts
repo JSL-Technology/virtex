@@ -10,7 +10,6 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of } from 'rxjs';
 import { formPayload } from '../../../shared/utils/form-payload.util';
 import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
 import {
@@ -21,6 +20,7 @@ import { CountryPackService } from '../../../core/api/country-pack.service';
 import { AuthService } from '../../../core/services/auth';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { PriceList } from '../../../core/models/price-list.model';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 @Component({
   selector: 'app-customer-form-page',
@@ -47,7 +47,10 @@ export class CustomerFormPage implements OnInit {
    * and a Dominican cédula were indistinguishable in the same column and the label had to read
    * "RNC / Cédula" — one input named after the two things it was doing.
    */
-  protected readonly documentTypes = signal<IdentityDocumentTypeOption[]>([]);
+  private readonly documentTypesRead = refreshable(() => this.identityDocuments.list({ appliesTo: 'both', usedFor: 'invoicing' }), {
+    answered: (types) => this.applyDocumentTypes(types),
+  });
+  protected readonly documentTypes = computed<IdentityDocumentTypeOption[]>(() => this.documentTypesRead.value() ?? []);
 
   protected readonly taxpayerTypes = [
     { value: 'INDIVIDUAL', labelKey: 'contacts.customer_form.individual' },
@@ -85,7 +88,8 @@ export class CustomerFormPage implements OnInit {
    */
   protected readonly canViewPriceLists = this.auth.hasPermissions(['price_lists:view']);
   protected readonly canAssignPriceList = this.auth.hasPermissions(['price_lists:edit']);
-  protected readonly priceLists = signal<Pick<PriceList, 'id' | 'name' | 'currency' | 'status' | 'isDefault'>[]>([]);
+  private readonly priceListsRead = refreshable(() => this.priceListsApi.getPriceLists());
+  protected readonly priceLists = computed<Pick<PriceList, 'id' | 'name' | 'currency' | 'status' | 'isDefault'>[]>(() => this.priceListsRead.value() ?? []);
 
   /**
    * Whether the taxpayer classification means anything here. It decides what a customer withholds
@@ -120,22 +124,21 @@ export class CustomerFormPage implements OnInit {
   /** Qué falta antes de guardar. Se llena al pulsar, no mientras se teclea el primer campo. */
   readonly problems = signal<DraftProblem[]>([]);
   /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
-  readonly recordName = signal<string | null>(null);
+  readonly recordName = computed<string | null>(() => this.customerRead.value()?.companyName ?? null);
+
+  /** The customer being edited, or none for a new one. The form itself says why its record is not here. */
+  private readonly customerRead = refreshable(() => this.customersService.getCustomerById(this.id()!), {
+    answered: (customer) => this.customerForm.patchValue({ ...customer, priceListId: customer.priceListId ?? '' }),
+  });
 
   customerForm!: FormGroup;
-  isEditMode = signal(false);
-  isLoading = signal(true);
+  isEditMode = computed(() => !!this.id());
+  private readonly saving = signal(false);
+  readonly isLoading = computed(() => this.saving() || this.customerRead.loading());
 
   constructor() {
     effect(() => {
-      const idValue = this.id();
-      if (idValue) {
-        this.isEditMode.set(true);
-        this.loadCustomerData(idValue);
-      } else {
-        this.isEditMode.set(false);
-        this.isLoading.set(false);
-      }
+      if (this.id()) this.customerRead.load();
     });
   }
 
@@ -177,9 +180,7 @@ export class CustomerFormPage implements OnInit {
       automaticReminders: [true],
     });
     if (this.canViewPriceLists) {
-      this.priceListsApi.getPriceLists().pipe(catchError(() => of([] as PriceList[]))).subscribe((lists) =>
-        this.priceLists.set(lists.map(({ id, name, currency, status, isDefault }) => ({ id, name, currency, status, isDefault }))),
-      );
+      this.priceListsRead.load();
     }
 
     this.customerCountry.set((this.customerForm.get('country')?.value ?? '').toUpperCase());
@@ -187,10 +188,7 @@ export class CustomerFormPage implements OnInit {
       .get('country')
       ?.valueChanges.subscribe((country: string) => this.customerCountry.set((country ?? '').toUpperCase()));
 
-    this.identityDocuments
-      .list({ appliesTo: 'both', usedFor: 'invoicing' })
-      .pipe(catchError(() => of([] as IdentityDocumentTypeOption[])))
-      .subscribe((types) => this.applyDocumentTypes(types));
+    this.documentTypesRead.load();
 
     // The tax-id shape check follows the selected document type — an RNC and a cédula are not the
     // same shape — so it is re-applied whenever the type changes.
@@ -206,7 +204,6 @@ export class CustomerFormPage implements OnInit {
    * data change disguised as a display.
    */
   private applyDocumentTypes(types: IdentityDocumentTypeOption[]): void {
-    this.documentTypes.set(types);
     const control = this.customerForm?.get('identityDocumentTypeCode');
     if (control && !control.value) {
       const preset = types.find((type) => type.isDefault) ?? types[0];
@@ -250,18 +247,6 @@ export class CustomerFormPage implements OnInit {
     return this.documentTypes().find((type) => type.code === selected)?.example ?? '';
   }
 
-  loadCustomerData(id: string): void {
-    this.isLoading.set(true);
-    this.customersService.getCustomerById(id).subscribe({
-      next: (customer) => {
-        this.recordName.set(customer.companyName ?? null);
-        this.customerForm.patchValue({ ...customer, priceListId: customer.priceListId ?? '' });
-        this.isLoading.set(false);
-      },
-      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
-    });
-  }
-
   cancel(): void {
     void this.router.navigate(['/contacts/customers']);
   }
@@ -292,7 +277,7 @@ export class CustomerFormPage implements OnInit {
 
     this.problems.set([]);
 
-    this.isLoading.set(true);
+    this.saving.set(true);
     const { taxpayerType, taxRegime, priceListId, ...rest } = this.customerForm.getRawValue();
 
     // "Sin clasificar" is the select's empty option, and the field help tells the user to leave it
@@ -344,7 +329,7 @@ export class CustomerFormPage implements OnInit {
             ? 'contacts.customer_form.error_updating_customer'
             : 'contacts.customer_form.error_creating_customer',
         );
-        this.isLoading.set(false);
+        this.saving.set(false);
       },
     });
   }

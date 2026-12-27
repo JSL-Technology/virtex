@@ -41,8 +41,7 @@ describe('VxLifecycleStripComponent', () => {
   function build(declarados: DocumentLifecycle[] = [ORDEN]) {
     const doble = {
       lifecycles: signal(new Map(declarados.map((l) => [l.documentType, l]))).asReadonly(),
-      get: (tipo: string) => declarados.find((l) => l.documentType === tipo) ?? null,
-      load: () => Promise.resolve(),
+      load: () => undefined,
     };
 
     TestBed.configureTestingModule({

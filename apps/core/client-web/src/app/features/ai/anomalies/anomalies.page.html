@@ -2,10 +2,9 @@
   titleKey="ai.anomalies.title"
   subtitleKey="ai.anomalies.subtitle"
   [count]="total()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="rowsRead"
   [empty]="empty()"
-  (reload)="load(); loadRun()"
+  (reload)="lastRunRead.load()"
 >
   <button
     listActions
@@ -136,7 +135,7 @@
     [pageSize]="limit()"
     [total]="total()"
     [pageSizes]="[25, 50, 100]"
-    [disabled]="loading()"
+    [disabled]="rowsRead.refreshing()"
     (pageChange)="goToPage($event)"
     (pageSizeChange)="changePageSize($event)"
   />

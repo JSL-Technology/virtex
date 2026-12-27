@@ -15,6 +15,7 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { AccountsPayableService, VendorDebitNote } from '../../../core/services/accounts-payable';
 import { DEBIT_NOTE_TONE } from './debit-notes.page';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** One debit note, read, with its entry — and its void, the only correction a posted note takes. */
 @Component({
@@ -49,32 +50,18 @@ export class VendorDebitNotePage implements OnInit {
 
   protected readonly VoidIcon = Ban;
 
-  readonly note = signal<VendorDebitNote | null>(null);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly noteRead = refreshable(() => this.payables.debitNote(this.id()), {
+    failed: 'accounts_payable.debit_notes.load_one_failed',
+    answered: (note) => this.tab?.setTitle(note.number),
+  });
+  readonly note = computed<VendorDebitNote | null>(() => this.noteRead.value() ?? null);
   readonly busy = signal(false);
 
   readonly tone = computed(() => DEBIT_NOTE_TONE[this.note()?.status ?? 'POSTED']);
   readonly canVoid = computed(() => this.note()?.status === 'POSTED' && this.note()?.vendorBill?.status !== 'VOID');
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.payables.debitNote(this.id()).subscribe({
-      next: (note) => {
-        this.note.set(note);
-        this.tab?.setTitle(note.number);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(error, 'accounts_payable.debit_notes.load_one_failed'));
-        this.loading.set(false);
-      },
-    });
+    this.noteRead.load();
   }
 
   entryLink(entryId: string | null | undefined): string | null {
@@ -91,7 +78,7 @@ export class VendorDebitNotePage implements OnInit {
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('accounts_payable.debit_notes.voided', { number: note.number });
-        this.load();
+        this.noteRead.load();
       },
       error: (error: unknown) => {
         this.busy.set(false);

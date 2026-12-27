@@ -7,7 +7,6 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VX_SELECT } from '../../../shared/components/select';
 import { DateRangeValue, VxDateRangeComponent, orderedRange } from '../../../shared/components/date';
-import { NotificationService } from '../../../core/services/notification';
 import { Product } from '../../../core/models/product.model';
 import { STOCK_MOVEMENT_TYPES, StockMovementRow, StockMovementSort, StockMovementType, StockService } from '../data/stock.service';
 import { StockSourcePipe } from '../data/stock-source';
@@ -17,6 +16,7 @@ import { Warehouse, WarehousesService } from '../../masters/data/warehouses.serv
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** Where a movement's source document opens, when it has a screen of its own. */
 /**
@@ -38,7 +38,6 @@ import { Choices } from '../../../shared/choices';
 export class StockMovementsPage implements OnInit {
   private readonly stock = inject(StockService);
   private readonly warehousesApi = inject(WarehousesService);
-  private readonly notifications = inject(NotificationService);
 
   /** From the URL: the stock register and the product form open the kardex already filtered. */
   readonly productId = input<string>();
@@ -48,16 +47,33 @@ export class StockMovementsPage implements OnInit {
 
   protected readonly types = STOCK_MOVEMENT_TYPES;
 
-  readonly rows = signal<StockMovementRow[]>([]);
+  protected readonly rowsRead = refreshable(
+    () =>
+      this.stock.movements({
+        productId: this.productFilter(),
+        warehouseId: this.warehouseFilter() || null,
+        type: this.typeFilter() || null,
+        lotId: this.lotId() || null,
+        from: this.from(),
+        to: this.to(),
+        page: this.page(),
+        limit: this.limit(),
+        sort: this.sort.state().key,
+        direction: this.sort.state().key ? this.sort.state().direction : null,
+      }),
+    {
+      failed: 'inventory.movements.load_failed',
+    },
+  );
+  readonly rows = computed<StockMovementRow[]>(() => this.rowsRead.value()?.items ?? []);
   /** A lot column, while any row moved a lot or serial number (V4). */
   readonly hasLots = computed(() => Boolean(this.lotId()) || this.rows().some((row) => row.lotCode));
-  readonly warehouses = signal<Warehouse[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly total = signal(0);
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list());
+  readonly warehouses = computed<Warehouse[]>(() => this.warehousesRead.value() ?? []);
+  readonly total = computed(() => this.rowsRead.latest()?.total ?? 0);
   readonly page = signal(1);
   readonly limit = signal(100);
-  readonly openingBalance = signal<number | null>(null);
+  readonly openingBalance = computed<number | null>(() => this.rowsRead.value()?.openingBalance ?? null);
 
   readonly productFilter = signal<string | null>(null);
   readonly warehouseFilter = signal<string>('');
@@ -88,7 +104,7 @@ export class StockMovementsPage implements OnInit {
     });
   }
 
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
+  readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
   /** The balance column means something only for one product. */
   readonly showsBalance = computed(() => !!this.productFilter());
 
@@ -98,10 +114,7 @@ export class StockMovementsPage implements OnInit {
   ngOnInit(): void {
     this.productFilter.set(this.productId() ?? null);
     this.warehouseFilter.set(this.warehouseId() ?? '');
-    this.warehousesApi.list().subscribe({
-      next: (rows) => this.warehouses.set(rows),
-      error: () => this.warehouses.set([]),
-    });
+    this.warehousesRead.load();
     this.load();
   }
 
@@ -109,33 +122,7 @@ export class StockMovementsPage implements OnInit {
     //  An inverted period matches nothing: the list stays as it was rather than turning into an
     //  empty kardex that reads as «no movements» — whichever filter asked.
     if (!orderedRange({ from: this.from(), to: this.to() })) return;
-    this.loading.set(true);
-    this.error.set(null);
-    this.stock
-      .movements({
-        productId: this.productFilter(),
-        warehouseId: this.warehouseFilter() || null,
-        type: this.typeFilter() || null,
-        lotId: this.lotId() || null,
-        from: this.from(),
-        to: this.to(),
-        page: this.page(),
-        limit: this.limit(),
-        sort: this.sort.state().key,
-        direction: this.sort.state().key ? this.sort.state().direction : null,
-      })
-      .subscribe({
-        next: (result) => {
-          this.rows.set(result.items);
-          this.total.set(result.total);
-          this.openingBalance.set(result.openingBalance);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'inventory.movements.load_failed'));
-          this.loading.set(false);
-        },
-      });
+    this.rowsRead.load();
   }
 
   applyFilters(): void {

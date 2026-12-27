@@ -90,7 +90,7 @@ describe('StockPage', () => {
   it('says why it could not load', () => {
     onHand = jest.fn().mockReturnValue(throwError(() => new Error('boom')));
     const page = create().componentInstance;
-    expect(page.error()).toBe('falló');
-    expect(page.loading()).toBe(false);
+    expect(page['rowsRead'].error()).toBe('falló');
+    expect(page['rowsRead'].loading()).toBe(false);
   });
 });

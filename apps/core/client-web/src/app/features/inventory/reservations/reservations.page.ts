@@ -8,7 +8,6 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { StockSourcePipe } from '../data/stock-source';
 import { VxPagerComponent } from '../../../shared/components/pager';
-import { NotificationService } from '../../../core/services/notification';
 import {
   STOCK_RESERVATION_STATUSES,
   StockReservationRow,
@@ -17,6 +16,7 @@ import {
 } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Stock reservations: what each warehouse has set aside, for which document, and what became of it
@@ -40,7 +40,6 @@ import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 export class StockReservationsPage implements OnInit {
   private readonly stock = inject(StockService);
   private readonly warehousesApi = inject(WarehousesService);
-  private readonly notifications = inject(NotificationService);
 
   /** From the URL. */
   readonly productId = input<string>();
@@ -50,34 +49,9 @@ export class StockReservationsPage implements OnInit {
 
   protected readonly statuses = STOCK_RESERVATION_STATUSES;
 
-  readonly rows = signal<StockReservationRow[]>([]);
-  readonly warehouses = signal<Warehouse[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly total = signal(0);
-  readonly page = signal(1);
-  readonly limit = signal(100);
-  readonly status = signal<StockReservationStatus | 'ALL'>('OPEN');
-  readonly warehouseFilter = signal('');
-
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
-  /** Narrowed by the URL to one product or one document: said, and undone with one click. */
-  readonly narrowed = computed(() => Boolean(this.productId() || this.sourceId()));
-
-  ngOnInit(): void {
-    this.warehouseFilter.set(this.warehouseId() ?? '');
-    this.warehousesApi.list().subscribe({
-      next: (rows) => this.warehouses.set(rows),
-      error: () => this.warehouses.set([]),
-    });
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.stock
-      .reservations({
+  protected readonly rowsRead = refreshable(
+    () =>
+      this.stock.reservations({
         status: this.status(),
         warehouseId: this.warehouseFilter() || null,
         productId: this.productId() || null,
@@ -85,28 +59,38 @@ export class StockReservationsPage implements OnInit {
         sourceId: this.sourceId() || null,
         page: this.page(),
         limit: this.limit(),
-      })
-      .subscribe({
-        next: (result) => {
-          this.rows.set(result.items);
-          this.total.set(result.total);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'inventory.reservations.load_failed'));
-          this.loading.set(false);
-        },
-      });
+      }),
+    {
+      failed: 'inventory.reservations.load_failed',
+    },
+  );
+  readonly rows = computed<StockReservationRow[]>(() => this.rowsRead.value()?.items ?? []);
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list());
+  readonly warehouses = computed<Warehouse[]>(() => this.warehousesRead.value() ?? []);
+  readonly total = computed(() => this.rowsRead.latest()?.total ?? 0);
+  readonly page = signal(1);
+  readonly limit = signal(100);
+  readonly status = signal<StockReservationStatus | 'ALL'>('OPEN');
+  readonly warehouseFilter = signal('');
+
+  readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
+  /** Narrowed by the URL to one product or one document: said, and undone with one click. */
+  readonly narrowed = computed(() => Boolean(this.productId() || this.sourceId()));
+
+  ngOnInit(): void {
+    this.warehouseFilter.set(this.warehouseId() ?? '');
+    this.warehousesRead.load();
+    this.rowsRead.load();
   }
 
   applyFilters(): void {
     this.page.set(1);
-    this.load();
+    this.rowsRead.load();
   }
 
   goToPage(page: number): void {
     this.page.set(page);
-    this.load();
+    this.rowsRead.load();
   }
 
   changePageSize(size: number): void {

@@ -21,6 +21,7 @@ describe('SearchResultTextService', () => {
     translate.setTranslation('es', { customer: '{{documentLabel}}: {{taxId}}' });
     translate.use('es');
     text = TestBed.inject(SearchResultTextService);
+    text.prepare();
   });
 
   const customer = (taxId: string | null) =>

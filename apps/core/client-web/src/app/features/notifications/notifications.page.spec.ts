@@ -1,14 +1,14 @@
 import { provideRouter } from "@angular/router";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { readMock } from '../../../testing/service-mocks';
 import { NotificationsPage } from './notifications.page';
 import { NotificationCenterService, Notification } from '../../core/services/notification-center.service';
 
 class MockNotificationCenterService {
   notifications = signal<Notification[]>([]);
   unreadCount = signal(0);
-  loadFailed = signal(false);
-  fetchNotifications = jest.fn();
+  read = readMock();
   markAsRead = jest.fn();
   open = jest.fn();
   markAllAsRead = jest.fn();
@@ -65,13 +65,14 @@ describe('NotificationsPage', () => {
   });
 
   it('dice que no pudo leerlas, en vez de «estás al día» (V-22)', () => {
-    notificationService.loadFailed.set(true);
+    notificationService.read.state.set('failed');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('notifications.load_failed');
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('common.load_failed');
     expect(fixture.nativeElement.querySelector('vx-empty-state')).toBeNull();
 
     (fixture.nativeElement.querySelector('[role="alert"] button') as HTMLButtonElement).click();
-    expect(notificationService.fetchNotifications).toHaveBeenCalledTimes(2);
+    // On opening, and now.
+    expect(notificationService.read.load).toHaveBeenCalledTimes(2);
   });
 
   it('should call markAllAsRead when the "mark all as read" button is clicked', () => {

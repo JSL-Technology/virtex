@@ -99,7 +99,7 @@ describe('ReceivedPurchaseDocumentsPage', () => {
     expect(more()).toBeNull();
     expect(component.count()).toBe(1);
 
-    component.load();
+    component['firstRead'].load();
     flushList({ pending: 'true' }, [rows[1]], 'c1');
     // How many there are is not known while there is more to read.
     expect(component.count()).toBeNull();
@@ -114,7 +114,7 @@ describe('ReceivedPurchaseDocumentsPage', () => {
   });
 
   it('keeps what it shows when the next page cannot be read, and lets it be asked again', () => {
-    fixture.componentInstance.load();
+    fixture.componentInstance['firstRead'].load();
     flushList({ pending: 'true' }, [rows[1]], 'c1');
     more()!.click();
     httpMock.expectOne((candidate) => candidate.params.get('cursor') === 'c1').flush({}, { status: 503, statusText: 'Service Unavailable' });
@@ -135,7 +135,7 @@ describe('ReceivedPurchaseDocumentsPage', () => {
 
   it('reads on when the last one shown is rejected and there are more to enter', () => {
     const component = fixture.componentInstance;
-    component.load();
+    component['firstRead'].load();
     flushList({ pending: 'true' }, [rows[1]], 'c1');
     component.onAnswered({
       receivedId: 'r2', verdict: 'REJECTED', reason: 'Precio distinto', answeredAt: '2026-09-07T14:00:00Z',

@@ -1,10 +1,10 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import type { Subscription } from 'rxjs';
 import type { StoredPreference } from '@virtex/shared/types';
 import { UserPreferencesService } from '../../../core/preferences/user-preferences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { boardPayload, readBoard, sameBoard, type Board } from './board-layout';
 import { DEFAULT_BOARD, type PlacedIndicator } from './indicator-catalogue';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const KEY = 'reports.indicators' as const;
 /** The shape of what is saved. A later one is not understood here, and the default is shown. */
@@ -30,13 +30,13 @@ export class BoardService {
   private readonly notifications = inject(NotificationService);
 
   private readonly cards = signal<PlacedIndicator[]>([...DEFAULT_BOARD]);
-  private readonly reading = signal<'loading' | 'ready' | 'failed'>('loading');
+  private readonly storedRead = refreshable(() => this.preferences.read<Payload>(KEY), { answered: (stored) => this.adopt(stored) });
   private readonly saveState = signal<'saved' | 'saving' | 'failed'>('saved');
 
   readonly board = this.cards.asReadonly();
-  readonly loading = computed(() => this.reading() === 'loading');
+  readonly loading = computed(() => this.storedRead.state() === 'loading');
   /** Not while it is unknown what the person had: what they arranged now would be over nothing. */
-  readonly editable = computed(() => this.reading() === 'ready');
+  readonly editable = computed(() => this.storedRead.state() === 'ready');
   readonly saving = this.saveState.asReadonly();
   readonly isDefault = computed(() => sameBoard(this.cards(), DEFAULT_BOARD));
 
@@ -50,7 +50,6 @@ export class BoardService {
   /** What the server does not know yet: the board as it is, or that there is none of the person's own. */
   private pending: 'save' | 'forget' | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private asking: Subscription | undefined;
   private busy = false;
 
   constructor() {
@@ -60,7 +59,6 @@ export class BoardService {
       // A browser that keeps nothing has nothing to clean.
     }
     inject(DestroyRef).onDestroy(() => {
-      this.asking?.unsubscribe();
       // What was changed in the last instant is still sent: the request outlives the screen.
       this.flush();
     });
@@ -69,17 +67,7 @@ export class BoardService {
   /** Reads the saved board, unless there are changes of this window still to be sent. */
   load(): void {
     if (this.busy || this.pending) return;
-    this.asking?.unsubscribe();
-    this.asking = this.preferences.read<Payload>(KEY).subscribe({
-      next: (stored) => {
-        this.adopt(stored);
-        this.reading.set('ready');
-      },
-      // The window's own notice says it could not be read; the usual board is still a board.
-      error: () => {
-        if (this.reading() === 'loading') this.reading.set('failed');
-      },
-    });
+    this.storedRead.load();
   }
 
   change(next: Board): void {
@@ -129,7 +117,9 @@ export class BoardService {
   }
 
   private schedule(what: 'save' | 'forget'): void {
-    this.asking?.unsubscribe();
+    // A reading asked before this change would bring back the board as it was.
+    const held = this.storedRead.value();
+    if (held !== undefined) this.storedRead.set(held);
     this.pending = what;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.flush(), SAVE_DELAY_MS);

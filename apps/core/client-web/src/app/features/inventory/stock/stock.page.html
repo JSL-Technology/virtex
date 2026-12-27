@@ -2,14 +2,12 @@
   titleKey="inventory.stock.title"
   subtitleKey="inventory.stock.subtitle"
   [count]="levelFilter() ? products() : total()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="rowsRead"
   [empty]="empty()"
   [searchable]="true"
   [search]="search()"
   (searchChange)="onSearch($event)"
   searchPlaceholderKey="inventory.stock.search"
-  (reload)="load()"
 >
   <a listActions *appHasPermission="'inventory:transfer'" routerLink="/inventory/transfers/new" class="secondary-button">
     <lucide-icon [img]="TransferIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -103,7 +101,7 @@
     [pageSize]="limit()"
     [total]="total()"
     [pageSizes]="[50, 100, 250]"
-    [disabled]="loading()"
+    [disabled]="rowsRead.loading()"
     (pageChange)="goToPage($event)"
     (pageSizeChange)="changePageSize($event)"
   />

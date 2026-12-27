@@ -65,7 +65,7 @@ describe('DataQualityPage', () => {
     expect(buttons()).toEqual(expect.arrayContaining(['ai.data_quality.scan', 'ai.data_quality.same', 'ai.data_quality.not_duplicate']));
 
     api['list'].mockReturnValue(of({ ...list, decidable: [] }));
-    fixture.componentInstance.load();
+    fixture.componentInstance['dataRead'].load();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Distribuidora Peña, S.R.L.');
@@ -74,7 +74,7 @@ describe('DataQualityPage', () => {
 
   it('decides on one type and only reads another', () => {
     api['list'].mockReturnValue(of({ ...list, decidable: ['PRODUCT'] }));
-    fixture.componentInstance.load();
+    fixture.componentInstance['dataRead'].load();
     expect(fixture.componentInstance.canScan()).toBe(true);
     expect(fixture.componentInstance.canDecide(list.items[0])).toBe(false);
   });

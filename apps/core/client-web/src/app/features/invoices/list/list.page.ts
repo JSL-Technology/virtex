@@ -14,7 +14,7 @@ import {
 } from '../../../core/services/invoices';
 import { NotificationService } from '../../../core/services/notification';
 import { InvoiceStanding, invoiceStanding, WITHOUT_FISCAL_VALIDITY } from '../../../core/services/invoice-status';
-import { CountryService } from '../../../core/services/country.service';
+import { CountryPackService } from '../../../core/api/country-pack.service';
 import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateService } from '@ngx-translate/core';
@@ -35,6 +35,7 @@ import { rowSections } from '../../../shared/components/action-bar';
 import { invoiceActions } from '../data/invoice.actions';
 import { isOwedInvoice } from '@virtex/shared/types';
 import { VxDueDateComponent } from '../../../shared/components/date';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 type InvoiceSortKey = 'number' | 'fiscalNumber' | 'customer' | 'issueDate' | 'dueDate' | 'total' | 'status';
 
@@ -83,7 +84,7 @@ export class InvoicesListPage implements OnInit {
         id: 'list',
         items: [
           { id: 'new', label: 'invoices.list.new_sales_invoice', icon: PlusCircle, permission: 'invoices:create', run: () => void this.router.navigate(['/invoices/new']) },
-          { id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadInvoices() },
+          { id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.invoicesRead.load() },
           { id: 'export', label: 'actions.export', icon: Download, run: () => this.exportToCsv() },
         ],
       },
@@ -103,27 +104,36 @@ export class InvoicesListPage implements OnInit {
   /** The branch column and filter appear only for a company that uses branches. */
   protected readonly branches = inject(BranchesService);
 
-  invoices = signal<Invoice[]>([]);
   /** The server orders the rows; this holds which column and which way (QA B-01). */
   readonly sort = new TableSort<Invoice, InvoiceSortKey>();
-  isLoading = signal(true);
-  error = signal<string | null>(null);
   today = tenantToday();
 
   searchTerm = signal('');
   statusFilter = signal<InvoiceStatus | typeof WITHOUT_FISCAL_VALIDITY | 'All'>('All');
   /** The filter value of the documents the authority holds nothing valid for (QA-20). */
   protected readonly withoutFiscalValidity = WITHOUT_FISCAL_VALIDITY;
-  private readonly countries = inject(CountryService);
+  private readonly countryPack = inject(CountryPackService);
   /** Empty: every branch the person may see. */
   branchFilter = signal<string | null>(null);
   page = signal(1);
   limit = signal(50);
-  total = signal(0);
-  pages = signal(1);
-
-  /** The rows currently on screen; the server has already filtered and ordered them. */
-  filteredInvoices = computed(() => this.invoices());
+  protected readonly invoicesRead = refreshable(
+    () =>
+      this.invoicesService.getInvoices({
+        page: this.page(),
+        limit: this.limit(),
+        search: this.searchTerm() || undefined,
+        ...this.statusQuery(),
+        branchId: this.branchFilter() ?? undefined,
+        sort: this.sort.state().key ?? undefined,
+        direction: this.sort.state().key ? this.sort.state().direction : undefined,
+      }),
+    { failed: 'invoices.list.load_failed' },
+  );
+  /** The rows on screen; the server has already filtered and ordered them. */
+  readonly invoices = computed<Invoice[]>(() => this.invoicesRead.value()?.items ?? []);
+  readonly total = computed(() => this.invoicesRead.latest()?.total ?? 0);
+  readonly pages = computed(() => this.invoicesRead.latest()?.pages ?? 1);
 
   hasPrevious = computed(() => this.page() > 1);
   hasNext = computed(() => this.page() < this.pages());
@@ -168,7 +178,7 @@ export class InvoicesListPage implements OnInit {
   private appliedSearch = '';
 
   ngOnInit(): void {
-    this.loadInvoices();
+    this.invoicesRead.load();
   }
 
   /**
@@ -181,46 +191,17 @@ export class InvoicesListPage implements OnInit {
     void this.router.navigate(['/invoices', id], { state: { tabIntent: 'permanent' } });
   }
 
-  loadInvoices(): void {
-    this.isLoading.set(true);
-    this.error.set(null);
-
-    const query: InvoiceQuery = {
-      page: this.page(),
-      limit: this.limit(),
-      search: this.searchTerm() || undefined,
-      ...this.statusQuery(),
-      branchId: this.branchFilter() ?? undefined,
-      sort: this.sort.state().key ?? undefined,
-      direction: this.sort.state().key ? this.sort.state().direction : undefined,
-    };
-
-    this.invoicesService.getInvoices(query).subscribe({
-      next: (result) => {
-        this.invoices.set(result.items);
-        this.total.set(result.total);
-        this.pages.set(result.pages);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.error.set('invoices.list.load_failed');
-        this.notificationService.showError('invoices.list.load_failed');
-        this.isLoading.set(false);
-      },
-    });
-  }
-
   /** Any change to a filter returns to the first page: page 3 of a different result set is noise. */
   applyFilters(): void {
     this.page.set(1);
-    this.loadInvoices();
+    this.invoicesRead.load();
   }
 
   /** Una página concreta, no un desplazamiento: el paginador sabe a cuál quiere ir. */
   goToPage(page: number): void {
     if (page < 1 || page > this.pages()) return;
     this.page.set(page);
-    this.loadInvoices();
+    this.invoicesRead.load();
   }
 
   /**
@@ -232,7 +213,7 @@ export class InvoicesListPage implements OnInit {
   changePageSize(size: number): void {
     this.limit.set(size);
     this.page.set(1);
-    this.loadInvoices();
+    this.invoicesRead.load();
   }
 
   /**
@@ -271,7 +252,7 @@ export class InvoicesListPage implements OnInit {
 
   /** The tax authority of the company's market (`DGII`, `SAT`…), as the reasons name it. */
   private fiscalAuthority(): string {
-    return this.countries.currentCountry()?.fiscalAuthority ?? '—';
+    return this.countryPack.pack()?.fiscalAuthority ?? '—';
   }
 
   /** Anulada: ya no admite trabajo, y se tacha. «Credit Note» es una nota de crédito vigente, no una factura anulada. */
@@ -298,6 +279,7 @@ export class InvoicesListPage implements OnInit {
    * so the file opens in Excel with its columns split, which is what the button was for.
    */
   exportToCsv(): void {
+    // screen-reads-allow: its answer is a file, not rows on the screen.
     this.invoicesService
       .getInvoices({
         limit: 200,

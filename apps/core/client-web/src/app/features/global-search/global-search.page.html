@@ -1,12 +1,10 @@
 <vx-list-shell
   titleKey="page_titles.search"
   [count]="totalResults()"
-  [loading]="isLoading()"
-  [error]="error()"
+  [read]="groupsRead"
   [empty]="totalResults() === 0"
   [searchable]="true"
   [(search)]="searchQuery"
-  (reload)="performSearch(searchQuery())"
   searchPlaceholderKey="global_search.search_everywhere"
 >
   <!--

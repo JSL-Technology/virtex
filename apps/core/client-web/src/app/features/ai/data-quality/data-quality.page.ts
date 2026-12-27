@@ -8,6 +8,7 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { DataQualityApiService, DuplicateEntityType, DuplicateList, DuplicateStatus, DuplicateSuggestion } from './data-quality.service';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Master data › Data quality: customers, suppliers and products that are probably entered twice.
@@ -35,8 +36,10 @@ export class DataQualityPage implements OnInit {
   protected readonly k = composeKey;
   protected readonly statuses: DuplicateStatus[] = ['OPEN', 'SAME', 'NOT_DUPLICATE', 'STALE'];
 
-  readonly data = signal<DuplicateList | null>(null);
-  readonly loading = signal(true);
+  protected readonly dataRead = refreshable(() => this.api.list({ type: this.type(), status: this.status(), limit: 100 }), {
+    failed: 'ai.data_quality.load_failed',
+  });
+  readonly data = computed<DuplicateList | null>(() => this.dataRead.value() ?? null);
   readonly scanning = signal(false);
   readonly type = signal<DuplicateEntityType | null>(null);
   readonly status = signal<DuplicateStatus>('OPEN');
@@ -48,31 +51,17 @@ export class DataQualityPage implements OnInit {
   readonly canScan = computed(() => (this.data()?.decidable.length ?? 0) > 0);
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.api.list({ type: this.type(), status: this.status(), limit: 100 }).subscribe({
-      next: (data) => {
-        this.data.set(data);
-        this.loading.set(false);
-      },
-      error: (error) => {
-        this.loading.set(false);
-        this.notifications.showHttpError(error, 'ai.data_quality.load_failed');
-      },
-    });
+    this.dataRead.load();
   }
 
   setType(type: DuplicateEntityType | null): void {
     this.type.set(type);
-    this.load();
+    this.dataRead.load();
   }
 
   setStatus(status: DuplicateStatus): void {
     this.status.set(status);
-    this.load();
+    this.dataRead.load();
   }
 
   canDecide(item: DuplicateSuggestion): boolean {
@@ -86,7 +75,7 @@ export class DataQualityPage implements OnInit {
         this.scanning.set(false);
         const added = Object.values(summary).reduce((sum, row) => sum + row.added, 0);
         this.notifications.showSuccess('ai.data_quality.scanned', { count: added });
-        this.load();
+        this.dataRead.load();
       },
       error: (error) => {
         this.scanning.set(false);
@@ -97,7 +86,7 @@ export class DataQualityPage implements OnInit {
 
   decide(item: DuplicateSuggestion, decision: 'SAME' | 'NOT_DUPLICATE' | 'OPEN'): void {
     this.api.decide(item.id, decision).subscribe({
-      next: () => this.load(),
+      next: () => this.dataRead.load(),
       error: (error) => this.notifications.showHttpError(error, 'ai.data_quality.decide_failed'),
     });
   }

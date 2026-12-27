@@ -6,6 +6,7 @@ import { environment } from '../../../../../environments/environment';
 import { NotificationService } from '../../../../core/services/notification';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxSpinnerComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 export interface MailSettings {
   senderName: string;
@@ -47,8 +48,11 @@ export class SmtpSettingsPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly url = `${environment.apiUrl}/organizations/mail-settings`;
 
-  readonly settings = signal<MailSettings | null>(null);
-  readonly loadError = signal<string | null>(null);
+  protected readonly settingsRead = refreshable(() => this.http.get<MailSettings>(this.url), {
+    failed: 'settings.mail.load_failed',
+    answered: (settings) => this.fill(settings),
+  });
+  readonly settings = computed<MailSettings | null>(() => this.settingsRead.value() ?? null);
   readonly draft = signal<Draft>({ senderName: '', replyTo: '', copyTo: '' });
   readonly saving = signal(false);
   readonly testing = signal(false);
@@ -83,15 +87,7 @@ export class SmtpSettingsPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loadError.set(null);
-    this.http.get<MailSettings>(this.url).subscribe({
-      next: (settings) => this.apply(settings),
-      error: (error: unknown) => this.loadError.set(this.notifications.httpErrorMessage(error, 'settings.mail.load_failed')),
-    });
+    this.settingsRead.load();
   }
 
   patch(patch: Partial<Draft>): void {
@@ -115,7 +111,8 @@ export class SmtpSettingsPage implements OnInit {
       .subscribe({
         next: (settings) => {
           this.saving.set(false);
-          this.apply(settings);
+          this.settingsRead.set(settings);
+          this.fill(settings);
           this.notifications.showSuccess('settings.mail.saved');
         },
         error: (error: unknown) => {
@@ -139,8 +136,7 @@ export class SmtpSettingsPage implements OnInit {
     });
   }
 
-  private apply(settings: MailSettings): void {
-    this.settings.set(settings);
+  private fill(settings: MailSettings): void {
     this.draft.set({
       senderName: settings.configured.senderName ?? '',
       replyTo: settings.configured.replyTo ?? '',

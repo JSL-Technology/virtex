@@ -21,6 +21,7 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { StepUpShown } from '../../../core/services/step-up-actions';
 import { roundTyped } from '@virtex/shared/money';
 import { isOwedBill } from '@virtex/shared/types';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Paying supplier invoices.
@@ -65,7 +66,17 @@ export class VendorPaymentPage implements OnInit {
   private readonly notifications = inject(NotificationService);
 
   form!: FormGroup;
-  readonly bankAccounts = signal<BankAccount[]>([]);
+  protected readonly bankAccountsRead = refreshable(() => this.treasury.listBankAccounts(), {
+    answered: (accounts) => {
+      const first = accounts.find((account) => account.isActive);
+      if (first) {
+        this.form.patchValue({ bankAccountId: first.id });
+        this.selectedBankAccountId.set(first.id);
+      }
+      this.preselectBill();
+    },
+  });
+  readonly bankAccounts = computed<BankAccount[]>(() => this.bankAccountsRead.value() ?? []);
 
   /** «BHD Corriente (DOP)»: la moneda importa tanto como el nombre para elegir una cuenta. */
   protected readonly bankAccountLabel = (account: BankAccount): string =>
@@ -81,8 +92,10 @@ export class VendorPaymentPage implements OnInit {
    */
   readonly selectedBankAccountId = signal<string>('');
   private readonly format = inject(FormatService);
-  readonly bills = signal<VendorBill[]>([]);
-  readonly baseCurrency = signal<string | null>(null);
+  protected readonly billsRead = refreshable(() => this.payables.getVendorBills(), { answered: () => this.preselectBill() });
+  readonly bills = computed<VendorBill[]>(() => this.billsRead.value() ?? []);
+  protected readonly baseCurrencyRead = refreshable(() => this.treasury.cashPosition());
+  readonly baseCurrency = computed<string | null>(() => this.baseCurrencyRead.value()?.baseCurrency ?? null);
   readonly saving = signal(false);
 
   readonly activeBankAccounts = computed(() =>
@@ -112,7 +125,7 @@ export class VendorPaymentPage implements OnInit {
 
   private readonly dialog = inject(DialogService);
   /** Each account's balance, to warn before a payment overdraws it (QA M-07). */
-  private readonly positions = signal<CashPositionRow[]>([]);
+  private readonly positions = computed<CashPositionRow[]>(() => this.baseCurrencyRead.value()?.accounts ?? []);
   private readonly selectedAccountId = signal<string | null>(null);
 
   /**
@@ -142,32 +155,9 @@ export class VendorPaymentPage implements OnInit {
       lines: this.fb.array([]),
     });
 
-    this.treasury.listBankAccounts().subscribe({
-      next: (accounts) => {
-        this.bankAccounts.set(accounts);
-        const first = accounts.find((account) => account.isActive);
-        if (first) {
-          this.form.patchValue({ bankAccountId: first.id });
-          this.selectedBankAccountId.set(first.id);
-        }
-        this.preselectBill();
-      },
-      error: () => this.bankAccounts.set([]),
-    });
-    this.payables.getVendorBills().subscribe({
-      next: (bills) => {
-        this.bills.set(bills);
-        this.preselectBill();
-      },
-      error: () => this.bills.set([]),
-    });
-    this.treasury.cashPosition().subscribe({
-      next: (position) => {
-        this.baseCurrency.set(position.baseCurrency);
-        this.positions.set(position.accounts);
-      },
-      error: () => this.baseCurrency.set(null),
-    });
+    this.bankAccountsRead.load();
+    this.billsRead.load();
+    this.baseCurrencyRead.load();
 
     this.form.valueChanges.subscribe(() => this.recomputeTotals());
   }

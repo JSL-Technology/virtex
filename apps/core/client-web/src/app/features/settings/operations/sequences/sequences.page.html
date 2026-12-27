@@ -1,10 +1,10 @@
 <div class="s-page">
 
-  @if (loading()) {
+  @if (rowsRead.state() === 'loading') {
     <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
-  } @else if (loadError(); as message) {
+  } @else if (rowsRead.error(); as message) {
     <!-- A refusal is not a hiccup: retrying cannot change a permission. -->
-    <vx-error-state [detail]="message" [retryable]="!forbidden()" (retry)="load()" />
+    <vx-error-state [detail]="message" [retryable]="!forbidden()" (retry)="rowsRead.load()" />
   } @else if (rows().length === 0) {
     <p class="section-note">{{ 'settings.sequences.empty' | vxNone }}</p>
   } @else {

@@ -212,7 +212,7 @@
                   @if (editable()) {
                     <vx-select formControlName="productId" [inputId]="lineFieldId(i, 'productId')" [source]="productChoices"
                       [ariaLabel]="('inventory.common.product' | translate) + ' · ' + ('inventory.adjustments.line_n' | translate: { line: i + 1 })"
-                      (optionSelected)="refreshOnHand(i)" />
+                      (optionSelected)="stockHeld.refresh(i)" />
                     <vx-field-error [control]="line.get('productId')" [fieldId]="lineFieldId(i, 'productId')" labelKey="inventory.common.product" />
                   } @else {
                     @let saved = current()?.lines?.[i];
@@ -228,7 +228,7 @@
                     <span class="adj-inactive">{{ 'inventory.adjustments.product_inactive' | translate }}</span>
                   }
                 </td>
-                <td class="numeric text-tertiary">{{ onHand()[i] !== null && onHand()[i] !== undefined ? (onHand()[i]! | vxNumber: '1.0-6') : '—' }}</td>
+                <td class="numeric text-tertiary">{{ onHand()[i] === null ? '—' : (onHand()[i] | vxNumber: '1.0-6') }}</td>
                 <td class="numeric">
                   @if (editable()) {
                     <input type="number" step="any" min="0" inputmode="decimal" formControlName="countedQuantity" [id]="lineFieldId(i, 'countedQuantity')"

@@ -15,7 +15,6 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
-import { NotificationService } from '../../../core/services/notification';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { BankAccount, TreasuryService } from '../../../core/api/treasury.service';
 import {
@@ -26,6 +25,7 @@ import {
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 export const PAYMENT_TONE: Record<PaymentBatchStatus, VxTone> = {
   PENDING: 'draft',
@@ -79,75 +79,59 @@ export class VendorPaymentsPage implements OnInit {
             { id: 'void', label: 'accounts_payable.payments.void', icon: Ban, danger: true, permission: 'accounts_payable:void', visible: () => payment.status === 'PAID', run: () => ask('void') },
           ],
         },
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.rowsRead.load() }] },
       ];
     },
   };
 
   private readonly payables = inject(AccountsPayableService);
   private readonly treasury = inject(TreasuryService);
-  private readonly notifications = inject(NotificationService);
   protected readonly branches = inject(BranchesService);
 
   protected readonly PayIcon = Banknote;
   protected readonly tones = PAYMENT_TONE;
 
-  readonly rows = signal<VendorPaymentRow[]>([]);
-  readonly bankAccounts = signal<BankAccount[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly total = signal(0);
-  readonly page = signal(1);
-  readonly limit = signal(50);
-  readonly supplierFilter = signal<string | null>(null);
-  readonly bankAccountFilter = signal('');
-  readonly statusFilter = signal<PaymentBatchStatus | ''>('');
-  readonly branchFilter = signal<string | null>(null);
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
-
-  protected readonly supplierChoices = inject(Choices).suppliers('any');
-
-  ngOnInit(): void {
-    this.treasury.listBankAccounts().subscribe({
-      next: (accounts) => this.bankAccounts.set(accounts),
-      error: () => this.bankAccounts.set([]),
-    });
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.payables
-      .payments({
+  protected readonly rowsRead = refreshable(
+    () =>
+      this.payables.payments({
         supplierId: this.supplierFilter(),
         bankAccountId: this.bankAccountFilter() || null,
         status: this.statusFilter() || null,
         branchId: this.branchFilter(),
         page: this.page(),
         limit: this.limit(),
-      })
-      .subscribe({
-        next: (result) => {
-          this.rows.set(result.items);
-          this.total.set(result.total);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'accounts_payable.payments.load_failed'));
-          this.loading.set(false);
-        },
-      });
+      }),
+    {
+      failed: 'accounts_payable.payments.load_failed',
+    },
+  );
+  readonly rows = computed<VendorPaymentRow[]>(() => this.rowsRead.value()?.items ?? []);
+  protected readonly bankAccountsRead = refreshable(() => this.treasury.listBankAccounts());
+  readonly bankAccounts = computed<BankAccount[]>(() => this.bankAccountsRead.value() ?? []);
+  readonly total = computed(() => this.rowsRead.latest()?.total ?? 0);
+  readonly page = signal(1);
+  readonly limit = signal(50);
+  readonly supplierFilter = signal<string | null>(null);
+  readonly bankAccountFilter = signal('');
+  readonly statusFilter = signal<PaymentBatchStatus | ''>('');
+  readonly branchFilter = signal<string | null>(null);
+  readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
+
+  protected readonly supplierChoices = inject(Choices).suppliers('any');
+
+  ngOnInit(): void {
+    this.bankAccountsRead.load();
+    this.rowsRead.load();
   }
 
   applyFilters(): void {
     this.page.set(1);
-    this.load();
+    this.rowsRead.load();
   }
 
   goToPage(page: number): void {
     this.page.set(page);
-    this.load();
+    this.rowsRead.load();
   }
 
   changePageSize(size: number): void {

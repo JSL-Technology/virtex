@@ -2,8 +2,7 @@
   titleKey="approvals.approvals_centre"
   subtitleKey="approvals.review_approve_reject_every_pending_request"
   [sections]="sections()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="pendingRead"
   [itemActions]="decide"
   (reload)="load()"
 >

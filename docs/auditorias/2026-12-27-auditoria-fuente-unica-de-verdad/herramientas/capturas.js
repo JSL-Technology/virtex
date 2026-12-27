@@ -131,7 +131,7 @@ const shot = async (page, name) => {
     return { requirements, invalid, said };
   });
 
-  // La respuesta vieja llega después de la nueva: gana la vieja, bajo el filtro nuevo.
+  // La respuesta vieja llega después de la nueva: la lista tiene que ser la del filtro que se ve.
   await step('carrera', async () => {
     const { page } = session;
     let slow = true;
@@ -156,8 +156,16 @@ const shot = async (page, name) => {
     await page.waitForTimeout(2500);
     const after = await rows();
     const said = (await page.locator('main, [role=main]').last().innerText()).replace(/\s+/g, ' ').slice(0, 400);
-    await mark(filter, 'El filtro dice «Todos», y hay una factura: la lista enseña la respuesta de «Cobrada», que llegó tarde', '#d92d20', 'abajo');
-    await shot(page, 'fuv-carrera-respuesta-vieja');
+    const right = after === before;
+    await mark(
+      filter,
+      right
+        ? 'El filtro dice «Todos» y la lista es la de todos, aunque la respuesta de «Cobrada» llegó después'
+        : 'El filtro dice «Todos», y la lista enseña la respuesta de «Cobrada», que llegó tarde',
+      right ? '#067647' : '#d92d20',
+      'abajo',
+    );
+    await shot(page, right ? 'fuv-carrera-respuesta-nueva' : 'fuv-carrera-respuesta-vieja');
     await page.unroute(/\/api\/v1\/invoices\?/);
     return { filter: await filter.inputValue(), before, answered, after, said };
   });

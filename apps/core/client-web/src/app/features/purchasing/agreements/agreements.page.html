@@ -2,10 +2,8 @@
   titleKey="purchasing.agreements.title"
   subtitleKey="purchasing.agreements.subtitle"
   [count]="agreements().length"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="agreementsRead"
   [empty]="empty()"
-  (reload)="load()"
 >
   <a listActions *appHasPermission="'procurement:manage'" routerLink="/purchasing/agreements/new" class="primary-button">
     <lucide-icon [img]="NewIcon" size="16" aria-hidden="true"></lucide-icon>

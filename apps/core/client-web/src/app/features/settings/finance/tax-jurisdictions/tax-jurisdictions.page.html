@@ -92,7 +92,7 @@
     </form>
   }
 
-  @if (loading()) {
+  @if (jurisdictionsRead.loading()) {
     <vx-spinner size="lg" withLabel labelKey="settings.pages.tax_jurisdictions.loading" />
   } @else if (jurisdictions().length === 0) {
     <vx-empty-state class="card" titleKey="settings.pages.tax_jurisdictions.empty" descriptionKey="settings.pages.tax_jurisdictions.empty_hint">

@@ -10,12 +10,12 @@
       </button>
     </div>
     <div class="card__body">
-      @if (state() === 'failed') {
+      @if (webhooksRead.error(); as why) {
         <p role="alert">
-          {{ 'common.load_failed' | translate }}
-          <button type="button" class="text-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+          {{ why }}
+          <button type="button" class="text-button" (click)="webhooksRead.load()">{{ 'common.retry' | translate }}</button>
         </p>
-      } @else if (state() === 'ready') {
+      } @else if (webhooksRead.state() === 'ready') {
         <ul class="integration-list">
           @for (webhook of webhooks(); track webhook.id) {
             <li [attr.aria-labelledby]="'webhook-' + webhook.id">
@@ -97,7 +97,7 @@
   </section>
 
   @if (editing(); as doing) {
-    <vx-webhook-dialog [act]="doing.act" [webhook]="doing.webhook" (saved)="load()" (dismissed)="editing.set(null)" />
+    <vx-webhook-dialog [act]="doing.act" [webhook]="doing.webhook" (saved)="webhooksRead.load()" (dismissed)="editing.set(null)" />
   }
   @if (reading(); as webhook) {
     <vx-webhook-log-dialog [webhook]="webhook" (dismissed)="closeLog()" />

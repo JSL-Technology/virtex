@@ -34,6 +34,7 @@ import { StartRunDialogComponent } from '../shared/start-run-dialog.component';
 import { CreateWorkflowDialogComponent } from './create-workflow-dialog.component';
 import { saveFile } from '../../../core/files/browser-files';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 type StatusFilter = 'all' | 'published' | 'draft' | 'pending' | 'inactive';
 type TriggerFilter = 'all' | 'manual' | 'event';
@@ -68,13 +69,11 @@ type TriggerFilter = 'all' | 'manual' | 'event';
       titleKey="workflow_engine.title"
       subtitleKey="workflow_engine.list.subtitle"
       [count]="rows().length"
-      [loading]="loading()"
-      [error]="error()"
+      [read]="allRead"
       [empty]="rows().length === 0"
       [searchable]="true"
       searchPlaceholderKey="workflow_engine.list.search"
       [(search)]="query"
-      (reload)="load()"
     >
       @if (canDesign()) {
         <button listActions type="button" class="primary-button" (click)="creating.set(true)">
@@ -284,9 +283,8 @@ export class WorkflowListPage {
 
   protected readonly statusOptions: StatusFilter[] = ['all', 'published', 'draft', 'pending', 'inactive'];
 
-  readonly all = signal<WorkflowDefinitionSummary[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly allRead = refreshable(() => this.service.catalogue(), { failed: 'workflow_engine.load_failed' });
+  readonly all = computed<WorkflowDefinitionSummary[]>(() => this.allRead.value() ?? []);
   readonly query = signal('');
   readonly status = signal<StatusFilter>('all');
   readonly trigger = signal<TriggerFilter>('all');
@@ -323,7 +321,7 @@ export class WorkflowListPage {
   });
 
   constructor() {
-    this.load();
+    this.allRead.load();
     // A click anywhere else closes the row menu.
     const close = () => this.menuFor.set(null);
     document.addEventListener('click', close);
@@ -354,21 +352,6 @@ export class WorkflowListPage {
     setTimeout(() => void this.router.navigateByUrl(this.link(path)));
   }
 
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.service.catalogue().subscribe({
-      next: (list) => {
-        this.all.set(list);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(err, 'workflow_engine.load_failed'));
-        this.loading.set(false);
-      },
-    });
-  }
-
   link(path: string): string {
     return this.tenancy.urlFor(path);
   }
@@ -392,7 +375,7 @@ export class WorkflowListPage {
   onCreated(definition: WorkflowDefinition): void {
     this.creating.set(false);
     this.notifications.showSuccess('workflow_engine.created');
-    this.load();
+    this.allRead.load();
     this.leaveTo(`workflows/${definition.id}/edit`);
   }
 
@@ -402,7 +385,7 @@ export class WorkflowListPage {
 
   onStarted(instance: WorkflowInstance): void {
     this.starting.set(null);
-    this.load();
+    this.allRead.load();
     this.leaveTo(`workflow-instances/${instance.id}`);
   }
 
@@ -413,7 +396,7 @@ export class WorkflowListPage {
     this.service.publish(versionId, consent, true).subscribe({
       next: () => {
         this.notifications.showSuccess('workflow_engine.reactivate.done', { name: row.name });
-        this.load();
+        this.allRead.load();
       },
       error: (err: unknown) => {
         const body = (err as { error?: { messageKey?: string } })?.error;
@@ -451,7 +434,7 @@ export class WorkflowListPage {
     this.service.duplicate(id, name.trim()).subscribe({
       next: (copy) => {
         this.notifications.showSuccess('workflow_engine.duplicate.done', { name: copy.name });
-        this.load();
+        this.allRead.load();
         this.leaveTo(`workflows/${copy.id}/edit`);
       },
       // A name already in use is said plainly; the copy is never silently renamed (QA M-14).
@@ -467,6 +450,7 @@ export class WorkflowListPage {
   }
 
   export(id: string): void {
+    // screen-reads-allow: its answer is a file, not rows on the screen.
     this.service.getDefinition(id).subscribe({
       next: (full) => {
         const payload = {
@@ -494,7 +478,7 @@ export class WorkflowListPage {
     this.service.unpublish(definition.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('workflow_engine.unpublished');
-        this.load();
+        this.allRead.load();
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.save_failed'),
     });
@@ -508,7 +492,7 @@ export class WorkflowListPage {
         this.notifications.showSuccess('workflow_engine.deleted');
         // Close a designer tab still showing the deleted draft.
         this.bus.emit({ type: TabEvent.RECORD_DELETED, entity: 'workspace:workflow', id: draft.id });
-        this.load();
+        this.allRead.load();
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.delete_failed'),
     });

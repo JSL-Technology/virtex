@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit, effect } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, OnInit, effect, computed, untracked } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { LucideAngularModule, Search, FileText, Package, User } from 'lucide-angular';
 import {
@@ -11,6 +11,7 @@ import { SearchResultTextService } from '../../core/services/search-result-text.
 import { ListShellComponent } from '../../shared/components/gestures';
 import { RecordLinkDirective } from '../../shared/components/record-link';
 import { VxEmptyStateComponent } from '../../shared/components/feedback';
+import { refreshable } from '../../core/http/reads/refreshable';
 
 interface SearchResultGroup extends BaseSearchResultGroup {
   icon: any;
@@ -43,20 +44,22 @@ export class GlobalSearchPage implements OnInit {
 
   // Estado
   searchQuery = signal('');
-  totalResults = signal(0);
-  resultGroups = signal<SearchResultGroup[]>([]);
-  isLoading = signal(false);
-  readonly error = signal<string | null>(null);
+  protected readonly groupsRead = refreshable(() => this.searchService.search(this.searchQuery()), {
+    failed: 'main.search_failed',
+    answered: () => this.text.prepare(),
+  });
+  readonly resultGroups = computed<SearchResultGroup[]>(() =>
+    (this.groupsRead.value() ?? []).map((group) => ({ ...group, icon: this.iconMap[group.type] ?? this.DefaultIcon })),
+  );
+  readonly totalResults = computed(() => this.resultGroups().reduce((sum, group) => sum + group.results.length, 0));
 
   constructor() {
     //  El armazón escribe en `searchQuery` letra a letra. Buscar en cada pulsación sería una
     //  consulta por tecla contra siete tablas; esperar a Enter, como hacía antes, obliga a saber
     //  que hay que pulsarlo. Un retardo corto es lo que hace que buscar se sienta como buscar.
-    let handle: ReturnType<typeof setTimeout> | undefined;
-    effect((onCleanup) => {
-      const query = this.searchQuery();
-      handle = setTimeout(() => this.performSearch(query), 300);
-      onCleanup(() => clearTimeout(handle));
+    effect(() => {
+      const asked = this.searchQuery().trim() !== '';
+      untracked(() => (asked ? this.groupsRead.loadSoon() : this.groupsRead.clear()));
     });
   }
 
@@ -79,34 +82,8 @@ export class GlobalSearchPage implements OnInit {
   }
 
 
-  performSearch(query: string): void {
-    if (!query || query.trim().length === 0) {
-      this.resultGroups.set([]);
-      this.totalResults.set(0);
-      return;
-    }
-    
-    this.isLoading.set(true);
-    this.error.set(null);
-    this.searchService.search(query).subscribe({
-      next: (groups) => {
-        const enhancedGroups = groups.map(group => ({
-          ...group,
-          // Un tipo de grupo fuera del mapa dejaba `icon` en undefined y `lucide-icon`
-          // lanzaba «No icon name or image has been provided». Con fallback nunca revienta.
-          icon: this.iconMap[group.type] ?? this.DefaultIcon
-        }));
-        this.resultGroups.set(enhancedGroups);
-        const total = groups.reduce((sum, group) => sum + group.results.length, 0);
-        this.totalResults.set(total);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.isLoading.set(false);
-        this.resultGroups.set([]);
-        this.totalResults.set(0);
-        this.error.set('main.search_failed');
-      }
-    });
+  performSearch(): void {
+    if (this.searchQuery().trim()) this.groupsRead.load();
+    else this.groupsRead.clear();
   }
 }

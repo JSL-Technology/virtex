@@ -6,7 +6,6 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Router } from '@angular/router';
 
 import { LucideAngularModule, Eye } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES, tenantToday, FormatService } from '@virtex/shared/ui-i18n';
 import { NotificationService } from '../../../../core/services/notification';
@@ -26,6 +25,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { refreshWhenStale } from '../../../../core/data/data-version.service';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * One person's record: who they are, what they are paid, and what leaving would cost.
@@ -107,9 +107,16 @@ export class EmployeeFormPage implements OnInit {
 
   form!: FormGroup;
   readonly saving = signal(false);
-  readonly current = signal<Employee | null>(null);
-  readonly departments = signal<Department[]>([]);
-  readonly compensation = signal<EmployeeCompensation[]>([]);
+  private readonly recordId = signal<string | null>(null);
+  private readonly recordRead = refreshable(() => this.hcm.getEmployee(this.recordId()!), { answered: (employee) => this.show(employee) });
+  readonly current = computed<Employee | null>(() => this.recordRead.value() ?? null);
+  protected readonly departmentsRead = refreshable(() => this.hcm.listDepartments());
+  readonly departments = computed<Department[]>(() => this.departmentsRead.value() ?? []);
+  private readonly compensationRead = refreshable(() => this.hcm.listCompensation(this.recordId()!, fullName(this.current() ?? {})));
+  /** Newest first: the salary in force is the one anybody is looking for. */
+  readonly compensation = computed<EmployeeCompensation[]>(() =>
+    [...(this.compensationRead.value() ?? [])].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)),
+  );
   readonly problems = signal<DraftProblem[]>([]);
 
   /**
@@ -119,7 +126,8 @@ export class EmployeeFormPage implements OnInit {
    * an empty `<select>` for a moment — correct, and preferable to showing an option the tenant's
    * country does not issue and the server will refuse.
    */
-  readonly documentTypes = signal<IdentityDocumentTypeOption[]>([]);
+  private readonly documentTypesRead = refreshable(() => this.hcm.listIdentityDocumentTypes(), { answered: (types) => this.applyDocumentTypes(types) });
+  readonly documentTypes = computed<IdentityDocumentTypeOption[]>(() => this.documentTypesRead.value() ?? []);
 
   /** The employee columns a statutory identifier can bind to directly; anything else is an enrolment key. */
   private static readonly STATUTORY_COLUMNS = [
@@ -135,7 +143,8 @@ export class EmployeeFormPage implements OnInit {
    * request lands, or when the market's payroll rules are not modelled, in which case
    * {@link statutoryFields} falls back to those same three, unconstrained.
    */
-  readonly statutoryTypes = signal<StatutoryIdentifierTypeOption[]>([]);
+  private readonly statutoryTypesRead = refreshable(() => this.hcm.listStatutoryIdentifierTypes(), { answered: (types) => this.applyStatutoryTypes(types) });
+  readonly statutoryTypes = computed<StatutoryIdentifierTypeOption[]>(() => this.statutoryTypesRead.value() ?? []);
 
   /**
    * The statutory fields to render: the country's declared specs, or — for a market with no
@@ -152,7 +161,8 @@ export class EmployeeFormPage implements OnInit {
   });
 
   /** The unmasked cédula and bank account, once somebody asks for them. */
-  readonly revealed = signal<Employee | null>(null);
+  protected readonly revealedRead = refreshable(() => this.hcm.getSensitive(this.current()!));
+  readonly revealed = computed<Employee | null>(() => this.revealedRead.value() ?? null);
 
   readonly isNew = computed(() => !this.current());
   readonly currentSalary = computed(() => this.compensation()[0] ?? null);
@@ -164,8 +174,10 @@ export class EmployeeFormPage implements OnInit {
 
   // ── Previewing a termination ───────────────────────────────────────────────
   readonly severanceDate = signal(todayIso());
-  readonly severance = signal<SeverancePreview | null>(null);
-  readonly severanceError = signal<string | null>(null);
+  protected readonly severanceRead = refreshable(() => this.payroll.previewSeverance(this.current()!.id, { endDate: this.severanceDate() }), {
+    failed: 'hcm.employees.form.severance_failed',
+  });
+  readonly severance = computed<SeverancePreview | null>(() => this.severanceRead.value() ?? null);
 
   ngOnInit(): void {
     this.form = this.fb.group({
@@ -191,19 +203,10 @@ export class EmployeeFormPage implements OnInit {
       terminationDate: [''],
     });
 
-    this.hcm.listDepartments().pipe(catchError(() => of([] as Department[]))).subscribe(
-      (departments) => this.departments.set(departments),
-    );
+    this.departmentsRead.load();
 
-    this.hcm
-      .listIdentityDocumentTypes()
-      .pipe(catchError(() => of([] as IdentityDocumentTypeOption[])))
-      .subscribe((types) => this.applyDocumentTypes(types));
-
-    this.hcm
-      .listStatutoryIdentifierTypes()
-      .pipe(catchError(() => of([] as StatutoryIdentifierTypeOption[])))
-      .subscribe((types) => this.applyStatutoryTypes(types));
+    this.documentTypesRead.load();
+    this.statutoryTypesRead.load();
 
     // The document's shape check — and, on a new employee, whether it is required — follows the
     // selected type, so it is re-applied whenever the type changes.
@@ -211,7 +214,7 @@ export class EmployeeFormPage implements OnInit {
       .get('identityDocumentType')
       ?.valueChanges.subscribe(() => this.syncDocumentValidators());
 
-    if (this.id) this.load(this.id);
+    if (this.id) this.open(this.id);
   }
 
   // ── Identity document ──────────────────────────────────────────────────────
@@ -223,7 +226,6 @@ export class EmployeeFormPage implements OnInit {
    * document type they were recorded with — which would be a data change disguised as a render.
    */
   private applyDocumentTypes(types: IdentityDocumentTypeOption[]): void {
-    this.documentTypes.set(types);
     const control = this.form.get('identityDocumentType');
     if (control && !control.value) {
       const preset = types.find((type) => type.isDefault) ?? types[0];
@@ -255,7 +257,6 @@ export class EmployeeFormPage implements OnInit {
       control.setValidators(validators);
       control.updateValueAndValidity({ emitEvent: false });
     }
-    this.statutoryTypes.set(types);
   }
 
   /**
@@ -386,7 +387,7 @@ export class EmployeeFormPage implements OnInit {
           return;
         }
 
-        this.load(employee.id);
+        this.open(employee.id);
       },
       error: (error: unknown) => this.fail(error),
     });
@@ -394,12 +395,7 @@ export class EmployeeFormPage implements OnInit {
 
   /** Ask the server for the real cédula and bank account. The request itself is audited. */
   reveal(): void {
-    const employee = this.current();
-    if (!employee) return;
-    this.hcm.getSensitive(employee).subscribe({
-      next: (full) => this.revealed.set(full),
-      error: (error: unknown) => this.fail(error),
-    });
+    if (this.current()) this.revealedRead.load();
   }
 
   addPay(): void {
@@ -420,23 +416,20 @@ export class EmployeeFormPage implements OnInit {
           this.saving.set(false);
           this.addingPay.set(false);
           this.payAmount.set(0);
-          this.loadCompensation(employee.id);
+          this.compensationRead.load();
         },
         error: (error: unknown) => this.fail(error),
       });
   }
 
   previewSeverance(): void {
-    const employee = this.current();
-    if (!employee) return;
-    this.severanceError.set(null);
-    this.payroll.previewSeverance(employee.id, { endDate: this.severanceDate() }).subscribe({
-      next: (preview) => this.severance.set(preview),
-      error: (error: unknown) => {
-        this.severance.set(null);
-        this.severanceError.set(this.notifications.httpErrorMessage(error, 'hcm.employees.form.severance_failed'));
-      },
-    });
+    if (this.current()) this.severanceRead.load();
+  }
+
+  /** What was worked out was for another date. */
+  protected changeSeveranceDate(date: string | null): void {
+    this.severanceDate.set(date ?? '');
+    this.severanceRead.clear();
   }
 
   cancel(): void {
@@ -445,55 +438,55 @@ export class EmployeeFormPage implements OnInit {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  private load(id: string): void {
-    this.hcm.getEmployee(id).subscribe({
-      next: (employee) => {
-        this.current.set(employee);
-        this.revealed.set(null);
-        this.form.patchValue(
-          {
-            firstName: employee.firstName,
-            lastName: employee.lastName,
-            email: employee.email,
-            jobTitle: employee.jobTitle ?? '',
-            departmentId: employee.departmentId ?? '',
-            hireDate: employee.hireDate ?? '',
-            // Masked: typing over it is how a user replaces it, and leaving it alone leaves it alone.
-            identityDocument: '',
-            identityDocumentType: employee.identityDocumentTypeCode ?? '',
-            bankName: employee.bankName ?? '',
-            bankAccountNumber: '',
-            bankAccountType: employee.bankAccountType ?? '',
-            socialSecurityNumber: employee.socialSecurityNumber ?? '',
-            pensionFundCode: employee.pensionFundCode ?? '',
-            healthFundCode: employee.healthFundCode ?? '',
-            employmentStatus: employee.employmentStatus,
-            contractType: employee.contractType,
-            terminationDate: employee.terminationDate ?? '',
-          },
-          { emitEvent: false },
-        );
+  private open(id: string): void {
+    this.recordId.set(id);
+    this.recordRead.load();
+  }
 
-        /**
-         * El formulario vuelve a estar limpio, y el encabezado tiene que decirlo.
-         *
-         * `patchValue` no toca el estado sucio: lo pone el usuario al escribir y solo lo quita
-         * quien lo pida. Nadie lo pedía, así que tras un guardado correcto —con el aviso de
-         * «Guardado» todavía en pantalla— la cabecera seguía diciendo «Sin guardar». Un indicador
-         * que miente sobre trabajo pendiente es peor que no tenerlo: enseña a ignorarlo, y lo que
-         * se ignora la próxima vez es el aviso verdadero.
-         */
-        this.form.markAsPristine();
-        this.tab?.markClean();
-
-        // Now editing an existing record: the document field is masked-blank and typing over it is
-        // how it is replaced, so it must not be required. Re-sync to drop the create-time required.
-        this.syncDocumentValidators();
-
-        this.loadCompensation(id);
+  private show(employee: Employee): void {
+    // What was shown of the document and the account was of before the change.
+    this.revealedRead.clear();
+    this.form.patchValue(
+      {
+        firstName: employee.firstName,
+        lastName: employee.lastName,
+        email: employee.email,
+        jobTitle: employee.jobTitle ?? '',
+        departmentId: employee.departmentId ?? '',
+        hireDate: employee.hireDate ?? '',
+        // Masked: typing over it is how a user replaces it, and leaving it alone leaves it alone.
+        identityDocument: '',
+        identityDocumentType: employee.identityDocumentTypeCode ?? '',
+        bankName: employee.bankName ?? '',
+        bankAccountNumber: '',
+        bankAccountType: employee.bankAccountType ?? '',
+        socialSecurityNumber: employee.socialSecurityNumber ?? '',
+        pensionFundCode: employee.pensionFundCode ?? '',
+        healthFundCode: employee.healthFundCode ?? '',
+        employmentStatus: employee.employmentStatus,
+        contractType: employee.contractType,
+        terminationDate: employee.terminationDate ?? '',
       },
-      error: () => undefined, // The form itself says why its record is not here.
-    });
+      { emitEvent: false },
+    );
+
+    /**
+     * El formulario vuelve a estar limpio, y el encabezado tiene que decirlo.
+     *
+     * `patchValue` no toca el estado sucio: lo pone el usuario al escribir y solo lo quita
+     * quien lo pida. Nadie lo pedía, así que tras un guardado correcto —con el aviso de
+     * «Guardado» todavía en pantalla— la cabecera seguía diciendo «Sin guardar». Un indicador
+     * que miente sobre trabajo pendiente es peor que no tenerlo: enseña a ignorarlo, y lo que
+     * se ignora la próxima vez es el aviso verdadero.
+     */
+    this.form.markAsPristine();
+    this.tab?.markClean();
+
+    // Now editing an existing record: the document field is masked-blank and typing over it is
+    // how it is replaced, so it must not be required. Re-sync to drop the create-time required.
+    this.syncDocumentValidators();
+
+    if (this.canSeePay) this.compensationRead.load();
   }
 
   /**
@@ -501,19 +494,8 @@ export class EmployeeFormPage implements OnInit {
    * «Sin salario registrado» after a 201). The form above is not reloaded — it may hold edits.
    */
   private readonly refreshCompensation = refreshWhenStale(() => {
-    if (this.id) this.loadCompensation(this.id);
+    this.compensationRead.reload();
   });
-
-  private loadCompensation(employeeId: string): void {
-    if (!this.canSeePay) return;
-    this.hcm.listCompensation(employeeId, fullName(this.current() ?? {})).pipe(catchError(() => of([] as EmployeeCompensation[]))).subscribe(
-      (rows) =>
-        // Newest first: the salary in force is the one anybody is looking for.
-        this.compensation.set(
-          [...rows].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)),
-        ),
-    );
-  }
 
   private fail(error: unknown): void {
     this.saving.set(false);

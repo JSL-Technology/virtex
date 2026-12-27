@@ -15,6 +15,7 @@ import { AuthButtonComponent } from '../components/auth-button/auth-button.compo
 import { NotificationService } from '../../../core/services/notification';
 import { environment } from '../../../../environments/environment';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** One choice on the picker. */
 interface CountryChoice {
@@ -74,11 +75,19 @@ export class CountryPickerPage implements OnInit {
   protected readonly CheckIcon = Check;
   protected readonly BellIcon = Bell;
 
-  readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
-  private readonly supported = signal<SupportedCountry[]>([]);
+  protected readonly supportedRead = refreshable(() => this.countryService.getSupportedCountries(), {
+    answered: () => this.prefillWaitlist(),
+  });
+  /** No countries at all is not an answer either: a visitor has nothing to choose. */
+  readonly state = computed(() => (this.supportedRead.state() === 'ready' && !this.supported().length ? 'failed' : this.supportedRead.state()));
+  private readonly supported = computed<SupportedCountry[]>(() => this.supportedRead.value() ?? []);
 
   /** The country the visitor probably is in: geolocation first, the browser's region otherwise. */
-  readonly detected = signal<string | null>(visitorRegion());
+  readonly detected = computed<string | null>(() => {
+    const located = this.locationRead.value()?.country ?? '';
+    return /^[A-Za-z]{2}$/.test(located) ? located.toUpperCase() : visitorRegion();
+  });
+  private readonly locationRead = refreshable(() => this.geo.getGeoLocation(), { answered: () => this.prefillWaitlist() });
 
   /** A country the URL named and the product does not serve (`?unsupported=GB`). */
   readonly unsupported = signal<string | null>(null);
@@ -125,30 +134,15 @@ export class CountryPickerPage implements OnInit {
     const failed = (params.get('failed') ?? '').toUpperCase();
     this.failedCountry.set(/^[A-Z]{2}$/.test(failed) ? failed : null);
 
-    this.geo.getGeoLocation().subscribe((res) => {
-      if (res?.country && /^[A-Za-z]{2}$/.test(res.country)) this.detected.set(res.country.toUpperCase());
-      this.prefillWaitlist();
-    });
-    this.load();
-  }
-
-  load(): void {
-    this.state.set('loading');
-    this.countryService.getSupportedCountries().subscribe({
-      next: (countries) => {
-        this.supported.set(countries);
-        this.state.set(countries.length ? 'ready' : 'failed');
-        this.prefillWaitlist();
-      },
-      error: () => this.state.set('failed'),
-    });
+    this.locationRead.load();
+    this.supportedRead.load();
   }
 
   /** Retry after a failure: the list is cached once loaded, so a failed request is dropped first. */
   retry(): void {
     this.countryService.resetSupportedCountries();
     this.failedCountry.set(null);
-    this.load();
+    this.supportedRead.load();
   }
 
   nameOf(code: string | null): string {

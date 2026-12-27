@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   effect,
   inject,
@@ -10,11 +9,11 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, startWith, switchMap, tap } from 'rxjs';
+import { map } from 'rxjs';
 import {
   type LucideIconData,
   AlertTriangle,
@@ -38,7 +37,6 @@ import { TranslateModule, FormatService } from '@virtex/shared/ui-i18n';
 import { FlowCanvasComponent, FlowCanvasEdge, FlowCanvasNode, layeredLayout } from '../../shared/flow';
 import { relationshipMapPath } from '../../shared/components/relationship-map-link';
 import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
-import { NotificationService } from '../../core/services/notification';
 import { ViewportService } from '../../core/services/viewport.service';
 import { TAB_CONTEXT } from '../../core/tabs/tab-context';
 import {
@@ -60,6 +58,7 @@ import { downloadCsv, toCsv } from '../../core/export/csv-export';
 import { Destinations } from '../../core/navigation/destinations.service';
 import { PageShellComponent } from '../../shared/components/gestures';
 import { NonePipe } from '../../core/http/reads/none.pipe';
+import { refreshable } from '../../core/http/reads/refreshable';
 
 /** One card as the canvas draws it: the document plus how it sits relative to the selection. */
 export interface MapCard {
@@ -124,8 +123,6 @@ export class RelationshipMapPage {
   private readonly router = inject(Router);
   private readonly format = inject(FormatService);
   private readonly translate = inject(TranslateService);
-  private readonly notifications = inject(NotificationService);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
   /** Route parameters, bound by the router's `withComponentInputBinding()`. */
@@ -165,21 +162,45 @@ export class RelationshipMapPage {
   readonly limit = signal<number>(FLOW_DEFAULT_LIMIT);
 
   // ── Map state ──
-  private readonly reload$ = new Subject<void>();
-  readonly map = signal<DocumentFlowMap | null>(null);
-  readonly loading = signal(false);
-  readonly error = signal<string | null>(null);
+  protected readonly mapRead = refreshable(() => this.service.map(this.type()!, this.id()!, { depth: this.depth(), limit: this.limit() }), {
+    failed: 'relationship_map.load_failed',
+    answered: (map) => {
+      const keep = this.selectedKey();
+      if (keep && !map.nodes.some((node) => node.key === keep)) this.selectedKey.set(null);
+      this.applyTitle(map);
+    },
+  });
+  /** It stays while more, or less, of the same document is read. */
+  readonly map = computed<DocumentFlowMap | null>(() => this.mapRead.latest() ?? null);
+  private readonly refusal = computed(() => {
+    const reason = this.mapRead.reason();
+    return reason instanceof HttpErrorResponse ? reason.status : 0;
+  });
+  readonly error = computed<string | null>(() =>
+    this.refusal() === 403 ? this.translate.instant('relationship_map.forbidden') : this.mapRead.error(),
+  );
   /** Whether trying again can help: not for a document that does not exist or may not be seen. */
-  readonly retryable = signal(true);
+  readonly retryable = computed(() => {
+    const status = this.refusal();
+    return !(status >= 400 && status < 500 && status !== 408 && status !== 429);
+  });
   readonly selectedKey = signal<string | null>(null);
   readonly filter = signal('');
 
   // ── Finder state (no document in the address) ──
-  readonly types = signal<FlowDocumentTypeInfo[]>([]);
+  private readonly typesRead = refreshable(() => this.service.types());
+  readonly types = computed<FlowDocumentTypeInfo[]>(() => this.typesRead.value() ?? []);
   readonly searchText = signal('');
   readonly searchType = signal<FlowDocumentType | ''>('');
-  readonly searching = signal(false);
-  readonly results = signal<FlowDocumentSearchHit[] | null>(null);
+  /** It searches as the person types; one letter is not a search. */
+  protected find(): void {
+    if (this.searchText().trim().length < 2) this.hitsRead.clear();
+    else this.hitsRead.loadSoon();
+  }
+  protected readonly hitsRead = refreshable(() => this.service.search(this.searchText().trim(), this.searchType() || null), {
+    failed: 'relationship_map.load_failed',
+  });
+  readonly results = computed<FlowDocumentSearchHit[] | null>(() => this.hitsRead.value() ?? null);
 
   // ── Derived view ──
 
@@ -325,84 +346,32 @@ export class RelationshipMapPage {
   });
 
   constructor() {
-    // The map: one request per (document, limits, reload), the previous one cancelled.
-    const request = computed(() => ({ type: this.type(), id: this.id(), depth: this.depth(), limit: this.limit() }));
-    toObservable(request)
-      .pipe(
-        switchMap((req) =>
-          this.reload$.pipe(
-            startWith(undefined),
-            map(() => req),
-          ),
-        ),
-        tap((req) => {
-          if (!req.type || !req.id) return;
-          this.loading.set(true);
-          this.error.set(null);
-        }),
-        switchMap((req) => {
-          if (!req.type || !req.id) return of(null);
-          return this.service.map(req.type, req.id, { depth: req.depth, limit: req.limit }).pipe(
-            catchError((err: unknown) => {
-              const status = err instanceof HttpErrorResponse ? err.status : 0;
-              this.retryable.set(!(status >= 400 && status < 500 && status !== 408 && status !== 429));
-              this.error.set(this.errorMessage(err));
-              return of(null);
-            }),
-          );
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((result) => {
-        this.loading.set(false);
-        if (!result) return;
-        const keep = this.selectedKey();
-        this.map.set(result);
-        if (keep && !result.nodes.some((n) => n.key === keep)) this.selectedKey.set(null);
-        this.applyTitle(result);
-      });
-
-    // Opening a different document starts with nothing selected.
+    // Opening a different document starts with nothing selected, and nothing of the previous one.
     effect(() => {
       this.type();
       this.id();
       this.selectedKey.set(null);
       this.filter.set('');
+      this.mapRead.clear();
     });
 
-    // The finder: types once, search as the user types (debounced, previous cancelled).
-    // Asked once per opening of the finder, never because of the answer: depending on `types()` made a
-    // failure — which leaves the list empty — ask again at once, without end.
+    // One request per (document, limits).
+    effect(() => {
+      if (!this.hasTarget()) return;
+      this.type();
+      this.id();
+      this.depth();
+      this.limit();
+      this.mapRead.load();
+    });
+
+    // The finder's types, on opening it.
     effect(() => {
       if (this.hasTarget()) return;
       untracked(() => {
-        if (this.types().length > 0) return;
-        this.service.types().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: (types) => this.types.set(types),
-          error: () => undefined,
-        });
+        if (this.typesRead.state() !== 'ready') this.typesRead.load();
       });
     });
-    const query = computed(() => ({ q: this.searchText().trim(), type: this.searchType() }));
-    toObservable(query)
-      .pipe(
-        debounceTime(250),
-        distinctUntilChanged((a, b) => a.q === b.q && a.type === b.type),
-        switchMap(({ q, type }) => {
-          if (q.length < 2) {
-            this.searching.set(false);
-            return of(null);
-          }
-          this.searching.set(true);
-          return this.service.search(q, type || null).pipe(catchError(() => of([] as FlowDocumentSearchHit[])));
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((hits) => {
-        this.searching.set(false);
-        this.results.set(hits);
-      });
-
     // Preferences survive the tab.
     effect(() => writePrefs({ showPostings: this.showPostings(), view: this.view(), depth: this.depth() }));
   }
@@ -410,7 +379,7 @@ export class RelationshipMapPage {
   // ── Actions ──────────────────────────────────────────────────────────────────
 
   refresh(): void {
-    this.reload$.next();
+    this.mapRead.load();
   }
 
   select(node: FlowNode): void {
@@ -532,13 +501,6 @@ export class RelationshipMapPage {
     if (!root || !this.tab) return;
     const type = this.translate.instant(root.typeKey);
     this.tab.setTitle(root.number ? `${type} ${root.number}` : type);
-  }
-
-  private errorMessage(err: unknown): string {
-    if (err instanceof HttpErrorResponse && err.status === 403) {
-      return this.translate.instant('relationship_map.forbidden');
-    }
-    return this.notifications.httpErrorMessage(err, 'relationship_map.load_failed');
   }
 }
 

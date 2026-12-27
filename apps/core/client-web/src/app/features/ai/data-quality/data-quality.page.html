@@ -2,9 +2,9 @@
   titleKey="ai.data_quality.title"
   subtitleKey="ai.data_quality.subtitle"
   [count]="data()?.total ?? null"
-  [loading]="loading() && !data()"
-  [empty]="!loading() && (!types().length || !data()?.items?.length)"
-  (reload)="load()"
+  [loading]="dataRead.loading() && !data()"
+  [empty]="!dataRead.loading() && (!types().length || !data()?.items?.length)"
+  (reload)="dataRead.load()"
 >
   <ng-container listActions>
     @if (canScan()) {

@@ -1,8 +1,8 @@
-import { Injectable, Signal, inject, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of, shareReplay } from 'rxjs';
+import { Observable, catchError, shareReplay, throwError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
+import { AnswersByKey, answersByKey } from '../../../core/http/reads/answers-by-key';
 
 /** One unit a document line of a product can be in, and the stock units one of it holds. */
 export interface ProductUnitOption {
@@ -54,15 +54,15 @@ export function factorOf(units: ProductUnits | null | undefined, unit: string | 
 export class ProductUnitsService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/inventory`;
-  private readonly cache = new Map<string, Observable<ProductUnits | null>>();
+  private readonly cache = new Map<string, Observable<ProductUnits>>();
 
-  unitsOf(productId: string): Observable<ProductUnits | null> {
+  unitsOf(productId: string): Observable<ProductUnits> {
     let request = this.cache.get(productId);
     if (!request) {
       request = this.http.get<ProductUnits>(`${this.apiUrl}/${productId}/units`).pipe(
-        catchError(() => {
+        catchError((error: unknown) => {
           this.cache.delete(productId);
-          return of(null);
+          return throwError(() => error);
         }),
         shareReplay({ bufferSize: 1, refCount: false }),
       );
@@ -71,7 +71,7 @@ export class ProductUnitsService {
     return request;
   }
 
-  /** A tracker of the units of one form's lines. */
+  /** A tracker of the units of one form's lines. Called while the form is being created. */
   forForm(): LineUnits {
     return new LineUnits(this);
   }
@@ -88,24 +88,19 @@ export class ProductUnitsService {
  * the answers themselves are shared through the service's cache.
  */
 export class LineUnits {
-  private readonly loaded = signal<ReadonlyMap<string, ProductUnits>>(new Map());
-  /** The units of every product loaded so far, by product. */
-  readonly byProduct: Signal<ReadonlyMap<string, ProductUnits>> = this.loaded.asReadonly();
+  private readonly known: AnswersByKey<string, ProductUnits>;
 
-  constructor(private readonly service: ProductUnitsService) {}
+  constructor(service: ProductUnitsService) {
+    this.known = answersByKey((productId) => service.unitsOf(productId), (productId) => productId);
+  }
 
   /** Loads a product's units; `then` runs once they are known (never, if the server fails). */
   load(productId: string | null | undefined, then?: (units: ProductUnits) => void): void {
-    if (!productId) return;
-    this.service.unitsOf(productId).pipe(leaveToWindow()).subscribe((units) => {
-      if (!units) return;
-      if (this.loaded().get(productId) !== units) this.loaded.update((map) => new Map(map).set(productId, units));
-      then?.(units);
-    });
+    if (productId) this.known.ensure(productId, then);
   }
 
   of(productId: string | null | undefined): ProductUnits | null {
-    return productId ? (this.loaded().get(productId) ?? null) : null;
+    return productId ? (this.known.of(productId) ?? null) : null;
   }
 
   /** The units a line of the product can be in; the line's own while they load. */

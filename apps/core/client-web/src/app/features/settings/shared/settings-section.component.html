@@ -1,7 +1,7 @@
-@if (loading()) {
+@if (viewRead.state() === 'loading') {
   <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
-} @else if (loadError(); as message) {
-  <vx-error-state [detail]="message" (retry)="load()" />
+} @else if (viewRead.error(); as message) {
+  <vx-error-state [detail]="message" (retry)="viewRead.load()" />
 } @else if (view()) {
   <form class="ss" [id]="anchor() ? 'settings-block-' + anchor() : null" (ngSubmit)="save()">
     <!-- Un título sobre varias tarjetas solo cuando hay varias: con una, es el de la tarjeta. -->

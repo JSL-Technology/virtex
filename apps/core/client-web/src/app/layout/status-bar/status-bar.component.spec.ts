@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { StatusBarComponent } from './status-bar.component';
@@ -82,5 +82,20 @@ describe('StatusBarComponent', () => {
     await render(open);
     const service = TestBed.inject(StatusBarService);
     expect(service.refresh).toHaveBeenCalled();
+  });
+
+  // The shell stays when the company changes: the bar kept saying the other one's period was open.
+  it('vuelve a pedirlo al cambiar de empresa, y solo entonces', async () => {
+    await render(open, { ...company, id: 'org-a' });
+    const refresh = TestBed.inject(StatusBarService).refresh as jest.Mock;
+    const session = TestBed.inject(AuthService).currentUser as unknown as WritableSignal<{ organization: Partial<OrganizationContract> }>;
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    session.set({ organization: { ...company, id: 'org-a', legalName: 'Nortex' } });
+    TestBed.tick();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    session.set({ organization: { ...company, id: 'org-b' } });
+    TestBed.tick();
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 });

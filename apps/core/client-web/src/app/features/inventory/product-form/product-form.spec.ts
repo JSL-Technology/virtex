@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ProductFormPage } from './product-form.page';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { NotificationService } from '../../../core/services/notification';
+import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
 import { UnitsOfMeasureService } from '../../masters/data/units-of-measure.service';
@@ -60,6 +61,17 @@ describe('ProductFormPage', () => {
   it('offers the unit catalogue and starts a product in units', () => {
     expect(component.unitOptions().map((u) => u.symbol)).toEqual(['UND', 'SRV', 'KG']);
     expect(component.productForm.get('unitOfMeasure')?.value).toBe('UND');
+  });
+
+  it('names a unit the catalogue does not list by its symbol, and asks no catalogue for it', () => {
+    const asked = jest.spyOn(TestBed.inject(TranslateService), 'instant');
+    component['currentUnit'].set('saco');
+    fixture.detectChanges();
+
+    const options = [...fixture.nativeElement.querySelectorAll('#unitOfMeasure option')].map((option: HTMLOptionElement) => option.textContent?.trim());
+    expect(options).toContain('saco');
+    expect(asked).not.toHaveBeenCalledWith('saco');
+    expect(options.every((text) => !text?.endsWith('·'))).toBe(true);
   });
 
   it('sells a service by the service, unless a unit was already chosen', () => {

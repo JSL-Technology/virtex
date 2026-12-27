@@ -1,10 +1,8 @@
 <vx-list-shell
   titleKey="masters.currencies.currencies"
   [count]="currencies().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="!loading() && !error() && currencies().length === 0"
-  (reload)="load()"
+  [read]="currenciesRead"
+  [empty]="!currenciesRead.loading() && currencies().length === 0"
 >
   <!-- Everyone who sees currencies sees the rates they convert at; managing currencies is not needed. -->
   <a listActions routerLink="/masters/currencies/exchange-rates" class="secondary-button">{{ 'currencies.rates.title' | translate }}</a>

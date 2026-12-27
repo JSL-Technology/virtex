@@ -18,6 +18,7 @@
   </header>
 
   <div class="ib__body">
+    <vx-refreshing [read]="read()" />
     @switch (state()) {
       @case ('loading') {
         <div class="ib__skeleton" role="status" [attr.aria-busy]="true">
@@ -28,7 +29,7 @@
         </div>
       }
       @case ('error') {
-        <vx-error-state class="ib__state" [titleKey]="error()!" (retry)="reload.emit()" />
+        <vx-error-state class="ib__state" [titleKey]="failure()!" (retry)="again()" />
       }
       @case ('unknown') {
         <vx-unknown-state class="ib__state" />

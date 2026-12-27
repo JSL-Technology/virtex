@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { composeKey } from '@virtex/shared/types';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
@@ -12,6 +12,7 @@ import { IntegrationsService, WebhookView } from '../../data/integrations.servic
 import { EVENT_LABELS } from './integration-labels';
 import { WebhookAct, WebhookDialogComponent } from './webhook-dialog.component';
 import { WebhookLogDialogComponent } from './webhook-log-dialog.component';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 const TONES: Record<WebhookView['status'], VxTone> = { ACTIVE: 'ok', PAUSED: 'neutral', DISABLED: 'danger' };
 
@@ -39,27 +40,14 @@ export class WebhooksCardComponent implements OnInit {
   protected readonly tones = TONES;
   protected readonly k = composeKey;
 
-  protected readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
-  protected readonly webhooks = signal<WebhookView[]>([]);
+  protected readonly webhooksRead = refreshable(() => this.api.webhooks());
+  protected readonly webhooks = computed<WebhookView[]>(() => this.webhooksRead.value() ?? []);
   protected readonly busy = signal<string | null>(null);
   protected readonly editing = signal<{ act: WebhookAct; webhook: WebhookView | null } | null>(null);
   protected readonly reading = signal<WebhookView | null>(null);
 
   ngOnInit(): void {
-    if (this.allowed) this.load();
-  }
-
-  protected load(): void {
-    this.api
-      .webhooks()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (webhooks) => {
-          this.webhooks.set(webhooks);
-          this.state.set('ready');
-        },
-        error: () => this.state.set('failed'),
-      });
+    if (this.allowed) this.webhooksRead.load();
   }
 
   /** Sends a message that means nothing and opens the log, where it can be seen to arrive. */
@@ -74,7 +62,7 @@ export class WebhooksCardComponent implements OnInit {
       run: (asked) => this.api.pauseWebhook(webhook.id, asked),
       undo: () => this.api.resumeWebhook(webhook.id),
       says: () => ({ name: webhook.name }),
-      changed: () => this.load(),
+      changed: () => this.webhooksRead.load(),
       failed: 'settings.integrations.webhooks.pause_failed',
     });
     this.busy.set(null);
@@ -96,7 +84,7 @@ export class WebhooksCardComponent implements OnInit {
 
   protected closeLog(): void {
     this.reading.set(null);
-    this.load();
+    this.webhooksRead.load();
   }
 
   private run(webhook: WebhookView, request: Observable<unknown>, failedKey: string, done: () => void): void {
@@ -105,12 +93,12 @@ export class WebhooksCardComponent implements OnInit {
       next: () => {
         this.busy.set(null);
         done();
-        this.load();
+        this.webhooksRead.load();
       },
       error: (error) => {
         this.busy.set(null);
         this.notifications.showHttpError(error, failedKey);
-        this.load();
+        this.webhooksRead.load();
       },
     });
   }

@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of, tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { isPlatformBrowser } from '@angular/common';
 import { Consent } from '@virtex/shared/types';
@@ -16,6 +16,7 @@ import { Consent } from '@virtex/shared/types';
 import { brandAccent } from '../utils/brand-accent';
 import { parseColor, toHex, toRgbTriplet } from '../utils/color';
 import { ThemeService } from './theme';
+import { refreshable } from '../http/reads/refreshable';
 
 export type UiDensity = 'compact' | 'comfy';
 export type ContentWidth = 'normal' | 'wide';
@@ -122,7 +123,16 @@ export class BrandingService {
    * returns to it and `saveCompany` moves it. Before the server held the brand, the preview WAS the
    * save, in one browser only, and «Save changes» merely cleared a dirty flag.
    */
-  readonly company = signal<CompanyBranding | null>(null);
+  readonly company = computed<CompanyBranding | null>(() => this.companyRead.value() ?? null);
+  /** Whose brand: one company's never stays on another's screen while the other's arrives. */
+  private readonly whose = signal<string | null>(null);
+  private readonly companyRead = refreshable(
+    () => {
+      this.whose();
+      return this.http.get<CompanyBranding>(this.url);
+    },
+    { answered: (company) => this.show(company) },
+  );
 
   constructor() {
     effect(() => {
@@ -151,40 +161,43 @@ export class BrandingService {
     this.settings.update((current) => ({ ...current, ...changes }));
   }
 
-  /** Reads the company's brand from the server and applies it. Called when a company opens. */
-  loadFromServer(): Observable<CompanyBranding | null> {
-    return this.http.get<CompanyBranding>(this.url).pipe(
-      tap((company) => this.acceptCompany(company)),
-      catchError(() => of(null)),
-    );
+  /** Reads a company's brand from the server and applies it. Called when it opens. */
+  follow(organizationId: string): void {
+    this.whose.set(organizationId);
+    this.companyRead.load();
+  }
+
+  /** What the server holds now, not what was read when the company opened. */
+  reload(): void {
+    this.companyRead.load();
   }
 
   /** Saves the company part of what is being previewed. */
   saveCompany(): Observable<CompanyBranding> {
     const { accentColor, fontFamily, borderRadius } = this.settings();
-    return this.http.patch<CompanyBranding>(this.url, { accentColor, fontFamily, borderRadius }).pipe(tap((company) => this.acceptCompany(company)));
+    return this.http.patch<CompanyBranding>(this.url, { accentColor, fontFamily, borderRadius }).pipe(tap((company) => this.adopt(company)));
   }
 
   /** Uploads the company logo; it is everyone's as soon as the server has it. */
   uploadLogo(file: File): Observable<CompanyBranding> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<CompanyBranding>(`${this.url}/logo`, form).pipe(tap((company) => this.acceptCompany(company)));
+    return this.http.post<CompanyBranding>(`${this.url}/logo`, form).pipe(tap((company) => this.adoptLogo(company)));
   }
 
   removeLogo(consent: Consent<'remove_company_logo'>): Observable<CompanyBranding> {
-    return this.http.delete<CompanyBranding>(`${this.url}/logo`).pipe(tap((company) => this.acceptCompany(company)));
+    return this.http.delete<CompanyBranding>(`${this.url}/logo`).pipe(tap((company) => this.adoptLogo(company)));
   }
 
   /** Back to the product's default colour, typeface and radius, for the whole company. */
   resetCompany(consent: Consent<'reset_branding'>): Observable<CompanyBranding> {
-    return this.http.delete<CompanyBranding>(this.url).pipe(tap((company) => this.acceptCompany(company)));
+    return this.http.delete<CompanyBranding>(this.url).pipe(tap((company) => this.adopt(company)));
   }
 
   /** Drops what is being previewed and shows the company's saved brand again. */
   discardPreview(): void {
     const company = this.company();
-    if (company) this.acceptCompany(company);
+    if (company) this.show(company);
   }
 
   /** Whether the preview differs from what the company has saved. */
@@ -203,8 +216,18 @@ export class BrandingService {
     this.settings.set({ ...DEFAULTS });
   }
 
-  private acceptCompany(company: CompanyBranding): void {
-    this.company.set(company);
+  private adopt(company: CompanyBranding): void {
+    this.companyRead.set(company);
+    this.show(company);
+  }
+
+  /** The logo is saved on its own: the colour somebody is trying out stays where it was. */
+  private adoptLogo(company: CompanyBranding): void {
+    this.companyRead.set(company);
+    this.settings.update((current) => ({ ...current, logoUrl: company.logoUrl }));
+  }
+
+  private show(company: CompanyBranding): void {
     this.settings.update((current) => ({
       ...current,
       accentColor: company.accentColor ?? DEFAULTS.accentColor,

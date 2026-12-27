@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, output, s
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../../core/services/auth';
+import { visitorRegion } from '../../../../core/i18n/visitor-region';
 import { CountryService } from '../../../../core/services/country.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
@@ -69,17 +70,17 @@ export class AddCompanyComponent {
   constructor() {
     // Start from the country of the company the person is in: the likeliest market for the next.
     const home = this.tenancy.organization()?.countryCode;
-    if (home) this.countries.getCountryConfig(home).subscribe({ error: () => undefined });
-    else this.countries.detectAndSetCountry();
+    const likely = home || visitorRegion();
+    if (likely) this.countries.choose(likely);
 
     effect(() => {
-      const config = this.countries.currentCountry();
+      const config = this.countries.chosen();
       if (config) applyCountryConfig(this.configuration, config, this.fb);
     });
   }
 
   onTaxpayerKindChange(): void {
-    onTaxpayerKindChanged(this.configuration, this.countries.currentCountry(), this.fb);
+    onTaxpayerKindChanged(this.configuration, this.countries.chosen(), this.fb);
   }
 
   private groupFor(step: Step): FormGroup {
@@ -89,7 +90,7 @@ export class AddCompanyComponent {
   next(): void {
     const group = this.groupFor(this.step());
     // A country whose rules did not load is not one a company can be validated under.
-    if (this.step() === 'configuration' && !this.countries.currentCountry()) {
+    if (this.step() === 'configuration' && !this.countries.chosen()) {
       this.serverError.set(this.notifications.httpErrorMessage(null, 'settings.my_companies.country_not_loaded'));
       return;
     }

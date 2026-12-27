@@ -4,7 +4,6 @@ import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, X } from 'lucide-angular';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { DateRangeValue, VxDateRangeComponent, orderedRange } from '../../../shared/components/date';
 import { currentStepsText, runFailureText } from '../data/workflow-labels';
@@ -13,14 +12,13 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { instanceStatusKey, instanceStatusTone } from '../data/workflow-labels';
 import {
-  ListInstancesFilter,
-  WorkflowDefinitionSummary,
   WorkflowInstance,
   WorkflowInstanceStatus,
   WorkflowService,
 } from '../data/workflow.service';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const STATUSES: WorkflowInstanceStatus[] = ['RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'];
 const SEARCH_DEBOUNCE_MS = 300;
@@ -45,14 +43,12 @@ const SEARCH_DEBOUNCE_MS = 300;
       titleKey="workflow_engine.nav.instances"
       subtitleKey="workflow_engine.instances.subtitle"
       [count]="total()"
-      [loading]="loading()"
-      [error]="error()"
+      [read]="runsRead"
       [empty]="items().length === 0"
       [searchable]="true"
       searchPlaceholderKey="workflow_engine.instances.search"
       [search]="query()"
       (searchChange)="onSearch($event)"
-      (reload)="load()"
     >
       <div listFilters class="wfr__filters">
         <div class="chips wfr__status" role="group" [attr.aria-label]="'workflow_engine.instances.filter_status' | translate">
@@ -150,7 +146,6 @@ const SEARCH_DEBOUNCE_MS = 300;
 export class WorkflowInstancesPage {
   private readonly service = inject(WorkflowService);
   private readonly tenancy = inject(ActiveOrganizationService);
-  private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
@@ -165,11 +160,27 @@ export class WorkflowInstancesPage {
   protected readonly statuses = STATUSES;
   protected readonly ClearIcon = X;
 
-  readonly items = signal<WorkflowInstance[]>([]);
-  readonly total = signal(0);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly processes = signal<Array<{ key: string; name: string }>>([]);
+  protected readonly runsRead = refreshable(
+    () =>
+      this.service.listInstances({
+        status: this.status(),
+        key: this.processKey() || undefined,
+        definitionId: this.definitionFilter() || undefined,
+        search: this.query().trim() || undefined,
+        scope: this.scope(),
+        from: this.from() || undefined,
+        to: this.to() || undefined,
+        page: this.page(),
+        pageSize: this.pageSize(),
+      }),
+    { failed: 'workflow_engine.load_failed' },
+  );
+  readonly items = computed<WorkflowInstance[]>(() => this.runsRead.value()?.items ?? []);
+  readonly total = computed(() => this.runsRead.latest()?.total ?? 0);
+  protected readonly processesRead = refreshable(() => this.service.catalogue());
+  readonly processes = computed<Array<{ key: string; name: string }>>(() =>
+    (this.processesRead.value() ?? []).map((p) => ({ key: p.key, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
+  );
 
   readonly query = signal('');
   readonly status = signal<WorkflowInstanceStatus | ''>('');
@@ -187,7 +198,6 @@ export class WorkflowInstancesPage {
   );
 
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
-  private seq = 0;
 
   constructor() {
     // Seed the filters from the link that opened the page (route inputs, or the tab's query).
@@ -205,10 +215,7 @@ export class WorkflowInstancesPage {
       });
     });
 
-    this.service.catalogue().subscribe({
-      next: (list: WorkflowDefinitionSummary[]) => this.processes.set(list.map((p) => ({ key: p.key, name: p.name })).sort((a, b) => a.name.localeCompare(b.name))),
-      error: () => undefined,
-    });
+    this.processesRead.load();
 
     inject(DestroyRef).onDestroy(() => this.searchTimer && clearTimeout(this.searchTimer));
   }
@@ -216,34 +223,7 @@ export class WorkflowInstancesPage {
   load(): void {
     // An inverted range is reported by the field; asking the server for it would only answer
     // «nothing matches», which reads as «there were no runs» — whichever filter asked.
-    if (!orderedRange({ from: this.from(), to: this.to() })) return;
-    const seq = ++this.seq;
-    this.loading.set(true);
-    this.error.set(null);
-    const filter: ListInstancesFilter = {
-      status: this.status(),
-      key: this.processKey() || undefined,
-      definitionId: this.definitionFilter() || undefined,
-      search: this.query().trim() || undefined,
-      scope: this.scope(),
-      from: this.from() || undefined,
-      to: this.to() || undefined,
-      page: this.page(),
-      pageSize: this.pageSize(),
-    };
-    this.service.listInstances(filter).subscribe({
-      next: (result) => {
-        if (seq !== this.seq) return;
-        this.items.set(result.items);
-        this.total.set(result.total);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        if (seq !== this.seq) return;
-        this.error.set(this.notifications.httpErrorMessage(err, 'workflow_engine.load_failed'));
-        this.loading.set(false);
-      },
-    });
+    if (orderedRange({ from: this.from(), to: this.to() })) this.runsRead.load();
   }
 
   link(path: string): string {

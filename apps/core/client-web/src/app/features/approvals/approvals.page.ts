@@ -9,6 +9,7 @@ import { ApprovalsInboxService, PendingDecision } from '../../core/inbox/approva
 import { InboxPresenter, decisionKey } from '../../core/inbox/inbox-presenter.service';
 import { ModuleInboxService } from '../../core/inbox/module-inbox.service';
 import { MODULES } from '../../core/modules/module-registry';
+import { refreshable } from '../../core/http/reads/refreshable';
 
 /**
  * The inbox: every document waiting on a decision, then the work each module has blocked.
@@ -46,9 +47,8 @@ export class ApprovalsPage implements OnInit {
   protected readonly ApproveIcon = Check;
   protected readonly RejectIcon = X;
 
-  readonly pending = signal<PendingDecision[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly pendingRead = refreshable(() => this.inbox.pending(), { failed: 'approvals.load_failed' });
+  readonly pending = computed<PendingDecision[]>(() => this.pendingRead.value() ?? []);
   readonly deciding = signal<string | null>(null);
 
   private readonly byKey = computed(() => new Map(this.pending().map((d) => [decisionKey(d), d])));
@@ -85,21 +85,10 @@ export class ApprovalsPage implements OnInit {
   }
 
   load(): void {
-    this.loading.set(true);
-    this.error.set(null);
     // Asked for here rather than by the shell: whoever opens the inbox wants the count of now, and
     // the module rail updates from the same answer because both read the same service.
-    void this.moduleInbox.refresh();
-    this.inbox.pending().subscribe({
-      next: (decisions) => {
-        this.pending.set(decisions);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(error, 'approvals.load_failed'));
-        this.loading.set(false);
-      },
-    });
+    this.moduleInbox.refresh();
+    this.pendingRead.load();
   }
 
   decisionOf(itemId: string): PendingDecision | undefined {

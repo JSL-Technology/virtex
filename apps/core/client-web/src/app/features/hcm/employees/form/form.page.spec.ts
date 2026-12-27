@@ -202,7 +202,7 @@ describe('Employee form', () => {
   it('never shows the revealed document as the placeholder', () => {
     build('emp-1');
     flushEmployee();
-    component.revealed.set({ identityDocument: '00113918204' } as never);
+    component['revealedRead'].set({ identityDocument: '00113918204' } as never);
     expect(component.documentPlaceholder()).not.toContain('00113918204');
   });
 

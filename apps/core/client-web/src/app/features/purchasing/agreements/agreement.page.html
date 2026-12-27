@@ -3,11 +3,9 @@
   [subtitle]="agreement()?.title ?? null"
   [statusKey]="agreement() ? 'purchasing.agreements.status.' + agreement()!.status : null"
   [statusTone]="tone()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="agreementRead"
   backLabelKey="purchasing.agreements.back"
   (back)="goToList()"
-  (reload)="load()"
 >
   <ng-container documentActions>
     @if (agreement(); as doc) {

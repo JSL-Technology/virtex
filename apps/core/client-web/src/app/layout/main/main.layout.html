@@ -281,7 +281,11 @@
               } @empty {
               <div class="no-notifications">
                 <lucide-icon [img]="BellIcon" size="32"></lucide-icon>
-                <p>{{ (notificationCenter.loadFailed() ? 'notifications.load_failed' : 'notifications.no_notifications') | translate }}</p>
+                @switch (notificationCenter.read.state()) {
+                  @case ('failed') { <p>{{ 'notifications.load_failed' | translate }}</p> }
+                  @case ('loading') { <p>{{ 'common.loading' | translate }}</p> }
+                  @default { <p>{{ 'notifications.no_notifications' | vxNone }}</p> }
+                }
               </div>
               }
             </div>

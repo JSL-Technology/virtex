@@ -16,6 +16,7 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The currencies the tenant transacts in.
@@ -56,9 +57,8 @@ export class CurrenciesPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly locale = inject(LocaleStore);
 
-  readonly currencies = signal<Currency[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly currenciesRead = refreshable(() => this.api.getCurrencies());
+  readonly currencies = computed<Currency[]>(() => [...(this.currenciesRead.value() ?? [])].sort((a, b) => a.code.localeCompare(b.code)));
   readonly saving = signal(false);
 
   readonly creating = signal(false);
@@ -78,22 +78,7 @@ export class CurrenciesPage implements OnInit {
   );
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.api.getCurrencies().subscribe({
-      next: (list) => {
-        this.currencies.set([...(list ?? [])].sort((a, b) => a.code.localeCompare(b.code)));
-        this.loading.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.error.set(this.errors.keyFor(err));
-        this.loading.set(false);
-      },
-    });
+    this.currenciesRead.load();
   }
 
   toggleCreate(): void {
@@ -116,7 +101,7 @@ export class CurrenciesPage implements OnInit {
           this.creating.set(false);
           this.resetDraft();
           this.notifications.showSuccess('masters.currencies.created');
-          this.load();
+          this.currenciesRead.load();
         },
         error: (err: HttpErrorResponse) => {
           this.saving.set(false);

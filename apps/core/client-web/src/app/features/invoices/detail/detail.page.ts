@@ -1,6 +1,7 @@
 import { Consent, TransitionPreview, type PaymentSettlementKind, isOwedInvoice } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { CountryService } from '../../../core/services/country.service';
+import { CountryPackService } from '../../../core/api/country-pack.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
 import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
 import { Component, ChangeDetectionStrategy, Input, signal, inject, OnInit, effect, computed, ViewChild, ElementRef, ViewContainerRef } from '@angular/core';
@@ -40,10 +41,8 @@ import { VxAuthorityMessageComponent } from '../../../shared/components/authorit
 import { VxTabsComponent, VxTab } from '../../../shared/components/tabs';
 import { refreshWhenStale } from '../../../core/data/data-version.service';
 import { finalize } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { IdentityDocumentsService } from '../../../core/api/identity-documents.service';
 import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-badge.component';
-import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { StepUpSubject, authorization } from '../../../core/services/step-up-actions';
 import { ActionBarComponent, injectDocumentActions } from '../../../shared/components/action-bar';
@@ -51,6 +50,7 @@ import { MenuItem } from '../../../shared/components/context-menu';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RevealDirective } from '../../../shared/directives/reveal.directive';
 import { Destinations } from '../../../core/navigation/destinations.service';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** The statuses the outbox can stop at and hand to a person (`reviewRequiredAt`); the others are final. */
 const STOPPABLE: readonly FiscalSubmissionView['status'][] = ['PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ERROR', 'UNKNOWN'];
@@ -124,23 +124,19 @@ export class InvoiceDetailPage implements OnInit {
    * where it is not known yet.
    */
   private readonly countries = inject(CountryService);
+  private readonly countryPack = inject(CountryPackService);
   private readonly localeStore = inject(LocaleStore);
-  readonly issuerTaxIdLabel = computed(() => {
-    const market = this.localeStore.tenantContext()?.countryCode?.toUpperCase();
-    const config = this.countries.currentCountry();
-    return market && config?.countryCode?.toUpperCase() === market && config.taxIdLabel
-      ? config.taxIdLabel
-      : this.translate.instant('invoices.detail.tax_id_generic');
-  });
+  private readonly marketRead = refreshable(() => this.countries.configOf(this.localeStore.tenantContext()?.countryCode ?? ''));
+  readonly issuerTaxIdLabel = computed<string>(
+    () => this.marketRead.value()?.taxIdLabel || this.translate.instant('invoices.detail.tax_id_generic'),
+  );
 
   /** The tax authority of the company's market (`DGII`, `SAT`, `DIAN`…), for the e-invoicing block. */
-  readonly fiscalAuthority = computed(() => this.countries.currentCountry()?.fiscalAuthority ?? '—');
+  readonly fiscalAuthority = computed(() => this.countryPack.pack()?.fiscalAuthority ?? '—');
 
   /** The documents that identify a party on an invoice in this market, from the catalogue. */
   private readonly identityDocuments = inject(IdentityDocumentsService);
-  private readonly invoicingDocuments = toSignal(this.identityDocuments.list({ usedFor: 'invoicing' }).pipe(leaveToWindow()), {
-    initialValue: [],
-  });
+  private readonly identityRead = refreshable(() => this.identityDocuments.list({ usedFor: 'invoicing' }));
 
   /** What its number is called in this market: an electronic document's and a printed one's differ (V-14). */
   protected fiscalNumberLabel(invoice: Invoice): string {
@@ -155,7 +151,7 @@ export class InvoiceDetailPage implements OnInit {
    * everywhere else.
    */
   buyerTaxIdLabel(taxId: string, documentCode?: string | null): string {
-    const documents = this.invoicingDocuments();
+    const documents = this.identityRead.value() ?? [];
     const translate = (key: string) => this.translate.instant(key);
     const byCode = documentCode ? documents.find((doc) => doc.code === documentCode) : undefined;
     if (byCode) return this.identityDocuments.label(byCode, translate);
@@ -239,7 +235,18 @@ export class InvoiceDetailPage implements OnInit {
    */
   @Input() set idParam(val: string) { this.id.set(val); }
 
-  invoice = signal<Invoice | undefined>(undefined);
+  protected readonly invoiceRead = refreshable(() => this.invoicesService.getInvoiceById(this.id()), {
+    failed: 'invoices.detail.invoice_could_not_loaded',
+    answered: (invoice) => {
+      //  La pestaña se abrió con el UUID en la URL y el título estático del manifiesto;
+      //  ahora que se sabe el número del documento, se llama por su nombre.
+      this.tab?.setTitle(this.documentTitle(invoice));
+      // Asked for every document: the endpoint answers `null` when it owes no authority
+      // anything, which is an ordinary answer and not an error.
+      this.submissionRead.load();
+    },
+  });
+  readonly invoice = computed<Invoice | undefined>(() => this.invoiceRead.value());
   /**
    * Where this document stands with its authority, whichever authority that is.
    *
@@ -247,10 +254,19 @@ export class InvoiceDetailPage implements OnInit {
    * started with an `E` — the shape of a Dominican e-NCF, in the browser. One document, one
    * question, one answer.
    */
-  submission = signal<FiscalSubmissionView | null>(null);
+  private readonly submissionRead = refreshable(() => this.einvoicingService.getInvoiceStatus(this.id()), {
+    // `null` means this document owes no authority anything — a market with no regime, or a
+    // document that is not electronic — which the endpoint says plainly instead of with a 404.
+    answered: (submission) => {
+      for (const read of [this.rejectionRead, this.deliveryRead, this.customerAnswerRead]) {
+        if (submission) read.load();
+        else read.clear();
+      }
+    },
+  });
+  readonly submission = computed<FiscalSubmissionView | null>(() => this.submissionRead.value() ?? null);
   /** An action on the document is in flight (issue, transmit, credit, debit, cancel): its buttons wait. */
   documentBusy = signal(false);
-  navigationIds = signal<{ first: string; prev: string | null; next: string | null; last: string } | null>(null);
   activeTab = signal<'content' | 'logistics' | 'finance'>('content');
 
   /** Las secciones del documento, como datos: `vx-tabs` las dibuja. */
@@ -327,23 +343,20 @@ export class InvoiceDetailPage implements OnInit {
     // An issued invoice is read here, not edited: when a payment or a credit note lands from
     // another tab, its balance and status follow (QA M-06: it stayed «parcial» after being paid).
     refreshWhenStale(() => {
-      if (this.id()) this.loadInvoice();
+      if (this.id()) this.invoiceRead.load();
     });
     effect(() => {
-        const currentId = this.id();
-        if (currentId) {
-            this.loadInvoice();
-            this.loadNavigation();
-        }
+      if (!this.id()) return;
+      this.cancellationRead.clear();
+      this.invoiceRead.load();
+      this.neighboursRead.load();
     });
   }
 
   ngOnInit(): void {
-    // The tenant's market's config (its tax identifier's name), when not already loaded.
-    const market = this.localeStore.tenantContext()?.countryCode;
-    if (market && this.countries.currentCountry()?.countryCode?.toUpperCase() !== market.toUpperCase()) {
-      this.countries.getCountryConfig(market).subscribe({ error: () => undefined });
-    }
+    if (this.localeStore.tenantContext()?.countryCode) this.marketRead.load();
+    this.identityRead.load();
+    this.invoicingRead.load();
     this.route.params.subscribe(params => {
         if (params['id']) {
             this.id.set(params['id']);
@@ -351,70 +364,22 @@ export class InvoiceDetailPage implements OnInit {
     });
   }
 
-  loadInvoice(): void {
-    this.invoicesService.getInvoiceById(this.id()).subscribe({
-        next: (data) => {
-            this.invoice.set(data);
-            //  La pestaña se abrió con el UUID en la URL y el título estático del manifiesto;
-            //  ahora que se sabe el número del documento, se llama por su nombre.
-            this.tab?.setTitle(this.documentTitle(data));
-            // Asked for every document: the endpoint answers `null` when it owes no authority
-            // anything, which is an ordinary answer and not an error.
-            this.loadSubmission();
-        },
-        error: (err) => {
-            this.notificationService.showError('invoices.detail.invoice_could_not_loaded');
-            console.error(err);
-        }
-    });
-  }
-
-  loadSubmission(): void {
-    this.submission.set(null);
-    this.rejection.set(null);
-    this.delivery.set(null);
-    this.customerAnswer.set(null);
-    this.einvoicingService.getInvoiceStatus(this.id()).subscribe({
-        // `null` means this document owes no authority anything — a market with no regime, or a
-        // document that is not electronic — which the endpoint says plainly instead of with a 404.
-        next: (submission) => {
-          this.submission.set(submission);
-          if (submission) this.loadRejection();
-          if (submission) this.loadDelivery();
-          if (submission) this.loadCustomerAnswer();
-        },
-        error: () => this.submission.set(null),
-    });
-  }
-
   // ── Delivery to the buyer's electronic receptor (audit 2026-12-12, N-01) ───────
 
+  protected readonly deliveryRead = refreshable(() => this.einvoicingService.getDelivery(this.id()));
   /** Where the delivery of the filed document to the buyer stands; null when it has none. */
-  readonly delivery = signal<CounterpartyDeliveryView | null>(null);
+  readonly delivery = computed<CounterpartyDeliveryView | null>(() => this.deliveryRead.value() ?? null);
   readonly deliveryBusy = signal(false);
 
-  loadDelivery(): void {
-    this.einvoicingService.getDelivery(this.id()).subscribe({
-      next: (delivery) => this.delivery.set(delivery),
-      error: () => this.delivery.set(null),
-    });
-  }
-
+  protected readonly customerAnswerRead = refreshable(() => this.einvoicingService.getCustomerAnswer(this.id()));
   /** What the buyer answered about the document (QA-16); null while it answered nothing. */
-  readonly customerAnswer = signal<CustomerAnswerView | null>(null);
-
-  loadCustomerAnswer(): void {
-    this.einvoicingService.getCustomerAnswer(this.id()).subscribe({
-      next: (answer) => this.customerAnswer.set(answer),
-      error: () => this.customerAnswer.set(null),
-    });
-  }
+  readonly customerAnswer = computed<CustomerAnswerView | null>(() => this.customerAnswerRead.value() ?? null);
 
   retryDelivery(): void {
     this.deliveryBusy.set(true);
     this.einvoicingService.retryDelivery(this.id()).subscribe({
       next: (delivery) => {
-        this.delivery.set(delivery);
+        this.deliveryRead.set(delivery);
         this.deliveryBusy.set(false);
         this.notificationService.showSuccess('invoices.detail.delivery.retried');
       },
@@ -445,7 +410,11 @@ export class InvoiceDetailPage implements OnInit {
    * Where the document stands when the authority holds no valid document for it, with its history;
    * null while unknown, or for a document that never stood that way.
    */
-  readonly rejection = signal<InvoiceRejectionState | null>(null);
+  readonly rejection = computed<InvoiceRejectionState | null>(() => {
+    const state = this.rejectionRead.value();
+    return state && (state.cause || state.history.length) ? state : null;
+  });
+  private readonly rejectionRead = refreshable(() => this.invoicesService.rejection(this.id()));
   /** The authority rejected it. */
   readonly rejectedByAuthority = computed(() => this.rejection()?.cause === 'REJECTED');
   /** The authority never received it: its rules refused it before it was sent, or it was held back. */
@@ -473,17 +442,10 @@ export class InvoiceDetailPage implements OnInit {
   readonly reissueTypes = computed(() => {
     const invoice = this.invoice();
     if (!invoice || invoice.type !== 'INVOICE') return [];
-    return (this.invoicingContext()?.fiscalDocumentTypes ?? []).filter(
+    return (this.invoicingRead.value()?.fiscalDocumentTypes ?? []).filter(
       (option) => option.electronic && option.issuable && option.code !== invoice.fiscalDocumentType,
     );
   });
-
-  loadRejection(): void {
-    this.invoicesService.rejection(this.id()).subscribe({
-      next: (state) => this.rejection.set(state.cause || state.history.length ? state : null),
-      error: () => this.rejection.set(null),
-    });
-  }
 
   /** Whether the outbox stopped at a document its regime refuses to build, and waits for a person. */
   refusedByRules(submission: FiscalSubmissionView): boolean {
@@ -564,7 +526,7 @@ export class InvoiceDetailPage implements OnInit {
             neverReceived ? 'invoices.detail.unreceived.reissued' : 'invoices.detail.rejection.reissued',
             { number: saved.fiscalNumber ?? saved.invoiceNumber },
           );
-          this.loadInvoice();
+          this.invoiceRead.load();
         },
         error: (err) => {
           this.documentBusy.set(false);
@@ -593,7 +555,7 @@ export class InvoiceDetailPage implements OnInit {
           withdrawing ? 'invoices.detail.unreceived.withdrawn' : 'invoices.detail.rejection.annulled',
           { number: invoice.fiscalNumber ?? invoice.invoiceNumber },
         );
-        this.loadInvoice();
+        this.invoiceRead.load();
       },
       error: (err) => {
         this.documentBusy.set(false);
@@ -609,7 +571,7 @@ export class InvoiceDetailPage implements OnInit {
     this.documentBusy.set(true);
     this.einvoicingService.submitInvoice(this.id(), consent).subscribe({
         next: (submission) => {
-            this.submission.set(submission);
+            this.submissionRead.set(submission);
             this.documentBusy.set(false);
             this.notificationService.showSuccess('invoices.detail.document_resent_to_authority');
         },
@@ -661,7 +623,7 @@ export class InvoiceDetailPage implements OnInit {
     this.documentBusy.set(true);
     this.stepUp.requireStepUp(subject, this.viewContainerRef, action).subscribe({
       next: (submission) => {
-        this.submission.set(submission);
+        this.submissionRead.set(submission);
         this.documentBusy.set(false);
         this.notificationService.showSuccess('invoices.detail.reconcile.done');
       },
@@ -698,23 +660,13 @@ export class InvoiceDetailPage implements OnInit {
    * out of the array — a full-table request on each document opened. One page of fifty, ordered by
    * the server, gives the same navigation for a fraction of the cost.
    */
-  loadNavigation(): void {
-    this.invoicesService.getInvoices({ limit: 50 }).pipe(leaveToWindow()).subscribe((result) => {
-      const ids = result.items.map((invoice) => invoice.id);
-      const index = ids.indexOf(this.id());
-      if (index < 0) {
-        this.navigationIds.set(null);
-        return;
-      }
-      this.navigationIds.set({
-        first: ids[0],
-        // None at the ends: the arrows used to «go» to the same invoice (QA R3-B04).
-        prev: ids[index - 1] ?? null,
-        next: ids[index + 1] ?? null,
-        last: ids[ids.length - 1],
-      });
-    });
-  }
+  private readonly neighboursRead = refreshable(() => this.invoicesService.getInvoices({ limit: 50 }));
+  protected readonly navigationIds = computed<{ first: string; prev: string | null; next: string | null; last: string } | null>(() => {
+    const ids = (this.neighboursRead.value()?.items ?? []).map((invoice) => invoice.id);
+    const index = ids.indexOf(this.id());
+    // None at the ends: the arrows used to «go» to the same invoice (QA R3-B04).
+    return index < 0 ? null : { first: ids[0], prev: ids[index - 1] ?? null, next: ids[index + 1] ?? null, last: ids[ids.length - 1] };
+  });
 
   handleNavigate(direction: 'first' | 'prev' | 'next' | 'last'): void {
     const nav = this.navigationIds();
@@ -922,7 +874,7 @@ export class InvoiceDetailPage implements OnInit {
         this.notificationService.showSuccess('invoices.detail.document_issued', {
           number: issued.fiscalNumber ?? issued.invoiceNumber,
         });
-        this.loadInvoice();
+        this.invoiceRead.load();
       },
       error: (err) => {
         this.documentBusy.set(false);
@@ -1044,7 +996,14 @@ export class InvoiceDetailPage implements OnInit {
   // ── Cancellation, the way the invoice's market allows (FAC-INV-05) ─────────────
 
   /** The cancellation being composed: the market's route and, where it keeps one, its reasons. */
-  readonly cancelling = signal<CancellationOptions | null>(null);
+  private readonly cancellationRead = refreshable(() => this.invoicesService.cancellationOptions(this.id()), {
+    answered: (options) => this.offerCancellation(options),
+    refused: (reason) => this.notificationService.showHttpError(reason, 'invoices.detail.cancel_failed'),
+  });
+  readonly cancelling = computed<CancellationOptions | null>(() => {
+    const options = this.cancellationRead.value();
+    return options?.cancellable ? options : null;
+  });
   readonly cancelReason = signal('');
   readonly cancelReasonCode = signal('');
 
@@ -1061,32 +1020,33 @@ export class InvoiceDetailPage implements OnInit {
       void this.annulRejected(invoice);
       return;
     }
-    this.invoicesService.cancellationOptions(invoice.id).subscribe({
-      next: async (options) => {
-        if (options.cancellable) {
-          this.cancelReason.set('');
-          this.cancelReasonCode.set('');
-          this.cancelling.set(options);
-          return;
-        }
-        const reversible = options.route === 'CREDIT_NOTE_ONLY' || options.route === 'AUTHORITY_EVENT' || options.blockedBy === 'invoices.cancellation_only_untouched';
-        if (!reversible || !options.blockedBy) {
-          this.notificationService.showError(options.blockedBy ?? 'errors.issue_credit_note', { authority: options.authority });
-          return;
-        }
-        const number = invoice.fiscalNumber ?? invoice.invoiceNumber;
-        const consent = await this.consequences.ask('void_with_credit_note', {
-          number,
-          why: this.translate.instant(options.blockedBy, { authority: options.authority, number }),
-        });
-        if (consent) this.issueCredit(invoice.id, { reason: consent.reason }, consent);
-      },
-      error: (err) => this.notificationService.showHttpError(err, 'invoices.detail.cancel_failed'),
+    this.cancellationRead.load();
+  }
+
+  /** What this market does with this document: its own annulment, or the note that reverses it. */
+  private async offerCancellation(options: CancellationOptions): Promise<void> {
+    const invoice = this.invoice();
+    if (!invoice) return;
+    if (options.cancellable) {
+      this.cancelReason.set('');
+      this.cancelReasonCode.set('');
+      return;
+    }
+    const reversible = options.route === 'CREDIT_NOTE_ONLY' || options.route === 'AUTHORITY_EVENT' || options.blockedBy === 'invoices.cancellation_only_untouched';
+    if (!reversible || !options.blockedBy) {
+      this.notificationService.showError(options.blockedBy ?? 'errors.issue_credit_note', { authority: options.authority });
+      return;
+    }
+    const number = invoice.fiscalNumber ?? invoice.invoiceNumber;
+    const consent = await this.consequences.ask('void_with_credit_note', {
+      number,
+      why: this.translate.instant(options.blockedBy, { authority: options.authority, number }),
     });
+    if (consent) this.issueCredit(invoice.id, { reason: consent.reason }, consent);
   }
 
   closeCancel(): void {
-    this.cancelling.set(null);
+    this.cancellationRead.clear();
   }
 
   confirmCancel(consent: Consent<'void_invoice'>): void {
@@ -1108,9 +1068,9 @@ export class InvoiceDetailPage implements OnInit {
       .subscribe({
         next: () => {
           this.documentBusy.set(false);
-          this.cancelling.set(null);
+          this.cancellationRead.clear();
           this.notificationService.showSuccess('invoices.detail.cancelled', { number: invoice.fiscalNumber ?? invoice.invoiceNumber });
-          this.loadInvoice();
+          this.invoiceRead.load();
         },
         error: (err) => {
           this.documentBusy.set(false);
@@ -1123,13 +1083,12 @@ export class InvoiceDetailPage implements OnInit {
 
   readonly debitReasons: readonly DebitNoteReason[] = DEBIT_NOTE_REASONS;
   /** The market's invoicing context: what it supports, and which types the company can issue now. */
-  private readonly invoicingContext = toSignal(this.invoicesService.context().pipe(leaveToWindow()), { initialValue: null });
-  readonly debitNotesSupported = computed(() => this.invoicingContext()?.debitNotes === true);
+  private readonly invoicingRead = refreshable(() => this.invoicesService.context());
+  readonly debitNotesSupported = computed(() => this.invoicingRead.value()?.debitNotes === true);
   readonly debiting = signal(false);
   readonly debitReason = signal<DebitNoteReason>('LATE_PAYMENT_INTEREST');
   readonly debitDescription = signal('');
   readonly debitLines = signal<DebitNoteRequest['lines']>([]);
-
 
   /**
    * A charge added to the invoice. Each charge states its tax treatment and whether it is a
@@ -1179,7 +1138,7 @@ export class InvoiceDetailPage implements OnInit {
         this.documentBusy.set(false);
         this.debiting.set(false);
         this.notificationService.showSuccess('invoices.detail.debit_note_issued', { number: note.fiscalNumber ?? note.invoiceNumber });
-        this.loadInvoice();
+        this.invoiceRead.load();
       },
       error: (err) => {
         this.documentBusy.set(false);
@@ -1204,7 +1163,7 @@ export class InvoiceDetailPage implements OnInit {
         this.notificationService.showSuccess('invoices.detail.credit_note_issued', {
           number: note.fiscalNumber ?? note.invoiceNumber,
         });
-        this.loadInvoice();
+        this.invoiceRead.load();
       },
       error: (err) => {
         this.documentBusy.set(false);

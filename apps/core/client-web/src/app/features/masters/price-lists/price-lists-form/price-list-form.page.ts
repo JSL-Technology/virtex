@@ -15,6 +15,7 @@ import { TranslateModule, LocaleStore, VxCurrencyNamePipe, VxNumberInputDirectiv
 import { CurrenciesService, Currency } from '../../../../core/api/currencies.service';
 import { EditOnlyDirective } from '../../../../shared/directives/edit-only.directive';
 import { Choices } from '../../../../shared/choices';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 @Component({
   selector: 'app-price-list-form-page',
@@ -36,12 +37,15 @@ export class PriceListFormPage implements OnInit {
   private readonly locale = inject(LocaleStore);
   private readonly currencies = inject(CurrenciesService);
 
+  protected readonly tenantCurrenciesRead = refreshable(() => this.currencies.getCurrencies());
   /**
    * The tenant's currencies (QA A-12). The selector offered three hard-coded ones and started on
    * USD in a Dominican-peso company; it now starts on the books currency and lists the real ones.
    * The list's own currency is always present, so editing a list never blanks its value.
    */
-  private readonly tenantCurrencies = signal<Pick<Currency, 'code' | 'name'>[]>([]);
+  private readonly tenantCurrencies = computed<Pick<Currency, 'code' | 'name'>[]>(() =>
+    (this.tenantCurrenciesRead.value() ?? []).map(({ code, name }) => ({ code, name })),
+  );
   private readonly selectedCurrency = signal<string | null>(null);
   readonly currencyOptions = computed(() => {
     const options = [...this.tenantCurrencies()];
@@ -58,16 +62,29 @@ export class PriceListFormPage implements OnInit {
 
   readonly problems = signal<DraftProblem[]>([]);
   /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
-  readonly recordName = signal<string | null>(null);
+  readonly recordName = computed<string | null>(() => this.priceListRead.value()?.name ?? null);
 
   priceListForm!: FormGroup;
   isEditMode = signal(false);
-  isLoading = signal(true);
   isSaving = signal(false);
 
   protected readonly productChoices = inject(Choices).products('sale');
 
   private priceListId: string | null = null;
+  private readonly priceListRead = refreshable(() => this.priceListsService.getPriceListById(this.id()!), {
+    answered: (priceList) => {
+      this.selectedCurrency.set(priceList.currency);
+      this.priceListForm.patchValue({
+        ...priceList,
+        validFrom: new Date(priceList.validFrom).toISOString().split('T')[0],
+        validTo: new Date(priceList.validTo).toISOString().split('T')[0],
+      });
+      this.lines.clear();
+      priceList.items.forEach((item: PriceListItem) => {
+        this.lines.push(this.createLine(item.productId, Number(item.price), Number(item.minQuantity ?? 1)));
+      });
+    },
+  });
 
   statusOptions: PriceListStatus[] = [PriceListStatus.DRAFT, PriceListStatus.ACTIVE, PriceListStatus.INACTIVE];
 
@@ -76,10 +93,9 @@ export class PriceListFormPage implements OnInit {
       const idValue = this.id();
       if (idValue) {
         this.isEditMode.set(true);
-        this.loadPriceListData(idValue);
+        this.priceListRead.load();
       } else {
         this.isEditMode.set(false);
-        this.isLoading.set(false);
         if (this.lines.length === 0) {
             this.addLine();
         }
@@ -90,10 +106,7 @@ export class PriceListFormPage implements OnInit {
   ngOnInit(): void {
     const today = tenantToday();
     // Without permission to read the catalogue (a seller), the books currency is still offered.
-    this.currencies.getCurrencies().subscribe({
-      next: (all) => this.tenantCurrencies.set(all.map(({ code, name }) => ({ code, name }))),
-      error: () => this.tenantCurrencies.set([]),
-    });
+    this.tenantCurrenciesRead.load();
     this.priceListForm = this.fb.group({
       name: ['', Validators.required],
       currency: [this.locale.currency() ?? '', Validators.required],
@@ -110,29 +123,6 @@ export class PriceListFormPage implements OnInit {
         validators: dateOrder('validFrom', 'validTo'),
       },
     );
-  }
-
-  loadPriceListData(id: string): void {
-    this.isLoading.set(true);
-    this.priceListsService.getPriceListById(id).subscribe({
-      next: (priceList) => {
-        this.recordName.set(priceList.name);
-        this.selectedCurrency.set(priceList.currency);
-        this.priceListForm.patchValue({
-          ...priceList,
-          validFrom: new Date(priceList.validFrom).toISOString().split('T')[0],
-          validTo: new Date(priceList.validTo).toISOString().split('T')[0],
-        });
-        
-        this.lines.clear();
-        priceList.items.forEach((item: PriceListItem) => {
-            this.lines.push(this.createLine(item.productId, Number(item.price), Number(item.minQuantity ?? 1)));
-        });
-
-        this.isLoading.set(false);
-      },
-      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
-    });
   }
 
   get lines(): FormArray {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Sparkles } from 'lucide-angular';
@@ -9,8 +9,7 @@ import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { InvoicesService, MessageTone } from '../../../../core/services/invoices';
 import { NotificationService } from '../../../../core/services/notification';
 import { AiService } from '../../../ai/data/ai.service';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of } from 'rxjs';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_NOTE_CHARS = 1000;
@@ -30,7 +29,7 @@ export const MAX_NOTE_CHARS = 1000;
   styleUrl: './invoice-email-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class InvoiceEmailDialogComponent {
+export class InvoiceEmailDialogComponent implements OnInit {
   private readonly invoices = inject(InvoicesService);
   private readonly notifications = inject(NotificationService);
   private readonly ai = inject(AiService);
@@ -60,20 +59,18 @@ export class InvoiceEmailDialogComponent {
    * no provider configured and answered every press with an error (QA R3-M08); it now shows only
    * when the permission, the plan and a reachable model all allow it.
    */
-  private readonly modelAvailable = toSignal(
-    this.ai.status().pipe(
-      map((status) => status.languageModel?.available ?? false),
-      catchError(() => of(false)),
-    ),
-    { initialValue: false },
-  );
-  readonly composeAvailable = computed(() => this.canCompose() && this.modelAvailable());
+  private readonly aiRead = refreshable(() => this.ai.status());
+  readonly composeAvailable = computed(() => this.canCompose() && !!this.aiRead.value()?.languageModel?.available);
 
   readonly addressInvalid = computed(() => {
     const address = this.to().trim();
     return !!address && !EMAIL.test(address);
   });
   readonly canSend = computed(() => !this.busy() && !this.composing() && !this.addressInvalid() && this.message().length <= MAX_NOTE_CHARS);
+
+  ngOnInit(): void {
+    this.aiRead.load();
+  }
 
   compose(): void {
     if (this.composing()) return;

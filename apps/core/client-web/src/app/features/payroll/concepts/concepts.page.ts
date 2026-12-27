@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, Pencil, Trash2 } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
@@ -16,6 +15,7 @@ import {
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The concept catalogue: every line that can appear on a payslip.
@@ -50,9 +50,8 @@ export class PayrollConceptsPage {
   protected readonly EditIcon = Pencil;
   protected readonly DeleteIcon = Trash2;
 
-  readonly concepts = signal<PayrollConcept[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly conceptsRead = refreshable(() => this.payroll.listConcepts(this.includeInactive()));
+  readonly concepts = computed<PayrollConcept[]>(() => this.conceptsRead.value() ?? []);
   readonly busy = signal(false);
   readonly includeInactive = signal(false);
 
@@ -62,13 +61,13 @@ export class PayrollConceptsPage {
   /** The draft being written, whether new or an edit. */
   readonly draft = signal<Partial<PayrollConcept>>(blank());
 
-  readonly isEmpty = computed(() => !this.loading() && this.concepts().length === 0);
+  readonly isEmpty = computed(() => !this.conceptsRead.loading() && this.concepts().length === 0);
 
   readonly types: ConceptType[] = ['EARNING', 'DEDUCTION', 'EMPLOYER_CONTRIBUTION'];
   readonly calculations: ConceptCalculation[] = ['FIXED', 'PERCENTAGE', 'HOURLY'];
 
   constructor() {
-    this.reload();
+    this.conceptsRead.load();
   }
 
   startCreate(): void {
@@ -125,7 +124,7 @@ export class PayrollConceptsPage {
         this.busy.set(false);
         this.creating.set(false);
         this.editing.set(null);
-        this.reload();
+        this.conceptsRead.load();
       },
       error: (error: unknown) => this.fail(error),
     });
@@ -142,26 +141,14 @@ export class PayrollConceptsPage {
 
     this.busy.set(true);
     this.payroll.removeConcept(concept.id, consent).subscribe({
-      next: () => { this.busy.set(false); this.reload(); },
+      next: () => { this.busy.set(false); this.conceptsRead.load(); },
       error: (error: unknown) => this.fail(error),
     });
   }
 
   toggleInactive(value: boolean): void {
     this.includeInactive.set(value);
-    this.reload();
-  }
-
-  private reload(): void {
-    this.loading.set(true);
-    this.payroll
-      .listConcepts(this.includeInactive())
-      .pipe(catchError(() => of(null)))
-      .subscribe((rows) => {
-        this.concepts.set(rows ?? []);
-        this.loading.set(false);
-        this.failed.set(rows === null);
-      });
+    this.conceptsRead.load();
   }
 
   /** The server's own reason: a concept already paid in a payroll says to deactivate it instead. */

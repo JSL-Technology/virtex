@@ -71,7 +71,7 @@
                 <vx-badge tone="warning" size="sm">{{ 'settings.fiscal.offline_tills.waiting' | translate: { count: waiting } }}</vx-badge>
               }
             </h3>
-            <button type="button" class="text-button" (click)="loadDevices()">{{ 'settings.fiscal.offline_tills.refresh' | translate }}</button>
+            <button type="button" class="text-button" (click)="devicesRead.load()">{{ 'settings.fiscal.offline_tills.refresh' | translate }}</button>
           </div>
           @if (devices().length === 0) {
             <p class="section-note">{{ 'settings.fiscal.offline_tills.no_devices' | vxNone }}</p>

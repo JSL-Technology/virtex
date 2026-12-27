@@ -2,10 +2,8 @@
   titleKey="masters.payment_methods.payment_methods"
   [subtitleKey]="fixed() ? null : 'masters.payment_methods.subtitle_editable'"
   [count]="methods().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="!loading() && !error() && methods().length === 0"
-  (reload)="load()"
+  [read]="methodsRead"
+  [empty]="!methodsRead.loading() && !methodsRead.error() && methods().length === 0"
 >
   @if (editable()) {
     <button listActions type="button" class="primary-button" [disabled]="busy()"

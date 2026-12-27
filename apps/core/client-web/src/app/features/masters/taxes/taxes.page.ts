@@ -21,6 +21,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { OpensDirective } from '../../../shared/components/record-link';
 import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The company's taxes.
@@ -56,8 +57,8 @@ export class TaxesPage implements OnInit {
   private taxesService = inject(TaxesService);
   private notificationService = inject(NotificationService);
 
-  taxes = signal<Tax[]>([]);
-  isLoading = signal(true);
+  protected readonly taxesRead = refreshable(() => this.taxesService.getTaxes(), { failed: 'masters.taxes.taxes_could_not_loaded' });
+  taxes = computed<Tax[]>(() => this.taxesRead.value() ?? []);
 
   // ── Sales tax by jurisdiction (markets with no national rate) ───────────────
 
@@ -69,7 +70,8 @@ export class TaxesPage implements OnInit {
   readonly byJurisdiction = computed(() => this.countryPack.pack()?.taxes.model === 'BY_JURISDICTION');
   readonly taxNameKey = computed(() => this.countryPack.pack()?.taxes.nameKey ?? 'masters.taxes.tax_rates');
   readonly divisions = computed(() => this.countryPack.pack()?.divisions ?? []);
-  readonly jurisdictions = signal<TaxJurisdiction[]>([]);
+  protected readonly jurisdictionsRead = refreshable(() => this.fiscalSettings.jurisdictions());
+  readonly jurisdictions = computed<TaxJurisdiction[]>(() => this.jurisdictionsRead.value() ?? []);
   readonly addingState = signal(false);
   readonly savingState = signal(false);
 
@@ -111,17 +113,8 @@ export class TaxesPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.loadTaxes();
-    this.loadJurisdictions();
-  }
-
-  loadJurisdictions(): void {
-    this.fiscalSettings.jurisdictions().subscribe({
-      next: (rows) => this.jurisdictions.set(rows),
-      // A market with no jurisdictions shows its guided empty state; a failure to read them is
-      // said once rather than leaving the section looking empty.
-      error: () => this.jurisdictions.set([]),
-    });
+    this.taxesRead.load();
+    this.jurisdictionsRead.load();
   }
 
   divisionName(code: string): string {
@@ -162,7 +155,7 @@ export class TaxesPage implements OnInit {
           this.savingState.set(false);
           this.addingState.set(false);
           this.notificationService.showSuccess('masters.taxes.state_registered', { state: stateName });
-          this.loadJurisdictions();
+          this.jurisdictionsRead.load();
         },
         error: (error: unknown) => {
           this.savingState.set(false);
@@ -171,27 +164,13 @@ export class TaxesPage implements OnInit {
       });
   }
 
-  loadTaxes(): void {
-    this.isLoading.set(true);
-    this.taxesService.getTaxes().subscribe({
-      next: (data) => {
-        this.taxes.set(data);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.notificationService.showError('masters.taxes.taxes_could_not_loaded');
-        this.isLoading.set(false);
-      },
-    });
-  }
-
   async deleteTax(tax: Tax): Promise<void> {
     const consent = await this.consequences.ask('delete_tax', { name: tax.name });
     if (consent) {
       this.taxesService.deleteTax(tax.id, consent).subscribe({
         next: () => {
           this.notificationService.showSuccess('masters.taxes.tax_deleted');
-          this.loadTaxes();
+          this.taxesRead.load();
         },
         error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.taxes.error_deleting_tax'),
       });

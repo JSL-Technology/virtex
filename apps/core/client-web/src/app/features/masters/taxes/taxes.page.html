@@ -1,9 +1,8 @@
 <vx-list-shell
   titleKey="masters.taxes.tax_rates"
   [count]="taxes().length"
-  [loading]="isLoading()"
+  [read]="taxesRead"
   [empty]="taxes().length === 0"
-  (reload)="loadTaxes()"
 >
   <a
     listActions

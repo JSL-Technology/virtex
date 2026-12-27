@@ -8,7 +8,7 @@
     } @else {
       <lucide-icon class="cp__mark" [img]="CopilotIcon" size="18" aria-hidden="true"></lucide-icon>
       <h2 class="cp__title">{{ 'ai.copilot.title' | translate }}</h2>
-      <button type="button" class="icon-button" [title]="'ai.copilot.history' | translate" [attr.aria-label]="'ai.copilot.history' | translate" (click)="showHistory.set(true); loadConversations()">
+      <button type="button" class="icon-button" [title]="'ai.copilot.history' | translate" [attr.aria-label]="'ai.copilot.history' | translate" (click)="showHistory.set(true); conversationsRead.load()">
         <lucide-icon [img]="HistoryIcon" size="18" aria-hidden="true"></lucide-icon>
       </button>
       <button type="button" class="icon-button" [title]="'ai.copilot.new' | translate" [attr.aria-label]="'ai.copilot.new' | translate" (click)="newConversation()">
@@ -46,7 +46,9 @@
     <div class="cp__messages" #scroller>
       @if (unavailable(); as reason) {
         <p class="cp__notice">{{ reason }}</p>
-      } @else if (!messages().length && !loading()) {
+      } @else if (transcriptRead.error(); as reason) {
+        <p class="cp__notice" role="alert">{{ reason }}</p>
+      } @else if (!messages().length && !transcriptRead.loading()) {
         <div class="cp__welcome">
           <p class="cp__welcome-title">{{ 'ai.copilot.welcome_title' | translate }}</p>
           <p class="cp__muted">{{ 'ai.copilot.welcome_help' | translate }}</p>

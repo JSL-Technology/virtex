@@ -26,6 +26,7 @@ import { composeKey } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * The withholding regimes the tenant maintains, and what the product covers in their market.
@@ -61,9 +62,10 @@ export class WithholdingRegimesPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly regimes = signal<WithholdingRegime[]>([]);
-  readonly coverage = signal<MarketCoverage | null>(null);
-  readonly loading = signal(true);
+  protected readonly regimesRead = refreshable(() => this.api.withholdingRegimes(), { failed: 'settings.pages.withholding.load_failed' });
+  readonly regimes = computed<WithholdingRegime[]>(() => this.regimesRead.value() ?? []);
+  protected readonly coverageRead = refreshable(() => this.api.coverage());
+  readonly coverage = computed<MarketCoverage | null>(() => this.coverageRead.value() ?? null);
   readonly saving = signal(false);
   readonly showForm = signal(false);
 
@@ -97,33 +99,8 @@ export class WithholdingRegimesPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-    this.api
-      .coverage()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (coverage) => this.coverage.set(coverage),
-        // The coverage statement is context, not the point of the page: failing to load it must
-        // not stop a tenant configuring the regimes they came here for.
-        error: () => this.coverage.set(null),
-      });
-  }
-
-  private load(): void {
-    this.loading.set(true);
-    this.api
-      .withholdingRegimes()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.regimes.set(rows);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.loading.set(false);
-          this.notifications.showError('settings.pages.withholding.load_failed');
-        },
-      });
+    this.regimesRead.load();
+    this.coverageRead.load();
   }
 
   toggleForm(): void {
@@ -169,7 +146,7 @@ export class WithholdingRegimesPage implements OnInit {
           this.saving.set(false);
           this.showForm.set(false);
           this.form.reset({ kind: 'VAT', scope: 'ANY', ratePercent: 0, payers: [] });
-          this.load();
+          this.regimesRead.load();
         },
         error: (error) => {
           this.saving.set(false);
@@ -185,7 +162,7 @@ export class WithholdingRegimesPage implements OnInit {
       .deleteWithholdingRegime(row.id, consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => this.load(),
+        next: () => this.regimesRead.load(),
         error: (error: unknown) => this.notifications.showHttpError(error, 'settings.pages.withholding.delete_failed'),
       });
   }

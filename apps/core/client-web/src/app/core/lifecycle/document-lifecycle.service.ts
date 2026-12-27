@@ -1,9 +1,10 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
 import { DocumentLifecycle } from '@virtex/shared/types';
 
 import { environment } from '../../../environments/environment';
+import { refreshable } from '../http/reads/refreshable';
+
 /**
  * Los ciclos de vida declarados, leídos una vez.
  *
@@ -23,36 +24,16 @@ import { environment } from '../../../environments/environment';
 @Injectable({ providedIn: 'root' })
 export class DocumentLifecycleService {
   private readonly http = inject(HttpClient);
-  private readonly byType = signal<Map<string, DocumentLifecycle>>(new Map());
-  private pending: Promise<void> | null = null;
+  private readonly read = refreshable(() => this.http.get<DocumentLifecycle[]>(`${environment.apiUrl}/lifecycles`));
 
-  readonly lifecycles = this.byType.asReadonly();
+  /** Por tipo de documento. Falta el que no se haya leído y el que su módulo no declare, que todavía es la mayoría. */
+  readonly lifecycles = computed<ReadonlyMap<string, DocumentLifecycle>>(
+    () => new Map((this.read.value() ?? []).map((lifecycle) => [lifecycle.documentType, lifecycle])),
+  );
 
-  /**
-   * El ciclo de vida de un tipo de documento, o `null` mientras no se haya leído o si el módulo
-   * no lo declara. La mayoría de los documentos del producto todavía están en el segundo caso.
-   */
-  get(documentType: string): DocumentLifecycle | null {
-    return this.byType().get(documentType) ?? null;
-  }
-
-  /** Se asegura de haberlos leído. Llamarlo dos veces no dispara dos peticiones. */
-  async load(): Promise<void> {
-    if (this.byType().size > 0) return;
-    this.pending ??= this.fetch().finally(() => {
-      this.pending = null;
-    });
-    return this.pending;
-  }
-
-  private async fetch(): Promise<void> {
-    try {
-      const declarados = await firstValueFrom(
-        this.http.get<DocumentLifecycle[]>(`${environment.apiUrl}/lifecycles`),
-      );
-      this.byType.set(new Map((declarados ?? []).map((l) => [l.documentType, l])));
-    } catch (error) {
-      console.info('[lifecycle] no se pudieron leer los ciclos de vida declarados', error);
-    }
+  /** Se asegura de haberlos leído. Llamarlo dos veces no dispara dos peticiones; tras un fallo, sí vuelve a preguntar. */
+  load(): void {
+    if (untracked(this.read.state) === 'failed') this.read.load();
+    else this.read.ensure();
   }
 }

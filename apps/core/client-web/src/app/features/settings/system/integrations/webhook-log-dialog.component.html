@@ -22,12 +22,12 @@
       </div>
     </div>
 
-    @if (state() === 'failed') {
+    @if (newestRead.error(); as why) {
       <p role="alert">
-        {{ 'common.load_failed' | translate }}
+        {{ why }}
         <button type="button" class="text-button" (click)="load()">{{ 'common.retry' | translate }}</button>
       </p>
-    } @else if (state() === 'ready' && !deliveries().length) {
+    } @else if (newestRead.state() === 'ready' && !deliveries().length) {
       <p class="section-note">{{ (status() ? 'settings.integrations.webhooks.log_none_so' : 'settings.integrations.webhooks.log_none') | translate }}</p>
     } @else if (deliveries().length) {
       <div class="table-scroll">
@@ -114,7 +114,7 @@
         </table>
       </div>
       @if (nextCursor()) {
-        <button type="button" class="secondary-button" (click)="load(true)">{{ 'settings.integrations.webhooks.older' | translate }}</button>
+        <button type="button" class="secondary-button" [disabled]="olderRead.refreshing()" (click)="loadOlder()">{{ 'settings.integrations.webhooks.older' | translate }}</button>
       }
     }
     <p class="hint-message">{{ 'settings.integrations.webhooks.log_note' | translate }}</p>

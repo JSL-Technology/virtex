@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
+import { Refreshable, refreshable } from '../../../../core/http/reads/refreshable';
 import { AuthService } from '../../../../core/services/auth';
 import { SsoAdminService } from '../../../../core/services/sso-admin.service';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
@@ -84,6 +85,16 @@ export interface IntegrationCard {
   fragment?: string;
 }
 
+const enabledIn = (all: readonly { enabled: boolean }[]) => all.filter((one) => one.enabled).length;
+
+/** What a read says of its card. One this person may not make, or that failed, is not «off». */
+function stateOf<T>(read: Refreshable<T> | null, countIn: (answer: T) => number): Pick<IntegrationCard, 'state' | 'params'> {
+  if (!read || read.state() === 'failed') return { state: 'unknown', params: {} };
+  if (read.state() === 'loading') return { state: 'loading', params: {} };
+  const count = countIn(read.value() as T);
+  return { state: count > 0 ? 'active' : 'inactive', params: { count } };
+}
+
 /**
  * The integrations the product actually has, with their live state (QA M-09: «Integraciones y
  * API» said «En desarrollo» and listed what did not exist yet).
@@ -102,45 +113,29 @@ export interface IntegrationCard {
   styleUrls: ['./integrations.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class IntegrationSettingsPage implements OnInit {
+export class IntegrationSettingsPage {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly extensions = inject(ExtensionsService);
   private readonly sso = inject(SsoAdminService);
   private readonly organization = inject(ActiveOrganizationService);
 
-  readonly cards = signal<IntegrationCard[]>([
-    { id: 'extensions', state: 'loading', params: {}, link: this.organization.urlFor('/extensions') },
-    // Single sign-on is the Enterprise plan's: elsewhere its card would ask an API that refuses,
-    // and lead to a section the settings do not offer.
-    ...(this.auth.hasFeature('enterprise_sso') ? [{ id: 'sso' as const, state: 'loading' as const, params: {}, fragment: 'settings/sso' }] : []),
-    { id: 'einvoicing', state: 'loading', params: {}, fragment: 'settings/fiscal' },
+  /** What each card asks, and only if this person may read it: a refusal would say nothing new. */
+  private readonly extensionsRead = this.readIfAllowed('extensions:view', () => this.extensions.consents());
+  // Single sign-on is the Enterprise plan's: elsewhere its card would ask an API that refuses,
+  // and lead to a section the settings do not offer.
+  private readonly hasSso = this.auth.hasFeature('enterprise_sso');
+  private readonly ssoRead = this.hasSso ? this.readIfAllowed('settings:edit_company', () => this.sso.listProviders()) : null;
+  private readonly einvoicingRead = this.readIfAllowed('taxes:view', () =>
+    this.http.get<object | null>(`${environment.apiUrl}/einvoicing/regime/settings`),
+  );
+
+  readonly cards = computed<IntegrationCard[]>(() => [
+    { id: 'extensions', ...stateOf(this.extensionsRead, enabledIn), link: this.organization.urlFor('/extensions') },
+    ...(this.hasSso ? [{ id: 'sso' as const, ...stateOf(this.ssoRead, enabledIn), fragment: 'settings/sso' }] : []),
+    { id: 'einvoicing', ...stateOf(this.einvoicingRead, (settings) => (settings ? 1 : 0)), fragment: 'settings/fiscal' },
     { id: 'data', state: 'active', params: {}, link: this.organization.urlFor('/data-imports') },
   ]);
-
-  ngOnInit(): void {
-    this.read('extensions', 'extensions:view', () =>
-      this.extensions.consents().pipe(
-        map((consents) => {
-          const count = consents.filter((consent) => consent.enabled).length;
-          return { state: count > 0 ? 'active' : 'inactive', params: { count } } as const;
-        }),
-      ),
-    );
-    if (this.auth.hasFeature('enterprise_sso')) this.read('sso', 'settings:edit_company', () =>
-      this.sso.listProviders().pipe(
-        map((providers) => {
-          const count = providers.filter((provider) => provider.enabled).length;
-          return { state: count > 0 ? 'active' : 'inactive', params: { count } } as const;
-        }),
-      ),
-    );
-    this.read('einvoicing', 'taxes:view', () =>
-      this.http
-        .get<object | null>(`${environment.apiUrl}/einvoicing/regime/settings`)
-        .pipe(map((settings) => ({ state: settings ? 'active' : 'inactive', params: {} }) as const)),
-    );
-  }
 
   protected readonly copy = INTEGRATION_COPY;
   protected readonly stateLabels = STATE_LABELS;
@@ -150,21 +145,10 @@ export class IntegrationSettingsPage implements OnInit {
     return INTEGRATION_COPY[card.id].status[card.state];
   }
 
-  private read(
-    id: IntegrationCard['id'],
-    permission: string,
-    source: () => Observable<{ state: IntegrationState; params: Record<string, unknown> }>,
-  ): void {
-    if (!this.auth.hasPermissions([permission])) {
-      this.patch(id, { state: 'unknown' });
-      return;
-    }
-    source()
-      .pipe(catchError(() => of({ state: 'unknown' as const, params: {} })))
-      .subscribe((result) => this.patch(id, result));
-  }
-
-  private patch(id: IntegrationCard['id'], patch: Partial<IntegrationCard>): void {
-    this.cards.update((cards) => cards.map((card) => (card.id === id ? { ...card, ...patch } : card)));
+  private readIfAllowed<T>(permission: string, source: () => Observable<T>): Refreshable<T> | null {
+    if (!this.auth.hasPermissions([permission])) return null;
+    const read = refreshable(source);
+    read.load();
+    return read;
   }
 }

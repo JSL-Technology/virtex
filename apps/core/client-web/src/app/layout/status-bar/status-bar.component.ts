@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Building2, CalendarCheck, CalendarX, Coins, Wifi, WifiOff, LoaderCircle, TriangleAlert } from 'lucide-angular';
@@ -28,7 +28,7 @@ import { JobsPanelService } from '../../core/jobs/jobs-panel.service';
   templateUrl: './status-bar.component.html',
   styleUrls: ['./status-bar.component.scss'],
 })
-export class StatusBarComponent implements OnInit {
+export class StatusBarComponent {
   private readonly auth = inject(AuthService);
   private readonly status = inject(StatusBarService);
 
@@ -59,6 +59,16 @@ export class StatusBarComponent implements OnInit {
 
   protected readonly periodOpen = computed(() => this.period()?.status === 'OPEN');
 
+  constructor() {
+    // The shell stays when the company changes; what it says of its books does not. Which company,
+    // and not the session's copy of it: that one is renewed all day.
+    const company = computed(() => this.organization()?.id);
+    effect(() => {
+      company();
+      untracked(() => this.status.refresh());
+    });
+  }
+
   /** Its first day, for the view to write the month as the reader does. */
   protected readonly periodStart = computed(() => this.period()?.startDate?.slice(0, 10) ?? null);
 
@@ -80,12 +90,5 @@ export class StatusBarComponent implements OnInit {
   @HostListener('window:offline')
   protected onOffline(): void {
     this.online.set(false);
-  }
-
-  ngOnInit(): void {
-    this.status.refresh();
-    // Se pregunta una vez al abrir; a partir de ahí el servicio vuelve a preguntar solo mientras
-    // quede algo en marcha, y se calla cuando la cola se vacía.
-    void this.jobsPanel.refresh();
   }
 }

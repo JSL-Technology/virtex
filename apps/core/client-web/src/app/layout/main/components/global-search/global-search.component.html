@@ -42,17 +42,17 @@
     <div class="results">
       <div class="results__header">
         <span class="results__title">{{ 'main.search_results' | translate }}</span>
-        @if (loading()) {
+        @if (resultsRead.refreshing()) {
           <vx-spinner size="sm" labelKey="main.searching" />
         }
       </div>
 
       <div class="results__body">
-        @if (!loading() && results().length === 0) {
+        @if (!resultsRead.refreshing() && results().length === 0) {
           <div class="nothing">
             <lucide-icon [img]="NothingIcon" size="48" aria-hidden="true"></lucide-icon>
-            <span class="nothing__title">{{ (failed() ? 'main.search_failed' : 'main.no_results_found') | translate }}</span>
-            <span class="nothing__help">{{ (failed() ? 'main.search_failed_help' : 'main.try_another_keyword_check_spelling') | translate }}</span>
+            <span class="nothing__title">{{ (resultsRead.state() === 'failed' ? 'main.search_failed' : 'main.no_results_found') | translate }}</span>
+            <span class="nothing__help">{{ (resultsRead.state() === 'failed' ? 'main.search_failed_help' : 'main.try_another_keyword_check_spelling') | translate }}</span>
           </div>
         }
         @for (group of results(); track group.type) {

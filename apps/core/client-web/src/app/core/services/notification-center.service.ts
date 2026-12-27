@@ -1,4 +1,4 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import type { NoticeView } from '@virtex/shared/types';
 import { EMPTY } from 'rxjs';
@@ -7,6 +7,7 @@ import { Destinations } from '../navigation/destinations.service';
 import { WebSocketService } from './websocket.service';
 import { PushNotificationService } from './push-notification.service';
 import { environment } from '../../../environments/environment';
+import { refreshable } from '../http/reads/refreshable';
 
 /** A notice as the server sends it: what it says and what it is about. */
 export type Notification = NoticeView;
@@ -17,18 +18,17 @@ export type Notification = NoticeView;
 export class NotificationCenterService {
   private readonly apiUrl = `${environment.apiUrl}/notifications`;
 
-  notifications = signal<Notification[]>([]);
-  /** The last read of the list failed: what is held may be old, and «nothing new» is not known. */
-  readonly loadFailed = signal(false);
-  unreadCount = signal(0);
+  /** The company the shell is showing; a live notice about another one waits for a switch. */
+  private readonly company = signal<string | null>(null);
+  /** The list is that company's (QA B-02). */
+  readonly read = refreshable(() => this.http.get<Notification[]>(this.apiUrl), { about: this.company });
+  readonly notifications = computed<Notification[]>(() => this.read.value() ?? []);
+  readonly unreadCount = computed(() => this.notifications().filter((notice) => !notice.read).length);
 
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
   private readonly destinations = inject(Destinations);
-
-  private websocketService = inject(WebSocketService);
-
-  private pushNotificationService = inject(PushNotificationService);
-
+  private readonly websocketService = inject(WebSocketService);
+  private readonly pushNotificationService = inject(PushNotificationService);
 
   constructor() {
     this.websocketService.connectionReady$.subscribe(() => {
@@ -36,15 +36,11 @@ export class NotificationCenterService {
     });
   }
 
-  /** The company the shell is showing; a live notice about another one waits for a switch. */
-  private activeOrganizationId: string | null = null;
-  private loaded = false;
-
-  /** Called when the active company changes: the list is that company's (QA B-02). */
+  /** Called when the active company changes. */
   setActiveOrganization(organizationId: string | null): void {
-    if (this.loaded && organizationId === this.activeOrganizationId) return;
-    this.activeOrganizationId = organizationId;
-    this.fetchNotifications();
+    if (organizationId === this.company()) return this.read.ensure();
+    this.company.set(organizationId);
+    this.read.load();
   }
 
   initialize() {
@@ -54,36 +50,18 @@ export class NotificationCenterService {
     this.pushNotificationService.subscribeToNotifications();
   }
 
-  fetchNotifications() {
-    this.http.get<Notification[]>(this.apiUrl).subscribe({
-      next: (notifications) => {
-        this.loaded = true;
-        this.loadFailed.set(false);
-        this.notifications.set(notifications);
-        this.updateUnreadCount();
-      },
-      // The bell is not worth an error banner: it keeps what it had and tries again next time. The
-      // notifications page and the bell's panel do say it, instead of «you are all caught up».
-      error: () => this.loadFailed.set(true),
-    });
-  }
-
   private listenForNewNotifications() {
-    this.websocketService.listen<Notification>('new_notification').subscribe(notification => {
-      if (notification.organizationId && this.activeOrganizationId && notification.organizationId !== this.activeOrganizationId) {
-        return;
-      }
-      this.notifications.update(current => [notification, ...current.filter((n) => n.id !== notification.id)]);
-      this.updateUnreadCount();
+    this.websocketService.listen<Notification>('new_notification').subscribe((notice) => {
+      if (notice.organizationId && this.company() && notice.organizationId !== this.company()) return;
+      // With no list to add it to, the whole list is asked for, and this one comes in it.
+      if (this.read.value()) this.read.update((held) => [notice, ...held.filter(({ id }) => id !== notice.id)]);
+      else this.read.load();
     });
   }
 
   markAsRead(notificationId: string) {
     this.http.post(`${this.apiUrl}/${notificationId}/read`, {}).pipe(catchError(() => EMPTY)).subscribe(() => {
-      this.notifications.update(notifications =>
-        notifications.map(n => n.id === notificationId ? { ...n, read: true } : n)
-      );
-      this.updateUnreadCount();
+      this.read.update((held) => held.map((notice) => (notice.id === notificationId ? { ...notice, read: true } : notice)));
     });
   }
 
@@ -95,15 +73,7 @@ export class NotificationCenterService {
 
   markAllAsRead() {
     this.http.post(`${this.apiUrl}/read-all`, {}).pipe(catchError(() => EMPTY)).subscribe(() => {
-      this.notifications.update(notifications =>
-        notifications.map(n => ({ ...n, read: true }))
-      );
-      this.updateUnreadCount();
+      this.read.update((held) => held.map((notice) => ({ ...notice, read: true })));
     });
-  }
-
-  private updateUnreadCount() {
-    const count = this.notifications().filter(n => !n.read).length;
-    this.unreadCount.set(count);
   }
 }

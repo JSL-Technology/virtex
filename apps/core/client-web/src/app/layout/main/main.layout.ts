@@ -4,6 +4,7 @@ import { ThemeService } from '../../core/services/theme';
 import { ViewportService } from '../../core/services/viewport.service';
 import { TabStateService } from '../../core/tabs/tab-state.service';
 import { TabSearchService } from '../../core/tabs/tab-search.service';
+import { NonePipe } from '../../core/http/reads/none.pipe';
 import { RoleNamePipe } from '../../shared/pipes/role-name.pipe';
 // ../app/layout/main/main.layout.ts
 
@@ -94,6 +95,7 @@ const DRAWER_BUTTON = '[aria-controls="navigation"]';
   selector: 'app-main-layout',
   standalone: true,
   imports: [RoleNamePipe,
+    NonePipe,
     GlobalSearchComponent,
     RouterLink,
     ThemeToggle,
@@ -220,7 +222,7 @@ export class MainLayout implements OnInit {
   private readonly brandingFollowsCompany = effect(() => {
     const organizationId = this.authService.currentUser()?.organizationId ?? null;
     if (!organizationId) return;
-    untracked(() => this.branding.loadFromServer().subscribe());
+    untracked(() => this.branding.follow(organizationId));
   });
 
   /** The bell lists the active company's notices; a switch reloads them. */

@@ -10,6 +10,7 @@ import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { ApiKeyView, IntegrationsService } from '../../data/integrations.service';
 import { ApiKeyDialogComponent } from './api-key-dialog.component';
 import { SCOPE_LABELS } from './integration-labels';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 const TONES: Record<ApiKeyView['status'], VxTone> = { ACTIVE: 'ok', OWNER_WITHOUT_ACCESS: 'danger', EXPIRED: 'neutral', REVOKED: 'neutral' };
 
@@ -37,8 +38,8 @@ export class ApiKeysCardComponent implements OnInit {
   protected readonly contract = this.api.contract;
   protected readonly scopeLabels = SCOPE_LABELS;
 
-  protected readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
-  protected readonly keys = signal<ApiKeyView[]>([]);
+  protected readonly keysRead = refreshable(() => this.api.keys());
+  protected readonly keys = computed<ApiKeyView[]>(() => this.keysRead.value() ?? []);
   protected readonly showOld = signal(false);
   /** `new`, or the key being replaced, while its dialog is open. */
   protected readonly issuing = signal<'new' | ApiKeyView | null>(null);
@@ -52,20 +53,7 @@ export class ApiKeysCardComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    if (this.allowed) this.load();
-  }
-
-  protected load(): void {
-    this.api
-      .keys()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (keys) => {
-          this.keys.set(keys);
-          this.state.set('ready');
-        },
-        error: () => this.state.set('failed'),
-      });
+    if (this.allowed) this.keysRead.load();
   }
 
   /** Another was issued in its place: it works for a while longer, and there is nothing to renew. */
@@ -96,11 +84,11 @@ export class ApiKeysCardComponent implements OnInit {
       .subscribe({
         next: () => {
           this.notifications.showSuccess('settings.integrations.api_keys.revoked', { name: key.name });
-          this.load();
+          this.keysRead.load();
         },
         error: (error) => {
           this.notifications.showHttpError(error, 'settings.integrations.api_keys.revoke_failed');
-          this.load();
+          this.keysRead.load();
         },
       });
   }

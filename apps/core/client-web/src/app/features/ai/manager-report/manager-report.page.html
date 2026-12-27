@@ -1,7 +1,7 @@
 <vx-page-shell
   titleKey="ai.manager_report.title"
   subtitleKey="ai.manager_report.subtitle"
-  [loading]="loading()"
+  [read]="reportsRead"
 >
   <ng-container pageControls>
     @if (reports().length) {
@@ -33,7 +33,11 @@
     }
   </ng-container>
 
-  @if (!report()) {
+  @if (reportRead.loading()) {
+    <vx-spinner size="lg" />
+  } @else if (reportRead.error(); as error) {
+    <vx-error-state [titleKey]="error" (retry)="reportRead.load()" />
+  } @else if (!report()) {
     <vx-empty-state class="card" titleKey="ai.manager_report.none_yet" descriptionKey="ai.manager_report.none_yet_help" />
   } @else {
     @switch (report()!.status) {

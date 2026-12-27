@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { composeKey } from '@virtex/shared/types';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
-import { Observable, interval } from 'rxjs';
+import { Observable } from 'rxjs';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
-import { DeliveryAttempt, DeliveryDetail, DeliveryStatus, DeliveryView, IntegrationsService, WebhookView } from '../../data/integrations.service';
+import { DeliveryAttempt, DeliveryDetail, DeliveryPage, DeliveryStatus, DeliveryView, IntegrationsService, WebhookView } from '../../data/integrations.service';
 import { EVENT_LABELS, FAILURE_LABELS } from './integration-labels';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 const TONES: Record<DeliveryStatus, VxTone> = { PENDING: 'info', DELIVERED: 'ok', FAILED: 'danger' };
 /** The product sends within five seconds: until what is new has been tried, the list looks again. */
@@ -37,57 +38,77 @@ export class WebhookLogDialogComponent implements OnInit {
   protected readonly statuses: DeliveryStatus[] = ['PENDING', 'DELIVERED', 'FAILED'];
   protected readonly k = composeKey;
 
-  protected readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
   protected readonly status = signal<DeliveryStatus | null>(null);
-  protected readonly deliveries = signal<DeliveryView[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
-  protected readonly detail = signal<DeliveryDetail | null>(null);
+  /** Somebody went on to older ones: the newest are not asked again under them. */
+  private readonly further = signal(false);
+  protected readonly newestRead = refreshable(() => this.page(null), {
+    // The product sends within seconds: while one of these is still on its way, look again.
+    again: ({ data }) => !this.further() && this.webhook().status === 'ACTIVE' && data.some(untried) && LOOK_AGAIN_MS,
+  });
+  /** The pages behind the newest one, in the order they were asked for. */
+  private readonly older = signal<readonly DeliveryPage[]>([]);
+  protected readonly olderRead = refreshable(() => this.page(this.nextCursor()), {
+    answered: (page) => this.older.update((pages) => [...pages, page]),
+    refused: (reason) => this.notifications.showHttpError(reason, 'common.load_failed'),
+  });
+  protected readonly deliveries = computed<DeliveryView[]>(() => {
+    const newest = this.newestRead.value();
+    return newest ? [newest, ...this.older()].flatMap(({ data }) => data) : [];
+  });
+  protected readonly nextCursor = computed(() => (this.older().at(-1) ?? this.newestRead.value())?.nextCursor ?? null);
+
+  private readonly opened = signal<string | null>(null);
+  private readonly detailRead = refreshable(() => this.api.delivery(this.webhook().id, this.opened() ?? ''), {
+    refused: (reason) => {
+      this.close();
+      this.notifications.showHttpError(reason, 'common.load_failed');
+    },
+  });
+  protected readonly detail = computed<DeliveryDetail | null>(() => this.detailRead.value() ?? null);
   protected readonly busy = signal(false);
   protected readonly anyFailed = computed(() => this.webhook().failed > 0 || this.deliveries().some(({ status }) => status === 'FAILED'));
 
   ngOnInit(): void {
     this.load();
-    interval(LOOK_AGAIN_MS)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        // Only the first page, and only while something on it has yet to be tried: never under a reader.
-        if (this.webhook().status === 'ACTIVE' && this.deliveries().length <= PAGE && this.deliveries().some(untried)) this.load();
-      });
   }
 
-  /** From the newest; with `more`, the page after the last one shown. */
-  protected load(more = false): void {
-    this.api
-      .deliveries(this.webhook().id, { status: this.status(), cursor: more ? this.nextCursor() : null })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => {
-          this.deliveries.update((shown) => (more ? [...shown, ...page.data] : page.data));
-          this.nextCursor.set(page.nextCursor);
-          this.state.set('ready');
-        },
-        error: () => this.state.set('failed'),
-      });
+  /** From the newest. */
+  protected load(): void {
+    this.further.set(false);
+    this.older.set([]);
+    this.olderRead.clear();
+    this.newestRead.load();
+  }
+
+  /** The page after the last one shown. */
+  protected loadOlder(): void {
+    const newest = this.newestRead.value();
+    if (!newest) return;
+    this.further.set(true);
+    // What is on its way for the newest would move them from under the older ones.
+    this.newestRead.set(newest);
+    this.olderRead.load();
+  }
+
+  private page(cursor: string | null): Observable<DeliveryPage> {
+    return this.api.deliveries(this.webhook().id, { status: this.status(), cursor });
   }
 
   protected filter(status: string): void {
     this.status.set((status || null) as DeliveryStatus | null);
-    this.detail.set(null);
+    this.close();
     this.load();
   }
 
   protected open(delivery: DeliveryView): void {
-    if (this.detail()?.id === delivery.id) {
-      this.detail.set(null);
-      return;
-    }
-    this.api
-      .delivery(this.webhook().id, delivery.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (detail) => this.detail.set(detail),
-        error: (error) => this.notifications.showHttpError(error, 'common.load_failed'),
-      });
+    if (this.opened() === delivery.id) return this.close();
+    this.opened.set(delivery.id);
+    this.detailRead.load();
+  }
+
+  private close(): void {
+    this.opened.set(null);
+    this.detailRead.clear();
   }
 
   protected resend(delivery: DeliveryView): void {
@@ -116,7 +137,7 @@ export class WebhookLogDialogComponent implements OnInit {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set(false);
-        this.detail.set(null);
+        this.close();
         this.notifications.showSuccess(
           this.webhook().status === 'ACTIVE' ? 'settings.integrations.webhooks.resent' : 'settings.integrations.webhooks.resent_when_resumed',
         );
@@ -129,9 +150,6 @@ export class WebhookLogDialogComponent implements OnInit {
     });
   }
 }
-
-/** The server's page. */
-const PAGE = 50;
 
 /** On its way for the first time, or again at once. */
 function untried({ status, nextAttemptAt }: DeliveryView): boolean {

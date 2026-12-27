@@ -1,16 +1,14 @@
 <vx-list-shell
   titleKey="purchasing.requisitions.title"
   [count]="requisitions().length"
-  [empty]="!loading() && requisitions().length === 0"
+  [empty]="requisitions().length === 0"
+  [read]="requisitionsRead"
 >
   <a listActions routerLink="/purchasing/requisitions/new" class="primary-button">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'purchasing.requisitions.new_requisition' | translate }}</span>
   </a>
 
-  @if (failed()) {
-    <p class="section-note">{{ 'common.load_failed' | translate }}</p>
-  } @else {
   <div class="table-container card">
     <table [appTableMenu]="requisitionsMenu" [appSort]="table.sort" class="data-table">
       <thead>
@@ -50,5 +48,4 @@
       </tbody>
     </table>
   </div>
-  }
 </vx-list-shell>

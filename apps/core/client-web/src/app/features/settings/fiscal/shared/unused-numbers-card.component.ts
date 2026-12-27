@@ -14,6 +14,7 @@ import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { saveFile } from '../../../../core/files/browser-files';
 import { FiscalDocumentTypeView, FiscalSettingsService, NumberVoid, VoidableNumbers, VoidableStretch, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * The authorised numbers no document carries: declaring to the authority that none ever will, and
@@ -48,8 +49,14 @@ export class UnusedNumbersCardComponent implements OnInit {
   protected readonly k = composeKey;
   protected readonly authority = computed(() => this.countryPack.pack()?.fiscalAuthority ?? '—');
   /** Null until read, and in a market whose authority takes no such declaration: nothing is shown. */
-  protected readonly voidable = signal<VoidableNumbers | null>(null);
-  protected readonly declarations = signal<NumberVoid[]>([]);
+  protected readonly voidable = computed<VoidableNumbers | null>(() => this.voidableRead.value() ?? null);
+  private readonly voidableRead = refreshable(() => this.api.voidableNumbers(), {
+    answered: (numbers) => {
+      if (numbers) this.declarationsRead.load();
+    },
+  });
+  protected readonly declarationsRead = refreshable(() => this.api.numberVoids(), { failed: 'settings.fiscal.unused.load_failed' });
+  protected readonly declarations = computed<NumberVoid[]>(() => this.declarationsRead.value() ?? []);
 
   /** The stretch being confirmed; null while the dialog is closed. */
   protected readonly closing = signal<VoidableStretch | null>(null);
@@ -79,16 +86,7 @@ export class UnusedNumbersCardComponent implements OnInit {
   }
 
   load(): void {
-    this.api
-      .voidableNumbers()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (numbers) => {
-          this.voidable.set(numbers);
-          if (numbers) this.loadDeclarations();
-        },
-        error: () => this.voidable.set(null),
-      });
+    this.voidableRead.load();
   }
 
   protected typeLabel(code: string): string {
@@ -201,15 +199,5 @@ export class UnusedNumbersCardComponent implements OnInit {
       default:
         return this.notifications.showWarning('settings.fiscal.unused.declared_later', params);
     }
-  }
-
-  private loadDeclarations(): void {
-    this.api
-      .numberVoids()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => this.declarations.set(rows),
-        error: (error) => this.notifications.showHttpError(error, 'settings.fiscal.unused.load_failed'),
-      });
   }
 }

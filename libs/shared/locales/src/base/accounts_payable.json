@@ -594,11 +594,6 @@
     "en": "This bill has no lines.",
     "pt": "Esta fatura não tem linhas."
   },
-  "accounts_payable.detail.bill_not_found": {
-    "es": "No se encontró la factura.",
-    "en": "The bill was not found.",
-    "pt": "A fatura não foi encontrada."
-  },
   "accounts_payable.detail.cash": {
     "es": "Efectivo",
     "en": "Cash",

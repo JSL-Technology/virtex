@@ -105,6 +105,7 @@
 }
 
 .ds__body {
+  position: relative;
   min-width: 0;
   padding: var(--space-6);
   overflow-y: auto;

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
@@ -18,6 +18,7 @@ import { ListShellComponent } from '../../shared/components/gestures';
 import { transferStatusKey, transferStatusTone } from './transfer-status';
 import { VX_SORT, sortable } from '../../shared/components/sort';
 import { VxSpinnerComponent } from '../../shared/components/feedback';
+import { refreshable } from '../../core/http/reads/refreshable';
 
 /**
  * Data export (QA A-10).
@@ -56,9 +57,10 @@ export class DataExportsPage implements OnInit {
   protected readonly statusTone = transferStatusTone;
   protected readonly statusKey = transferStatusKey;
 
-  readonly datasets = signal<DataTransferDataset[]>([]);
-  readonly history = signal<DataTransferRun[]>([]);
-  readonly loading = signal(true);
+  protected readonly datasetsRead = refreshable(() => this.transfer.datasets(), { failed: 'data_exports.datasets_failed' });
+  readonly datasets = computed<DataTransferDataset[]>(() => this.datasetsRead.value() ?? []);
+  protected readonly historyRead = refreshable(() => this.transfer.runs('EXPORT'));
+  readonly history = computed<DataTransferRun[]>(() => this.historyRead.value() ?? []);
   readonly isGenerating = signal(false);
 
   readonly exportForm = this.fb.nonNullable.group({
@@ -67,14 +69,8 @@ export class DataExportsPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.transfer
-      .datasets()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (datasets) => this.datasets.set(datasets),
-        error: (error: unknown) => this.notifications.showHttpError(error, 'data_exports.datasets_failed'),
-      });
-    this.loadHistory();
+    this.datasetsRead.load();
+    this.historyRead.load();
   }
 
   labelOf(datasetId: string): string {
@@ -93,7 +89,7 @@ export class DataExportsPage implements OnInit {
           saveFile(file);
           this.isGenerating.set(false);
           this.notifications.showSuccess('data_exports.file_ready', { name: file.fileName });
-          this.loadHistory();
+          this.historyRead.load();
         },
         error: (error: unknown) => {
           this.isGenerating.set(false);
@@ -102,19 +98,4 @@ export class DataExportsPage implements OnInit {
       });
   }
 
-  private loadHistory(): void {
-    this.transfer
-      .runs('EXPORT')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (runs) => {
-          this.history.set(runs);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.history.set([]);
-          this.loading.set(false);
-        },
-      });
-  }
 }

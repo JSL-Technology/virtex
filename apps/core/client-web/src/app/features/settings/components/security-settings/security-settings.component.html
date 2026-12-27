@@ -51,7 +51,7 @@
 
     <!-- The registered credentials, so the owner can tell them apart and revoke the ones they no
          longer recognise — the whole point of a credential that can sign in on its own. -->
-    @if (passkeysLoading() && passkeys().length === 0) {
+    @if (passkeysRead.refreshing() && passkeys().length === 0) {
       <p class="section-note">{{ 'common.loading' | translate }}</p>
     } @else if (passkeys().length === 0) {
       <p class="section-note">{{ 'settings.security.passkey_empty' | vxNone }}</p>

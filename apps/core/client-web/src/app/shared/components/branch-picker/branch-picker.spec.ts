@@ -15,7 +15,7 @@ class FakeBranches {
   readonly state = signal<MyBranches>({ branches: [], closed: [], defaultBranchId: null, restricted: false });
   readonly mine = this.state.asReadonly();
   readonly hasBranches = () => this.state().branches.length > 0;
-  ensureMine = jest.fn(() => Promise.resolve(this.state()));
+  ensureMine = jest.fn();
   label(id: string | null | undefined): string | null {
     const all = [...this.state().branches, ...this.state().closed];
     const branch = all.find((b) => b.id === id);

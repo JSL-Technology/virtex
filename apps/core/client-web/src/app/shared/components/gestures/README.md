@@ -32,6 +32,34 @@ El armazón se queda con los cuatro estados —cargando, error, vacío, con dato
 porque son exactamente los que se olvidan. La página proyecta su tabla y no
 puede olvidarse de nada, porque no es suya la responsabilidad.
 
+## De dónde salen los cuatro estados
+
+De la lectura, no de la página. Se declara lo que se pregunta y se le da al armazón:
+
+```ts
+protected readonly ordersRead = refreshable(() => this.api.list({ status: this.status(), page: this.page() }));
+protected readonly orders = computed(() => this.ordersRead.value()?.items ?? []);
+```
+
+```html
+<vx-list-shell [read]="ordersRead" [empty]="!orders().length" …>
+```
+
+`refreshable` (`core/http/reads`) contesta siempre a la última pregunta. Si la persona cambia el
+filtro, la respuesta anterior desaparece en ese momento y la que venga tarde se descarta. La pregunta
+son las señales que lee la función, así que no hay que declararla ni se puede olvidar.
+
+| Situación | Qué se ve |
+|---|---|
+| Se pregunta otra cosa | Lo anterior se quita, y carga |
+| Se vuelve a preguntar lo mismo | Lo que hay se queda, con el aviso de que se está actualizando |
+| Falla lo que se preguntaba por primera vez | El error, con «Reintentar» |
+| Falla al actualizar | Lo que hay se queda, y el error se dice |
+
+Una página no guarda aparte `loading`, `error` ni la lista: ya están en la lectura, y una copia es otra
+cosa que puede quedarse vieja. `verify:single-source` (regla `screen-reads`) no deja suscribirse a
+un `GET` fuera de esa pieza.
+
 ## Por qué la bandeja tiene el suyo y no una variante de lista
 
 Se pensó como `vx-list-shell` con una variante, y no lo es. Una lista responde

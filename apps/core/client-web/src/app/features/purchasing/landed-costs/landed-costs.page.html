@@ -2,10 +2,8 @@
   titleKey="purchasing.landed_costs.title"
   subtitleKey="purchasing.landed_costs.subtitle"
   [count]="applied().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="!loading() && !error() && applied().length === 0"
-  (reload)="load()"
+  [read]="costsRead"
+  [empty]="!costsRead.loading() && applied().length === 0"
 >
   <ng-container listActions *appHasPermission="'procurement:manage'">
     <button type="button" class="secondary-button" [attr.aria-expanded]="open() === 'types'" (click)="toggle('types')">{{ 'purchasing.landed_costs.new_type' | translate }}</button>

@@ -92,7 +92,9 @@
           </button>
         }
       </section>
-    } @else if (loadingOrder()) {
+    } @else if (orderRead.error(); as error) {
+      <vx-error-state [titleKey]="error" (retry)="orderRead.load()" />
+    } @else if (orderRead.loading()) {
       <p class="section-note">{{ 'purchasing.receipts.loading_order' | translate }}</p>
     }
   </div>

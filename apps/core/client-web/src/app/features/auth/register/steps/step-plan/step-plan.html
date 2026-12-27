@@ -28,9 +28,9 @@
     </div>
   }
 
-  @if (plansState() === 'loading') {
+  @if (plansRead.state() === 'loading') {
     <div class="plans-loading">{{ 'register.steps.plan.loading' | translate }}</div>
-  } @else if (plansState() === 'error' || plans().length === 0) {
+  } @else if (plansRead.state() === 'failed' || plans().length === 0) {
     <div class="plans-loading">
       <span>{{ 'register.steps.plan.load_failed' | translate }}</span>
       <button type="button" class="legal-link" (click)="retry()">{{ 'common.retry' | translate }}</button>

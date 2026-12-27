@@ -1,8 +1,9 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
+import { refreshable } from '../http/reads/refreshable';
 
 /** An invitation waiting for the signed-in person's answer. */
 export interface ReceivedInvitation {
@@ -27,14 +28,8 @@ export class OrganizationInvitationsService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/invitations`;
 
-  private readonly _received = signal<ReceivedInvitation[]>([]);
-  readonly received = this._received.asReadonly();
-
-  refresh(): Observable<ReceivedInvitation[]> {
-    return this.http
-      .get<ReceivedInvitation[]>(`${this.apiUrl}/received`)
-      .pipe(tap((list) => this._received.set(list ?? [])));
-  }
+  readonly read = refreshable(() => this.http.get<ReceivedInvitation[]>(`${this.apiUrl}/received`));
+  readonly received = computed<ReceivedInvitation[]>(() => this.read.value() ?? []);
 
   accept(id: string): Observable<{ messageKey: string; organizationId: string }> {
     return this.http
@@ -49,6 +44,6 @@ export class OrganizationInvitationsService {
   }
 
   private drop(id: string): void {
-    this._received.update((list) => list.filter((invitation) => invitation.id !== id));
+    this.read.update((list) => list.filter((invitation) => invitation.id !== id));
   }
 }

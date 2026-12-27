@@ -1,9 +1,8 @@
 <vx-list-shell
   titleKey="masters.price_lists.price_lists"
   [count]="priceLists().length"
-  [loading]="isLoading()"
+  [read]="priceListsRead"
   [empty]="priceLists().length === 0"
-  (reload)="loadPriceLists()"
 >
   <a listActions routerLink="/masters/price-lists/new" class="primary-button">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>

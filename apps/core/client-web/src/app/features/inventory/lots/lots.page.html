@@ -2,10 +2,8 @@
   titleKey="inventory.lots.title"
   subtitleKey="inventory.lots.subtitle"
   [count]="total()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="lotsRead"
   [empty]="empty()"
-  (reload)="load()"
 >
   @if (narrowed()) {
     <a listActions routerLink="/inventory/lots" class="secondary-button">
@@ -109,7 +107,7 @@
     [pageSize]="limit()"
     [total]="total()"
     [pageSizes]="[50, 100, 250]"
-    [disabled]="loading()"
+    [disabled]="lotsRead.loading()"
     (pageChange)="goToPage($event)"
     (pageSizeChange)="changePageSize($event)"
   />

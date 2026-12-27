@@ -1,5 +1,5 @@
 import { VxEmptyStateComponent } from '../../../../shared/components/feedback/empty-state.component';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
@@ -14,6 +14,7 @@ import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Per-organization enterprise SSO settings: manage verified email domains and OIDC identity
@@ -39,10 +40,13 @@ export class SsoSettingsPage implements OnInit {
   private readonly api = inject(SsoAdminService);
   private readonly fb = inject(FormBuilder);
 
-  domains = signal<SsoDomain[]>([]);
-  providers = signal<SsoIdentityProvider[]>([]);
-  loading = signal(false);
-  error = signal<string | null>(null);
+  private readonly domainsRead = refreshable(() => this.api.listDomains(), { failed: 'settings.sso.domains_load_failed' });
+  private readonly providersRead = refreshable(() => this.api.listProviders(), { failed: 'settings.sso.providers_load_failed' });
+  readonly domains = computed<SsoDomain[]>(() => this.domainsRead.value() ?? []);
+  readonly providers = computed<SsoIdentityProvider[]>(() => this.providersRead.value() ?? []);
+  /** What an action was answered. */
+  private readonly refused = signal<string | null>(null);
+  readonly error = computed(() => this.refused() ?? this.domainsRead.error() ?? this.providersRead.error());
   notice = signal<string | null>(null);
 
   // Inline editing: the id of the provider currently being edited, or 'new', or null.
@@ -66,22 +70,8 @@ export class SsoSettingsPage implements OnInit {
   }
 
   refresh(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.api.listDomains().subscribe({
-      next: (d) => this.domains.set(d),
-      error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'settings.sso.domains_load_failed')),
-    });
-    this.api.listProviders().subscribe({
-      next: (p) => {
-        this.providers.set(p);
-        this.loading.set(false);
-      },
-      error: (e) => {
-        this.error.set(this.errorText.httpErrorMessage(e, 'settings.sso.providers_load_failed'));
-        this.loading.set(false);
-      },
-    });
+    this.domainsRead.load();
+    this.providersRead.load();
   }
 
   // --- Domains ---
@@ -95,7 +85,7 @@ export class SsoSettingsPage implements OnInit {
         this.tell('settings.sso.domain_added');
         this.refresh();
       },
-      error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'errors.add_domain')),
+      error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'errors.add_domain')),
     });
   }
 
@@ -106,7 +96,7 @@ export class SsoSettingsPage implements OnInit {
         this.tell('settings.sso.domain_verified_notice', { domain: d.domain });
         this.refresh();
       },
-      error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'errors.verify_domain')),
+      error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'errors.verify_domain')),
     });
   }
 
@@ -116,7 +106,7 @@ export class SsoSettingsPage implements OnInit {
     this.clearMessages();
     this.api.deleteDomain(d, consent).subscribe({
       next: () => this.refresh(),
-      error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'settings.sso.domain_delete_failed')),
+      error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'settings.sso.domain_delete_failed')),
     });
   }
 
@@ -174,7 +164,7 @@ export class SsoSettingsPage implements OnInit {
 
     if (editing === 'new') {
       if (!raw.clientSecret) {
-        this.error.set(this.translate.instant('settings.sso.client_secret_required'));
+        this.refused.set(this.translate.instant('settings.sso.client_secret_required'));
         return;
       }
       this.api.createProvider(base).subscribe({
@@ -183,7 +173,7 @@ export class SsoSettingsPage implements OnInit {
           this.tell('settings.sso.provider_created');
           this.refresh();
         },
-        error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'errors.create_sso_provider')),
+        error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'errors.create_sso_provider')),
       });
     } else {
       this.api.updateProvider(editing, base, base.name).subscribe({
@@ -192,7 +182,7 @@ export class SsoSettingsPage implements OnInit {
           this.tell('settings.sso.provider_updated');
           this.refresh();
         },
-        error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'errors.update_sso_provider')),
+        error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'errors.update_sso_provider')),
       });
     }
   }
@@ -201,7 +191,7 @@ export class SsoSettingsPage implements OnInit {
     this.clearMessages();
     this.api.updateProvider(p.id, { enabled: !p.enabled }, p.name).subscribe({
       next: () => this.refresh(),
-      error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'errors.change_status')),
+      error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'errors.change_status')),
     });
   }
 
@@ -211,7 +201,7 @@ export class SsoSettingsPage implements OnInit {
     this.clearMessages();
     this.api.deleteProvider(p, consent).subscribe({
       next: () => this.refresh(),
-      error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'settings.sso.provider_delete_failed')),
+      error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'settings.sso.provider_delete_failed')),
     });
   }
 
@@ -224,7 +214,7 @@ export class SsoSettingsPage implements OnInit {
   }
 
   private clearMessages(): void {
-    this.error.set(null);
+    this.refused.set(null);
     this.notice.set(null);
   }
 }

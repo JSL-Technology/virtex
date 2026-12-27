@@ -4,12 +4,11 @@ import { DocumentIntentService } from '../../../core/navigation/document-intent.
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { BranchesService } from '../../../core/tenancy/branches.service';
-import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, inject, OnInit, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { composeKey, isOwedBill } from '@virtex/shared/types';
 import { AccountsPayableService, SelfIssuedStanding, VendorBill } from '../../../core/services/accounts-payable';
-import { NotificationService } from '../../../core/services/notification';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
@@ -27,6 +26,7 @@ import { rowSections } from '../../../shared/components/action-bar';
 import { VendorBillAction, vendorBillActions } from '../data/vendor-bill.actions';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { VxDueDateComponent } from '../../../shared/components/date';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 @Component({
   selector: 'app-vendor-bills-list-page',
@@ -60,7 +60,7 @@ export class VendorBillsListPage implements OnInit {
       });
       return [
         ...rowSections(actions),
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadVendorBills() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.vendorBillsRead.load() }] },
       ];
     },
   };
@@ -71,38 +71,22 @@ export class VendorBillsListPage implements OnInit {
   protected readonly PlusCircleIcon = PlusCircle;
 
   private accountsPayableService = inject(AccountsPayableService);
-  private notificationService = inject(NotificationService);
 
-  vendorBills = signal<VendorBill[]>([]);
+  protected readonly vendorBillsRead = refreshable(() => this.accountsPayableService.getVendorBills(this.branchFilter()), {
+    failed: 'accounts_payable.list.load_failed',
+  });
+  vendorBills = computed<VendorBill[]>(() => this.vendorBillsRead.value() ?? []);
   /** Empty: every branch the person may see. */
   readonly branchFilter = signal<string | null>(null);
   protected readonly branches = inject(BranchesService);
-  isLoading = signal(true);
-  error = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.loadVendorBills();
+    this.vendorBillsRead.load();
   }
 
   setBranch(branchId: string | null): void {
     this.branchFilter.set(branchId);
-    this.loadVendorBills();
-  }
-
-  loadVendorBills(): void {
-    this.isLoading.set(true);
-    this.error.set(null);
-    this.accountsPayableService.getVendorBills(this.branchFilter()).subscribe({
-      next: (data) => {
-        this.vendorBills.set(data);
-        this.isLoading.set(false);
-      },
-      error: (err) => {
-        this.error.set('accounts_payable.list.load_failed');
-        this.notificationService.showError('accounts_payable.list.load_failed');
-        this.isLoading.set(false);
-      },
-    });
+    this.vendorBillsRead.load();
   }
 
   /**

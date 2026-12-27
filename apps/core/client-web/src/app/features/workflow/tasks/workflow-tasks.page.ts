@@ -1,5 +1,5 @@
 import { Consent } from '@virtex/shared/types';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Destinations } from '../../../core/navigation/destinations.service';
 import { TranslateService } from '@ngx-translate/core';
@@ -16,6 +16,7 @@ import { InboxItem, InboxSection, InboxShellComponent } from '../../../shared/co
 import { outcomeLabel, outcomeTone } from '../data/workflow-labels';
 import { WorkflowService, WorkflowTask } from '../data/workflow.service';
 import { WorkflowFieldsComponent, fieldProblems } from '../shared/workflow-fields.component';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const DUE_SOON_MS = 24 * 60 * 60 * 1000;
 const REFRESH_MS = 60000;
@@ -41,10 +42,8 @@ const REFRESH_MS = 60000;
       titleKey="workflow_engine.nav.tasks"
       [subtitleKey]="view() === 'open' ? 'workflow_engine.inbox.subtitle_open' : 'workflow_engine.inbox.subtitle_done'"
       [sections]="sections()"
-      [loading]="loading()"
-      [error]="error()"
+      [read]="tasksRead"
       [itemActions]="actions"
-      (reload)="load()"
     >
       <div inboxActions class="segmented" role="group" [attr.aria-label]="'workflow_engine.inbox.view' | translate">
         <button type="button" [attr.aria-pressed]="view() === 'open'" (click)="setView('open')">
@@ -192,9 +191,17 @@ export class WorkflowTasksPage {
   readonly task = input<string>('');
 
   readonly view = signal<'open' | 'done'>('open');
-  readonly tasks = signal<WorkflowTask[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly tasksRead = refreshable(() => this.service.myTasks(this.view()), {
+    failed: 'workflow_engine.load_failed',
+    again: () => this.view() === 'open' && REFRESH_MS,
+  });
+  readonly tasks = computed<WorkflowTask[]>(() => this.tasksRead.value() ?? []);
+  /** The one a link names and is not on the list: already answered, or another view. */
+  private readonly linked = signal('');
+  private readonly linkedRead = refreshable(() => this.service.getTask(this.linked()), {
+    answered: (task) => this.open(task),
+    refused: (reason) => this.notifications.showHttpError(reason, 'workflow_engine.inbox.task_unavailable'),
+  });
   readonly pending = signal<Set<string>>(new Set());
   readonly active = signal<WorkflowTask | null>(null);
   readonly formData = signal<Record<string, unknown>>({});
@@ -232,40 +239,18 @@ export class WorkflowTasksPage {
   private deepLinkHandled = '';
 
   constructor() {
-    this.load();
+    this.tasksRead.load();
 
     effect(() => {
       const id = this.task() || this.tab?.query?.['task'] || '';
       if (id && id !== this.deepLinkHandled) untracked(() => this.openById(id));
-    });
-
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible' && !this.active() && this.view() === 'open') this.load(true);
-    }, REFRESH_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
-  }
-
-  load(quiet = false): void {
-    if (!quiet) {
-      this.loading.set(true);
-      this.error.set(null);
-    }
-    this.service.myTasks(this.view()).subscribe({
-      next: (tasks) => {
-        this.tasks.set(tasks);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        if (!quiet) this.error.set(this.notifications.httpErrorMessage(err, 'workflow_engine.load_failed'));
-        this.loading.set(false);
-      },
     });
   }
 
   setView(view: 'open' | 'done'): void {
     if (this.view() === view) return;
     this.view.set(view);
-    this.load();
+    this.tasksRead.load();
   }
 
   link(path: string): string {
@@ -330,10 +315,8 @@ export class WorkflowTasksPage {
     this.deepLinkHandled = id;
     const known = this.byId().get(id);
     if (known) return this.open(known);
-    this.service.getTask(id).subscribe({
-      next: (task) => this.open(task),
-      error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.inbox.task_unavailable'),
-    });
+    this.linked.set(id);
+    this.linkedRead.load();
   }
 
   /** From the row: a plain decision. */
@@ -389,13 +372,13 @@ export class WorkflowTasksPage {
         this.done(task.id);
         this.notifications.showSuccess('workflow_engine.task_completed', { outcome: this.label(task, body.outcome) });
         if (this.active()?.id === task.id) this.close();
-        this.tasks.update((list) => list.filter((t) => t.id !== task.id));
+        this.tasksRead.update((list) => list.filter((t) => t.id !== task.id));
       },
       error: (err: unknown) => {
         this.done(task.id);
         this.notifications.showHttpError(err, 'workflow_engine.task_failed');
         // Already answered elsewhere, or reassigned: the list is stale.
-        this.load(true);
+        this.tasksRead.load();
       },
     });
   }

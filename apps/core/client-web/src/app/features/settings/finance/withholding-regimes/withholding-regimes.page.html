@@ -71,7 +71,7 @@
     </form>
   }
 
-  @if (loading()) {
+  @if (regimesRead.loading()) {
     <vx-spinner size="lg" withLabel labelKey="settings.pages.withholding.loading" />
   } @else if (regimes().length === 0) {
     <vx-empty-state class="card" titleKey="settings.pages.withholding.empty" descriptionKey="settings.pages.withholding.empty_hint">

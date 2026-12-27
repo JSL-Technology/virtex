@@ -8,6 +8,7 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import { VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
 import { NoticeShellComponent } from '../../../shared/components/gestures';
 import { McpConsentInfo, McpService } from './mcp.service';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const PARAMS = ['response_type', 'client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state'] as const;
 
@@ -44,7 +45,7 @@ const PARAMS = ['response_type', 'client_id', 'redirect_uri', 'code_challenge', 
         @if (invalid()) {
           <p role="alert">{{ 'ai.mcp.invalid_request' | translate }}</p>
         } @else if (unread()) {
-          <vx-error-state (retry)="load()" />
+          <vx-error-state (retry)="infoRead.load()" />
         } @else {
           <vx-spinner [withLabel]="true" />
         }
@@ -64,11 +65,12 @@ export class McpConsentPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
 
-  readonly info = signal<McpConsentInfo | null>(null);
+  protected readonly infoRead = refreshable(() => this.api.consentInfo(this.params));
+  readonly info = computed<McpConsentInfo | null>(() => this.infoRead.value() ?? null);
   /** The request itself is wrong or has expired: asking again gives the same answer. */
-  readonly invalid = signal(false);
+  readonly invalid = computed(() => (this.infoRead.reason() as HttpErrorResponse | null)?.status === 400);
   /** It could not be read: no connection, or no access to the assistant. Not the same as invalid. */
-  readonly unread = signal(false);
+  readonly unread = computed(() => this.infoRead.state() === 'failed' && !this.invalid());
   readonly busy = signal(false);
   protected readonly home = computed(() => this.organization.urlFor('/overview'));
   protected readonly ShieldIcon = ShieldCheck;
@@ -81,15 +83,7 @@ export class McpConsentPage implements OnInit {
       const value = query.get(key);
       if (value !== null) this.params[key] = value;
     }
-    this.load();
-  }
-
-  protected load(): void {
-    this.unread.set(false);
-    this.api.consentInfo(this.params).subscribe({
-      next: (info) => this.info.set(info),
-      error: (error: HttpErrorResponse) => (error.status === 400 ? this.invalid : this.unread).set(true),
-    });
+    this.infoRead.load();
   }
 
   decide(approve: boolean): void {

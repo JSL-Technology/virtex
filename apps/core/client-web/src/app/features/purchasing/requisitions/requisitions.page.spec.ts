@@ -73,7 +73,7 @@ describe('RequisitionsPage', () => {
       .flush({ message: 'boom' }, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(component.failed()).toBe(true);
+    expect(fixture.nativeElement.querySelector('vx-error-state')).not.toBeNull();
     httpMock.verify();
   });
 });

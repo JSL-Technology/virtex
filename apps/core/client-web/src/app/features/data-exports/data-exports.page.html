@@ -2,8 +2,8 @@
   titleKey="data_exports.data_exports"
   subtitleKey="data_exports.generate_and_download_your_master_or"
   [count]="history().length"
-  [loading]="loading()"
-  [empty]="!loading() && history().length === 0"
+  [read]="historyRead"
+  [empty]="!historyRead.loading() && history().length === 0"
 >
   <!--
     El formulario que lanza la exportación va en la barra del gesto, no en una tarjeta aparte: es

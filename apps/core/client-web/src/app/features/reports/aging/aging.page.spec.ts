@@ -8,6 +8,7 @@ import { AgingPage } from './aging.page';
 import { AgingReport } from '../../../core/api/aging.service';
 import { environment } from '../../../../environments/environment';
 import { provideTranslateService } from '@ngx-translate/core';
+import { TRANSLATE_STORE_PROVIDERS } from '../../../../testing/api-errors';
 
 /**
  * Ageing existed on neither side of the product. One component serves both, so the assertion that
@@ -57,6 +58,7 @@ describe('AgingPage', () => {
       imports: [AgingPage],
       providers: [
         provideTranslateService(),
+        ...TRANSLATE_STORE_PROVIDERS,
         provideTestBranches(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -88,6 +90,24 @@ describe('AgingPage', () => {
     );
     request.flush(report);
     fixture.detectChanges();
+    httpMock.verify();
+  });
+
+  it('never shows the debts of one branch under the name of another, nor when it could not ask', async () => {
+    await build('receivables');
+    const ask = () => httpMock.expectOne((candidate) => candidate.url === `${environment.apiUrl}/customer-payments/aging`);
+    const company = ask();
+    fixture.componentInstance.onBranchChange('b1');
+    expect(company.cancelled).toBe(true);
+    httpMock.expectOne((candidate) => candidate.params.get('branchId') === 'b1').flush(report);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Suplidora del Caribe');
+
+    fixture.componentInstance.onBranchChange('b2');
+    httpMock.expectOne((candidate) => candidate.params.get('branchId') === 'b2').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Suplidora del Caribe');
+    expect(fixture.nativeElement.querySelector('vx-error-state')).not.toBeNull();
     httpMock.verify();
   });
 

@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AiSettingsPage } from './ai-settings.page';
 import { AiOverview, AiService } from '../../../ai/data/ai.service';
+import { notificationMock } from '../../../../../testing/service-mocks';
 import { NotificationService } from '../../../../core/services/notification';
 import { AuthService } from '../../../../core/services/auth';
 
@@ -34,7 +35,7 @@ describe('AiSettingsPage', () => {
   let fixture: ComponentFixture<AiSettingsPage>;
   let page: AiSettingsPage;
   let ai: { overview: jest.Mock; runForecast: jest.Mock; runAnomalies: jest.Mock };
-  let notifications: { showSuccess: jest.Mock; showHttpError: jest.Mock };
+  let notifications: ReturnType<typeof notificationMock>;
 
   beforeEach(async () => {
     ai = {
@@ -42,7 +43,7 @@ describe('AiSettingsPage', () => {
       runForecast: jest.fn().mockReturnValue(of({ id: 'r3', status: 'QUEUED' })),
       runAnomalies: jest.fn().mockReturnValue(of({ id: 'r4', status: 'QUEUED' })),
     };
-    notifications = { showSuccess: jest.fn(), showHttpError: jest.fn() };
+    notifications = notificationMock();
     await TestBed.configureTestingModule({
       imports: [AiSettingsPage],
       providers: [
@@ -79,7 +80,7 @@ describe('AiSettingsPage', () => {
   });
 
   it('has no meter for an unlimited plan', () => {
-    page.overview.set(overview({ credits: { used: 9000, limit: null, unlimited: true, period: 'MONTHLY' } }));
+    page['overviewRead'].set(overview({ credits: { used: 9000, limit: null, unlimited: true, period: 'MONTHLY' } }));
     expect(page.creditShare()).toBeNull();
   });
 
@@ -93,9 +94,8 @@ describe('AiSettingsPage', () => {
 
   it('offers a retry when the overview cannot be loaded', () => {
     ai.overview.mockReturnValue(throwError(() => ({ status: 500 })));
-    page.load();
+    fixture = TestBed.createComponent(AiSettingsPage);
     fixture.detectChanges();
-    expect(page.loadError()).toBe(true);
     expect(fixture.nativeElement.querySelector('[role="alert"] button')).not.toBeNull();
   });
 });

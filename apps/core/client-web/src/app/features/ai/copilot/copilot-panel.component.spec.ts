@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { CopilotPanelComponent } from './copilot-panel.component';
 import { CopilotApiService, CopilotChart, CopilotEvent, CopilotProposal } from './copilot-api.service';
+import { TRANSLATE_STORE_PROVIDERS, apiError, useCatalogue } from '../../../../testing/api-errors';
 import { anyoneWhoCan } from '../../../../testing/screen-access';
 
 const chart: CopilotChart = {
@@ -55,7 +56,7 @@ describe('CopilotPanelComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [CopilotPanelComponent],
-      providers: [anyoneWhoCan(), provideRouter([]), { provide: CopilotApiService, useValue: api }],
+      providers: [anyoneWhoCan(), provideRouter([]), ...TRANSLATE_STORE_PROVIDERS, { provide: CopilotApiService, useValue: api }],
     }).compileComponents();
     fixture = TestBed.createComponent(CopilotPanelComponent);
     component = fixture.componentInstance;
@@ -169,8 +170,9 @@ describe('CopilotPanelComponent', () => {
 
   it('shows the server’s reason when the plan does not include the assistant, and does not send', async () => {
     await setup({
-      capabilities: jest.fn().mockReturnValue(throwError(() => ({ status: 403, error: { messageKey: 'saas.feature_disabled', message: 'Tu plan no incluye el asistente.' } }))),
+      capabilities: jest.fn().mockReturnValue(throwError(() => apiError(403, 'saas.feature_disabled'))),
     });
+    useCatalogue({ 'saas.feature_disabled': 'Tu plan no incluye el asistente.' });
     expect(component.unavailable()).toBe('Tu plan no incluye el asistente.');
     component.draft.set('hola');
     expect(component.canSend()).toBe(false);

@@ -1,10 +1,9 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { roleLabel } from '../../../shared/pipes/role-name.pipe';
 import { eventFieldLabel } from '../data/workflow-labels';
 import {
   WorkflowActionCatalogueItem,
-  WorkflowEventCatalogue,
   WorkflowService,
   WorkflowVariable,
 } from '../data/workflow.service';
@@ -12,6 +11,7 @@ import { ConditionVariable } from './condition-editor.component';
 import { DesignerStore } from './designer-store';
 import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 export interface RoleOption {
   id: string;
@@ -35,14 +35,21 @@ export class DesignerCatalogs {
   private readonly translate = inject(TranslateService);
   private readonly store = inject(DesignerStore);
 
-  readonly actions = signal<WorkflowActionCatalogueItem[]>([]);
-  readonly events = signal<WorkflowEventCatalogue>({ customPrefix: 'custom.', events: [] });
+  protected readonly actionsRead = refreshable(() => this.service.actions().pipe(leaveToWindow()));
+  readonly actions = computed<WorkflowActionCatalogueItem[]>(() => this.actionsRead.value() ?? []);
+  protected readonly eventsRead = refreshable(() => this.service.events().pipe(leaveToWindow()));
+  readonly events = computed(() => this.eventsRead.value() ?? { customPrefix: 'custom.', events: [] });
   /** The company's people. A viewer without the grant to design sees their names too; the fields are read-only. */
   readonly people = inject(Choices).people();
-  readonly roles = signal<RoleOption[]>([]);
-  readonly loaded = signal(false);
+  protected readonly rolesRead = refreshable(() => this.service.assignableRoles());
+  readonly roles = computed<RoleOption[]>(() =>
+    (this.rolesRead.value() ?? []).map((role) => ({ ...role, label: roleLabel(this.translate, role.name) })),
+  );
+  protected readonly processesRead = refreshable(() => this.service.catalogue());
   /** Other processes of the company, for «start a sub-process». */
-  readonly processes = signal<Array<{ key: string; name: string }>>([]);
+  readonly processes = computed<Array<{ key: string; name: string }>>(() =>
+    (this.processesRead.value() ?? []).map((item) => ({ key: item.key, name: item.name })),
+  );
 
   readonly rolesById = computed(() => new Map(this.roles().map((r) => [r.id, r])));
 
@@ -80,21 +87,10 @@ export class DesignerCatalogs {
   });
 
   load(): void {
-    this.service.actions().pipe(leaveToWindow()).subscribe({ next: (actions) => this.actions.set(actions) });
-    this.service.events().pipe(leaveToWindow()).subscribe({ next: (events) => this.events.set(events) });
-    this.service.catalogue().subscribe({
-      next: (list) => this.processes.set(list.map((item) => ({ key: item.key, name: item.name }))),
-      error: () => undefined,
-    });
-    this.service.assignableRoles().subscribe({
-      next: (roles) => {
-        this.roles.set(roles.map((role) => ({ ...role, label: roleLabel(this.translate, role.name) })));
-        this.loaded.set(true);
-      },
-      // Only whoever may design lists the roles; for the others the designer is read-only and shows
-      // the ids it cannot name as «—».
-      error: () => this.loaded.set(true),
-    });
+    this.actionsRead.load();
+    this.eventsRead.load();
+    this.processesRead.load();
+    this.rolesRead.load();
   }
 
   personName(id: string | undefined | null): string {

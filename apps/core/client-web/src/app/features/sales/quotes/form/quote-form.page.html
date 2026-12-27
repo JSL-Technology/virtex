@@ -131,7 +131,7 @@
         </button>
       }
 
-      <div class="totals" [attr.aria-busy]="totalsPending()">
+      <div class="totals" [attr.aria-busy]="totalsRead.refreshing()">
         <label class="totals__line" for="documentDiscountRate">
           <span>{{ 'sales.quotes.document_discount' | translate }}</span>
           <input id="documentDiscountRate" class="totals__input" type="number" appPercent step="0.01" min="0" max="99.9999" formControlName="documentDiscountRate" />

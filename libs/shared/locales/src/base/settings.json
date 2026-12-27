@@ -7206,11 +7206,6 @@
     "en": "Choose the country",
     "pt": "Escolha o país"
   },
-  "settings.subsidiaries.tax_id": {
-    "en": "Tax ID",
-    "es": "Identificación fiscal",
-    "pt": "Identificação fiscal"
-  },
   "settings.subsidiaries.update_failed": {
     "es": "No se pudo actualizar la subsidiaria.",
     "en": "The subsidiary could not be updated.",

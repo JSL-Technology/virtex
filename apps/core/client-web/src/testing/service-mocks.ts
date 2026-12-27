@@ -1,7 +1,8 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
 import { hasPermission } from '@virtex/shared/util-auth';
+import type { ReadState, ScreenRead } from '../app/core/http/reads/refreshable';
 import { AuthStatus } from '../app/shared/enums/auth-status.enum';
 import type { User } from '../app/shared/interfaces/user.interface';
 
@@ -57,6 +58,35 @@ export function authServiceMock(options: AuthServiceMockOptions = {}) {
     registerPasskey: jest.fn(() => Promise.resolve(true)),
     loginWithPasskey: jest.fn(() => Promise.resolve(user)),
   };
+}
+
+/**
+ * What a screen tells the person, recorded. The words of a failure are the screen's own sentence,
+ * so a spec can look for the one it expects.
+ */
+export function notificationMock() {
+  return {
+    showSuccess: jest.fn(),
+    showInfo: jest.fn(),
+    showWarning: jest.fn(),
+    showError: jest.fn(),
+    showHttpError: jest.fn(),
+    httpErrorMessage: jest.fn((_error: unknown, fallbackKey: string) => fallbackKey),
+  };
+}
+
+/** A read a service offers, for a spec about who draws it: answered, until the spec says otherwise. */
+export function readMock() {
+  const state = signal<ReadState>('ready');
+  return {
+    state,
+    loading: computed(() => state() === 'loading'),
+    refreshing: signal(false),
+    error: computed(() => (state() === 'failed' ? 'common.load_failed' : null)),
+    load: jest.fn(),
+    ensure: jest.fn(),
+    reload: jest.fn(),
+  } satisfies ScreenRead & Record<string, unknown>;
 }
 
 export interface RouterMock {

@@ -1,7 +1,8 @@
 <vx-list-shell
+  [read]="listRead"
   titleKey="documents.repository.file_repository"
   [count]="files().length"
-  [empty]="!loading() && files().length === 0"
+  [empty]="!listRead.loading() && files().length === 0"
   [searchable]="true"
   [search]="search()"
   (searchChange)="onSearch($event)"
@@ -95,9 +96,6 @@
     </div>
   }
 
-  @if (failed()) {
-    <p class="section-note">{{ 'common.load_failed' | translate }}</p>
-  } @else {
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">
       <thead>
@@ -198,5 +196,4 @@
       </tbody>
     </table>
   </div>
-  }
 </vx-list-shell>

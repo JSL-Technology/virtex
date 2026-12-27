@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, PlusCircle, Edit, Trash2 } from 'lucide-angular';
 import { PriceList } from '../../../core/models/price-list.model';
@@ -13,6 +13,7 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 @Component({
   selector: 'app-price-lists-page',
@@ -33,25 +34,13 @@ export class PriceListsPage implements OnInit {
   private priceListsService = inject(PriceListsService);
   private notificationService = inject(NotificationService);
 
-  priceLists = signal<PriceList[]>([]);
-  isLoading = signal(true);
+  protected readonly priceListsRead = refreshable(() => this.priceListsService.getPriceLists(), {
+    failed: 'masters.price_lists.price_lists_could_not_loaded',
+  });
+  priceLists = computed<PriceList[]>(() => this.priceListsRead.value() ?? []);
 
   ngOnInit(): void {
-    this.loadPriceLists();
-  }
-
-  loadPriceLists(): void {
-    this.isLoading.set(true);
-    this.priceListsService.getPriceLists().subscribe({
-      next: (data) => {
-        this.priceLists.set(data);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.notificationService.showError('masters.price_lists.price_lists_could_not_loaded');
-        this.isLoading.set(false);
-      },
-    });
+    this.priceListsRead.load();
   }
 
   async deletePriceList(list: PriceList): Promise<void> {
@@ -60,7 +49,7 @@ export class PriceListsPage implements OnInit {
       this.priceListsService.deletePriceList(list.id, consent).subscribe({
         next: () => {
           this.notificationService.showSuccess('masters.price_lists.price_list_deleted');
-          this.loadPriceLists();
+          this.priceListsRead.load();
         },
         error: (error: unknown) => {
           this.notificationService.showHttpError(error, 'masters.price_lists.price_list_could_not_deleted');

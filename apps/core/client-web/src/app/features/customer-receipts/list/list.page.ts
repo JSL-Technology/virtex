@@ -24,6 +24,7 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Collections received from customers.
@@ -97,12 +98,15 @@ export class CustomerReceiptsListPage implements OnInit {
   private readonly customers = inject(CustomersService);
   private readonly notifications = inject(NotificationService);
 
-  readonly items = signal<CustomerReceipt[]>([]);
+  protected readonly itemsRead = refreshable(() => this.receipts.list(undefined, this.branchFilter()), {
+    failed: 'customer_receipts.list.could_not_load_customer_receipts',
+  });
+  readonly items = computed<CustomerReceipt[]>(() => this.itemsRead.value() ?? []);
   /** Empty: every branch the person may see. */
   readonly branchFilter = signal<string | null>(null);
   protected readonly branches = inject(BranchesService);
-  readonly customerList = signal<Customer[]>([]);
-  readonly isLoading = signal(true);
+  protected readonly customerListRead = refreshable(() => this.customers.getCustomers());
+  readonly customerList = computed<Customer[]>(() => this.customerListRead.value() ?? []);
 
   private readonly customersById = computed(
     () => new Map(this.customerList().map((customer) => [customer.id, customer])),
@@ -118,23 +122,8 @@ export class CustomerReceiptsListPage implements OnInit {
   }
 
   load(): void {
-    this.isLoading.set(true);
-    this.receipts.list(undefined, this.branchFilter()).subscribe({
-      next: (data) => {
-        this.items.set(data);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.notifications.showError(
-          'customer_receipts.list.could_not_load_customer_receipts',
-        );
-        this.isLoading.set(false);
-      },
-    });
-    this.customers.getCustomers().subscribe({
-      next: (data) => this.customerList.set(data),
-      error: () => this.customerList.set([]),
-    });
+    this.itemsRead.load();
+    this.customerListRead.load();
   }
 
   customerName(customerId: string): string {

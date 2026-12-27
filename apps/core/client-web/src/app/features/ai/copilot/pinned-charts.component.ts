@@ -4,6 +4,7 @@ import { AuthService } from '../../../core/services/auth';
 import { NotificationService } from '../../../core/services/notification';
 import { CopilotApiService, CopilotChart } from './copilot-api.service';
 import { CopilotChartComponent } from './copilot-chart.component';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The charts the person pinned from the copilot, on the home page's indicators.
@@ -54,7 +55,8 @@ export class PinnedChartsComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
 
-  readonly charts = signal<CopilotChart[]>([]);
+  protected readonly chartsRead = refreshable(() => this.api.pinnedCharts());
+  readonly charts = computed<CopilotChart[]>(() => this.chartsRead.value() ?? []);
   readonly busy = signal<string | null>(null);
   // The permission and the plan: a company whose plan has no assistant is not asked at all — the
   // request answered 403 on every overview load, an error in the console of every page (IA-01).
@@ -62,7 +64,7 @@ export class PinnedChartsComponent implements OnInit {
 
   ngOnInit(): void {
     if (!this.allowed()) return;
-    this.api.pinnedCharts().subscribe({ next: (charts) => this.charts.set(charts), error: () => this.charts.set([]) });
+    this.chartsRead.load();
   }
 
   unpin(chart: CopilotChart): void {
@@ -70,7 +72,7 @@ export class PinnedChartsComponent implements OnInit {
     this.busy.set(chart.id);
     this.api.unpin(chart.id).subscribe({
       next: () => {
-        this.charts.update((list) => list.filter((item) => item.id !== chart.id));
+        this.chartsRead.update((list) => list.filter((item) => item.id !== chart.id));
         this.busy.set(null);
       },
       error: (error) => {

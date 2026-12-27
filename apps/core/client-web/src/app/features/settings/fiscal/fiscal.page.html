@@ -13,7 +13,7 @@
   />
 
   <!-- ── 2a. The numbers no document carries, declared void (only where the authority takes it, QA-15) ── -->
-  <vx-unused-numbers-card #unused [documentTypes]="documentTypes()" (changed)="refreshInvoicingState(); ranges.load()" />
+  <vx-unused-numbers-card #unused [documentTypes]="documentTypes()" (changed)="refreshInvoicingState(); ranges.rangesRead.load()" />
 
   <!-- ── 3. Signing certificate (electronic only) ───────────────────────────────── -->
   <vx-signing-certificate-card [context]="invoicing()" (changed)="refreshInvoicingState()" />
@@ -22,7 +22,7 @@
   <vx-authority-conduct-card [context]="invoicing()" />
 
   <!-- ── 3a'. What was declared to it when nothing electronic could be issued (R-03) ── -->
-  <vx-contingency-card [documentTypes]="documentTypes()" (changed)="refreshInvoicingState(); ranges.load()" />
+  <vx-contingency-card [documentTypes]="documentTypes()" (changed)="refreshInvoicingState(); ranges.rangesRead.load()" />
 
   <!-- ── 3a''. What its tills may do when they lose the server (R-05) ── -->
   <vx-offline-tills-card [documentTypes]="documentTypes()" />

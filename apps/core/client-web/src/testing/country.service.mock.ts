@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
-import { of } from 'rxjs';
-import { CountryConfig, SupportedCountry } from '../app/core/services/country.service';
+import { Observable, of } from 'rxjs';
+import type { CountryConfig, CountryService, SupportedCountry } from '../app/core/services/country.service';
+import type { GeoLocationService } from '../app/core/services/geo-location.service';
 
 /**
  * One test double for `CountryService`, shared by every spec that needs one.
@@ -85,23 +86,19 @@ export const SUPPORTED_COUNTRIES: SupportedCountry[] = [
  * countries and observe nothing happening — the test would pass whether or not the component
  * responded. Signals here mean the specs exercise the same reactivity production does.
  */
-export class MockCountryService {
+export class MockCountryService implements PublicOf<CountryService> {
   private readonly config = signal<CountryConfig | null>(DOMINICAN_CONFIG);
 
-  readonly currentCountry = this.config.asReadonly();
-  readonly currentCountryCode = computed(() =>
-    (this.config()?.countryCode ?? 'DO').toLowerCase(),
-  );
+  readonly chosen = this.config.asReadonly();
+  readonly chosenCode = computed(() => (this.config()?.countryCode ?? 'DO').toLowerCase());
+  readonly chosenFailed = signal(false);
   readonly currencySymbol = computed(() => (this.config()?.currency === 'USD' ? '$' : 'RD$'));
-  readonly loadFailed = signal(false);
 
-  detectAndSetCountry = jest.fn();
+  /** One country's rules: asking does not choose it. */
+  configOf = jest.fn((code: string): Observable<CountryConfig> => of(code.toUpperCase() === 'US' ? US_CONFIG : DOMINICAN_CONFIG));
+  choose = jest.fn((code: string) => this.config.set(code.toUpperCase() === 'US' ? US_CONFIG : DOMINICAN_CONFIG));
   getSupportedCountries = jest.fn(() => of(SUPPORTED_COUNTRIES));
-  getCountryConfig = jest.fn((code: string) => {
-    const next = code.toUpperCase() === 'US' ? US_CONFIG : DOMINICAN_CONFIG;
-    this.config.set(next);
-    return of(next);
-  });
+  resetSupportedCountries = jest.fn();
   lookupTaxId = jest.fn(() =>
     of({ countryCode: 'DO', taxId: '', valid: true, found: false, legalName: null, status: null }),
   );
@@ -110,4 +107,15 @@ export class MockCountryService {
   setConfig(config: CountryConfig | null) {
     this.config.set(config);
   }
+}
+
+/** What anyone may use of a service: a double that falls behind it does not compile. */
+type PublicOf<T> = { [K in keyof T]: T[K] };
+
+/** Where the visitor is, which these specs are not about: in the country whose form they opened. */
+export class MockGeoLocationService implements PublicOf<GeoLocationService> {
+  readonly mismatch = signal<{ detected: string; current: string } | null>(null);
+  getGeoLocation = jest.fn(() => of({ country: 'DO', ip: '' }));
+  compareWith = jest.fn();
+  settle = jest.fn();
 }

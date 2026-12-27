@@ -1,7 +1,7 @@
 <div class="s-page">
 
-  @if (loadError(); as message) {
-    <vx-error-state [detail]="message" (retry)="load()" />
+  @if (settingsRead.error(); as message) {
+    <vx-error-state [detail]="message" (retry)="settingsRead.load()" />
   } @else if (settings(); as s) {
     <form class="form-section" (ngSubmit)="save()">
       <label class="field" for="mail-sender">

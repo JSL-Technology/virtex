@@ -1,13 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of, startWith, switchMap } from 'rxjs';
+import { refreshable } from '../../../core/http/reads/refreshable';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -71,7 +70,7 @@ export class OrdersPage {
       });
       return [
         ...rowSections(actions),
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.refresh() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.ordersRead.load() }] },
       ];
     },
   };
@@ -87,32 +86,15 @@ export class OrdersPage {
   /** Empty: every branch the person may see. */
   readonly branchFilter = signal<string | null>(null);
 
-  /**
-   * Undefined while loading and null on failure, so an empty list and a pending request look
-   * different to the reader. Asked again whenever the branch filter changes.
-   */
-  /** Bumped to ask again with the same filter — the row menu's «Refrescar». */
-  private readonly refreshTick = signal(0);
+  protected readonly ordersRead = refreshable(() => this.purchasing.listOrders(1, 50, this.branchFilter()));
+  readonly orders = computed<PurchaseOrder[]>(() => this.ordersRead.value()?.rows ?? []);
 
-  refresh(): void {
-    this.refreshTick.update((tick) => tick + 1);
+  constructor() {
+    effect(() => {
+      this.branchFilter();
+      this.ordersRead.load();
+    });
   }
-
-  private readonly page = toSignal(
-    toObservable(computed(() => ({ branchId: this.branchFilter(), tick: this.refreshTick() }))).pipe(
-      switchMap(({ branchId }) =>
-        this.purchasing.listOrders(1, 50, branchId).pipe(
-          catchError(() => of(null)),
-          startWith(undefined),
-        ),
-      ),
-    ),
-    { initialValue: undefined },
-  );
-
-  readonly orders = computed<PurchaseOrder[]>(() => this.page()?.rows ?? []);
-  readonly loading = computed(() => this.page() === undefined);
-  readonly failed = computed(() => this.page() === null);
 
   statusTone(status: PurchaseOrderStatus): VxTone {
     return STATUS_TONE[status] ?? 'neutral';

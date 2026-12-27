@@ -14,13 +14,13 @@
               maxlength="80"
               [placeholder]="'relationship_map.finder.placeholder' | translate"
               [value]="searchText()"
-              (input)="searchText.set($any($event.target).value)"
+              (input)="searchText.set($any($event.target).value); find()"
             />
           </span>
         </label>
         <label class="form-field">
           <span>{{ 'relationship_map.finder.type' | translate }}</span>
-          <select [value]="searchType()" (change)="searchType.set($any($event.target).value)">
+          <select [value]="searchType()" (change)="searchType.set($any($event.target).value); find()">
             <option value="">{{ 'relationship_map.finder.all_types' | translate }}</option>
             @for (info of types(); track info.type) {
               @if (info.searchable) {
@@ -32,8 +32,10 @@
       </form>
 
       <div aria-live="polite">
-        @if (searching()) {
+        @if (hitsRead.loading()) {
           <p class="rm-finder__hint">{{ 'relationship_map.finder.searching' | translate }}</p>
+        } @else if (hitsRead.error(); as message) {
+          <p class="rm-finder__hint" role="alert">{{ message }}</p>
         } @else if (results(); as hits) {
           @if (hits.length === 0) {
             <p class="rm-finder__hint">{{ 'relationship_map.finder.no_results' | vxNone }}</p>
@@ -145,12 +147,12 @@
         <button
           type="button"
           class="rm-tool rm-tool--icon"
-          [disabled]="loading()"
+          [disabled]="mapRead.refreshing()"
           [title]="'relationship_map.toolbar.refresh' | translate"
           [attr.aria-label]="'relationship_map.toolbar.refresh' | translate"
           (click)="refresh()"
         >
-          <lucide-icon [img]="RefreshIcon" [size]="15" [class.rm-spin]="loading()" aria-hidden="true" />
+          <lucide-icon [img]="RefreshIcon" [size]="15" [class.rm-spin]="mapRead.refreshing()" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -229,7 +231,7 @@
         } @else if (!map()) {
           <div class="rm__state" role="status" aria-busy="true">{{ 'relationship_map.loading' | translate }}</div>
         } @else if (view() === 'diagram') {
-          <div class="rm__canvas" [class.is-busy]="loading()">
+          <div class="rm__canvas" [class.is-busy]="mapRead.refreshing()">
             <vx-flow-canvas
               [nodes]="canvasNodes()"
               [edges]="canvasEdges()"
@@ -239,7 +241,7 @@
             />
           </div>
         } @else {
-          <div class="rm-table-wrap" [class.is-busy]="loading()">
+          <div class="rm-table-wrap" [class.is-busy]="mapRead.refreshing()">
             <table class="rm-table">
               <caption class="sr-only">{{ 'relationship_map.title' | translate }}</caption>
               <thead>

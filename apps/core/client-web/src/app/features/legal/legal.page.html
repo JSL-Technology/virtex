@@ -47,6 +47,8 @@
               {{ (copied() ? 'legal.contact.copied' : 'legal.contact.copy') | translate }}
             </button>
           </div>
+        } @else if (infoRead.error(); as message) {
+          <vx-error-state [titleKey]="message" (retry)="infoRead.load()" />
         } @else {
           <p class="legal-note" role="status">{{ 'legal.contact.loading' | translate }}</p>
         }

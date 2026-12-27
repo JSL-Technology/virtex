@@ -17,7 +17,9 @@
     }
 
     <!-- Current Subscription + Payment Method -->
-    @if (!overviewLoading()) {
+    @if (overviewRead.error(); as why) {
+    <vx-error-state [detail]="why" (retry)="overviewRead.load()" />
+    } @else if (overview()) {
     <div class="billing-top-grid">
 
         <!-- Current Plan -->
@@ -98,6 +100,8 @@
             </div>
         </section>
     </div>
+    } @else {
+    <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
     }
 
     <!-- Usage Metrics Card -->
@@ -138,8 +142,9 @@
     </section>
     }
 
-    <!-- Plan Selection: the paying company's to change, not a company billed through it -->
-    @if (!billedThrough()) {
+    <!-- Plan Selection: the paying company's to change, not a company billed through it. While what
+         it has is not known, nothing here says «choose a plan» to who may already pay for one. -->
+    @if (overview() && !billedThrough()) {
     <section class="card" aria-labelledby="billing-plans">
         <header class="card__head">
             <h2 id="billing-plans" class="card__title">{{ (!canEdit() ? 'settings.billing.plans' : hasActiveSubscription() ? 'settings.billing.change_plan' : 'settings.billing.choose_plan') | translate }}</h2>
@@ -149,12 +154,12 @@
         </header>
 
         <div class="card__body">
-        @switch (plansState()) {
+        @switch (plansRead.state()) {
             @case ('loading') {
             <vx-spinner withLabel labelKey="settings.billing.loading_plans" />
             }
-            @case ('error') {
-            <vx-error-state titleKey="settings.billing.plans_could_not_loaded_check_your" (retry)="retryLoadPlans()" />
+            @case ('failed') {
+            <vx-error-state titleKey="settings.billing.plans_could_not_loaded_check_your" (retry)="plansRead.load()" />
             }
             @default {
             @if (availablePlans().length === 0) {

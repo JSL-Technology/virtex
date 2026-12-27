@@ -19,6 +19,7 @@ import {
 } from '../data/organization-settings.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { AccountChoice, AccountTypeCode } from '@virtex/shared/types';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** A group of default accounts, as one block of the screen. */
 export interface AccountGroup {
@@ -91,11 +92,13 @@ export class SettingsSectionComponent implements OnInit {
     () => this.groups().length + (this.policies().length ? 1 : 0) + (this.showBaseCurrency() && this.view()?.baseCurrency ? 1 : 0),
   );
 
-  protected readonly view = signal<SettingsSectionView | null>(null);
+  protected readonly viewRead = refreshable(() => this.api.get(this.section()), {
+    failed: 'settings.sections.load_failed',
+    answered: (view) => this.show(view),
+  });
+  protected readonly view = computed<SettingsSectionView | null>(() => this.viewRead.value() ?? null);
   /** One list per account field: of the types the field accepts, and already knowing the account it holds. */
   protected readonly pickers = signal<Record<string, RecordChoices<AccountChoice>>>({});
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal<string | null>(null);
   protected readonly saving = signal(false);
 
   /** What the user changed, by field; only this is sent. */
@@ -120,7 +123,7 @@ export class SettingsSectionComponent implements OnInit {
   };
 
   ngOnInit(): void {
-    this.load();
+    this.viewRead.load();
     if (!this.embedded() && this.shell) {
       this.shell.register(this.changes);
       this.destroyRef.onDestroy(() => this.shell?.unregister(this.changes));
@@ -134,18 +137,6 @@ export class SettingsSectionComponent implements OnInit {
 
   /** Whether the edits include a default account: the change that moves future postings. */
   readonly changesAccounts = computed(() => Object.keys(this.accountEdits()).length > 0);
-
-  load(): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.api.get(this.section()).subscribe({
-      next: (view) => this.accept(view),
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.loadError.set(this.notifications.httpErrorMessage(error, 'settings.sections.load_failed'));
-      },
-    });
-  }
 
   /** Account currently chosen for a field: the edit if there is one, else what is saved. */
   protected accountIdOf(field: string): string | null {
@@ -230,7 +221,8 @@ export class SettingsSectionComponent implements OnInit {
       this.api.update(this.section(), patch).subscribe({
         next: (view) => {
           this.saving.set(false);
-          this.accept(view);
+          this.viewRead.set(view);
+          this.show(view);
           if (!this.embedded()) this.notifications.showSuccess('settings.sections.saved');
           resolve(true);
         },
@@ -281,9 +273,12 @@ export class SettingsSectionComponent implements OnInit {
     }
   }
 
-  /** Brings this block into view when an old link pointed at it. */
+  private revealed = false;
+
+  /** Brings this block into view when an old link pointed at it; once, not after every save. */
   private reveal(): void {
-    if (!this.anchor()) return;
+    if (this.revealed || !this.anchor()) return;
+    this.revealed = true;
     queueMicrotask(() => this.host.nativeElement.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   }
 
@@ -299,13 +294,10 @@ export class SettingsSectionComponent implements OnInit {
     return accepted.length === 1 ? accepted[0] : null;
   }
 
-  private accept(view: SettingsSectionView): void {
-    const first = this.view() === null;
-    this.view.set(view);
+  private show(view: SettingsSectionView): void {
     this.pickers.set(this.pickersOf(view));
     this.discard();
-    this.loading.set(false);
-    if (first) this.reveal();
+    this.reveal();
   }
 
   private pickersOf(view: SettingsSectionView): Record<string, RecordChoices<AccountChoice>> {

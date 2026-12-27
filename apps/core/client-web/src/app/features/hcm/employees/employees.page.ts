@@ -19,6 +19,7 @@ import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** Qué significa la situación de un empleado. El color lo pone `vx-badge`, una vez. */
 const STATUS_TONE: Record<EmploymentStatus, VxTone> = {
@@ -63,7 +64,7 @@ export class EmployeesPage {
             { id: 'severance', label: 'hcm.employees.form.severance_calculation', icon: Calculator, permission: 'payroll:process', run: () => ask('severance') },
           ],
         },
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.reloadEmployees() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.registerRead.load() }] },
       ];
     },
   };
@@ -75,10 +76,15 @@ export class EmployeesPage {
 
   protected readonly AddIcon = UserPlus;
 
-  readonly employees = signal<Employee[]>([]);
-  readonly departments = signal<Department[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  /** The list and the departments its rows name. */
+  protected readonly registerRead = refreshable(() =>
+    forkJoin({
+      employees: this.hcm.listEmployees({ pageSize: 200 }),
+      departments: this.hcm.listDepartments().pipe(catchError(() => of([] as Department[]))),
+    }),
+  );
+  readonly employees = computed<Employee[]>(() => this.registerRead.value()?.employees.rows ?? []);
+  readonly departments = computed<Department[]>(() => this.registerRead.value()?.departments ?? []);
   readonly search = signal('');
   /** Terminated people stay in the register for history; showing them by default buries the team. */
   readonly includeInactive = signal(false);
@@ -101,21 +107,7 @@ export class EmployeesPage {
   );
 
   constructor() {
-    this.reloadEmployees();
-  }
-
-  /** The list and its departments, asked again — on start and from the menu's «Refrescar». */
-  reloadEmployees(): void {
-    this.loading.set(true);
-    forkJoin({
-      employees: this.hcm.listEmployees({ pageSize: 200 }).pipe(catchError(() => of(null))),
-      departments: this.hcm.listDepartments().pipe(catchError(() => of([] as Department[]))),
-    }).subscribe(({ employees, departments }) => {
-      this.employees.set(employees?.rows ?? []);
-      this.departments.set(departments);
-      this.loading.set(false);
-      this.failed.set(employees === null);
-    });
+    this.registerRead.load();
   }
 
   departmentOf(employee: Employee): string {

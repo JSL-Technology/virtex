@@ -2,19 +2,19 @@ import { NavigationActionsService } from '../../../core/navigation/navigation-ac
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
-import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Edit, FileText, Filter, LucideAngularModule, MoreHorizontal, Pencil, PlusCircle, RotateCw, ScrollText, ShoppingCart, Trash2 } from 'lucide-angular';
 import { Supplier } from '../../../core/models/supplier.model';
 import { SuppliersService } from '../../../core/api/suppliers.service';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
-import { NotificationService } from '../../../core/services/notification';
 import { SafeDeleteService } from '../../../core/services/safe-delete.service';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 @Component({
   selector: 'app-suppliers-page',
@@ -48,7 +48,7 @@ export class SuppliersPage implements OnInit {
             { id: 'delete', label: 'contacts.suppliers.delete', icon: Trash2, danger: true, permission: 'suppliers:delete', run: () => this.deleteSupplier(supplier) },
           ],
         },
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadSuppliers() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.suppliersRead.load() }] },
       ];
     },
   };
@@ -62,28 +62,15 @@ export class SuppliersPage implements OnInit {
   protected readonly TrashIcon = Trash2;
 
   private suppliersService = inject(SuppliersService);
-  private notificationService = inject(NotificationService);
   private readonly safeDelete = inject(SafeDeleteService);
 
-  suppliers = signal<Supplier[]>([]);
-  isLoading = signal<boolean>(true);
+  protected readonly suppliersRead = refreshable(() => this.suppliersService.getSuppliers(), {
+    failed: 'contacts.suppliers.suppliers_could_not_loaded',
+  });
+  suppliers = computed<Supplier[]>(() => this.suppliersRead.value() ?? []);
 
   ngOnInit(): void {
-    this.loadSuppliers();
-  }
-
-  loadSuppliers(): void {
-    this.isLoading.set(true);
-    this.suppliersService.getSuppliers().subscribe({
-      next: (data) => {
-        this.suppliers.set(data);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.notificationService.showError('contacts.suppliers.suppliers_could_not_loaded');
-        this.isLoading.set(false);
-      },
-    });
+    this.suppliersRead.load();
   }
 
   /**
@@ -103,6 +90,6 @@ export class SuppliersPage implements OnInit {
         blockedMessage: 'contacts.suppliers.delete_blocked_message',
       },
     });
-    if (outcome !== 'cancelled') this.loadSuppliers();
+    if (outcome !== 'cancelled') this.suppliersRead.load();
   }
 }

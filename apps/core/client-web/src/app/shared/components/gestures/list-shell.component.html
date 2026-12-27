@@ -72,6 +72,7 @@
   <ng-content select="[listCreate]"></ng-content>
 
   <div class="ls__body" [appKeyboardScroll]="titleKey() | translate">
+    <vx-refreshing [read]="read()" />
     @switch (state()) {
       @case ('loading') {
         <!-- Esqueleto y no un texto: ocupa el sitio que ocuparán las filas, así que la lista no
@@ -84,7 +85,7 @@
         </div>
       }
       @case ('error') {
-        <vx-error-state class="ls__state" [titleKey]="error()!" (retry)="reload.emit()" />
+        <vx-error-state class="ls__state" [titleKey]="failure()!" (retry)="again()" />
       }
       @case ('unknown') {
         <vx-unknown-state class="ls__state" />

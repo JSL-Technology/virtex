@@ -2,8 +2,6 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 
 import { LucideAngularModule, RefreshCw, Sparkles, ThumbsUp, ThumbsDown, RotateCcw } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { composeKey } from '@virtex/shared/types';
@@ -15,6 +13,7 @@ import { ConsequencesService } from '../../../core/consequences/consequences.ser
 import { NotificationService } from '../../../core/services/notification';
 import { AiService, Anomaly, AnomalySeverity, AnomalyStatus, EngineRun } from '../data/ai.service';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 export const SEVERITY_TONE: Record<AnomalySeverity, VxTone> = {
   CRITICAL: 'danger',
@@ -79,15 +78,26 @@ export class AnomaliesPage implements OnInit {
   protected readonly k = composeKey;
   protected readonly toneOf = (severity: AnomalySeverity) => SEVERITY_TONE[severity];
 
-  private readonly aiStatus = toSignal(this.ai.status().pipe(catchError(() => of(null))), { initialValue: null });
-  readonly canExplain = computed(() => !!this.aiStatus()?.anomalies.explanations);
+  private readonly statusRead = refreshable(() => this.ai.status());
+  readonly canExplain = computed(() => !!this.statusRead.value()?.anomalies.explanations);
 
-  readonly rows = signal<Anomaly[]>([]);
-  readonly byStatus = signal<Partial<Record<AnomalyStatus, number>>>({});
-  readonly lastRun = signal<EngineRun | null>(null);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly total = signal(0);
+  protected readonly rowsRead = refreshable(
+    () =>
+      this.ai.anomalies({
+        status: this.statusFilter(),
+        severity: this.severityFilter(),
+        category: this.categoryFilter() || undefined,
+        limit: this.limit(),
+        offset: (this.page() - 1) * this.limit(),
+      }),
+    { failed: 'ai.anomalies.load_failed' },
+  );
+  readonly rows = computed<Anomaly[]>(() => this.rowsRead.value()?.items ?? []);
+  /** Of every state, not of the one asked for: it does not move with the filter. */
+  readonly byStatus = computed<Partial<Record<AnomalyStatus, number>>>(() => this.rowsRead.latest()?.byStatus ?? {});
+  protected readonly lastRunRead = refreshable(() => this.ai.lastAnomalyRun());
+  readonly lastRun = computed<EngineRun | null>(() => this.lastRunRead.value() ?? null);
+  readonly total = computed(() => this.rowsRead.latest()?.total ?? 0);
   readonly page = signal(1);
   readonly limit = signal(25);
   readonly statusFilter = signal<AnomalyStatus | ''>('OPEN');
@@ -96,53 +106,22 @@ export class AnomaliesPage implements OnInit {
   readonly busy = signal<string | null>(null);
   readonly running = signal(false);
 
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
+  readonly empty = computed(() => !this.rowsRead.loading() && this.rows().length === 0);
 
   ngOnInit(): void {
-    this.loadRun();
-    this.load();
-  }
-
-  loadRun(): void {
-    this.ai.lastAnomalyRun().subscribe({
-      next: (run) => this.lastRun.set(run),
-      error: () => this.lastRun.set(null),
-    });
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.ai
-      .anomalies({
-        status: this.statusFilter(),
-        severity: this.severityFilter(),
-        category: this.categoryFilter() || undefined,
-        limit: this.limit(),
-        offset: (this.page() - 1) * this.limit(),
-      })
-      .subscribe({
-        next: (result) => {
-          this.rows.set(result.items);
-          this.total.set(result.total);
-          this.byStatus.set(result.byStatus);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'ai.anomalies.load_failed'));
-          this.loading.set(false);
-        },
-      });
+    this.statusRead.load();
+    this.lastRunRead.load();
+    this.rowsRead.load();
   }
 
   applyFilters(): void {
     this.page.set(1);
-    this.load();
+    this.rowsRead.load();
   }
 
   goToPage(page: number): void {
     this.page.set(page);
-    this.load();
+    this.rowsRead.load();
   }
 
   changePageSize(size: number): void {
@@ -176,7 +155,7 @@ export class AnomaliesPage implements OnInit {
       next: () => {
         this.running.set(false);
         this.notifications.showInfo('ai.anomalies.run_queued');
-        this.loadRun();
+        this.lastRunRead.load();
       },
       error: (error: unknown) => {
         this.running.set(false);
@@ -191,7 +170,7 @@ export class AnomaliesPage implements OnInit {
       run: (consent) => this.ai.feedback(anomaly.id, verdict, consent),
       undo: () => this.ai.reopen(anomaly.id),
       says: () => ({}),
-      changed: () => this.load(),
+      changed: () => this.rowsRead.load(),
       failed: 'ai.anomalies.feedback_failed',
     });
     this.busy.set(null);
@@ -202,7 +181,7 @@ export class AnomaliesPage implements OnInit {
     this.ai.reopen(anomaly.id).subscribe({
       next: () => {
         this.busy.set(null);
-        this.load();
+        this.rowsRead.load();
       },
       error: (error: unknown) => {
         this.busy.set(null);
@@ -216,7 +195,7 @@ export class AnomaliesPage implements OnInit {
     this.ai.explain(anomaly.id).subscribe({
       next: (updated) => {
         this.busy.set(null);
-        this.rows.update((rows) => rows.map((row) => (row.id === updated.id ? { ...row, explanation: updated.explanation } : row)));
+        this.rowsRead.update((page) => ({ ...page, items: page.items.map((row) => (row.id === updated.id ? { ...row, explanation: updated.explanation } : row)) }));
       },
       error: (error: unknown) => {
         this.busy.set(null);

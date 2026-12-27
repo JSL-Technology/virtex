@@ -7,7 +7,6 @@ import { AuthService } from '../../../core/services/auth';
 import { DesktopWindowService } from '../../../core/windows/desktop-window.service';
 import { DesktopHandoffService } from '../../../core/windows/desktop-handoff.service';
 import { LanguageService } from '../../../core/services/language';
-import { CountryService } from '../../../core/services/country.service';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { readSignInRefusal } from '@virtex/shared/types';
@@ -71,7 +70,6 @@ export class LoginPage implements OnInit {
   private returnUrl = inject(ReturnUrlService);
 
   public languageService = inject(LanguageService);
-  public countryService = inject(CountryService);
 
   /**
    * Electron has no platform authenticator, so a passkey ceremony cannot run inside the desktop
@@ -139,8 +137,6 @@ export class LoginPage implements OnInit {
   @ViewChild(OtpComponent) otpComponent!: OtpComponent;
 
   ngOnInit() {
-    this.countryService.detectAndSetCountry();
-
     // Social / SSO callbacks redirect back here with ?error=<code> on failure.
     // A session that ENDED on its own arrives with ?reason=<expired|idle> instead.
     this.route.queryParamMap.subscribe(params => {

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { CompanyProfilePage } from './company-profile.page';
 import { OrganizationService } from '../../../shared/service/organization.service';
@@ -20,9 +20,7 @@ describe('CompanyProfilePage', () => {
     getProfile: jest.fn(),
     updateProfile: jest.fn(),
   };
-  const countries = {
-    getCountryConfig: jest.fn(),
-  };
+  const countries = { configOf: jest.fn() };
 
   beforeEach(async () => {
     organizations.getProfile.mockReturnValue(
@@ -40,7 +38,7 @@ describe('CompanyProfilePage', () => {
       }),
     );
     organizations.updateProfile.mockReturnValue(of({ taxId: '129007988' }));
-    countries.getCountryConfig.mockReturnValue(
+    countries.configOf.mockReturnValue(
       of({
         countryCode: 'US',
         taxIdLabel: 'EIN',
@@ -56,7 +54,7 @@ describe('CompanyProfilePage', () => {
         provideHttpClientTesting(),
         { provide: OrganizationService, useValue: organizations },
         { provide: CountryService, useValue: countries },
-        { provide: NotificationService, useValue: { showSuccess: jest.fn(), showError: jest.fn() } },
+        { provide: NotificationService, useValue: { showSuccess: jest.fn(), showError: jest.fn(), httpErrorMessage: () => 'No responde' } },
       ],
     }).compileComponents();
 
@@ -95,5 +93,20 @@ describe('CompanyProfilePage', () => {
   it('offers this country\'s division catalogue and an example phone of this country', () => {
     expect(component.divisions()).toEqual([{ code: 'DC', name: 'District of Columbia' }]);
     expect(component.phoneExample()).toMatch(/\(\d{3}\) \d{3}-\d{4}/);
+  });
+
+  // A profile that could not be read was drawn as an empty form, with a notice that went away.
+  it('says the profile could not be read, instead of an empty form, and reads it again', () => {
+    organizations.getProfile.mockReturnValue(throwError(() => ({ status: 503 })));
+    const again = TestBed.createComponent(CompanyProfilePage);
+    again.detectChanges();
+    const element = again.nativeElement as HTMLElement;
+    expect(element.querySelector('form')).toBeNull();
+    expect(element.textContent).toContain('No responde');
+
+    organizations.getProfile.mockReturnValue(of({ id: 'org-1', legalName: 'QA LLC', taxId: '129007988', country: 'US' }));
+    element.querySelector<HTMLButtonElement>('vx-error-state button')?.click();
+    again.detectChanges();
+    expect(element.querySelector<HTMLInputElement>('#legalName')?.value).toBe('QA LLC');
   });
 });

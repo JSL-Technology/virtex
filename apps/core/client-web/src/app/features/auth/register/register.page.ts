@@ -60,6 +60,7 @@ import { AuthInputComponent } from '../components/auth-input/auth-input.componen
 import { LanguageService } from '../../../core/services/language';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { NotificationService } from '../../../core/services/notification';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const FORM_DRAFT_KEY = 'register_form_draft';
 const TOTAL_STEPS = 6;
@@ -191,7 +192,7 @@ export class RegisterPage implements OnInit {
     'register.progress.plan',
   ];
 
-  currentCountryConfig = computed(() => this.countryService.currentCountry());
+  currentCountryConfig = computed(() => this.countryService.chosen());
 
   get currentEmail(): string {
     return this.registerForm?.get('accountInfo.email')?.value ?? '';
@@ -209,12 +210,17 @@ export class RegisterPage implements OnInit {
   }
 
   get currentCountry(): string {
-    return this.countryService.currentCountry()?.countryCode ?? '';
+    return this.countryService.chosen()?.countryCode ?? '';
   }
 
   get currentPhone(): string {
     return this.registerForm?.get('accountInfo.phone')?.value ?? '';
   }
+
+  /** Who the provider said they are; the token it is read with is only in the httpOnly cookie. */
+  private readonly socialRead = refreshable(() => this.authService.getSocialRegisterInfo(), {
+    answered: ({ firstName, lastName, email }) => this.registerForm.patchValue({ accountInfo: { firstName, lastName, email } }),
+  });
 
   constructor() {
     /**
@@ -234,14 +240,6 @@ export class RegisterPage implements OnInit {
   }
 
   ngOnInit(): void {
-    const routeCountry =
-      this.activatedRoute.parent?.parent?.snapshot.paramMap.get('country') ||
-      this.activatedRoute.parent?.snapshot.paramMap.get('country');
-
-    if (!routeCountry) {
-      this.countryService.detectAndSetCountry();
-    }
-
     this.registerForm = this.fb.group({
       accountInfo: this.fb.group({
         firstName: ['', [Validators.required]],
@@ -296,17 +294,7 @@ export class RegisterPage implements OnInit {
       const socialRegistration = params['social_registration'];
       // H12 FIX: social register token is no longer a query param; backend reads it from the httpOnly cookie.
       if (socialRegistration === 'true') {
-        this.authService.getSocialRegisterInfo().subscribe({
-          next: (info) => {
-            this.registerForm.patchValue({
-              accountInfo: {
-                firstName: info.firstName,
-                lastName: info.lastName,
-                email: info.email,
-              },
-            });
-          },
-        });
+        this.socialRead.load();
       }
     });
   }

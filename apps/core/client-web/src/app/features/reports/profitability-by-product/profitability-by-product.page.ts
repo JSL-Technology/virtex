@@ -19,6 +19,7 @@ import { VxExportLanguageComponent } from '../../../shared/components/export-lan
 import { NotificationService } from '../../../core/services/notification';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { PageShellComponent } from '../../../shared/components/gestures';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Gross margin by product.
@@ -60,36 +61,20 @@ export class ProfitabilityByProductPage {
   readonly endDate = signal(defaultPeriod().endDate);
   /** Empty: every branch the reader may see. */
   readonly branchFilter = signal<string | null>(null);
-  readonly report = signal<ProfitabilityReport | null>(null);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly reportRead = refreshable(() =>
+    this.api.byProduct({ startDate: this.startDate(), endDate: this.endDate(), branchId: this.branchFilter() }),
+  );
+  readonly report = computed<ProfitabilityReport | null>(() => this.reportRead.value() ?? null);
 
   readonly isEmpty = computed(() => (this.report()?.rows.length ?? 0) === 0);
 
   constructor() {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.failed.set(false);
-    this.api
-      .byProduct({ startDate: this.startDate(), endDate: this.endDate(), branchId: this.branchFilter() })
-      .subscribe({
-        next: (report) => {
-          this.report.set(report);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.failed.set(true);
-          this.loading.set(false);
-        },
-      });
+    this.reportRead.load();
   }
 
   onBranchChange(branchId: string | null): void {
     this.branchFilter.set(branchId);
-    this.load();
+    this.reportRead.load();
   }
 
   /** The accounting periods offered beside the calendar; the year to date is the one it opens on. */
@@ -104,7 +89,7 @@ export class ProfitabilityByProductPage {
     if (!period) return;
     this.startDate.set(period.from);
     this.endDate.set(period.to);
-    this.load();
+    this.reportRead.load();
   }
 
   /** The report on screen, as a file. Disabled until there is one. */

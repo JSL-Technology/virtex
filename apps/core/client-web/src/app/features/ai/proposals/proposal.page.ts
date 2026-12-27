@@ -8,6 +8,7 @@ import { NotificationService } from '../../../core/services/notification';
 import { DocumentShellComponent, DocumentTone } from '../../../shared/components/gestures';
 import { CopilotApiService, CopilotProposal } from '../copilot/copilot-api.service';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * A draft proposed for the person — by an external agent over MCP, or in the assistant — to review
@@ -26,9 +27,7 @@ import { RecordLinkDirective } from '../../../shared/components/record-link';
       [subtitle]="proposal()?.summary ?? null"
       [statusKey]="proposal() ? k('ai.copilot.proposal_status', proposal()!.status) : null"
       [statusTone]="tone()"
-      [loading]="!proposal() && !missing()"
-      [error]="missing() ? 'ai.copilot.proposal_not_found' : null"
-      (reload)="load()"
+      [read]="proposalRead"
     >
     <section class="proposal card">
       @if (proposal(); as p) {
@@ -81,8 +80,10 @@ export class ProposalPage implements OnInit {
   private readonly api = inject(CopilotApiService);
   private readonly notifications = inject(NotificationService);
 
-  readonly proposal = signal<CopilotProposal | null>(null);
-  readonly missing = signal(false);
+  protected readonly proposalRead = refreshable(() => this.api.proposal(this.route.snapshot.paramMap.get('id') ?? ''), {
+    failed: 'ai.copilot.proposal_not_found',
+  });
+  readonly proposal = computed<CopilotProposal | null>(() => this.proposalRead.value() ?? null);
   readonly busy = signal(false);
   protected readonly WarnIcon = TriangleAlert;
   protected readonly k = composeKey;
@@ -94,13 +95,7 @@ export class ProposalPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    const id = this.route.snapshot.paramMap.get('id') ?? '';
-    this.missing.set(false);
-    this.api.proposal(id).subscribe({ next: (proposal) => this.proposal.set(proposal), error: () => this.missing.set(true) });
+    this.proposalRead.load();
   }
 
   lines(proposal: CopilotProposal): Array<{ description: string; quantity: number; amount: number | null }> {
@@ -120,7 +115,7 @@ export class ProposalPage implements OnInit {
     (decision === 'confirm' ? this.api.confirm(current.id) : this.api.reject(current.id)).subscribe({
       next: (updated) => {
         this.busy.set(false);
-        this.proposal.set(updated);
+        this.proposalRead.set(updated);
       },
       error: (err) => {
         this.busy.set(false);

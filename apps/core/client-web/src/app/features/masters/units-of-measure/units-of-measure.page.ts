@@ -8,7 +8,6 @@ import { TranslateModule, VxNumberPipe } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { UnitOfMeasure, UnitsOfMeasureService } from '../../../core/api/units-of-measure.service';
 import { CATEGORY_REFERENCE_UNIT, UNIT_CATEGORIES } from '../data/units-of-measure.service';
-import { ErrorHandlerService } from '../../../core/services/error-handler.service';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -16,6 +15,7 @@ import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 type Category = (typeof UNIT_CATEGORIES)[number];
 
@@ -45,7 +45,6 @@ type Category = (typeof UNIT_CATEGORIES)[number];
 export class UnitsOfMeasurePage implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly api = inject(UnitsOfMeasureService);
-  private readonly errors = inject(ErrorHandlerService);
   private readonly notifications = inject(NotificationService);
   private readonly consequences = inject(ConsequencesService);
 
@@ -59,9 +58,8 @@ export class UnitsOfMeasurePage implements OnInit {
   /** A company's own units are managed by whoever may change this screen (declared in its manifest). */
   protected readonly access = injectScreenAccess();
 
-  readonly units = signal<UnitOfMeasure[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly unitsRead = refreshable(() => this.api.list());
+  readonly units = computed<UnitOfMeasure[]>(() => this.unitsRead.value() ?? []);
   readonly saving = signal(false);
 
   readonly creating = signal(false);
@@ -136,7 +134,7 @@ export class UnitsOfMeasurePage implements OnInit {
         this.saving.set(false);
         this.cancelEdit();
         this.notifications.showSuccess('masters.units_of_measure.ratio_saved', { name: this.nameOf(unit) });
-        this.load();
+        this.unitsRead.load();
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
@@ -146,7 +144,7 @@ export class UnitsOfMeasurePage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.load();
+    this.unitsRead.load();
   }
 
   nameOf(unit: UnitOfMeasure): string {
@@ -157,21 +155,6 @@ export class UnitsOfMeasurePage implements OnInit {
     const key = `masters.units_of_measure.category.${category.toLowerCase()}`;
     const text = this.translate.instant(key);
     return text === key ? category : text;
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.api.list().subscribe({
-      next: (list) => {
-        this.units.set(list ?? []);
-        this.loading.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.error.set(this.errors.keyFor(err));
-        this.loading.set(false);
-      },
-    });
   }
 
   toggleCreate(): void {
@@ -195,7 +178,7 @@ export class UnitsOfMeasurePage implements OnInit {
           this.creating.set(false);
           this.resetDraft();
           this.notifications.showSuccess('masters.units_of_measure.created');
-          this.load();
+          this.unitsRead.load();
         },
         error: (err: HttpErrorResponse) => {
           this.saving.set(false);
@@ -210,7 +193,7 @@ export class UnitsOfMeasurePage implements OnInit {
     this.api.removeForCompany(unit.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('masters.units_of_measure.deleted', { name: this.nameOf(unit) });
-        this.load();
+        this.unitsRead.load();
       },
       // «Used by 3 products» — the server's own sentence, not a generic failure.
       error: (err: HttpErrorResponse) => this.notifications.showHttpError(err, 'masters.units_of_measure.delete_failed'),

@@ -20,6 +20,7 @@ import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxSpinnerComponent } from '../../../../shared/components/feedback';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { authorization } from '../../../../core/services/step-up-actions';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Which branches one person may work at, and which one their documents start on.
@@ -48,9 +49,22 @@ export class UserBranchAccessDialogComponent implements OnInit {
   readonly userName = input.required<string>();
   readonly closed = output<void>();
 
-  readonly loading = signal(true);
   readonly saving = signal(false);
-  readonly branches = signal<Branch[]>([]);
+  protected readonly accessRead = refreshable(
+    () => forkJoin({ branches: this.api.list(), access: this.api.getAccess(this.userId()) }),
+    {
+      answered: ({ access }) => {
+        this.allBranches.set(access.branchIds.length === 0);
+        this.selected.set(new Set(access.branchIds));
+        this.defaultBranchId.set(access.defaultBranchId);
+      },
+      refused: (reason) => {
+        this.notifications.showHttpError(reason, 'branches.access.load_failed');
+        this.closed.emit();
+      },
+    },
+  );
+  readonly branches = computed<Branch[]>(() => this.accessRead.value()?.branches ?? []);
   /** Every branch, or only those in `selected`. */
   readonly allBranches = signal(true);
   readonly selected = signal<ReadonlySet<string>>(new Set());
@@ -65,21 +79,7 @@ export class UserBranchAccessDialogComponent implements OnInit {
   readonly invalid = computed(() => !this.allBranches() && this.selected().size === 0);
 
   ngOnInit(): void {
-    forkJoin({ branches: this.api.list(), access: this.api.getAccess(this.userId()) })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: ({ branches, access }) => {
-          this.branches.set(branches);
-          this.allBranches.set(access.branchIds.length === 0);
-          this.selected.set(new Set(access.branchIds));
-          this.defaultBranchId.set(access.defaultBranchId);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.notifications.showHttpError(error, 'branches.access.load_failed');
-          this.closed.emit();
-        },
-      });
+    this.accessRead.load();
   }
 
   setAll(all: boolean): void {

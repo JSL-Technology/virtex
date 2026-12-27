@@ -44,7 +44,7 @@
                 {{ (isDown(now) ? 'settings.fiscal.authority.exchange_down' : 'settings.fiscal.authority.exchange_up') | translate }}
               </vx-badge>
             </h3>
-            <button type="button" class="text-button" [disabled]="refreshing()" (click)="loadStatus()">{{ 'common.refresh' | translate }}</button>
+            <button type="button" class="text-button" [disabled]="statusRead.refreshing()" (click)="statusRead.load()">{{ 'common.refresh' | translate }}</button>
           </div>
 
           @if (now.exchange.unreachableSince; as since) {
