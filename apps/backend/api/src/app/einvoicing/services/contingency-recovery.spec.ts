@@ -1,6 +1,6 @@
 import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { OwedBacklog, queuedBefore, RECOVERY_PROBES, RecoveryGate, recoveryPerPass } from './contingency-recovery';
-import { useEnvironment } from '../../config/testing/environment';
+import { useEnvironment } from '../../config/testing/use-environment';
 
 /**
  * R-09: what was owed while the authority could not be reached goes in the order it was issued, the

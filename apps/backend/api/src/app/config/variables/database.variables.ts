@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { developmentDefault, flag, given, perhaps, text, whole } from '../variable';
+import { developmentDefault, flag, given, givenEvenEmpty, perhaps, whole } from '../variable';
 
 /** PostgreSQL. The development defaults are the container the README says to start. */
 export const DATABASE_VARIABLES = {
@@ -12,21 +12,21 @@ export const DATABASE_VARIABLES = {
       'create it without a password: `ALTER ROLE virtex_app WITH PASSWORD …`.',
     developmentDefault('postgres'),
   ),
-  DB_PASSWORD: given('The password of DB_USERNAME.', developmentDefault('postgres', Joi.string().allow(''))),
+  DB_PASSWORD: givenEvenEmpty('The password of DB_USERNAME.', developmentDefault('postgres', Joi.string().allow(''))),
   DB_MIGRATION_USERNAME: perhaps(
     'The owner of the schema, for the migrations alone (`npm run migration:run`). Unset: DB_USERNAME.',
-    text(),
+    Joi.string(),
     'your_db_owner',
   ),
-  DB_MIGRATION_PASSWORD: perhaps('The password of DB_MIGRATION_USERNAME. Unset: DB_PASSWORD.', text(), 'your_db_owner_password'),
-  APP_DB_PASSWORD: perhaps('The password `tools/db/set-role-passwords.ts` gives to `virtex_app` after migrating.', text()),
-  AI_ENGINE_DB_PASSWORD: perhaps('The password that same tool gives to `virtex_ai_engine`, the role of the forecasting engine.', text()),
+  DB_MIGRATION_PASSWORD: perhaps('The password of DB_MIGRATION_USERNAME. Unset: DB_PASSWORD.', Joi.string(), 'your_db_owner_password'),
+  APP_DB_PASSWORD: perhaps('The password `tools/db/set-role-passwords.ts` gives to `virtex_app` after migrating.', Joi.string()),
+  AI_ENGINE_DB_PASSWORD: perhaps('The password that same tool gives to `virtex_ai_engine`, the role of the forecasting engine.', Joi.string()),
   DB_SSL: given('Encrypt the connection with PostgreSQL. Needed whenever PostgreSQL is on another machine.', flag(false)),
   DB_SSL_REJECT_UNAUTHORIZED: given('Check the certificate of PostgreSQL. Turn it off only to look into a problem.', flag(true)),
   DB_SSL_CA: perhaps(
     'The authority that signed the certificate of the server: the path of its PEM file, or the PEM itself. The API, the ' +
       'migrations and the forecasting engine use it.',
-    text(),
+    Joi.string(),
     '/etc/ssl/certs/db-ca.pem',
   ),
   DB_POOL_SIZE: given(
@@ -44,7 +44,7 @@ export const DATABASE_VARIABLES = {
 export const REDIS_VARIABLES = {
   REDIS_URL: perhaps(
     'The address a managed Redis hands out. It wins over REDIS_HOST and the rest.',
-    text().uri({ scheme: ['redis', 'rediss'] }),
+    Joi.string().uri({ scheme: ['redis', 'rediss'] }),
     'rediss://user:password@cache.example.com:6380',
   ),
   REDIS_HOST: given(
@@ -53,9 +53,9 @@ export const REDIS_VARIABLES = {
     developmentDefault('localhost'),
   ),
   REDIS_PORT: given('The port Redis answers on.', Joi.number().port().default(6379)),
-  REDIS_USERNAME: perhaps('The user of Redis, when it has one.', text()),
-  REDIS_PASSWORD: perhaps('The password of Redis, when it has one.', text()),
+  REDIS_USERNAME: perhaps('The user of Redis, when it has one.', Joi.string()),
+  REDIS_PASSWORD: perhaps('The password of Redis, when it has one.', Joi.string()),
   REDIS_TLS: given('Encrypt the connection with Redis.', flag(false)),
-  REDIS_NAMESPACE: given('What every key starts with. Change it to share one Redis between environments.', text().default('virtex')),
+  REDIS_NAMESPACE: given('What every key starts with. Change it to share one Redis between environments.', Joi.string().default('virtex')),
   CACHE_TTL: given('How long the cache keeps what does not say otherwise, in milliseconds.', whole(600_000, { min: 0 })),
 };

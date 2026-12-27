@@ -1,6 +1,6 @@
 import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { FiscalSubmissionReconciler, reconcilerConcurrency } from './fiscal-submission.reconciler';
-import { useEnvironment } from '../../config/testing/environment';
+import { useEnvironment } from '../../config/testing/use-environment';
 
 /**
  * The reconciler's pass for one company (audit 2026-12-13, A-03 and F-02): it reads batch after

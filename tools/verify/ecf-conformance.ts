@@ -29,6 +29,7 @@ import {
 } from '../../apps/backend/api/src/app/einvoicing/regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/ecf-validator.service';
 import { EcfSignerService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/ecf-signer.service';
+import { environmentWith } from '../../apps/backend/api/src/app/config/testing/environment';
 import { CertificateVaultService } from '../../apps/backend/api/src/app/einvoicing/services/certificate-vault.service';
 import {
   municipalityCode,
@@ -183,9 +184,7 @@ async function main(): Promise<void> {
   // ── Signature ───────────────────────────────────────────────────────────────
   {
     const { pfx, password, certPem } = makeTestCertificate();
-    const vault = new CertificateVaultService({
-      get: (key: string) => (key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-prueba-para-certificados' : undefined),
-    } as never);
+    const vault = new CertificateVaultService(environmentWith({ SIGNING_CERT_ENCRYPTION_KEY: 'clave-de-prueba-para-certificados' }));
 
     check('el certificado sobrevive el cifrado en reposo', (await vault.decrypt(await vault.encrypt(pfx))).equals(pfx));
 

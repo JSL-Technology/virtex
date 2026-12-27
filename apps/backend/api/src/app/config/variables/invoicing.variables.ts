@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { byEnvironment, chosen, converted, developmentOnly, devSecret, given, isText, jsonObject, oneOf, perhaps, text, whole } from '../variable';
+import { byEnvironment, chosen, converted, developmentOnly, devSecret, given, isText, jsonObject, oneOf, perhaps, whole } from '../variable';
 
 /** `none`, or the codes of the countries. */
 const countries = (written: string): readonly string[] => {
@@ -20,16 +20,16 @@ export const INVOICING_VARIABLES = {
   SIGNING_CERT_ENCRYPTION_KEY: perhaps(
     'Encrypts the certificates companies sign their documents with, 16 characters at least. Without it, or without a ' +
       'KMS key, no electronic document can be issued.',
-    byEnvironment(Joi.string().min(16).default(devSecret('SIGNING_CERT_ENCRYPTION_KEY')), chosen(16).empty('')),
+    byEnvironment(Joi.string().min(16).default(devSecret('SIGNING_CERT_ENCRYPTION_KEY')), chosen(16)),
   ),
   SIGNING_CERT_ENCRYPTION_KEY_ID: given(
     'The name of SIGNING_CERT_ENCRYPTION_KEY. Each certificate says which key closed it: never change a name already used ' +
       '(docs/operacion/rotacion-clave-certificados-firma.md).',
-    text().pattern(KEY_ID).default('local-1'),
+    Joi.string().pattern(KEY_ID).default('local-1'),
   ),
-  SIGNING_CERT_KMS_KEY: perhaps('A key of AWS KMS, by its ARN or alias. When set it closes everything new, and SIGNING_CERT_ENCRYPTION_KEY only opens what it closed.', text()),
-  SIGNING_CERT_KMS_KEY_ID: given('The name of SIGNING_CERT_KMS_KEY, written with what it closes.', text().pattern(KEY_ID).default('kms-1')),
-  SIGNING_CERT_KMS_REGION: perhaps('The region of SIGNING_CERT_KMS_KEY, when it is not AWS_REGION.', text()),
+  SIGNING_CERT_KMS_KEY: perhaps('A key of AWS KMS, by its ARN or alias. When set it closes everything new, and SIGNING_CERT_ENCRYPTION_KEY only opens what it closed.', Joi.string()),
+  SIGNING_CERT_KMS_KEY_ID: given('The name of SIGNING_CERT_KMS_KEY, written with what it closes.', Joi.string().pattern(KEY_ID).default('kms-1')),
+  SIGNING_CERT_KMS_REGION: perhaps('The region of SIGNING_CERT_KMS_KEY, when it is not AWS_REGION.', Joi.string()),
   SIGNING_CERT_RETIRED_KEYS: perhaps(
     'Encryption keys of certificates that only open, until the nightly rotation has closed everything with the new one: a JSON object by name.',
     jsonObject('from key id to its secret or to {"kms": "<arn>"}', isRetiredKey),
@@ -50,7 +50,7 @@ export const INVOICING_VARIABLES = {
   EINVOICE_PROCESS_CREDENTIALS: perhaps(
     'Let the variables of a market (EINVOICE_<CC>_…) speak for the companies that saved no channel of their own. Only for the ' +
       'installation of a single company: with several, each one has its own in Settings.',
-    oneOf('allow').empty(''),
+    oneOf('allow'),
     'allow',
   ),
   FISCAL_RECONCILE_CONCURRENCY: given('Companies whose pending documents are looked after at once, each on its own connection.', whole(4, { min: 1, max: 16 })),
@@ -62,12 +62,12 @@ export const INVOICING_VARIABLES = {
     'Requests a minute to the public addresses that receive the documents of other issuers, for all companies together, per process.',
     whole(600, { min: 10, max: 100_000 }),
   ),
-  XE_API_ID: perhaps('Exchange rates of XE (https://currencydata.xe.com): the account. Unset: each company enters its own. Its free trial gives invented rates, and they are never stored.', text()),
-  XE_API_KEY: perhaps('The key of XE_API_ID. Required with it.', text().when('XE_API_ID', { is: Joi.exist(), then: Joi.required() })),
-  XE_API_BASE_URL: given('Where the XE exchange-rate service answers.', text().uri().default('https://xecdapi.xe.com/v1')),
+  XE_API_ID: perhaps('Exchange rates of XE (https://currencydata.xe.com): the account. Unset: each company enters its own. Its free trial gives invented rates, and they are never stored.', Joi.string()),
+  XE_API_KEY: perhaps('The key of XE_API_ID. Required with it.', Joi.string().when('XE_API_ID', { is: Joi.exist(), then: Joi.required() })),
+  XE_API_BASE_URL: given('Where the XE exchange-rate service answers.', Joi.string().uri().default('https://xecdapi.xe.com/v1')),
   BANXICO_SIE_TOKEN: perhaps(
     'The token of the Banco de México, for the official Mexican rate: https://www.banxico.org.mx/SieAPIRest/service/v1/token. ' +
       'Unset: Mexican companies enter it themselves.',
-    text(),
+    Joi.string(),
   ),
 };

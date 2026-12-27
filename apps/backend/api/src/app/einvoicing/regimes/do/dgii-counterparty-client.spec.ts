@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { CounterpartyServiceError, DgiiCounterpartyClient, rootElementOf, serviceUrl, tokenOf } from './dgii-counterparty-client';
 import { DgiiDirectoryService, DirectoryUnavailableError, entryOf } from './dgii-directory.service';
-import { useEnvironment } from '../../../config/testing/environment';
+import { useEnvironment } from '../../../config/testing/use-environment';
 
 /**
  * The HTTP side of delivering an e-CF to a buyer (audit 2026-12-12, N-01): the receptor's standard

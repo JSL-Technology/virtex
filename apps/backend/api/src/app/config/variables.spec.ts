@@ -1,6 +1,6 @@
 import type { Variables } from './testing/environment';
 import { devSecret } from './variable';
-import { CRYPTOGRAPHIC_SECRETS, environmentSchema, SECTIONS, VARIABLES } from './variables';
+import { CRYPTOGRAPHIC_SECRETS, FAMILIES, readVariables, SECTIONS, VARIABLES } from './variables';
 
 /**
  * The declarations decide whether the process starts. Two claims matter, and they pull against each
@@ -16,7 +16,7 @@ import { CRYPTOGRAPHIC_SECRETS, environmentSchema, SECTIONS, VARIABLES } from '.
  */
 
 /** The answer of the declarations, as `Environment` asks for it. */
-const check = (env: Variables) => environmentSchema.validate(env, { abortEarly: false, allowUnknown: true });
+const check = (env: Variables) => readVariables(env);
 /** The variables that keep the process from starting. */
 const keys = (env: Variables) => check(env).error?.details.map((detail) => String(detail.path[0])) ?? [];
 
@@ -513,7 +513,22 @@ describe('environment validation', () => {
       expect(keys({ ...productionEnv(), [key]: value })).toContain(key);
     });
 
-    it('takes a variable left empty in the file as not set', () => {
+    it.each(['', '  '])('takes any variable left empty (%j) for one that is not set', (nothing) => {
+      const names = Object.keys(VARIABLES).filter((name) => !['NODE_ENV', 'DB_PASSWORD'].includes(name));
+      const family = FAMILIES.flatMap(({ examples }) => Object.keys(examples));
+      const empty = Object.fromEntries([...names, ...family].map((name) => [name, nothing]));
+      for (const NODE_ENV of ['development', 'production']) {
+        const [unset, left] = [check({ NODE_ENV }), check({ NODE_ENV, ...empty })];
+        expect(left.value).toEqual(unset.value);
+        expect(left.error?.details.map(({ message }) => message)).toEqual(unset.error?.details.map(({ message }) => message));
+      }
+    });
+
+    it('takes an empty DB_PASSWORD for a role that signs in without one', () => {
+      expect(check({ NODE_ENV: 'development', DB_PASSWORD: '' }).value.DB_PASSWORD).toBe('');
+    });
+
+    it('gives an empty one its default', () => {
       expect(check({ ...productionEnv(), APP_NAME: '', MICROSOFT_TENANT: '', JWT_ACCESS_EXPIRATION: '' }).value).toMatchObject({
         APP_NAME: 'Virtex',
         MICROSOFT_TENANT: 'common',

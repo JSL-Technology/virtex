@@ -7,13 +7,13 @@
  * compiler, because `as never` is any type. A test takes `environmentWith({...})`, which goes through
  * the same declarations as a process.
  *
- * Caught: a class that receives the `Environment` and is given, in a test, something that does not come
- * from there.
+ * Caught: a class that receives the `Environment` and is given, in a test or in one of the verifiers of
+ * `tools/`, something that does not come from there.
  */
 import ts from 'typescript';
 
 const REAL = /\b(environmentWith|useEnvironment|processEnvironment)\(|\bnew Environment\(/;
-const TEST = /(\.spec|\.testing|\.eval)\.ts$|\/testing\/|\/ai-evaluation\//;
+const TEST = /(\.spec|\.testing|\.eval)\.ts$|\/testing\/|\/ai-evaluation\/|^tools\//;
 
 const parse = ({ path, text }) => ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
 function* nodes(node) {
@@ -55,7 +55,7 @@ function isReal(given, source, seen = new Set()) {
 export const rule = {
   id: 'test-settings',
   owner: '`environmentWith({...})` (`config/testing/environment.ts`)',
-  roots: ['apps/backend/api/src'],
+  roots: ['apps/backend/api/src', 'tools'],
   extensions: ['.ts'],
   tests: true,
   outside: [/\/database\/migrations\//],

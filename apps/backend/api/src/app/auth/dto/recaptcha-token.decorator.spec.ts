@@ -2,7 +2,7 @@ import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { LoginUserDto } from './login-user.dto';
 import { ForgotPasswordDto } from './forgot-password.dto';
-import { useEnvironment } from '../../config/testing/environment';
+import { useEnvironment } from '../../config/testing/use-environment';
 
 /**
  * `RECAPTCHA_DISABLED=true` is documented as the way to turn the bot check off, and
@@ -44,13 +44,22 @@ describe('IsRecaptchaToken', () => {
   });
 
   describe('when the check is on', () => {
-    it.each([
-      ['unset', undefined],
-      ['empty', ''],
-      ['false', 'false'],
-    ])('requires the token when RECAPTCHA_DISABLED is %s', async (_label, flag) => {
-      withFlag({ RECAPTCHA_DISABLED: flag });
+    it('requires the token when RECAPTCHA_DISABLED is false', async () => {
+      withFlag({ RECAPTCHA_DISABLED: 'false' });
       expect(await errorsFor(login())).toContain('recaptchaToken');
+    });
+
+    it.each([
+      ['unset', {}],
+      ['empty', { RECAPTCHA_DISABLED: '' }],
+    ])('is on in a deployment that leaves it %s', async (_label, flag) => {
+      withFlag({ NODE_ENV: 'production', ...flag });
+      expect(await errorsFor(login())).toContain('recaptchaToken');
+    });
+
+    it('is off in development, where no key can satisfy it', async () => {
+      withFlag({ NODE_ENV: 'development' });
+      expect(await errorsFor(login())).not.toContain('recaptchaToken');
     });
 
     it.each(['0', '1', 'no', 'yes', 'ture'])('refuses to guess what %s means: the process does not start', (flag) => {

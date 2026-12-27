@@ -1,7 +1,8 @@
 import { FiscalEnvironment } from '@virtex/shared/types';
 import { DgiiConfigService, dgiiEnvironmentOf } from './dgii-config.service';
 import { resolveDgiiEndpoints } from './dgii-endpoints';
-import { useEnvironment, type Variables } from '../../../config/testing/environment';
+import { type Variables } from '../../../config/testing/environment';
+import { useEnvironment } from '../../../config/testing/use-environment';
 
 /**
  * EINV-04 (audit 2026-10-31): the DGII environment was one per process, CerteCF when unset, so a

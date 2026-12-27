@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { SocketAuthenticator } from './socket-authenticator.service';
-import { useEnvironment } from '../../config/testing/environment';
+import { useEnvironment } from '../../config/testing/use-environment';
 
 /**
  * The socket handshake is authenticated exactly like an HTTP request, with real RS256 keys here —

@@ -491,7 +491,7 @@ Además, el correo de alta anunciaba un plazo (cinco minutos) y su enlace duraba
 **Qué cambió**
 - El entorno se lee una vez, en `config/environment.ts`. Una duración llega en milisegundos, una lista como lista y un sí o no como booleano.
 - Un valor mal escrito impide arrancar, y el mensaje dice qué variable es y qué se esperaba. El valor de un secreto no se repite nunca.
-- Una variable vacía es una variable sin poner.
+- Una variable vacía es una variable sin poner, y se decide una vez, antes de que ninguna regla la mire (`readVariables`). La ronda enseñó por qué: cada tipo de valor lo decía por su cuenta, un interruptor vacío no dejaba arrancar, y con `STRIPE_SECRET_KEY=` vacía desarrollo creía tener la clave de Stripe. Una prueba vacía todas y pide lo mismo que sin ninguna. La excepción es `DB_PASSWORD`: hay papeles que entran sin contraseña.
 - La sesión dura lo que dice `JWT_ACCESS_EXPIRATION`. `JWT_EXPIRATION_TIME` se retiró, y si un despliegue todavía la pone, el arranque avisa.
 - Cada correo dice lo que de verdad dura su enlace.
 - `.env.example` sale de las declaraciones, con `npm run docs:environment`.
@@ -507,7 +507,7 @@ Además, el correo de alta anunciaba un plazo (cinco minutos) y su enlace duraba
 
 **Control.** `verify:env-schema`: nadie lee `process.env` por su cuenta, ninguna variable declarada queda sin leer, `.env.example` dice lo mismo que las declaraciones, y ni el despliegue, ni el CI, ni las guías nombran una variable retirada o mal escrita.
 
-Las pruebas tampoco se fabrican ya la suya. Doce archivos daban a la clase que probaban una configuración inventada, `{ get: () => undefined } as never`, que el compilador acepta siempre: diez pruebas se rompieron al cambiar la de verdad y otras pasaban por casualidad, con valores que ningún servidor puede tener. Ahora usan `environmentWith({...})`, que pasa por las mismas declaraciones, y la regla `test-settings` de `verify:single-source` impide volver a inventarla.
+Las pruebas tampoco se fabrican ya la suya. Doce archivos daban a la clase que probaban una configuración inventada, `{ get: () => undefined } as never`, que el compilador acepta siempre: catorce pruebas se rompieron al cambiar la de verdad y otras pasaban por casualidad, con valores que ningún servidor puede tener. Ahora usan `environmentWith({...})`, que pasa por las mismas declaraciones, y la regla `test-settings` de `verify:single-source` impide volver a inventarla. La regla lee también los verificadores de `tools/`: el de conformidad del e-CF se fabricaba la suya, y dejó de funcionar cuando el nombre de la clave pasó a tener su valor en la declaración.
 
 Al compilar también las herramientas, que nadie comprobaba, salió una rota: el protocolo de certificación ante la DGII pedía un servicio que ya no existe y creaba la empresa sin sus libros en la misma operación. Las dos cosas están corregidas, y `verify:verifier-types` compila ahora todo `tools/`.
 

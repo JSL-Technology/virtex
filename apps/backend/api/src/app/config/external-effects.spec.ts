@@ -1,5 +1,6 @@
 import { externalEffectAllowed, ExternalEffect, ExternalEffectDisabledError, assertExternalEffectAllowed } from './external-effects';
-import { environmentWith, useEnvironment, type Variables } from './testing/environment';
+import { environmentWith, type Variables } from './testing/environment';
+import { useEnvironment } from './testing/use-environment';
 
 describe('external effects switch (FAC-EINV-02 / FE-CI-03)', () => {
   const inProcess = useEnvironment();

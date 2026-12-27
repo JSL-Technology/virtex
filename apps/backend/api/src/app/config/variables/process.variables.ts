@@ -2,7 +2,7 @@ import * as Joi from 'joi';
 import { parseExternalEffects } from '../external-effect-kinds';
 import { parseTrustProxy } from '../../shared/http/trust-proxy';
 import { parseProductUrls } from '../product-deployments';
-import { byEnvironment, converted, DEV_LIKE, developmentDefault, flag, given, list, oneOf, perhaps, text, whole } from '../variable';
+import { byEnvironment, converted, DEV_LIKE, developmentDefault, flag, given, list, oneOf, perhaps, whole } from '../variable';
 
 /** A page's origin, exactly as a browser sends it: with a path or a slash at the end it would match nobody. */
 const origins = (byDefault?: string) => list('origins (https://app.example.com)', /^[a-z][a-z0-9+.-]*:\/\/[^\s/]+$/i, byDefault);
@@ -31,14 +31,14 @@ export const PROCESS_VARIABLES = {
     'development',
   ),
   PORT: given('The port the API listens on.', Joi.number().port().default(3000)),
-  API_PREFIX: given('The path every route of the API hangs from.', text().default('api/v1')),
-  APP_NAME: given('What the product is called in its e-mails, authenticator apps and passkeys.', text().default('Virtex')),
+  API_PREFIX: given('The path every route of the API hangs from.', Joi.string().default('api/v1')),
+  APP_NAME: given('What the product is called in its e-mails, authenticator apps and passkeys.', Joi.string().default('Virtex')),
   API_PUBLIC_URL: given(
     'Where the API is reached from outside, with its prefix. Everything it hands out that must come back to it is ' +
       'built from this: the redirect addresses registered at each identity provider, the MCP endpoint and the signed ' +
       'links to stored files. Outside development it must be https: a link to a file is a credential for that file.',
     byEnvironment(
-      text().uri({ scheme: ['https', 'http'] }).default('http://localhost:3000/api/v1'),
+      Joi.string().uri({ scheme: ['https', 'http'] }).default('http://localhost:3000/api/v1'),
       Joi.string().uri({ scheme: ['https'] }).required(),
     ),
   ),
@@ -79,11 +79,11 @@ export const PROCESS_VARIABLES = {
     converted(parseProductUrls, '{}'),
     '{"retail":"https://retail.example.com"}',
   ),
-  APP_VERSION: given('The version this process is, published in the metrics. The release writes it in the image.', Joi.string().max(64).allow('').default('')),
-  GIT_COMMIT: given('The commit this process was built from, published in the metrics. The release writes it in the image.', Joi.string().max(64).allow('').default('')),
-  METRICS_TOKEN: perhaps('What the metrics scraper presents at `GET /metrics`, 24 characters at least. Unset: that address answers 404.', text().min(24)),
-  SWAGGER_USER: given('Who may read the API documentation outside production.', text().default('admin')),
-  SWAGGER_PASSWORD: given('The password of SWAGGER_USER. Unset: nobody reads the documentation.', Joi.string().allow('').default('')),
+  APP_VERSION: given('The version this process is, published in the metrics. The release writes it in the image.', Joi.string().max(64).default('')),
+  GIT_COMMIT: given('The commit this process was built from, published in the metrics. The release writes it in the image.', Joi.string().max(64).default('')),
+  METRICS_TOKEN: perhaps('What the metrics scraper presents at `GET /metrics`, 24 characters at least. Unset: that address answers 404.', Joi.string().min(24)),
+  SWAGGER_USER: given('Who may read the API documentation outside production.', Joi.string().default('admin')),
+  SWAGGER_PASSWORD: given('The password of SWAGGER_USER. Unset: nobody reads the documentation.', Joi.string().default('')),
   EXTERNAL_EFFECTS: given(
     'What this process may do to the outside world: `all`, `none`, or a list with `fiscal_authority` (send to a tax ' +
       'authority) and `reference_data` (read official exchange rates). In development, nothing: ' +

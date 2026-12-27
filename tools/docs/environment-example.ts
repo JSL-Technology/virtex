@@ -11,7 +11,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Schema } from 'joi';
-import { environmentSchema, SECTIONS } from '../../apps/backend/api/src/app/config/variables';
+import { readVariables, SECTIONS } from '../../apps/backend/api/src/app/config/variables';
 import { devSecret, type Variable } from '../../apps/backend/api/src/app/config/variable';
 
 export const EXAMPLE = join(__dirname, '..', '..', '.env.example');
@@ -25,7 +25,7 @@ const SOURCE = 'Written by `npm run docs:environment` from apps/backend/api/src/
 
 /** What the declarations give a process that sets nothing, and what they ask of it. */
 function unset(NODE_ENV: 'development' | 'production') {
-  const { value, error } = environmentSchema.validate({ NODE_ENV }, { abortEarly: false });
+  const { value, error } = readVariables({ NODE_ENV });
   return {
     values: value as unknown as Readonly<Record<string, unknown>>,
     required: new Set(error?.details.filter(({ type }) => type === 'any.required').map(({ path }) => String(path[0]))),

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { availabilityOf, DgiiServiceStatusService } from './dgii-service-status.service';
-import { environmentWith, useEnvironment } from '../../../config/testing/environment';
+import { environmentWith } from '../../../config/testing/environment';
+import { useEnvironment } from '../../../config/testing/use-environment';
 
 /** The DGII's status portal before retrying (lesson L-11; Estándares de Comportamiento §5). */
 describe('DgiiServiceStatusService', () => {

@@ -9,7 +9,8 @@ import { testExchangeRateResolver } from './exchange-rate-resolver.testing';
 import { OfficialRatesService, OfficialRateFeedRegistry } from './official-rates.service';
 import { OfficialRatesTransport, PublisherResponse } from './official-rates.transport';
 import { Environment } from '../config/environment';
-import { environmentWith, useEnvironment } from '../config/testing/environment';
+import { environmentWith } from '../config/testing/environment';
+import { useEnvironment } from '../config/testing/use-environment';
 
 /**
  * Official rates read from each market's publisher (FINB-03), against PostgreSQL.

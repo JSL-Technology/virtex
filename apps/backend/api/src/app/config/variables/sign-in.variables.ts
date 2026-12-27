@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { byEnvironment, chosen, developmentDefault, duration, flag, given, isText, jsonObject, list, perhaps, secret, text, whole } from '../variable';
+import { byEnvironment, chosen, developmentDefault, duration, flag, given, isText, jsonObject, list, perhaps, secret, whole } from '../variable';
 
 /** The keys. Each one has its own use, so that one that leaks opens one door. */
 export const SECRET_VARIABLES = {
@@ -18,19 +18,19 @@ export const SECRET_VARIABLES = {
   ENCRYPTION_SECRET_PREVIOUS: perhaps(
     'The outgoing one during a rotation. It only decrypts: what is touched is written again with the new one. Remove it ' +
       'when nothing old is left.',
-    chosen(32, 'Remove it or set the real previous value').empty(''),
+    chosen(32, 'Remove it or set the real previous value'),
   ),
   AUTH_SALT: given('The salt the encryption keys are derived with, 16 characters at least.', secret('AUTH_SALT', 16)),
   RS_PRIVATE_KEY: perhaps(
     'The private key access tokens are signed with, in PEM; the line breaks may be written `\\n`. Required in production; ' +
       'in development one is made up at each start. `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem`.',
-    Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: text() }) as Joi.AnySchema<string>,
+    Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: Joi.string() }) as Joi.AnySchema<string>,
   ),
   RS_PUBLIC_KEY: perhaps(
     'The public half of RS_PRIVATE_KEY: `openssl rsa -in private.pem -pubout -out public.pem`.',
-    Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: text() }) as Joi.AnySchema<string>,
+    Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: Joi.string() }) as Joi.AnySchema<string>,
   ),
-  RS_KEY_ID: given('The name of RS_PRIVATE_KEY. It changes when the key does.', text().default('key-1')),
+  RS_KEY_ID: given('The name of RS_PRIVATE_KEY. It changes when the key does.', Joi.string().default('key-1')),
   RS_RETIRED_PUBLIC_KEYS: perhaps(
     'The public halves of the keys before RS_PRIVATE_KEY, a JSON object by name: they still verify and sign nothing. Take each ' +
       'one out once the longest access token it signed is over.',
@@ -78,7 +78,7 @@ export const SESSION_VARIABLES = {
   AUTH_SIMULATED_DELAY_MS: given('How long signing in takes at least, in milliseconds, so that it does not say which accounts exist.', whole(500, { min: 0, max: 10_000 })),
   AUTH_DUMMY_PASSWORD_HASH: given(
     'The hash checked when there is no such account, so that it takes as long. It is no secret.',
-    text().default('$argon2id$v=19$m=65536,t=3,p=4$nQX58JdpAHj04FlImXHVGg$KqRBXlHTOlTtTorAd6friuDAvPPmpa+0E7cDUf/5p9I'),
+    Joi.string().default('$argon2id$v=19$m=65536,t=3,p=4$nQX58JdpAHj04FlImXHVGg$KqRBXlHTOlTtTorAd6friuDAvPPmpa+0E7cDUf/5p9I'),
   ),
   AUTH_PASSWORD_BREACH_CHECK: given(
     'Refuse a password found in known leaks (Have I Been Pwned). Only the first five characters of its hash leave the ' +
@@ -105,30 +105,30 @@ export const SESSION_VARIABLES = {
   ),
   RECAPTCHA_V3_SECRET_KEY: perhaps(
     'The secret key of reCAPTCHA v3. Required while the check is on.',
-    Joi.when('RECAPTCHA_DISABLED', { is: true, then: text(), otherwise: Joi.string().required() }) as Joi.AnySchema<string>,
+    Joi.when('RECAPTCHA_DISABLED', { is: true, then: Joi.string(), otherwise: Joi.string().required() }) as Joi.AnySchema<string>,
   ),
 };
 
 /** Signing in with somebody else's account, and the messages with a code. */
 export const IDENTITY_VARIABLES = {
-  GOOGLE_CLIENT_ID: perhaps('Sign in with Google: https://console.cloud.google.com/apis/credentials. Unset: it is not offered.', text()),
-  GOOGLE_CLIENT_SECRET: perhaps('The secret of GOOGLE_CLIENT_ID.', text()),
-  GOOGLE_CALLBACK_URL: perhaps('The address registered there, exactly.', text().uri(), 'http://localhost:3000/api/v1/auth/google/callback'),
+  GOOGLE_CLIENT_ID: perhaps('Sign in with Google: https://console.cloud.google.com/apis/credentials. Unset: it is not offered.', Joi.string()),
+  GOOGLE_CLIENT_SECRET: perhaps('The secret of GOOGLE_CLIENT_ID.', Joi.string()),
+  GOOGLE_CALLBACK_URL: perhaps('The address registered there, exactly.', Joi.string().uri(), 'http://localhost:3000/api/v1/auth/google/callback'),
   MICROSOFT_CLIENT_ID: perhaps(
     'Sign in with Microsoft: https://entra.microsoft.com, App registrations. Add `email` and `xms_edov` as optional ' +
       'claims of the ID token: without `xms_edov` nothing says that the address belongs to the person, and a Microsoft ' +
       'account can never be linked to an existing one.',
-    text(),
+    Joi.string(),
   ),
-  MICROSOFT_CLIENT_SECRET: perhaps('The secret of MICROSOFT_CLIENT_ID.', text()),
-  MICROSOFT_CALLBACK_URL: perhaps('The address registered there, exactly.', text().uri(), 'http://localhost:3000/api/v1/auth/microsoft/callback'),
+  MICROSOFT_CLIENT_SECRET: perhaps('The secret of MICROSOFT_CLIENT_ID.', Joi.string()),
+  MICROSOFT_CALLBACK_URL: perhaps('The address registered there, exactly.', Joi.string().uri(), 'http://localhost:3000/api/v1/auth/microsoft/callback'),
   MICROSOFT_TENANT: given(
     'Whose Microsoft accounts may enter: `common` (work and personal), `organizations` (work), `consumers` (personal) or the identifier of one company.',
-    text().default('common'),
+    Joi.string().default('common'),
   ),
-  TWILIO_ACCOUNT_SID: perhaps('The Twilio account that sends codes by SMS. Unset: in development they are written to a folder.', text()),
-  TWILIO_AUTH_TOKEN: perhaps('The token of TWILIO_ACCOUNT_SID.', text()),
-  TWILIO_PHONE_NUMBER: perhaps('The number the messages are sent from.', text(), '+18095550100'),
+  TWILIO_ACCOUNT_SID: perhaps('The Twilio account that sends codes by SMS. Unset: in development they are written to a folder.', Joi.string()),
+  TWILIO_AUTH_TOKEN: perhaps('The token of TWILIO_ACCOUNT_SID.', Joi.string()),
+  TWILIO_PHONE_NUMBER: perhaps('The number the messages are sent from.', Joi.string(), '+18095550100'),
   // US, Canada, Dominican Republic, Puerto Rico (1); Mexico, Colombia, Chile, Peru, Panama, Costa Rica, Argentina,
   // Brazil, Ecuador, Uruguay, Paraguay, Bolivia, Guatemala, El Salvador, Honduras, Nicaragua and Venezuela.
   SMS_ALLOWED_COUNTRY_CODES: given(
@@ -137,5 +137,5 @@ export const IDENTITY_VARIABLES = {
     list('calling codes', /^\d{1,7}$/, '1,52,57,56,51,507,506,54,55,593,598,595,591,502,503,504,505,58'),
   ),
   SMS_GLOBAL_DAILY_LIMIT: given('SMS a day for the whole platform: far above normal, far below a surprising bill.', whole(2_000, { min: 1 })),
-  SMS_OUTBOX_DIR: given('Where development writes the SMS it does not send.', text().default('tmp/sms-outbox')),
+  SMS_OUTBOX_DIR: given('Where development writes the SMS it does not send.', Joi.string().default('tmp/sms-outbox')),
 };

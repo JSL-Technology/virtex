@@ -74,17 +74,32 @@ export const RETIRED: Readonly<Record<string, string>> = {
   BASE_CURRENCY: 'each company has its own currency',
   SAAS_SUPPORTED_CURRENCIES: 'a currency is offered once every plan has a price in it (SAAS_PRICE_<PLAN>_<CURRENCY>)',
   NEXT_PUBLIC_RECAPTCHA_V3_SITE_KEY: 'the site key belongs to the web client, which is built with it',
-  ECF_CERT_ENCRYPTION_KEY: 'it is SIGNING_CERT_ENCRYPTION_KEY',
-  ECF_ALLOW_TEST_CERTIFICATES: 'it is SIGNING_ALLOW_TEST_CERTIFICATES',
-  DGII_ECF_ENVIRONMENT: 'it is EINVOICE_DO_ENVIRONMENT',
-  DGII_ECF_HTTP_TIMEOUT_MS: 'it is EINVOICE_TIMEOUT_MS',
 };
 
 /** What decides whether the process starts, built from the declarations. */
-export const environmentSchema: Joi.ObjectSchema<EnvironmentValues> = FAMILIES.reduce(
+const environmentSchema: Joi.ObjectSchema<EnvironmentValues> = FAMILIES.reduce(
   (schema, { pattern, schema: value }) => schema.pattern(pattern, value),
   Joi.object<EnvironmentValues>(Object.fromEntries(Object.entries(VARIABLES).map(([name, { schema }]) => [name, schema]))),
 );
+
+/**
+ * What a process is given, checked against the declarations: every variable converted and with its
+ * default, and what is wrong with the ones that are.
+ *
+ * A line left empty (`NAME=`) is one nobody wrote a value on, so the variable is not set. Decided
+ * here, before any rule looks: each kind of value used to say on its own what an empty one meant, and
+ * a switch said it was not valid, so a copied `.env.example` could stop the start.
+ */
+export function readVariables(source: Readonly<Record<string, string | undefined>>): Joi.ValidationResult<EnvironmentValues> {
+  const declared: Readonly<Record<string, Variable>> = VARIABLES;
+  const written = Object.entries(source).filter(([name, value]) => value?.trim() || (value !== undefined && Object.hasOwn(declared, name) && declared[name].emptyIsAValue));
+  return environmentSchema.validate(Object.fromEntries(written), {
+    abortEarly: false,
+    allowUnknown: true,
+    // Joi's own sentence quotes what was given, and the id of a key is where its key gets pasted.
+    messages: { 'string.pattern.base': '{{#label}} does not have the form {{#regex}}' },
+  });
+}
 
 /** Every secret that gets a generated development value. Exported so that the tests can sweep them. */
 export const CRYPTOGRAPHIC_SECRETS = [

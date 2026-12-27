@@ -1,4 +1,4 @@
-import { useEnvironment } from '../config/testing/environment';
+import { useEnvironment } from '../config/testing/use-environment';
 import { AuthConfig, tokenLifetime } from './auth.config';
 
 describe('AuthConfig', () => {

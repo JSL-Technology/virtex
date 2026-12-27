@@ -1,9 +1,9 @@
 import * as Joi from 'joi';
 import { MALWARE_SCANNER_ENGINES } from '../../common/uploads/scanning/malware-scanner';
-import { byEnvironment, given, oneOf, perhaps, text, whole } from '../variable';
+import { byEnvironment, given, oneOf, perhaps, whole } from '../variable';
 
 /** Mandatory when the files live in S3, whatever the environment. */
-const neededForS3 = () => Joi.when('STORAGE_DRIVER', { is: 's3', then: Joi.string().required(), otherwise: text() }) as Joi.AnySchema<string>;
+const neededForS3 = () => Joi.when('STORAGE_DRIVER', { is: 's3', then: Joi.string().required(), otherwise: Joi.string() }) as Joi.AnySchema<string>;
 
 /** Where the files people send are kept, and who checks them first. */
 export const FILE_VARIABLES = {
@@ -23,7 +23,7 @@ export const FILE_VARIABLES = {
         }),
     ),
   ),
-  STORAGE_LOCAL_DIR: given('The folder of the `local` driver. Nothing serves it.', text().default('tmp/storage')),
+  STORAGE_LOCAL_DIR: given('The folder of the `local` driver. Nothing serves it.', Joi.string().default('tmp/storage')),
   STORAGE_LINK_TTL_SECONDS: given(
     'How long the link to a stored file works at least, in seconds, and twice as long at most: the same file keeps the ' +
       'same link for a while, so that the browser can keep its copy.',
@@ -31,13 +31,13 @@ export const FILE_VARIABLES = {
   ),
   AWS_S3_BUCKET_NAME: perhaps('The private bucket the files are kept in. Required with `s3`.', neededForS3(), 'virtex-files'),
   AWS_REGION: perhaps('The region of the bucket. Required with `s3`.', neededForS3(), 'us-east-1'),
-  AWS_ACCESS_KEY_ID: perhaps('A fixed key of AWS, with its secret or not at all. On AWS leave both unset: the role of the task gives the access.', text()),
+  AWS_ACCESS_KEY_ID: perhaps('A fixed key of AWS, with its secret or not at all. On AWS leave both unset: the role of the task gives the access.', Joi.string()),
   AWS_SECRET_ACCESS_KEY: perhaps(
     'The secret of AWS_ACCESS_KEY_ID.',
     Joi.when('AWS_ACCESS_KEY_ID', {
       is: Joi.exist(),
       then: Joi.string().required(),
-      otherwise: text()
+      otherwise: Joi.string()
         .forbidden()
         .messages({ 'any.unknown': 'AWS_SECRET_ACCESS_KEY is set without AWS_ACCESS_KEY_ID: set both, or neither to use the role of the task.' }),
     }) as Joi.AnySchema<string>,
@@ -57,10 +57,10 @@ export const FILE_VARIABLES = {
         }),
     ),
   ),
-  CLAMD_SOCKET: perhaps('The Unix socket of clamd. It wins over CLAMD_HOST.', text(), '/run/clamav/clamd.ctl'),
+  CLAMD_SOCKET: perhaps('The Unix socket of clamd. It wins over CLAMD_HOST.', Joi.string(), '/run/clamav/clamd.ctl'),
   CLAMD_HOST: perhaps(
     'Where clamd answers. Required with `clamav` unless the socket is set.',
-    text()
+    Joi.string()
       .hostname()
       .when('MALWARE_SCANNER', {
         is: 'clamav',

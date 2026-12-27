@@ -1,8 +1,8 @@
 import { config as loadFiles } from 'dotenv';
 import {
-  environmentSchema,
   FAMILIES,
   isDeclared,
+  readVariables,
   RETIRED,
   VARIABLES,
   type EnvironmentValues,
@@ -37,12 +37,7 @@ export class Environment {
 
   constructor(source: Readonly<Record<string, string | undefined>>) {
     this.source = { ...source };
-    const { value, error } = environmentSchema.validate(this.source, {
-      abortEarly: false,
-      allowUnknown: true,
-      // Joi's own sentence quotes what was given, and the id of a key is where its key gets pasted.
-      messages: { 'string.pattern.base': '{{#label}} does not have the form {{#regex}}' },
-    });
+    const { value, error } = readVariables(this.source);
     this.values = value as unknown as Record<string, unknown>;
     for (const detail of error?.details ?? []) {
       const name = String(detail.path[0]);

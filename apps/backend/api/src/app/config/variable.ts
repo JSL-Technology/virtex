@@ -16,6 +16,8 @@ export interface Variable<T = unknown> {
   readonly about: string;
   /** What `.env.example` shows when the default says nothing: the shape of a value. */
   readonly example?: string;
+  /** An empty value says something. For all the others, an empty one is one that is not set (`variables.ts`). */
+  readonly emptyIsAValue?: true;
   /** Exists only for the compiler. */
   readonly value?: T;
 }
@@ -28,6 +30,11 @@ export function given<T>(about: string, schema: Joi.AnySchema<T>, example?: stri
 /** It may be unset, and whoever reads it says what happens then. */
 export function perhaps<T>(about: string, schema: Joi.AnySchema<T>, example?: string): Variable<T | undefined> {
   return { about, schema, example };
+}
+
+/** The process always has a value for it, and an empty one is a value like any other. */
+export function givenEvenEmpty<T>(about: string, schema: Joi.AnySchema<T>, example?: string): Variable<T> {
+  return { about, schema, example, emptyIsAValue: true };
 }
 
 /**
@@ -65,9 +72,6 @@ export const whole = (byDefault: number, { min, max }: { min: number; max?: numb
   return max === undefined ? schema : schema.max(max);
 };
 
-/** Text that says nothing when it is left empty in the file. */
-export const text = (): Joi.StringSchema => Joi.string().empty('');
-
 /** A closed list of words. */
 export const oneOf = <const V extends string>(...values: readonly V[]): Joi.StringSchema<V> => Joi.string<V>().valid(...values);
 
@@ -79,7 +83,6 @@ export const oneOf = <const V extends string>(...values: readonly V[]): Joi.Stri
  */
 export const converted = <T>(parse: (written: string) => T, byDefault?: string): Joi.AnySchema<T> => {
   const schema = Joi.any()
-    .empty(Joi.string().trim().valid(''))
     .custom((written: unknown) => parse(String(written)))
     .messages({ 'any.custom': '{{#label}} {{#error.message}}' });
   if (byDefault === undefined) return schema;
