@@ -32,18 +32,11 @@ import { MembershipService } from '../../organizations/services/membership.servi
 import { UserCacheService } from '../modules/user-cache.service';
 import { canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
 import { RegistrationPaymentPort } from '../ports/registration-payment.port';
+import type { PaidSubscription } from '../../contracts/registration/paid-signup.contract';
 import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } from '../../i18n/localized.exception';
 import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
 import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
-
-/** Subscription facts captured from Stripe when a pending registration is completed. */
-export interface CompletedSubscriptionInfo {
-  customerId: string;
-  subscriptionId: string | null;
-  status: string;
-  currentPeriodEnd: Date | null;
-}
 
 /**
  * The acceptance of the Terms and the Privacy policy as the signup gave it (QA C-07).
@@ -825,10 +818,10 @@ export class RegistrationService {
   /**
    * Payment-first signup step 2: materializes the account from a pending
    * registration once payment is confirmed, assigns the plan + subscription
-   * facts, and marks the pending row completed. Idempotent: if the account was
-   * already created (e.g. webhook + redirect race), returns the existing user.
+   * facts, and marks the pending row completed. Idempotent: the webhook and the browser coming
+   * back both call it, and whoever arrives second gets the account the first one created.
    */
-  async completePendingRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
+  async completePendingRegistration(pendingId: string, subscription: PaidSubscription): Promise<User> {
     try {
       return await this.materializePaidRegistration(pendingId, subscription);
     } catch (error) {
@@ -845,16 +838,34 @@ export class RegistrationService {
     }
   }
 
+  /** The payment provider's word that a signup was paid; see `PaidSignupSettler`. */
+  async settlePaidSignup(pendingId: string, subscription: PaidSubscription): Promise<'created' | 'refunded'> {
+    try {
+      await this.completePendingRegistration(pendingId, subscription);
+      return 'created';
+    } catch (error) {
+      // Still waiting for an account: the failure could not even be written down, so nothing was
+      // returned either. Not this caller's to swallow.
+      if (await this.pendingRegistrationRepository.existsBy({ id: pendingId, status: PendingRegistrationStatus.PENDING })) throw error;
+      return 'refunded';
+    }
+  }
+
   /**
    * Mark a paid signup as unrecoverable and undo its charge.
    *
    * Leaves the row in `FAILED` with the reason and the subscription id on it, so the charge is a
    * work item somebody can resolve rather than an invisible loss. The row is deliberately NOT
    * deleted: it is the only record that this person paid.
+   *
+   * Moving the row out of `PENDING` is what earns the right to refund: it happens once, so two
+   * callers that failed together return the money once, and nobody returns the money of a signup
+   * that somebody else completed. When it cannot be written, nothing is refunded and the signup
+   * stays pending, for the next delivery to decide with the database there.
    */
   private async recordMaterializationFailure(
     pendingId: string,
-    subscription: CompletedSubscriptionInfo,
+    subscription: PaidSubscription,
     error: Error,
   ): Promise<void> {
     this.logger.error(
@@ -868,7 +879,7 @@ export class RegistrationService {
     );
 
     try {
-      await this.pendingRegistrationRepository.update(
+      const { affected } = await this.pendingRegistrationRepository.update(
         { id: pendingId, status: PendingRegistrationStatus.PENDING },
         {
           status: PendingRegistrationStatus.FAILED,
@@ -876,11 +887,15 @@ export class RegistrationService {
           orphanedSubscriptionId: subscription.subscriptionId,
         },
       );
+      // Settled by somebody else. A signup that is gone altogether was paid after it expired, and
+      // that charge has nobody else to return it.
+      if (!affected && (await this.pendingRegistrationRepository.existsBy({ id: pendingId }))) return;
     } catch (updateError) {
       this.logger.error(
         { event: 'registration_failure_not_recorded', pendingId },
         `Could not record the failure: ${(updateError as Error).message}`,
       );
+      return;
     }
 
     if (subscription.subscriptionId) {
@@ -903,15 +918,22 @@ export class RegistrationService {
     }
   }
 
-  private async materializePaidRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
+  private async materializePaidRegistration(pendingId: string, subscription: PaidSubscription): Promise<User> {
     return this.dataSource.transaction(async (manager) => {
-      const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId } });
+      // Locked: the Stripe webhook and the browser's confirm call arrive within the same second, and
+      // the second one waits here for what the first one did. Reading without the lock, both found a
+      // signup nobody had completed, and the loser's collision with the company the winner had just
+      // created was taken for a failed signup — and refunded.
+      const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId }, lock: { mode: 'pessimistic_write' } });
       if (!pending) {
         throw new BadRequestError('auth.pending_registration_not_found_has_expired');
       }
+      // Its subscription was cancelled and the money returned: there is nothing left to open on.
+      if (pending.status === PendingRegistrationStatus.FAILED) {
+        throw new ConflictError('auth.registration_failed_payment_returned');
+      }
 
-      // Idempotency: the Stripe webhook and the browser's confirm call race each other, and both
-      // land here. The question is whether THIS signup has already produced its organization —
+      // Idempotency. The question is whether THIS signup has already produced its organization —
       // not whether a user with this email exists anywhere, which is what it used to ask and
       // which now has a legitimate "yes" for every customer registering a second company.
       if (pending.organizationId) {

@@ -62,7 +62,8 @@ describe('RegistrationService', () => {
     create: jest.fn(),
     save: jest.fn(),
     findOne: jest.fn(),
-    update: jest.fn(),
+    update: jest.fn(async () => ({ affected: 1 })),
+    existsBy: jest.fn(async () => true),
   };
 
   const mockEventEmitter = {

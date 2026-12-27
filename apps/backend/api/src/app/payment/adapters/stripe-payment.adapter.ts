@@ -23,7 +23,7 @@ import type { Plan } from '../../saas/entities/plan.entity';
 import { SaasService } from '../../saas/saas.service';
 import { SAAS_PLANS, minorUnitFactor } from '../../saas/saas.config';
 import { PlanChangeReason } from '../../saas/plan-change';
-import { RegistrationPaymentCompletedEvent } from '../events/registration-payment-completed.event';
+import { PaidSignupRegistry } from '../../contracts/registration/paid-signup.contract';
 import { BadRequestError, ConflictError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import { knownMarket } from '../../markets';
 import { BillingStateService, type SubscriptionSnapshot } from '../billing-state.service';
@@ -57,6 +57,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     private readonly saasService: SaasService,
     private readonly billingState: BillingStateService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly paidSignups: PaidSignupRegistry,
   ) {}
 
   priceIdFor(
@@ -796,20 +797,16 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       return;
     }
 
-    // Payment-first signup: no organization exists yet. The auth side materializes the account
-    // from the pending registration, and it is awaited here, before this transaction records the
-    // event: if the account cannot be created the event is not marked processed and Stripe
-    // delivers it again. Idempotent there.
+    // Payment-first signup: no organization exists yet. Identity ends the signup — an account, or
+    // the money back — before this transaction records the event. While it can do neither it throws,
+    // the event is not marked processed and Stripe delivers it again. Idempotent there.
     if (metadata['pendingRegistrationId']) {
-      await this.eventEmitter.emitAsync(
-        'registration.payment_completed',
-        new RegistrationPaymentCompletedEvent(metadata['pendingRegistrationId'], {
-          customerId,
-          subscriptionId: subscription.id,
-          status: subscription.status,
-          currentPeriodEnd: this.periodEndOf(subscription),
-        }),
-      );
+      await this.paidSignups.settle(metadata['pendingRegistrationId'], {
+        customerId,
+        subscriptionId: subscription.id,
+        status: subscription.status,
+        currentPeriodEnd: this.periodEndOf(subscription),
+      });
       return;
     }
 

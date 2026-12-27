@@ -322,7 +322,8 @@ describeWithDb('billing state is recorded on the subscription, for every company
       asApplication as never,
       saas,
       billing,
-      { emit: jest.fn(), emitAsync: jest.fn() } as never,
+      { emit: jest.fn() } as never,
+      {} as never,
     );
     const before = (await history(parentId)).length;
 

@@ -30,7 +30,7 @@ import { PendingRegistration } from './entities/pending-registration.entity';
 import { LegalAcceptance } from './entities/legal-acceptance.entity';
 import { AccountUnlockService } from './services/account-unlock.service';
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
-import { RegistrationPaymentListener } from './listeners/registration-payment.listener';
+import { PaidSignupProvider } from './services/paid-signup.provider';
 import { TwoFactorAuthService } from './services/two-factor-auth.service';
 import { PasswordRecoveryService } from './services/password-recovery.service';
 import { WebAuthnService } from './services/webauthn.service';
@@ -165,7 +165,7 @@ import { KeyManagementModule } from './services/key-management.module';
     // and never read — leaving the personal data of people who never became customers on record
     // indefinitely.
     PendingRegistrationCleanupService,
-    RegistrationPaymentListener,
+    PaidSignupProvider,
     TwoFactorAuthService,
     PasswordRecoveryService,
     // Lifts a sign-in lockout from a link e-mailed to the owner (QA C-09).

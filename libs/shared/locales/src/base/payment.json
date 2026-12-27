@@ -15,7 +15,7 @@
     "pt": "Não foi possível criar a sessão de pagamento."
   },
   "payment.missing_stripe_signature_header": {
-    "es": "Missing stripe-signature header.",
+    "es": "Al aviso de pago le falta su firma.",
     "en": "The stripe-signature header is missing.",
     "pt": "Falta o cabeçalho stripe-signature."
   },
@@ -38,6 +38,11 @@
     "es": "No se encontró la organización.",
     "en": "The organization was not found.",
     "pt": "A organização não foi encontrada."
+  },
+  "payment.paid_signup_nobody_settles": {
+    "es": "El servidor todavía no puede crear la cuenta de un registro pagado.",
+    "en": "The server cannot create the account of a paid signup yet.",
+    "pt": "O servidor ainda não consegue criar a conta de um cadastro pago."
   },
   "payment.payment_session_does_not_belong_organization": {
     "es": "La sesión de pago no corresponde a esta organización.",
@@ -105,7 +110,7 @@
     "pt": "O webhook de pagamentos não está configurado."
   },
   "payment.webhook_signature_verification_failed": {
-    "es": "Webhook signature verification failed",
+    "es": "No se pudo verificar la firma del aviso de pago.",
     "en": "The webhook signature could not be verified.",
     "pt": "Não foi possível verificar a assinatura do webhook."
   },

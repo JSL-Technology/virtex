@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { PaidSignupRegistry } from '../../contracts/registration/paid-signup.contract';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { BadRequestException, ConflictException } from '@nestjs/common';
@@ -55,7 +56,8 @@ describe('StripePaymentAdapter', () => {
     planForPrice: jest.fn(async (priceId?: string | null) => (priceId ? plansByPrice[priceId] ?? null : null)),
     getPlans: jest.fn().mockResolvedValue([]),
   };
-  const eventEmitter = { emit: jest.fn(), emitAsync: jest.fn() };
+  const eventEmitter = { emit: jest.fn() };
+  const paidSignups = { settle: jest.fn(async (): Promise<'created' | 'refunded'> => 'created') };
 
   /** A subscription as the control plane keeps it. */
   interface HeldSubscription {
@@ -183,6 +185,7 @@ describe('StripePaymentAdapter', () => {
         { provide: DataSource, useValue: dataSource },
         { provide: SaasService, useValue: saasService },
         { provide: EventEmitter2, useValue: eventEmitter },
+        { provide: PaidSignupRegistry, useValue: paidSignups },
       ],
     }).compile();
 
@@ -452,6 +455,22 @@ describe('StripePaymentAdapter', () => {
       expect(billed.externalSubscriptionId).toBe('sub_new');
       expect(subscriptions.changePlan).toHaveBeenCalledWith(manager, billed, pro, { reason: PlanChangeReason.CHECKOUT, changedBy: 'user-1' });
       expect(order).toEqual(['commit', 'invalidate:org-1', 'invalidate:org-2']);
+    });
+
+    it('hands a paid signup to identity, and is delivered again while nobody could end it', async () => {
+      const signup = {
+        id: 'evt_signup',
+        type: 'checkout.session.completed',
+        data: { object: { id: 'cs_2', customer: 'cus_9', subscription: 'sub_new', metadata: { pendingRegistrationId: 'pending-1' } } },
+      };
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription({ id: 'sub_new', prices: ['price_pro'] }));
+
+      // As an event, what the listener threw was logged and lost: the webhook answered «processed».
+      paidSignups.settle.mockRejectedValueOnce(new Error('connection lost'));
+      await expect(signedEvent(signup as never)).rejects.toThrow('connection lost');
+
+      await expect(signedEvent({ ...signup, id: 'evt_signup_again' } as never)).resolves.toMatchObject({ processed: true });
+      expect(paidSignups.settle).toHaveBeenLastCalledWith('pending-1', expect.objectContaining({ customerId: 'cus_9', subscriptionId: 'sub_new' }));
     });
 
     it('does not apply a checkout paid by a customer other than the organization’s', async () => {
