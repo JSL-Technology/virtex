@@ -9,16 +9,6 @@
     "en": "The list of account IDs cannot be empty.",
     "pt": "A lista de IDs de conta não pode estar vazia."
   },
-  "validation.change_password.current_password_cannot_empty": {
-    "es": "La contraseña actual no puede estar vacía.",
-    "en": "The current password cannot be empty.",
-    "pt": "A senha atual não pode ficar vazia."
-  },
-  "validation.change_password.new_password_cannot_empty": {
-    "es": "La nueva contraseña no puede estar vacía.",
-    "en": "The new password cannot be empty.",
-    "pt": "A nova senha não pode ficar vazia."
-  },
   "validation.close_period.accounting_period_id_required": {
     "es": "El ID del período contable es obligatorio.",
     "en": "The accounting period ID is required.",
@@ -1714,20 +1704,20 @@
     "en": "The email cannot be longer than 254 characters (RFC 5321).",
     "pt": "O e-mail não pode ter mais de 254 caracteres (RFC 5321)."
   },
-  "validation.login_user.password_cannot_empty": {
-    "es": "La contraseña no puede estar vacía.",
-    "en": "The password cannot be empty.",
-    "pt": "A senha não pode ficar vazia."
-  },
-  "validation.login_user.password_must_text": {
-    "es": "La contraseña debe ser un texto.",
-    "en": "The password must be text.",
-    "pt": "A senha deve ser texto."
-  },
   "validation.merge_accounts.reason_merge_required": {
     "es": "Se requiere una razón para la fusión.",
     "en": "A reason for the merge is required.",
     "pt": "É necessário informar o motivo da fusão."
+  },
+  "validation.password.given": {
+    "es": "Escribe tu contraseña.",
+    "en": "Enter your password.",
+    "pt": "Digite sua senha."
+  },
+  "validation.password.new": {
+    "es": "La contraseña debe tener entre {{min}} y {{max}} caracteres, con una mayúscula, una minúscula y un número o símbolo.",
+    "en": "The password must have between {{min}} and {{max}} characters, with an upper-case letter, a lower-case letter and a number or symbol.",
+    "pt": "A senha deve ter entre {{min}} e {{max}} caracteres, com uma letra maiúscula, uma minúscula e um número ou símbolo."
   },
   "validation.payment.billing_period_not_valid": {
     "es": "El período de facturación no es válido.",
@@ -1879,15 +1869,15 @@
     "en": "The subscription does not point to a browser push service.",
     "pt": "A subscrição não aponta para um serviço de notificações de um navegador."
   },
-  "validation.reclassification_entry.ledger_id_ledger_id_required": {
-    "es": "El ID del libro contable (ledgerId) es obligatorio.",
-    "en": "The ledger ID (ledgerId) is required.",
-    "pt": "O ID do livro contábil (ledgerId) é obrigatório."
-  },
   "validation.received_answer.verdict_not_known": {
     "es": "Indica si aceptas o rechazas el comprobante.",
     "en": "State whether you accept or reject the document.",
     "pt": "Indique se aceita ou rejeita o documento."
+  },
+  "validation.reclassification_entry.ledger_id_ledger_id_required": {
+    "es": "El ID del libro contable (ledgerId) es obligatorio.",
+    "en": "The ledger ID (ledgerId) is required.",
+    "pt": "O ID do livro contábil (ledgerId) é obrigatório."
   },
   "validation.regional_format.date_order": {
     "es": "El orden de la fecha no es válido.",
@@ -2029,16 +2019,6 @@
     "en": "The organization name must be text.",
     "pt": "O nome da organização deve ser texto."
   },
-  "validation.register_user.password_cannot_empty": {
-    "es": "La contraseña no puede estar vacía.",
-    "en": "The password cannot be empty.",
-    "pt": "A senha não pode ficar vazia."
-  },
-  "validation.register_user.password_must_text": {
-    "es": "La contraseña debe ser un texto.",
-    "en": "The password must be text.",
-    "pt": "A senha deve ser texto."
-  },
   "validation.register_user.phone_must_international_164_format_example": {
     "es": "El teléfono debe estar en formato internacional E.164 (por ejemplo, +18095551234).",
     "en": "The phone must be in international E.164 format (for example, +18095551234).",
@@ -2073,21 +2053,6 @@
     "es": "La fecha de corte para la consolidación es obligatoria.",
     "en": "The consolidation cut-off date is required.",
     "pt": "A data de corte da consolidação é obrigatória."
-  },
-  "validation.set_password_from_invitation.password_cannot_exceed_128_characters": {
-    "es": "La contraseña no puede superar los 128 caracteres.",
-    "en": "The password cannot exceed 128 characters.",
-    "pt": "A senha não pode ultrapassar 128 caracteres."
-  },
-  "validation.set_password_from_invitation.password_must_contain_uppercase_letter_lowercase": {
-    "es": "La contraseña debe contener mayúscula, minúscula y un número o símbolo.",
-    "en": "The password must contain an uppercase letter, a lowercase letter and a number or symbol.",
-    "pt": "A senha deve conter letra maiúscula, minúscula e um número ou símbolo."
-  },
-  "validation.set_password_from_invitation.password_must_least_characters_long": {
-    "es": "La contraseña debe tener al menos 8 caracteres.",
-    "en": "The password must be at least 8 characters long.",
-    "pt": "A senha deve ter pelo menos 8 caracteres."
   },
   "validation.sso_admin.domain_must_be_valid_bare_domain_name_e": {
     "es": "El dominio debe ser un nombre de dominio simple, por ejemplo acme.com.",

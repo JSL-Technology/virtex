@@ -10,7 +10,7 @@ import { DialogService } from '../../../../core/services/dialog.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxDateRangeComponent, orderedRange } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../../shared/validators/password.validator';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@virtex/shared/util-auth';
 import { UsersService } from '../../data/users.service';
 import { SettingsShellService } from '../../shell';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -81,7 +81,7 @@ const PAGE_SIZE = 50;
  * Everything shown here was already enforced or recorded by the server and unreachable:
  * - the organisation-wide second-factor requirement (`MfaEnrolmentGuard` enforces it; nothing
  *   could switch it on but the API);
- * - the password policy every password is held to (`password-policy.ts`), which nobody could read;
+ * - the password policy every password is held to, which nobody could read;
  * - the audit trail (`GET /audit`), recorded for every financial document and every sign-in, with
  *   no screen to read it.
  */

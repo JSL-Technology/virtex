@@ -1,5 +1,6 @@
 import { IsEnum, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
+import { IsGivenPassword } from '../../common/validators/passwords.validator';
 import { StepUpScope } from '../enums/step-up-scope.enum';
 
 /**
@@ -18,8 +19,7 @@ export class StepUpDto {
 
   @ApiPropertyOptional({ description: 'Account password. Used when 2FA is not enabled.' })
   @IsOptional()
-  @IsString()
-  @MaxLength(128, { message: 'validation.constraints.max_length|{"max":128}' })
+  @IsGivenPassword()
   password?: string;
 
   @ApiPropertyOptional({ description: 'TOTP code or backup code. Used when 2FA is enabled.' })

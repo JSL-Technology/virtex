@@ -38,7 +38,7 @@ import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { StepBusiness } from './steps/step-business/step-business';
 import { StepConfiguration } from './steps/step-configuration/step-configuration';
 import { StepPlan } from './steps/step-plan/step-plan';
-import { strongPasswordValidator } from '../../../shared/validators/password.validator';
+import { samePasswordValidator, strongPasswordValidator } from '../../../shared/validators/password.validator';
 import {
   RECAPTCHA_V3_SITE_KEY,
   RecaptchaV3Module,
@@ -63,14 +63,6 @@ import { NotificationService } from '../../../core/services/notification';
 
 const FORM_DRAFT_KEY = 'register_form_draft';
 const TOTAL_STEPS = 6;
-
-export function passwordMatchValidator(
-  control: AbstractControl,
-): ValidationErrors | null {
-  const password = control.get('password')?.value;
-  const confirmPassword = control.get('confirmPassword')?.value;
-  return password === confirmPassword ? null : { passwordMismatch: true };
-}
 
 @Component({
   selector: 'app-register',
@@ -267,15 +259,13 @@ export class RegisterPage implements OnInit {
             password: [
               '',
               [
-                // H4 FIX: strongPasswordValidator() enforces the shared min length (12); the
-                // redundant minLength(8) was removed so all forms share one source of truth.
                 Validators.required,
                 strongPasswordValidator(),
               ],
             ],
             confirmPassword: ['', [Validators.required]],
           },
-          { validators: passwordMatchValidator },
+          { validators: samePasswordValidator('password', 'confirmPassword') },
         ),
       }),
       configuration: buildConfigurationGroup(this.fb),

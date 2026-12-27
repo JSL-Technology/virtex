@@ -42,21 +42,13 @@ import { PhoneVerificationModalComponent } from '../components/phone-verificatio
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import { FileUtil } from '../../../shared/utils/file.util';
-// H4 FIX: enforce the same password policy as register/reset/set (and the backend) on the
-// change-password form, which previously only required minLength(8).
-import { strongPasswordValidator } from '../../../shared/validators/password.validator';
+import { samePasswordValidator, strongPasswordValidator } from '../../../shared/validators/password.validator';
 import { catchError, of } from 'rxjs';
 import { IntlPhoneInputComponent } from '../../../shared/components/intl-phone-input/intl-phone-input.component';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { PasswordStrengthComponent } from '../../../shared/components/password-strength/password-strength.component';
 import { StorageUrlPipe } from '../../../shared/pipes/storage-url.pipe';
 
-/** «Nueva» y «Confirmar» coinciden. El error vive en el grupo para poder decirlo junto a ambos. */
-const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
-  const next = group.get('newPassword')?.value;
-  const confirm = group.get('confirmPassword')?.value;
-  return next && confirm && next !== confirm ? { passwordsMismatch: true } : null;
-};
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
 import { authorization } from '../../../core/services/step-up-actions';
@@ -181,7 +173,7 @@ export class MyProfilePage implements OnInit {
         newPassword: ['', [Validators.required, strongPasswordValidator()]],
         confirmPassword: ['', Validators.required],
       },
-      { validators: passwordsMatchValidator },
+      { validators: samePasswordValidator('newPassword', 'confirmPassword') },
     );
 
     if (user?.avatarUrl) {
@@ -361,10 +353,10 @@ export class MyProfilePage implements OnInit {
     if (this.passwordForm.invalid) {
       this.passwordForm.markAllAsTouched();
       this.notificationService.showError(
-        this.passwordForm.hasError('passwordsMismatch')
-          ? 'settings.profile.errors.passwords_do_not_match'
+        this.passwordForm.hasError('passwordMismatch')
+          ? 'password_strength.mismatch'
           : this.passwordForm.get('newPassword')?.hasError('strongPassword')
-            ? 'settings.profile.errors.password_too_weak'
+            ? 'password_strength.unmet'
             : 'settings.profile.errors.check_fields',
       );
       return;

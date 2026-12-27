@@ -104,21 +104,6 @@
     "en": "That format is not valid.",
     "pt": "O formato não é válido."
   },
-  "register.errors.password_length": {
-    "es": "La contraseña debe tener al menos 12 caracteres.",
-    "en": "The password must be at least 12 characters long.",
-    "pt": "A senha deve ter pelo menos 12 caracteres."
-  },
-  "register.errors.password_mismatch": {
-    "es": "Las contraseñas no coinciden.",
-    "en": "Passwords do not match.",
-    "pt": "As senhas não coincidem."
-  },
-  "register.errors.password_weak": {
-    "es": "La contraseña debe incluir una mayúscula, una minúscula y un número o símbolo.",
-    "en": "The password needs an uppercase letter, a lowercase letter and a number or symbol.",
-    "pt": "A senha deve incluir uma letra maiúscula, uma minúscula e um número ou símbolo."
-  },
   "register.errors.phone_invalid": {
     "es": "Escribe un número de teléfono válido para el país seleccionado.",
     "en": "Enter a valid phone number for the selected country.",

@@ -1,5 +1,6 @@
 import { IsRecaptchaToken } from './recaptcha-token.decorator';
 import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsGivenPassword } from '../../common/validators/passwords.validator';
 import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -14,8 +15,7 @@ export class LoginUserDto {
   email: string;
 
   @ApiProperty({ example: 'SecureP@ssw0rd', description: 'User password' })
-  @IsString({ message: 'validation.login_user.password_must_text' })
-  @IsNotEmpty({ message: 'validation.login_user.password_cannot_empty' })
+  @IsGivenPassword()
   password: string;
 
   @ApiProperty({ example: false, description: 'Remember session', required: false })

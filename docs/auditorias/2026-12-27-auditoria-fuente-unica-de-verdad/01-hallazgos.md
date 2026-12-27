@@ -386,7 +386,7 @@ La segunda pasada pregunta lo mismo dentro de la API: el mismo hecho, calculado 
 
 **Daño.** Una nota anulada la noche del 31 se revierte en el mes siguiente, y una tasa nueva empieza a cobrarse cuatro horas antes.
 
-**Única fuente.** `organizations/contracts/fiscal-today.contract.ts`. **Control.** Un verificador que rechaza `CURRENT_DATE` y `new Date().toISOString().slice(0, 10)` fuera de una lista con su motivo.
+**Única fuente.** `organizations/contracts/fiscal-today.contract.ts`. **Control.** `verify:server-calendar` ya existe y no ve ninguno de los cinco: no mira el SQL (`CURRENT_DATE`) ni la forma `(fecha ?? new Date().toISOString()).slice(0, 10)`. Se amplía a las dos.
 
 ### FU-38 · Media · Contradicción — La misma persona, con dos huellas en los registros
 
@@ -412,7 +412,7 @@ La segunda pasada pregunta lo mismo dentro de la API: el mismo hecho, calculado 
 
 **Daño.** Rotar la clave son dos trabajos distintos, y solo uno de los formatos dice con qué clave se cifró cada dato, que es lo que permite saber cuándo se puede retirar la anterior.
 
-**Única fuente.** Un anillo de claves con su marca, y un propósito por uso; los dos formatos viejos se siguen leyendo. **Control.** `createCipheriv` solo en ese archivo y en el almacén de certificados.
+**Única fuente.** Un anillo de claves con su marca, y un propósito por uso; los dos formatos viejos se siguen leyendo. **Control.** `verify:crypto` existe y ya dice «una sola derivación de clave» y «cada sobre lleva versión»; el primero de estos dos no la lleva y pasa. Se amplía: `createCipheriv` solo en ese archivo y en el almacén de certificados.
 
 ### FU-41 · Media · Copia — Los ajustes de la empresa, leídos por quince módulos
 

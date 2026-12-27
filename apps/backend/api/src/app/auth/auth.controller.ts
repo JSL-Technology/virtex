@@ -22,12 +22,6 @@ import { AccountUnlockService } from './services/account-unlock.service';
 import { UnlockAccountDto } from './dto/unlock-account.dto';
 import { CookieService } from './services/cookie.service';
 import { KeyManagementService } from './services/key-management.service';
-import {
-  PASSWORD_MIN_LENGTH,
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_POLICY_REGEX,
-  PASSWORD_POLICY_MESSAGE,
-} from './dto/password-policy';
 import { AuthConfig } from './auth.config';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { SessionPolicyDto } from './dto/responses/session-policy.dto';
@@ -394,25 +388,6 @@ export class AuthController {
   @ApiOperation({ summary: 'Public JSON Web Key Set used to verify access tokens' })
   getJwks() {
     return this.keyManagementService.getJwks();
-  }
-
-  // Fase 3.1: Expose the password policy as the single source of truth so the frontend can
-  // align its validators without hardcoding rules (preventing permanent drift between client
-  // and server). The policy is not sensitive — it is already enforced server-side and visible
-  // in client validation. Public + cacheable.
-  @Public()
-  @Get('password-policy')
-  @HttpCode(HttpStatus.OK)
-  @Header('Cache-Control', 'public, max-age=3600')
-  @ApiOperation({ summary: 'Get the password policy enforced by the backend' })
-  getPasswordPolicy() {
-    return {
-      minLength: PASSWORD_MIN_LENGTH,
-      maxLength: PASSWORD_MAX_LENGTH,
-      // Expose the regex source so clients can mirror it exactly if desired.
-      pattern: PASSWORD_POLICY_REGEX.source,
-      message: PASSWORD_POLICY_MESSAGE,
-    };
   }
 
   @Public()

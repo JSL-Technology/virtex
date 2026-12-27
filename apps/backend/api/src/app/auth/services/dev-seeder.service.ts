@@ -44,11 +44,11 @@ export class DevSeederService {
    *
    * The literal that used to be here — `dev12345` — was a credential committed to the repository
    * (CWE-798), eight characters long, and therefore also BELOW the twelve-character minimum this
-   * same product publishes at `GET /auth/password-policy`. The one code path that created an
+   * same product asks of everybody. The one code path that created an
    * administrator was the one path that did not honour the password rules.
    *
    * 32 bytes of base64url guarantee the length and the lower/upper/digit mix that
-   * `PASSWORD_POLICY_REGEX` asks for; the suffix guarantees it deterministically rather than by
+   * the password policy asks for; the suffix guarantees it deterministically rather than by
    * luck, so a seed can never fail validation on an unlucky draw.
    */
   private generatePassword(): string {

@@ -80,7 +80,7 @@
 
       <div *ngIf="group.get('passwordGroup')?.errors?.['passwordMismatch'] && group.get('passwordGroup.confirmPassword')?.touched" class="password-mismatch-error">
          <lucide-icon [img]="AlertCircleIcon" size="14"></lucide-icon>
-         <span>{{ 'register.errors.password_mismatch' | translate }}</span>
+         <span>{{ 'password_strength.mismatch' | translate }}</span>
       </div>
     </div>
   </div>

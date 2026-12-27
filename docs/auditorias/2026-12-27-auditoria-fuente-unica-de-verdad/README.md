@@ -86,7 +86,7 @@ Lo que no se nota y es igual de serio: los flujos cuentan como permiso de esta e
 | FU-52 | Baja | Copia | «Hoy», almacenamiento y búsqueda |
 | FU-53 | Baja | Sobrante | Código que no llama nadie |
 
-El detalle, con archivo y línea de cada copia, está en [01-hallazgos.md](01-hallazgos.md).
+El detalle, con archivo y línea de cada copia, está en [01-hallazgos.md](01-hallazgos.md). Lo corregido, con su prueba, en [02-registro-de-correcciones.md](02-registro-de-correcciones.md).
 
 **Ya estaban en la [auditoría de responsabilidades](../2026-12-21-auditoria-responsabilidades-modulos/README.md)** y son del mismo tipo; no se cuentan otra vez: H-05 (ocho sitios guardan de quién es un archivo), T-07 (`organization_settings`), T-08 (el catálogo de permisos), V-03 y V-04 (dos sitios para lo mismo en el menú), V-28.
 

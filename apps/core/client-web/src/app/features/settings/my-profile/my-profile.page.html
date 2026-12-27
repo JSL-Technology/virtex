@@ -131,8 +131,8 @@
             <div class="form-field">
               <label for="confirmpassword">{{ 'settings.profile.confirm_password' | translate }} *</label>
               <input id="confirmpassword" type="password" formControlName="confirmPassword" autocomplete="new-password" required>
-              @if (passwordForm.hasError('passwordsMismatch') && passwordForm.get('confirmPassword')?.touched) {
-                <small class="field-error" role="alert">{{ 'settings.profile.errors.passwords_do_not_match' | translate }}</small>
+              @if (passwordForm.hasError('passwordMismatch') && passwordForm.get('confirmPassword')?.touched) {
+                <small class="field-error" role="alert">{{ 'password_strength.mismatch' | translate }}</small>
               }
             </div>
 

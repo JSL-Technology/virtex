@@ -1,27 +1,30 @@
-// H7 FIX: aligned with backend PASSWORD_POLICY_REGEX (min 12, max 72,
-// uppercase + lowercase + (digit OR non-word char)).
-import { ValidatorFn, AbstractControl } from '@angular/forms';
+import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
+import { unmetPasswordRequirements } from '@virtex/shared/util-auth';
 
-export const PASSWORD_MIN_LENGTH = 12;
-export const PASSWORD_MAX_LENGTH = 72;
-
+/**
+ * A password somebody is choosing, held to the same function the API decides with.
+ *
+ * The error carries which requirements are missing; the checklist under the field says them.
+ */
 export function strongPasswordValidator(): ValidatorFn {
-    return (control: AbstractControl): { [key: string]: any } | null => {
-        const value: string = control.value ?? '';
-        if (!value) return null;
+  return (control: AbstractControl<string | null>): ValidationErrors | null => {
+    if (!control.value) return null;
+    const unmet = unmetPasswordRequirements(control.value);
+    return unmet.length ? { strongPassword: unmet } : null;
+  };
+}
 
-        const errors: Record<string, unknown> = {};
+/** The two fields where a new password is typed say the same. Silent while either is empty. */
+export function samePasswordValidator(password: string, confirmation: string): ValidatorFn {
+  return (group: AbstractControl): ValidationErrors | null => {
+    const typed = group.get(password)?.value;
+    const repeated = group.get(confirmation)?.value;
+    return typed && repeated && typed !== repeated ? { passwordMismatch: true } : null;
+  };
+}
 
-        if (value.length < PASSWORD_MIN_LENGTH) {
-            errors['minLength'] = { requiredLength: PASSWORD_MIN_LENGTH, actualLength: value.length };
-        }
-        if (value.length > PASSWORD_MAX_LENGTH) {
-            errors['maxLength'] = { maxLength: PASSWORD_MAX_LENGTH, actualLength: value.length };
-        }
-        if (!/[A-Z]/.test(value)) errors['missingUppercase'] = true;
-        if (!/[a-z]/.test(value)) errors['missingLowercase'] = true;
-        if (!/[0-9]/.test(value) && !/\W/.test(value)) errors['missingNumberOrSpecial'] = true;
-
-        return Object.keys(errors).length > 0 ? { strongPassword: errors } : null;
-    };
+/** What to say under a password field, once it has been touched. The checklist names the rest. */
+export function passwordErrorKey(control: AbstractControl | null | undefined): string {
+  if (!control?.touched || !control.errors) return '';
+  return control.errors['required'] ? 'register.errors.required' : 'password_strength.unmet';
 }

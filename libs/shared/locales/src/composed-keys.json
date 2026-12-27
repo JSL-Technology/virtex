@@ -1465,6 +1465,9 @@
     ],
     "login.errors.social": {
       "from": "libs/shared/types/src/lib/contracts/sign-in-refusal.contract.ts#SIGN_IN_REFUSALS"
+    },
+    "password_strength.requirement": {
+      "from": "libs/shared/util-auth/src/lib/password-policy.ts#PasswordRequirementId"
     }
   },
   "not_keys": [

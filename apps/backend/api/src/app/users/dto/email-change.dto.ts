@@ -1,4 +1,5 @@
 import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsGivenPassword } from '../../common/validators/passwords.validator';
 import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
 
 export class RequestEmailChangeDto {
@@ -9,8 +10,7 @@ export class RequestEmailChangeDto {
   @MaxLength(254, { message: 'validation.constraints.max_length|{"max":254}' })
   newEmail!: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @IsGivenPassword()
   currentPassword!: string;
 }
 

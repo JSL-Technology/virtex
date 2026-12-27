@@ -8,6 +8,7 @@ import { IntlPhoneInputComponent } from '../../../../../shared/components/intl-p
 import { PasswordStrengthComponent } from '../../../../../shared/components/password-strength/password-strength.component';
 import { HttpClient } from '@angular/common/http';
 import { AsyncValidators } from '../../../../../shared/validators/async.validators';
+import { passwordErrorKey } from '../../../../../shared/validators/password.validator';
 import { LucideAngularModule, User, Mail, Lock, Phone, AlertCircle } from 'lucide-angular';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
@@ -58,9 +59,7 @@ export class StepAccountInfo implements OnInit {
       if (control.errors['required']) return 'register.errors.required';
       if (control.errors['email']) return 'register.errors.email_invalid';
       if (control.errors['emailExists']) return 'register.errors.email_exists';
-      if (control.errors['minlength']) return 'register.errors.password_length';
-      if (control.errors['strongPassword']) return 'register.errors.password_weak';
-      if (control.errors['passwordMismatch']) return 'register.errors.password_mismatch';
+      return passwordErrorKey(control);
     }
     return '';
   }

@@ -8,3 +8,4 @@ export * from './lib/permissions.util';
 // everybody else's; both know which country they are validating for.
 export * from './lib/interfaces/authenticated-request.interface';
 export * from './lib/extension-scope';
+export * from './lib/password-policy';

@@ -8,35 +8,19 @@ import {
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Check, X } from 'lucide-angular';
-import {
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-} from '../../validators/password.validator';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_REQUIREMENTS } from '@virtex/shared/util-auth';
 
-/**
- * A single password rule, evaluated live as the user types.
- *
- * `labelKey` and not `label`: the checklist read "Al menos 12 caracteres" to every reader, in an
- * English interface as readily as a Spanish one. The bound travels as an interpolation parameter
- * rather than being baked into the sentence, so raising the minimum changes one constant.
- */
-interface PasswordRequirement {
-  readonly labelKey: string;
-  readonly labelParams?: Record<string, unknown>;
-  readonly test: (value: string) => boolean;
-}
+/** A password comfortably past the minimum: long beats complicated. */
+const LONG_PASSWORD = PASSWORD_MIN_LENGTH + 4;
 
 type StrengthLevel = 0 | 1 | 2 | 3 | 4;
 
 /**
- * Shared, real-time password strength indicator.
+ * How strong the password being typed is, and which requirements it still misses.
  *
- * Mirrors the backend password policy (see `strongPasswordValidator`) so the
- * checklist the user sees is the exact same contract the server enforces:
- * a single source of truth (no drift between client hint and server rule).
- *
- * Shows, in real time, a segmented strength meter plus a checklist that marks
- * each requirement as met/unmet — telling the user precisely what is missing.
+ * It draws `PASSWORD_REQUIREMENTS`, the list the API decides with: a requirement ticked here is a
+ * requirement the server accepts. And it never calls a password good while one is missing — it used
+ * to, when the password was long enough (FU-08).
  */
 @Component({
   selector: 'app-password-strength',
@@ -60,52 +44,24 @@ export class PasswordStrengthComponent {
   protected readonly CheckIcon = Check;
   protected readonly XIcon = X;
 
-  /** The rules a password must satisfy. Order is the order shown to the user. */
-  protected readonly requirements: PasswordRequirement[] = [
-    {
-      labelKey: 'password_strength.requirement.min_length',
-      labelParams: { min: PASSWORD_MIN_LENGTH },
-      test: (v) => v.length >= PASSWORD_MIN_LENGTH && v.length <= PASSWORD_MAX_LENGTH,
-    },
-    { labelKey: 'password_strength.requirement.uppercase', test: (v) => /[A-Z]/.test(v) },
-    { labelKey: 'password_strength.requirement.lowercase', test: (v) => /[a-z]/.test(v) },
-    {
-      labelKey: 'password_strength.requirement.number_or_symbol',
-      test: (v) => /[0-9]/.test(v) || /[^A-Za-z0-9]/.test(v),
-    },
-  ];
+  protected readonly bounds = { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH };
 
-  /** Live met/unmet status for each requirement. */
+  /** Each requirement and whether it is met. The longest admitted is only worth a line once passed. */
   protected readonly checks = computed(() => {
     const value = this._password();
-    return this.requirements.map((r) => ({
-      labelKey: r.labelKey,
-      labelParams: r.labelParams ?? {},
-      met: r.test(value),
-    }));
+    return PASSWORD_REQUIREMENTS.map(({ id, met }) => ({ id, met: met(value) })).filter(({ id, met }) => id !== 'max_length' || !met);
   });
 
   /** Whether the user has typed anything yet — controls visibility. */
   protected readonly hasInput = computed(() => this._password().length > 0);
 
-  /**
-   * Strength on a 0–4 scale. Driven by how many rules pass, with a small
-   * bonus for comfortably-long passwords so "12 chars + all rules" reads as
-   * strong while a longer one still feels rewarded.
-   */
+  /** 0 to 4. Below 3 while a requirement is missing: such a password cannot be used. */
   protected readonly strength = computed<StrengthLevel>(() => {
     const value = this._password();
     if (!value) return 0;
-
-    let score = this.requirements.reduce(
-      (acc, r) => acc + (r.test(value) ? 1 : 0),
-      0,
-    );
-
-    // Length bonus: long passphrases are stronger even with fewer character classes.
-    if (value.length >= PASSWORD_MIN_LENGTH + 4) score += 1;
-
-    return Math.min(4, score) as StrengthLevel;
+    const met = this.checks().filter((check) => check.met).length;
+    if (met < this.checks().length) return met > 1 ? 2 : 1;
+    return value.length >= LONG_PASSWORD ? 4 : 3;
   });
 
   /** The catalogue key for the current level; the template renders it. */

@@ -19,7 +19,7 @@ import {
     IsOptional,
     IsUUID,
 } from 'class-validator';
-import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_POLICY_REGEX, PASSWORD_POLICY_MESSAGE } from './password-policy';
+import { IsNewPassword } from '../../common/validators/passwords.validator';
 import { AsIndustry } from '../../common/transformers/industry.transformer';
 import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
 import { ApiProperty } from '@nestjs/swagger';
@@ -130,12 +130,7 @@ export class RegisterUserDto {
     @MaxLength(254, { message: 'validation.register_user.email_cannot_longer_than_254_characters' })
     email: string;
 
-    @ApiProperty({ example: 'StrongP@ssw0rd', description: 'User Password' })
-    @IsNotEmpty({ message: 'validation.register_user.password_cannot_empty' })
-    @IsString({ message: 'validation.register_user.password_must_text' })
-    @MinLength(PASSWORD_MIN_LENGTH, { message: `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.` })
-    @MaxLength(PASSWORD_MAX_LENGTH, { message: `La contraseña no puede tener más de ${PASSWORD_MAX_LENGTH} caracteres.` })
-    @Matches(PASSWORD_POLICY_REGEX, { message: PASSWORD_POLICY_MESSAGE })
+    @IsNewPassword()
     password: string;
 
     @IsRecaptchaToken()

@@ -5,9 +5,9 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, ActivatedRoute } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { AuthService } from '../../../../core/services/auth';
-import { of, Observable } from 'rxjs';
+import { of, throwError, Observable } from 'rxjs';
 import { LanguageService } from '../../../../core/services/language';
-import { TranslateLoader, provideTranslateLoader } from '@ngx-translate/core';
+import { TranslateLoader, TranslateService, provideTranslateLoader } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthLayoutComponent } from '../../components/auth-layout/auth-layout.component';
 import { AuthInputComponent } from '../../components/auth-input/auth-input.component';
@@ -68,5 +68,23 @@ describe('ResetPasswordPage', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  // It printed `reset_password.two_factor_required`: the page shows `errorMessage` as it is.
+  it('says in words that the account needs its second factor', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('es', { reset_password: { two_factor_required: 'Introduce tu código.' } });
+    translate.use('es');
+    component.token = 'token';
+    component.resetPasswordForm.get('passwordGroup')?.setValue({ password: 'Contrasena_larga', confirmPassword: 'Contrasena_larga' });
+    TestBed.inject(AuthService).resetPassword = jest
+      .fn()
+      .mockReturnValue(throwError(() => ({ messageKey: 'auth.2_fa_verification_required' })));
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.requiresTwoFactor).toBe(true);
+    expect(fixture.nativeElement.querySelector('.error-alert').textContent.trim()).toBe('Introduce tu código.');
   });
 });
