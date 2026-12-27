@@ -19,6 +19,7 @@ import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { partyKind, taxpayerKindImpliedBy, type DocumentAppliesTo, type TaxpayerKindValue } from '../markets';
 
 /**
  * Everything that names a customer and must outlive a change of mind about the customer record.
@@ -84,18 +85,31 @@ export class CustomersService {
   }
 
   /**
-   * The identity document a party's identifier is, checked and in canonical form: what a customer
-   * record stores, and what a document correcting its buyer stores beside the number (QA-04).
-   * Throws the refusal the customer form shows.
+   * The identity document a party's identifier is, checked and in canonical form, and the kind of
+   * party it identifies: what a customer record stores, and what a document correcting its buyer
+   * stores beside the number (QA-04, L-8b2). Throws the refusal the customer form shows.
+   *
+   * `knownKind` is the kind recorded for the same party before — the buyer of a document whose
+   * number is being corrected — which answers for a document issued to both kinds when the
+   * correction does not say it.
    */
   async resolveIdentityDocument(
-    dto: Pick<Partial<CreateCustomerDto>, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'>,
+    dto: Pick<
+      Partial<CreateCustomerDto>,
+      'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry' | 'taxpayerKind' | 'taxpayerType'
+    >,
     organizationId: string,
-  ): Promise<Pick<Customer, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'>> {
+    knownKind?: TaxpayerKindValue | null,
+  ): Promise<Pick<Customer, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry' | 'taxpayerKind'>> {
     // No number clears the number with its document. `undefined` here was "leave the column as it
     // is" to `save`, so clearing a customer's tax id kept the number and dropped its type (L-8a).
     if (!dto.taxId?.trim()) {
-      return { taxId: null, identityDocumentTypeCode: null, identityDocumentCountry: null };
+      return {
+        taxId: null,
+        identityDocumentTypeCode: null,
+        identityDocumentCountry: null,
+        taxpayerKind: this.kindOf(null, dto, knownKind, null),
+      };
     }
 
     const resolved = await this.identityDocuments.resolveParty({
@@ -139,7 +153,40 @@ export class CustomersService {
       taxId: resolved.value,
       identityDocumentTypeCode: resolved.typeCode,
       identityDocumentCountry: resolved.countryCode,
+      taxpayerKind: this.kindOf(resolved.appliesTo, dto, knownKind, resolved.typeCode),
     };
+  }
+
+  /**
+   * Whether the party is a company or a natural person (`partyKind`): the document's when it is
+   * issued to one kind, else the one stated, else the one the classification implies, else the
+   * one known. A document issued to both with none of those is refused: which it is cannot be read
+   * off the number, and the builders that used to read it off the classification called every
+   * withholding agent a company (L-8b2).
+   */
+  private kindOf(
+    serves: DocumentAppliesTo | null,
+    dto: Pick<Partial<CreateCustomerDto>, 'taxpayerKind' | 'taxpayerType'>,
+    knownKind: TaxpayerKindValue | null | undefined,
+    document: string | null,
+  ): TaxpayerKindValue | null {
+    const verdict = partyKind({
+      serves,
+      stated: dto.taxpayerKind ?? null,
+      implied: taxpayerKindImpliedBy(dto.taxpayerType),
+      known: knownKind ?? null,
+    });
+    if (verdict.ok) return verdict.kind;
+    switch (verdict.reason) {
+      case 'kind_required':
+        throw new UnprocessableEntityError('contacts.customer_form.taxpayer_kind_required', { document: document ?? '' });
+      case 'contradicts_document':
+        throw new UnprocessableEntityError('contacts.customer_form.taxpayer_kind_contradicts_document', {
+          document: document ?? '',
+        });
+      default:
+        throw new UnprocessableEntityError('contacts.customer_form.taxpayer_kind_contradicts_classification');
+    }
   }
 
   /**
@@ -283,26 +330,45 @@ export class CustomersService {
     // Re-validate when either half moves. Changing only the TYPE — correcting an RNC filed as a
     // cédula — has to re-check the value against the new rule, which a guard on `taxId` alone
     // would miss.
+    // The kind and the classification travel with the document (L-8b2): changing either is
+    // checked against the document the customer holds.
     const identityTouched =
       updateCustomerDto.taxId !== undefined ||
       updateCustomerDto.identityDocumentTypeCode !== undefined ||
-      updateCustomerDto.identityDocumentCountry !== undefined;
+      updateCustomerDto.identityDocumentCountry !== undefined ||
+      updateCustomerDto.taxpayerKind !== undefined ||
+      updateCustomerDto.taxpayerType !== undefined;
 
     await this.assertTaxRegime(updateCustomerDto.taxRegime, organizationId);
     const shownBefore = shownOf(customer);
+    // What the record holds before this update: `merge` writes the update into the same entity.
+    const recorded = {
+      taxId: customer.taxId,
+      identityDocumentTypeCode: customer.identityDocumentTypeCode,
+      identityDocumentCountry: customer.identityDocumentCountry,
+      taxpayerKind: customer.taxpayerKind ?? null,
+      taxpayerType: customer.taxpayerType ?? null,
+    };
     const updatedCustomer = this.customerRepository.merge(customer, updateCustomerDto);
     if (identityTouched) {
+      // `null` in the update clears a classification; left out, the recorded one still applies.
+      const taxpayerType =
+        updateCustomerDto.taxpayerType === undefined ? recorded.taxpayerType : updateCustomerDto.taxpayerType;
       Object.assign(
         updatedCustomer,
         await this.resolveIdentityDocument(
           {
-            taxId: updateCustomerDto.taxId ?? customer.taxId ?? undefined,
+            taxId: updateCustomerDto.taxId ?? recorded.taxId ?? undefined,
             identityDocumentTypeCode:
-              updateCustomerDto.identityDocumentTypeCode ?? customer.identityDocumentTypeCode ?? undefined,
+              updateCustomerDto.identityDocumentTypeCode ?? recorded.identityDocumentTypeCode ?? undefined,
             identityDocumentCountry:
-              updateCustomerDto.identityDocumentCountry ?? customer.identityDocumentCountry ?? undefined,
+              updateCustomerDto.identityDocumentCountry ?? recorded.identityDocumentCountry ?? undefined,
+            taxpayerKind: updateCustomerDto.taxpayerKind ?? undefined,
+            taxpayerType: taxpayerType ?? undefined,
           },
           organizationId,
+          // A document issued to both keeps the kind the customer stated for it unless this says another.
+          recorded.taxpayerKind,
         ),
       );
     }

@@ -1,7 +1,7 @@
 import { SiiBuilder, SiiBuildInput } from './sii.builder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * Chile — Documento Tributario Electrónico, SII.
@@ -23,13 +23,17 @@ describe('SII — Documento Tributario Electrónico', () => {
     industry: 'Venta al por menor',
   } as unknown as Organization;
 
-  const customer = {
-    id: 'cus-1',
-    companyName: 'CLIENTE VALPARAISO LTDA',
-    taxId: '77987654-3',
+  // The buyer as the invoice froze it (L-8b2).
+  const buyer: DocumentBuyer = {
+    name: 'CLIENTE VALPARAISO LTDA',
+    identity: { taxId: '77987654-3', document: { code: 'RUT', country: 'CL' } },
+    kind: 'company',
     address: 'Av. Brasil 1234',
     city: 'Valparaíso',
-  } as unknown as Customer;
+    stateOrProvince: null,
+    postalCode: null,
+    country: 'CL',
+  };
 
   const invoice = {
     id: 'inv-1',
@@ -77,7 +81,7 @@ describe('SII — Documento Tributario Electrónico', () => {
   const input = (overrides: Partial<SiiBuildInput> = {}): SiiBuildInput => ({
     invoice,
     organization,
-    customer,
+    buyer,
     caf: {
       folio: 150,
       rangeFrom: 100,
@@ -195,6 +199,15 @@ describe('SII — Documento Tributario Electrónico', () => {
     ).toThrow(/adjustment_reason_has_no_authority_code/);
   });
 
+  it('refuses a buyer named by a document other than a Chilean RUT, instead of writing it as one', () => {
+    // Any number went into RUTRecep, a passport's included (L-8b2).
+    expect(() =>
+      builder.build(
+        input({ buyer: { ...buyer, identity: { taxId: 'X1234567', document: { code: 'PASSPORT', country: 'XX' } }, kind: 'individual' } }),
+      ),
+    ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.buyer_document_not_declared_for_regime' }));
+  });
+
   it('writes both RUTs with their check character and no thousands dots', () => {
     const { xml } = builder.build(input());
 
@@ -235,7 +248,7 @@ describe('SII — Documento Tributario Electrónico', () => {
   it.each([
     ['sin CAF', { caf: { ...{ folio: 150, rangeFrom: 100, rangeTo: 200, authorizedOn: '2026-01-15', rawCafXml: '' }, privateKeyPem: '' } as SiiBuildInput['caf'] }, 'einvoicing.cl.sii_caf_missing_without_key_document'],
     ['sin actividad económica', { activityCode: '' }, 'einvoicing.cl.economic_activity_code_sii_requires_document'],
-    ['el receptor sin RUT', { customer: { ...customer, taxId: null } as unknown as Customer }, 'einvoicing.cl.customer_customer_has_no_rut'],
+    ['el receptor sin RUT', { buyer: { ...buyer, identity: null, kind: null } }, 'einvoicing.cl.customer_customer_has_no_rut'],
   ])('refuses to build %s', (_name, overrides, messageKey) => {
     expect(() => builder.build(input(overrides as Partial<SiiBuildInput>))).toThrow(
       expect.objectContaining({ messageKey }),

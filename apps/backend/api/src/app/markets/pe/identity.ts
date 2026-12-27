@@ -73,5 +73,8 @@ export const identity: MarketIdentity = {
       helpKey: 'fiscal.help.pe_ubigeo',
     },
   ],
-  supranationalRegimeCodes: {},
+  // SUNAT, Anexo 8, Catálogo N.° 06 (tipos de documento de identidad): `7` pasaporte, `0`
+  // «DOC.TRIB.NO.DOM.SIN.RUC», the tax document of a party not domiciled in Peru. Without them a
+  // passport went to the SUNAT as `0` and a foreign tax number had no code at all (L-8b2).
+  supranationalRegimeCodes: { PASSPORT: { sunat: '7' }, FOREIGN_TAX_ID: { sunat: '0' } },
 };

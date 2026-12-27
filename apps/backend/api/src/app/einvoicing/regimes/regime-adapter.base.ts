@@ -1,6 +1,5 @@
 import { EntityManager } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { Customer } from '../../customers/entities/customer.entity';
 import { SigningCertificate } from '../entities/signing-certificate.entity';
 import {
   FiscalEnvironment,
@@ -11,8 +10,9 @@ import { FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types'
 import { BadRequestError } from '../../i18n/localized.exception';
 
 /**
- * The parts every regime adapter needs before it can build anything: the issuer, the buyer, the
- * taxpayer's certificate and the tenant's regime configuration.
+ * The parts every regime adapter needs before it can build anything: the issuer, the taxpayer's
+ * certificate and the tenant's regime configuration. The buyer is not one of them: it is what the
+ * document froze (`documentBuyerOf`), not a record read again when the document is sent (L-8b2).
  *
  * Extracted because six adapters resolving the same four things six ways is six chances for one of
  * them to forget that a missing certificate is a settings problem (`RegimeNotConfigured`) and not
@@ -52,16 +52,6 @@ export abstract class RegimeAdapterBase {
       throw new BadRequestError('einvoicing.issuing_organization_not_found');
     }
     return organization;
-  }
-
-  protected async customerOf(context: FiscalRegimeContext): Promise<Customer> {
-    const customer = await context.manager.findOne(Customer, {
-      where: { id: context.invoice.customerId, organizationId: context.organizationId },
-    });
-    if (!customer) {
-      throw new BadRequestError('einvoicing.receiving_customer_not_found');
-    }
-    return customer;
   }
 
   /**

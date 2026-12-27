@@ -157,6 +157,9 @@ export class CustomerFormPage implements OnInit {
       // the server withholds nothing automatically, which is the safe default: the classification
       // is assigned by the tax authority and is not derivable from anything else on this form.
       taxpayerType: [''],
+      // A company or a natural person, asked when the document is issued to both (L-8b2): an RNC or
+      // a passport says it, a NIT or a RUC does not, and the e-invoice states it.
+      taxpayerKind: [''],
       taxRegime: [''],
       address: [''],
       city: [''],
@@ -244,6 +247,16 @@ export class CustomerFormPage implements OnInit {
     return this.identityDocuments.label(type, (key) => this.translate.instant(key));
   }
 
+  /**
+   * Whether to ask if the customer is a company or a natural person: only when the selected
+   * document is issued to both. One issued to one kind answers by itself, and the server refuses a
+   * two-kind document with no answer (L-8b2).
+   */
+  protected asksTaxpayerKind(): boolean {
+    const selected = this.customerForm?.get('identityDocumentTypeCode')?.value as string | undefined;
+    return this.documentTypes().find((type) => type.code === selected)?.appliesTo === 'both';
+  }
+
   /** The example for the selected document, so the placeholder shows that country's shape. */
   protected documentExample(): string {
     const selected = this.customerForm?.get('identityDocumentTypeCode')?.value as string | undefined;
@@ -294,7 +307,7 @@ export class CustomerFormPage implements OnInit {
     this.problems.set([]);
 
     this.isLoading.set(true);
-    const { taxpayerType, taxRegime, priceListId, ...rest } = this.customerForm.getRawValue();
+    const { taxpayerType, taxpayerKind, taxRegime, priceListId, ...rest } = this.customerForm.getRawValue();
 
     // "Sin clasificar" is the select's empty option, and the field help tells the user to leave it
     // there when they do not know the classification. It was sent as the empty string, which
@@ -306,6 +319,9 @@ export class CustomerFormPage implements OnInit {
       {
         ...rest,
         taxpayerType: taxpayerType || null,
+        // Only what the form asked: a kind left in the hidden select from a document issued to
+        // both would contradict the document now chosen, which says the kind by itself.
+        taxpayerKind: (this.asksTaxpayerKind() && taxpayerKind) || null,
         taxRegime: taxRegime || null,
         // Sent only by whoever may assign it; otherwise the field is not part of the request at all.
         ...(this.canAssignPriceList ? { priceListId: priceListId || null } : {}),

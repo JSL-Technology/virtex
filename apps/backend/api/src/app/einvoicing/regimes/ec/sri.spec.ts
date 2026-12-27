@@ -1,7 +1,7 @@
 import { SriBuilder, SriBuildInput } from './sri.builder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * Ecuador — comprobante electrónico, SRI.
@@ -22,14 +22,23 @@ describe('SRI — comprobante electrónico', () => {
     address: 'Av. Amazonas N30-100',
   } as unknown as Organization;
 
-  const customer = {
-    id: 'cus-1',
-    companyName: 'CLIENTE GUAYAQUIL SA',
-    taxId: '0992123456001',
-    // The document the customer was recorded with — the builder states the type from this, not from
-    // the number's length.
-    identityDocumentTypeCode: 'RUC',
-  } as unknown as Customer;
+  // The buyer as the invoice froze it (L-8b2): the builder states the type from the document
+  // recorded with the number, not from the number's length.
+  const buyer: DocumentBuyer = {
+    name: 'CLIENTE GUAYAQUIL SA',
+    identity: { taxId: '0992123456001', document: { code: 'RUC', country: 'EC' } },
+    kind: 'company',
+    address: null,
+    city: null,
+    stateOrProvince: null,
+    postalCode: null,
+    country: 'EC',
+  };
+  const named = (document: { code: string; country: string }, taxId: string): DocumentBuyer => ({
+    ...buyer,
+    identity: { taxId, document },
+    kind: 'individual',
+  });
 
   const invoice = {
     id: 'inv-1',
@@ -86,7 +95,7 @@ describe('SRI — comprobante electrónico', () => {
   const input = (overrides: Partial<SriBuildInput> = {}): SriBuildInput => ({
     invoice,
     organization,
-    customer,
+    buyer,
     environment: '1',
     establishment: '001',
     emissionPoint: '001',
@@ -181,51 +190,37 @@ describe('SRI — comprobante electrónico', () => {
         '<tipoIdentificacionComprador>04</tipoIdentificacionComprador>',
       );
 
-      const withCedula = builder.build(
-        input({
-          customer: {
-            ...customer,
-            identityDocumentTypeCode: 'CEDULA',
-            taxId: '0912345678',
-          } as unknown as Customer,
-        }),
-      );
+      const withCedula = builder.build(input({ buyer: named({ code: 'CEDULA', country: 'EC' }, '0912345678') }));
       expect(withCedula.xml).toContain(
         '<tipoIdentificacionComprador>05</tipoIdentificacionComprador>',
       );
 
       // A passport is `06`, kept alphanumeric — length inference declared this buyer a consumidor
       // final because the number is neither ten nor thirteen digits.
-      const withPassport = builder.build(
-        input({
-          customer: {
-            ...customer,
-            identityDocumentTypeCode: 'PASSPORT',
-            identityDocumentCountry: 'XX',
-            taxId: 'A1234567',
-          } as unknown as Customer,
-        }),
-      );
+      const withPassport = builder.build(input({ buyer: named({ code: 'PASSPORT', country: 'XX' }, 'A1234567') }));
       expect(withPassport.xml).toContain(
         '<tipoIdentificacionComprador>06</tipoIdentificacionComprador>',
       );
       expect(withPassport.xml).toContain('<identificacionComprador>A1234567</identificacionComprador>');
+
+      // A Dominican RNC is a foreign buyer's tax document, `08` IDENTIFICACION DEL EXTERIOR — it was
+      // `07` consumidor final, its number sent beside it (L-8b2).
+      const foreign = builder.build(input({ buyer: { ...named({ code: 'RNC', country: 'DO' }, '131246796'), kind: 'company' } }));
+      expect(foreign.xml).toContain('<tipoIdentificacionComprador>08</tipoIdentificacionComprador>');
+      expect(foreign.xml).toContain('<identificacionComprador>131246796</identificacionComprador>');
     });
 
-    it('falls to consumidor final only when no document is recorded, not by length', () => {
-      // The one case decided by ABSENCE: a walk-in with no document type and no number is `07`.
-      const walkIn = builder.build(
-        input({
-          customer: {
-            ...customer,
-            identityDocumentTypeCode: null,
-            taxId: '',
-          } as unknown as Customer,
-        }),
-      );
-      expect(walkIn.xml).toContain(
-        '<tipoIdentificacionComprador>07</tipoIdentificacionComprador>',
-      );
+    it('falls to consumidor final only when the document names no buyer, with the number the SRI publishes for it', () => {
+      // The one case decided by ABSENCE: a buyer named by no number is `07` with `9999999999999`.
+      const walkIn = builder.build(input({ buyer: { ...buyer, identity: null, kind: null } }));
+      expect(walkIn.xml).toContain('<tipoIdentificacionComprador>07</tipoIdentificacionComprador>');
+      expect(walkIn.xml).toContain('<identificacionComprador>9999999999999</identificacionComprador>');
+    });
+
+    it('refuses a buyer document the SRI gives no code', () => {
+      expect(() =>
+        builder.build(input({ buyer: named({ code: 'NOT_A_DOCUMENT', country: 'EC' }, '123') })),
+      ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.buyer_document_not_declared_for_regime' }));
     });
 
     it('issues a credit note as document type 04', () => {

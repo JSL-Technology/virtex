@@ -14,17 +14,27 @@ describe('the buyer a document records', () => {
       taxId: 'X1234567',
       identityDocumentTypeCode: 'PASSPORT',
       identityDocumentCountry: 'XX',
+      taxpayerKind: 'individual',
+      city: 'Miami',
+      stateOrProvince: 'FL',
+      postalCode: '33101',
       country: 'us',
       ...overrides,
     });
 
-  it('freezes the number with its kind, and where the buyer is', () => {
+  it('freezes the number with its document, the kind of party it is, and where the buyer is', () => {
+    // The kind and the whole address are frozen too (L-8b2): the builders read the document, and a
+    // document re-sent after the customer moved names the buyer where the sale was.
     expect(buyerSnapshotOf(customer())).toEqual({
       customerName: 'Acme Imports LLC',
       customerAddress: '100 Main St',
+      customerCity: 'Miami',
+      customerStateOrProvince: 'FL',
+      customerPostalCode: '33101',
       customerTaxId: 'X1234567',
       customerTaxIdType: 'PASSPORT',
       customerTaxIdCountry: 'XX',
+      customerTaxpayerKind: 'individual',
       customerCountry: 'US',
     });
   });
@@ -32,7 +42,13 @@ describe('the buyer a document records', () => {
   it('a customer without a number names no document, and a country that is not a code is none', () => {
     // A number and its document, or neither (`CK_customers_identity_document`, L-8a).
     const anonymous = buyerSnapshotOf(
-      customer({ taxId: null, identityDocumentTypeCode: null, identityDocumentCountry: null, country: 'Estados Unidos' }),
+      customer({
+        taxId: null,
+        identityDocumentTypeCode: null,
+        identityDocumentCountry: null,
+        taxpayerKind: null,
+        country: 'Estados Unidos',
+      }),
     );
     expect(anonymous).toMatchObject({ customerTaxId: null, customerTaxIdType: null, customerTaxIdCountry: null, customerCountry: null });
   });

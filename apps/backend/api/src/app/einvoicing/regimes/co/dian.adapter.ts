@@ -15,6 +15,7 @@ import {
   SealedFiscalDocument,
 } from '../fiscal-regime.types';
 import { RegimeAdapterBase } from '../regime-adapter.base';
+import { documentBuyerOf } from '../document-buyer';
 import { DianBuilder } from './dian.builder';
 
 /**
@@ -50,7 +51,6 @@ export class DianRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
 
   async build(context: FiscalRegimeContext): Promise<SealedFiscalDocument> {
     const organization = await this.organizationOf(context);
-    const customer = await this.customerOf(context);
     const settings = await this.settingsOf(context.manager, context.organizationId, 'CO');
 
     const documentType = this.builder.documentType(context.invoice);
@@ -69,7 +69,7 @@ export class DianRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
     const { xml, cufe } = this.builder.build({
       invoice: context.invoice,
       organization,
-      customer,
+      buyer: documentBuyerOf(context.invoice),
       // On a nota crédito/débito: the document it corrects, with the DIAN's concepto for why.
       modifies: await modifiedDocumentOf(context.manager, context.invoice, 'CO'),
       technicalKey: await this.ranges.secretOfRange(range),

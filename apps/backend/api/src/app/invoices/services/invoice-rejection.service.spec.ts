@@ -32,6 +32,7 @@ describe('InvoiceRejectionService — a document the authority never received (Q
       customerTaxId: '131246796',
       customerTaxIdType: 'RNC',
       customerTaxIdCountry: 'DO',
+      customerTaxpayerKind: 'company',
       customerName: 'Zona Franca QA SRL',
       creditedTotal: 0,
       lineItems: [],
@@ -147,13 +148,21 @@ describe('InvoiceRejectionService — a document the authority never received (Q
     const correct = async (dto: Record<string, unknown>, frozen: Partial<Invoice> = {}) => {
       const parts = harness();
       Object.assign(parts.document, frozen);
-      parts.customers.resolveIdentityDocument.mockImplementation(async (input: { taxId: string }) => ({
-        taxId: input.taxId.replace(/-/g, ''),
-        identityDocumentTypeCode: 'RESOLVED',
-        identityDocumentCountry: 'ZZ',
-      }));
+      parts.customers.resolveIdentityDocument.mockImplementation(
+        async (input: { taxId: string; taxpayerKind?: string }, _organization: string, known?: string | null) => ({
+          taxId: input.taxId.replace(/-/g, ''),
+          identityDocumentTypeCode: 'RESOLVED',
+          identityDocumentCountry: 'ZZ',
+          taxpayerKind: input.taxpayerKind ?? known ?? null,
+        }),
+      );
       const saved = await parts.service.reissue('inv-44', { reason: 'Identificación corregida', ...dto } as never, 'org-1', 'u-1');
-      return { saved, asked: parts.customers.resolveIdentityDocument.mock.calls.map(([input]: [unknown]) => input) };
+      const calls = parts.customers.resolveIdentityDocument.mock.calls;
+      return {
+        saved,
+        asked: calls.map(([input]: [unknown]) => input),
+        known: calls.map((call: unknown[]) => call[2]),
+      };
     };
 
     it('is the document the correction names', async () => {
@@ -178,6 +187,17 @@ describe('InvoiceRejectionService — a document the authority never received (Q
       const { saved, asked } = await correct({ customerTaxId: '101-23456-3' });
       expect(asked).toHaveLength(1);
       expect(saved).toMatchObject({ customerTaxId: '101234563', customerTaxIdType: 'RESOLVED', customerTaxIdCountry: 'ZZ' });
+    });
+
+    it('stores the kind of party the resolver answered: the one the correction states, else the one the document froze (L-8b2)', async () => {
+      const stated = await correct({ customerTaxId: '9001234567', customerTaxpayerKind: 'individual' }, { customerTaxpayerKind: 'company' });
+      expect(stated.asked).toEqual([{ taxId: '9001234567', taxpayerKind: 'individual' }]);
+      expect(stated.known).toEqual(['company']);
+      expect(stated.saved).toMatchObject({ customerTaxpayerKind: 'individual' });
+
+      const frozen = await correct({ customerTaxId: '9001234567' }, { customerTaxpayerKind: 'company' });
+      expect(frozen.known).toEqual(['company']);
+      expect(frozen.saved).toMatchObject({ customerTaxpayerKind: 'company' });
     });
   });
 });

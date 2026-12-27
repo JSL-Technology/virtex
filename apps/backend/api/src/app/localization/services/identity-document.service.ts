@@ -62,8 +62,15 @@ export interface DocumentValidationResult {
  * (L-8a), so a caller cannot store one half.
  */
 export type ResolvedPartyDocument =
-  | { ok: true; value: null; typeCode: null; countryCode: null }
-  | { ok: true; value: string; typeCode: string; countryCode: string }
+  | { ok: true; value: null; typeCode: null; countryCode: null; appliesTo: null }
+  | {
+      ok: true;
+      value: string;
+      typeCode: string;
+      countryCode: string;
+      /** Who the document is issued to: one kind of party says the kind of its holder (L-8b2). */
+      appliesTo: DocumentAppliesTo;
+    }
   | {
       ok: false;
       reason: 'type_required' | 'type_not_issued' | 'type_ambiguous' | 'invalid' | 'value_required';
@@ -274,7 +281,7 @@ export class IdentityDocumentService implements OnModuleInit, PartyDocumentResol
       }
       // No document clears the type with it: a type with no value asserts that the party holds a
       // Colombian cédula whose number nobody recorded.
-      return { ok: true, value: null, typeCode: null, countryCode: null };
+      return { ok: true, value: null, typeCode: null, countryCode: null, appliesTo: null };
     }
 
     // Where the caller named no type, the document is recognised by its shape among the types the
@@ -322,6 +329,7 @@ export class IdentityDocumentService implements OnModuleInit, PartyDocumentResol
       typeCode: entry.code,
       // The entry's OWN country, so a passport stores as `XX` rather than as the tenant's.
       countryCode: entry.countryCode,
+      appliesTo: entry.appliesTo,
     };
   }
 

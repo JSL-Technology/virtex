@@ -3,7 +3,7 @@ import { CfdiBuilder, CfdiBuildInput } from './cfdi.builder';
 import { XmlSignatureService } from '../xml-signature.service';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * CFDI 4.0 — the comprobante, and the seal the SAT verifies.
@@ -28,12 +28,18 @@ describe('CFDI 4.0', () => {
     fiscalProfile: { regimenFiscal: '601' },
   } as unknown as Organization;
 
-  const customer = {
-    id: 'cus-1',
-    companyName: 'COMPRADORA DEL BAJIO SA DE CV',
-    taxId: 'BBB020202BB1',
+  // The buyer as the invoice froze it (L-8b2): DomicilioFiscalReceptor is the postal code the
+  // document recorded, not the customer record's on the day it is built again.
+  const buyer: DocumentBuyer = {
+    name: 'COMPRADORA DEL BAJIO SA DE CV',
+    identity: { taxId: 'BBB020202BB1', document: { code: 'RFC', country: 'MX' } },
+    kind: 'company',
+    address: null,
+    city: null,
+    stateOrProvince: null,
     postalCode: '37000',
-  } as unknown as Customer;
+    country: 'MX',
+  };
 
   const invoice = {
     id: 'inv-1',
@@ -87,7 +93,7 @@ describe('CFDI 4.0', () => {
   const input = (overrides: Partial<CfdiBuildInput> = {}): CfdiBuildInput => ({
     invoice,
     organization,
-    customer,
+    buyer,
     issuerRegime: '601',
     issuingPostalCode: '64000',
     certificateNumber: '30001000000400002435',
@@ -169,12 +175,19 @@ describe('CFDI 4.0', () => {
       );
     });
 
+    it('refuses a buyer named by a document other than a Mexican RFC, instead of writing it as one', () => {
+      // Any number went into Receptor/@Rfc, a foreigner's tax id included (L-8b2).
+      expect(() =>
+        builder.build(input({ buyer: { ...buyer, identity: { taxId: '9001234567', document: { code: 'NIT', country: 'CO' } } } })),
+      ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.buyer_document_not_declared_for_regime' }));
+    });
+
     it.each([
       ['el emisor sin RFC', { organization: { ...organization, taxId: null } as unknown as Organization }, 'einvoicing.mx.organization_has_no_rfc_cfdi_cannot'],
-      ['el receptor sin RFC', { customer: { ...customer, taxId: null } as unknown as Customer }, 'einvoicing.mx.customer_customer_has_no_rfc_which'],
+      ['el receptor sin RFC', { buyer: { ...buyer, identity: null, kind: null } }, 'einvoicing.mx.customer_customer_has_no_rfc_which'],
       ['sin régimen fiscal', { issuerRegime: '' }, 'einvoicing.mx.issuer_tax_regime_missing_set_under'],
       ['sin lugar de expedición', { issuingPostalCode: '' }, 'einvoicing.mx.postal_code_place_issue_missing'],
-      ['el receptor sin código postal', { customer: { ...customer, postalCode: null } as unknown as Customer }, 'einvoicing.mx.customer_customer_has_no_postal_code'],
+      ['el receptor sin código postal', { buyer: { ...buyer, postalCode: null } }, 'einvoicing.mx.customer_customer_has_no_postal_code'],
     ])('refuses to build with %s', (_name, overrides, messageKey) => {
       expect(() => builder.build(input(overrides as Partial<CfdiBuildInput>))).toThrow(
         expect.objectContaining({ messageKey }),

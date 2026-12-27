@@ -190,6 +190,41 @@
     "en": "Document number",
     "pt": "Número do documento"
   },
+  "contacts.customer_form.taxpayer_kind": {
+    "es": "Persona",
+    "en": "Person",
+    "pt": "Pessoa"
+  },
+  "contacts.customer_form.taxpayer_kind_company": {
+    "es": "Jurídica (empresa)",
+    "en": "Juridical (a company)",
+    "pt": "Jurídica (empresa)"
+  },
+  "contacts.customer_form.taxpayer_kind_contradicts_classification": {
+    "es": "El tipo de persona no coincide con la clasificación tributaria: un contribuyente «persona física» es una persona física, y una «empresa» o una entidad del Estado, una persona jurídica.",
+    "en": "The kind of person does not match the tax classification: an “individual” taxpayer is a natural person, and a “company” or a government body a juridical one.",
+    "pt": "O tipo de pessoa não coincide com a classificação tributária: um contribuinte “pessoa física” é uma pessoa física, e uma “empresa” ou um órgão do Estado, uma pessoa jurídica."
+  },
+  "contacts.customer_form.taxpayer_kind_contradicts_document": {
+    "es": "El documento {{document}} solo se emite a un tipo de persona, y no es el que indicaste.",
+    "en": "The {{document}} is issued to one kind of person only, and not the one you stated.",
+    "pt": "O documento {{document}} só é emitido a um tipo de pessoa, e não é o que você indicou."
+  },
+  "contacts.customer_form.taxpayer_kind_hint": {
+    "es": "Este documento se emite tanto a empresas como a personas: indica cuál es el cliente.",
+    "en": "This document is issued to companies and to natural persons alike: state which the customer is.",
+    "pt": "Este documento é emitido tanto a empresas quanto a pessoas: indica qual é o cliente."
+  },
+  "contacts.customer_form.taxpayer_kind_individual": {
+    "es": "Física o natural",
+    "en": "Natural person",
+    "pt": "Física"
+  },
+  "contacts.customer_form.taxpayer_kind_required": {
+    "es": "El documento {{document}} se emite tanto a empresas como a personas: indica si el cliente es una persona jurídica o una persona física.",
+    "en": "The {{document}} is issued to companies and to natural persons alike: state whether the customer is a juridical or a natural person.",
+    "pt": "O documento {{document}} é emitido tanto a empresas quanto a pessoas: indica se o cliente é pessoa jurídica ou física."
+  },
   "contacts.customer_form.taxpayer_type": {
     "es": "Tipo de contribuyente",
     "en": "Taxpayer type",

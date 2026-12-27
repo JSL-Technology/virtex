@@ -253,7 +253,6 @@
   "einvoicing.note_modifies_rejected_document": "The note is not sent: the document it modifies ({{document}}) was rejected by the tax authority and is not valid. Correct and reissue that document, or annul it; the note must modify a valid document.",
   "einvoicing.note_must_name_the_document_it_modifies": "Note {{document}} does not name the document it modifies: it cannot be filed this way.",
   "einvoicing.paper_document_requires_contingency": "The company issues electronic documents: a {{type}} may only be issued during a contingency declared to the tax authority ({{authority}}) that covers this branch. Issue a {{electronic}} or record the contingency.",
-  "einvoicing.receiving_customer_not_found": "The receiving customer was not found.",
   "einvoicing.rejection.no_submission": "This document has not been sent to the tax authority.",
   "einvoicing.rejection.not_rejected": "Only a document the authority rejected, or never received, can be reissued or annulled this way; this one is {{status}}.",
   "einvoicing.replacement_not_found": "The replacing electronic document was not found.",

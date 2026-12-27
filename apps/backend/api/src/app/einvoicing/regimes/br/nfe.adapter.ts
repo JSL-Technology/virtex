@@ -13,6 +13,7 @@ import {
   SealedFiscalDocument,
 } from '../fiscal-regime.types';
 import { RegimeAdapterBase } from '../regime-adapter.base';
+import { documentBuyerOf } from '../document-buyer';
 import { NfeBuilder } from './nfe.builder';
 import { modifiedDocumentOf } from '../modified-document';
 
@@ -57,7 +58,6 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
 
   async build(context: FiscalRegimeContext): Promise<SealedFiscalDocument> {
     const organization = await this.organizationOf(context);
-    const customer = await this.customerOf(context);
     const settings = await this.settingsOf(context.manager, context.organizationId, 'BR');
 
     if (!settings?.stateCode || !settings.municipalityCode) {
@@ -75,7 +75,7 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     const { xml, accessKey } = this.builder.build({
       invoice: context.invoice,
       organization,
-      customer,
+      buyer: documentBuyerOf(context.invoice),
       // A devolução or a complementar refers to the NF-e it corrects, by the chave de acesso that
       // NF-e was built with and authorised under.
       modifies: await modifiedDocumentOf(context.manager, context.invoice, 'BR'),

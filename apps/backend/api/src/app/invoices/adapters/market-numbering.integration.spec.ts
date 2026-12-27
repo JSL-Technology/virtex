@@ -84,6 +84,8 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         taxId: '20123456786',
         identityDocumentTypeCode: 'CUIT',
         identityDocumentCountry: 'AR',
+        // A CUIT is issued to companies and natural persons alike: the customer says which it is.
+        taxpayerKind: 'company',
       } as unknown as Customer),
     );
     customerId = customer.id;

@@ -4,6 +4,7 @@ import { SignedXml } from 'xml-crypto';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Customer } from '../../customers/entities/customer.entity';
 import { Invoice, InvoiceType } from '../../invoices/entities/invoice.entity';
+import { BuyerSnapshot, buyerSnapshotOf } from '../../invoices/buyer-snapshot';
 import { CertificateVaultService, LoadedCertificate } from '../services/certificate-vault.service';
 import { FiscalRangeRegistration, FiscalRangeService } from '../services/fiscal-range.service';
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
@@ -58,6 +59,8 @@ describeWithDb('the six regime adapters', () => {
 
   let organizationId: string;
   let customerId: string;
+  /** The buyer as an issued invoice froze it: what the builders read (L-8b2). */
+  let buyer: BuyerSnapshot;
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
@@ -111,11 +114,14 @@ describeWithDb('the six regime adapters', () => {
         taxId: '9001234568',
         identityDocumentTypeCode: 'NIT',
         identityDocumentCountry: 'CO',
+        // A NIT is issued to companies and natural persons alike: the customer says which it is.
+        taxpayerKind: 'company',
         address: 'Calle 1',
         city: 'Bogotá',
       } as unknown as Customer),
     );
     customerId = customer.id;
+    buyer = buyerSnapshotOf(customer);
   });
 
   /** A range the authority granted, registered as the settings screen registers one. */
@@ -127,7 +133,8 @@ describeWithDb('the six regime adapters', () => {
       id: '00000000-0000-0000-0000-000000000000',
       organizationId,
       customerId,
-      customerTaxId: '9001234568',
+      // Frozen onto the document at issuance, as `buyerSnapshotOf` leaves it.
+      ...buyer,
       type: InvoiceType.INVOICE,
       issueDate: '2026-09-07',
       invoiceNumber: 'FAC-1',
@@ -176,9 +183,15 @@ describeWithDb('the six regime adapters', () => {
     return assignTestTaxId(db.admin, organizationId, { country });
   };
 
-  /** The buyer of a market's documents, by the number and the document of that market it is. */
-  const buyerIs = (taxId: string, identityDocumentTypeCode: string, identityDocumentCountry: string) =>
-    db.admin.getRepository(Customer).update(customerId, { taxId, identityDocumentTypeCode, identityDocumentCountry });
+  /**
+   * The buyer of a market's documents, by the number and the document of that market it is: the
+   * customer record, and the invoice drafted for it, which is what the builder reads.
+   */
+  const buyerIs = async (taxId: string, identityDocumentTypeCode: string, identityDocumentCountry: string) => {
+    const customers = db.admin.getRepository(Customer);
+    await customers.update(customerId, { taxId, identityDocumentTypeCode, identityDocumentCountry });
+    buyer = buyerSnapshotOf(await customers.findOneByOrFail({ id: customerId }));
+  };
 
   const settingsFor = (partial: Partial<FiscalRegimeSettings>) =>
     db.admin.getRepository(FiscalRegimeSettings).save(

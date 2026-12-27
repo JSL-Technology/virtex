@@ -2,11 +2,11 @@ import * as xmlbuilder from 'xmlbuilder';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { ModifiedDocumentReference, requiredNumber, requiredReasonCode } from '../modified-document';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
 import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { fiscalConsecutive, issuedDocumentType } from '../fiscal-number';
-import { buyerRegimeDocumentCode } from '../buyer-document';
+import { issuerRegimeDocumentCode, regimeBuyerDocument } from '../buyer-document';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * Peru — comprobante de pago electrónico, SUNAT, UBL 2.1.
@@ -33,7 +33,8 @@ import { buyerRegimeDocumentCode } from '../buyer-document';
 export interface SunatBuildInput {
   invoice: Invoice;
   organization: Organization;
-  customer: Customer;
+  /** The buyer as the document froze them (L-8b2). */
+  buyer: DocumentBuyer;
   /** Set on a nota de crédito/débito: the document it corrects, and SUNAT's code for why. */
   modifies?: ModifiedDocumentReference | null;
   /** `F001` for a factura, `B001` for a boleta. Its first letter must match the document type. */
@@ -43,7 +44,7 @@ export interface SunatBuildInput {
 export class SunatBuilder {
   build(input: SunatBuildInput): { xml: string; documentName: string } {
     this.assertIssuable(input);
-    const { invoice, organization, customer } = input;
+    const { invoice, organization, buyer } = input;
     const currency = invoice.currencyCode ?? 'PEN';
     const amount = (value: number) => roundToCurrency(value, currency).toFixed(2);
     const ruc = (organization.taxId ?? '').replace(/\D/g, '');
@@ -78,13 +79,14 @@ export class SunatBuilder {
     }
     root.ele('cbc:DocumentCurrencyCode', {}, currency);
 
-    this.party(root.ele('cac:AccountingSupplierParty'), organization.legalName, ruc, '6');
     this.party(
-      root.ele('cac:AccountingCustomerParty'),
-      customer.companyName,
-      (customer.taxId ?? '').replace(/\D/g, ''),
-      this.customerDocumentType(customer),
+      root.ele('cac:AccountingSupplierParty'),
+      organization.legalName,
+      ruc,
+      issuerRegimeDocumentCode('sunat', organization.country),
     );
+    const buyerDocument = this.buyerDocument(buyer);
+    this.party(root.ele('cac:AccountingCustomerParty'), buyer.name, buyerDocument.taxId, buyerDocument.code);
 
     if (roundToCurrency(invoice.tax ?? 0, currency) > 0) {
       const taxTotal = root.ele('cac:TaxTotal');
@@ -193,13 +195,19 @@ export class SunatBuilder {
   }
 
   /**
-   * Catálogo 06: `6` RUC, `1` DNI, `0` when the buyer stated none.
+   * Catálogo 06: the code the catalogue gives the document the invoice froze — `6` RUC, `1` DNI,
+   * `7` pasaporte, `0` a non-domiciled party's tax document — with its number as stored, in the
+   * document's own canonical form (a passport keeps its letters).
    *
-   * Read from the catalogue the customer was recorded with, not inferred from the number's length
-   * (A-02): an 8-digit value is a DNI because the customer holds a DNI, not because it is 8 digits.
+   * `0` was also what a buyer with no document got, with an empty number: the code of a foreign
+   * taxpayer's document on a consumer the SUNAT rejects for carrying none (L-8b2). A document
+   * names a buyer by a number here, and a document with none is refused before it is built
+   * (`assertIssuable`).
    */
-  private customerDocumentType(customer: Customer): string {
-    return buyerRegimeDocumentCode('sunat', customer, 'PE') ?? '0';
+  private buyerDocument(buyer: DocumentBuyer): { code: string; taxId: string } {
+    const named = regimeBuyerDocument('sunat', 'PE', buyer);
+    if (!named) throw new BadRequestError('einvoicing.pe.buyer_document_required', { buyer: buyer.name });
+    return named;
   }
 
   /**
@@ -244,6 +252,7 @@ export class SunatBuilder {
       throw new BadRequestError('einvoicing.pe.organization_has_no_ruc_sunat_does');
     }
     if (!input.series?.trim()) throw new BadRequestError('einvoicing.pe.document_series_missing_f001_example');
+    if (!input.buyer.identity) throw new BadRequestError('einvoicing.pe.buyer_document_required', { buyer: input.buyer.name });
   }
 
   private date(value: Date | string): string {

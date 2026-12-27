@@ -2,12 +2,12 @@ import * as crypto from 'crypto';
 import * as xmlbuilder from 'xmlbuilder';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
 import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { fiscalNumber, issuedDocumentType } from '../fiscal-number';
-import { buyerRegimeDocumentCode } from '../buyer-document';
-import { TaxpayerKind, TaxpayerType, regimeDocumentCode } from '../../../markets';
+import { issuerRegimeDocumentCode, regimeBuyerDocument } from '../buyer-document';
+import type { DocumentBuyer } from '../document-buyer';
+import { TaxpayerKind } from '../../../markets';
 import { ModifiedDocumentReference, requiredNumber, requiredReasonCode } from '../modified-document';
 
 /**
@@ -41,7 +41,8 @@ import { ModifiedDocumentReference, requiredNumber, requiredReasonCode } from '.
 export interface DianBuildInput {
   invoice: Invoice;
   organization: Organization;
-  customer: Customer;
+  /** The buyer as the document froze them (L-8b2). */
+  buyer: DocumentBuyer;
   /** Set on a nota crédito/débito: the document it corrects, and the DIAN's concepto for why. */
   modifies?: ModifiedDocumentReference | null;
   /** Issued with the invoicing resolution; secret, and per taxpayer. */
@@ -102,7 +103,7 @@ export class DianBuilder {
       amount(0),
       amount(invoice.total),
       (input.organization.taxId ?? '').replace(/\D/g, ''),
-      (input.customer.taxId ?? '').replace(/\D/g, ''),
+      (input.buyer.identity?.taxId ?? '').replace(/\D/g, ''),
       input.technicalKey,
       input.environment,
     ];
@@ -111,7 +112,7 @@ export class DianBuilder {
   }
 
   private ubl(input: DianBuildInput, cufe: string): string {
-    const { invoice, organization, customer } = input;
+    const { invoice, organization, buyer } = input;
     const currency = invoice.currencyCode ?? 'COP';
     const amount = (value: number) => roundToCurrency(value, currency).toFixed(2);
     const type = this.documentType(invoice);
@@ -162,24 +163,30 @@ export class DianBuilder {
     root.ele('cbc:LineCountNumeric', {}, String((invoice.lineItems ?? []).length));
 
     // Both the document type (`schemeName`) and the persona jurídica/natural axis
-    // (`AdditionalAccountID`) come from the catalogue and the recorded buyer, never a constant.
-    // Hardcoding `'31'` (NIT) and `'2'` (persona natural) declared every buyer a company's
-    // identifier AND a natural person at once, and split a real digit off any number that was not a
-    // NIT (H-06/A-02). The issuer of a Colombian factura electrónica is a NIT-registered obligado,
-    // so the supplier's type is the country's company invoicing document, still read from the
-    // catalogue rather than written as `'31'`.
+    // (`AdditionalAccountID`) are what the document froze of its buyer, never a constant and never
+    // a guess (L-8b2): the code the catalogue gives the buyer's document — a Dominican RNC is a
+    // foreign NIT (`50`), not a Colombian one with its last digit split off — and the kind the
+    // buyer stated. The issuer's type is the code of the market's fiscal identifier, the NIT an
+    // obligado registers with.
     const { country } = organization;
-    const supplierScheme =
-      regimeDocumentCode('dian', { countryCode: country, kind: TaxpayerKind.COMPANY }) ?? '31';
-    this.party(root.ele('cac:AccountingSupplierParty'), organization.legalName, organization.taxId, '1', supplierScheme);
+    this.party(
+      root.ele('cac:AccountingSupplierParty'),
+      organization.legalName,
+      organization.taxId,
+      '1',
+      issuerRegimeDocumentCode('dian', country),
+    );
 
-    const buyerScheme = buyerRegimeDocumentCode('dian', customer, country) ?? '31';
+    const buyerDocument = regimeBuyerDocument('dian', country, buyer);
+    if (!buyerDocument) {
+      throw new BadRequestError('einvoicing.co.customer_customer_has_no_identification_document', { customer: buyer.name });
+    }
     this.party(
       root.ele('cac:AccountingCustomerParty'),
-      customer.companyName,
-      customer.taxId,
-      this.buyerAccountType(customer, buyerScheme),
-      buyerScheme,
+      buyer.name,
+      buyerDocument.taxId,
+      this.buyerAccountType(buyer),
+      buyerDocument.code,
     );
 
     if (roundToCurrency(invoice.tax ?? 0, currency) > 0) {
@@ -274,16 +281,17 @@ export class DianBuilder {
   }
 
   /**
-   * `1` persona jurídica, `2` persona natural — from the buyer's recorded taxpayer kind.
+   * `1` persona jurídica, `2` persona natural — the kind the document froze of its buyer.
    *
-   * When the kind was never recorded (a legacy customer), it is inferred from the resolved document:
-   * a NIT is a company's identifier, a cédula or passport a natural person's. That inference is only
-   * the last resort; the recorded kind wins.
+   * It used to be inferred: any classification but `INDIVIDUAL` was a company, a withholding agent
+   * included, and a buyer with none was a company when the document was a NIT. Colombia issues
+   * NITs to natural persons, and designates natural persons withholding agents. A buyer named by a
+   * number always states its kind (`CK_invoices_customer_taxpayer_kind`, L-8b2).
    */
-  private buyerAccountType(customer: Customer, documentType: string): '1' | '2' {
-    if (customer.taxpayerType === TaxpayerType.INDIVIDUAL) return '2';
-    if (customer.taxpayerType) return '1';
-    return documentType === '31' ? '1' : '2';
+  private buyerAccountType(buyer: DocumentBuyer): '1' | '2' {
+    if (buyer.kind === TaxpayerKind.COMPANY) return '1';
+    if (buyer.kind === TaxpayerKind.INDIVIDUAL) return '2';
+    throw new BadRequestError('einvoicing.buyer_kind_unknown', { buyer: buyer.name });
   }
 
   /** The NIT's verification digit, which Colombia writes as its own attribute. */
@@ -294,9 +302,9 @@ export class DianBuilder {
 
   private assertIssuable(input: DianBuildInput): void {
     if (!input.organization.taxId?.trim()) throw new BadRequestError('einvoicing.co.organization_has_no_nit_electronic_invoice');
-    if (!input.customer.taxId?.trim()) {
+    if (!input.buyer.identity) {
       throw new BadRequestError('einvoicing.co.customer_customer_has_no_identification_document', {
-        customer: input.customer.companyName,
+        customer: input.buyer.name,
       });
     }
     if (!input.technicalKey?.trim()) throw new BadRequestError('einvoicing.co.invoicing_resolution_technical_key_missing_cufe');

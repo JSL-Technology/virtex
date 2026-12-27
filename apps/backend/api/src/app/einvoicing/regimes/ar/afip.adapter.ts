@@ -12,6 +12,7 @@ import {
 import { RegimeAdapterBase } from '../regime-adapter.base';
 import { AfipBuilder, loginTicketRequest, signLoginTicket } from './afip.builder';
 import { modifiedDocumentOf } from '../modified-document';
+import { documentBuyerOf } from '../document-buyer';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 
 /**
@@ -59,7 +60,6 @@ export class AfipRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
 
   async build(context: FiscalRegimeContext): Promise<SealedFiscalDocument> {
     const organization = await this.organizationOf(context);
-    const customer = await this.customerOf(context);
 
     const salesPoint = Number(organization.fiscalProfile?.['puntoVenta'] ?? 0);
     if (!salesPoint) {
@@ -70,7 +70,7 @@ export class AfipRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
     const request = this.builder.build({
       invoice: context.invoice,
       organization,
-      customer,
+      buyer: documentBuyerOf(context.invoice),
       salesPoint,
       // A note is associated with the comprobante it corrects: its type, its punto de venta and
       // its number, as AFIP authorised them.

@@ -1,7 +1,7 @@
 import { NfeBuilder, NfeBuildInput } from './nfe.builder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * Brazil — Nota Fiscal Eletrônica 4.00.
@@ -27,19 +27,19 @@ describe('NFe 4.00', () => {
     fiscalProfile: { inscricaoEstadual: '110042490114', crt: '3' },
   } as unknown as Organization;
 
-  const customer = {
-    id: 'cus-1',
-    companyName: 'DISTRIBUIDORA CARIOCA LTDA',
-    taxId: '98.765.432/0001-10',
-    // The catalogue code the customer was recorded with — the builder states the buyer's document
-    // type from this, not from the length of the number (A-02).
-    identityDocumentTypeCode: 'CNPJ',
-    identityDocumentCountry: 'BR',
+  // The buyer as the invoice froze it (L-8b2): the number in the catalogue's canonical form, as the
+  // customer record stores it, with the document it is — the builder states the buyer's document
+  // type from this, not from the length of the number (A-02) — and the address of the sale.
+  const buyer: DocumentBuyer = {
+    name: 'DISTRIBUIDORA CARIOCA LTDA',
+    identity: { taxId: '98765432000110', document: { code: 'CNPJ', country: 'BR' } },
+    kind: 'company',
     address: 'Rua da Praia 50',
     city: 'Rio de Janeiro',
     stateOrProvince: 'RJ',
     postalCode: '20040-020',
-  } as unknown as Customer;
+    country: 'BR',
+  };
 
   const invoice = {
     id: 'inv-1',
@@ -97,7 +97,7 @@ describe('NFe 4.00', () => {
   const input = (overrides: Partial<NfeBuildInput> = {}): NfeBuildInput => ({
     invoice,
     organization,
-    customer,
+    buyer,
     stateCode: '35',
     municipalityCode: '3550308',
     environment: '2',
@@ -165,7 +165,7 @@ describe('NFe 4.00', () => {
       expect(builder.build(input()).xml).toContain('<idDest>2</idDest>');
 
       const sameState = builder.build(
-        input({ customer: { ...customer, stateOrProvince: 'SP' } as unknown as Customer }),
+        input({ buyer: { ...buyer, stateOrProvince: 'SP' } }),
       );
       expect(sameState.xml).toContain('<idDest>1</idDest>');
     });
@@ -196,11 +196,11 @@ describe('NFe 4.00', () => {
 
       const individual = builder.build(
         input({
-          customer: {
-            ...customer,
-            taxId: '123.456.789-09',
-            identityDocumentTypeCode: 'CPF',
-          } as unknown as Customer,
+          buyer: {
+            ...buyer,
+            identity: { taxId: '12345678909', document: { code: 'CPF', country: 'BR' } },
+            kind: 'individual',
+          },
         }),
       );
       expect(individual.xml).toContain('<CPF>12345678909</CPF>');
@@ -208,19 +208,25 @@ describe('NFe 4.00', () => {
       expect(individual.xml).toContain('<indIEDest>9</indIEDest>');
     });
 
-    it('falls back to the taxpayer kind when no document type was recorded', () => {
-      // A legacy customer with a company classification but no catalogue code still gets a CNPJ,
-      // from the country's default company invoicing document — not from counting digits.
-      const legacyCompany = builder.build(
-        input({
-          customer: {
-            ...customer,
-            identityDocumentTypeCode: null,
-            taxpayerType: 'COMPANY',
-          } as unknown as Customer,
-        }),
-      );
-      expect(legacyCompany.xml).toContain('<CNPJ>98765432000110</CNPJ>');
+    it('refuses a buyer document the NF-e has no element for, instead of writing it as a CPF', () => {
+      // A passport went in the CPF's place (`?? 'CPF'`): SEFAZ read a foreigner as a Brazilian
+      // natural person with a malformed number (L-8b2).
+      for (const document of [
+        { code: 'PASSPORT', country: 'XX' },
+        { code: 'RNC', country: 'DO' },
+      ]) {
+        expect(() =>
+          builder.build(input({ buyer: { ...buyer, identity: { taxId: 'X1234567', document } } })),
+        ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.buyer_document_not_declared_for_regime' }));
+      }
+    });
+
+    it('states the buyer\'s address as the document froze it', () => {
+      const { xml } = builder.build(input());
+
+      expect(xml).toContain('<xLgr>Rua da Praia 50</xLgr>');
+      expect(xml).toContain('<xMun>Rio de Janeiro</xMun>');
+      expect(xml).toContain('<CEP>20040020</CEP>');
     });
 
     it('states the totals SEFAZ reconciles the lines against', () => {
@@ -294,7 +300,7 @@ describe('NFe 4.00', () => {
 
     it.each([
       ['el emisor sin CNPJ', { organization: { ...organization, taxId: '123' } as unknown as Organization }, 'einvoicing.br.organization_has_no_valid_cnpj_nf'],
-      ['el receptor sin documento', { customer: { ...customer, taxId: null } as unknown as Customer }, 'einvoicing.br.customer_customer_has_neither_cnpj_nor'],
+      ['el receptor sin documento', { buyer: { ...buyer, identity: null, kind: null } }, 'einvoicing.br.customer_customer_has_neither_cnpj_nor'],
       ['sin códigos IBGE', { municipalityCode: '' }, 'einvoicing.br.ibge_codes_issuing_state_municipality_missing'],
     ])('refuses to build with %s', (_name, overrides, messageKey) => {
       expect(() => builder.build(input(overrides as Partial<NfeBuildInput>))).toThrow(

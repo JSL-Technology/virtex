@@ -32,6 +32,9 @@ export class CustomersDataTransferProvider implements DataTransferDataset<Import
     { key: 'tipo_documento', property: 'identityDocumentTypeCode' },
     { key: 'pais_documento', property: 'identityDocumentCountry' },
     { key: 'tipo_contribuyente', property: 'taxpayerType', example: 'COMPANY' },
+    // Company or natural person (L-8b2): asked of a document issued to both kinds when the
+    // classification does not say it, as the form asks it.
+    { key: 'clase_persona', property: 'taxpayerKind', example: 'company' },
     { key: 'regimen_tributario', property: 'taxRegime' },
     { key: 'contacto', property: 'contactPerson', example: 'Ana Pérez' },
     { key: 'correo', property: 'email', example: 'compras@ejemplo.test' },

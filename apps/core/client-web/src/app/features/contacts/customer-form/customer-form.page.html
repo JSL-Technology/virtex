@@ -50,6 +50,19 @@
             <label for="taxId">{{ 'contacts.customer_form.tax_id' | translate }}</label>
             <input id="taxId" formControlName="taxId" [placeholder]="documentExample()" />
           </div>
+          @if (asksTaxpayerKind()) {
+            <div class="form-field">
+              <label for="taxpayerKind">{{ 'contacts.customer_form.taxpayer_kind' | translate }}</label>
+              <select id="taxpayerKind" formControlName="taxpayerKind" aria-describedby="taxpayerKindHint">
+                <option value=""></option>
+                <option value="company">{{ 'contacts.customer_form.taxpayer_kind_company' | translate }}</option>
+                <option value="individual">{{ 'contacts.customer_form.taxpayer_kind_individual' | translate }}</option>
+              </select>
+              <small id="taxpayerKindHint" class="field-hint">
+                {{ 'contacts.customer_form.taxpayer_kind_hint' | translate }}
+              </small>
+            </div>
+          }
 
           <!--
             What this customer withholds at source follows from this classification, the tenant's

@@ -98,6 +98,7 @@ describeWithDb('party identity documents', () => {
         value: '9001234568',
         typeCode: 'NIT',
         countryCode: 'CO',
+        appliesTo: 'both',
       });
     });
 
@@ -107,12 +108,14 @@ describeWithDb('party identity documents', () => {
         value: '9001234568',
         typeCode: 'NIT',
         countryCode: 'CO',
+        appliesTo: 'both',
       });
       expect(await resolve('9001234568', 'CC')).toEqual({
         ok: true,
         value: '9001234568',
         typeCode: 'CC',
         countryCode: 'CO',
+        appliesTo: 'individual',
       });
     });
   });
@@ -179,6 +182,110 @@ describeWithDb('party identity documents', () => {
       taxId: '131246796',
       identityDocumentTypeCode: 'RNC',
       identityDocumentCountry: 'DO',
+      taxpayerKind: 'company',
+    });
+  });
+
+  describe('the kind of party a customer is (L-8b2)', () => {
+    const kindOf = async (id: string) =>
+      (
+        await db.admin.query(
+          `SELECT taxpayer_kind AS kind FROM customers WHERE id = $1`,
+          [id],
+        )
+      )[0].kind;
+    const resolveKind = (dto: Record<string, unknown>) =>
+      db.asTenant(colombian, () =>
+        customers.resolveIdentityDocument(dto, colombian),
+      );
+
+    it('is asked of a document issued to both kinds, and is the one stated', async () => {
+      await expect(
+        resolveKind({ taxId: '900123456-8', identityDocumentTypeCode: 'NIT' }),
+      ).rejects.toMatchObject({
+        messageKey: 'contacts.customer_form.taxpayer_kind_required',
+        params: { document: 'NIT' },
+      });
+      expect(
+        await resolveKind({
+          taxId: '900123456-8',
+          identityDocumentTypeCode: 'NIT',
+          taxpayerKind: 'individual',
+        }),
+      ).toMatchObject({
+        identityDocumentTypeCode: 'NIT',
+        taxpayerKind: 'individual',
+      });
+    });
+
+    it('is the one a classification of one kind implies, and a contradiction of it is refused', async () => {
+      expect(
+        await resolveKind({
+          taxId: '900123456-8',
+          identityDocumentTypeCode: 'NIT',
+          taxpayerType: 'GOVERNMENT',
+        }),
+      ).toMatchObject({ taxpayerKind: 'company' });
+      await expect(
+        resolveKind({
+          taxId: '900123456-8',
+          identityDocumentTypeCode: 'NIT',
+          taxpayerType: 'INDIVIDUAL',
+          taxpayerKind: 'company',
+        }),
+      ).rejects.toMatchObject({
+        messageKey:
+          'contacts.customer_form.taxpayer_kind_contradicts_classification',
+      });
+    });
+
+    it("is the document's when it is issued to one kind, and stating another is refused", async () => {
+      expect(
+        await resolveKind({
+          taxId: '1020304050',
+          identityDocumentTypeCode: 'CC',
+        }),
+      ).toMatchObject({ taxpayerKind: 'individual' });
+      await expect(
+        resolveKind({
+          taxId: '1020304050',
+          identityDocumentTypeCode: 'CC',
+          taxpayerKind: 'company',
+        }),
+      ).rejects.toMatchObject({
+        messageKey: 'contacts.customer_form.taxpayer_kind_contradicts_document',
+        params: { document: 'CC' },
+      });
+    });
+
+    it('stays what the customer stated when an update does not say it, and follows the document when it changes', async () => {
+      const [{ id }] = await db.admin.query(
+        `INSERT INTO customers (organization_id, "companyName", email, "taxId", identity_document_type_code, identity_document_country, taxpayer_kind)
+         VALUES ($1, 'Cliente con NIT', 'nit-l8b2@example.test', '9001234568', 'NIT', 'CO', 'company') RETURNING id`,
+        [colombian],
+      );
+      const update = (dto: Record<string, unknown>) =>
+        db.asTenant(colombian, () =>
+          customers.update(id, dto as never, colombian),
+        );
+      await update({ phone: '6015550000' });
+      await update({ taxpayerType: 'WITHHOLDING_AGENT' });
+      expect(await kindOf(id)).toBe('company');
+      await expect(
+        update({ taxpayerType: 'INDIVIDUAL' }),
+      ).rejects.toMatchObject({
+        messageKey:
+          'contacts.customer_form.taxpayer_kind_contradicts_classification',
+      });
+      await update({ taxpayerKind: 'individual', taxpayerType: 'INDIVIDUAL' });
+      expect(await kindOf(id)).toBe('individual');
+      await update({
+        taxId: '900123456-8',
+        identityDocumentTypeCode: 'NIT',
+        taxpayerKind: 'company',
+        taxpayerType: null,
+      });
+      expect(await kindOf(id)).toBe('company');
     });
   });
 });

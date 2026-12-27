@@ -184,6 +184,16 @@
     "en": "Customer “{{customer}}” has no identification document.",
     "pt": "O cliente «{{customer}}» não tem documento de identificação."
   },
+  "einvoicing.buyer_document_not_declared_for_regime": {
+    "es": "El documento de {{buyer}}, {{document}}, no tiene código en {{regime}}: la autoridad no lo admite para identificar al comprador. Corrige el documento del comprador antes de emitir.",
+    "en": "{{buyer}}'s document, {{document}}, has no code in {{regime}}: the authority does not accept it to identify the buyer. Correct the buyer's document before issuing.",
+    "pt": "O documento de {{buyer}}, {{document}}, não tem código em {{regime}}: a autoridade não o aceita para identificar o comprador. Corrija o documento do comprador antes de emitir."
+  },
+  "einvoicing.buyer_kind_unknown": {
+    "es": "El documento no indica si {{buyer}} es una persona jurídica o una persona física, y la autoridad lo exige.",
+    "en": "The document does not say whether {{buyer}} is a juridical or a natural person, and the authority requires it.",
+    "pt": "O documento não indica se {{buyer}} é pessoa jurídica ou física, e a autoridade o exige."
+  },
   "einvoicing.co.dian_invoicing_resolution_with_prefix_authorised": {
     "es": "Falta la resolución de facturación de la DIAN con su prefijo y rango autorizado.",
     "en": "The DIAN invoicing resolution, with its prefix and authorized range, is missing.",
@@ -1254,6 +1264,11 @@
     "en": "The document series is missing (F001, for example).",
     "pt": "Falta a série do comprovante (por exemplo F001)."
   },
+  "einvoicing.pe.buyer_document_required": {
+    "es": "El comprobante no identifica a {{buyer}} con un documento: la SUNAT lo exige, y el código para un adquirente sin documento no está declarado en el producto.",
+    "en": "The document does not identify {{buyer}} by a document: the SUNAT requires one, and the product declares no code for a buyer without one.",
+    "pt": "O comprovante não identifica {{buyer}} com um documento: a SUNAT o exige, e o código para um adquirente sem documento não está declarado no produto."
+  },
   "einvoicing.pe.organization_has_no_ruc_sunat_does": {
     "es": "La organización no tiene RUC; SUNAT no acepta un comprobante sin él.",
     "en": "The organization has no RUC; SUNAT does not accept a document without one.",
@@ -1333,11 +1348,6 @@
     "es": "El rango del tipo {{type}} no tiene registrado el material que la autoridad entrega con él (CAF o clave técnica). Cárgalo antes de emitir.",
     "en": "The range for type {{type}} has no record of the material the authority issues with it (CAF or technical key). Upload it before issuing.",
     "pt": "A faixa do tipo {{type}} não tem registrado o material que a autoridade entrega com ela (CAF ou chave técnica). Carregue-o antes de emitir."
-  },
-  "einvoicing.receiving_customer_not_found": {
-    "es": "No se encontró el cliente receptor del documento.",
-    "en": "The receiving customer was not found.",
-    "pt": "O cliente destinatário não foi encontrado."
   },
   "einvoicing.rejection.no_submission": {
     "es": "Este documento no se ha enviado a la autoridad fiscal.",

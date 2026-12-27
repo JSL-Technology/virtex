@@ -1,4 +1,5 @@
-import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { TaxpayerKind } from '../../markets';
 
 /**
  * What may be corrected when a document the authority rejected is sent again (audit 2026-12-12,
@@ -35,6 +36,15 @@ export class ReissueRejectedDto {
   @IsString()
   @Matches(/^[A-Za-z]{2}$/, { message: 'validation.constraints.country_code' })
   customerTaxIdCountry?: string | null;
+
+  /**
+   * Whether the buyer is a company or a natural person, for a corrected document issued to both
+   * kinds (L-8b2). Omitted, the kind the document already froze for its buyer answers; a document
+   * issued to one kind answers by itself.
+   */
+  @IsOptional()
+  @IsEnum(TaxpayerKind)
+  customerTaxpayerKind?: TaxpayerKind | null;
 
   @IsOptional()
   @IsString()

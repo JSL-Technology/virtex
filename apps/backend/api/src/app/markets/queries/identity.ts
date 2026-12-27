@@ -7,7 +7,7 @@ import {
   TaxpayerKind,
   TaxpayerKindValue,
 } from '../contracts';
-import { SUPRANATIONAL_COUNTRY, SUPRANATIONAL_DOCUMENTS } from '../kit/identity';
+import { FOREIGN_TAX_ID, SUPRANATIONAL_COUNTRY, SUPRANATIONAL_DOCUMENTS } from '../kit/identity';
 import { allMarkets, knownMarket, normalizeMarketCode } from '../registry';
 
 /**
@@ -176,27 +176,93 @@ function invoicingDocumentForKind(country: string, kind: TaxpayerKindValue): Ide
   return docs.find((doc) => doc.isDefault) ?? docs[0] ?? null;
 }
 
+/** A party's document by the catalogue's key: the code and the country that issued it. */
+export interface PartyDocumentKey {
+  code: string;
+  country: string;
+}
+
+/** A party's document as an e-invoicing regime names it. */
+export interface RegimePartyDocument {
+  /** The authority's code for it. */
+  code: string;
+  /** The catalogue's entry for the document the party holds. */
+  spec: IdentityDocumentTypeSpec;
+}
+
 /**
- * The buyer's document type as an e-invoicing `regime` names it — read from the catalogue, never
- * inferred from the number's length. Resolves the party's recorded `(country, code)`; when the party
- * carries no document type but a taxpayer kind, that kind's default invoicing document. Null when
- * neither is known: the caller decides what an unidentified party is in its own regime.
+ * A party's document as `regime`, the e-invoicing of `market`, names it — read from the catalogue
+ * entry of the very document recorded, never from the party's kind or the number's shape (L-8b2).
+ *
+ * - the document's own code for the regime, when it declares one;
+ * - otherwise, a document another served market issues as a tax identifier (a Dominican RNC on a
+ *   Colombian invoice) is, to this regime, a tax identifier issued abroad: the code the market
+ *   declares for {@link FOREIGN_TAX_ID}, which is what that entry means;
+ * - otherwise null: the regime names no such document, and the caller refuses it rather than send
+ *   it as something it is not.
+ *
+ * Until L-8b2 a party with no document fell back to its kind's default document, and a document
+ * with no code to the caller's «unidentified» code: a passport went to the AFIP as `99` consumidor
+ * final, to the SUNAT as `0` (a non-domiciled taxpayer's document), to the SRI and the DIAN a
+ * Dominican RNC as `07` consumidor final and `31` NIT.
  */
-export function regimeDocumentCode(
-  regime: string,
-  party: { countryCode?: string | null; code?: string | null; kind?: TaxpayerKindValue | null },
-): string | null {
-  const country = normalizeMarketCode(party.countryCode ?? '');
-  if (!country) return null;
-  if (party.code) {
-    const byCode = findIdentityDocumentSpec(country, party.code)?.regimeCodes?.[regime];
-    if (byCode) return byCode;
-  }
-  if (party.kind) {
-    const byKind = invoicingDocumentForKind(country, party.kind)?.regimeCodes?.[regime];
-    if (byKind) return byKind;
+export function regimePartyDocument(regime: string, market: string, document: PartyDocumentKey): RegimePartyDocument | null {
+  const spec = findIdentityDocumentSpec(document.country, document.code);
+  if (!spec || spec.countryCode !== normalizeMarketCode(document.country)) return null;
+  const own = spec.regimeCodes?.[regime];
+  if (own) return { code: own, spec };
+  const issuedAbroad = spec.countryCode !== SUPRANATIONAL_COUNTRY && spec.countryCode !== normalizeMarketCode(market);
+  if (issuedAbroad && spec.usedFor.includes('invoicing')) {
+    const foreign = findIdentityDocumentSpec(SUPRANATIONAL_COUNTRY, FOREIGN_TAX_ID.code)?.regimeCodes?.[regime];
+    if (foreign) return { code: foreign, spec };
   }
   return null;
+}
+
+/** What a party's kind is, or why it cannot be said. */
+export type PartyKindVerdict =
+  | { ok: true; kind: TaxpayerKindValue | null }
+  | { ok: false; reason: 'kind_required' | 'contradicts_document' | 'contradicts_classification'; serves?: DocumentAppliesTo };
+
+/**
+ * Whether a party is a company or a natural person, from what is recorded about it (L-8b2):
+ *
+ * - a document issued to one kind says it: an RNC is a company's, a passport a person's;
+ * - otherwise the kind the party stated;
+ * - otherwise the one its withholding classification implies (`taxpayerKindImpliedBy`);
+ * - otherwise, for a party named by a document issued to both kinds — a NIT, a RUC, a foreign tax
+ *   number — it is not known, and the party must say it.
+ *
+ * A stated kind, or a classification, against the document or against each other is refused.
+ * `serves` is null when the party has no document: then the kind is only what was stated or implied.
+ * `known` is a kind recorded for the same party before — the customer's, or a document's buyer
+ * whose number is being corrected — which answers for a document issued to both kinds when nothing
+ * is stated, and never against a document issued to one. A classification that implies another
+ * kind than the one recorded is refused rather than taken as a change of kind: changing the kind
+ * is stating it.
+ */
+export function partyKind(input: {
+  serves: DocumentAppliesTo | null;
+  stated?: TaxpayerKindValue | null;
+  implied?: TaxpayerKindValue | null;
+  known?: TaxpayerKindValue | null;
+}): PartyKindVerdict {
+  const { serves } = input;
+  const stated = input.stated ?? null;
+  const implied = input.implied ?? null;
+  if (stated && implied && stated !== implied) return { ok: false, reason: 'contradicts_classification' };
+  const declared = stated ?? implied;
+  if (serves && serves !== 'both') {
+    if (declared && declared !== serves) {
+      return { ok: false, reason: stated ? 'contradicts_document' : 'contradicts_classification', serves };
+    }
+    return { ok: true, kind: serves };
+  }
+  const known = input.known ?? null;
+  if (!stated && implied && known && implied !== known) return { ok: false, reason: 'contradicts_classification' };
+  const kind = declared ?? known;
+  if (serves === 'both' && !kind) return { ok: false, reason: 'kind_required', serves };
+  return { ok: true, kind };
 }
 
 /** The document that IS the tenant's fiscal identifier: the default company/both registration one. */

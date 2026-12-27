@@ -360,18 +360,23 @@ export class InvoiceRejectionService {
       const named = dto.customerTaxIdType?.trim() || undefined;
       const foreign =
         !!invoice.customerTaxIdType && !!invoice.customerTaxIdCountry && invoice.customerTaxIdCountry.toUpperCase() !== market.toUpperCase();
+      const document = named
+        ? { taxId, identityDocumentTypeCode: named, identityDocumentCountry: dto.customerTaxIdCountry?.trim().toUpperCase() || undefined }
+        : foreign
+          ? { taxId, identityDocumentTypeCode: invoice.customerTaxIdType ?? undefined, identityDocumentCountry: invoice.customerTaxIdCountry ?? undefined }
+          : { taxId };
       const resolved = await this.customers.resolveIdentityDocument(
-        named
-          ? { taxId, identityDocumentTypeCode: named, identityDocumentCountry: dto.customerTaxIdCountry?.trim().toUpperCase() || undefined }
-          : foreign
-            ? { taxId, identityDocumentTypeCode: invoice.customerTaxIdType ?? undefined, identityDocumentCountry: invoice.customerTaxIdCountry ?? undefined }
-            : { taxId },
+        { ...document, taxpayerKind: dto.customerTaxpayerKind ?? undefined },
         organizationId,
+        // The same buyer: the kind the document froze answers for a document issued to both kinds.
+        invoice.customerTaxpayerKind,
       );
-      // A number and its document, or neither, as the resolver answers (`CK_invoices_customer_tax_id_document`).
+      // A number, its document and the kind of party it identifies, or no number, as the resolver
+      // answers (`CK_invoices_customer_tax_id_document`, `CK_invoices_customer_taxpayer_kind`).
       invoice.customerTaxId = resolved.taxId ?? null;
       invoice.customerTaxIdType = resolved.identityDocumentTypeCode ?? null;
       invoice.customerTaxIdCountry = resolved.identityDocumentCountry ?? null;
+      invoice.customerTaxpayerKind = resolved.taxpayerKind ?? null;
     }
     if (dto.customerName !== undefined) invoice.customerName = dto.customerName.trim();
     if (dto.customerAddress !== undefined) invoice.customerAddress = dto.customerAddress?.trim() || null;

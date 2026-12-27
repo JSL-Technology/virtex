@@ -5,6 +5,19 @@ import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
 import { provideMutableTestCountryPack, testCountryPack } from '../../../core/api/country-pack.service.testing';
+import { IdentityDocumentsService, IdentityDocumentTypeOption } from '../../../core/api/identity-documents.service';
+
+const documentType = (code: string, appliesTo: IdentityDocumentTypeOption['appliesTo']): IdentityDocumentTypeOption => ({
+  code,
+  countryCode: 'CO',
+  labelKey: `identity_document.co.${code.toLowerCase()}`,
+  labelVerbatim: code,
+  example: null,
+  pattern: '.*',
+  requirement: 'optional',
+  appliesTo,
+  isDefault: code === 'NIT',
+});
 
 describe('CustomerFormPage', () => {
   let component: CustomerFormPage;
@@ -36,6 +49,13 @@ describe('CustomerFormPage', () => {
         pack.provider,
         { provide: CustomersService, useValue: mockCustomersService },
         { provide: NotificationService, useValue: mockNotificationService },
+        {
+          provide: IdentityDocumentsService,
+          useValue: {
+            list: () => of([documentType('NIT', 'both'), documentType('CC', 'individual')]),
+            label: (type: IdentityDocumentTypeOption) => type.code,
+          },
+        },
         provideRouter([]),
       ],
     }).compileComponents();
@@ -61,6 +81,24 @@ describe('CustomerFormPage', () => {
     component.customerForm.patchValue({ taxRegime: '' });
     component.saveCustomer();
     expect(mockCustomersService.createCustomer.mock.calls.at(-1)[0].taxRegime ?? null).toBeNull();
+  });
+
+  // A NIT is issued to companies and natural persons alike; a cédula only to persons (L-8b2).
+  it('asks whether the customer is a company or a person only of a document issued to both', () => {
+    const kindSelect = () => fixture.nativeElement.querySelector('#taxpayerKind') as HTMLSelectElement | null;
+    expect(component.customerForm.get('identityDocumentTypeCode')?.value).toBe('NIT');
+    expect([...kindSelect()!.options].map((option) => option.value)).toEqual(['', 'company', 'individual']);
+
+    component.customerForm.patchValue({ companyName: 'Andina SAS', country: 'CO', taxId: '9001234568', taxpayerKind: 'company' });
+    component.saveCustomer();
+    expect(mockCustomersService.createCustomer).toHaveBeenLastCalledWith(expect.objectContaining({ taxpayerKind: 'company' }));
+
+    // The kind left in the select is not sent once the document says it by itself.
+    component.customerForm.patchValue({ identityDocumentTypeCode: 'CC', taxId: '1020304050' });
+    fixture.detectChanges();
+    expect(kindSelect()).toBeNull();
+    component.saveCustomer();
+    expect(mockCustomersService.createCustomer.mock.calls.at(-1)[0].taxpayerKind ?? null).toBeNull();
   });
 
   it('asks nothing about it where the market has no regime of the kind', () => {

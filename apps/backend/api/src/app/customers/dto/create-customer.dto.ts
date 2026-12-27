@@ -14,7 +14,7 @@ import {
   Min,
 } from 'class-validator';
 import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
-import { TaxpayerType } from '../../markets';
+import { TaxpayerKind, TaxpayerType } from '../../markets';
 import { CustomerStatus } from '../entities/customer.entity';
 
 export class CreateCustomerDto {
@@ -94,6 +94,16 @@ export class CreateCustomerDto {
   @IsEnum(TaxpayerType)
   @IsOptional()
   taxpayerType?: TaxpayerType;
+
+  /**
+   * Whether the customer is a company or a natural person (L-8b2). Asked when the document is one
+   * issued to both — a NIT, a RUC, a foreign tax number — and the classification does not say it;
+   * a document issued to one kind (an RNC, a passport) answers it, and a contradiction is refused.
+   */
+  @BlankToUndefined()
+  @IsEnum(TaxpayerKind)
+  @IsOptional()
+  taxpayerKind?: TaxpayerKind;
 
   /**
    * The tax regime of its own the customer is under, by a code of the market's; absent or null under the

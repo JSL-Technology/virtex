@@ -32,6 +32,8 @@ export interface Customer {
    * read it had to cast.
    */
   taxpayerType?: string | null;
+  /** A company or a natural person (L-8b2); stated whenever there is a tax id. */
+  taxpayerKind?: 'company' | 'individual' | null;
   /** The tax regime of its own they are under, by a code of the market's; null under the ordinary one. */
   taxRegime?: string | null;
   /**

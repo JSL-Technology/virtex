@@ -1,12 +1,15 @@
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
 import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
-import { buyerRegimeDocumentCode } from '../buyer-document';
+import { regimeBuyerDocument } from '../buyer-document';
+import type { DocumentBuyer } from '../document-buyer';
 import { issuedDocumentType } from '../fiscal-number';
 import { ModifiedDocumentReference } from '../modified-document';
 import * as forge from 'node-forge';
+
+/** The AFIP's `DocTipo` for a buyer who stated no document: «consumidor final». */
+const UNIDENTIFIED_BUYER = 99;
 
 /**
  * Argentina — AFIP, WSFEv1.
@@ -33,7 +36,8 @@ import * as forge from 'node-forge';
 export interface AfipBuildInput {
   invoice: Invoice;
   organization: Organization;
-  customer: Customer;
+  /** The buyer as the document froze them (L-8b2). */
+  buyer: DocumentBuyer;
   /** Set on a nota de crédito or de débito: the comprobante it is associated with. */
   modifies?: ModifiedDocumentReference | null;
   /** Punto de venta, four digits, assigned by AFIP per establishment. */
@@ -112,8 +116,7 @@ export class AfipBuilder {
           // `1` productos, `2` servicios, `3` ambos. A services document also needs the service
           // period dates, which AFIP validates against the issue date.
           Concepto: this.concept(invoice),
-          DocTipo: this.buyerDocumentType(input.customer),
-          DocNro: Number((input.customer.taxId ?? '0').replace(/\D/g, '')) || 0,
+          ...this.buyerDocument(input.buyer),
           CbteDesde: input.nextNumber,
           CbteHasta: input.nextNumber,
           CbteFch: this.yyyymmdd(invoice.issueDate),
@@ -243,10 +246,17 @@ export class AfipBuilder {
     ];
   }
 
-  /** `80` CUIT, `96` DNI, `99` consumidor final sin identificar — from the catalogue, not the length (A-02). */
-  private buyerDocumentType(customer: Customer): number {
-    const code = buyerRegimeDocumentCode('afip', customer, 'AR');
-    return code ? Number(code) : 99;
+  /**
+   * `DocTipo` and `DocNro`: the code the catalogue gives the buyer's document (`80` CUIT, `96` DNI)
+   * with its number, or `99` with `0` — the AFIP's consumidor final, who stated no document — for a
+   * buyer the document names by no number. Only then: a passport went as `99` with its digits as
+   * the number, a consumidor final the AFIP was told it could identify (L-8b2). A document the AFIP
+   * is given no code for is refused by name.
+   */
+  private buyerDocument(buyer: DocumentBuyer): { DocTipo: number; DocNro: number } {
+    const named = regimeBuyerDocument('afip', 'AR', buyer);
+    if (!named) return { DocTipo: UNIDENTIFIED_BUYER, DocNro: 0 };
+    return { DocTipo: Number(named.code), DocNro: Number(named.taxId.replace(/\D/g, '')) };
   }
 
   /** `1` productos, `2` servicios, `3` ambos. */

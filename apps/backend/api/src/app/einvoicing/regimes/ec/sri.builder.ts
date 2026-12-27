@@ -1,12 +1,16 @@
 import * as xmlbuilder from 'xmlbuilder';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
 import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { fiscalConsecutive, issuedDocumentType } from '../fiscal-number';
-import { buyerRegimeDocumentCode } from '../buyer-document';
+import { regimeBuyerDocument } from '../buyer-document';
+import type { DocumentBuyer } from '../document-buyer';
 import { ModifiedDocumentReference, requiredNumber } from '../modified-document';
+
+
+/** The SRI's consumidor final: tipo `07`, identificación `9999999999999`. */
+const UNIDENTIFIED_BUYER = { code: '07', taxId: '9999999999999' } as const;
 
 /**
  * Ecuador — comprobante electrónico, SRI.
@@ -30,7 +34,8 @@ import { ModifiedDocumentReference, requiredNumber } from '../modified-document'
 export interface SriBuildInput {
   invoice: Invoice;
   organization: Organization;
-  customer: Customer;
+  /** The buyer as the document froze them (L-8b2). */
+  buyer: DocumentBuyer;
   /** Set on a nota de crédito/débito: the comprobante it modifies, which the SRI requires by name. */
   modifies?: ModifiedDocumentReference | null;
   /** `1` pruebas, `2` producción. The SRI numbers them the opposite way round to Colombia. */
@@ -93,7 +98,7 @@ export class SriBuilder {
   }
 
   private document(input: SriBuildInput, accessKey: string): string {
-    const { invoice, organization, customer } = input;
+    const { invoice, organization, buyer } = input;
     const currency = invoice.currencyCode;
     const amount = (value: number) => roundToCurrency(value, currency).toFixed(2);
 
@@ -127,7 +132,7 @@ export class SriBuilder {
     // buyer, in a note it follows them. The order is the schema, so writing it in one place for all
     // three is a rejection on the two it does not fit.
     if (document.kind === 'INVOICE') head.ele('obligadoContabilidad', {}, 'SI');
-    this.buyer(head, customer);
+    this.buyer(head, buyer);
     if (document.kind !== 'INVOICE') {
       head.ele('obligadoContabilidad', {}, 'SI');
 
@@ -182,19 +187,13 @@ export class SriBuilder {
   }
 
   /** Who the comprobante is for: the same three fields, in the same order, in all of them. */
-  private buyer(head: xmlbuilder.XMLElement, customer: Customer): void {
-    const buyerDocumentType = this.buyerDocumentType(customer);
-    head.ele('tipoIdentificacionComprador', {}, buyerDocumentType);
-    head.ele('razonSocialComprador', {}, customer.companyName);
-    // A passport (`06`) is alphanumeric; only the numeric identifiers (RUC, cédula) are digit-only,
-    // so the strip that canonicalises those must not be applied to a passport number.
-    head.ele(
-      'identificacionComprador',
-      {},
-      buyerDocumentType === '06'
-        ? (customer.taxId ?? '').trim()
-        : (customer.taxId ?? '').replace(/\D/g, ''),
-    );
+  private buyer(head: xmlbuilder.XMLElement, buyer: DocumentBuyer): void {
+    const document = this.buyerDocument(buyer);
+    head.ele('tipoIdentificacionComprador', {}, document.code);
+    head.ele('razonSocialComprador', {}, buyer.name);
+    // As stored: the catalogue keeps each document in its own canonical form, digits for a RUC or a
+    // cédula and letters too for a passport or a foreign number.
+    head.ele('identificacionComprador', {}, document.taxId);
   }
 
   /**
@@ -281,16 +280,17 @@ export class SriBuilder {
   }
 
   /**
-   * The SRI's tipo de identificación for the buyer: `04` RUC, `05` cédula, `06` pasaporte — read
-   * from the document the customer was recorded with, not inferred from the number's length (A-02).
+   * The SRI's tipo de identificación for the buyer and the number it goes with: the code the
+   * catalogue gives the document the invoice froze — `04` RUC, `05` cédula, `06` pasaporte, `08`
+   * identificación del exterior — or, for a buyer the document names by no number, `07` with
+   * `9999999999999`, the SRI's consumidor final.
    *
-   * `07` consumidor final is reserved for the ABSENCE of a document, not for "the length matched
-   * nothing": counting digits declared a passport holder a consumidor final and collided a mistyped
-   * RUC with a real cédula. When neither a document type nor a taxpayer kind is known, the sale is
-   * an unidentified final consumer, which is what `07` means.
+   * `07` was also what a document the SRI has no code for got, still carrying the buyer's own
+   * number: a Dominican RNC went to the SRI as a consumidor final it could identify, and the
+   * consumidor final itself went with an empty identification (L-8b2).
    */
-  private buyerDocumentType(customer: Customer): string {
-    return buyerRegimeDocumentCode('sri', customer, 'EC') ?? '07';
+  private buyerDocument(buyer: DocumentBuyer): { code: string; taxId: string } {
+    return regimeBuyerDocument('sri', 'EC', buyer) ?? UNIDENTIFIED_BUYER;
   }
 
   /** The SRI's `codigoPorcentaje` for the document's predominant rate. */

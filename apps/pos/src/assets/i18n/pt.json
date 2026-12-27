@@ -253,7 +253,6 @@
   "einvoicing.note_modifies_rejected_document": "A nota não é enviada: o comprovante que ela modifica ({{document}}) foi rejeitado pela autoridade fiscal e não é válido. Corrija e reemita esse comprovante, ou anule-o; a nota deve modificar um comprovante válido.",
   "einvoicing.note_must_name_the_document_it_modifies": "A nota {{document}} não nomeia o documento que modifica: não pode ser enviada assim.",
   "einvoicing.paper_document_requires_contingency": "A empresa emite documentos eletrônicos: um {{type}} só pode ser emitido durante uma contingência declarada à autoridade fiscal ({{authority}}) que abranja esta filial. Emita um {{electronic}} ou registre a contingência.",
-  "einvoicing.receiving_customer_not_found": "O cliente destinatário não foi encontrado.",
   "einvoicing.rejection.no_submission": "Este documento não foi enviado à autoridade fiscal.",
   "einvoicing.rejection.not_rejected": "Somente um documento que a autoridade rejeitou, ou nunca recebeu, pode ser reemitido ou anulado assim; este está em {{status}}.",
   "einvoicing.replacement_not_found": "O documento eletrônico de substituição não foi encontrado.",

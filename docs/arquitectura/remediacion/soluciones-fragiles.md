@@ -2704,3 +2704,204 @@ pos-sale-fiscal-document.ts:100, :173     currencyCode: 'DOP',
   dice ahora qué documento es: `dgii-reports`, `compliance-till-sales`, `fiscal-archive`,
   `fiscal-preflight`, `issued-invoice-snapshot`, `returns.service`, `invoice-ecf-amounts.property`,
   `dgii-adapter-parties` y `pos-sale-fiscal-document`.
+
+## F-41 · Los siete constructores de factura electrónica deducían la clase de persona del comprador y su documento a partir del cliente vivo (L-8b2)
+
+**Evidencia.** En `9e6e7d87`:
+
+```
+regime-adapter.base.ts:57          protected async customerOf(context): Promise<Customer>   (el cliente de hoy, no el de la factura)
+buyer-document.ts:27-30            regimeDocumentCode(regime, { …, kind: taxpayerKindOf(customer.taxpayerType) })
+buyer-document.ts:42-48            case WITHHOLDING_AGENT: case GOVERNMENT: return TaxpayerKind.COMPANY;
+afip.builder.ts:247-250            return code ? Number(code) : 99;
+sunat.builder.ts:202               return buyerRegimeDocumentCode('sunat', customer, 'PE') ?? '0';
+sunat.builder.ts:81                this.party(…, ruc, '6');
+sri.builder.ts:293                 return buyerRegimeDocumentCode('sri', customer, 'EC') ?? '07';
+dian.builder.ts:173                regimeDocumentCode('dian', { countryCode: country, kind: TaxpayerKind.COMPANY }) ?? '31';
+dian.builder.ts:176                const buyerScheme = buyerRegimeDocumentCode('dian', customer, country) ?? '31';
+dian.builder.ts:283-287            INDIVIDUAL → '2'; cualquier otra clasificación → '1'; sin clasificación, '1' si el código es 31
+nfe.builder.ts:203                 buyerRegimeDocumentCode('nfe', customer, organization.country) ?? 'CPF';
+sii.builder.ts:78, :118            .ele('RR', {}, this.rut(customer.taxId))   ·   RUTRecep: cualquier número
+cfdi.builder.ts:120-122            .att('Rfc', customer.taxId) · .att('DomicilioFiscalReceptor', customer.postalCode)
+cfdi.builder.ts:267-271            (customer as unknown as { fiscalProfile? }).fiscalProfile?.['regimenFiscal'] ?? '616'
+```
+
+- **La clase de persona no se guardaba en ningún sitio.** `customers` no tenía columna para decir si
+  el cliente era una persona jurídica o una persona física. Los constructores la deducían de
+  `taxpayer_type`. Esa columna mezcla la clase de persona con designaciones de la autoridad:
+  - un agente de retención era siempre una «empresa», y la DIAN designa personas naturales;
+  - un extranjero no tenía clase de persona.
+
+  `taxpayer_type` aceptaba además cualquier texto, porque no tenía CHECK.
+- **El documento del comprador se deducía.** Cuando el catálogo no daba código para el documento
+  guardado, cada constructor elegía uno propio. Una spec temporal sobre `9e6e7d87` dio:
+
+  ```
+  AFIP, comprador con pasaporte                   → DocTipo 99 (consumidor final), DocNro = los dígitos del pasaporte
+  SUNAT, comprador con pasaporte                  → tipo "0" (DOC.TRIB.NO.DOM.SIN.RUC)
+  SRI, comprador con RNC dominicano               → "07" (consumidor final) con el RNC como número
+  NF-e, comprador con pasaporte                   → <CPF>
+  DIAN, comprador con RNC dominicano              → "31" (NIT colombiano), con el último dígito separado como DV
+  DIAN, NIT sin clasificación                     → AdditionalAccountID "1"
+  DIAN, NIT de un agente de retención             → "1", aunque sea una persona natural
+  AFIP, CUIT sin tipo de documento                → "80", deducido por la clasificación
+  CFDI, receptor persona moral                    → RegimenFiscalReceptor "616" (sin obligaciones fiscales)
+  ```
+
+- **Se leía al cliente vivo.** `customerOf` cargaba al cliente en el momento de construir el
+  documento. Al reenviar un documento ya emitido, por ejemplo tras una contingencia, salían el
+  número, el documento, la ciudad, la provincia y el código postal del cliente de ese día, no los de
+  la venta. `invoices` no guardaba ciudad, provincia, código postal ni clase de persona.
+- **El cast del CFDI no leía nada.** `customer.fiscalProfile` no existe en `Customer`. El cast
+  `as unknown as` siempre devolvía `undefined`, así que todo receptor iba como `616`. El comentario
+  decía que una persona moral sin régimen se rechazaba, y no era así.
+
+**Corrección de raíz.**
+
+- **Base de datos.** Migración `BuyersStateTheirKind1790203780000`:
+  - `customers`:
+    - `CK_customers_taxpayer_type` limita la clasificación a las cinco del producto; antes la
+      migración se detiene y nombra cada fila con otra;
+    - columna `taxpayer_kind` (`company` | `individual`) con `CK_customers_taxpayer_kind` (dominio, y
+      número ⇒ clase);
+    - `CK_customers_taxpayer_kind_type`: un `INDIVIDUAL` es una persona física, y un `COMPANY` o un
+      `GOVERNMENT` una persona jurídica.
+  - `invoices`: `customer_taxpayer_kind` (con `CK_invoices_customer_taxpayer_kind`),
+    `customer_city`, `customer_state_or_province` y `customer_postal_code`.
+  - Datos:
+    - la clase sale del documento cuando el catálogo lo emite a una sola clase
+      (`identity_document_types.applies_to`); si no, de la clasificación cuando esta implica una;
+    - la factura toma la clase de su documento o, si no, la de su cliente, y copia la ciudad, la
+      provincia y el código postal del cliente;
+    - un número cuya clase no se puede saber, o una clase que contradice al documento, detiene la
+      migración y nombra cada fila.
+
+      Que un NIT sea de una empresa o de una persona no se lee del número. Por eso se pregunta en vez
+      de suponerlo.
+  - Disparadores `TRG_customers_taxpayer_kind_document` y
+    `TRG_invoices_customer_taxpayer_kind_document`, sobre la función
+    `virtex_party_kind_serves_document()`:
+    - quien escribe un documento emitido a una sola clase recibe esa clase;
+    - una clase que lo contradice se rechaza con `check_violation`, nombrando la restricción.
+
+    El CHECK no puede consultar el catálogo; el disparador sí, antes del CHECK.
+  - `SET CONSTRAINTS ALL IMMEDIATE` tras el relleno. Las claves diferidas que el relleno pone en cola
+    se comprueban entonces, y la tabla se puede alterar en la misma transacción.
+  - `down` deshace todo en orden inverso.
+- **Una sola regla para la clase de persona.** `partyKind` (`markets/queries/identity.ts`):
+  1. Un documento emitido a una sola clase decide.
+  2. Si no, decide la clase declarada.
+  3. Si no, la que implica la clasificación (`taxpayerKindImpliedBy`). Un agente de retención y un
+     extranjero no implican ninguna.
+  4. Si no, la conocida, que es la del cliente o la que congeló la factura que se corrige.
+  5. Un documento emitido a las dos clases sin ninguna de esas fuentes se rechaza.
+
+  Una contradicción se rechaza nombrando contra qué choca: contra el documento o contra la
+  clasificación. Una clasificación que implica otra clase que la registrada no cambia la clase:
+  cambiar de clase es declararla.
+- **El código del documento sale del catálogo.** `regimePartyDocument`:
+  1. El código del propio documento para el régimen.
+  2. Si no lo tiene, un documento fiscal de otro mercado atendido es, para ese régimen, un
+     identificador fiscal emitido en el exterior: el código `FOREIGN_TAX_ID` que declara el mercado.
+  3. Si no, nada, y el constructor lo rechaza por su nombre
+     (`einvoicing.buyer_document_not_declared_for_regime`).
+
+  Perú declara sus códigos supranacionales según el Catálogo N.° 06 del Anexo 8 de SUNAT:
+  `PASSPORT` 7 y `FOREIGN_TAX_ID` 0.
+- **La factura congela todo el comprador.**
+  - `buyerSnapshotOf` y `buyerSnapshotFrom` copian la clase, la ciudad, la provincia y el código
+    postal.
+  - `documentBuyerOf` (`einvoicing/regimes/document-buyer.ts`) da a los constructores el comprador
+    tal como lo guardó la factura. Se retiran `customerOf` y la carga del cliente en los adaptadores.
+- **Los siete constructores** reciben `buyer: DocumentBuyer`:
+
+  | Régimen | Comprador con documento | Sin número |
+  | --- | --- | --- |
+  | AFIP | código del catálogo | 99 con `DocNro` 0 |
+  | SUNAT | código del catálogo, número tal como está guardado | se rechaza (`einvoicing.pe.buyer_document_required`) |
+  | SRI | código del catálogo | `07` con `9999999999999` |
+  | DIAN | código del catálogo; `AdditionalAccountID` de la clase congelada (sin clase, `einvoicing.buyer_kind_unknown`) | se rechaza |
+  | NF-e | etiqueta del catálogo, sin `?? 'CPF'`; dirección de la factura | se rechaza |
+  | SII | solo un RUT chileno (`requireBuyerDocument`) | se rechaza |
+  | CFDI | solo un RFC mexicano (`requireBuyerDocument`); `DomicilioFiscalReceptor` de la factura | se rechaza |
+
+  El emisor de la DIAN y de la SUNAT toma el código del identificador fiscal del mercado
+  (`issuerRegimeDocumentCode`), no un literal.
+- **El cliente declara su clase.**
+  - `CreateCustomerDto.taxpayerKind`.
+  - `CustomersService.resolveIdentityDocument` aplica `partyKind`. En una edición, la clase
+    registrada responde cuando no se declara otra.
+  - La importación tiene la columna `clase_persona`.
+  - El formulario la pregunta solo si el documento elegido se emite a las dos clases, y no envía la
+    que quedó en el selector oculto.
+  - Mensajes `contacts.customer_form.taxpayer_kind_*` en es, en y pt.
+- **La corrección de un rechazo** acepta `customerTaxpayerKind` y, si no se indica, conserva la clase
+  que congeló la factura.
+- **El cast del CFDI se retira.** `receiverRegime()` devuelve `616` con un comentario veraz:
+  `RegimenFiscalReceptor` y `UsoCFDI` son datos que el comprador declara, y eso es L-8b3.
+
+**Límite documentado.**
+
+- **SUNAT, adquirente sin documento.** Se rechaza. El código `0` es el documento del no domiciliado,
+  no «sin documento», y el código para un adquirente anónimo no está verificado en una fuente
+  oficial. El producto no lo declara hasta verificarlo.
+- **AFIP, pasaporte y documento extranjero.** No tienen código declarado en el catálogo, así que se
+  rechazan en vez de ir como `99`. Los manuales de WSFEv1 que se consultaron no publican la tabla de
+  valores.
+- **CUFE de la DIAN.** La composición no cambia: usa los dígitos del número del comprador. Que
+  `NumAdq` vaya sin DV para documentos que no son NIT no se pudo contrastar con el anexo técnico.
+- **L-8b3** queda pendiente: los datos fiscales que cada mercado pide al comprador.
+  - CFDI: `RegimenFiscalReceptor` y `UsoCFDI` (`G03`).
+  - NF-e: IE e `indIEDest`, que hoy se deduce de que el documento sea un CNPJ.
+  - SII: `GiroRecep`.
+  - AFIP: `CondicionIVAReceptorId`.
+  - DIAN: `TaxLevelCode` y el `AdditionalAccountID` del emisor, hoy `'1'` porque
+    `organizations.taxpayer_kind` puede ser nulo.
+- **Otros límites.**
+  - Los documentos que el TPV y las compras autoemitidas arman en memoria van solo a la DGII, que no
+    pide la clase de persona.
+  - La clase del proveedor es L-8c.
+
+**Pruebas.**
+
+- `buyers-state-their-kind.migration.spec` (6/6), sobre una base propia:
+  - antes, un NIT sin clase y una clasificación inventada se aceptan;
+  - se detiene ante la clasificación desconocida y ante cada NIT sin clase (también el de un agente
+    de retención), los nombra y no cambia nada;
+  - el relleno da RNC → `company`, cédula → `individual`, NIT `INDIVIDUAL` → `individual`, NIT
+    `GOVERNMENT` → `company`, y nada para el cliente sin número;
+  - la factura con pasaporte de un cliente con RNC queda `individual`, y la ciudad, la provincia y el
+    código postal se copian;
+  - después, `23514` para un NIT sin clase, un RNC de persona física, un pasaporte de empresa, una
+    clase inexistente y `INDIVIDUAL`/`company`. El disparador escribe `company` en un RNC sin clase;
+  - `down` y `up` de nuevo.
+- Constructores (125/125), con el comprador que congeló la factura:
+  - AFIP: DNI 96 con su número; pasaporte y NIT colombiano rechazados.
+  - SUNAT: DNI 1, pasaporte 7, RUT chileno 0, todos con el número guardado; sin documento,
+    rechazado.
+  - SRI: RNC dominicano `08`; sin número, `07` + `9999999999999`; documento sin código, rechazado.
+  - DIAN: RNC dominicano `50`, sin DV partido; NIT de persona natural `2`; sin clase y documento sin
+    código, rechazados.
+  - NF-e: pasaporte y RNC rechazados; dirección tomada de la factura.
+  - SII: pasaporte rechazado.
+  - CFDI: NIT colombiano rechazado.
+- `party-kind.spec` (10/10): `partyKind`, `taxpayerKindImpliedBy` y `regimePartyDocument`, por
+  régimen y mercado.
+- `party-identity-documents.integration.spec` (11/11), como `virtex_app` con el catálogo de la base:
+  - se pide la clase de un NIT;
+  - un `GOVERNMENT` es `company`, y `INDIVIDUAL` con `company` se rechaza;
+  - una cédula es `individual`, y `company` sobre ella se rechaza;
+  - en una edición:
+    - la clase registrada se conserva;
+    - una clasificación que la contradice se rechaza;
+    - declarar otra clase la cambia.
+- `invoice-rejection.service.spec`: la corrección guarda la clase declarada o la que congeló la
+  factura.
+- `buyer-snapshot.spec`: la clase y la dirección completa se congelan.
+- `customer-form.spec` (cliente): el selector aparece con un NIT y no con una cédula, y la clase del
+  selector oculto no se envía.
+- Dos suites guardaban clientes con un documento emitido a las dos clases sin decir la clase, y la
+  nueva restricción las detuvo:
+  - `market-numbering.integration` (CUIT): el cliente declara su clase;
+  - `regime-adapters` (NIT): el cliente declara su clase, y el documento que se construye lleva el
+    comprador que congeló `buyerSnapshotOf`, no un número suelto. `buyerIs` cambia las dos cosas.

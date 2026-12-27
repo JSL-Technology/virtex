@@ -1,7 +1,7 @@
 import { SunatBuilder, SunatBuildInput } from './sunat.builder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * Peru — comprobante de pago electrónico, SUNAT.
@@ -21,14 +21,18 @@ describe('SUNAT — comprobante de pago electrónico', () => {
     taxId: '20123456789',
   } as unknown as Organization;
 
-  const customer = {
-    id: 'cus-1',
-    companyName: 'CLIENTE PERUANO SAC',
-    taxId: '20987654321',
-    // The recorded catalogue code — the builder states SUNAT's tipo `6` (RUC) from this, not the length.
-    identityDocumentTypeCode: 'RUC',
-    identityDocumentCountry: 'PE',
-  } as unknown as Customer;
+  // The buyer as the invoice froze it (L-8b2): the builder states SUNAT's tipo `6` (RUC) from the
+  // document recorded with the number, not from its length.
+  const buyer: DocumentBuyer = {
+    name: 'CLIENTE PERUANO SAC',
+    identity: { taxId: '20987654321', document: { code: 'RUC', country: 'PE' } },
+    kind: 'company',
+    address: null,
+    city: null,
+    stateOrProvince: null,
+    postalCode: null,
+    country: 'PE',
+  };
 
   const invoice = {
     id: 'inv-1',
@@ -70,7 +74,7 @@ describe('SUNAT — comprobante de pago electrónico', () => {
   const input = (overrides: Partial<SunatBuildInput> = {}): SunatBuildInput => ({
     invoice,
     organization,
-    customer,
+    buyer,
     series: 'F001',
     ...overrides,
   });
@@ -126,19 +130,26 @@ describe('SUNAT — comprobante de pago electrónico', () => {
   });
 
   it('identifies the buyer by their recorded document type, not the length', () => {
-    // Catálogo 06: `6` RUC, `1` DNI, `0` when none was stated — read from the catalogue.
-    expect(builder.build(input()).xml).toContain('schemeID="6"');
+    // Catálogo 06: `6` RUC, `1` DNI, `7` pasaporte, `0` the foreign taxpayer's own document — read
+    // from the catalogue, the number sent as recorded.
+    const scheme = (code: string, taxId: string) => new RegExp(`<cbc:ID schemeID="${code}"[^>]*>${taxId}</cbc:ID>`);
+    expect(builder.build(input()).xml).toMatch(scheme('6', '20987654321'));
 
-    const withDni = builder.build(
-      input({
-        customer: {
-          ...customer,
-          taxId: '45678912',
-          identityDocumentTypeCode: 'DNI',
-        } as unknown as Customer,
-      }),
+    const named = (document: { code: string; country: string }, taxId: string) =>
+      builder.build(input({ buyer: { ...buyer, identity: { taxId, document }, kind: 'individual' } })).xml;
+    expect(named({ code: 'DNI', country: 'PE' }, '45678912')).toMatch(scheme('1', '45678912'));
+    expect(named({ code: 'PASSPORT', country: 'XX' }, 'X1234567')).toMatch(scheme('7', 'X1234567'));
+    // A Chilean RUT is the foreign buyer's tax document: `0`, DOC.TRIB.NO.DOM.SIN.RUC. It was `0` too
+    // before, but for any document the builder could not name — a passport included (L-8b2).
+    expect(named({ code: 'RUT', country: 'CL' }, '76.123.456-7')).toMatch(scheme('0', '76\\.123\\.456-7'));
+  });
+
+  it('refuses a buyer with no document rather than stating a code the catalogue does not declare for it', () => {
+    // `0` is the foreign taxpayer's document, not «no document»: a buyer the document named by no
+    // number went to SUNAT as a foreign taxpayer (L-8b2).
+    expect(() => builder.build(input({ buyer: { ...buyer, identity: null, kind: null } }))).toThrow(
+      expect.objectContaining({ messageKey: 'einvoicing.pe.buyer_document_required' }),
     );
-    expect(withDni.xml).toContain('schemeID="1"');
   });
 
   /**

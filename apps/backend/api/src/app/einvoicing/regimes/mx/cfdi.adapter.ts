@@ -2,7 +2,7 @@ import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { Injectable } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import { documentBuyerOf } from '../document-buyer';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import {
   CertificateVaultService,
@@ -55,17 +55,12 @@ export class CfdiRegimeAdapter implements FiscalRegimeAdapter {
     });
     if (!organization) throw new BadRequestError('einvoicing.mx.organization_has_no_rfc_cfdi_cannot');
 
-    const customer = await manager.findOne(Customer, {
-      where: { id: invoice.customerId, organizationId },
-    });
-    if (!customer) throw new BadRequestError('einvoicing.mx.customer_customer_has_no_rfc_which', { customer: '' });
-
     const certificate = await this.certificate(organizationId, manager);
 
     const xml = this.builder.build({
       invoice,
       organization,
-      customer,
+      buyer: documentBuyerOf(invoice),
       // A note relates to the comprobante it corrects, by the UUID that comprobante was stamped
       // with. Resolved before anything is sealed: a relation to a document that was never stamped
       // is a relation the SAT rejects, and finding that out here is the correctable case.

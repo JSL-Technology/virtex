@@ -1,7 +1,8 @@
 import * as xmlbuilder from 'xmlbuilder';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import { requireBuyerDocument } from '../buyer-document';
+import type { DocumentBuyer } from '../document-buyer';
 import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { issuedDocumentType } from '../fiscal-number';
@@ -35,7 +36,8 @@ import { ModifiedDocumentReference, requiredNumber, requiredReasonCode } from '.
 export interface SiiBuildInput {
   invoice: Invoice;
   organization: Organization;
-  customer: Customer;
+  /** The buyer as the document froze them (L-8b2). */
+  buyer: DocumentBuyer;
   /** Set on a nota de crédito/débito: the DTE it refers to, and the SII's `CodRef` for why. */
   modifies?: ModifiedDocumentReference | null;
   /** The authorised range this folio was drawn from, and the key that seals its timbre. */
@@ -63,7 +65,7 @@ export class SiiBuilder {
    * few fields a person would check by eye.
    */
   ted(input: SiiBuildInput): string {
-    const { invoice, organization, customer, caf } = input;
+    const { invoice, organization, buyer, caf } = input;
 
     const dd = xmlbuilder
       .create('DD')
@@ -75,9 +77,9 @@ export class SiiBuilder {
       .up()
       .ele('FE', {}, this.date(invoice.issueDate))
       .up()
-      .ele('RR', {}, this.rut(customer.taxId))
+      .ele('RR', {}, this.rut(this.buyerRut(buyer)))
       .up()
-      .ele('RSR', {}, (customer.companyName ?? '').slice(0, 40))
+      .ele('RSR', {}, buyer.name.slice(0, 40))
       .up()
       .ele('MNT', {}, this.integer(invoice.total))
       .up()
@@ -88,7 +90,7 @@ export class SiiBuilder {
   }
 
   private dte(input: SiiBuildInput, documentId: string, ted: string): string {
-    const { invoice, organization, customer } = input;
+    const { invoice, organization, buyer } = input;
 
     const root = xmlbuilder
       .create('DTE', { encoding: 'ISO-8859-1' })
@@ -115,10 +117,10 @@ export class SiiBuilder {
     emisor.ele('CiudadOrigen', {}, input.origin.city);
 
     const receptor = encabezado.ele('Receptor');
-    receptor.ele('RUTRecep', {}, this.rut(customer.taxId));
-    receptor.ele('RznSocRecep', {}, customer.companyName);
-    if (customer.address) receptor.ele('DirRecep', {}, customer.address);
-    if (customer.city) receptor.ele('CmnaRecep', {}, customer.city);
+    receptor.ele('RUTRecep', {}, this.rut(this.buyerRut(buyer)));
+    receptor.ele('RznSocRecep', {}, buyer.name);
+    if (buyer.address) receptor.ele('DirRecep', {}, buyer.address);
+    if (buyer.city) receptor.ele('CmnaRecep', {}, buyer.city);
 
     const totales = encabezado.ele('Totales');
     totales.ele('MntNeto', {}, this.integer(invoice.taxedTotal ?? invoice.subtotal));
@@ -191,6 +193,15 @@ export class SiiBuilder {
   }
 
   /** `12345678-9` — the SII writes the RUT with its check character and no thousands dots. */
+  /**
+   * The buyer's RUT, which is the only document the SII names a receptor by: a buyer the document
+   * names by another (a passport) is refused by name rather than written into the RUT's place, as
+   * it was when any number the customer held went in as one (L-8b2).
+   */
+  private buyerRut(buyer: DocumentBuyer): string | null {
+    return requireBuyerDocument('sii', buyer, { code: 'RUT', country: 'CL' });
+  }
+
   private rut(value: string | null | undefined): string {
     const raw = (value ?? '').replace(/[.\s]/g, '').toUpperCase();
     if (raw.includes('-')) return raw;
@@ -211,9 +222,9 @@ export class SiiBuilder {
 
   private assertIssuable(input: SiiBuildInput): void {
     if (!this.rut(input.organization.taxId)) throw new BadRequestError('einvoicing.cl.organization_has_no_rut_sii_does');
-    if (!this.rut(input.customer.taxId)) {
+    if (!this.buyerRut(input.buyer)) {
       throw new BadRequestError('einvoicing.cl.customer_customer_has_no_rut', {
-        customer: input.customer.companyName,
+        customer: input.buyer.name,
       });
     }
     if (!input.caf?.privateKeyPem) throw new BadRequestError('einvoicing.cl.sii_caf_missing_without_key_document');

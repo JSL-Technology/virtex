@@ -1,12 +1,12 @@
 import * as xmlbuilder from 'xmlbuilder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
 import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { fiscalConsecutive, issuedDocumentType } from '../fiscal-number';
 import { ModifiedDocumentReference, requiredKey } from '../modified-document';
-import { buyerRegimeDocumentCode } from '../buyer-document';
+import { regimeBuyerDocument } from '../buyer-document';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * Brazil — Nota Fiscal Eletrônica 4.00, SEFAZ.
@@ -39,7 +39,8 @@ import { buyerRegimeDocumentCode } from '../buyer-document';
 export interface NfeBuildInput {
   invoice: Invoice;
   organization: Organization;
-  customer: Customer;
+  /** The buyer as the document froze them (L-8b2). */
+  buyer: DocumentBuyer;
   /** Set on a devolução or a complementar: the NF-e it refers to, by its chave de acesso. */
   modifies?: ModifiedDocumentReference | null;
   /** IBGE code of the issuer's state — `35` São Paulo, `33` Rio de Janeiro. */
@@ -128,7 +129,7 @@ export class NfeBuilder {
   }
 
   private nfe(input: NfeBuildInput, accessKey: string): string {
-    const { invoice, organization, customer } = input;
+    const { invoice, organization, buyer } = input;
     const currency = invoice.currencyCode ?? 'BRL';
     const amount = (value: number) => roundToCurrency(value, currency).toFixed(2);
 
@@ -195,20 +196,25 @@ export class NfeBuilder {
     emit.ele('CRT', {}, organization.fiscalProfile?.['crt'] ?? '3');
 
     const dest = inf.ele('dest');
-    const buyerDocument = (customer.taxId ?? '').replace(/\D/g, '');
-    // Read from the catalogue row the customer was recorded with, not inferred from the number's
-    // length (A-02): a mistyped CNPJ is not silently re-typed as a CPF. An unidentified consumer's
-    // note carries the CPF slot.
-    const buyerTag =
-      buyerRegimeDocumentCode('nfe', customer, organization.country) ?? 'CPF';
-    dest.ele(buyerTag, {}, buyerDocument);
-    dest.ele('xNome', {}, customer.companyName);
+    // The element is the code the catalogue gives the document the invoice froze (`CPF`, `CNPJ`),
+    // with the number in its stored form. It used to fall back to `CPF` for any document the NF-e
+    // has no element for, so a passport went in the CPF's place (L-8b2); such a document is now
+    // refused by name, and a buyer with no number before the document is built (`assertIssuable`).
+    const buyerDocument = regimeBuyerDocument('nfe', organization.country, buyer);
+    if (!buyerDocument) {
+      throw new BadRequestError('einvoicing.br.customer_customer_has_neither_cnpj_nor', { customer: buyer.name });
+    }
+    const buyerTag = buyerDocument.code;
+    dest.ele(buyerTag, {}, buyerDocument.taxId);
+    dest.ele('xNome', {}, buyer.name);
     const destAddress = dest.ele('enderDest');
-    destAddress.ele('xLgr', {}, customer.address ?? '');
-    destAddress.ele('xMun', {}, customer.city ?? '');
-    destAddress.ele('UF', {}, customer.stateOrProvince ?? '');
-    destAddress.ele('CEP', {}, (customer.postalCode ?? '').replace(/\D/g, ''));
-    // `1` contribuinte de ICMS, `9` não contribuinte — a CNPJ buyer is treated as a contributor.
+    destAddress.ele('xLgr', {}, buyer.address ?? '');
+    destAddress.ele('xMun', {}, buyer.city ?? '');
+    destAddress.ele('UF', {}, buyer.stateOrProvince ?? '');
+    destAddress.ele('CEP', {}, (buyer.postalCode ?? '').replace(/\D/g, ''));
+    // `1` contribuinte de ICMS, `9` não contribuinte. Whether a buyer is a contributor is the
+    // buyer's state registration, which nothing records yet, so a CNPJ is taken for one and its IE
+    // is not sent: the buyer's fiscal data of its market is L-8b3, which states both.
     dest.ele('indIEDest', {}, buyerTag === 'CNPJ' ? '1' : '9');
 
     for (const [index, line] of (invoice.lineItems ?? []).entries()) {
@@ -253,7 +259,7 @@ export class NfeBuilder {
   /** `1` interna, `2` interestadual, `3` exterior. Decided by the two states. */
   private destination(input: NfeBuildInput): string {
     const from = (input.organization.state ?? '').toUpperCase();
-    const to = (input.customer.stateOrProvince ?? '').toUpperCase();
+    const to = (input.buyer.stateOrProvince ?? '').toUpperCase();
     if (!to || from === to) return '1';
     return '2';
   }
@@ -279,9 +285,9 @@ export class NfeBuilder {
     if ((input.organization.taxId ?? '').replace(/\D/g, '').length !== 14) {
       throw new BadRequestError('einvoicing.br.organization_has_no_valid_cnpj_nf');
     }
-    if (!(input.customer.taxId ?? '').replace(/\D/g, '')) {
+    if (!input.buyer.identity) {
       throw new BadRequestError('einvoicing.br.customer_customer_has_neither_cnpj_nor', {
-        customer: input.customer.companyName,
+        customer: input.buyer.name,
       });
     }
     if (!input.stateCode?.trim() || !input.municipalityCode?.trim()) {

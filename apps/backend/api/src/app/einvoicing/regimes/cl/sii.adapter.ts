@@ -15,6 +15,7 @@ import {
   SealedFiscalDocument,
 } from '../fiscal-regime.types';
 import { RegimeAdapterBase } from '../regime-adapter.base';
+import { documentBuyerOf } from '../document-buyer';
 import { SiiBuilder } from './sii.builder';
 
 /**
@@ -58,7 +59,6 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
 
   async build(context: FiscalRegimeContext): Promise<SealedFiscalDocument> {
     const organization = await this.organizationOf(context);
-    const customer = await this.customerOf(context);
     const settings = await this.settingsOf(context.manager, context.organizationId, 'CL');
 
     if (!settings?.activityCode) {
@@ -86,7 +86,7 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     const { xml } = this.builder.build({
       invoice: context.invoice,
       organization,
-      customer,
+      buyer: documentBuyerOf(context.invoice),
       // On a nota de crédito/débito: the DTE it refers to, with the SII's CodRef for why.
       modifies: await modifiedDocumentOf(context.manager, context.invoice, 'CL'),
       caf: {

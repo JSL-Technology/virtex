@@ -18,7 +18,7 @@ import { CustomerContact } from './customer-contact.entity';
 import type { CustomerGroup } from './customer-group.entity';
 import { User } from '../../users/entities/user.entity/user.entity';
 import type { LanguageCode } from '@virtex/shared/types';
-import { TaxpayerType } from '../../markets';
+import { TaxpayerType, type TaxpayerKindValue } from '../../markets';
 import {
   numericTransformer,
   numericTransformerNotNull,
@@ -70,6 +70,19 @@ export enum CustomerStatus {
   'CK_customers_identity_document',
   `("taxId" IS NULL AND "identity_document_type_code" IS NULL AND "identity_document_country" IS NULL)
     OR ("taxId" IS NOT NULL AND btrim("taxId") <> '' AND "identity_document_type_code" IS NOT NULL AND "identity_document_country" IS NOT NULL)`,
+)
+@Check(
+  'CK_customers_taxpayer_type',
+  `taxpayer_type IS NULL OR taxpayer_type IN ('INDIVIDUAL', 'COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT', 'FOREIGN')`,
+)
+@Check(
+  'CK_customers_taxpayer_kind',
+  `(taxpayer_kind IS NULL OR taxpayer_kind IN ('company', 'individual')) AND ("taxId" IS NULL OR taxpayer_kind IS NOT NULL)`,
+)
+@Check(
+  'CK_customers_taxpayer_kind_type',
+  `(COALESCE(taxpayer_type, '') <> 'INDIVIDUAL' OR COALESCE(taxpayer_kind, '') = 'individual')
+    AND (COALESCE(taxpayer_type, '') NOT IN ('COMPANY', 'GOVERNMENT') OR COALESCE(taxpayer_kind, '') = 'company')`,
 )
 export class Customer {
   @PrimaryGeneratedColumn('uuid')
@@ -172,6 +185,21 @@ export class Customer {
     nullable: true,
   })
   taxpayerType?: TaxpayerType | null;
+
+  /**
+   * Whether the customer is a juridical or a natural person (L-8b2): stated whenever there is a
+   * number (`CK_customers_taxpayer_kind`), and never against the classification above
+   * (`CK_customers_taxpayer_kind_type`).
+   *
+   * Several authorities read it on the document — the DIAN's `AdditionalAccountID` — and nothing
+   * recorded it: the builder called every NIT a company's, though Colombia issues NITs to natural
+   * persons, and every withholding agent a company, though a person can be designated one. A
+   * document issued to one kind says it (an RNC is a company's, a passport a person's), and the
+   * database writes it from the catalogue when the writer did not and refuses a contradiction
+   * (`virtex_party_kind_serves_document`); one issued to both is the customer's to answer.
+   */
+  @Column({ name: 'taxpayer_kind', type: 'varchar', length: 16, nullable: true })
+  taxpayerKind?: TaxpayerKindValue | null;
 
   /**
    * The tax regime of its own this customer is under, by a code of the market's

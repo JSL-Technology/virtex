@@ -11,18 +11,32 @@ import type { Invoice } from './entities/invoice.entity';
  */
 export type BuyerSnapshot = Pick<
   Invoice,
-  'customerName' | 'customerAddress' | 'customerTaxId' | 'customerTaxIdType' | 'customerTaxIdCountry' | 'customerCountry'
+  | 'customerName'
+  | 'customerAddress'
+  | 'customerCity'
+  | 'customerStateOrProvince'
+  | 'customerPostalCode'
+  | 'customerTaxId'
+  | 'customerTaxIdType'
+  | 'customerTaxIdCountry'
+  | 'customerTaxpayerKind'
+  | 'customerCountry'
 >;
 
 export function buyerSnapshotOf(customer: Customer): BuyerSnapshot {
   // A customer's number goes with the document it is, or neither is there
-  // (`CK_customers_identity_document`, L-8a): the three travel together, as stored.
+  // (`CK_customers_identity_document`, L-8a), and with the kind of person it identifies
+  // (`CK_customers_taxpayer_kind`, L-8b2): they travel together, as stored.
   return {
     customerName: customer.companyName,
     customerAddress: customer.address ?? null,
+    customerCity: customer.city ?? null,
+    customerStateOrProvince: customer.stateOrProvince ?? null,
+    customerPostalCode: customer.postalCode ?? null,
     customerTaxId: customer.taxId ?? null,
     customerTaxIdType: customer.identityDocumentTypeCode ?? null,
     customerTaxIdCountry: customer.identityDocumentCountry ?? null,
+    customerTaxpayerKind: customer.taxpayerKind ?? null,
     customerCountry: isoCountry(customer.country),
   };
 }
@@ -32,9 +46,13 @@ export function buyerSnapshotFrom(document: BuyerSnapshot): BuyerSnapshot {
   return {
     customerName: document.customerName,
     customerAddress: document.customerAddress ?? null,
+    customerCity: document.customerCity ?? null,
+    customerStateOrProvince: document.customerStateOrProvince ?? null,
+    customerPostalCode: document.customerPostalCode ?? null,
     customerTaxId: document.customerTaxId ?? null,
     customerTaxIdType: document.customerTaxIdType ?? null,
     customerTaxIdCountry: document.customerTaxIdCountry ?? null,
+    customerTaxpayerKind: document.customerTaxpayerKind ?? null,
     customerCountry: document.customerCountry ?? null,
   };
 }

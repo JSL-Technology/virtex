@@ -7,7 +7,7 @@ import {
 } from './afip.builder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * Argentina — AFIP, WSFEv1.
@@ -27,14 +27,18 @@ describe('AFIP — WSFEv1', () => {
     taxId: '30-71234567-8',
   } as unknown as Organization;
 
-  const registeredBuyer = {
-    id: 'cus-1',
-    companyName: 'MAYORISTA CORDOBES SA',
-    taxId: '30-70987654-3',
-    // The recorded catalogue code — the builder states DocTipo `80` from this, not from the length.
-    identityDocumentTypeCode: 'CUIT',
-    identityDocumentCountry: 'AR',
-  } as unknown as Customer;
+  // The buyer as the invoice froze it (L-8b2): the builder states DocTipo `80` from the document
+  // recorded with the number, not from its length.
+  const registeredBuyer: DocumentBuyer = {
+    name: 'MAYORISTA CORDOBES SA',
+    identity: { taxId: '30-70987654-3', document: { code: 'CUIT', country: 'AR' } },
+    kind: 'company',
+    address: null,
+    city: null,
+    stateOrProvince: null,
+    postalCode: null,
+    country: 'AR',
+  };
 
   const invoice = {
     id: 'inv-1',
@@ -79,7 +83,7 @@ describe('AFIP — WSFEv1', () => {
   const input = (overrides: Partial<AfipBuildInput> = {}): AfipBuildInput => ({
     invoice,
     organization,
-    customer: registeredBuyer,
+    buyer: registeredBuyer,
     salesPoint: 4,
     nextNumber: 123,
     ...overrides,
@@ -190,26 +194,34 @@ describe('AFIP — WSFEv1', () => {
 
       const withDni = builder.build(
         input({
-          customer: {
+          buyer: {
             ...registeredBuyer,
-            taxId: '25123456',
-            identityDocumentTypeCode: 'DNI',
-          } as unknown as Customer,
+            identity: { taxId: '25123456', document: { code: 'DNI', country: 'AR' } },
+            kind: 'individual',
+          },
         }),
       );
       expect(withDni.FeDetReq[0].DocTipo).toBe(96);
+      expect(withDni.FeDetReq[0].DocNro).toBe(25123456);
 
-      const anonymous = builder.build(
-        input({
-          customer: {
-            ...registeredBuyer,
-            taxId: null,
-            identityDocumentTypeCode: null,
-          } as unknown as Customer,
-        }),
-      );
+      const anonymous = builder.build(input({ buyer: { ...registeredBuyer, identity: null, kind: null } }));
       expect(anonymous.FeDetReq[0].DocTipo).toBe(99);
       expect(anonymous.FeDetReq[0].DocNro).toBe(0);
+    });
+
+    it('refuses a buyer document AFIP gives no code, instead of sending it as an unidentified consumer', () => {
+      // It used to fall back to `99` consumidor final and send the passport's digits as the
+      // number: a document AFIP reads as anonymous, naming someone (L-8b2).
+      for (const document of [
+        { code: 'PASSPORT', country: 'XX' },
+        { code: 'NIT', country: 'CO' },
+      ]) {
+        expect(() =>
+          builder.build(
+            input({ buyer: { ...registeredBuyer, identity: { taxId: 'X1234567', document }, kind: 'individual' } }),
+          ),
+        ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.buyer_document_not_declared_for_regime' }));
+      }
     });
 
     it('declares the concept from what was actually sold', () => {

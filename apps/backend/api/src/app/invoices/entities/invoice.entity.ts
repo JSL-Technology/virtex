@@ -21,7 +21,7 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { roundToCurrency } from '../../common/money';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
-import { ADJUSTMENT_REASONS, type AdjustmentReason } from '../../markets';
+import { ADJUSTMENT_REASONS, type AdjustmentReason, type TaxpayerKindValue } from '../../markets';
 
 export enum InvoiceStatus {
   /** Prepared but not issued. Carries NO fiscal number and is not posted to the ledger. */
@@ -135,6 +135,12 @@ export enum PaymentMethod {
     OR ("customer_tax_id" IS NOT NULL AND btrim("customer_tax_id") <> '' AND "customer_tax_id_type" IS NOT NULL AND "customer_tax_id_country" IS NOT NULL)`,
 )
 @Check('CK_invoices_customer_country', `"customer_country" IS NULL OR "customer_country" ~ '^[A-Z]{2}$'`)
+// A buyer named by a number says whether it is a company or a natural person (BuyersStateTheirKind
+// 1790203780000, L-8b2); a document issued to one kind says it for them (`virtex_party_kind_serves_document`).
+@Check(
+  'CK_invoices_customer_taxpayer_kind',
+  `(customer_taxpayer_kind IS NULL OR customer_taxpayer_kind IN ('company', 'individual')) AND (customer_tax_id IS NULL OR customer_taxpayer_kind IS NOT NULL)`,
+)
 @Index('IDX_invoices_org_issue_date', ['organizationId', 'issueDate'])
 // What was issued on paper during a contingency is found by its moment, not its calendar date (R-03).
 @Index('IDX_invoices_org_issued_at', ['organizationId', 'issuedAt'])
@@ -290,6 +296,28 @@ export class Invoice {
   /** Where the buyer is, ISO 3166-1 alpha-2, frozen at issuance (`PaisComprador` of an export). */
   @Column({ name: 'customer_country', type: 'char', length: 2, nullable: true })
   customerCountry?: string | null;
+
+  /**
+   * Whether the buyer is a juridical or a natural person, frozen with the document: what the DIAN
+   * reads as `AdditionalAccountID`. Stated whenever there is a number
+   * (`CK_invoices_customer_taxpayer_kind`).
+   */
+  @Column({ name: 'customer_taxpayer_kind', type: 'varchar', length: 16, nullable: true })
+  customerTaxpayerKind?: TaxpayerKindValue | null;
+
+  /**
+   * The buyer's city, state and postal code, frozen at issuance like the street (L-8b2). The NF-e
+   * and the CFDI carry them; read from the live customer, a document re-sent after a contingency
+   * named the buyer as they were the day it was re-sent.
+   */
+  @Column({ name: 'customer_city', type: 'varchar', nullable: true })
+  customerCity?: string | null;
+
+  @Column({ name: 'customer_state_or_province', type: 'varchar', nullable: true })
+  customerStateOrProvince?: string | null;
+
+  @Column({ name: 'customer_postal_code', type: 'varchar', nullable: true })
+  customerPostalCode?: string | null;
 
   @Column('date')
   issueDate: string;
