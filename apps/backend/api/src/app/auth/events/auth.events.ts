@@ -1,4 +1,5 @@
 
+import type { AuditedRecord } from '@virtex/shared/types';
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { OnEvent } from '@nestjs/event-emitter';
@@ -94,7 +95,7 @@ export class AuthImpersonateEvent {
 export class AuthAuditActionEvent {
     constructor(
         public readonly userId: string,
-        public readonly entityType: string,
+        public readonly entityType: AuditedRecord,
         public readonly entityId: string,
         public readonly action: ActionType,
         public readonly details?: Record<string, any>,

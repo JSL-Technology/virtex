@@ -36,11 +36,11 @@
         <form class="form-row" [formGroup]="profileForm" (ngSubmit)="saveProfile()">
             <div class="form-field">
               <label for="firstname">{{ 'settings.profile.first_name' | translate }} *</label>
-              <input id="firstname" type="text" formControlName="firstName" [placeholder]="'settings.my_profile.jane' | translate">
+              <input id="firstname" type="text" formControlName="firstName">
             </div>
             <div class="form-field">
               <label for="lastname">{{ 'settings.profile.last_name' | translate }} *</label>
-              <input id="lastname" type="text" formControlName="lastName" [placeholder]="'settings.my_profile.doe' | translate">
+              <input id="lastname" type="text" formControlName="lastName">
             </div>
 
           <div class="form-field">
@@ -80,14 +80,11 @@
           <div class="form-field">
             <label for="phone">{{ 'settings.profile.phone' | translate }}</label>
             <div class="field-with-action">
-              <input id="phone" type="tel" formControlName="phone" placeholder="+1 (809) 000-0000" autocomplete="tel">
+              <app-intl-phone-input inputId="phone" formControlName="phone" />
               <button type="button" class="secondary-button" (click)="openPhoneVerification()">
                 {{ 'settings.profile.verify' | translate }}
               </button>
             </div>
-            @if (profileForm.get('phone')?.invalid && profileForm.get('phone')?.touched) {
-              <small class="field-error" role="alert">{{ 'settings.profile.errors.invalid_phone' | translate }}</small>
-            }
           </div>
 
           <div class="form-field">

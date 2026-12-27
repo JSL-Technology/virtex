@@ -67,10 +67,11 @@ export class WithholdingRegimesPage implements OnInit {
   readonly saving = signal(false);
   readonly showForm = signal(false);
 
-  protected readonly kinds = [
-    { value: 'VAT', labelKey: 'settings.pages.withholding.kind_vat' },
-    { value: 'INCOME', labelKey: 'settings.pages.withholding.kind_income' },
-  ] as const;
+  protected readonly kindKeys: Record<WithholdingRegime['kind'], string> = {
+    VAT: 'settings.pages.withholding.kind_vat',
+    INCOME: 'settings.pages.withholding.kind_income',
+  };
+  protected readonly kinds = Object.keys(this.kindKeys) as WithholdingRegime['kind'][];
 
   protected readonly scopes = [
     { value: 'ANY', labelKey: 'settings.pages.withholding.scope_any' },

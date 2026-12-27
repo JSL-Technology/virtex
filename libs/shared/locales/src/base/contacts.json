@@ -83,7 +83,7 @@
   "contacts.customer_form.days_added_issue_date_work_out": {
     "es": "Días que se le suman a la fecha de emisión para calcular el vencimiento. En blanco usa el valor por defecto de la organización; 0 significa al contado.",
     "en": "Days added to the issue date to work out the due date. Blank uses the organization default; 0 means due on receipt.",
-    "pt": "Dias somados à data de emissão para calcular o vencimento. Em branco usa o valor por omissão da organização; 0 significa a pronto pagamento."
+    "pt": "Dias somados à data de emissão para calcular o vencimento. Em branco, usa o valor padrão da organização; 0 significa à vista."
   },
   "contacts.customer_form.decides_what_customer_withholds_when_paying": {
     "es": "Determina qué retiene este cliente al pagarte. Lo asigna la administración tributaria: si no lo sabes, déjalo sin clasificar y no se retendrá nada automáticamente.",
@@ -98,7 +98,7 @@
   "contacts.customer_form.document_invalid": {
     "es": "El {{document}} no es válido. Revisa que esté completo y bien tecleado.",
     "en": "That {{document}} is not valid. Check that it is complete and correctly typed.",
-    "pt": "O {{document}} não é válido. Verifica se está completo e bem digitado."
+    "pt": "O {{document}} não é válido. Verifique se está completo e bem digitado."
   },
   "contacts.customer_form.document_type": {
     "es": "Tipo de documento",
@@ -113,7 +113,7 @@
   "contacts.customer_form.document_type_required": {
     "es": "Indica qué tipo de documento estás registrando para {{country}}.",
     "en": "State which kind of document you are recording for {{country}}.",
-    "pt": "Indica que tipo de documento você está registrando para {{country}}."
+    "pt": "Informe que tipo de documento você está registrando para {{country}}."
   },
   "contacts.customer_form.email": {
     "es": "Correo electrónico",
@@ -298,7 +298,7 @@
   "contacts.customers.final_consumer_hint": {
     "es": "Cliente de las ventas que no identifican al comprador. No se puede eliminar.",
     "en": "Customer of sales that do not identify the buyer. It cannot be deleted.",
-    "pt": "Cliente das vendas que não identificam o comprador. Não pode ser eliminado."
+    "pt": "Cliente das vendas que não identificam o comprador. Não pode ser excluído."
   },
   "contacts.customers.manage_your_customer_database_history": {
     "es": "Administra tu base de datos de clientes y su historial.",

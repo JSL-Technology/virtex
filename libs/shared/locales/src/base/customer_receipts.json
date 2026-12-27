@@ -107,7 +107,7 @@
   "customer_receipts.form.press_invoice_add_receipt": {
     "es": "Pulsa una factura para añadirla al recibo.",
     "en": "Press an invoice to add it to the receipt.",
-    "pt": "Pressione uma fatura para a adicionar ao recibo."
+    "pt": "Clique em uma fatura para adicioná-la ao recibo."
   },
   "customer_receipts.form.review_application": {
     "es": "Revisar aplicación",

@@ -95,7 +95,7 @@ import { AuthService, SignInOutcome } from '../../core/auth.service';
                   class="icon-btn"
                   (click)="showPassword.set(!showPassword())"
                   [attr.aria-label]="
-                    (showPassword() ? 'pos.hide_password' : 'pos.show_password')
+                    (showPassword() ? 'common.hide_password' : 'common.show_password')
                       | translate
                   "
                   [attr.aria-pressed]="showPassword()"

@@ -33,6 +33,28 @@ export const PLURAL_SUFFIXES = ['zero', 'one', 'two', 'few', 'many', 'other'] as
 
 export type PluralSuffix = (typeof PLURAL_SUFFIXES)[number];
 
+/** Whether a text has a form of its own for some count: `invoices.due_one` beside `invoices.due`. */
+export function hasPluralForms(key: string, has: (key: string) => boolean): boolean {
+  return PLURAL_SUFFIXES.some((suffix) => has(`${key}_${suffix}`));
+}
+
+/**
+ * The entry that says a message for a count: `invoices.due_one` for one, `invoices.due` otherwise.
+ *
+ * Which counts are «one» is the language's business and CLDR knows it: in Portuguese, zero and 1.5
+ * are; in Spanish and English they are not. The number is always the parameter called `count`, on the
+ * server and in the browser: the browser never looked at it, so the same notice read «1 factura» in
+ * the e-mail and «1 facturas» on the screen (V-14).
+ */
+export function pluralKey(key: string, count: unknown, language: string, has: (key: string) => boolean): string {
+  //  A figure already written for its reader is still a count: «1». «1,234» is not one in any language.
+  const number = typeof count === 'string' && /^\d+$/.test(count) ? Number(count) : count;
+  if (typeof number !== 'number' || !Number.isFinite(number)) return key;
+  const exact = `${key}_${new Intl.PluralRules(language).select(number)}`;
+  if (has(exact)) return exact;
+  return has(key) ? key : `${key}_other`;
+}
+
 /**
  * A valid key.
  *

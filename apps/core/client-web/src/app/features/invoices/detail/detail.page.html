@@ -192,7 +192,7 @@
     <dl class="doc-facts">
       <div>
         <dt>{{ 'invoices.detail.payment_terms' | translate }}</dt>
-        <dd>{{ termsKey(inv) | translate: { days: creditDays(inv) } }}</dd>
+        <dd>{{ termsKey(inv) | translate: { count: creditDays(inv) } }}</dd>
       </div>
       <div>
         <!-- The method was printed under «Payment terms», so a 30-day invoice read «Cash». -->

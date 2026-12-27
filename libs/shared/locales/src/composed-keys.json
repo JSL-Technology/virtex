@@ -796,7 +796,7 @@
       "from": "apps/backend/api/src/app/journal-entries/entities/recurring-journal-entry.entity.ts#Frequency"
     },
     "register.industries": {
-      "from": "apps/core/client-web/src/app/features/settings/company-profile/company-profile.page.ts#INDUSTRIES"
+      "from": "libs/shared/types/src/lib/enums/registration.enums.ts#Industry"
     },
     "relationship_map.category": {
       "from": "apps/backend/api/src/app/relationship-map/contracts/document-flow.contracts.ts#FlowRelationCategory"
@@ -915,94 +915,18 @@
     "settings.security.action": {
       "from": "apps/backend/api/src/app/audit/entities/audit-log.entity.ts#ActionType"
     },
-    "settings.security.entity": [
-      "accounting_periods",
-      "ai_organization_settings",
-      "approval_requests",
-      "balance_sheet",
-      "bank_account",
-      "bank_accounts",
-      "bank_statements",
-      "bank_transactions",
-      "bank_transfer",
-      "bank_transfers",
-      "budget_lines",
-      "budgets",
-      "cash_flow_statement",
-      "customer",
-      "customer_payment",
-      "customer_payment_line",
-      "customer_payments",
-      "customers",
-      "dgii_report",
-      "document_sequences",
-      "fiscal_submission",
-      "employee_compensation",
-      "employee_pii",
-      "fiscal_years",
-      "fixed_asset",
-      "fixed_asset_depreciation",
-      "general_ledger",
-      "income_statement",
-      "intercompany_transaction",
-      "inventory_adjustment",
-      "inventory_adjustments",
-      "invoice",
-      "invoices",
-      "journal_entries",
-      "journal_entry",
-      "journal_entry_line",
-      "ledgers",
-      "mx_electronic_accounting",
-      "opportunity",
-      "organization",
-      "organization_settings",
-      "organizations",
-      "payment_batch",
-      "payment_batches",
-      "payroll",
-      "payroll_run",
-      "payroll_severance",
-      "pos_sale",
-      "products",
-      "purchase_order",
-      "purchase_order_receipt",
-      "purchase_requisition",
-      "quote",
-      "quotes",
-      "reconciliation_rules",
-      "session",
-      "supplier",
-      "suppliers",
-      "trial_balance",
-      "tss_autodeterminacion",
-      "tss_novedades",
-      "tss_suir",
-      "user",
-      "user_security",
-      "vendor_bill",
-      "vendor_bills",
-      "vendor_debit_note",
-      "vendor_payment"
-    ],
+    "settings.security.entity": {
+      "from": [
+        "libs/shared/types/src/lib/contracts/audited-records.contract.ts#AUDITED_RECORDS",
+        "libs/shared/types/src/lib/contracts/audited-records.contract.ts#FORMERLY_AUDITED_RECORDS"
+      ]
+    },
     "settings.sequences.type": {
       "from": "apps/backend/api/src/app/shared/document-sequences/entities/document-sequence.entity.ts#DocumentType"
     },
-    "shared.date_range.day_count": [
-      "one",
-      "other"
-    ],
-    "shared.date_range.month_count": [
-      "one",
-      "other"
-    ],
     "shared.date_range.preset": {
       "from": "apps/core/client-web/src/app/shared/components/date/date-range-presets.ts#DATE_RANGE_PRESETS"
     },
-    "transition.line_count": [
-      "one",
-      "other"
-    ],
     "uom": [
       "box",
       "centimetre",
@@ -1076,53 +1000,9 @@
     "workflow_engine.definition_status": {
       "from": "apps/backend/api/src/app/workflow-engine/entities/workflow-definition.entity.ts#WorkflowDefinitionStatus"
     },
-    "workflow_engine.designer.branch_count": [
-      "one",
-      "other"
-    ],
-    "workflow_engine.designer.copied": [
-      "one",
-      "other"
-    ],
-    "workflow_engine.designer.cut_done": [
-      "one",
-      "other"
-    ],
-    "workflow_engine.designer.fix_before_publish": [
-      "one",
-      "other"
-    ],
-    "workflow_engine.designer.issue_count": [
-      "one",
-      "other"
-    ],
-    "workflow_engine.designer.lane_steps": [
-      "one",
-      "other"
-    ],
-    "workflow_engine.designer.matches": [
-      "one",
-      "other"
-    ],
-    "workflow_engine.designer.multi_selected": [
-      "one",
-      "other"
-    ],
-    "workflow_engine.designer.role_members": [
-      "one",
-      "other"
-    ],
     "workflow_engine.designer.scheme_hint": {
       "from": "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts#ControlScheme"
     },
-    "workflow_engine.designer.selected": [
-      "one",
-      "other"
-    ],
-    "workflow_engine.designer.waypoints": [
-      "one",
-      "other"
-    ],
     "workflow_engine.event": {
       "from": "apps/backend/api/src/app/contracts/business-events/business-events.contract.ts#BUSINESS_EVENTS.*"
     },
@@ -1186,10 +1066,6 @@
     "workflow_engine.instance_status": {
       "from": "apps/backend/api/src/app/workflow-engine/entities/workflow-instance.entity.ts#WorkflowInstanceStatus"
     },
-    "workflow_engine.instances.open_tasks": [
-      "one",
-      "other"
-    ],
     "workflow_engine.invalid_graph": [
       "one_start",
       "need_end",
@@ -1305,10 +1181,6 @@
         "start": "a process has one start, and it is there from the first moment: the palette does not offer it"
       }
     },
-    "workflow_engine.publish_warnings.message": [
-      "one",
-      "other"
-    ],
     "workflow_engine.run_state": {
       "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowToken.state",
       "and": [

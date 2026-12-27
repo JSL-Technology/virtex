@@ -154,7 +154,7 @@
           <span class="vx-date-range-panel__dates">{{ current.from ?? '…' }} – {{ current.to ?? '…' }}</span>
           @if (current.count !== null) {
             <span class="vx-date-range-panel__count">
-              {{ current.countKey | vxPluralKey: current.count | translate: { count: current.count } }}
+              {{ current.countKey | translate: { count: current.count } }}
             </span>
           }
         } @else {

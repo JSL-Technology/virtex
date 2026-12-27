@@ -45,14 +45,14 @@
     "pt": "O plano não mede créditos de IA."
   },
   "ai.admin.credits_unlimited": {
-    "es": "{{used}} créditos usados; el plan no tiene límite.",
-    "en": "{{used}} credits used; the plan has no limit.",
-    "pt": "{{used}} créditos usados; o plano não tem limite."
+    "es": "Créditos usados: {{used}}. El plan no tiene límite.",
+    "en": "Credits used: {{used}}. The plan has no limit.",
+    "pt": "Créditos usados: {{used}}. O plano não tem limite."
   },
   "ai.admin.credits_used": {
-    "es": "{{used}} de {{limit}} créditos usados.",
-    "en": "{{used}} of {{limit}} credits used.",
-    "pt": "{{used}} de {{limit}} créditos usados."
+    "es": "Créditos usados: {{used}} de {{limit}}.",
+    "en": "Credits used: {{used}} of {{limit}}.",
+    "pt": "Créditos usados: {{used}} de {{limit}}."
   },
   "ai.admin.engine_version": {
     "es": "Versión del motor",
@@ -110,14 +110,24 @@
     "pt": "Aguardando revisão"
   },
   "ai.admin.pending_anomalies": {
-    "es": "{{count}} anomalías abiertas ({{serious}} graves)",
-    "en": "{{count}} open anomalies ({{serious}} serious)",
-    "pt": "{{count}} anomalias abertas ({{serious}} graves)"
+    "es": "{{count}} anomalías abiertas (graves: {{serious}})",
+    "en": "{{count}} open anomalies (serious: {{serious}})",
+    "pt": "{{count}} anomalias abertas (graves: {{serious}})"
+  },
+  "ai.admin.pending_anomalies_one": {
+    "es": "{{count}} anomalía abierta (graves: {{serious}})",
+    "en": "{{count}} open anomaly (serious: {{serious}})",
+    "pt": "{{count}} anomalia aberta (graves: {{serious}})"
   },
   "ai.admin.pending_stockouts": {
     "es": "{{count}} productos en riesgo de agotarse",
     "en": "{{count}} products at risk of running out",
     "pt": "{{count}} produtos em risco de acabar"
+  },
+  "ai.admin.pending_stockouts_one": {
+    "es": "{{count}} producto en riesgo de agotarse",
+    "en": "{{count}} product at risk of running out",
+    "pt": "{{count}} produto em risco de acabar"
   },
   "ai.admin.run_failed": {
     "es": "No se pudo iniciar la ejecución.",
@@ -280,9 +290,9 @@
     "pt": "Ninguém avaliou respostas ainda."
   },
   "ai.agents.feedback_totals": {
-    "es": "Últimos 30 días: {{up}} útiles, {{down}} no útiles, {{reported}} reportadas.",
-    "en": "Last 30 days: {{up}} useful, {{down}} not useful, {{reported}} reported.",
-    "pt": "Últimos 30 dias: {{up}} úteis, {{down}} não úteis, {{reported}} reportadas."
+    "es": "Últimos 30 días. Útiles: {{up}}; no útiles: {{down}}; reportadas: {{reported}}.",
+    "en": "Last 30 days. Useful: {{up}}; not useful: {{down}}; reported: {{reported}}.",
+    "pt": "Últimos 30 dias. Úteis: {{up}}; não úteis: {{down}}; reportadas: {{reported}}."
   },
   "ai.agents.intro": {
     "es": "Un agente ejecuta un proceso por su cuenta, pero nunca compromete a la empresa: deja borradores o los envía al flujo de aprobación que ya existe.",
@@ -348,6 +358,11 @@
     "es": "El agente preparó {{count}} órdenes de compra.",
     "en": "The agent prepared {{count}} purchase orders.",
     "pt": "O agente preparou {{count}} pedidos de compra."
+  },
+  "ai.agents.replenishment.ran_one": {
+    "es": "El agente preparó una orden de compra.",
+    "en": "The agent prepared one purchase order.",
+    "pt": "O agente preparou um pedido de compra."
   },
   "ai.agents.replenishment.run_failed": {
     "es": "El agente de reposición no pudo ejecutarse.",
@@ -477,7 +492,7 @@
   "ai.anomalies.detector.forensic_benford": {
     "es": "Importes de proveedor que no siguen la ley de Benford",
     "en": "Supplier amounts that do not follow Benford's law",
-    "pt": "Montantes de fornecedor que não seguem a lei de Benford"
+    "pt": "Valores de fornecedor que não seguem a lei de Benford"
   },
   "ai.anomalies.detector.outlier_invoice": {
     "es": "Factura atípica",
@@ -562,7 +577,7 @@
   "ai.anomalies.empty_title": {
     "es": "Sin anomalías que revisar",
     "en": "No anomalies to review",
-    "pt": "Sem anomalias para rever"
+    "pt": "Sem anomalias para revisar"
   },
   "ai.anomalies.evidence.action": {
     "es": "Acción",
@@ -577,7 +592,7 @@
   "ai.anomalies.evidence.amount": {
     "es": "Importe del día",
     "en": "Amount on the day",
-    "pt": "Montante do dia"
+    "pt": "Valor do dia"
   },
   "ai.anomalies.evidence.bill_total": {
     "es": "Total de la factura",
@@ -602,7 +617,7 @@
   "ai.anomalies.evidence.cancelled_total": {
     "es": "Importe anulado",
     "en": "Amount cancelled",
-    "pt": "Montante anulado"
+    "pt": "Valor anulado"
   },
   "ai.anomalies.evidence.compared_with": {
     "es": "Comparado con",
@@ -647,7 +662,7 @@
   "ai.anomalies.evidence.expected": {
     "es": "Importe habitual",
     "en": "Usual amount",
-    "pt": "Montante habitual"
+    "pt": "Valor habitual"
   },
   "ai.anomalies.evidence.fields": {
     "es": "Campos modificados",
@@ -942,7 +957,7 @@
   "ai.anomalies.run_now": {
     "es": "Revisar ahora",
     "en": "Review now",
-    "pt": "Rever agora"
+    "pt": "Revisar agora"
   },
   "ai.anomalies.run_queued": {
     "es": "La revisión está en marcha. Los hallazgos aparecerán en unos minutos.",
@@ -1087,7 +1102,7 @@
   "ai.anomalies.value.same_amount_and_date": {
     "es": "mismo importe y fecha",
     "en": "same amount and date",
-    "pt": "mesmo montante e data"
+    "pt": "mesmo valor e data"
   },
   "ai.anomalies.value.same_fiscal_number": {
     "es": "mismo número fiscal",
@@ -1147,7 +1162,7 @@
   "ai.budget_exhausted": {
     "es": "Se alcanzó el presupuesto mensual de IA de la empresa (US$ {{budget}}). Puedes continuar manualmente; un administrador puede ampliarlo en Administración › IA.",
     "en": "The company's monthly AI budget (US$ {{budget}}) has been reached. You can continue manually; an administrator can raise it under Administration › AI.",
-    "pt": "O orçamento mensal de IA da empresa (US$ {{budget}}) foi atingido. Pode continuar manualmente; um administrador pode ampliá-lo em Administração › IA."
+    "pt": "O orçamento mensal de IA da empresa (US$ {{budget}}) foi atingido. Você pode continuar manualmente; um administrador pode ampliá-lo em Administração › IA."
   },
   "ai.cashflow.as_of": {
     "es": "Calculado el {{when}}",
@@ -1297,7 +1312,7 @@
   "ai.cashflow.documents.showing": {
     "es": "Se muestran {{shown}} de {{total}}.",
     "en": "Showing {{shown}} of {{total}}.",
-    "pt": "A mostrar {{shown}} de {{total}}."
+    "pt": "Mostrando {{shown}} de {{total}}."
   },
   "ai.cashflow.documents.sort": {
     "es": "Ordenar por",
@@ -1347,7 +1362,7 @@
   "ai.cashflow.first_run_title": {
     "es": "Calculando la primera proyección…",
     "en": "Calculating the first projection…",
-    "pt": "A calcular a primeira projeção…"
+    "pt": "Calculando a primeira projeção…"
   },
   "ai.cashflow.kind.payable": {
     "es": "Por pagar",
@@ -1412,7 +1427,7 @@
   "ai.cashflow.never_run_help": {
     "es": "Se calcula cada noche a partir de tu caja, tus facturas abiertas y cómo te pagan tus clientes. Pulsa «Recalcular» para tenerla ahora.",
     "en": "It is calculated every night from your cash, your open invoices and how your customers pay. Press \"Recalculate\" to have it now.",
-    "pt": "É calculada todas as noites a partir da sua caixa, das faturas em aberto e de como os seus clientes pagam. Prima «Recalcular» para a ter agora."
+    "pt": "É calculada todas as noites a partir do seu caixa, das faturas em aberto e de como os seus clientes pagam. Clique em «Recalcular» para tê-la agora."
   },
   "ai.cashflow.never_run_title": {
     "es": "Todavía no hay una proyección",
@@ -1452,7 +1467,7 @@
   "ai.cashflow.plan.writing": {
     "es": "Redactando el plan…",
     "en": "Writing the plan…",
-    "pt": "A redigir o plano…"
+    "pt": "Redigindo o plano…"
   },
   "ai.cashflow.plan.written_at": {
     "es": "Redactado el {{when}}. Las cifras salen de la proyección.",
@@ -1477,7 +1492,7 @@
   "ai.cashflow.running": {
     "es": "Calculando…",
     "en": "Calculating…",
-    "pt": "A calcular…"
+    "pt": "Calculando…"
   },
   "ai.cashflow.scenario.delay": {
     "es": "Días más de retraso en los cobros",
@@ -1527,7 +1542,7 @@
   "ai.cashflow.scenario.running": {
     "es": "Simulando…",
     "en": "Simulating…",
-    "pt": "A simular…"
+    "pt": "Simulando…"
   },
   "ai.cashflow.scenario.sales": {
     "es": "Ventas nuevas (± %)",
@@ -1584,15 +1599,25 @@
     "en": "{{count}} bills received by e-mail wait for review",
     "pt": "{{count}} faturas recebidas por e-mail aguardam revisão"
   },
+  "ai.close.mailed_bills_one": {
+    "es": "Una factura recibida por correo espera revisión",
+    "en": "One bill received by email awaits review",
+    "pt": "Uma fatura recebida por e-mail aguarda revisão"
+  },
   "ai.close.not_ready": {
     "es": "Todavía no se puede cerrar: {{progress}} % hecho. Empieza por el primer paso.",
     "en": "It cannot be closed yet: {{progress}} % done. Start with the first step.",
-    "pt": "Ainda não pode ser fechado: {{progress}} % feito. Comece pelo primeiro passo."
+    "pt": "Ainda não pode ser fechado: {{progress}} % feito. Comece pela primeira etapa."
   },
   "ai.close.open_anomalies": {
     "es": "{{count}} hallazgos graves sin revisar en el período",
     "en": "{{count}} serious findings not reviewed in the period",
-    "pt": "{{count}} constatações graves por rever no período"
+    "pt": "{{count}} constatações graves a revisar no período"
+  },
+  "ai.close.open_anomalies_one": {
+    "es": "Un hallazgo grave sin revisar en el período",
+    "en": "One serious finding not reviewed in the period",
+    "pt": "Uma constatação grave a revisar no período"
   },
   "ai.close.plan_failed": {
     "es": "No se pudo escribir el plan. Inténtalo de nuevo.",
@@ -1602,7 +1627,7 @@
   "ai.close.ready": {
     "es": "Listo para cerrar ({{progress}} % hecho; quedan solo pasos manuales por confirmar).",
     "en": "Ready to close ({{progress}} % done; only manual steps left to confirm).",
-    "pt": "Pronto para fechar ({{progress}} % feito; restam só passos manuais por confirmar)."
+    "pt": "Pronto para fechar ({{progress}} % feito; restam só etapas manuais a confirmar)."
   },
   "ai.close.rewrite_plan": {
     "es": "Escribirlo de nuevo",
@@ -1627,7 +1652,7 @@
   "ai.close.writing": {
     "es": "Escribiendo el plan… te avisaremos cuando esté listo.",
     "en": "Writing the plan… you will be notified when it is ready.",
-    "pt": "A escrever o plano… será avisado quando estiver pronto."
+    "pt": "Escrevendo o plano… Você receberá um aviso quando ele estiver pronto."
   },
   "ai.company_wide_only": {
     "es": "Esta vista abarca toda la empresa y tu acceso está limitado a algunas sucursales.",
@@ -1717,7 +1742,7 @@
   "ai.copilot.consulting": {
     "es": "Consultando {{tool}}…",
     "en": "Checking {{tool}}…",
-    "pt": "A consultar {{tool}}…"
+    "pt": "Consultando {{tool}}…"
   },
   "ai.copilot.conversation_not_found": {
     "es": "No se encontró la conversación.",
@@ -1727,7 +1752,7 @@
   "ai.copilot.delete": {
     "es": "Eliminar conversación",
     "en": "Delete conversation",
-    "pt": "Eliminar conversa"
+    "pt": "Excluir conversa"
   },
   "ai.copilot.delete_all": {
     "es": "Borrar todas mis conversaciones",
@@ -1862,7 +1887,7 @@
   "ai.copilot.proposal_note": {
     "es": "Aún no se ha creado nada. Se creará como borrador para que lo revises.",
     "en": "Nothing has been created yet. It will be created as a draft for you to review.",
-    "pt": "Ainda não foi criado nada. Será criado como rascunho para rever."
+    "pt": "Ainda não foi criado nada. Será criado como rascunho para revisar."
   },
   "ai.copilot.proposal_status.confirmed": {
     "es": "Creada como borrador.",
@@ -1882,7 +1907,7 @@
   "ai.copilot.proposal_status.proposed": {
     "es": "Pendiente de confirmar.",
     "en": "Waiting for confirmation.",
-    "pt": "A aguardar confirmação."
+    "pt": "Aguardando confirmação."
   },
   "ai.copilot.proposal_status.rejected": {
     "es": "Descartada.",
@@ -1972,7 +1997,7 @@
   "ai.copilot.thinking": {
     "es": "Pensando…",
     "en": "Thinking…",
-    "pt": "A pensar…"
+    "pt": "Pensando…"
   },
   "ai.copilot.title": {
     "es": "Asistente",
@@ -2269,6 +2294,11 @@
     "en": "Done: {{count}} new pairs.",
     "pt": "Concluído: {{count}} pares novos."
   },
+  "ai.data_quality.scanned_one": {
+    "es": "Búsqueda terminada: un par nuevo.",
+    "en": "Search finished: one new pair.",
+    "pt": "Concluído: um par novo."
+  },
   "ai.data_quality.scanning": {
     "es": "Buscando…",
     "en": "Looking…",
@@ -2332,7 +2362,7 @@
   "ai.feature_disabled_for_organization": {
     "es": "Tu empresa desactivó esta función de IA. Puedes continuar manualmente.",
     "en": "Your company turned this AI feature off. You can continue manually.",
-    "pt": "A sua empresa desativou esta função de IA. Pode continuar manualmente."
+    "pt": "A sua empresa desativou esta função de IA. Você pode continuar manualmente."
   },
   "ai.manager_report.failed": {
     "es": "No se pudo escribir este informe. Vuelve a intentarlo.",
@@ -2418,6 +2448,11 @@
     "es": "{{count}} fuentes no estaban disponibles para este informe.",
     "en": "{{count}} sources were not available for this report.",
     "pt": "{{count}} fontes não estavam disponíveis para este relatório."
+  },
+  "ai.manager_report.unavailable_one": {
+    "es": "Una fuente no estaba disponible para este informe.",
+    "en": "One source was not available for this report.",
+    "pt": "Uma fonte não estava disponível para este relatório."
   },
   "ai.manager_report.write": {
     "es": "Escribir el informe del mes",
@@ -2517,17 +2552,17 @@
   "ai.not_configured": {
     "es": "La inteligencia artificial no está configurada en este servidor. Puedes continuar manualmente.",
     "en": "Artificial intelligence is not configured on this server. You can continue manually.",
-    "pt": "A inteligência artificial não está configurada neste servidor. Pode continuar manualmente."
+    "pt": "A inteligência artificial não está configurada neste servidor. Você pode continuar manualmente."
   },
   "ai.photo.analysing": {
     "es": "Analizando la foto…",
     "en": "Analyzing the photo…",
-    "pt": "A analisar a foto…"
+    "pt": "Analisando a foto…"
   },
   "ai.photo.analysis_failed": {
     "es": "No se pudo analizar la foto. Puedes completar el formulario manualmente.",
     "en": "The photo could not be analyzed. You can fill in the form manually.",
-    "pt": "Não foi possível analisar a foto. Pode preencher o formulário manualmente."
+    "pt": "Não foi possível analisar a foto. Você pode preencher o formulário manualmente."
   },
   "ai.photo.apply_price": {
     "es": "Usar {{price}}",
@@ -2584,6 +2619,11 @@
     "en": "Typical category markup: ×{{markup}} ({{count}} products).",
     "pt": "Margem típica da categoria: ×{{markup}} ({{count}} produtos)."
   },
+  "ai.photo.price_hint_one": {
+    "es": "Margen típico de la categoría: ×{{markup}} (un producto).",
+    "en": "Typical markup of the category: ×{{markup}} (one product).",
+    "pt": "Margem típica da categoria: ×{{markup}} (um produto)."
+  },
   "ai.photo.pricing_pending": {
     "es": "Precio y costo pendientes: la IA no los propone. Defínelos antes de guardar o el producto se venderá a cero.",
     "en": "Price and cost pending: the AI does not propose them. Set them before saving or the product will sell at zero.",
@@ -2617,12 +2657,12 @@
   "ai.photo.uploading": {
     "es": "Subiendo la foto…",
     "en": "Uploading the photo…",
-    "pt": "A enviar a foto…"
+    "pt": "Enviando a foto…"
   },
   "ai.policy.activity_monitoring": {
     "es": "Revisar el horario de actividad de cada persona",
     "en": "Review each person's activity hours",
-    "pt": "Rever o horário de atividade de cada pessoa"
+    "pt": "Revisar o horário de atividade de cada pessoa"
   },
   "ai.policy.activity_monitoring_help": {
     "es": "Señala a quien trabaja en documentos a horas en que la empresa casi nunca trabaja. Es un tratamiento de datos de empleados: actívalo solo después de informarles, como exijan las normas laborales de tu país. Los hallazgos solo los ve quien tiene el permiso de hallazgos de seguridad.",
@@ -2738,11 +2778,6 @@
     "es": "Sin límite diario",
     "en": "No daily limit",
     "pt": "Sem limite diário"
-  },
-  "ai.policy.read_only": {
-    "es": "Solo lectura: cambiar esta configuración requiere el permiso «Configuración de la IA».",
-    "en": "Read only: changing these settings needs the \"AI settings\" permission.",
-    "pt": "Somente leitura: alterar esta configuração requer a permissão «Configuração da IA»."
   },
   "ai.policy.retention": {
     "es": "Conservación de conversaciones",
@@ -2922,7 +2957,7 @@
   "ai.predictions.loading_chart": {
     "es": "Cargando el gráfico…",
     "en": "Loading the chart…",
-    "pt": "A carregar o gráfico…"
+    "pt": "Carregando o gráfico…"
   },
   "ai.predictions.lt_median": {
     "es": "Mediana (días)",
@@ -2962,7 +2997,7 @@
   "ai.predictions.never_run_help": {
     "es": "Se calculan cada noche con tu historial de ventas. Puedes pedir una ahora con «Recalcular ahora».",
     "en": "They are calculated every night from your sales history. You can request one now with “Recalculate now”.",
-    "pt": "São calculadas todas as noites com o seu histórico de vendas. Pode pedir uma agora com «Recalcular agora»."
+    "pt": "São calculadas todas as noites com o seu histórico de vendas. Você pode pedir uma agora com «Recalcular agora»."
   },
   "ai.predictions.never_run_title": {
     "es": "Aún no hay predicciones",
@@ -3007,7 +3042,7 @@
   "ai.predictions.run_in_progress": {
     "es": "Calculando…",
     "en": "Calculating…",
-    "pt": "A calcular…"
+    "pt": "Calculando…"
   },
   "ai.predictions.run_now": {
     "es": "Recalcular ahora",
@@ -3165,9 +3200,14 @@
     "pt": "Remover {{name}}"
   },
   "ai.provenance.edited": {
-    "es": "{{count}} campo(s) corregido(s)",
-    "en": "{{count}} field(s) corrected",
-    "pt": "{{count}} campo(s) corrigido(s)"
+    "es": "{{count}} campos corregidos",
+    "en": "{{count}} fields corrected",
+    "pt": "{{count}} campos corrigidos"
+  },
+  "ai.provenance.edited_one": {
+    "es": "{{count}} campo corregido",
+    "en": "{{count}} field corrected",
+    "pt": "{{count}} campo corrigido"
   },
   "ai.provenance.source.ai_agent": {
     "es": "Creado por un agente de IA",

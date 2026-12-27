@@ -54,6 +54,11 @@
     "en": "Keep up to {{count}} tabs open",
     "pt": "Manter até {{count}} abas abertas"
   },
+  "tabs.max_tabs_option_one": {
+    "es": "Mantener una pestaña abierta",
+    "en": "Keep one tab open",
+    "pt": "Manter uma aba aberta"
+  },
   "tabs.maximise": {
     "es": "Maximizar",
     "en": "Maximize",

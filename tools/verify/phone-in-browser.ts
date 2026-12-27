@@ -6,8 +6,8 @@
  * 320 px es el ancho de WCAG 1.4.10, y lo que mide una ventana de 1280 con la página al 400 %.
  *
  *   · Nada de la barra queda fuera de la ventana, y el foco nunca va a donde no se ve.
- *   · Con el teclado: se busca, se cambia de pantalla, se vuelve a la de antes, se cambia de empresa y se
- *     cierra la sesión.
+ *   · Con el teclado: se busca, se cambia de pantalla, se vuelve a la de antes, se abre el asistente y una
+ *     sección de Ajustes, se cambia de empresa y se cierra la sesión.
  *   · Cada cosa que se abre pasa axe, y al cerrarse devuelve el foco.
  *
  *     npx nx build client-web && npm run verify:phone
@@ -21,6 +21,8 @@ import { bootApplication, qaCompanySession } from './support/qa-company-session'
 import { axeViolations, enterCompany, openBrowser, openPage, serveClient, settled } from './support/client-in-browser';
 
 const WIDTH = 320;
+// La ventana, y no cualquier `role="dialog"`: el armazón tiene otros, cerrados y sin dibujar.
+const SETTINGS = '.vx-dialog__panel';
 const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 
 const failures: string[] = [];
@@ -39,7 +41,10 @@ interface Stop {
 /** Dónde está el foco, y si se ve. */
 const focused = (page: Page, selector: string): Promise<Stop> =>
   page.evaluate((wanted) => {
-    const element = document.activeElement as HTMLElement;
+    const active = document.activeElement as HTMLElement;
+    // El selector de archivo del navegador no se dibuja: se ve su etiqueta, y es ella la que enseña el foco.
+    const label = active.matches('input[type="file"]') ? (active as HTMLInputElement).labels?.[0] : undefined;
+    const element = label && getComputedStyle(label).outlineStyle !== 'none' ? label : active;
     // Un control que solo aparece al recibir el foco («Saltar al contenido») necesita su instante.
     const box = element.getBoundingClientRect();
     const middle = document.elementFromPoint(Math.min(Math.max(box.left + box.width / 2, 0), innerWidth - 1), Math.min(Math.max(box.top + box.height / 2, 0), innerHeight - 1));
@@ -51,13 +56,13 @@ const focused = (page: Page, selector: string): Promise<Stop> =>
     };
   }, selector);
 
-/** Pulsa Tab hasta llegar a `selector`. Devuelve si se llegó; lo que no se veía por el camino queda anotado. */
-async function tabTo(page: Page, selector: string, unseen: Set<string>, limit = 60): Promise<boolean> {
+/** Pulsa Tab hasta llegar a `selector` (y a lo que diga `name`). Devuelve si se llegó; lo que no se veía por el camino queda anotado. */
+async function tabTo(page: Page, selector: string, unseen: Set<string>, name = /(?:)/, limit = 60): Promise<boolean> {
   for (let i = 0; i < limit; i++) {
     await page.keyboard.press('Tab');
     const stop = await focused(page, selector);
     if (!stop.seen) unseen.add(stop.name);
-    if (stop.matches) return true;
+    if (stop.matches && name.test(stop.name)) return true;
   }
   return false;
 }
@@ -183,6 +188,35 @@ async function main(): Promise<void> {
       () => check('Y se vuelve a ella', true),
       () => check('Y se vuelve a ella', false, page.url()),
     );
+
+    // ── El asistente y los Ajustes, desde el menú de la cuenta ──
+    const account = async (name: RegExp): Promise<boolean> => {
+      await page.focus('.user-menu-trigger');
+      await press('Enter');
+      const reached = await tabTo(page, '.dropdown-item', unseen, name);
+      await press('Enter');
+      return reached;
+    };
+    check('Con el teclado se llega al asistente', await account(/asistente/i));
+    await page.waitForSelector('app-copilot-panel section', { visible: true });
+    await look('asistente');
+    check('El asistente se abre con el foco dentro', (await focused(page, 'app-copilot-panel')).matches);
+    await press('Escape');
+    check('Escape lo cierra y devuelve el foco a la cuenta', (await focused(page, '.user-menu-trigger')).matches && !(await page.$('app-copilot-panel section')));
+
+    check('Con el teclado se llega a Ajustes', await account(/configuración/i));
+    await page.waitForSelector(SETTINGS, { visible: true });
+    await look('ajustes');
+    check('Se abre en el índice, con el foco dentro', (await focused(page, `${SETTINGS} .nav-link`)).matches);
+    check('Con el teclado se llega a una sección', await tabTo(page, `${SETTINGS} .nav-link`, unseen, /sucursales|empresa/i));
+    await press('Enter');
+    await look('seccion');
+    check('Al elegirla se va el índice y el foco va a su título', (await focused(page, '#settings-section-title')).matches && !(await page.evaluate(() => document.querySelector('.sm-sidebar')?.checkVisibility() ?? false)));
+    check('Con el teclado se vuelve al índice', await tabTo(page, '.sm-back', unseen));
+    await press('Enter');
+    check('El índice vuelve, con el foco en la sección de la que se viene', (await focused(page, `${SETTINGS} .nav-link.active`)).matches);
+    await press('Escape');
+    check('Escape cierra Ajustes y devuelve el foco a la cuenta', (await focused(page, '.user-menu-trigger')).matches && !(await page.$(SETTINGS)));
 
     // ── Cambiar de empresa ──
     await page.focus('header.main-topbar button[aria-controls="navigation"]');

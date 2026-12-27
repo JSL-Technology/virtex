@@ -132,7 +132,7 @@
   "settings.approvals.workflows_note": {
     "es": "Aquí defines políticas simples: quién aprueba según el importe. Si necesitas varios pasos, condiciones, plazos o acciones automáticas, diseña un flujo de trabajo. Ambos conviven: si un flujo también decide sobre un tipo de documento con política, se aplican los dos, así que evita duplicar la aprobación.",
     "en": "Here you set simple policies: who approves by amount. If you need several steps, conditions, deadlines or automatic actions, design a workflow. Both coexist: if a workflow also decides on a document type that has a policy, both apply, so avoid approving twice.",
-    "pt": "Aqui define políticas simples: quem aprova segundo o montante. Se precisar de vários passos, condições, prazos ou ações automáticas, desenhe um fluxo de trabalho. Ambos coexistem: se um fluxo também decide sobre um tipo de documento com política, aplicam-se os dois, por isso evite aprovar duas vezes."
+    "pt": "Aqui você define políticas simples: quem aprova conforme o valor. Se precisar de várias etapas, condições, prazos ou ações automáticas, desenhe um fluxo de trabalho. Os dois convivem: se um fluxo também decide sobre um tipo de documento com política, ambos se aplicam, por isso evite aprovar duas vezes."
   },
   "settings.billing.amount": {
     "es": "Monto",
@@ -152,7 +152,7 @@
   "settings.billing.choose_plan": {
     "es": "Elige tu plan",
     "en": "Choose your plan",
-    "pt": "Escolhe o seu plano"
+    "pt": "Escolha o seu plano"
   },
   "settings.billing.choose_plan_prompt": {
     "es": "Selecciona el plan que mejor se adapte a tu organización.",
@@ -208,16 +208,6 @@
     "es": "No incluido",
     "en": "Not included",
     "pt": "Não incluído"
-  },
-  "settings.billing.limit_lifetime": {
-    "es": "Hasta {{count}} {{resource}}",
-    "en": "Up to {{count}} {{resource}}",
-    "pt": "Até {{count}} {{resource}}"
-  },
-  "settings.billing.limit_monthly": {
-    "es": "{{count}} {{resource}} al mes",
-    "en": "{{count}} {{resource}} a month",
-    "pt": "{{count}} {{resource}} por mês"
   },
   "settings.billing.loading_plans": {
     "es": "Cargando planes...",
@@ -1240,7 +1230,7 @@
   "settings.fiscal.unused.description": {
     "es": "Decláralos a {{authority}} para que no queden huecos sin explicar en tu secuencia. Hazlo solo con los que estés seguro de no usar: no se pueden recuperar.",
     "en": "Declare them to {{authority}} so your sequence has no unexplained gaps. Do it only with the ones you are sure not to use: they cannot be recovered.",
-    "pt": "Declare-os a {{authority}} para que sua sequência não fique com lacunas sem explicação. Faça isso apenas com os que tiver certeza de não usar: não podem ser recuperados."
+    "pt": "Declare-os a {{authority}} para que sua sequência não fique com lacunas sem explicação. Faça isso apenas com os que tiver certeza de não usar: não poderão ser recuperados."
   },
   "settings.fiscal.unused.dialog_from": {
     "es": "{{type}}: se anula a partir del {{number}}.",
@@ -1393,9 +1383,9 @@
     "pt": "Serão anulados {{count}} números: de {{first}} a {{last}}."
   },
   "settings.fiscal.unused.summary_one": {
-    "es": "Se anula un número: el {{number}}.",
-    "en": "One number will be voided: {{number}}.",
-    "pt": "Será anulado um número: {{number}}."
+    "es": "Se anula un número: el {{first}}.",
+    "en": "One number will be voided: {{first}}.",
+    "pt": "Será anulado um número: {{first}}."
   },
   "settings.fiscal.unused.title": {
     "es": "Números que no vas a usar",
@@ -1687,6 +1677,11 @@
     "en": "Paper documents since {{from}}",
     "pt": "Comprovantes em papel desde {{from}}"
   },
+  "settings.fiscal.contingency.document_replaced": {
+    "es": "{{number}} se reemplazó con {{replacement}}.",
+    "en": "{{number}} was replaced with {{replacement}}.",
+    "pt": "{{number}} foi substituído por {{replacement}}."
+  },
   "settings.fiscal.contingency.replace_after_end": {
     "es": "Se reemplazan después de registrar la salida.",
     "en": "They are replaced after the end is recorded.",
@@ -1771,11 +1766,6 @@
     "es": "Emitir el comprobante electrónico que reemplaza a {{number}}",
     "en": "Issue the electronic document that replaces {{number}}",
     "pt": "Emitir o comprovante eletrônico que substitui {{number}}"
-  },
-  "settings.fiscal.contingency.replaced_one": {
-    "es": "{{number}} se reemplazó con {{replacement}}.",
-    "en": "{{number}} was replaced with {{replacement}}.",
-    "pt": "{{number}} foi substituído por {{replacement}}."
   },
   "settings.fiscal.contingency.replace_failed": {
     "es": "No se pudo reemplazar. Inténtalo de nuevo.",
@@ -2087,6 +2077,11 @@
     "en": "This device held {{count}} unused numbers. Once retired they will never be issued, and you can declare them as unused.",
     "pt": "Este equipamento guardava {{count}} números sem usar. Ao retirá-los, nunca serão emitidos, e você poderá declará-los como não utilizados."
   },
+  "settings.fiscal.offline_tills.retire_consequence_one": {
+    "es": "Este equipo guardaba un número sin usar. Al retirarlo no se emitirá nunca, y podrás declararlo como no utilizado.",
+    "en": "This device held one unused number. Once retired it will never be issued, and you can declare it as unused.",
+    "pt": "Este equipamento guardava um número sem usar. Ao retirá-lo, nunca será emitido, e você poderá declará-lo como não utilizado."
+  },
   "settings.fiscal.offline_tills.reason": {
     "es": "Motivo",
     "en": "Reason",
@@ -2135,7 +2130,7 @@
   "settings.fiscal.uploading": {
     "es": "Subiendo…",
     "en": "Uploading…",
-    "pt": "A carregar…"
+    "pt": "Enviando…"
   },
   "settings.fiscal.what_product_covers_country": {
     "es": "Qué cubre este producto en {{country}}",
@@ -2223,9 +2218,14 @@
     "pt": "Administrar extensões"
   },
   "settings.integrations.extensions.active": {
-    "es": "{{enabled}} habilitada(s) en tu empresa.",
-    "en": "{{enabled}} enabled in your company.",
-    "pt": "{{enabled}} habilitada(s) na sua empresa."
+    "es": "{{count}} habilitadas en tu empresa.",
+    "en": "{{count}} enabled in your company.",
+    "pt": "{{count}} habilitadas na sua empresa."
+  },
+  "settings.integrations.extensions.active_one": {
+    "es": "{{count}} habilitada en tu empresa.",
+    "en": "{{count}} enabled in your company.",
+    "pt": "{{count}} habilitada na sua empresa."
   },
   "settings.integrations.extensions.description": {
     "es": "Extensiones firmadas que amplían el sistema. Cada una recibe solo las capacidades que tu empresa le concede y corre aislada.",
@@ -2248,9 +2248,14 @@
     "pt": "Configurar SSO"
   },
   "settings.integrations.sso.active": {
-    "es": "{{enabled}} proveedor(es) habilitado(s).",
-    "en": "{{enabled}} provider(s) enabled.",
-    "pt": "{{enabled}} provedor(es) habilitado(s)."
+    "es": "{{count}} proveedores habilitados.",
+    "en": "{{count}} providers enabled.",
+    "pt": "{{count}} provedores habilitados."
+  },
+  "settings.integrations.sso.active_one": {
+    "es": "{{count}} proveedor habilitado.",
+    "en": "{{count}} provider enabled.",
+    "pt": "{{count}} provedor habilitado."
   },
   "settings.integrations.sso.description": {
     "es": "Tus usuarios entran con el proveedor de identidad de la empresa (Microsoft Entra, Google Workspace, Okta…) mediante OIDC.",
@@ -3240,16 +3245,6 @@
   "settings.my_profile.avatar": {
     "literal": "Avatar"
   },
-  "settings.my_profile.doe": {
-    "es": "Pérez",
-    "en": "Doe",
-    "pt": "Silva"
-  },
-  "settings.my_profile.jane": {
-    "es": "Juan",
-    "en": "Jane",
-    "pt": "João"
-  },
   "settings.my_profile.new_email_com": {
     "es": "nuevo@correo.com",
     "en": "new@email.com",
@@ -3473,7 +3468,7 @@
   "settings.pages.einvoicing.transmission.credential_stored": {
     "es": "Hay una credencial guardada. Déjalo vacío para conservarla.",
     "en": "A credential is stored. Leave it blank to keep it.",
-    "pt": "Há uma credencial guardada. Deixe vazio para a manter."
+    "pt": "Há uma credencial guardada. Deixe vazio para mantê-la."
   },
   "settings.pages.einvoicing.transmission.endpoint": {
     "es": "Dirección de envío",
@@ -3488,7 +3483,7 @@
   "settings.pages.einvoicing.transmission.intro": {
     "es": "La dirección y la credencial con que la empresa envía sus documentos a la autoridad o a su proveedor autorizado (PAC, PSE, OSE). Son de la empresa: la credencial se guarda cifrada y nunca se muestra. Guardarla pide confirmar tu contraseña.",
     "en": "The address and credential the company sends its documents to the authority or its authorized provider (PAC, PSE, OSE) with. They are the company's own: the credential is stored encrypted and never shown. Saving it asks you to confirm your password.",
-    "pt": "O endereço e a credencial com que a empresa envia os seus documentos à autoridade ou ao seu fornecedor autorizado (PAC, PSE, OSE). São da empresa: a credencial é guardada cifrada e nunca é mostrada. Guardá-la pede que confirme a sua senha."
+    "pt": "O endereço e a credencial com que a empresa envia os seus documentos à autoridade ou ao seu provedor autorizado (PAC, PSE, OSE). São da empresa: a credencial é armazenada criptografada e nunca é mostrada. Para salvá-la, você precisa confirmar a sua senha."
   },
   "settings.pages.einvoicing.transmission.not_configured": {
     "es": "Sin configurar: no se pueden emitir documentos electrónicos.",
@@ -3548,7 +3543,7 @@
   "settings.pages.einvoicing.whole_caf_file_chile_technical_key": {
     "es": "El archivo CAF completo en Chile, la clave técnica en Colombia. Se guarda cifrado y nunca se devuelve: para reemplazarlo, carga uno nuevo.",
     "en": "The whole CAF file in Chile, the technical key in Colombia. Stored encrypted and never returned: to replace it, upload a new one.",
-    "pt": "O arquivo CAF completo no Chile, a chave técnica na Colômbia. Guardado criptografado e nunca devolvido: para substituí-lo, carregue um novo."
+    "pt": "O arquivo CAF completo no Chile, a chave técnica na Colômbia. Armazenado criptografado e nunca devolvido: para substituí-lo, envie um novo."
   },
   "settings.pages.tax_jurisdictions.add": {
     "es": "Agregar jurisdicción",
@@ -4055,11 +4050,6 @@
     "en": "That email address is not valid.",
     "pt": "O formato do e-mail não é válido."
   },
-  "settings.profile.errors.invalid_phone": {
-    "es": "El teléfono no es válido. Escríbelo con el código de país, por ejemplo +1 809 555 1234.",
-    "en": "The phone number is not valid. Include the country code, for example +1 809 555 1234.",
-    "pt": "O telefone não é válido. Inclua o código do país, por exemplo +1 809 555 1234."
-  },
   "settings.profile.errors.otp_invalid": {
     "es": "Código incorrecto.",
     "en": "That code isn't right.",
@@ -4531,14 +4521,19 @@
     "pt": "Busque uma conta"
   },
   "settings.sections.confirm_accounts_message": {
-    "es": "Cambias {{count}} cuenta(s). Los documentos que se contabilicen desde ahora usarán las nuevas; los ya contabilizados no cambian. El cambio queda en la pista de auditoría.",
-    "en": "You are changing {{count}} account(s). Documents posted from now on use the new ones; those already posted do not change. The change is recorded in the audit trail.",
-    "pt": "Você altera {{count}} conta(s). Os documentos lançados a partir de agora usarão as novas; os já lançados não mudam. A alteração fica no registro de auditoria."
+    "es": "Cambias {{count}} cuentas. Los documentos que se contabilicen desde ahora usarán las nuevas; los ya contabilizados no cambian. El cambio queda en la pista de auditoría.",
+    "en": "You are changing {{count}} accounts. Documents posted from now on use the new ones; those already posted do not change. The change is recorded in the audit trail.",
+    "pt": "Você altera {{count}} contas. Os documentos lançados a partir de agora usarão as novas; os já lançados não mudam. A alteração fica no registro de auditoria."
+  },
+  "settings.sections.confirm_accounts_message_one": {
+    "es": "Cambias una cuenta. Los documentos que se contabilicen desde ahora usarán la nueva; los ya contabilizados no cambian. El cambio queda en la pista de auditoría.",
+    "en": "You are changing one account. Documents posted from now on use the new one; those already posted do not change. The change is recorded in the audit trail.",
+    "pt": "Você altera uma conta. Os documentos lançados a partir de agora usarão a nova; os já lançados não mudam. A alteração fica no registro de auditoria."
   },
   "settings.sections.confirm_accounts_title": {
     "es": "¿Cambiar las cuentas predeterminadas?",
     "en": "Change the default accounts?",
-    "pt": "Alterar as contas predefinidas?"
+    "pt": "Alterar as contas padrão?"
   },
   "settings.sections.default_accounts_links": {
     "es": "Las cuentas se crean y se editan en el catálogo:",
@@ -4548,7 +4543,7 @@
   "settings.sections.default_is": {
     "es": "Predeterminada: {{value}}",
     "en": "Default: {{value}}",
-    "pt": "Predefinida: {{value}}"
+    "pt": "Padrão: {{value}}"
   },
   "settings.sections.expects_type": {
     "es": "Cuenta de tipo {{type}}.",
@@ -5228,12 +5223,12 @@
   "settings.sections_meta.default_accounts.label": {
     "es": "Cuentas predeterminadas",
     "en": "Default accounts",
-    "pt": "Contas predefinidas"
+    "pt": "Contas padrão"
   },
   "settings.sections_meta.einvoicing_regime.description": {
     "es": "El régimen de facturación electrónica de tu país y su conexión con la autoridad.",
     "en": "Your country’s electronic invoicing regime and its connection to the authority.",
-    "pt": "O regime de faturamento eletrônico dseu país e sua ligação à autoridade."
+    "pt": "O regime de faturamento eletrônico do seu país e sua conexão com a autoridade."
   },
   "settings.sections_meta.einvoicing_regime.keywords": {
     "es": "facturación electrónica régimen autoridad fiscal certificado endpoint",
@@ -5278,7 +5273,7 @@
   "settings.sections_meta.integrations.description": {
     "es": "Las conexiones de la empresa con otros sistemas y su estado.",
     "en": "The company’s connections to other systems and their state.",
-    "pt": "As ligações da empresa a outros sistemas e seu estado."
+    "pt": "As conexões da empresa com outros sistemas e seu estado."
   },
   "settings.sections_meta.integrations.keywords": {
     "es": "integraciones api claves clave webhook webhooks avisos desarrolladores correo entrante agentes mcp importar exportar",
@@ -5590,6 +5585,11 @@
     "en": "Anyone",
     "pt": "Qualquer pessoa"
   },
+  "settings.security.assistant_question": {
+    "es": "Consulta de un asistente conectado ({{tool}})",
+    "en": "Question from a connected assistant ({{tool}})",
+    "pt": "Consulta de um assistente conectado ({{tool}})"
+  },
   "settings.security.backup_codes": {
     "es": "Códigos de recuperación",
     "en": "Recovery codes",
@@ -5695,6 +5695,11 @@
     "en": "Accounting period",
     "pt": "Período contábil"
   },
+  "settings.security.entity.accounts": {
+    "es": "Cuenta contable",
+    "en": "Ledger account",
+    "pt": "Conta contábil"
+  },
   "settings.security.entity.ai_organization_settings": {
     "es": "Política de IA",
     "en": "AI policy",
@@ -5704,6 +5709,11 @@
     "es": "Solicitud de aprobación",
     "en": "Approval request",
     "pt": "Solicitação de aprovação"
+  },
+  "settings.security.entity.api_keys": {
+    "es": "Clave de API",
+    "en": "API key",
+    "pt": "Chave de API"
   },
   "settings.security.entity.balance_sheet": {
     "es": "Balance general",
@@ -5739,6 +5749,16 @@
     "es": "Transferencia bancaria",
     "en": "Bank transfer",
     "pt": "Transferência bancária"
+  },
+  "settings.security.entity.banks": {
+    "es": "Banco",
+    "en": "Bank",
+    "pt": "Banco"
+  },
+  "settings.security.entity.branches": {
+    "es": "Sucursal",
+    "en": "Branch",
+    "pt": "Filial"
   },
   "settings.security.entity.budget_lines": {
     "es": "Línea de presupuesto",
@@ -5790,7 +5810,17 @@
     "en": "Document sequence",
     "pt": "Sequência de documentos"
   },
+  "settings.security.entity.document_nodes": {
+    "es": "Archivo o carpeta",
+    "en": "File or folder",
+    "pt": "Arquivo ou pasta"
+  },
   "settings.security.entity.employee_compensation": {
+    "es": "Compensación de empleado",
+    "en": "Employee compensation",
+    "pt": "Remuneração de funcionário"
+  },
+  "settings.security.entity.employee_compensations": {
     "es": "Compensación de empleado",
     "en": "Employee compensation",
     "pt": "Remuneração de funcionário"
@@ -5799,6 +5829,16 @@
     "es": "Datos personales de empleado",
     "en": "Employee personal data",
     "pt": "Dados pessoais de funcionário"
+  },
+  "settings.security.entity.employees": {
+    "es": "Empleado",
+    "en": "Employee",
+    "pt": "Funcionário"
+  },
+  "settings.security.entity.exchange_rate_feeds": {
+    "es": "Fuente de tasas de cambio",
+    "en": "Exchange rate source",
+    "pt": "Fonte de taxas de câmbio"
   },
   "settings.security.entity.fiscal_submission": {
     "es": "Envío a la autoridad fiscal",
@@ -5809,6 +5849,16 @@
     "es": "Ejercicio fiscal",
     "en": "Fiscal year",
     "pt": "Exercício fiscal"
+  },
+  "settings.security.entity.fiscal_archive": {
+    "es": "Archivo de comprobantes fiscales",
+    "en": "Fiscal document archive",
+    "pt": "Arquivo de documentos fiscais"
+  },
+  "settings.security.entity.fiscal_return": {
+    "es": "Declaración fiscal",
+    "en": "Tax return",
+    "pt": "Declaração fiscal"
   },
   "settings.security.entity.fixed_asset": {
     "es": "Activo fijo",
@@ -5870,6 +5920,11 @@
     "en": "Journal entry line",
     "pt": "Linha de lançamento"
   },
+  "settings.security.entity.journals": {
+    "es": "Diario contable",
+    "en": "Journal",
+    "pt": "Diário contábil"
+  },
   "settings.security.entity.ledgers": {
     "es": "Libro contable",
     "en": "Ledger",
@@ -5895,6 +5950,11 @@
     "en": "Company settings",
     "pt": "Configuração da empresa"
   },
+  "settings.security.entity.organization_domains": {
+    "es": "Dominio de la empresa",
+    "en": "Company domain",
+    "pt": "Domínio da empresa"
+  },
   "settings.security.entity.organizations": {
     "es": "Empresa",
     "en": "Company",
@@ -5910,6 +5970,11 @@
     "en": "Payment batch",
     "pt": "Lote de pagamentos"
   },
+  "settings.security.entity.payment_methods": {
+    "es": "Forma de pago",
+    "en": "Payment method",
+    "pt": "Forma de pagamento"
+  },
   "settings.security.entity.payroll": {
     "es": "Nómina",
     "en": "Payroll",
@@ -5920,33 +5985,98 @@
     "en": "Payroll run",
     "pt": "Folha de pagamento"
   },
+  "settings.security.entity.payroll_runs": {
+    "es": "Nómina",
+    "en": "Payroll run",
+    "pt": "Folha de pagamento"
+  },
   "settings.security.entity.payroll_severance": {
     "es": "Prestaciones laborales",
     "en": "Severance",
     "pt": "Rescisão trabalhista"
+  },
+  "settings.security.entity.payroll_statutory_contributions": {
+    "es": "Aporte de ley de la nómina",
+    "en": "Statutory payroll contribution",
+    "pt": "Contribuição legal da folha"
+  },
+  "settings.security.entity.payroll_statutory_references": {
+    "es": "Valor de ley de la nómina",
+    "en": "Statutory payroll value",
+    "pt": "Valor legal da folha"
+  },
+  "settings.security.entity.payroll_concepts": {
+    "es": "Concepto de nómina",
+    "en": "Payroll item",
+    "pt": "Rubrica da folha"
+  },
+  "settings.security.entity.payroll_income_tax_brackets": {
+    "es": "Tramo del impuesto sobre salarios",
+    "en": "Payroll tax bracket",
+    "pt": "Faixa do imposto sobre salários"
   },
   "settings.security.entity.pos_sale": {
     "es": "Venta de caja",
     "en": "Till sale",
     "pt": "Venda no caixa"
   },
+  "settings.security.entity.pos_sales": {
+    "es": "Venta de caja",
+    "en": "Till sale",
+    "pt": "Venda no caixa"
+  },
+  "settings.security.entity.pos_shifts": {
+    "es": "Turno de caja",
+    "en": "Till shift",
+    "pt": "Turno de caixa"
+  },
+  "settings.security.entity.pos_signing_devices": {
+    "es": "Caja que firma sin conexión",
+    "en": "Till that signs offline",
+    "pt": "Caixa que assina sem conexão"
+  },
+  "settings.security.entity.pos_offline_policies": {
+    "es": "Venta sin conexión",
+    "en": "Offline selling",
+    "pt": "Venda sem conexão"
+  },
   "settings.security.entity.products": {
     "es": "Producto",
     "en": "Product",
     "pt": "Produto"
   },
+  "settings.security.entity.price_lists": {
+    "es": "Lista de precios",
+    "en": "Price list",
+    "pt": "Lista de preços"
+  },
   "settings.security.entity.purchase_order": {
     "es": "Orden de compra",
     "en": "Purchase order",
-    "pt": "Pedido de compra"
+    "pt": "Ordem de compra"
   },
   "settings.security.entity.purchase_order_receipt": {
     "es": "Recepción de compra",
     "en": "Purchase receipt",
     "pt": "Recebimento de compra"
   },
+  "settings.security.entity.purchase_order_receipts": {
+    "es": "Recepción de compra",
+    "en": "Purchase receipt",
+    "pt": "Recebimento de compra"
+  },
+  "settings.security.entity.purchase_orders": {
+    "es": "Orden de compra",
+    "en": "Purchase order",
+    "pt": "Ordem de compra"
+  },
   "settings.security.entity.purchase_requisition": {
-    "es": "Solicitud de compra",
+    "es": "Requisición de compra",
+    "en": "Purchase requisition",
+    "pt": "Requisição de compra"
+  },
+  "settings.security.entity.purchase_requisitions": {
+    "es": "Requisición de compra",
     "en": "Purchase requisition",
     "pt": "Requisição de compra"
   },
@@ -5964,6 +6094,11 @@
     "es": "Regla de conciliación",
     "en": "Reconciliation rule",
     "pt": "Regra de conciliação"
+  },
+  "settings.security.entity.roles": {
+    "es": "Rol",
+    "en": "Role",
+    "pt": "Perfil"
   },
   "settings.security.entity.session": {
     "es": "Sesión",
@@ -6000,6 +6135,26 @@
     "en": "TSS: SUIR file",
     "pt": "TSS: arquivo SUIR"
   },
+  "settings.security.entity.tax_jurisdictions": {
+    "es": "Jurisdicción fiscal",
+    "en": "Tax jurisdiction",
+    "pt": "Jurisdição fiscal"
+  },
+  "settings.security.entity.taxes": {
+    "es": "Impuesto",
+    "en": "Tax",
+    "pt": "Imposto"
+  },
+  "settings.security.entity.tenant_exchange_rates": {
+    "es": "Tasa de cambio",
+    "en": "Exchange rate",
+    "pt": "Taxa de câmbio"
+  },
+  "settings.security.entity.tenant_withholding_regimes": {
+    "es": "Retención",
+    "en": "Withholding",
+    "pt": "Retenção"
+  },
   "settings.security.entity.user": {
     "es": "Usuario",
     "en": "User",
@@ -6009,6 +6164,11 @@
     "es": "Seguridad de la cuenta",
     "en": "Account security",
     "pt": "Segurança da conta"
+  },
+  "settings.security.entity.user_branch_access": {
+    "es": "Acceso a una sucursal",
+    "en": "Branch access",
+    "pt": "Acesso a uma filial"
   },
   "settings.security.entity.vendor_bill": {
     "es": "Factura de proveedor",
@@ -6029,6 +6189,19 @@
     "es": "Pago a proveedor",
     "en": "Vendor payment",
     "pt": "Pagamento a fornecedor"
+  },
+  "settings.security.entity.warehouses": {
+    "es": "Almacén",
+    "en": "Warehouse",
+    "pt": "Depósito"
+  },
+  "settings.security.entity.webhook_endpoints": {
+    "literal": "Webhook"
+  },
+  "settings.security.entity.workflow_definitions": {
+    "es": "Proceso de negocio",
+    "en": "Business process",
+    "pt": "Processo de negócio"
   },
   "settings.security.errors.invalid_code": {
     "es": "Código incorrecto.",
@@ -6181,9 +6354,9 @@
     "pt": "Configurar meu segundo fator"
   },
   "settings.security.page_of": {
-    "es": "Página {{page}} · {{total}} registros",
-    "en": "Page {{page}} · {{total}} records",
-    "pt": "Página {{page}} · {{total}} registros"
+    "es": "Página {{page}} · registros: {{total}}",
+    "en": "Page {{page}} · records: {{total}}",
+    "pt": "Página {{page}} · registros: {{total}}"
   },
   "settings.security.passkey_add": {
     "es": "Agregar llave de acceso",
@@ -6344,6 +6517,11 @@
     "es": "{{count}} sesiones",
     "en": "{{count}} sessions",
     "pt": "{{count}} sessões"
+  },
+  "settings.security.sessions_count_one": {
+    "es": "{{count}} sesión",
+    "en": "{{count}} session",
+    "pt": "{{count}} sessão"
   },
   "settings.security.sessions_title": {
     "es": "Sesiones activas",
@@ -6647,6 +6825,11 @@
     "es": "{{count}} secciones encontradas",
     "en": "{{count}} sections found",
     "pt": "{{count}} seções encontradas"
+  },
+  "settings.shell.search_results_one": {
+    "es": "{{count}} sección encontrada",
+    "en": "{{count}} section found",
+    "pt": "{{count}} seção encontrada"
   },
   "settings.shell.sections": {
     "es": "Secciones de la configuración",
@@ -7404,9 +7587,9 @@
     "pt": "Retomar envios"
   },
   "settings.fiscal.authority.resumed": {
-    "es": "Envíos reanudados: {{count}} documento(s) en cola.",
-    "en": "Submissions resumed: {{count}} document(s) queued.",
-    "pt": "Envios retomados: {{count}} documento(s) na fila."
+    "es": "Envíos reanudados. Documentos en cola: {{count}}.",
+    "en": "Submissions resumed. Documents queued: {{count}}.",
+    "pt": "Envios retomados. Documentos na fila: {{count}}."
   },
   "settings.fiscal.authority.resume_failed": {
     "es": "No se pudieron reanudar los envíos.",

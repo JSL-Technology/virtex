@@ -158,10 +158,5 @@
     "es": "Sin pagar",
     "en": "Unpaid",
     "pt": "Não paga"
-  },
-  "billing.unlimited_resource": {
-    "es": "{{resource}}: sin límite",
-    "en": "{{resource}}: unlimited",
-    "pt": "{{resource}}: sem limite"
   }
 }

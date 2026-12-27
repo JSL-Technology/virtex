@@ -241,13 +241,16 @@ export class SecuritySettingsPage implements OnInit {
   }
 
   /**
-   * The entity's name in the reader's language, or the identifier made readable.
+   * The entity's name in the reader's language.
    *
-   * The trail writes entities two ways — a table (`bank_accounts`) or a class (`BankAccount`) —
-   * so both are brought to snake case before the lookup. A key the catalogue lacks comes back as
-   * itself in production and as `[[key]]` in development; neither may reach the screen.
+   * The trail writes entities two ways — a table (`bank_accounts`) or a class (`UserSecurity`) —
+   * so both are brought to snake case before the lookup. `AUDITED_RECORDS` lists them all, and the
+   * catalogue is checked against it. A row of a version older than the list may still carry a name
+   * that is not in it: that one is made readable, because a key may never reach the screen.
    */
   entityName(entity: string): string {
+    const [, tool] = /^mcp_tool:(.+)$/.exec(entity) ?? [];
+    if (tool) return this.translate.instant('settings.security.assistant_question', { tool });
     const snake = entity.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
     const key = `settings.security.entity.${snake}`;
     const label = this.translate.instant(key);
@@ -255,8 +258,12 @@ export class SecuritySettingsPage implements OnInit {
     return snake.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
   }
 
-  /** The record as a person knows it: its number or name, else its type and a short id. */
+  /**
+   * The record as a person knows it: its number or name, else a short id. Reading a report has no
+   * record behind it —the trail repeats the report's name as the id—, so there is nothing to add.
+   */
   recordName(row: AuditRow): string {
+    if (row.entityId === row.entity) return '';
     return row.recordLabel || `${this.translate.instant('settings.security.record_id')} ${row.entityId.slice(0, 8)}`;
   }
 

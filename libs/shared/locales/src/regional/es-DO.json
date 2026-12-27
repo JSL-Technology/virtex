@@ -38,7 +38,7 @@
   "invoices.new.fiscal_group_electronic": "Electrónicos (e-CF, serie E)",
   "invoices.new.fiscal_group_traditional": "Tradicionales (NCF, serie B)",
   "invoices.new.tax_withheld_fraction_tax": "ITBIS retenido (% del impuesto)",
-  "masters.banks.reference_empty_help": "O agrega de una vez las {{count}} entidades que el regulador bancario lista en {{country}}, con su razón social, RNC y el SWIFT confirmado por fuente oficial.",
+  "masters.banks.reference_empty_help": "O agrega de una vez las entidades que el regulador bancario lista en {{country}} ({{count}}), con su razón social, RNC y el SWIFT confirmado por fuente oficial.",
   "masters.banks.tax_id": "RNC / identificación fiscal",
   "payroll.concepts.contribution_base": "Cotiza a la TSS",
   "payroll.parameters.key_label.bonus_employee_levy_rate": "Tasa INFOTEP sobre la regalía",

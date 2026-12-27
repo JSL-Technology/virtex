@@ -278,7 +278,7 @@ describe('ContingencyCardComponent', () => {
       request.flush({ fiscalNumber: 'E320000000001' });
       documents(pageOf([], { IN_PROCESS: 1 }));
       overview([{ ...past, documents: 1, pending: 0, inProcess: 1 }]);
-      expect(notifications.showSuccess).toHaveBeenCalledWith('settings.fiscal.contingency.replaced_one', { number: 'B0200000007', replacement: 'E320000000001' });
+      expect(notifications.showSuccess).toHaveBeenCalledWith('settings.fiscal.contingency.document_replaced', { number: 'B0200000007', replacement: 'E320000000001' });
     });
 
     it('replaces them all, a batch after another, and says which could not be and why', async () => {

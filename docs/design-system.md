@@ -1,7 +1,8 @@
 # Sistema de diseño de Virtex
 
 Guía de referencia para construir interfaz en Virtex. Si vas a escribir CSS en
-este repositorio, esto es lo que necesitas saber.
+este repositorio, esto es lo que necesitas saber. Si vas a escribir un texto de
+la interfaz, está en la [guía de voz](guia-de-voz.md).
 
 ---
 
@@ -520,6 +521,8 @@ inventarse los identificadores.
 4. Míralo en claro **y** en oscuro.
 5. Recórrelo con el tabulador: todo lo interactivo debe mostrar foco.
 6. `npm run lint:design-system`.
+7. `npx nx build client-web && npm run verify:screens -- --only=/tu/ruta`: contraste,
+   nombres accesibles, 320 px y textos sin traducir, en un navegador.
 
 Si te falta un token, **añádelo a `_theme.scss` en los dos temas** — no lo
 resuelvas con un literal en el componente. Un token que falta es una señal de

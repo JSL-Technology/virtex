@@ -68,7 +68,13 @@
 
   //  The catalogue writes the name as a sentence («Créditos de IA»); forcing title case printed
   //  «Créditos De IA» beside lower-case names everywhere else (CG-30).
-  &__name { font-weight: var(--font-medium); color: var(--content-secondary); }
+  //  Elsewhere it is a noun inside one («Sin límite de facturas»); here it heads its row.
+  &__name {
+    font-weight: var(--font-medium);
+    color: var(--content-secondary);
+
+    &::first-letter { text-transform: uppercase; }
+  }
   &__value { font-weight: var(--font-bold); color: var(--content-primary); }
 }
 

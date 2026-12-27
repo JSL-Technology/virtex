@@ -40,6 +40,15 @@ describe('IntlPhoneInputComponent', () => {
     expect(host.phone.value).toBe('+12024561414');
   });
 
+  /** A number of a country the product does not serve, and any number while the list has not loaded. */
+  it('shows the country of a stored number that is not in the list', () => {
+    host.phone.setValue('+34912345678');
+    fixture.detectChanges();
+    const picker = (fixture.nativeElement as HTMLElement).querySelector('select') as HTMLSelectElement;
+    expect(picker.selectedOptions[0].value).toBe('ES');
+    expect(picker.selectedOptions[0].textContent).toContain('(+34)');
+  });
+
   it('marks the control invalid for a number that is not valid for the region', () => {
     const input = host.input();
     input.onRegionChange('US');

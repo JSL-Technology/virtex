@@ -25,9 +25,9 @@
     "pt": "Idade das contas a receber"
   },
   "reports.aging.count_document_with_no_exchange_rate": {
-    "es": "{{count}} documento(s) sin tasa de cambio a esta fecha: se muestran a la tasa con que se registraron, no a la de cierre.",
-    "en": "{{count}} document(s) with no exchange rate on this date: they are shown at the rate they were booked at, not at the closing rate.",
-    "pt": "{{count}} documento(s) sem taxa de câmbio nesta data: são exibidos pela taxa de registro, não pela taxa de fechamento."
+    "es": "Documentos sin tasa de cambio a esta fecha: {{count}}. Se muestran a la tasa con que se registraron, no a la de cierre.",
+    "en": "Documents with no exchange rate on this date: {{count}}. They are shown at the rate they were booked at, not at the closing rate.",
+    "pt": "Documentos sem taxa de câmbio nesta data: {{count}}. São exibidos pela taxa de registro, não pela taxa de fechamento."
   },
   "reports.aging.current": {
     "es": "Corriente",
@@ -241,9 +241,9 @@
     "pt": "Conta"
   },
   "reports.common.count_line_earned_revenue_with_no": {
-    "es": "{{count}} línea(s) generaron ingreso sin costo registrado; su margen está sobrestimado.",
-    "en": "{{count}} line(s) earned revenue with no recorded cost; their margin is overstated.",
-    "pt": "{{count}} linha(s) geraram receita sem custo registrado; a sua margem está sobrestimada."
+    "es": "Líneas con ingreso y sin costo registrado: {{count}}. Su margen está sobrestimado.",
+    "en": "Lines that earned revenue with no recorded cost: {{count}}. Their margin is overstated.",
+    "pt": "Linhas com receita e sem custo registrado: {{count}}. Sua margem está superestimada."
   },
   "reports.common.export": {
     "es": "Exportar",

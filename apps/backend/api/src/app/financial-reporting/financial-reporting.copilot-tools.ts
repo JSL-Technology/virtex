@@ -50,7 +50,7 @@ export class FinancialReportingCopilotTools implements OnModuleInit {
     );
   }
 
-  private recordAccess(ctx: CopilotToolContext, entity: string, identifiers: Record<string, unknown>): void {
+  private recordAccess(ctx: CopilotToolContext, entity: 'income_statement' | 'balance_sheet', identifiers: Record<string, unknown>): void {
     this.audit.recordRead({ userId: ctx.user.id, organizationId: ctx.organizationId, entity, via: 'copilot', identifiers });
   }
 }

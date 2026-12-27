@@ -15,19 +15,34 @@
     "pt": "O período «{{period}}» continua aberto e a sua data de fechamento já passou."
   },
   "indicators.alerts.receivables_overdue": {
-    "es": "{{count}} factura(s) vencida(s) por {{amount}} sin cobrar.",
-    "en": "{{count}} overdue invoice(s) worth {{amount}} still unpaid.",
-    "pt": "{{count}} fatura(s) vencida(s) no valor de {{amount}} por cobrar."
+    "es": "{{count}} facturas vencidas por {{amount}} sin cobrar.",
+    "en": "{{count}} overdue invoices worth {{amount}} still unpaid.",
+    "pt": "{{count}} faturas vencidas no valor de {{amount}} a receber."
+  },
+  "indicators.alerts.receivables_overdue_one": {
+    "es": "Una factura vencida por {{amount}} sin cobrar.",
+    "en": "One overdue invoice worth {{amount}} still unpaid.",
+    "pt": "Uma fatura vencida no valor de {{amount}} a receber."
   },
   "indicators.alerts.stock_depleted": {
-    "es": "{{count}} producto(s) agotados.",
-    "en": "{{count}} product(s) out of stock.",
-    "pt": "{{count}} produto(s) esgotados."
+    "es": "{{count}} productos agotados.",
+    "en": "{{count}} products out of stock.",
+    "pt": "{{count}} produtos esgotados."
+  },
+  "indicators.alerts.stock_depleted_one": {
+    "es": "Un producto agotado.",
+    "en": "One product out of stock.",
+    "pt": "Um produto esgotado."
   },
   "indicators.alerts.stock_low": {
-    "es": "{{count}} producto(s) por debajo de su punto de pedido.",
-    "en": "{{count}} product(s) below their reorder level.",
-    "pt": "{{count}} produto(s) abaixo do seu nível de reposição."
+    "es": "{{count}} productos por debajo de su punto de pedido.",
+    "en": "{{count}} products below their reorder level.",
+    "pt": "{{count}} produtos abaixo do seu nível de reposição."
+  },
+  "indicators.alerts.stock_low_one": {
+    "es": "Un producto por debajo de su punto de pedido.",
+    "en": "One product below its reorder level.",
+    "pt": "Um produto abaixo do seu nível de reposição."
   },
   "indicators.board.add": {
     "es": "Añadir indicador",
@@ -57,7 +72,7 @@
   "indicators.board.changed_elsewhere": {
     "es": "Cambiaste el tablero en otra ventana. Esta es la última versión.",
     "en": "You changed the board in another window. This is the latest version.",
-    "pt": "Alteraste o painel noutra janela. Esta é a última versão."
+    "pt": "Você alterou o painel em outra janela. Esta é a última versão."
   },
   "indicators.board.done": {
     "es": "Listo",
@@ -72,12 +87,12 @@
   "indicators.board.empty": {
     "es": "El tablero está vacío. Pulsa «Organizar» para añadir indicadores.",
     "en": "The board is empty. Press “Arrange” to add indicators.",
-    "pt": "O painel está vazio. Carrega em «Organizar» para adicionar indicadores."
+    "pt": "O painel está vazio. Clique em «Organizar» para adicionar indicadores."
   },
   "indicators.board.hint": {
     "es": "Arrastra cada tarjeta por su barra, o usa su botón de ajustes para moverla, cambiar su tamaño o quitarla. Se guarda en tu cuenta.",
     "en": "Drag each card by its bar, or use its settings button to move it, resize it or remove it. It is saved in your account.",
-    "pt": "Arrasta cada cartão pela barra, ou usa o botão de ajustes para o mover, redimensionar ou retirar. Fica guardado na tua conta."
+    "pt": "Arraste cada cartão pela barra, ou use o botão de ajustes para movê-lo, mudar o tamanho ou retirá-lo. Fica salvo na sua conta."
   },
   "indicators.board.move_down": {
     "es": "Bajar",
@@ -107,7 +122,7 @@
   "indicators.board.not_saved": {
     "es": "No se pudo guardar el tablero.",
     "en": "The board could not be saved.",
-    "pt": "Não foi possível guardar o painel."
+    "pt": "Não foi possível salvar o painel."
   },
   "indicators.board.remove": {
     "es": "Quitar del tablero",
@@ -127,12 +142,12 @@
   "indicators.board.saved": {
     "es": "Guardado en tu cuenta",
     "en": "Saved in your account",
-    "pt": "Guardado na tua conta"
+    "pt": "Salvo na sua conta"
   },
   "indicators.board.saving": {
     "es": "Guardando…",
     "en": "Saving…",
-    "pt": "A guardar…"
+    "pt": "Salvando…"
   },
   "indicators.board.shorter": {
     "es": "Más baja",
@@ -272,7 +287,7 @@
   "indicators.chart.receivables_ageing.caption": {
     "es": "Facturas sin cobrar, por días de atraso",
     "en": "Unpaid invoices, by days overdue",
-    "pt": "Faturas por cobrar, por dias de atraso"
+    "pt": "Faturas a receber, por dias de atraso"
   },
   "indicators.chart.receivables_ageing.empty": {
     "es": "Nadie te debe nada.",
@@ -297,7 +312,7 @@
   "indicators.chart.receivables_ageing.owed": {
     "es": "Sin cobrar",
     "en": "Unpaid",
-    "pt": "Por cobrar"
+    "pt": "A receber"
   },
   "indicators.chart.sales_trend.empty": {
     "es": "No hay ventas en los últimos 12 meses.",
@@ -410,7 +425,7 @@
   "indicators.figure.low_stock_items.name": {
     "es": "Productos con pocas existencias",
     "en": "Products low on stock",
-    "pt": "Produtos com poucas existências"
+    "pt": "Produtos com estoque baixo"
   },
   "indicators.figure.net_margin.about": {
     "es": "Lo que queda de cada venta después de todos los gastos.",
@@ -430,7 +445,7 @@
   "indicators.figure.pending_invoices.name": {
     "es": "Facturas por cobrar",
     "en": "Unpaid invoices",
-    "pt": "Faturas por cobrar"
+    "pt": "Faturas a receber"
   },
   "indicators.figure.period": {
     "es": "Del {{from}} al {{to}}",
@@ -475,7 +490,7 @@
   "indicators.figure.short_of_cash": {
     "es": "Vence a corto plazo más de lo que hay para pagarlo.",
     "en": "More falls due soon than there is to pay it with.",
-    "pt": "Vence a curto prazo mais do que há para o pagar."
+    "pt": "Vence no curto prazo mais do que há para pagar."
   },
   "indicators.figure.working_capital.about": {
     "es": "Activo corriente menos pasivo corriente.",
@@ -495,7 +510,7 @@
   "indicators.low_stock.name": {
     "es": "Existencias bajas",
     "en": "Low stock",
-    "pt": "Existências baixas"
+    "pt": "Estoque baixo"
   },
   "indicators.low_stock.none": {
     "es": "Ningún producto está por debajo de su punto de pedido.",

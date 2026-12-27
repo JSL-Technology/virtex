@@ -24,6 +24,7 @@ import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } fr
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../shared/components/date';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
+import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 
 /**
  * Where the tenant is registered to collect sales tax, and at what rate.
@@ -42,7 +43,7 @@ import { HasPermissionDirective } from '../../../../shared/directives/has-permis
 @Component({
   selector: 'app-tax-jurisdictions-page',
   standalone: true,
-  imports: [HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, VxSpinnerComponent, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDateRangeComponent],
+  imports: [CountryNamePipe, HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, VxSpinnerComponent, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDateRangeComponent],
   templateUrl: './tax-jurisdictions.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -62,12 +63,13 @@ export class TaxJurisdictionsPage implements OnInit {
   readonly saving = signal(false);
   readonly showForm = signal(false);
 
-  protected readonly levels = [
-    { value: 'STATE', labelKey: 'settings.pages.tax_jurisdictions.level_state' },
-    { value: 'COUNTY', labelKey: 'settings.pages.tax_jurisdictions.level_county' },
-    { value: 'CITY', labelKey: 'settings.pages.tax_jurisdictions.level_city' },
-    { value: 'SPECIAL', labelKey: 'settings.pages.tax_jurisdictions.level_special' },
-  ] as const;
+  protected readonly levelKeys: Record<TaxJurisdiction['level'], string> = {
+    STATE: 'settings.pages.tax_jurisdictions.level_state',
+    COUNTY: 'settings.pages.tax_jurisdictions.level_county',
+    CITY: 'settings.pages.tax_jurisdictions.level_city',
+    SPECIAL: 'settings.pages.tax_jurisdictions.level_special',
+  };
+  protected readonly levels = Object.keys(this.levelKeys) as TaxJurisdiction['level'][];
 
   protected readonly sourcings = [
     { value: 'DESTINATION', labelKey: 'settings.pages.tax_jurisdictions.sourcing_destination' },
@@ -109,10 +111,10 @@ export class TaxJurisdictionsPage implements OnInit {
   readonly byState = computed(() => {
     const groups = new Map<string, TaxJurisdiction[]>();
     for (const row of this.jurisdictions()) {
-      const key = `${row.countryCode} · ${row.stateCode}`;
+      const key = `${row.countryCode}:${row.stateCode}`;
       groups.set(key, [...(groups.get(key) ?? []), row]);
     }
-    return [...groups.entries()].map(([state, rows]) => ({ state, rows }));
+    return [...groups.values()].map((rows) => ({ countryCode: rows[0].countryCode, stateCode: rows[0].stateCode, rows }));
   });
 
   ngOnInit(): void {

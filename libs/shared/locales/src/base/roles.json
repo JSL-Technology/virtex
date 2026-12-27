@@ -10,9 +10,14 @@
     "pt": "A permissão “{{permission}}” é de plataforma e não pode fazer parte de um papel de empresa."
   },
   "roles.role_assigned_assigned_count_user_cannot": {
-    "es": "No se puede eliminar un rol asignado a {{assignedCount}} usuario(s). Reasigna esos usuarios a otro rol antes de eliminarlo.",
-    "en": "A role assigned to {{assignedCount}} user(s) cannot be deleted. Move those users to another role first.",
-    "pt": "Um perfil atribuído a {{assignedCount}} usuário(s) não pode ser excluído. Mova esses usuários para outro perfil antes."
+    "es": "No se puede eliminar un rol asignado a {{count}} usuarios. Pásalos a otro rol antes de eliminarlo.",
+    "en": "A role assigned to {{count}} users cannot be deleted. Move them to another role first.",
+    "pt": "Um perfil atribuído a {{count}} usuários não pode ser excluído. Mova-os para outro perfil antes."
+  },
+  "roles.role_assigned_assigned_count_user_cannot_one": {
+    "es": "No se puede eliminar un rol asignado a un usuario. Pásalo a otro rol antes de eliminarlo.",
+    "en": "A role assigned to one user cannot be deleted. Move that user to another role first.",
+    "pt": "Um perfil atribuído a um usuário não pode ser excluído. Mova-o para outro perfil antes."
   },
   "roles.role_id_not_found": {
     "es": "Rol con ID \"{{id}}\" no encontrado.",

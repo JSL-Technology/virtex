@@ -5,9 +5,14 @@
     "pt": "O ajuste {{number}} já foi revertido."
   },
   "inventory.adjustment_balance_changed": {
-    "es": "La existencia cambió desde el conteo en {{count}} línea(s) de {{number}}. Decide si se aplica lo contado o la diferencia encontrada.",
-    "en": "Stock changed since the count on {{count}} line(s) of {{number}}. Decide whether to apply the count or the difference found.",
-    "pt": "O estoque mudou desde a contagem em {{count}} linha(s) de {{number}}. Decida se aplica o contado ou a diferença encontrada."
+    "es": "La existencia cambió desde el conteo en {{count}} líneas de {{number}}. Decide si se aplica lo contado o la diferencia encontrada.",
+    "en": "Stock changed since the count on {{count}} lines of {{number}}. Decide whether to apply the count or the difference found.",
+    "pt": "O estoque mudou desde a contagem em {{count}} linhas de {{number}}. Decida se aplica o contado ou a diferença encontrada."
+  },
+  "inventory.adjustment_balance_changed_one": {
+    "es": "La existencia cambió desde el conteo en una línea de {{number}}. Decide si se aplica lo contado o la diferencia encontrada.",
+    "en": "Stock changed since the count on one line of {{number}}. Decide whether to apply the count or the difference found.",
+    "pt": "O estoque mudou desde a contagem em uma linha de {{number}}. Decida se aplica o contado ou a diferença encontrada."
   },
   "inventory.adjustment_date_in_future": {
     "es": "La fecha {{date}} es posterior a hoy ({{today}}). Un ajuste registra lo que ya ocurrió.",
@@ -87,7 +92,7 @@
   "inventory.adjustments.accounts_missing_link": {
     "es": "Defínelas en Configuración › Cuentas predeterminadas",
     "en": "Set them in Settings › Default accounts",
-    "pt": "Defina em Configurações › Contas predefinidas"
+    "pt": "Defina em Configurações › Contas padrão"
   },
   "inventory.adjustments.average_cost": {
     "es": "Vacío: costo promedio",
@@ -155,9 +160,14 @@
     "pt": "Enquanto o ajuste era rascunho, o estoque destes produtos mudou. Escolha o que a contagem significa agora: que a prateleira tem essa quantidade, ou que falta (ou sobra) o que se encontrou ao contar."
   },
   "inventory.adjustments.conflicts_title": {
-    "es": "La existencia cambió desde el conteo en {{count}} línea(s)",
-    "en": "Stock changed since the count on {{count}} line(s)",
-    "pt": "O estoque mudou desde a contagem em {{count}} linha(s)"
+    "es": "La existencia cambió desde el conteo en {{count}} líneas",
+    "en": "Stock changed since the count on {{count}} lines",
+    "pt": "O estoque mudou desde a contagem em {{count}} linhas"
+  },
+  "inventory.adjustments.conflicts_title_one": {
+    "es": "La existencia cambió desde el conteo en una línea",
+    "en": "Stock changed since the count on one line",
+    "pt": "O estoque mudou desde a contagem em uma linha"
   },
   "inventory.adjustments.counted": {
     "es": "Contado",
@@ -515,9 +525,14 @@
     "pt": "Ver lançamento"
   },
   "inventory.cannot_delete_category_has_count_subcategory": {
-    "es": "No se puede eliminar: la categoría tiene {{count}} subcategoría(s). Muévelas o elimínalas primero.",
-    "en": "Cannot delete: the category has {{count}} subcategory(ies). Move or delete them first.",
-    "pt": "Não é possível eliminar: a categoria tem {{count}} subcategoria(s). Mova-as ou elimine-as primeiro."
+    "es": "No se puede eliminar: la categoría tiene {{count}} subcategorías. Muévelas o elimínalas primero.",
+    "en": "Cannot delete: the category has {{count}} subcategories. Move or delete them first.",
+    "pt": "Não é possível excluir: a categoria tem {{count}} subcategorias. Mova-as ou exclua-as primeiro."
+  },
+  "inventory.cannot_delete_category_has_count_subcategory_one": {
+    "es": "No se puede eliminar: la categoría tiene una subcategoría. Muévela o elimínala primero.",
+    "en": "Cannot delete: the category has one subcategory. Move or delete it first.",
+    "pt": "Não é possível excluir: a categoria tem uma subcategoria. Mova-a ou exclua-a primeiro."
   },
   "inventory.categories.active": {
     "es": "Activa",
@@ -615,9 +630,14 @@
     "pt": "Não é possível mover uma categoria para dentro de uma das suas próprias subcategorias."
   },
   "inventory.category_in_use": {
-    "es": "No se puede eliminar: {{count}} producto(s) están clasificados en esta categoría. Reclasifícalos o retira la categoría en vez de borrarla.",
-    "en": "Cannot delete: {{count}} product(s) are filed under this category. Reclassify them, or retire the category instead of deleting it.",
-    "pt": "Não é possível eliminar: {{count}} produto(s) estão classificados nesta categoria. Reclassifique-os ou retire a categoria em vez de a apagar."
+    "es": "No se puede eliminar: {{count}} productos están clasificados en esta categoría. Reclasifícalos o retira la categoría en vez de borrarla.",
+    "en": "Cannot delete: {{count}} products are filed under this category. Reclassify them, or retire the category instead of deleting it.",
+    "pt": "Não é possível excluir: {{count}} produtos estão classificados nesta categoria. Reclassifique-os ou retire a categoria em vez de excluí-la."
+  },
+  "inventory.category_in_use_one": {
+    "es": "No se puede eliminar: un producto está clasificado en esta categoría. Reclasifícalo o retira la categoría en vez de borrarla.",
+    "en": "Cannot delete: one product is filed under this category. Reclassify it, or retire the category instead of deleting it.",
+    "pt": "Não é possível excluir: um produto está classificado nesta categoria. Reclassifique-o ou retire a categoria em vez de excluí-la."
   },
   "inventory.category_inactive": {
     "es": "La categoría \"{{name}}\" está retirada y no se puede asignar a un producto.",
@@ -1029,6 +1049,11 @@
     "en": "{{count}} serial numbers missing.",
     "pt": "Faltam {{count}} números de série."
   },
+  "inventory.lots.editor.serials_missing_one": {
+    "es": "Falta un número de serie.",
+    "en": "One serial number is missing.",
+    "pt": "Falta um número de série."
+  },
   "inventory.lots.editor.serials_title": {
     "es": "Números de serie",
     "en": "Serial numbers",
@@ -1120,9 +1145,14 @@
     "pt": "Não foi possível colocar em quarentena."
   },
   "inventory.lots.in_days": {
-    "es": "en {{days}} días",
-    "en": "in {{days}} days",
-    "pt": "em {{days}} dias"
+    "es": "en {{count}} días",
+    "en": "in {{count}} days",
+    "pt": "em {{count}} dias"
+  },
+  "inventory.lots.in_days_one": {
+    "es": "en un día",
+    "en": "in one day",
+    "pt": "em um dia"
   },
   "inventory.lots.include_empty": {
     "es": "Incluir agotados",
@@ -1245,9 +1275,14 @@
     "pt": "{{code}} recolhido do mercado."
   },
   "inventory.lots.recalled_banner": {
-    "es": "Retirado del mercado. {{quantity}} unidades están en manos de clientes: contáctalos.",
-    "en": "Recalled. {{quantity}} units are with customers: contact them.",
-    "pt": "Recolhido do mercado. {{quantity}} unidades estão com clientes: contate-os."
+    "es": "Retirado del mercado. {{count}} unidades están en manos de clientes: contáctalos.",
+    "en": "Recalled. {{count}} units are with customers: contact them.",
+    "pt": "Recolhido do mercado. {{count}} unidades estão com clientes: entre em contato com eles."
+  },
+  "inventory.lots.recalled_banner_one": {
+    "es": "Retirado del mercado. Una unidad está en manos de un cliente: contáctalo.",
+    "en": "Recalled. One unit is with a customer: contact them.",
+    "pt": "Recolhido do mercado. Uma unidade está com um cliente: entre em contato com ele."
   },
   "inventory.lots.release": {
     "es": "Liberar",
@@ -2074,6 +2109,11 @@
     "en": "{{count}} products are now inactive.",
     "pt": "{{count}} produtos ficaram inativos."
   },
+  "inventory.products.products_deactivated_one": {
+    "es": "Quedó inactivo un producto.",
+    "en": "One product was deactivated.",
+    "pt": "Um produto ficou inativo."
+  },
   "inventory.products.search_name_sku_category": {
     "es": "Buscar por nombre, SKU o categoría...",
     "en": "Search by name, SKU or category...",
@@ -2335,9 +2375,9 @@
     "pt": "O estoque não é editado no produto: registre um ajuste de estoque (Estoque › Ajustes de inventário)."
   },
   "inventory.stock_reserved_for_other_documents": {
-    "es": "«{{name}}» en {{warehouse}} está apartado para otros documentos: hay {{available}} disponibles ({{reserved}} reservados) y se necesitan {{quantity}}.",
-    "en": "«{{name}}» in {{warehouse}} is set aside for other documents: {{available}} available ({{reserved}} reserved), {{quantity}} needed.",
-    "pt": "«{{name}}» em {{warehouse}} está reservado para outros documentos: há {{available}} disponíveis ({{reserved}} reservados) e são necessários {{quantity}}."
+    "es": "«{{name}}» en {{warehouse}} está apartado para otros documentos. Hacen falta: {{quantity}}; disponible: {{available}}; reservado: {{reserved}}.",
+    "en": "“{{name}}” in {{warehouse}} is set aside for other documents. Needed: {{quantity}}; available: {{available}}; reserved: {{reserved}}.",
+    "pt": "«{{name}}» em {{warehouse}} está reservado para outros documentos. Necessário: {{quantity}}; disponível: {{available}}; reservado: {{reserved}}."
   },
   "inventory.stock_unit_fixed_once_used": {
     "es": "La unidad de inventario de «{{name}}» ({{stockUnit}}) ya no se puede cambiar: hay movimientos o documentos con cantidades en esa unidad, y pasarían a significar otra cosa. Usa empaques o unidades de compra y venta para comprar o vender en otra unidad.",
@@ -2447,7 +2487,7 @@
   "inventory.transfers.short_message": {
     "en": "Lines {{lines}} ask for more than the source warehouse holds. The draft will be saved, but it cannot be posted until the stock is there.",
     "es": "Las líneas {{lines}} piden más de lo que hay en el almacén de origen. El borrador se guarda, pero no se contabilizará mientras falten existencias.",
-    "pt": "As linhas {{lines}} pedem mais do que há no armazém de origem. O rascunho será salvo, mas não poderá ser lançado até haver estoque."
+    "pt": "As linhas {{lines}} pedem mais do que há no depósito de origem. O rascunho será salvo, mas não poderá ser lançado até haver estoque."
   },
   "inventory.transfers.short_title": {
     "en": "Save with more than is available?",
@@ -2482,12 +2522,12 @@
   "inventory.products.many_deleted": {
     "es": "Productos eliminados: {{count}}.",
     "en": "Products deleted: {{count}}.",
-    "pt": "Produtos eliminados: {{count}}."
+    "pt": "Produtos excluídos: {{count}}."
   },
   "inventory.products.many_kept": {
     "es": "No se eliminaron: {{names}}. {{why}}",
     "en": "Not deleted: {{names}}. {{why}}",
-    "pt": "Não foram eliminados: {{names}}. {{why}}"
+    "pt": "Não foram excluídos: {{names}}. {{why}}"
   },
   "inventory.stock.level": {
     "es": "Nivel",

@@ -52,6 +52,12 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.nx', 'assets', 
  * Anything without three consecutive letters is a number, a symbol or an icon.
  */
 const HUMAN_ATTRS = /\s(placeholder|title|alt|aria-label|aria-description|aria-placeholder|label)\s*=\s*"([^"{}]+)"/g;
+/**
+ * The same attributes when they are bound to an expression. `[attr.aria-label]="hidden ? 'Show
+ * password' : 'Hide password'"` was English for every reader of the sign-in page, and only a screen
+ * reader said so.
+ */
+const BOUND_ATTRS = /\s\[(?:attr\.)?(placeholder|title|alt|aria-label|aria-description|aria-placeholder|label)\]\s*=\s*"([^"]*)"/g;
 const CONTROL_FLOW = /@(if|for|switch|case|else if|else|defer|placeholder|loading|empty)\b[^{]*\{/g;
 const TEXT_NODE = />([^<>{}@]*)</g;
 const HAS_LETTERS = /[\p{L}]{3}/u;
@@ -158,15 +164,19 @@ for (const app of APPS) {
         });
       }
 
-      for (const interpolation of src.matchAll(INTERPOLATION)) {
-        for (const quoted of interpolation[1].matchAll(QUOTED)) {
+      const expressions = [
+        ...[...src.matchAll(INTERPOLATION)].map(({ index, 1: code }) => ({ index, code })),
+        ...[...src.matchAll(BOUND_ATTRS)].map(({ index, 2: code }) => ({ index, code })),
+      ];
+      for (const { index, code } of expressions) {
+        for (const quoted of code.matchAll(QUOTED)) {
           const value = (quoted[1] ?? quoted[2] ?? '').trim();
           if (!value || !HAS_LETTERS.test(value)) continue;
           if (KEY_SHAPED.test(value)) continue;
           if (!READS_AS_PROSE.test(value)) continue;
           findings.push({
             file: relative,
-            line: offsetLine + src.slice(0, interpolation.index).split('\n').length,
+            line: offsetLine + src.slice(0, index).split('\n').length,
             kind: 'interpolated literal',
             value,
           });

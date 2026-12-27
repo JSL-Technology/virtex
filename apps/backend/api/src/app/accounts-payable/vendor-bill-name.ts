@@ -9,8 +9,15 @@ import type { VendorBill } from './entities/vendor-bill.entity';
  * its date and its total. It used to be named by its row's id, so the 609 asked to correct
  * «6f8b1c2a-1234-…» and the inbox listed «Factura de proveedor 6f8b1c2a» (QA-23).
  */
-export function vendorBillName(bill: Pick<VendorBill, 'supplierFiscalNumber' | 'supplierInvoiceNumber' | 'date' | 'currencyCode' | 'total'>): string {
-  const number = bill.supplierFiscalNumber?.trim() || bill.supplierInvoiceNumber?.trim();
+type Named = Pick<VendorBill, 'supplierFiscalNumber' | 'supplierInvoiceNumber'>;
+
+/** The number the supplier gave it, if the bill carries one. */
+export function vendorBillNumber(bill: Named): string | null {
+  return bill.supplierFiscalNumber?.trim() || bill.supplierInvoiceNumber?.trim() || null;
+}
+
+export function vendorBillName(bill: Named & Pick<VendorBill, 'date' | 'currencyCode' | 'total'>): string {
+  const number = vendorBillNumber(bill);
   if (number) return number;
   return [toIsoDate(bill.date), [bill.currencyCode, Number(bill.total ?? 0).toFixed(2)].filter(Boolean).join(' ')].join(' · ');
 }

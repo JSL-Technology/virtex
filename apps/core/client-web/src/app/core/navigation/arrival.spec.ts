@@ -14,8 +14,8 @@ describe('the address of a settings section', () => {
     expect(readSettingsFragment(`#${written}`)).toEqual({ section: 'my-profile', action: null, data: { email_change_token: 'a+b&c' } });
   });
 
-  it('a bare one opens the person’s profile, and a fragment about something else opens nothing', () => {
-    expect(readSettingsFragment('settings')?.section).toBe('my-profile');
+  it('a bare one opens Settings without choosing a section, and a fragment about something else opens nothing', () => {
+    expect(readSettingsFragment(settingsFragment())).toEqual({ section: null, action: null, data: {} });
     expect(readSettingsFragment('settings-help')).toBeNull();
     expect(readSettingsFragment(null)).toBeNull();
     expect(openSettingsSection('/e/nortex/overview?x=1#settings/billing')).toBe('billing');

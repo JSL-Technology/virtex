@@ -32,22 +32,22 @@
   "remedy.review_accounting_policies": {
     "es": "Revisar las políticas contables",
     "en": "Review the accounting policies",
-    "pt": "Rever as políticas contábeis"
+    "pt": "Revisar as políticas contábeis"
   },
   "remedy.review_fiscal_documents": {
     "es": "Revisar los comprobantes fiscales",
     "en": "Review the fiscal documents",
-    "pt": "Rever os comprovantes fiscais"
+    "pt": "Revisar os comprovantes fiscais"
   },
   "remedy.review_plan": {
     "es": "Revisar el plan",
     "en": "Review the plan",
-    "pt": "Rever o plano"
+    "pt": "Revisar o plano"
   },
   "remedy.review_taxes": {
     "es": "Revisar los impuestos",
     "en": "Review the taxes",
-    "pt": "Rever os impostos"
+    "pt": "Revisar os impostos"
   },
   "remedy.set_default_accounts": {
     "es": "Configurar las cuentas",

@@ -46,8 +46,7 @@ import { FileUtil } from '../../../shared/utils/file.util';
 // change-password form, which previously only required minLength(8).
 import { strongPasswordValidator } from '../../../shared/validators/password.validator';
 import { catchError, of } from 'rxjs';
-import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
-import { toE164 } from '../../../shared/utils/phone.util';
+import { IntlPhoneInputComponent } from '../../../shared/components/intl-phone-input/intl-phone-input.component';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { PasswordStrengthComponent } from '../../../shared/components/password-strength/password-strength.component';
 import { StorageUrlPipe } from '../../../shared/pipes/storage-url.pipe';
@@ -82,6 +81,7 @@ interface ProfileForm {
     SecuritySettingsComponent,
     TranslateModule,
     PhoneVerificationModalComponent,
+    IntlPhoneInputComponent,
     PasswordStrengthComponent,
     RoleNamePipe,
     VxBadgeComponent,
@@ -159,8 +159,6 @@ export class MyProfilePage implements OnInit {
 
   ngOnInit(): void {
     const user = this.currentUser();
-    const browserLang = navigator.language.split('-')[0];
-    const defaultLang = ['es', 'en'].includes(browserLang) ? browserLang : 'es';
 
     this.profileForm = this.fb.group({
       firstName: [user?.firstName || '', Validators.required],
@@ -169,9 +167,9 @@ export class MyProfilePage implements OnInit {
       email: [{ value: user?.email || '', disabled: true }],
       //  Opcionales, como en el servidor. Eran obligatorios sin asterisco ni mensaje, y el botón
       //  «Guardar» quedaba gris sin explicación para quien no tenía teléfono (QA A-04).
-      phone: [user?.phone || '', phoneLikeValidator],
+      phone: [user?.phone || ''],
       jobTitle: [user?.jobTitle || ''],
-      preferredLanguage: [user?.preferredLanguage || defaultLang]
+      preferredLanguage: [user?.preferredLanguage || this.locale.locale()]
     }) as FormGroup<ProfileForm>;
 
     //  La contraseña actual es obligatoria (QA M-03, OWASP ASVS 2.1.6): el servidor la verifica y
@@ -327,24 +325,12 @@ export class MyProfilePage implements OnInit {
 
       //  Sin `email`: el servidor no lo admite en este endpoint (se cambia con su flujo de
       //  confirmación) y enviarlo hacía que TODA edición de perfil respondiera 400 (QA A-04). El
-      //  teléfono va en E.164, que es lo que exige la API; en blanco se envía `null` para borrarlo.
-      const region = this.locale.tenantContext()?.countryCode ?? visitorRegion() ?? '';
-      const trimmedPhone = (phone ?? '').trim();
-      const e164 = trimmedPhone ? toE164(trimmedPhone, region) : null;
-      if (trimmedPhone && !e164) {
-        this.isLoading = false;
-        this.saving.set(false);
-        done(false);
-        this.profileForm.get('phone')?.setErrors({ phone: true });
-        this.profileForm.get('phone')?.markAsTouched();
-        this.notificationService.showError('settings.profile.errors.invalid_phone');
-        return;
-      }
+      //  teléfono lo da ya en E.164 su campo; en blanco se envía `null` para borrarlo.
       const payload = {
           firstName: (firstName ?? '').trim(),
           lastName: (lastName ?? '').trim(),
           preferredLanguage: preferredLanguage || undefined,
-          phone: e164,
+          phone: phone || null,
           jobTitle: jobTitle || null,
       };
 

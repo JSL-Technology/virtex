@@ -52,7 +52,6 @@ export class SafeDeleteService {
   private readonly dialog = inject(DialogService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
-  private readonly catalogue = inject(VirtexTranslateStore);
 
   async run<A extends AskedId>(options: SafeDeleteOptions<A>): Promise<SafeDeleteOutcome> {
     const { keys, name } = options;
@@ -111,12 +110,7 @@ export class SafeDeleteService {
 
   /** «2 facturas, 1 cobro y 1 cotización», in the reader's language and list style. */
   private summary(dependents: { label: string; count: number }[]): string {
-    // «1 factura», not «1 facturas»: the singular lives beside each plural label as `<label>_one`.
-    const parts = dependents.map((d) => {
-      const one = `${d.label}_one`;
-      const singular = d.count === 1 && this.catalogue.canWord(this.translate, one);
-      return `${d.count} ${this.translate.instant(singular ? one : d.label)}`;
-    });
+    const parts = dependents.map(({ label, count }) => `${count} ${this.translate.instant(label, { count })}`);
     const lang = this.translate.getCurrentLang() || this.translate.getFallbackLang() || 'es';
     try {
       return new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).format(parts);

@@ -34,7 +34,7 @@ describe('CompanyProfilePage', () => {
         city: 'Washington',
         state: 'DC',
         postalCode: '20500',
-        industry: 'TECHNOLOGY',
+        industry: 'technology',
         country: 'US',
         countryLocked: true,
       }),
@@ -71,7 +71,7 @@ describe('CompanyProfilePage', () => {
       city: 'Washington',
       state: 'DC',
       postalCode: '20500',
-      industry: 'TECHNOLOGY',
+      industry: 'technology',
       country: 'US',
     });
   });

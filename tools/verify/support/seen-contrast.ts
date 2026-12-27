@@ -7,6 +7,9 @@ import type { Page } from 'puppeteer';
  * un seudoelemento: contesta «no se puede determinar», que no es una falta y por eso no la ve nadie. Aquí
  * se mira: se quita el texto, se fotografía su caja y se compara el color con el que se escribe con los
  * colores que quedan. Vale para todos los casos sin una excepción por cada uno.
+ *
+ * La foto se hace sin sombras: la de un menú abierto oscurece lo que queda a su lado mientras está
+ * abierto, y el resultado dependía de a cuántos píxeles cayera cada texto.
  */
 export interface SeenContrast {
   ratio: number;
@@ -20,10 +23,11 @@ const BACKGROUND_SHARE = 0.03;
 const MARK = 'data-measuring-contrast';
 const WITHOUT_TEXT = `[${MARK}],[${MARK}] *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important;transition:none!important;animation-play-state:paused!important}
 [${MARK}]::placeholder,[${MARK}] ::placeholder{color:transparent!important}
-text[${MARK}],[${MARK}] text{fill:transparent!important}`;
+text[${MARK}],[${MARK}] text{fill:transparent!important}
+*,*::before,*::after{box-shadow:none!important;transition:none!important}`;
 
-/** `null` si el elemento ya no está, o no ocupa sitio en la ventana. */
-export async function seenContrast(page: Page, selector: string): Promise<SeenContrast | null> {
+/** `null` si el elemento ya no está o no ocupa sitio en la ventana; `covered` si lo tapa otra capa. */
+export async function seenContrast(page: Page, selector: string): Promise<SeenContrast | 'covered' | null> {
   const text = await page.evaluate(
     (wanted, mark, css) => {
       const element = document.querySelector(wanted);
@@ -48,6 +52,14 @@ export async function seenContrast(page: Page, selector: string): Promise<SeenCo
       const width = Math.min(innerWidth, box.right - left) - x;
       const height = Math.min(innerHeight, box.bottom - top) - y;
       if (width < 1 || height < 1) return null;
+      //  Lo que un menú abierto tapa no lo lee nadie, y su fondo no es el de la letra que hay debajo. Una
+      //  capa translúcida sí deja leer: esa se mide con ella puesta.
+      const covered = [[1, 1], [width - 1, 1], [width / 2, height / 2], [1, height - 1], [width - 1, height - 1]].some(([dx, dy]) => {
+        const above = document.elementsFromPoint(x + dx, y + dy);
+        const mine = above.findIndex((at) => at.contains(element) || element.contains(at));
+        return above.slice(0, Math.max(0, mine)).some((at) => /^rgb\(/.test(getComputedStyle(at).backgroundColor));
+      });
+      if (covered) return 'covered' as const;
       let opacity = 1;
       for (let at: Element | null = element; at; at = at.parentElement) opacity *= Number(getComputedStyle(at).opacity);
       //  24 px, o 18,66 px en negrita, es texto grande: le basta 3:1 (WCAG 1.4.3).
@@ -68,7 +80,7 @@ export async function seenContrast(page: Page, selector: string): Promise<SeenCo
     MARK,
     WITHOUT_TEXT,
   );
-  if (!text) return null;
+  if (!text || text === 'covered') return text;
   const photo = await page.screenshot({ clip: text.clip, encoding: 'base64', captureBeyondViewport: false });
   return page.evaluate(
     async (png, { colour, opacity, wanted }, mark, share) => {

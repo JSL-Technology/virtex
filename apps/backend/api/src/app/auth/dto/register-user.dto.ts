@@ -20,8 +20,10 @@ import {
     IsUUID,
 } from 'class-validator';
 import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_POLICY_REGEX, PASSWORD_POLICY_MESSAGE } from './password-policy';
+import { AsIndustry } from '../../common/transformers/industry.transformer';
 import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
 import { ApiProperty } from '@nestjs/swagger';
+import { CompanySize, Industry } from '@virtex/shared/types';
 
 export class RegisterUserDto {
 
@@ -140,15 +142,16 @@ export class RegisterUserDto {
     recaptchaToken: string;
 
     // Added fields for provisioning
-    @ApiProperty({ example: 'technology', description: 'Industry', required: false })
-    @IsString()
+    @ApiProperty({ enum: Industry, required: false })
+    @AsIndustry()
+    @IsEnum(Industry)
     @IsOptional()
-    industry?: string;
+    industry?: Industry;
 
-    @ApiProperty({ example: '1-10', description: 'Company Size', required: false })
-    @IsString()
+    @ApiProperty({ enum: CompanySize, required: false })
+    @IsEnum(CompanySize)
     @IsOptional()
-    companySize?: string;
+    companySize?: CompanySize;
 
     /**
      * The fiscal address, structured.

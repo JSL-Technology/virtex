@@ -100,7 +100,7 @@
   "sales.pos_launcher.lead": {
     "es": "El punto de venta es una aplicación aparte, pensada para la caja: pantalla completa, escáner y atajos de teclado. Entras con tu misma cuenta.",
     "en": "The point of sale is a separate application built for the till: full screen, scanner and keyboard shortcuts. You sign in with the same account.",
-    "pt": "O ponto de venda é uma aplicação à parte, pensada para o caixa: tela inteira, leitor e atalhos de teclado. Entra com a mesma conta."
+    "pt": "O ponto de venda é um aplicativo à parte, pensado para o caixa: tela inteira, leitor e atalhos de teclado. Você entra com a mesma conta."
   },
   "sales.pos_launcher.open": {
     "es": "Abrir el punto de venta",
@@ -110,7 +110,7 @@
   "sales.pos_launcher.same_session": {
     "es": "Se abre en una pestaña nueva con tu sesión actual.",
     "en": "Opens in a new tab with your current session.",
-    "pt": "Abre num separador novo com a sua sessão atual."
+    "pt": "Abre em uma nova aba com a sua sessão atual."
   },
   "sales.quote_expired_cannot_accept": {
     "es": "La cotización {{quoteNumber}} venció. Duplícala con fechas nuevas para que el cliente acepte el precio vigente.",
@@ -163,9 +163,14 @@
     "pt": "Cotação {{number}} aceita."
   },
   "sales.quotes.accepted_short_stock": {
-    "es": "Cotización {{number}} aceptada, pero el almacén no alcanza para {{count}} producto(s): {{items}}. Se apartó lo que había; compra o transfiere el resto antes de facturar.",
-    "en": "Quote {{number}} accepted, but the warehouse falls short for {{count}} product(s): {{items}}. What was there has been set aside; buy or transfer the rest before invoicing.",
-    "pt": "Cotação {{number}} aceita, mas o depósito não basta para {{count}} produto(s): {{items}}. O disponível foi reservado; compre ou transfira o restante antes de faturar."
+    "es": "Cotización {{number}} aceptada, pero el almacén no alcanza para {{count}} productos: {{items}}. Se apartó lo que había; compra o transfiere el resto antes de facturar.",
+    "en": "Quote {{number}} accepted, but the warehouse falls short for {{count}} products: {{items}}. What was there has been set aside; buy or transfer the rest before invoicing.",
+    "pt": "Cotação {{number}} aceita, mas o depósito não basta para {{count}} produtos: {{items}}. O disponível foi reservado; compre ou transfira o restante antes de faturar."
+  },
+  "sales.quotes.accepted_short_stock_one": {
+    "es": "Cotización {{number}} aceptada, pero el almacén no alcanza para un producto: {{items}}. Se apartó lo que había; compra o transfiere el resto antes de facturar.",
+    "en": "Quote {{number}} accepted, but the warehouse falls short for one product: {{items}}. What was there has been set aside; buy or transfer the rest before invoicing.",
+    "pt": "Cotação {{number}} aceita, mas o depósito não basta para um produto: {{items}}. O disponível foi reservado; compre ou transfira o restante antes de faturar."
   },
   "sales.quotes.action_failed": {
     "es": "No se pudo completar la acción sobre la cotización.",

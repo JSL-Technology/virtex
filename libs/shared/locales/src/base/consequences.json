@@ -7,7 +7,7 @@
   "consequences.accept_quote.message": {
     "es": "{{number}} quedará aceptada, con las existencias apartadas para el cliente. No vuelve a borrador.",
     "en": "{{number}} will be accepted, with its stock reserved for the customer. It does not go back to draft.",
-    "pt": "{{number}} fica aceita, com as existências reservadas para o cliente. Não volta a rascunho."
+    "pt": "{{number}} fica aceita, com o estoque reservado para o cliente. Não volta a rascunho."
   },
   "consequences.accept_quote.title": {
     "es": "Registrar que el cliente aceptó",
@@ -31,7 +31,7 @@
   },
   "consequences.annul_rejected_invoice.confirm": {
     "es": "Anular por rechazo",
-    "en": "Annul for rejection",
+    "en": "Void for rejection",
     "pt": "Anular pela rejeição"
   },
   "consequences.annul_rejected_invoice.message": {
@@ -51,7 +51,7 @@
   },
   "consequences.annul_rejected_invoice.title": {
     "es": "Anular el comprobante rechazado",
-    "en": "Annul the rejected document",
+    "en": "Void the rejected document",
     "pt": "Anular o comprovante rejeitado"
   },
   "consequences.answer_process_task.confirm": {
@@ -207,7 +207,7 @@
   "consequences.block_user.confirm": {
     "es": "Bloquear y cerrar sesión",
     "en": "Block and sign out",
-    "pt": "Bloquear e terminar sessão"
+    "pt": "Bloquear e encerrar sessões"
   },
   "consequences.block_user.message": {
     "es": "{{name}} deja de poder entrar y se cierran todas sus sesiones ahora mismo.",
@@ -227,7 +227,7 @@
   "consequences.cancel_adjustment.message": {
     "es": "El borrador {{number}} quedará anulado y no moverá existencias.",
     "en": "Draft {{number}} will be voided and will move no stock.",
-    "pt": "O rascunho {{number}} fica anulado e não movimentará existências."
+    "pt": "O rascunho {{number}} fica anulado e não movimentará o estoque."
   },
   "consequences.cancel_adjustment.title": {
     "es": "Anular ajuste",
@@ -337,7 +337,7 @@
   "consequences.cancel_transfer.message": {
     "es": "El borrador {{number}} quedará anulado y no moverá existencias.",
     "en": "Draft {{number}} will be voided and will move no stock.",
-    "pt": "O rascunho {{number}} fica anulado e não movimentará existências."
+    "pt": "O rascunho {{number}} fica anulado e não movimentará o estoque."
   },
   "consequences.cancel_transfer.title": {
     "es": "Anular transferencia",
@@ -467,7 +467,7 @@
   "consequences.delete_ai_conversation.message": {
     "es": "«{{title}}» se borra y no se puede recuperar. Las propuestas que confirmaste se conservan como registro.",
     "en": "“{{title}}” is deleted and cannot be recovered. The proposals you confirmed are kept as a record.",
-    "pt": "«{{title}}» é apagada e não pode ser recuperada. As propostas que você confirmou são conservadas como registro."
+    "pt": "«{{title}}» é apagada e não poderá ser recuperada. As propostas que você confirmou são conservadas como registro."
   },
   "consequences.delete_ai_conversation.title": {
     "es": "Borrar la conversación",
@@ -492,12 +492,12 @@
   "consequences.delete_approval_policy.confirm": {
     "es": "Eliminar política",
     "en": "Delete policy",
-    "pt": "Eliminar política"
+    "pt": "Excluir política"
   },
   "consequences.delete_approval_policy.message": {
     "es": "«{{name}}» se elimina. Los documentos nuevos de ese tipo se registrarán sin aprobación.",
     "en": "“{{name}}” is deleted. New documents of that type will be recorded without approval.",
-    "pt": "«{{name}}» é eliminada. Os documentos novos desse tipo serão registrados sem aprovação."
+    "pt": "«{{name}}» será excluída. Os documentos novos desse tipo serão registrados sem aprovação."
   },
   "consequences.delete_approval_policy.title": {
     "es": "Eliminar política de aprobación",
@@ -507,7 +507,7 @@
   "consequences.delete_bank.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_bank.message": {
     "es": "«{{name}}» saldrá del catálogo.",
@@ -522,12 +522,12 @@
   "consequences.delete_branch.confirm": {
     "es": "Eliminar sucursal",
     "en": "Delete branch",
-    "pt": "Eliminar filial"
+    "pt": "Excluir filial"
   },
   "consequences.delete_branch.message": {
     "es": "«{{name}}» se elimina. Solo es posible si nunca emitió nada; si lo hizo, desactívala.",
     "en": "“{{name}}” is deleted. It is only possible if it never issued anything; if it did, deactivate it.",
-    "pt": "«{{name}}» é eliminada. Só é possível se nunca emitiu nada; se o fez, desative-a."
+    "pt": "«{{name}}» será excluída. Só é possível se nunca emitiu nada; se o fez, desative-a."
   },
   "consequences.delete_branch.title": {
     "es": "Eliminar sucursal",
@@ -537,7 +537,7 @@
   "consequences.delete_currency.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_currency.message": {
     "es": "{{name}} dejará de ofrecerse en los documentos y las cuentas.",
@@ -547,17 +547,17 @@
   "consequences.delete_currency.title": {
     "es": "Eliminar la moneda",
     "en": "Delete the currency",
-    "pt": "Eliminar a moeda"
+    "pt": "Excluir a moeda"
   },
   "consequences.delete_customer.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_customer.message": {
     "es": "«{{name}}» se elimina y no se puede recuperar.",
     "en": "“{{name}}” is deleted and cannot be recovered.",
-    "pt": "«{{name}}» é eliminado e não pode ser recuperado."
+    "pt": "«{{name}}» será excluído e não poderá ser recuperado."
   },
   "consequences.delete_customer.title": {
     "es": "Eliminar cliente",
@@ -567,37 +567,37 @@
   "consequences.delete_department.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_department.message": {
     "es": "«{{name}}» se elimina. Solo es posible si no tiene empleados.",
     "en": "“{{name}}” is deleted. It is only possible if it has no employees.",
-    "pt": "«{{name}}» é eliminado. Só é possível se não tiver funcionários."
+    "pt": "«{{name}}» será excluído. Só é possível se não tiver funcionários."
   },
   "consequences.delete_department.title": {
     "es": "Eliminar departamento",
     "en": "Delete department",
-    "pt": "Eliminar departamento"
+    "pt": "Excluir departamento"
   },
   "consequences.delete_employee.confirm": {
     "es": "Eliminar expediente",
     "en": "Delete file",
-    "pt": "Eliminar processo"
+    "pt": "Excluir ficha"
   },
   "consequences.delete_employee.message": {
     "es": "El expediente de {{name}} se elimina y no se puede recuperar. Si ya no trabaja en la empresa, dale de baja en su lugar.",
     "en": "The file of {{name}} is deleted and cannot be recovered. If they no longer work at the company, end their employment instead.",
-    "pt": "O processo de {{name}} é eliminado e não pode ser recuperado. Se já não trabalha na empresa, registre a saída dele."
+    "pt": "A ficha de {{name}} será excluída e não poderá ser recuperada. Se a pessoa não trabalha mais na empresa, registre o desligamento dela."
   },
   "consequences.delete_employee.title": {
     "es": "Eliminar al empleado",
     "en": "Delete the employee",
-    "pt": "Eliminar o funcionário"
+    "pt": "Excluir o funcionário"
   },
   "consequences.delete_exchange_rate.confirm": {
     "es": "Eliminar tasa",
     "en": "Delete rate",
-    "pt": "Eliminar taxa"
+    "pt": "Excluir taxa"
   },
   "consequences.delete_exchange_rate.message": {
     "es": "Se eliminará la tasa {{pair}} del {{date}}. Los documentos ya registrados conservan la tasa con que se convirtieron.",
@@ -612,27 +612,27 @@
   "consequences.delete_file.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_file.message": {
     "es": "«{{name}}» se borra y no se puede recuperar.",
     "en": "“{{name}}” is deleted and cannot be recovered.",
-    "pt": "«{{name}}» é apagado e não pode ser recuperado."
+    "pt": "«{{name}}» é apagado e não poderá ser recuperado."
   },
   "consequences.delete_file.message_folder": {
     "es": "«{{name}}» se borra con todo lo que contiene y no se puede recuperar.",
     "en": "“{{name}}” is deleted with everything in it and cannot be recovered.",
-    "pt": "«{{name}}» é apagada com tudo o que contém e não pode ser recuperada."
+    "pt": "«{{name}}» é apagada com tudo o que contém e não poderá ser recuperada."
   },
   "consequences.delete_file.title": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir arquivo"
   },
   "consequences.delete_identity_provider.confirm": {
     "es": "Eliminar proveedor",
     "en": "Delete provider",
-    "pt": "Eliminar fornecedor"
+    "pt": "Excluir provedor"
   },
   "consequences.delete_identity_provider.message": {
     "es": "Nadie puede entrar ya con «{{name}}». Quien solo entraba así se queda sin acceso hasta que tenga contraseña. Se te pedirá la tuya.",
@@ -642,27 +642,27 @@
   "consequences.delete_identity_provider.title": {
     "es": "Eliminar el proveedor de identidad",
     "en": "Delete the identity provider",
-    "pt": "Eliminar o fornecedor de identidade"
+    "pt": "Excluir o provedor de identidade"
   },
   "consequences.delete_order.confirm": {
     "es": "Eliminar borrador",
     "en": "Delete draft",
-    "pt": "Eliminar rascunho"
+    "pt": "Excluir rascunho"
   },
   "consequences.delete_order.message": {
     "es": "El borrador {{number}} se elimina y no se puede recuperar.",
     "en": "Draft {{number}} is deleted and cannot be recovered.",
-    "pt": "O rascunho {{number}} é eliminado e não pode ser recuperado."
+    "pt": "O rascunho {{number}} será excluído e não poderá ser recuperado."
   },
   "consequences.delete_order.title": {
     "es": "Eliminar la orden de compra",
     "en": "Delete the purchase order",
-    "pt": "Eliminar a ordem de compra"
+    "pt": "Excluir a ordem de compra"
   },
   "consequences.delete_payroll_concept.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_payroll_concept.message": {
     "es": "«{{name}}» dejará de ofrecerse en las nóminas nuevas. Las ya calculadas lo conservan.",
@@ -672,17 +672,17 @@
   "consequences.delete_payroll_concept.title": {
     "es": "Eliminar concepto",
     "en": "Delete concept",
-    "pt": "Eliminar conceito"
+    "pt": "Excluir conceito"
   },
   "consequences.delete_price_list.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_price_list.message": {
     "es": "«{{name}}» se elimina y no se puede recuperar. Los clientes que la usan pasarán al precio del catálogo.",
     "en": "“{{name}}” is deleted and cannot be recovered. Customers that use it will get the catalogue price.",
-    "pt": "«{{name}}» é eliminada e não pode ser recuperada. Os clientes que a usam passarão ao preço do catálogo."
+    "pt": "«{{name}}» será excluída e não poderá ser recuperada. Os clientes que a usam passarão ao preço do catálogo."
   },
   "consequences.delete_price_list.title": {
     "es": "Eliminar lista de precios",
@@ -692,32 +692,32 @@
   "consequences.delete_process.confirm": {
     "es": "Eliminar borrador",
     "en": "Delete draft",
-    "pt": "Eliminar rascunho"
+    "pt": "Excluir rascunho"
   },
   "consequences.delete_process.message": {
     "es": "Se eliminará «{{name}}» (v{{version}}). Esta acción no se puede deshacer.",
     "en": "“{{name}}” (v{{version}}) will be deleted. This cannot be undone.",
-    "pt": "«{{name}}» (v{{version}}) será eliminado. Esta ação não pode ser anulada."
+    "pt": "«{{name}}» (v{{version}}) será excluído. Esta ação não pode ser desfeita."
   },
   "consequences.delete_process.message_draft": {
     "es": "Se eliminará el borrador v{{version}} de «{{name}}». La versión publicada sigue en uso.",
     "en": "The v{{version}} draft of “{{name}}” will be deleted. The published version stays in use.",
-    "pt": "O rascunho v{{version}} de «{{name}}» será eliminado. A versão publicada continua em uso."
+    "pt": "O rascunho v{{version}} de «{{name}}» será excluído. A versão publicada continua em uso."
   },
   "consequences.delete_process.title": {
     "es": "¿Eliminar el borrador?",
     "en": "Delete the draft?",
-    "pt": "Eliminar o rascunho?"
+    "pt": "Excluir o rascunho?"
   },
   "consequences.delete_product.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_product.message": {
     "es": "«{{name}}» se elimina y no se puede recuperar.",
     "en": "“{{name}}” is deleted and cannot be recovered.",
-    "pt": "«{{name}}» é eliminado e não pode ser recuperado."
+    "pt": "«{{name}}» será excluído e não poderá ser recuperado."
   },
   "consequences.delete_product.title": {
     "es": "Eliminar producto",
@@ -727,57 +727,62 @@
   "consequences.delete_product_category.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_product_category.message": {
     "es": "¿Eliminar la categoría «{{name}}»? Solo es posible si no tiene subcategorías ni productos.",
     "en": "Delete the category “{{name}}”? Only possible if it has no subcategories and no products.",
-    "pt": "Eliminar a categoria «{{name}}»? Só é possível se não tiver subcategorias nem produtos."
+    "pt": "Excluir a categoria «{{name}}»? Só é possível se não tiver subcategorias nem produtos."
   },
   "consequences.delete_product_category.title": {
     "es": "Eliminar categoría",
     "en": "Delete category",
-    "pt": "Eliminar categoria"
+    "pt": "Excluir categoria"
   },
   "consequences.delete_products.confirm": {
     "es": "Eliminar productos",
     "en": "Delete products",
-    "pt": "Eliminar produtos"
+    "pt": "Excluir produtos"
   },
   "consequences.delete_products.message": {
     "es": "Se eliminan los {{count}} productos seleccionados y no se pueden recuperar. Los que ya usa algún documento se quedan.",
     "en": "The {{count}} selected products are deleted and cannot be recovered. Those already used by a document stay.",
-    "pt": "Os {{count}} produtos selecionados são eliminados e não podem ser recuperados. Os que já são usados por algum documento permanecem."
+    "pt": "Os {{count}} produtos selecionados serão excluídos e não poderão ser recuperados. Os que já são usados por algum documento permanecem."
+  },
+  "consequences.delete_products.message_one": {
+    "es": "Se elimina el producto seleccionado y no se puede recuperar. Si ya lo usa algún documento, se queda.",
+    "en": "The selected product is deleted and cannot be recovered. If a document already uses it, it stays.",
+    "pt": "O produto selecionado será excluído e não poderá ser recuperado. Se algum documento já o usa, ele permanece."
   },
   "consequences.delete_products.title": {
     "es": "Eliminar los productos seleccionados",
     "en": "Delete the selected products",
-    "pt": "Eliminar os produtos selecionados"
+    "pt": "Excluir os produtos selecionados"
   },
   "consequences.delete_requisition.confirm": {
     "es": "Eliminar borrador",
     "en": "Delete draft",
-    "pt": "Eliminar rascunho"
+    "pt": "Excluir rascunho"
   },
   "consequences.delete_requisition.message": {
     "es": "El borrador {{number}} se elimina y no se puede recuperar.",
     "en": "Draft {{number}} is deleted and cannot be recovered.",
-    "pt": "O rascunho {{number}} é eliminado e não pode ser recuperado."
+    "pt": "O rascunho {{number}} será excluído e não poderá ser recuperado."
   },
   "consequences.delete_requisition.title": {
     "es": "Eliminar la requisición",
     "en": "Delete the requisition",
-    "pt": "Eliminar a requisição"
+    "pt": "Excluir a requisição"
   },
   "consequences.delete_role.confirm": {
     "es": "Eliminar rol",
     "en": "Delete role",
-    "pt": "Eliminar função"
+    "pt": "Excluir perfil"
   },
   "consequences.delete_role.message": {
     "es": "«{{name}}» se elimina y no se puede recuperar. Se te pedirá la contraseña.",
     "en": "“{{name}}” is deleted and cannot be recovered. You will be asked for your password.",
-    "pt": "«{{name}}» é eliminada e não pode ser recuperada. Sua senha será pedida."
+    "pt": "«{{name}}» será excluído e não poderá ser recuperado. Sua senha será pedida."
   },
   "consequences.delete_role.title": {
     "es": "Eliminar rol",
@@ -787,7 +792,7 @@
   "consequences.delete_sso_domain.confirm": {
     "es": "Eliminar dominio",
     "en": "Delete domain",
-    "pt": "Eliminar domínio"
+    "pt": "Excluir domínio"
   },
   "consequences.delete_sso_domain.message": {
     "es": "Quien tenga un correo de {{domain}} dejará de ir al inicio de sesión de la empresa. Se te pedirá la contraseña.",
@@ -797,17 +802,17 @@
   "consequences.delete_sso_domain.title": {
     "es": "Eliminar el dominio",
     "en": "Delete the domain",
-    "pt": "Eliminar o domínio"
+    "pt": "Excluir o domínio"
   },
   "consequences.delete_supplier.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_supplier.message": {
     "es": "«{{name}}» se elimina y no se puede recuperar.",
     "en": "“{{name}}” is deleted and cannot be recovered.",
-    "pt": "«{{name}}» é eliminado e não pode ser recuperado."
+    "pt": "«{{name}}» será excluído e não poderá ser recuperado."
   },
   "consequences.delete_supplier.title": {
     "es": "Eliminar proveedor",
@@ -817,12 +822,12 @@
   "consequences.delete_tax.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_tax.message": {
     "es": "«{{name}}» se elimina y no se puede recuperar. Los documentos ya emitidos conservan su impuesto.",
     "en": "“{{name}}” is deleted and cannot be recovered. Documents already issued keep their tax.",
-    "pt": "«{{name}}» é eliminado e não pode ser recuperado. Os documentos já emitidos conservam o seu imposto."
+    "pt": "«{{name}}» será excluído e não poderá ser recuperado. Os documentos já emitidos conservam o seu imposto."
   },
   "consequences.delete_tax.title": {
     "es": "Eliminar impuesto",
@@ -832,7 +837,7 @@
   "consequences.delete_tax_jurisdiction.confirm": {
     "es": "Eliminar jurisdicción",
     "en": "Delete jurisdiction",
-    "pt": "Eliminar jurisdição"
+    "pt": "Excluir jurisdição"
   },
   "consequences.delete_tax_jurisdiction.message": {
     "es": "«{{name}}» dejará de ofrecerse en los documentos nuevos. Los ya emitidos no cambian.",
@@ -842,12 +847,12 @@
   "consequences.delete_tax_jurisdiction.title": {
     "es": "Eliminar la jurisdicción",
     "en": "Delete the jurisdiction",
-    "pt": "Eliminar a jurisdição"
+    "pt": "Excluir a jurisdição"
   },
   "consequences.delete_unit.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_unit.message": {
     "es": "«{{name}}» ({{symbol}}) dejará de ofrecerse en los productos y documentos.",
@@ -862,12 +867,12 @@
   "consequences.delete_user.confirm": {
     "es": "Eliminar usuario",
     "en": "Delete user",
-    "pt": "Eliminar usuário"
+    "pt": "Excluir usuário"
   },
   "consequences.delete_user.message": {
     "es": "{{name}} perderá el acceso y su cuenta se elimina. No se puede deshacer. Se te pedirá la contraseña.",
     "en": "{{name}} will lose access and their account is deleted. It cannot be undone. You will be asked for your password.",
-    "pt": "{{name}} perderá o acesso e a sua conta é eliminada. Não pode ser desfeito. Sua senha será pedida."
+    "pt": "{{name}} perderá o acesso e a sua conta será excluída. Não pode ser desfeito. Sua senha será pedida."
   },
   "consequences.delete_user.title": {
     "es": "Eliminar al usuario",
@@ -877,17 +882,17 @@
   "consequences.delete_warehouse.confirm": {
     "es": "Eliminar",
     "en": "Delete",
-    "pt": "Eliminar"
+    "pt": "Excluir"
   },
   "consequences.delete_warehouse.message": {
     "es": "«{{name}}» se elimina con sus ubicaciones. Solo es posible si nunca tuvo movimientos.",
     "en": "“{{name}}” is deleted with its locations. It is only possible if it never had movements.",
-    "pt": "«{{name}}» é eliminado com as suas localizações. Só é possível se nunca teve movimentos."
+    "pt": "«{{name}}» será excluído com as suas localizações. Só é possível se nunca teve movimentos."
   },
   "consequences.delete_warehouse.title": {
     "es": "Eliminar el almacén",
     "en": "Delete the warehouse",
-    "pt": "Eliminar o armazém"
+    "pt": "Excluir o depósito"
   },
   "consequences.delete_webhook.confirm": {
     "es": "Eliminar el webhook",
@@ -907,7 +912,7 @@
   "consequences.delete_withholding_regime.confirm": {
     "es": "Eliminar régimen",
     "en": "Delete regime",
-    "pt": "Eliminar regime"
+    "pt": "Excluir regime"
   },
   "consequences.delete_withholding_regime.message": {
     "es": "«{{name}}» dejará de aplicarse en los pagos y cobros nuevos. Los ya registrados no cambian.",
@@ -917,17 +922,17 @@
   "consequences.delete_withholding_regime.title": {
     "es": "Eliminar el régimen de retención",
     "en": "Delete the withholding regime",
-    "pt": "Eliminar o regime de retenção"
+    "pt": "Excluir o regime de retenção"
   },
   "consequences.discard_invoice_draft.confirm": {
     "es": "Eliminar borrador",
     "en": "Delete draft",
-    "pt": "Eliminar rascunho"
+    "pt": "Excluir rascunho"
   },
   "consequences.discard_invoice_draft.message": {
     "es": "El borrador {{number}} se elimina y no se puede recuperar.",
     "en": "Draft {{number}} is deleted and cannot be recovered.",
-    "pt": "O rascunho {{number}} é eliminado e não pode ser recuperado."
+    "pt": "O rascunho {{number}} será excluído e não poderá ser recuperado."
   },
   "consequences.discard_invoice_draft.title": {
     "es": "Eliminar borrador",
@@ -977,7 +982,7 @@
   "consequences.force_logout.message": {
     "es": "Se cerrarán todas las sesiones de {{name}}. Lo que no haya guardado se pierde; puede volver a entrar.",
     "en": "All sessions of {{name}} will be closed. Whatever is not saved is lost; they can sign in again.",
-    "pt": "Todas as sessões de {{name}} serão fechadas. O que não tiver guardado perde-se; pode voltar a entrar."
+    "pt": "Todas as sessões de {{name}} serão encerradas. O que não tiver sido salvo se perde; a pessoa pode entrar de novo."
   },
   "consequences.force_logout.title": {
     "es": "Cerrar la sesión",
@@ -1035,9 +1040,9 @@
     "pt": "Contabilizar ajuste"
   },
   "consequences.post_adjustment.message": {
-    "es": "Al contabilizar {{number}} se moverán {{lines}} producto(s): faltantes {{shortfall}}, sobrantes {{surplus}}, revaluación {{revaluation}}; efecto neto {{net}}. Se registrará el asiento y el ajuste quedará cerrado: ya no podrás editarlo, solo revertirlo.",
-    "en": "Posting {{number}} moves {{lines}} product(s): shortfalls {{shortfall}}, surpluses {{surplus}}, revaluation {{revaluation}}; net effect {{net}}. The entry is booked and the adjustment can no longer be edited, only reversed.",
-    "pt": "Ao contabilizar {{number}} serão movidos {{lines}} produto(s): faltas {{shortfall}}, sobras {{surplus}}, reavaliação {{revaluation}}; efeito líquido {{net}}. O lançamento será registrado e o ajuste não poderá mais ser editado, apenas revertido."
+    "es": "Al contabilizar {{number}} cambia la existencia de los productos de sus líneas ({{lines}}): faltantes {{shortfall}}, sobrantes {{surplus}}, revaluación {{revaluation}}; efecto neto {{net}}. Se registrará el asiento y el ajuste quedará cerrado: ya no podrás editarlo, solo revertirlo.",
+    "en": "Posting {{number}} changes the stock of the products on its lines ({{lines}}): shortfalls {{shortfall}}, surpluses {{surplus}}, revaluation {{revaluation}}; net effect {{net}}. The entry is booked and the adjustment can no longer be edited, only reversed.",
+    "pt": "Ao contabilizar {{number}} muda o estoque dos produtos de suas linhas ({{lines}}): faltas {{shortfall}}, sobras {{surplus}}, reavaliação {{revaluation}}; efeito líquido {{net}}. O lançamento será registrado e o ajuste não poderá mais ser editado, apenas revertido."
   },
   "consequences.post_adjustment.message_unknown": {
     "es": "Al contabilizar {{number}}, la diferencia de las líneas contadas se calculará contra la existencia del almacén en ese momento. Se registrará el asiento y el ajuste quedará cerrado: ya no podrás editarlo, solo revertirlo.",
@@ -1057,7 +1062,7 @@
   "consequences.post_transfer.message": {
     "es": "Las existencias de {{number}} saldrán de {{from}} y entrarán a {{to}}. Una transferencia contabilizada no se edita.",
     "en": "The stock in {{number}} will leave {{from}} and enter {{to}}. A posted transfer is not edited.",
-    "pt": "As existências de {{number}} sairão de {{from}} e entrarão em {{to}}. Uma transferência contabilizada não se edita."
+    "pt": "O estoque de {{number}} sairá de {{from}} e entrará em {{to}}. Uma transferência contabilizada não pode ser editada."
   },
   "consequences.post_transfer.title": {
     "es": "Contabilizar transferencia",
@@ -1257,7 +1262,7 @@
   "consequences.reject_requisition.message": {
     "es": "Quien pidió {{number}} verá tu motivo, y desde ahí la devuelve a borrador para corregirla.",
     "en": "Whoever requested {{number}} will see your reason, and can take it back to draft to correct it.",
-    "pt": "Quem pediu {{number}} verá o seu motivo e, a partir daí, devolve-a a rascunho para a corrigir."
+    "pt": "Quem pediu {{number}} verá o seu motivo e, a partir daí, poderá devolvê-la a rascunho para corrigi-la."
   },
   "consequences.reject_requisition.reason": {
     "es": "Motivo del rechazo",
@@ -1312,17 +1317,17 @@
   "consequences.remove_avatar.confirm": {
     "es": "Eliminar foto",
     "en": "Delete photo",
-    "pt": "Eliminar foto"
+    "pt": "Remover foto"
   },
   "consequences.remove_avatar.message": {
     "es": "En su lugar se verán tus iniciales. Para recuperarla tendrás que subirla de nuevo.",
     "en": "Your initials will be shown instead. To get it back you will have to upload it again.",
-    "pt": "Em vez dela ver-se-ão as suas iniciais. Para recuperá-la será preciso carregá-la de novo."
+    "pt": "No lugar dela aparecerão as suas iniciais. Para recuperá-la, será preciso enviá-la de novo."
   },
   "consequences.remove_avatar.title": {
     "es": "Eliminar tu foto",
     "en": "Delete your photo",
-    "pt": "Eliminar a sua foto"
+    "pt": "Remover a sua foto"
   },
   "consequences.remove_company_logo.confirm": {
     "es": "Quitar logo",
@@ -1487,7 +1492,7 @@
   "consequences.return_receipt.message": {
     "es": "Saldrán del almacén {{quantity}} de {{description}}, con su documento de devolución. ¿Por qué se devuelve?",
     "en": "{{quantity}} of {{description}} will leave the warehouse, with a return document. Why is it returned?",
-    "pt": "Sairão do armazém {{quantity}} de {{description}}, com o respetivo documento de devolução. Por que se devolve?"
+    "pt": "Sairão do depósito {{quantity}} de {{description}}, com o respectivo documento de devolução. Por que está devolvendo?"
   },
   "consequences.return_receipt.reason": {
     "es": "Motivo de la devolución",
@@ -1572,12 +1577,12 @@
   "consequences.run_replenishment.message": {
     "es": "El agente revisará las existencias y creará órdenes de compra en borrador para lo que falte. No envía nada a los proveedores.",
     "en": "The agent will review the stock and create draft purchase orders for what is needed. It sends nothing to suppliers.",
-    "pt": "O agente verificará as existências e criará ordens de compra em rascunho para o que for necessário. Não envia nada aos fornecedores."
+    "pt": "O agente verificará o estoque e criará ordens de compra em rascunho para o que for necessário. Não envia nada aos fornecedores."
   },
   "consequences.run_replenishment.message_submits": {
     "es": "El agente revisará las existencias, creará órdenes de compra para lo que falte y las enviará a aprobación. No envía nada a los proveedores.",
     "en": "The agent will review the stock, create purchase orders for what is needed and send them for approval. It sends nothing to suppliers.",
-    "pt": "O agente verificará as existências, criará ordens de compra para o que for necessário e enviá-las-á para aprovação. Não envia nada aos fornecedores."
+    "pt": "O agente verificará o estoque, criará ordens de compra para o que for necessário e as enviará para aprovação. Não envia nada aos fornecedores."
   },
   "consequences.run_replenishment.title": {
     "es": "Ejecutar el agente ahora",
@@ -1787,7 +1792,7 @@
   "consequences.void_landed_cost.message": {
     "es": "El costo sale del costo promedio de lo que siga en almacén y el asiento se revierte.",
     "en": "The cost leaves the average cost of what is still in stock, and the entry is reversed.",
-    "pt": "O custo sai do custo médio do que estiver em armazém e o lançamento é revertido."
+    "pt": "O custo sai do custo médio do que estiver no depósito e o lançamento é revertido."
   },
   "consequences.void_landed_cost.reason": {
     "es": "Motivo de la anulación",
@@ -1916,7 +1921,7 @@
   },
   "consequences.withdraw_unsent_invoice.message": {
     "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. Como la autoridad nunca lo recibió, su número lo llevará el próximo comprobante del mismo tipo y no hay que anularlo ante ella.",
-    "en": "The entries of {{number}} are reversed and the goods go back to the warehouse. As the authority never received it, the next document of the same type will carry its number, and nothing has to be annulled with the authority.",
+    "en": "The entries of {{number}} are reversed and the goods go back to the warehouse. As the authority never received it, the next document of the same type will carry its number, and nothing has to be voided with the authority.",
     "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. Como a autoridade nunca o recebeu, o seu número será levado pelo próximo comprovante do mesmo tipo e não é preciso anulá-lo perante ela."
   },
   "consequences.withdraw_unsent_invoice.reason": {

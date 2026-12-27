@@ -167,7 +167,7 @@ export class ContingencyDocumentsComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ fiscalNumber }) => {
-          this.notifications.showSuccess('settings.fiscal.contingency.replaced_one', { number: document.fiscalNumber, replacement: fiscalNumber ?? '—' });
+          this.notifications.showSuccess('settings.fiscal.contingency.document_replaced', { number: document.fiscalNumber, replacement: fiscalNumber ?? '—' });
           this.settled();
         },
         error: (error) => {

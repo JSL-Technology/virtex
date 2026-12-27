@@ -2,7 +2,7 @@
   "reconciliation.account_not_found": {
     "es": "No se encontró la cuenta contable.",
     "en": "The ledger account was not found.",
-    "pt": "A conta contabilística não foi encontrada."
+    "pt": "A conta contábil não foi encontrada."
   },
   "reconciliation.ai_not_available": {
     "es": "El asistente no está disponible en tu plan o no está configurado.",
@@ -48,6 +48,11 @@
     "es": "Quedan {{count}} movimientos del banco sin conciliar ni apartar.",
     "en": "{{count}} bank movements are still neither matched nor set aside.",
     "pt": "Restam {{count}} movimentos do banco sem conciliar nem apartar."
+  },
+  "reconciliation.count_bank_movements_still_neither_matched_one": {
+    "es": "Queda un movimiento del banco sin conciliar ni apartar.",
+    "en": "One bank movement is still neither matched nor set aside.",
+    "pt": "Resta um movimento do banco sem conciliar nem apartar."
   },
   "reconciliation.csv_file_malformed_corrupt_column_mapping": {
     "es": "El formato del archivo CSV no es válido, está corrupto, o el mapeo de columnas es incorrecto.",

@@ -20,9 +20,9 @@ import { ORGANIZATION_SEGMENT, pathWithoutOrganization, slugFromUrl } from '../t
 export const settingsModalRedirectGuard: CanActivateFn = (_route, state: RouterStateSnapshot) => {
   const router = inject(Router);
 
-  // `/settings/my-profile` → `my-profile`; a bare `/settings` opens the first section.
+  // `/settings/my-profile` → `my-profile`; a bare `/settings` opens Settings itself.
   const path = pathWithoutOrganization(state.url).split('?')[0];
-  const section = path.replace(/^\/settings\/?/, '').split('/').filter(Boolean)[0] || 'my-profile';
+  const section = path.replace(/^\/settings\/?/, '').split('/').filter(Boolean)[0];
 
   // The overview of the same company the link names, not whichever one a redirect would pick.
   const slug = slugFromUrl(state.url);

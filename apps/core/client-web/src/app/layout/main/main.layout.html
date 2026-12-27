@@ -548,7 +548,7 @@
 <app-dialog-host></app-dialog-host>
 
 @if (isCopilotOpen()) {
-<app-copilot-panel (dismissed)="closeCopilot()" />
+<app-copilot-panel #copilotPanel (dismissed)="closeCopilot()" />
 }
 
 @if (isShortcutsOpen()) {

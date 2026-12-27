@@ -4,8 +4,6 @@
   //  La zona de subida es la etiqueta entera, no un botón dentro de ella: el
   //  `<input type="file">` nativo se oculta porque su aspecto no se puede
   //  cambiar, y la etiqueta es lo que el navegador ya sabe que lo dispara.
-  .file-input { @include ds.visually-hidden; }
-
   .file-input-label {
     display: flex;
     flex-direction: column;
@@ -29,13 +27,6 @@
       max-height: 12rem;
       border-radius: var(--radius-md);
     }
-  }
-
-  //  El foco vive en el `<input>` oculto, así que el anillo se dibuja sobre la
-  //  etiqueta: sin esto, tabular hasta aquí no se ve.
-  .file-input:focus-visible + .file-input-label {
-    outline: var(--focus-ring-width) solid var(--focus-ring-color);
-    outline-offset: 2px;
   }
 }
 

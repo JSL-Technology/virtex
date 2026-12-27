@@ -14,7 +14,6 @@ import { ReCaptchaV3Service } from 'ng-recaptcha-19';
 import { CountryService, CountryConfig } from '../../../core/services/country.service';
 import { LanguageService } from '../../../core/services/language';
 import { GeoLocationService } from '../../../core/services/geo-location.service';
-import { ConfigService } from '../../../shared/services/config.service';
 import { UsersService } from '../../../core/api/users.service';
 import { signal, computed } from '@angular/core';
 
@@ -76,9 +75,6 @@ class MockGeo {
   getGeoLocation = jest.fn().mockReturnValue(of({ country: 'DO' }));
   checkAndNotifyMismatch = jest.fn();
 }
-class MockConfig {
-  getRegistrationOptions = jest.fn().mockReturnValue(of({ industries: [], companySizes: [] }));
-}
 class MockUsers {
   updateUser = jest.fn().mockReturnValue(of({}));
 }
@@ -116,7 +112,6 @@ describe('RegisterPage — DO fiscal field (production-shaped config)', () => {
         { provide: CountryService, useClass: PreloadedCountryService },
         { provide: LanguageService, useClass: MockLanguage },
         { provide: GeoLocationService, useClass: MockGeo },
-        { provide: ConfigService, useClass: MockConfig },
         { provide: UsersService, useClass: MockUsers },
       ],
     });

@@ -37,7 +37,12 @@
 
       <div class="form-field">
         <label for="countryCode">{{ 'masters.tax_form.country_code_optional' | translate }}</label>
-        <input id="countryCode" formControlName="countryCode" placeholder="DO, US, MX" />
+        <select id="countryCode" formControlName="countryCode">
+          <option value="">{{ 'masters.tax_form.no_country' | translate }}</option>
+          @for (option of countries(); track option.code) {
+            <option [value]="option.code">{{ option.name }}</option>
+          }
+        </select>
       </div>
 
       <div class="form-field">

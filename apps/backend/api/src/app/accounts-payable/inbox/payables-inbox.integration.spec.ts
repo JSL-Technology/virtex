@@ -62,10 +62,10 @@ describeWithDb('la bandeja de Compras', () => {
     });
   });
 
-  it('nombra un borrador sin comprobante por su fecha y su total, no por su id', async () => {
+  it('un borrador sin comprobante no lleva en el título ni su id ni su importe sin formato', async () => {
     const { count, items } = await ask('compras.drafts', viewer());
     expect(count).toBe(1);
-    expect(items[0].titleParams).toEqual({ number: '2026-01-10 · USD 100.00' });
+    expect(items[0]).toMatchObject({ titleKey: 'inbox.payables.draft_bill_unnumbered', titleParams: {}, counterparty: 'QA-Suplidora', amount: 100 });
   });
 
   it('deja las que esperan aprobación a la bandeja de aprobaciones, que ya las enseña', async () => {

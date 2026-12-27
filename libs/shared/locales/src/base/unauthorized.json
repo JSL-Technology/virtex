@@ -50,9 +50,14 @@
     "pt": "Enviar solicitação"
   },
   "unauthorized.request_sent": {
-    "es": "Solicitud enviada a {{count}} administrador(es).",
-    "en": "Request sent to {{count}} administrator(s).",
-    "pt": "Solicitação enviada a {{count}} administrador(es)."
+    "es": "Solicitud enviada a {{count}} administradores.",
+    "en": "Request sent to {{count}} administrators.",
+    "pt": "Solicitação enviada a {{count}} administradores."
+  },
+  "unauthorized.request_sent_one": {
+    "es": "Solicitud enviada a quien administra la empresa.",
+    "en": "Request sent to the company’s administrator.",
+    "pt": "Solicitação enviada a quem administra a empresa."
   },
   "unauthorized.screen_refused": {
     "es": "No tienes permiso para abrir «{{screen}}».",

@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TaxesService, CreateTaxDto, UpdateTaxDto } from '../../../../core/api/taxes.service';
 import { NotificationService } from '../../../../core/services/notification';
+import { CountryNamesService } from '../../../../core/i18n/countries';
 import { TaxType, taxTypeLabel } from '../../../../core/models/tax.model';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
@@ -40,6 +41,7 @@ export class TaxFormPage implements OnInit {
    * abierto es inválido por definición y regañar por ello enseña a no leer los avisos.
    */
   readonly problems = signal<DraftProblem[]>([]);
+  protected readonly countries = inject(CountryNamesService).options;
   /** A rate starts on a date the law sets, usually with no end; the periods only help when it has one. */
   protected readonly validityPresets = VALIDITY_PRESETS;
   cancel(): void {
@@ -106,7 +108,9 @@ export class TaxFormPage implements OnInit {
     }
     this.problems.set([]);
     this.isLoading.set(true);
-    const formValue = this.taxForm.getRawValue();
+    const { countryCode, ...rest } = this.taxForm.getRawValue();
+    // «No country» is the absence of one, which the server takes as null and refuses as ''.
+    const formValue = { ...rest, countryCode: countryCode || null };
     const operation = this.isEditMode()
       ? this.taxesService.updateTax(this.id!, formValue as UpdateTaxDto)
       : this.taxesService.createTax(formValue as CreateTaxDto);
@@ -118,8 +122,8 @@ export class TaxFormPage implements OnInit {
         //  la enfocaría con el documento ya guardado dentro. Ver `TabContext.close`.
         void this.router.navigate(['/masters/taxes']).then(() => this.tab?.close());
       },
-      error: () => {
-        this.notificationService.showError(this.isEditMode() ? 'masters.tax_form.error_updating_tax' : 'masters.tax_form.error_creating_tax');
+      error: (error) => {
+        this.notificationService.showHttpError(error, this.isEditMode() ? 'masters.tax_form.error_updating_tax' : 'masters.tax_form.error_creating_tax');
         this.isLoading.set(false);
       },
     });

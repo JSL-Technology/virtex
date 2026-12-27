@@ -44,7 +44,7 @@
     <div class="doc-view">
       @if (t.lot.status === 'RECALLED') {
         <div class="banner-error" role="status">
-          <strong>{{ 'inventory.lots.recalled_banner' | translate: { quantity: (t.quantityWithCustomers | vxNumber: '1.0-6') } }}</strong>
+          <strong>{{ 'inventory.lots.recalled_banner' | translate: { count: (t.quantityWithCustomers | vxNumber: '1.0-6') } }}</strong>
           @if (t.lot.statusReason) {
             <span>{{ t.lot.statusReason }}</span>
           }
@@ -80,7 +80,7 @@
             <dd>
               {{ t.lot.expiryDate ? (t.lot.expiryDate | vxDate: 'date') : '—' }}
               @if (t.lot.daysToExpiry !== null && !t.lot.expired) {
-                <span class="text-tertiary"> · {{ 'inventory.lots.in_days' | translate: { days: t.lot.daysToExpiry } }}</span>
+                <span class="text-tertiary"> · {{ 'inventory.lots.in_days' | translate: { count: t.lot.daysToExpiry } }}</span>
               }
             </dd>
           </div>

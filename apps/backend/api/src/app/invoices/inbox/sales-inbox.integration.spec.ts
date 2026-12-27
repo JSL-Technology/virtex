@@ -70,7 +70,7 @@ describeWithDb('la bandeja de Ventas', () => {
   });
 
   it('nombra un borrador por su cliente y su fecha, que es lo que lo distingue', async () => {
-    expect((await ask('ventas.drafts', viewer())).items[0].titleParams).toEqual({ number: 'QA-Colmado · 2026-01-10' });
+    expect((await ask('ventas.drafts', viewer())).items[0]).toMatchObject({ titleKey: 'inbox.sales.draft_invoice_unnumbered', titleParams: {} });
   });
 
   it('pide editar para enseñar borradores: quien no puede terminarlos no los tiene pendientes', () => {

@@ -1597,7 +1597,7 @@
   "validation.general_ledger_report.too_many_accounts_requested_single_report": {
     "es": "Se solicitaron demasiadas cuentas para un solo informe.",
     "en": "Too many accounts were requested for a single report.",
-    "pt": "Foram solicitadas demasiadas contas para um único relatório."
+    "pt": "Foram solicitadas contas demais para um único relatório."
   },
   "validation.generate_report.output_format_not_supported": {
     "es": "El formato de salida no está soportado.",

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
+import type { AuditedRecord } from '@virtex/shared/types';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
 import { currentApiKeyId } from '../shared/tenancy/tenant-context';
 
@@ -68,7 +69,7 @@ export class AuditTrailService {
   async record(
     // Null for work no person started: a scheduled report, a system job.
     userId: string | null,
-    entity: string,
+    entity: AuditedRecord,
     entityId: string,
     actionType: ActionType,
     newValue: object,
@@ -122,7 +123,7 @@ export class AuditTrailService {
     event: {
       userId: string | null;
       organizationId: string | null;
-      entity: string;
+      entity: AuditedRecord;
       entityId: string;
       actionType: ActionType;
       newValue: object;

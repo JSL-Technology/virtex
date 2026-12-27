@@ -313,7 +313,7 @@ export class RolesService extends RoleDelegationPort {
                 .getCount();
 
             if (assignedCount > 0) {
-                throw new ForbiddenError('roles.role_assigned_assigned_count_user_cannot', { assignedCount });
+                throw new ForbiddenError('roles.role_assigned_assigned_count_user_cannot', { count: assignedCount });
             }
 
             await manager.getRepository(Role).remove(role);

@@ -47,12 +47,12 @@
   "intercompany.receiving_organization_has_no_default_ledger": {
     "es": "La organización de destino no tiene libro contable por defecto.",
     "en": "The receiving organization has no default ledger.",
-    "pt": "A organização de destino não tem livro contabilístico predefinido."
+    "pt": "A organização de destino não tem livro contábil padrão."
   },
   "intercompany.sending_organization_has_no_default_ledger": {
     "es": "La organización de origen no tiene libro contable por defecto.",
     "en": "The sending organization has no default ledger.",
-    "pt": "A organização de origem não tem livro contabilístico predefinido."
+    "pt": "A organização de origem não tem livro contábil padrão."
   },
   "intercompany.transaction_already_has_destination_entry": {
     "es": "La transacción ya tiene su asiento de destino.",
@@ -62,6 +62,6 @@
   "intercompany.transaction_has_no_destination_account_amount": {
     "es": "La transacción no tiene cuenta ni importe de destino; no se puede contabilizar el otro lado.",
     "en": "The transaction has no destination account or amount; the other side cannot be posted.",
-    "pt": "A transação não tem conta nem montante de destino; o outro lado não pode ser lançado."
+    "pt": "A transação não tem conta nem valor de destino; o outro lado não pode ser lançado."
   }
 }

@@ -82,7 +82,7 @@
   "ledger.collection.early_payment_discount": {
     "es": "Descuento por pronto pago concedido",
     "en": "Early-payment discount granted",
-    "pt": "Desconto de pronto pagamento concedido"
+    "pt": "Desconto por pagamento antecipado concedido"
   },
   "ledger.collection.exchange_difference": {
     "es": "Diferencia cambiaria realizada en el cobro",
@@ -1032,7 +1032,7 @@
   "ledger.vendor_payment.early_payment_discount": {
     "es": "Descuento por pronto pago obtenido",
     "en": "Early-payment discount obtained",
-    "pt": "Desconto de pronto pagamento obtido"
+    "pt": "Desconto por pagamento antecipado obtido"
   },
   "ledger.vendor_payment.exchange_difference": {
     "es": "Diferencia cambiaria realizada en el pago",

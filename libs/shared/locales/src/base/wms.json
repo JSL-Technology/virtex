@@ -12,6 +12,6 @@
   "wms.warehouse_not_found": {
     "es": "No se encontró el almacén \"{{id}}\".",
     "en": "Warehouse \"{{id}}\" was not found.",
-    "pt": "O armazém \"{{id}}\" não foi encontrado."
+    "pt": "O depósito \"{{id}}\" não foi encontrado."
   }
 }

@@ -2,7 +2,6 @@ import { Injectable, computed, inject, isDevMode } from '@angular/core';
 import {
   DateOrder,
   DateSeparator,
-  LanguageCode,
   LocaleTag,
   NUMBER_FORMAT_SYMBOLS,
   isLocalizedName,
@@ -59,7 +58,6 @@ export class FormatService {
   /** Unknown preset names already reported in development, so a list does not repeat it per row. */
   private readonly reportedPresets = new Set<string>();
   private readonly relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
-  private readonly pluralRules = new Map<string, Intl.PluralRules>();
 
   /** Invalidate the memo whenever the locale, the timezone or the chosen format changes. */
   private readonly cacheKey = computed(
@@ -316,28 +314,8 @@ export class FormatService {
   }
 
   // -------------------------------------------------------------------------
-  // Plurals and lists
+  // Lists
   // -------------------------------------------------------------------------
-
-  /**
-   * The CLDR plural category for a count, in the current language.
-   *
-   * Used by the translate pipe's plural helper so a catalogue can carry `_one` / `_other` (and
-   * `_many` where a language has one) instead of a ternary in a template. Spanish and English
-   * have two forms, Portuguese two, but the categories are not the same set and the boundaries
-   * differ — `1.5` is `other` in English and `one` in Portuguese. Hand-written pluralisation gets
-   * this wrong in exactly the cases nobody tests.
-   */
-  pluralCategory(count: number, language?: LanguageCode): Intl.LDMLPluralRule {
-    const locale = language ?? this.store.locale();
-    const key = `plural|${locale}`;
-    let rules = this.pluralRules.get(key);
-    if (!rules) {
-      rules = new Intl.PluralRules(locale);
-      this.pluralRules.set(key, rules);
-    }
-    return rules.select(count);
-  }
 
   /** "a, b y c" / "a, b and c" — the conjunction and the serial comma come from CLDR. */
   list(items: readonly string[], type: 'conjunction' | 'disjunction' = 'conjunction'): string {
@@ -366,7 +344,6 @@ export class FormatService {
     this.numberFormatters.clear();
     this.dateFormatters.clear();
     this.relativeFormatters.clear();
-    this.pluralRules.clear();
   }
 
   /**

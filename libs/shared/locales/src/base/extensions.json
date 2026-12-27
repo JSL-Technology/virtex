@@ -7,7 +7,7 @@
   "extensions.code_or_valid_pluginname_required": {
     "en": "Provide either the code or a valid extension name.",
     "es": "Indica el código o un nombre de extensión válido.",
-    "pt": "Indica o código ou um nome de extensão válido."
+    "pt": "Informe o código ou um nome de extensão válido."
   },
   "extensions.code_passes_admission_pipeline_sbom_heuristics": {
     "es": "El código pasa por el proceso de admisión (SBOM, heurísticas, políticas) y se firma antes de poder ejecutarse.",
@@ -105,7 +105,7 @@
   "extensions.named_plugin_not_found": {
     "en": "We could not find the extension “{{pluginName}}”.",
     "es": "No encontramos la extensión «{{pluginName}}».",
-    "pt": "Não encontrámos a extensão «{{pluginName}}»."
+    "pt": "Não encontramos a extensão «{{pluginName}}»."
   },
   "extensions.none_enabled": {
     "es": "Tu empresa no tiene ninguna extensión de interfaz activada.",
@@ -156,7 +156,7 @@
   "extensions.plugin_not_found": {
     "en": "We could not find that extension.",
     "es": "No encontramos la extensión.",
-    "pt": "Não encontrámos essa extensão."
+    "pt": "Não encontramos essa extensão."
   },
   "extensions.plugin_revoked": {
     "en": "That extension has been revoked and cannot run.",
@@ -227,9 +227,14 @@
     "literal": "v{{version}}"
   },
   "extensions.version_count": {
-    "es": "{{count}} versión(es)",
-    "en": "{{count}} version(s)",
-    "pt": "{{count}} versão(ões)"
+    "es": "{{count}} versiones",
+    "en": "{{count}} versions",
+    "pt": "{{count}} versões"
+  },
+  "extensions.version_count_one": {
+    "es": "{{count}} versión",
+    "en": "{{count}} version",
+    "pt": "{{count}} versão"
   },
   "extensions.version_not_consented": {
     "es": "Tu empresa no ha dado su consentimiento a la versión {{version}} de esta extensión.",
@@ -239,6 +244,6 @@
   "extensions.version_not_found": {
     "en": "We could not find that version of the extension.",
     "es": "No encontramos esa versión de la extensión.",
-    "pt": "Não encontrámos essa versão da extensão."
+    "pt": "Não encontramos essa versão da extensão."
   }
 }

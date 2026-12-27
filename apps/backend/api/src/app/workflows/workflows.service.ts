@@ -172,7 +172,7 @@ export class WorkflowsService {
     if (pending > 0) {
       // They could still be decided —each runs on the chain it started on— but under a policy that
       // no longer exists. Whoever deletes it decides those first.
-      throw new BadRequestError('workflows.policy_cannot_deleted_has_pending_pending', { pending });
+      throw new BadRequestError('workflows.policy_cannot_deleted_has_pending_pending', { count: pending });
     }
     await this.dataSource.transaction(async (manager) => {
       const result = await manager.delete(ApprovalPolicy, { id: policyId, organizationId });

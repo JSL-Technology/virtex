@@ -102,7 +102,7 @@
   "inbound_mail.bill_reason.document_number": {
     "es": "Número de documento a revisar",
     "en": "Document number to check",
-    "pt": "Número de documento a rever"
+    "pt": "Número de documento a revisar"
   },
   "inbound_mail.bill_reason.no_total": {
     "es": "Falta fecha o total",
@@ -192,7 +192,7 @@
   "inbound_mail.mailboxes_help": {
     "es": "Direcciones a las que tus proveedores y clientes pueden escribir. Lo que llega se convierte en borradores que una persona aprueba; nada se contabiliza ni se envía solo.",
     "en": "Addresses your suppliers and customers can write to. What arrives becomes drafts for a person to review; nothing is posted or sent on its own.",
-    "pt": "Endereços para onde os seus fornecedores e clientes podem escrever. O que chega torna-se rascunhos para uma pessoa rever; nada é contabilizado nem enviado sozinho."
+    "pt": "Endereços para onde os seus fornecedores e clientes podem escrever. O que chega torna-se rascunhos para uma pessoa revisar; nada é contabilizado nem enviado sozinho."
   },
   "inbound_mail.mailboxes_title": {
     "es": "Correo entrante",
@@ -262,7 +262,7 @@
   "inbound_mail.processing_failed": {
     "es": "No se pudo procesar el mensaje. Puedes reintentarlo.",
     "en": "The message could not be processed. You can retry it.",
-    "pt": "Não foi possível processar a mensagem. Pode tentar novamente."
+    "pt": "Não foi possível processar a mensagem. Você pode tentar novamente."
   },
   "inbound_mail.purpose.bills": {
     "es": "Facturas de proveedor",
@@ -302,7 +302,7 @@
   "inbound_mail.review": {
     "es": "Revisar",
     "en": "Review",
-    "pt": "Rever"
+    "pt": "Revisar"
   },
   "inbound_mail.rotate": {
     "es": "Cambiar dirección",
@@ -337,7 +337,7 @@
   "inbound_mail.status.needs_review": {
     "es": "Por revisar",
     "en": "To review",
-    "pt": "Por rever"
+    "pt": "A revisar"
   },
   "inbound_mail.status.processed": {
     "es": "Listo",
@@ -347,7 +347,7 @@
   "inbound_mail.status.processing": {
     "es": "Procesando",
     "en": "Processing",
-    "pt": "A processar"
+    "pt": "Processando"
   },
   "inbound_mail.status.received": {
     "es": "Recibido",

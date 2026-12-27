@@ -126,7 +126,7 @@ const SEARCH_DEBOUNCE_MS = 300;
                     @case ('RUNNING') {
                       {{ steps(run) }}
                       @if (run.openTaskCount) {
-                        <span class="wfr__sub">{{ 'workflow_engine.instances.open_tasks' | vxPluralKey: run.openTaskCount | translate: { count: run.openTaskCount } }}</span>
+                        <span class="wfr__sub">{{ 'workflow_engine.instances.open_tasks' | translate: { count: run.openTaskCount } }}</span>
                       }
                     }
                     @case ('COMPLETED') { {{ run.result || ('workflow_engine.instance_status.completed' | translate) }} }

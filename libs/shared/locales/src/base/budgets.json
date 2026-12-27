@@ -74,6 +74,11 @@
     "en": "{{count}} budgets created.",
     "pt": "{{count}} orçamentos criados."
   },
+  "budgets.form.copied_one": {
+    "es": "Se creó un presupuesto.",
+    "en": "One budget was created.",
+    "pt": "Um orçamento criado."
+  },
   "budgets.form.copy": {
     "es": "Copiar a otros meses",
     "en": "Copy to other months",
@@ -83,6 +88,11 @@
     "es": "Copiar a {{count}} meses",
     "en": "Copy to {{count}} months",
     "pt": "Copiar para {{count}} meses"
+  },
+  "budgets.form.copy_confirm_one": {
+    "es": "Copiar a un mes",
+    "en": "Copy to one month",
+    "pt": "Copiar para um mês"
   },
   "budgets.form.copy_factor": {
     "es": "Factor",

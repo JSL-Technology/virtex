@@ -16,10 +16,10 @@ export interface SettingsAddress {
 
 const PREFIX = 'settings';
 
-/** `billing` → `settings/billing`, for `[fragment]` and `navigate([], { fragment })`. */
-export function settingsFragment(section: string, options: { action?: string | null; data?: Readonly<Record<string, string>> } = {}): string {
+/** `billing` → `settings/billing`, for `[fragment]` and `navigate([], { fragment })`; without one, Settings itself. */
+export function settingsFragment(section?: string, options: { action?: string | null; data?: Readonly<Record<string, string>> } = {}): string {
   const data = new URLSearchParams(options.data).toString();
-  return `${PREFIX}/${section}${options.action ? `/${options.action}` : ''}${data ? `?${data}` : ''}`;
+  return `${PREFIX}${section ? `/${section}` : ''}${options.action ? `/${options.action}` : ''}${data ? `?${data}` : ''}`;
 }
 
 /** What a fragment asks of settings, with or without its `#`; null when it is about something else. */
@@ -27,7 +27,7 @@ export function readSettingsFragment(fragment: string | null | undefined): Setti
   const [path, data = ''] = splitOnce((fragment ?? '').replace(/^#/, ''), '?');
   const [prefix, section, ...rest] = path.split('/');
   if (prefix !== PREFIX) return null;
-  return { section: section || 'my-profile', action: rest.filter(Boolean).join('/') || null, data: Object.fromEntries(new URLSearchParams(data)) };
+  return { section: section || null, action: rest.filter(Boolean).join('/') || null, data: Object.fromEntries(new URLSearchParams(data)) };
 }
 
 /** The section open in this address, if settings is. */

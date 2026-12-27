@@ -138,6 +138,16 @@ export class DataImportsPage implements OnInit {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
     input.value = '';
+    this.take(file);
+  }
+
+  /** The browser's own answer to a dropped file is to leave the application and open it. */
+  onFileDropped(event: DragEvent): void {
+    event.preventDefault();
+    if (this.selectedDataset()) this.take(event.dataTransfer?.files[0] ?? null);
+  }
+
+  private take(file: File | null): void {
     this.report.set(null);
     if (!file) return;
     if (!/\.(csv|xlsx)$/i.test(file.name)) {

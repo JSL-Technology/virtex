@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, HostListener, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Building2, CalendarCheck, CalendarX, Coins, Wifi, WifiOff, LoaderCircle, TriangleAlert } from 'lucide-angular';
 import { AuthService } from '../../core/services/auth';
 import { StatusBarService } from './status-bar.service';
@@ -23,7 +23,7 @@ import { JobsPanelService } from '../../core/jobs/jobs-panel.service';
 @Component({
   selector: 'app-status-bar',
   standalone: true,
-  imports: [CommonModule, TranslateModule, LucideAngularModule],
+  imports: [CommonModule, TranslateModule, LucideAngularModule, ...FORMAT_PIPES],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './status-bar.component.html',
   styleUrls: ['./status-bar.component.scss'],
@@ -59,8 +59,8 @@ export class StatusBarComponent implements OnInit {
 
   protected readonly periodOpen = computed(() => this.period()?.status === 'OPEN');
 
-  /** `2026-09` — the month, not a formatted date: the reader's locale spells it, not the server. */
-  protected readonly periodLabel = computed(() => this.period()?.startDate?.slice(0, 7) ?? null);
+  /** Its first day, for the view to write the month as the reader does. */
+  protected readonly periodStart = computed(() => this.period()?.startDate?.slice(0, 10) ?? null);
 
   /**
    * The connection, live.

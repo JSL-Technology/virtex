@@ -276,13 +276,13 @@ export class MainLayout implements OnInit {
 
   private readonly settingsAddress = computed(() => readSettingsFragment(this.currentFragment()));
   readonly isSettingsOpen = computed(() => this.settingsAddress() !== null);
-  /** `section` or `section/action`: what the link brought for it is read by the section itself. */
+  /** `section`, `section/action` or nothing: what the link brought for it is read by the section itself. */
   readonly settingsSection = computed(() => {
     const address = this.settingsAddress();
-    return address ? [address.section, address.action].filter(Boolean).join('/') : 'my-profile';
+    return [address?.section, address?.action].filter(Boolean).join('/');
   });
 
-  openSettings(section = 'my-profile'): void {
+  openSettings(section?: string): void {
     void this.router.navigate([], { fragment: settingsFragment(section), queryParamsHandling: 'preserve' });
   }
 
@@ -394,11 +394,20 @@ export class MainLayout implements OnInit {
     () => this.authService.hasPermissions(['ai_copilot:use']) && this.authService.hasFeature('ai_assistant'),
   );
 
+  private readonly copilotPanel = viewChild<unknown, ElementRef<HTMLElement>>('copilotPanel', { read: ElementRef });
+  /** What had the focus when the panel opened: a button of the bar, or the field a shortcut was pressed in. */
+  private copilotOpener: Element | null = null;
+
   toggleCopilot(): void {
-    this.isCopilotOpen.update((open) => !open);
+    if (this.isCopilotOpen()) return this.closeCopilot();
+    this.copilotOpener = document.activeElement;
+    this.isCopilotOpen.set(true);
   }
 
+  /** The focus goes back to where it was, unless the person already took it out of the panel. */
   closeCopilot(): void {
+    const inside = this.copilotPanel()?.nativeElement.contains(document.activeElement);
+    if (inside && this.copilotOpener instanceof HTMLElement) this.copilotOpener.focus();
     this.isCopilotOpen.set(false);
   }
 

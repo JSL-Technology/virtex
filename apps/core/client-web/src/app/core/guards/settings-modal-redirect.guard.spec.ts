@@ -29,9 +29,9 @@ describe('settingsModalRedirectGuard', () => {
     opened(['/', 'e', 'nortex', 'overview'], 'settings/audit-trail');
   });
 
-  it('opens the first section for a bare settings URL', () => {
+  it('opens Settings itself for a bare settings URL', () => {
     visit('/e/nortex/settings');
-    opened(['/', 'e', 'nortex', 'overview'], 'settings/my-profile');
+    opened(['/', 'e', 'nortex', 'overview'], 'settings');
   });
 
   it('still reads a URL saved before companies were in the path', () => {

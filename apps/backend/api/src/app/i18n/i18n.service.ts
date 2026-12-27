@@ -9,7 +9,9 @@ import {
   isLocalizedName,
   localizedNameIn,
   MESSAGE_KEY_SHAPE,
+  hasPluralForms,
   normalizeKey,
+  pluralKey,
   type LocalizedName,
 } from '@virtex/shared/types';
 import { currentLanguage, currentLocaleContext } from './request-locale';
@@ -100,7 +102,7 @@ export class I18nService {
     options: { locale?: LocaleTag } = {},
   ): string {
     const canonical = this.canonical(key);
-    const resolvedKey = this.applyPlural(canonical, language, params);
+    const resolvedKey = pluralKey(canonical, params['count'], language, (candidate) => !!this.tables[language]?.has(candidate));
     const locale = options.locale;
 
     const template =
@@ -252,7 +254,7 @@ export class I18nService {
   /** True when the key exists in any catalogue — used by the exception filter to tell a key from a sentence. */
   has(key: string): boolean {
     const canonical = this.canonical(key);
-    return this.tables[DEFAULT_LANGUAGE].has(canonical) || this.hasPluralForms(canonical);
+    return this.tables[DEFAULT_LANGUAGE].has(canonical) || hasPluralForms(canonical, (candidate) => this.tables[DEFAULT_LANGUAGE].has(candidate));
   }
 
   /**
@@ -284,38 +286,6 @@ export class I18nService {
     return [...(this.tables[language]?.keys() ?? [])];
   }
 
-  /**
-   * Append the CLDR plural category when the caller passed a `count`.
-   *
-   * `INVOICE.OVERDUE_DAYS` with `{ count: 1 }` looks for `INVOICE.OVERDUE_DAYS_one` first, then
-   * falls back to the bare key. Which categories a language has is CLDR's business: Spanish and
-   * English have `one`/`other`, Portuguese has `one`/`many`/`other`, and `1.5` is `other` in
-   * English but `one` in Portuguese — the class of detail that hand-written pluralisation gets
-   * wrong in exactly the cases nobody writes a test for.
-   */
-  private applyPlural(
-    key: string,
-    language: LanguageCode,
-    params: Record<string, unknown>,
-  ): string {
-    const count = params['count'];
-    if (typeof count !== 'number' || !Number.isFinite(count)) return key;
-
-    const category = new Intl.PluralRules(language).select(count);
-    const candidate = `${key}_${category}`;
-    if (this.tables[language]?.has(candidate)) return candidate;
-
-    const fallback = `${key}_other`;
-    return this.tables[language]?.has(fallback) ? fallback : key;
-  }
-
-  private hasPluralForms(key: string): boolean {
-    const table = this.tables[DEFAULT_LANGUAGE];
-    for (const suffix of ['_zero', '_one', '_two', '_few', '_many', '_other']) {
-      if (table.has(`${key}${suffix}`)) return true;
-    }
-    return false;
-  }
 }
 
 /**

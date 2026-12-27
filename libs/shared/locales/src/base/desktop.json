@@ -50,22 +50,22 @@
   "desktop.update.check_failed": {
     "es": "No se pudo comprobar si hay actualizaciones. Revisa tu conexión e inténtalo de nuevo.",
     "en": "Could not check for updates. Check your connection and try again.",
-    "pt": "Não foi possível procurar atualizações. Verifique a ligação e tente novamente."
+    "pt": "Não foi possível procurar atualizações. Verifique a conexão e tente novamente."
   },
   "desktop.update.later": {
     "es": "Al cerrar la aplicación",
     "en": "When I quit",
-    "pt": "Ao fechar a aplicação"
+    "pt": "Ao fechar o aplicativo"
   },
   "desktop.update.managed_by_organization": {
     "es": "Las actualizaciones de esta aplicación las gestiona tu organización.",
     "en": "Updates for this application are managed by your organization.",
-    "pt": "As atualizações desta aplicação são geridas pela sua organização."
+    "pt": "As atualizações deste aplicativo são gerenciadas pela sua organização."
   },
   "desktop.update.mandatory_message": {
     "es": "La versión {{version}} corrige un problema importante y es obligatoria. Guarda tu trabajo y reinicia para instalarla.",
     "en": "Version {{version}} fixes an important problem and is required. Save your work and restart to install it.",
-    "pt": "A versão {{version}} corrige um problema importante e é obrigatória. Salve o seu trabalho e reinicie para a instalar."
+    "pt": "A versão {{version}} corrige um problema importante e é obrigatória. Salve o seu trabalho e reinicie para instalá-la."
   },
   "desktop.update.ready_message": {
     "es": "La versión {{version}} está descargada y verificada.",
@@ -85,7 +85,7 @@
   "desktop.update.restart_detail": {
     "es": "Al reiniciar se cierra la aplicación. Si estás en medio de una venta o de un documento, termínalo primero.",
     "en": "Restarting closes the application. If you are in the middle of a sale or a document, finish it first.",
-    "pt": "Reiniciar fecha a aplicação. Se estiver a meio de uma venda ou de um documento, termine-o primeiro."
+    "pt": "Reiniciar fecha o aplicativo. Se você estiver no meio de uma venda ou de um documento, termine-o primeiro."
   },
   "desktop.update.restart_now": {
     "es": "Reiniciar ahora",

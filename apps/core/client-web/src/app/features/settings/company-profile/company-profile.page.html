@@ -26,7 +26,7 @@
                         <select id="industry" formControlName="industry">
                             <option value="">{{ 'register.select_your_industry' | translate }}</option>
                             @for (ind of industries; track ind) {
-                                <option [value]="ind">{{ 'register.industries.' + ind.toLowerCase() | translate }}</option>
+                                <option [value]="ind">{{ 'register.industries.' + ind | translate }}</option>
                             }
                             @if (industryIsCustom()) {
                                 <option [value]="profileForm.get('industry')?.value">{{ profileForm.get('industry')?.value }}</option>

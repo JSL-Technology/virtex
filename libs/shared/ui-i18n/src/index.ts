@@ -29,4 +29,5 @@ export * from './lib/authority-messages';
 export * from './lib/regional-catalogue';
 export * from './lib/regional-locale.effect';
 export * from './lib/error-key';
+export * from './lib/reader-language.interceptor';
 export * from './lib/translate.module';

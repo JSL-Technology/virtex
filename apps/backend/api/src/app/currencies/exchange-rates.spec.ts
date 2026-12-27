@@ -564,7 +564,7 @@ describeWithDb('exchange rates', () => {
         tenantA.id,
       );
       // The interceptor interpolates `messageParams`; the count next to the key was never read.
-      expect(result).toMatchObject({ messageKey: 'currencies.exchange_rates_imported', messageParams: { imported: 1 } });
+      expect(result).toMatchObject({ messageKey: 'currencies.exchange_rates_imported', messageParams: { count: 1 } });
     });
   });
 

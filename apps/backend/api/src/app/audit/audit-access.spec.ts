@@ -9,7 +9,7 @@ import { AuditTrailService } from './audit.service';
 @Controller('reports')
 class ReportsController {
   @Get(':id/file')
-  @AuditAccess({ entity: 'report', action: 'EXPORT', identifiers: ['id', 'period', 'absent'] })
+  @AuditAccess({ entity: 'fiscal_return', action: 'EXPORT', identifiers: ['id', 'period', 'absent'] })
   file(@Param('id') id: string) {
     if (id === 'refused') throw new Error('refused');
     return { id };
@@ -50,7 +50,7 @@ describe('@AuditAccess', () => {
   it('records who took what, and which one', async () => {
     expect(await get('/reports/7/file?period=2026-12')).toBe(200);
     expect(record).toHaveBeenCalledTimes(1);
-    expect(record).toHaveBeenCalledWith('u1', 'report', 'report', 'EXPORT', { action: 'export', endpoint: 'GET /reports/7/file?period=2026-12', id: '7', period: '2026-12' }, undefined, expect.any(String), 'o1');
+    expect(record).toHaveBeenCalledWith('u1', 'fiscal_return', 'fiscal_return', 'EXPORT', { action: 'export', endpoint: 'GET /reports/7/file?period=2026-12', id: '7', period: '2026-12' }, undefined, expect.any(String), 'o1');
   });
 
   it('records nothing for a refused request, one nobody is behind, or an endpoint that does not ask', async () => {

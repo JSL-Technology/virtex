@@ -88,10 +88,10 @@
               </div>
               @if (canEdit()) {
                 <div class="logo-actions">
-                  <label class="secondary-button" for="logoFile" [class.is-busy]="uploading()">
+                  <label class="secondary-button" [class.is-busy]="uploading()">
+                    <input type="file" id="logoFile" class="sr-only" (change)="onFileSelected($event)" accept="image/png, image/jpeg, image/webp" [disabled]="uploading()">
                     {{ (brandingService.logoUrl() ? 'settings.branding.replace_logo' : 'settings.branding.upload_logo') | translate }}
                   </label>
-                  <input type="file" id="logoFile" class="sr-only" (change)="onFileSelected($event)" accept="image/png, image/jpeg, image/webp" [disabled]="uploading()">
                   @if (brandingService.logoUrl()) {
                     <button type="button" class="text-button text-button--danger" (click)="removeLogo()">
                       <lucide-icon [img]="RemoveIcon" size="14" aria-hidden="true" />

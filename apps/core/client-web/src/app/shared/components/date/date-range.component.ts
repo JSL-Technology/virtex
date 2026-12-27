@@ -27,7 +27,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, ControlContainer, ControlValueAccessor, NgControl, Validators } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import { FormatService, LocaleStore, TranslateModule, VxPluralKeyPipe } from '@virtex/shared/ui-i18n';
+import { FormatService, LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { CalendarRange, LucideAngularModule, X } from 'lucide-angular';
 import { filter, map, merge } from 'rxjs';
 import {
@@ -128,7 +128,7 @@ let nextId = 0;
 @Component({
   selector: 'vx-date-range',
   standalone: true,
-  imports: [CdkTrapFocus, LucideAngularModule, TranslateModule, VxPluralKeyPipe, VxRangeCalendarComponent],
+  imports: [CdkTrapFocus, LucideAngularModule, TranslateModule, VxRangeCalendarComponent],
   templateUrl: './date-range.component.html',
   styleUrls: ['./date-range.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

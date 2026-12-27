@@ -166,11 +166,7 @@
       }
       @if (!lastInvalid()) {
         <p class="unused__summary">
-          @if (count() === 1) {
-            {{ 'settings.fiscal.unused.summary_one' | translate: { number: stretch.firstNumber } }}
-          } @else {
-            {{ 'settings.fiscal.unused.summary' | translate: { count: (count() | vxNumber: '1.0-0'), first: stretch.firstNumber, last: written(stretch, last()) } }}
-          }
+          {{ 'settings.fiscal.unused.summary' | translate: { count: (count() | vxNumber: '1.0-0'), first: stretch.firstNumber, last: written(stretch, last()) } }}
         </p>
       }
       @if (leavesNone()) {

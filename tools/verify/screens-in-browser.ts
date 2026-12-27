@@ -23,9 +23,9 @@ import { join } from 'node:path';
 import { cpus } from 'node:os';
 import type { Browser, Page } from 'puppeteer';
 import { bootApplication, qaCompanySession } from './support/qa-company-session';
-import { axeViolations, confirmPassword, enterCompany, openBrowser, openPage, serveClient, settled, type AxeViolation } from './support/client-in-browser';
+import { axeViolations, confirmPassword, enterCompany, openBrowser, openPage, serveClient, settled, takeUntranslated, type AxeViolation } from './support/client-in-browser';
 import { fillDemoCompany, type DemoRecords } from './support/demo-company';
-import { PHONE, cutAtTheEdge, headingOf, headingProblem, type Heading, type ScreenKind } from './support/page-layout';
+import { PHONE, cutAtTheEdge, filePickersOutOfReach, headingOf, headingProblem, type Heading, type ScreenKind } from './support/page-layout';
 
 // Cien pantallas en un minuto desde una sola dirección: el tope por visitante no es lo que se prueba aquí.
 process.env.THROTTLE_LIMIT ??= '100000';
@@ -166,6 +166,10 @@ async function audit(page: Page, screen: Screen): Promise<Violation[]> {
       .map((notice) => (notice.textContent ?? '').replace(/\s+/g, ' ').trim()),
   );
   if (unread.length) found.push({ screen: screen.name, path: screen.path, theme: 'lectura', rule: 'unread', help: 'The screen says it could not read something', nodes: unread.length, example: unread.join('\n      ') });
+  const missing = takeUntranslated(page);
+  if (missing.length) found.push({ screen: screen.name, path: screen.path, theme: 'textos', rule: 'untranslated', help: 'The screen asks for a text no catalogue has', nodes: missing.length, example: missing.slice(0, 5).join('\n      ') });
+  const pickers = await filePickersOutOfReach(page);
+  if (pickers.length) found.push({ screen: screen.name, path: screen.path, theme: 'teclado', rule: 'file-picker', help: 'A file cannot be chosen with the keyboard, or the focus is not seen (WCAG 2.1.1, 2.4.7)', nodes: pickers.length, example: pickers.join('\n      ') });
   const heading = await headingOf(page);
   headings.set(screen.path, heading);
   const problem = headingProblem(heading, screen.kind);

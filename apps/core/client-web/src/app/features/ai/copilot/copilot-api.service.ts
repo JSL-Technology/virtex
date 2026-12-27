@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, firstValueFrom } from 'rxjs';
 import { Consent } from '@virtex/shared/types';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../../environments/environment';
 import { readCsrfCookie } from '../../../core/auth/csrf-token';
 
@@ -135,6 +136,7 @@ export class CopilotRequestError extends Error {
 @Injectable({ providedIn: 'root' })
 export class CopilotApiService {
   private readonly http = inject(HttpClient);
+  private readonly locale = inject(LocaleStore);
   private readonly url = `${environment.apiUrl}/ai/copilot`;
 
   conversations(): Observable<CopilotConversation[]> {
@@ -235,7 +237,12 @@ export class CopilotApiService {
   }
 
   private post(conversationId: string, text: string, signal: AbortSignal): Promise<Response> {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      // `fetch` goes around the interceptors, this one included.
+      'Accept-Language': this.locale.language(),
+    };
     const csrf = readCsrfCookie();
     if (csrf) headers['X-XSRF-TOKEN'] = csrf;
     return fetch(`${this.url}/conversations/${conversationId}/messages`, {

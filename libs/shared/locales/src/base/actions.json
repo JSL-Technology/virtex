@@ -95,9 +95,14 @@
     "pt": "Selecionar tudo"
   },
   "actions.selected_n": {
-    "en": "{{n}} selected",
-    "es": "{{n}} seleccionado(s)",
-    "pt": "{{n}} selecionado(s)"
+    "es": "{{count}} seleccionados",
+    "en": "{{count}} selected",
+    "pt": "{{count}} selecionados"
+  },
+  "actions.selected_n_one": {
+    "es": "{{count}} seleccionado",
+    "en": "{{count}} selected",
+    "pt": "{{count}} selecionado"
   },
   "actions.selection": {
     "en": "Selection",

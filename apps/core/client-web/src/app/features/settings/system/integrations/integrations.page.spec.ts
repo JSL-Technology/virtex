@@ -51,7 +51,7 @@ describe('IntegrationSettingsPage', () => {
     const page = create(['extensions:view', 'settings:edit_company', 'taxes:view']);
     http.expectOne((r) => r.url.endsWith('/einvoicing/regime/settings')).flush(null);
 
-    expect(card(page, 'extensions')).toMatchObject({ state: 'active', params: { enabled: 2 }, link: '/acme/extensions' });
+    expect(card(page, 'extensions')).toMatchObject({ state: 'active', params: { count: 2 }, link: '/acme/extensions' });
     expect(card(page, 'sso').state).toBe('inactive');
     expect(card(page, 'einvoicing').state).toBe('inactive');
     expect(page.statusKey(card(page, 'extensions'))).toBe('settings.integrations.extensions.active');

@@ -128,10 +128,10 @@
       <section class="doc-card rate-panel">
         <h2 class="form-section-title">{{ 'currencies.rates.import_title' | translate }}</h2>
         <p class="section-note">{{ 'currencies.rates.import_hint' | translate }}</p>
-        <label class="field" for="rate-file">
-          <span>{{ 'currencies.rates.import_file' | translate }}</span>
-          <input id="rate-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" (change)="onFile($event)" />
-        </label>
+        <div class="field" role="group" [attr.aria-label]="'currencies.rates.import_file' | translate">
+          <span class="field-label">{{ 'currencies.rates.import_file' | translate }}</span>
+          <vx-file-input accept=".csv,.tsv,.txt,text/csv,text/plain" (changed)="onFile($event)" />
+        </div>
         <label class="field" for="rate-paste">
           <span>{{ 'currencies.rates.import_paste' | translate }}</span>
           <textarea id="rate-paste" rows="6" [ngModel]="importText()" (ngModelChange)="importText.set($event)"></textarea>

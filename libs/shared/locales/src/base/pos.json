@@ -2,7 +2,7 @@
   "pos.accounting_setup_incomplete": {
     "en": "The till cannot post this sale: configure the cash, bank, sales revenue and output tax accounts in Settings › Default accounts.",
     "es": "La caja no puede contabilizar esta venta: configura las cuentas de caja, banco, ingresos por ventas e impuesto por pagar en Configuración › Cuentas predeterminadas.",
-    "pt": "O caixa não pode contabilizar esta venda: configure as contas de caixa, banco, receita de vendas e imposto em Configurações › Contas predefinidas."
+    "pt": "O caixa não pode contabilizar esta venda: configure as contas de caixa, banco, receita de vendas e imposto em Configurações › Contas padrão."
   },
   "pos.actions": {
     "es": "Acciones de la caja",
@@ -147,7 +147,7 @@
   "pos.cash_variance_account_missing": {
     "es": "No se puede cerrar el turno: la diferencia de caja no tiene dónde contabilizarse. Configura las cuentas de caja y de faltantes y sobrantes de caja en Configuración › Cuentas predeterminadas.",
     "en": "The shift cannot be closed: the cash difference has nowhere to be posted. Set the cash account and the cash over and short account in Settings › Default accounts.",
-    "pt": "Não é possível fechar o turno: a diferença de caixa não tem onde ser contabilizada. Configure as contas de caixa e de quebras de caixa em Configurações › Contas predefinidas."
+    "pt": "Não é possível fechar o turno: a diferença de caixa não tem onde ser contabilizada. Configure as contas de caixa e de quebras de caixa em Configurações › Contas padrão."
   },
   "pos.categories": {
     "es": "Categorías",
@@ -162,7 +162,7 @@
   "pos.charging": {
     "es": "Procesando…",
     "en": "Processing…",
-    "pt": "A processar…"
+    "pt": "Processando…"
   },
   "pos.choose_branch": {
     "es": "Elige la sucursal",
@@ -192,7 +192,7 @@
   "pos.closing_shift": {
     "es": "Cerrando…",
     "en": "Closing…",
-    "pt": "A fechar…"
+    "pt": "Fechando…"
   },
   "pos.code_not_found": {
     "es": "Ningún producto tiene el código «{{code}}».",
@@ -832,7 +832,7 @@
   "pos.empty_order": {
     "es": "Agrega productos para empezar.",
     "en": "Add products to begin.",
-    "pt": "Adiciona produtos para começar."
+    "pt": "Adicione produtos para começar."
   },
   "pos.fiscal_attributes_missing": {
     "es": "La caja no puede emitir comprobantes fiscales: cada comprobante declara datos que tu empresa no ha definido ({{fields}}), y en este país toda venta lleva uno. Defínelos en Configuración › Perfil de la empresa › Datos fiscales.",
@@ -853,11 +853,6 @@
     "es": "Pantalla completa",
     "en": "Full screen",
     "pt": "Tela inteira"
-  },
-  "pos.hide_password": {
-    "es": "Ocultar contraseña",
-    "en": "Hide password",
-    "pt": "Ocultar senha"
   },
   "pos.in_stock": {
     "es": "{{count}} en existencia",
@@ -902,12 +897,12 @@
   "pos.journal.find_other_shift": {
     "es": "Buscar el comprobante {{number}} en otros turnos",
     "en": "Find document {{number}} on other shifts",
-    "pt": "Procurar o comprovante {{number}} noutros turnos"
+    "pt": "Procurar o comprovante {{number}} em outros turnos"
   },
   "pos.journal.loading": {
     "es": "Cargando ventas…",
     "en": "Loading sales…",
-    "pt": "A carregar vendas…"
+    "pt": "Carregando vendas…"
   },
   "pos.journal.method": {
     "es": "Pago",
@@ -967,7 +962,7 @@
   "pos.loading_shift": {
     "es": "Comprobando el turno de esta caja…",
     "en": "Checking this till’s shift…",
-    "pt": "A verificar o turno deste caixa…"
+    "pt": "Verificando o turno deste caixa…"
   },
   "pos.no_access": {
     "es": "Tu cuenta no tiene acceso al punto de venta. Pide a un administrador el permiso «Punto de venta» para tu rol, o entra con otra cuenta.",
@@ -982,12 +977,12 @@
   "pos.no_open_shift": {
     "en": "There is no open shift on this terminal. Open a shift before selling.",
     "es": "No hay un turno abierto en esta terminal. Abre un turno antes de vender.",
-    "pt": "Não há um turno aberto neste terminal. Abre um turno antes de vender."
+    "pt": "Não há um turno aberto neste terminal. Abra um turno antes de vender."
   },
   "pos.no_products": {
     "es": "No hay productos. Agrégalos primero en inventario.",
     "en": "No products. Add them in inventory first.",
-    "pt": "Não há produtos. Adiciona-os primeiro no inventário."
+    "pt": "Não há produtos. Adicione-os primeiro no estoque."
   },
   "pos.no_shift_open": {
     "es": "Sin turno abierto",
@@ -1002,7 +997,7 @@
   "pos.offline": {
     "es": "Sin conexión",
     "en": "Offline",
-    "pt": "Sem ligação"
+    "pt": "Sem conexão"
   },
   "pos.offline_buyer_tax_id": {
     "en": "Offline the till issues consumer receipts only: a receipt with the buyer's tax ID needs a connection.",
@@ -1312,7 +1307,7 @@
   "pos.opening_shift": {
     "es": "Abriendo…",
     "en": "Opening…",
-    "pt": "A abrir…"
+    "pt": "Abrindo…"
   },
   "pos.out_of_stock": {
     "es": "Agotado",
@@ -1637,7 +1632,7 @@
   "pos.report.loading": {
     "es": "Cargando el reporte…",
     "en": "Loading the report…",
-    "pt": "A carregar o relatório…"
+    "pt": "Carregando o relatório…"
   },
   "pos.report.no_sales": {
     "es": "Sin ventas todavía.",
@@ -1757,7 +1752,7 @@
   "pos.return.loading": {
     "es": "Cargando devoluciones anteriores…",
     "en": "Loading earlier returns…",
-    "pt": "A carregar devoluções anteriores…"
+    "pt": "Carregando devoluções anteriores…"
   },
   "pos.return.modifies": {
     "es": "Comprobante modificado: {{number}}",
@@ -1767,7 +1762,7 @@
   "pos.return.of_ticket": {
     "es": "Devolución del ticket {{number}}",
     "en": "Return of ticket {{number}}",
-    "pt": "Devolução do talão {{number}}"
+    "pt": "Devolução do cupom {{number}}"
   },
   "pos.return.previous": {
     "es": "Devoluciones anteriores",
@@ -1897,7 +1892,7 @@
   "pos.sale_not_found": {
     "es": "No encontramos esa venta.",
     "en": "We could not find that sale.",
-    "pt": "Não encontrámos essa venda."
+    "pt": "Não encontramos essa venda."
   },
   "pos.sale_shift_closed": {
     "es": "Solo se anulan ventas de un turno abierto. Para un turno ya cerrado, registra una devolución.",
@@ -1997,7 +1992,7 @@
   "pos.search_products": {
     "es": "Busca productos por nombre o SKU…",
     "en": "Search products by name or SKU…",
-    "pt": "Procura produtos por nome ou SKU…"
+    "pt": "Buscar produtos por nome ou SKU…"
   },
   "pos.second_factor_code": {
     "es": "Código de verificación",
@@ -2032,7 +2027,7 @@
   "pos.serial.repeated_here": {
     "es": "La serie {{serial}} ya está en el ticket.",
     "en": "Serial {{serial}} is already on the ticket.",
-    "pt": "A série {{serial}} já está no tíquete."
+    "pt": "A série {{serial}} já está no cupom."
   },
   "pos.serial.title": {
     "es": "Número de serie",
@@ -2042,7 +2037,7 @@
   "pos.serial_repeated": {
     "es": "La serie {{serial}} de «{{name}}» ya está en el ticket.",
     "en": "Serial {{serial}} of “{{name}}” is already on the ticket.",
-    "pt": "A série {{serial}} de “{{name}}” já está no tíquete."
+    "pt": "A série {{serial}} de “{{name}}” já está no cupom."
   },
   "pos.serial_scan_each": {
     "es": "«{{name}}» se vende escaneando el número de serie de cada unidad.",
@@ -2052,7 +2047,7 @@
   "pos.session_expired": {
     "es": "Tu sesión terminó. Vuelve a iniciar sesión: el turno de la caja sigue abierto.",
     "en": "Your session ended. Sign in again: the till’s shift is still open.",
-    "pt": "A sua sessão terminou. Inicie sessão de novo: o turno do caixa continua aberto."
+    "pt": "A sua sessão terminou. Entre de novo: o turno do caixa continua aberto."
   },
   "pos.settings.auto_print": {
     "es": "Imprimir el ticket automáticamente al cobrar",
@@ -2232,7 +2227,7 @@
   "pos.shift_not_found": {
     "en": "We could not find that shift.",
     "es": "No encontramos el turno.",
-    "pt": "Não encontrámos esse turno."
+    "pt": "Não encontramos esse turno."
   },
   "pos.shift_open_by_another": {
     "es": "Turno abierto por otro cajero",
@@ -2329,30 +2324,25 @@
     "en": "Keyboard shortcuts",
     "pt": "Atalhos de teclado"
   },
-  "pos.show_password": {
-    "es": "Mostrar contraseña",
-    "en": "Show password",
-    "pt": "Mostrar senha"
-  },
   "pos.sign_in": {
     "es": "Iniciar sesión",
     "en": "Sign in",
-    "pt": "Iniciar sessão"
+    "pt": "Entrar"
   },
   "pos.sign_in_title": {
     "es": "Inicia sesión para abrir la caja",
     "en": "Sign in to open the till",
-    "pt": "Inicie sessão para abrir a caixa"
+    "pt": "Entre para abrir o caixa"
   },
   "pos.sign_out": {
     "es": "Cerrar sesión",
     "en": "Sign out",
-    "pt": "Terminar sessão"
+    "pt": "Sair"
   },
   "pos.signing_in": {
     "es": "Iniciando sesión…",
     "en": "Signing in…",
-    "pt": "A iniciar sessão…"
+    "pt": "Entrando…"
   },
   "pos.subtotal": {
     "literal": "Subtotal"
@@ -2476,7 +2466,7 @@
   "pos.ticket.stamp_pending": {
     "en": "The electronic receipt is still being signed: reprint this ticket for its QR code and security code.",
     "es": "El comprobante electrónico aún se está firmando: reimprime este ticket para obtener su código QR y su código de seguridad.",
-    "pt": "O comprovante eletrônico ainda está sendo assinado: reimprima este ticket para obter o código QR e o código de segurança."
+    "pt": "O comprovante eletrônico ainda está sendo assinado: reimprima este cupom para obter o código QR e o código de segurança."
   },
   "pos.ticket.tax_id": {
     "es": "ID fiscal: {{taxId}}",

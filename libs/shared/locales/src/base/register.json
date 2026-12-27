@@ -174,6 +174,11 @@
     "en": "Construction",
     "pt": "Construção"
   },
+  "register.industries.finance": {
+    "es": "Servicios financieros",
+    "en": "Financial services",
+    "pt": "Serviços financeiros"
+  },
   "register.industries.healthcare": {
     "es": "Salud",
     "en": "Healthcare",
@@ -384,20 +389,10 @@
     "en": "Monthly",
     "pt": "Mensal"
   },
-  "register.steps.plan.none": {
-    "es": "Sin {{resource}}",
-    "en": "No {{resource}}",
-    "pt": "Sem {{resource}}"
-  },
   "register.steps.plan.per_month": {
     "es": "/mes",
     "en": "/mo",
     "pt": "/mês"
-  },
-  "register.steps.plan.per_period_month": {
-    "es": "{{count}} {{resource}} al mes",
-    "en": "{{count}} {{resource}} a month",
-    "pt": "{{count}} {{resource}} por mês"
   },
   "register.steps.plan.per_year": {
     "es": "/año",
@@ -428,16 +423,6 @@
     "es": "Elige tu Plan",
     "en": "Choose your Plan",
     "pt": "Escolha seu Plano"
-  },
-  "register.steps.plan.total": {
-    "es": "{{count}} {{resource}} en total",
-    "en": "{{count}} {{resource}} in total",
-    "pt": "{{count}} {{resource}} no total"
-  },
-  "register.steps.plan.unlimited": {
-    "es": "{{resource}} sin límite",
-    "en": "Unlimited {{resource}}",
-    "pt": "{{resource}} sem limite"
   },
   "register.submit_button": {
     "es": "Registrarse",

@@ -1,4 +1,4 @@
-import { TranslateModule, VxPluralKeyPipe } from '@virtex/shared/ui-i18n';
+import { TranslateModule } from '@virtex/shared/ui-i18n';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -119,7 +119,7 @@ const CACHE_THRESHOLD = 60;
 @Component({
   selector: 'app-workflow-canvas',
   standalone: true,
-  imports: [FFlowModule, TranslateModule, VxPluralKeyPipe, LucideAngularModule],
+  imports: [FFlowModule, TranslateModule, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workflow-canvas.component.scss',
   template: `
@@ -254,7 +254,7 @@ const CACHE_THRESHOLD = 60;
               }
             </span>
             @if (node.issue) {
-              <span class="wf-node__issue" [class.wf-node__issue--error]="node.issue === 'error'" [title]="'workflow_engine.designer.issue_count' | vxPluralKey: node.issueCount ?? 0 | translate: { count: node.issueCount }">
+              <span class="wf-node__issue" [class.wf-node__issue--error]="node.issue === 'error'" [title]="'workflow_engine.designer.issue_count' | translate: { count: node.issueCount }">
                 <lucide-icon [img]="node.issue === 'error' ? ErrorIcon : WarnIcon" [size]="12" />
                 {{ node.issueCount }}
               </span>

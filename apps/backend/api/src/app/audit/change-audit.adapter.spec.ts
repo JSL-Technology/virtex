@@ -17,7 +17,7 @@ describeWithDb('ChangeAuditAdapter.recordChangesWithin', () => {
   const rowsFor = (id: string) =>
     ds.query(
       `SELECT "actionType" AS action, user_id AS "userId", organization_id AS "organizationId", new_value AS "newValue", previous_value AS "previousValue"
-         FROM audit_logs WHERE entity = 'qa_change_adapter' AND entity_id = $1 ORDER BY created_at, id`,
+         FROM audit_logs WHERE entity = 'tenant_exchange_rates' AND entity_id = $1 ORDER BY created_at, id`,
       [id],
     );
 
@@ -35,8 +35,8 @@ describeWithDb('ChangeAuditAdapter.recordChangesWithin', () => {
     const updated = entityId();
     await ds.transaction((manager) =>
       adapter.recordChangesWithin(manager, [
-        { userId: null, organizationId: null, entity: 'qa_change_adapter', entityId: created, action: 'CREATE', before: null, after: { rate: 1 } },
-        { userId: null, organizationId: null, entity: 'qa_change_adapter', entityId: updated, action: 'UPDATE', before: { rate: 1 }, after: { rate: 2 } },
+        { userId: null, organizationId: null, entity: 'tenant_exchange_rates', entityId: created, action: 'CREATE', before: null, after: { rate: 1 } },
+        { userId: null, organizationId: null, entity: 'tenant_exchange_rates', entityId: updated, action: 'UPDATE', before: { rate: 1 }, after: { rate: 2 } },
       ]),
     );
     expect(await rowsFor(created)).toEqual([{ action: 'CREATE', userId: null, organizationId: null, newValue: { rate: 1 }, previousValue: null }]);
@@ -48,7 +48,7 @@ describeWithDb('ChangeAuditAdapter.recordChangesWithin', () => {
     await expect(
       ds.transaction(async (manager) => {
         await adapter.recordChangesWithin(manager, [
-          { userId: null, organizationId: null, entity: 'qa_change_adapter', entityId: id, action: 'DELETE', before: null, after: { rate: 3 } },
+          { userId: null, organizationId: null, entity: 'tenant_exchange_rates', entityId: id, action: 'DELETE', before: null, after: { rate: 3 } },
         ]);
         throw new Error('the change failed after its trail was written');
       }),
@@ -61,10 +61,10 @@ describeWithDb('ChangeAuditAdapter.recordChangesWithin', () => {
     await ds.transaction((manager) =>
       adapter.recordChangesWithin(
         manager,
-        ids.map((id) => ({ userId: null, organizationId: null, entity: 'qa_change_adapter', entityId: id, action: 'CREATE' as const, before: null, after: { id } })),
+        ids.map((id) => ({ userId: null, organizationId: null, entity: 'tenant_exchange_rates', entityId: id, action: 'CREATE' as const, before: null, after: { id } })),
       ),
     );
-    const [{ count }] = await ds.query(`SELECT COUNT(*)::int AS count FROM audit_logs WHERE entity = 'qa_change_adapter' AND entity_id = ANY($1)`, [ids]);
+    const [{ count }] = await ds.query(`SELECT COUNT(*)::int AS count FROM audit_logs WHERE entity = 'tenant_exchange_rates' AND entity_id = ANY($1)`, [ids]);
     expect(count).toBe(1200);
   });
 });

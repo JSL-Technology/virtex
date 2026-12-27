@@ -1,4 +1,7 @@
-import { IsObject, IsString, IsOptional, IsUrl, MaxLength } from 'class-validator';
+import { IsEnum, IsObject, IsString, IsOptional, IsUrl, MaxLength } from 'class-validator';
+import { Industry } from '@virtex/shared/types';
+
+import { AsIndustry } from '../../common/transformers/industry.transformer';
 
 export class UpdateOrganizationDto {
   @IsOptional()
@@ -45,8 +48,9 @@ export class UpdateOrganizationDto {
   website?: string;
 
   @IsOptional()
-  @IsString()
-  industry?: string;
+  @AsIndustry()
+  @IsEnum(Industry)
+  industry?: Industry;
 
   /**
    * The registration data the company's tax authority requires (`MarketIdentity.fiscalFields`):

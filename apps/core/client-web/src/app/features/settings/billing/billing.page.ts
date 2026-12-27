@@ -3,7 +3,8 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { translateOrLiteral, FormatService } from '@virtex/shared/ui-i18n';
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, ViewContainerRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, CreditCard, Download, CheckCircle, Info, Zap, ExternalLink, AlertTriangle } from 'lucide-angular';
+import { PlanLimitPipe } from '../../../shared/pipes/plan-limit.pipe';
+import { LucideAngularModule, CreditCard, Download, CheckCircle, Info, Minus, Zap, ExternalLink, AlertTriangle } from 'lucide-angular';
 import type { Observable } from 'rxjs';
 import { BillingService, BillingOverview, BillingInvoice, UsageMetric } from '../../../core/services/billing';
 import { Arrival } from '../../../core/navigation/arrival';
@@ -28,7 +29,7 @@ interface Outcome {
 @Component({
   selector: 'app-billing-page',
   standalone: true,
-  imports: [NonePipe, CommonModule, LucideAngularModule, TranslateModule, VxSpinnerComponent, VxErrorStateComponent, VxEmptyStateComponent, VxBadgeComponent, VxPaymentCardComponent, ...FORMAT_PIPES],
+  imports: [NonePipe, CommonModule, LucideAngularModule, TranslateModule, VxSpinnerComponent, VxErrorStateComponent, VxEmptyStateComponent, VxBadgeComponent, VxPaymentCardComponent, PlanLimitPipe, ...FORMAT_PIPES],
   templateUrl: './billing.page.html',
   styleUrls: ['./billing.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +46,7 @@ export class BillingPage implements OnInit {
   protected readonly CreditCardIcon = CreditCard;
   protected readonly DownloadIcon = Download;
   protected readonly CheckCircleIcon = CheckCircle;
+  protected readonly NotIncludedIcon = Minus;
   protected readonly InfoIcon = Info;
   protected readonly ZapIcon = Zap;
   protected readonly ExternalLinkIcon = ExternalLink;

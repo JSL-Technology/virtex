@@ -11,7 +11,7 @@
   },
   "invoices.adjustment_reason.annulment": {
     "es": "Anulación de la operación",
-    "en": "The operation is annulled",
+    "en": "The operation is voided",
     "pt": "Anulação da operação"
   },
   "invoices.adjustment_reason.detail_correction": {
@@ -66,7 +66,7 @@
   },
   "invoices.cancellation_rejected_use_annulment": {
     "es": "{{authority}} rechazó este comprobante: no se revierte con una nota de crédito. Anúlalo por rechazo desde el aviso del rechazo, en su detalle.",
-    "en": "{{authority}} rejected this document: it is not reversed with a credit note. Annul it for its rejection from the rejection notice, in its detail.",
+    "en": "{{authority}} rejected this document: it is not reversed with a credit note. Void it for its rejection from the rejection notice, in its detail.",
     "pt": "{{authority}} rejeitou este comprovante: ele não é revertido com uma nota de crédito. Anule-o pela rejeição a partir do aviso da rejeição, no seu detalhe."
   },
   "invoices.cancellation_unreceived_use_withdrawal": {
@@ -97,12 +97,12 @@
   "invoices.cost_accounts_not_configured": {
     "es": "No se puede emitir {{invoice}}: la empresa no tiene configuradas las cuentas de inventario y de costo de ventas. Configúralas en Configuración › Cuentas predeterminadas; sin ellas, la salida de mercancía no tendría su asiento.",
     "en": "{{invoice}} cannot be issued: the company has no inventory and cost-of-sales accounts configured. Set them in Settings › Default accounts; without them the goods leaving stock would have no entry.",
-    "pt": "Não é possível emitir {{invoice}}: a empresa não tem configuradas as contas de estoque e de custo das vendas. Configure-as em Configurações › Contas predefinidas; sem elas, a saída de mercadoria não teria o seu lançamento."
+    "pt": "Não é possível emitir {{invoice}}: a empresa não tem configuradas as contas de estoque e de custo das vendas. Configure-as em Configurações › Contas padrão; sem elas, a saída de mercadoria não teria o seu lançamento."
   },
   "invoices.credit_exceeds_remaining": {
-    "es": "No se puede acreditar {{quantity}} de «{{description}}»: quedan {{available}} por acreditar de {{invoiced}} facturadas.",
-    "en": "Cannot credit {{quantity}} of “{{description}}”: {{available}} of {{invoiced}} invoiced remain to be credited.",
-    "pt": "Não é possível creditar {{quantity}} de «{{description}}»: restam {{available}} de {{invoiced}} faturadas."
+    "es": "No se puede acreditar {{quantity}} de «{{description}}»: por acreditar queda {{available}}, de lo facturado, que es {{invoiced}}.",
+    "en": "Cannot credit {{quantity}} of “{{description}}”: {{available}} of the {{invoiced}} invoiced can still be credited.",
+    "pt": "Não é possível creditar {{quantity}} de «{{description}}»: resta creditar {{available}} do faturado, que é {{invoiced}}."
   },
   "invoices.credit_note_must_reference_invoice_modifies": {
     "es": "Una nota de crédito debe referenciar la factura que modifica.",
@@ -152,12 +152,12 @@
   "invoices.detail.cancel_message_report": {
     "es": "La factura queda anulada y se declara ante {{authority}} con el motivo que elijas. Se revierten sus asientos y su mercancía vuelve al almacén.",
     "en": "The invoice is cancelled and declared to {{authority}} with the reason you choose. Its entries are reversed and its goods return to stock.",
-    "pt": "A fatura fica anulada e é declarada perante {{authority}} com o motivo que escolher. Os lançamentos são revertidos e a mercadoria volta ao armazém."
+    "pt": "A fatura fica anulada e é declarada perante {{authority}} com o motivo que escolher. Os lançamentos são revertidos e a mercadoria volta ao depósito."
   },
   "invoices.detail.cancel_message_void": {
     "es": "La factura queda anulada: se revierten sus asientos y su mercancía vuelve al almacén. Explica el motivo.",
     "en": "The invoice is cancelled: its entries are reversed and its goods return to stock. Explain the reason.",
-    "pt": "A fatura fica anulada: os seus lançamentos são revertidos e a mercadoria volta ao armazém. Explique o motivo."
+    "pt": "A fatura fica anulada: os seus lançamentos são revertidos e a mercadoria volta ao depósito. Explique o motivo."
   },
   "invoices.detail.cancel_reason_code": {
     "es": "Motivo según la autoridad",
@@ -471,7 +471,7 @@
   },
   "invoices.detail.customer_answer.rejected_help": {
     "es": "El documento sigue vigente hasta que lo anules con una nota de crédito.",
-    "en": "The document stands until you annul it with a credit note.",
+    "en": "The document stands until you void it with a credit note.",
     "pt": "O documento continua vigente até que você o anule com uma nota de crédito."
   },
   "invoices.detail.customer_answer.title": {
@@ -562,7 +562,7 @@
   "invoices.detail.email_sending": {
     "es": "Preparando el PDF y enviando el correo…",
     "en": "Preparing the PDF and sending the e-mail…",
-    "pt": "A preparar o PDF e a enviar o e-mail…"
+    "pt": "Preparando o PDF e enviando o e-mail…"
   },
   "invoices.detail.email_title": {
     "es": "Enviar por correo",
@@ -729,7 +729,7 @@
   },
   "invoices.detail.regime.hint.rejected": {
     "es": "No es válido. Reemítelo corregido o anúlalo por rechazo desde el aviso de abajo; no admite notas de crédito ni de débito.",
-    "en": "It is not valid. Reissue it corrected, or annul it for its rejection, from the notice below; it takes no credit or debit note.",
+    "en": "It is not valid. Reissue it corrected, or void it for its rejection, from the notice below; it takes no credit or debit note.",
     "pt": "Não é válido. Reemita-o corrigido ou anule-o pela rejeição a partir do aviso abaixo; não admite notas de crédito nem de débito."
   },
   "invoices.detail.regime.hint.sent": {
@@ -794,17 +794,17 @@
   },
   "invoices.detail.rejection.annul": {
     "es": "Anular por rechazo",
-    "en": "Annul for rejection",
+    "en": "Void for rejection",
     "pt": "Anular pela rejeição"
   },
   "invoices.detail.rejection.annul_failed": {
     "es": "No se pudo anular el comprobante.",
-    "en": "The document could not be annulled.",
+    "en": "The document could not be voided.",
     "pt": "Não foi possível anular o comprovante."
   },
   "invoices.detail.rejection.annulled": {
     "es": "Comprobante {{number}} anulado por rechazo.",
-    "en": "Document {{number}} annulled for rejection.",
+    "en": "Document {{number}} voided for rejection.",
     "pt": "Comprovante {{number}} anulado pela rejeição."
   },
   "invoices.detail.rejection.customer_address": {
@@ -839,12 +839,12 @@
   },
   "invoices.detail.rejection.number_reusable": {
     "es": "La autoridad no consumió el número {{number}}: el comprobante corregido puede llevarlo. Reemítelo corregido o, si los montos estaban mal, anúlalo y emite uno nuevo.",
-    "en": "The authority did not consume number {{number}}: the corrected document may carry it. Reissue it corrected or, if the amounts were wrong, annul it and issue a new one.",
+    "en": "The authority did not consume number {{number}}: the corrected document may carry it. Reissue it corrected or, if the amounts were wrong, void it and issue a new one.",
     "pt": "A autoridade não consumiu o número {{number}}: o comprovante corrigido pode levá-lo. Reemita-o corrigido ou, se os valores estavam errados, anule-o e emita um novo."
   },
   "invoices.detail.rejection.number_spent": {
     "es": "El número {{number}} quedó consumido: la reemisión llevará uno nuevo del mismo tipo. Reemítelo corregido o, si los montos estaban mal, anúlalo.",
-    "en": "Number {{number}} was consumed: the reissue will carry a new one of the same type. Reissue it corrected or, if the amounts were wrong, annul it.",
+    "en": "Number {{number}} was consumed: the reissue will carry a new one of the same type. Reissue it corrected or, if the amounts were wrong, void it.",
     "pt": "O número {{number}} ficou consumido: a reemissão levará um novo do mesmo tipo. Reemita-o corrigido ou, se os valores estavam errados, anule-o."
   },
   "invoices.detail.rejection.reason": {
@@ -879,7 +879,7 @@
   },
   "invoices.detail.rejection.resolution.annulled": {
     "es": "anulado",
-    "en": "annulled",
+    "en": "voided",
     "pt": "anulado"
   },
   "invoices.detail.rejection.resolution.open": {
@@ -904,7 +904,7 @@
   },
   "invoices.detail.unreceived.explain": {
     "es": "Se detuvo antes de enviarse y no se reintenta solo. Corrígelo y reenvíalo con el mismo número {{number}}, o retíralo: se anula sin enviarse y su número vuelve al rango para el próximo comprobante.",
-    "en": "It stopped before being sent and is not retried on its own. Correct and resend it under the same number {{number}}, or withdraw it: it is annulled unsent and its number goes back to the range for the next document.",
+    "en": "It stopped before being sent and is not retried on its own. Correct and resend it under the same number {{number}}, or withdraw it: it is voided unsent and its number goes back to the range for the next document.",
     "pt": "Parou antes de ser enviado e não é reenviado sozinho. Corrija-o e reenvie-o com o mesmo número {{number}}, ou retire-o: é anulado sem envio e o seu número volta à faixa para o próximo comprovante."
   },
   "invoices.detail.unreceived.refusal": {
@@ -1026,9 +1026,14 @@
     "pt": "Impostos"
   },
   "invoices.detail.terms_credit_days": {
-    "es": "Crédito a {{days}} días",
-    "en": "Credit, {{days}} days",
-    "pt": "Crédito a {{days}} dias"
+    "es": "Crédito a {{count}} días",
+    "en": "Credit, {{count}} days",
+    "pt": "Crédito a {{count}} dias"
+  },
+  "invoices.detail.terms_credit_days_one": {
+    "es": "Crédito a un día",
+    "en": "Credit, one day",
+    "pt": "Crédito a um dia"
   },
   "invoices.detail.terms_on_receipt": {
     "es": "Al contado",
@@ -1126,7 +1131,7 @@
   "invoices.effect.stock": {
     "es": "Movimientos de existencias",
     "en": "Stock movements",
-    "pt": "Movimentos de existências"
+    "pt": "Movimentos de estoque"
   },
   "invoices.email.compose": {
     "es": "Redactar con IA",
@@ -1141,7 +1146,7 @@
   "invoices.email.composing": {
     "es": "Redactando…",
     "en": "Drafting…",
-    "pt": "A redigir…"
+    "pt": "Redigindo…"
   },
   "invoices.email.message": {
     "es": "Mensaje para el cliente",
@@ -2188,9 +2193,14 @@
     "pt": "Taxa de serviço (%; neste mercado é {{rate}} %)"
   },
   "invoices.new.stock_shortfall": {
-    "es": "Faltan {{units}} unidades en existencia",
-    "en": "{{units}} units short of the stock on hand",
-    "pt": "Faltam {{units}} unidades em estoque"
+    "es": "Faltan {{count}} unidades en existencia",
+    "en": "{{count}} units short in stock",
+    "pt": "Faltam {{count}} unidades em estoque"
+  },
+  "invoices.new.stock_shortfall_one": {
+    "es": "Falta una unidad en existencia",
+    "en": "One unit short in stock",
+    "pt": "Falta uma unidade em estoque"
   },
   "invoices.new.subtotal": {
     "literal": "Subtotal"
@@ -2327,12 +2337,12 @@
   "invoices.organization_accounting_setup_incomplete_accounts_receivable": {
     "es": "La configuración contable de la organización está incompleta: se requieren las cuentas de Cuentas por Cobrar, Ingresos por Ventas e Impuesto sobre Ventas por Pagar. Revísalas en Configuración › Cuentas predeterminadas.",
     "en": "The organization's accounting setup is incomplete: the Accounts Receivable, Sales Revenue and Sales Tax Payable accounts are required. Review them in Settings › Default accounts.",
-    "pt": "A configuração contábil da organização está incompleta: são necessárias as contas de Contas a Receber, Receita de Vendas e Imposto sobre Vendas a Pagar. Revise-as em Configurações › Contas predefinidas."
+    "pt": "A configuração contábil da organização está incompleta: são necessárias as contas de Contas a Receber, Receita de Vendas e Imposto sobre Vendas a Pagar. Revise-as em Configurações › Contas padrão."
   },
   "invoices.organization_cannot_invoice_yet": {
     "es": "La organización todavía no puede facturar. Falta: {{missing}}. Las cuentas se eligen en Configuración › Cuentas predeterminadas.",
     "en": "The organization cannot invoice yet. Missing: {{missing}}. The accounts are chosen in Settings › Default accounts.",
-    "pt": "A organização ainda não pode faturar. Falta: {{missing}}. As contas são escolhidas em Configurações › Contas predefinidas."
+    "pt": "A organização ainda não pode faturar. Falta: {{missing}}. As contas são escolhidas em Configurações › Contas padrão."
   },
   "invoices.organization_has_no_default_ledger_create": {
     "es": "La organización no tiene un libro contable por defecto. Créalo en Contabilidad › Libros contables.",
@@ -2426,12 +2436,12 @@
   },
   "invoices.rejection.annul_has_collections": {
     "es": "El documento tiene cobros registrados. Anula los cobros antes de anularlo, o reemítelo corregido.",
-    "en": "The document has collections recorded. Void them before annulling it, or reissue it corrected.",
+    "en": "The document has collections recorded. Void them before voiding it, or reissue it corrected.",
     "pt": "O documento tem recebimentos registrados. Anule-os antes de anulá-lo, ou reemita-o corrigido."
   },
   "invoices.rejection.annul_has_notes": {
     "es": "El documento tiene notas que lo modifican. Anúlalas primero, o reemítelo corregido.",
-    "en": "The document has notes modifying it. Annul them first, or reissue it corrected.",
+    "en": "The document has notes modifying it. Void them first, or reissue it corrected.",
     "pt": "O documento tem notas que o modificam. Anule-as primeiro, ou reemita-o corrigido."
   },
   "invoices.rejection.document_voided": {
@@ -2456,7 +2466,7 @@
   },
   "invoices.rejection.replacement_reissue_only": {
     "es": "El comprobante en papel emitido en contingencia es válido: su e-CF de reemplazo rechazado se reemite, no se anula.",
-    "en": "The paper document issued under contingency is valid: its rejected replacement e-CF is reissued, not annulled.",
+    "en": "The paper document issued under contingency is valid: its rejected replacement e-CF is reissued, not voided.",
     "pt": "O comprovante em papel emitido em contingência é válido: seu e-CF de substituição rejeitado é reemitido, não anulado."
   },
   "invoices.rejection.replacement_type_fixed": {
@@ -2486,7 +2496,7 @@
   },
   "invoices.status.no_fiscal_validity_rejected": {
     "es": "{{authority}} lo rechazó: no es un comprobante válido. Reemítelo corregido, o anúlalo por rechazo, desde su detalle.",
-    "en": "{{authority}} rejected it: it is not a valid fiscal document. Reissue it corrected, or annul it as rejected, from its detail.",
+    "en": "{{authority}} rejected it: it is not a valid fiscal document. Reissue it corrected, or void it as rejected, from its detail.",
     "pt": "{{authority}} o rejeitou: não é um comprovante válido. Reemita-o corrigido, ou anule-o por rejeição, a partir do seu detalhe."
   },
   "invoices.status.paid": {
@@ -2632,7 +2642,7 @@
   "invoices.gratuitous.no_giveaway_account": {
     "es": "Configura la cuenta de obsequios y muestras entregados en Configuración › Cuentas predeterminadas antes de emitir una entrega gratuita.",
     "en": "Set up the gifts and samples account in Settings › Default accounts before issuing a free-of-charge delivery.",
-    "pt": "Configure a conta de brindes e amostras em Configurações › Contas predefinidas antes de emitir uma entrega gratuita."
+    "pt": "Configure a conta de brindes e amostras em Configurações › Contas padrão antes de emitir uma entrega gratuita."
   },
   "invoices.new.gratuitous": {
     "es": "Entrega gratuita (muestra u obsequio)",
@@ -2647,7 +2657,7 @@
   "invoices.new.gratuitous_account_missing": {
     "es": "Antes de emitirla, configura la cuenta de obsequios y muestras en Configuración › Cuentas predeterminadas.",
     "en": "Before issuing it, set up the gifts and samples account in Settings › Default accounts.",
-    "pt": "Antes de emiti-la, configure a conta de brindes e amostras em Configurações › Contas predefinidas."
+    "pt": "Antes de emiti-la, configure a conta de brindes e amostras em Configurações › Contas padrão."
   },
   "invoices.detail.gratuitous": {
     "es": "Entrega gratuita",
@@ -2671,7 +2681,7 @@
   },
   "invoices.detail.regime.hint.withdrawn": {
     "es": "Se anuló antes de que la autoridad lo recibiera: no se envía, y su número volvió al rango para el próximo comprobante.",
-    "en": "It was annulled before the authority received it: it is not sent, and its number went back to the range for the next document.",
+    "en": "It was voided before the authority received it: it is not sent, and its number went back to the range for the next document.",
     "pt": "Foi anulado antes de a autoridade o receber: não é enviado, e o seu número voltou à faixa para o próximo comprovante."
   },
   "invoices.detail.regime.hint.refused": {
@@ -2776,7 +2786,7 @@
   },
   "invoices.note_on_rejected_document": {
     "es": "{{authority}} rechazó el comprobante {{document}}: no tiene validez fiscal y no admite notas de crédito ni de débito. Corrígelo y reemítelo, o anúlalo, desde su detalle; después podrás emitirle notas.",
-    "en": "{{authority}} rejected document {{document}}: it has no fiscal validity and takes no credit or debit note. Correct and reissue it, or annul it, from its detail; then you can issue notes on it.",
+    "en": "{{authority}} rejected document {{document}}: it has no fiscal validity and takes no credit or debit note. Correct and reissue it, or void it, from its detail; then you can issue notes on it.",
     "pt": "{{authority}} rejeitou o comprovante {{document}}: ele não tem validade fiscal e não admite notas de crédito nem de débito. Corrija-o e reemita-o, ou anule-o, a partir do seu detalhe; depois você poderá emitir notas sobre ele."
   },
   "invoices.note_on_unreceived_document": {

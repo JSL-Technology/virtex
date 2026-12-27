@@ -177,7 +177,7 @@
   "purchasing.landed_costs.amount": {
     "es": "Importe (moneda de los libros)",
     "en": "Amount (books currency)",
-    "pt": "Montante (moeda dos livros)"
+    "pt": "Valor (moeda dos livros)"
   },
   "purchasing.landed_costs.applied": {
     "es": "Costo aplicado y contabilizado.",
@@ -222,7 +222,7 @@
   "purchasing.landed_costs.how_it_works": {
     "es": "Se prorratea sobre las líneas de inventario según el método del tipo: lo que sigue en almacén sube de costo promedio y lo ya vendido va al costo de ventas.",
     "en": "It is prorated over the stocked lines by the type’s method: what is still in the warehouse rises in average cost, and what was already sold goes to the cost of sales.",
-    "pt": "É rateado pelas linhas de inventário segundo o método do tipo: o que está em armazém sobe de custo médio e o já vendido vai para o custo das vendas."
+    "pt": "É rateado pelas linhas de estoque segundo o método do tipo: o que está no depósito sobe de custo médio e o já vendido vai para o custo das vendas."
   },
   "purchasing.landed_costs.load_failed": {
     "es": "No se pudieron cargar los costos de importación.",
@@ -585,7 +585,7 @@
   "purchasing.orders.status_label.pending_approval": {
     "es": "Por aprobar",
     "en": "Awaiting approval",
-    "pt": "A aguardar aprovação"
+    "pt": "Aguardando aprovação"
   },
   "purchasing.orders.status_label.received": {
     "es": "Recibida",
@@ -1103,7 +1103,7 @@
   "purchasing.requisitions.status_label.pending_approval": {
     "es": "Por aprobar",
     "en": "Awaiting approval",
-    "pt": "A aguardar aprovação"
+    "pt": "Aguardando aprovação"
   },
   "purchasing.requisitions.status_label.rejected": {
     "es": "Rechazada",
@@ -1233,7 +1233,7 @@
     "en": "Invited suppliers",
     "pt": "Fornecedores convidados"
   },
-  "purchasing.rfqs.invite_one": {
+  "purchasing.rfqs.invite_supplier": {
     "es": "Busca un proveedor para invitarlo",
     "en": "Search for a supplier to invite",
     "pt": "Pesquise um fornecedor para convidar"

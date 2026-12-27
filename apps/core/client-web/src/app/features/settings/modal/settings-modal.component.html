@@ -21,7 +21,7 @@
         }
       </p>
 
-      <nav class="sm-nav">
+      <nav class="sm-nav" #sections>
         @if (results(); as found) {
           @if (found.length === 0) {
             <p class="sm-nav__empty">{{ 'settings.shell.search_empty' | translate: { query: query() } }}</p>

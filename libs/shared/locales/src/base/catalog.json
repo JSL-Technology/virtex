@@ -106,7 +106,7 @@
   "catalog.products.trade.description": {
     "es": "Distribuidores y mayoristas: rutas y vendedores en campo, precios por volumen, crédito y almacenes.",
     "en": "Distributors and wholesalers: routes and field sales, volume pricing, credit and warehouses.",
-    "pt": "Distribuidores e atacadistas: rotas e vendedores externos, preços por volume, crédito e armazéns."
+    "pt": "Distribuidores e atacadistas: rotas e vendedores externos, preços por volume, crédito e depósitos."
   },
   "catalog.products.trade.name": {
     "literal": "VIRTEX Trade"

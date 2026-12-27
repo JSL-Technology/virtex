@@ -25,6 +25,7 @@ import {
   RegionalLocaleEffect,
   VirtexMissingTranslationHandler,
   VirtexTranslateStore,
+  readerLanguageInterceptor,
 } from '@virtex/shared/ui-i18n';
 import { APP_ROUTES } from './app.routes';
 import { apiInterceptor } from './core/api.interceptor';
@@ -47,7 +48,7 @@ export const appConfig: ApplicationConfig = {
     // `apiInterceptor`, which reads the CSRF cookie again — the renewal may have rotated it.
     provideHttpClient(
       withFetch(),
-      withInterceptors([sessionExpiryInterceptor, apiInterceptor]),
+      withInterceptors([sessionExpiryInterceptor, apiInterceptor, readerLanguageInterceptor]),
     ),
 
     provideTranslateService({

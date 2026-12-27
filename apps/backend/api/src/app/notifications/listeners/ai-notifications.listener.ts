@@ -131,7 +131,7 @@ export class AiNotificationsListener {
       const language = languageOf(recipient.language);
       await this.notifications.createLocalizedNotification(recipient.id, language, {
         titleKey: 'notifications.ai.stockouts.title',
-        bodyKey: count === 1 ? 'notifications.ai.stockouts.body_one' : 'notifications.ai.stockouts.body',
+        bodyKey: 'notifications.ai.stockouts.body',
         params: { count, products: products.join(', '), date: formatDate(earliestDate, language) },
         destination: { type: 'stock_forecast' },
         organizationId: event.organizationId,
@@ -145,7 +145,7 @@ export class AiNotificationsListener {
     for (const recipient of recipients) {
       await this.notifications.createLocalizedNotification(recipient.id, languageOf(recipient.language), {
         titleKey: critical ? 'notifications.ai.anomalies.title_critical' : 'notifications.ai.anomalies.title',
-        bodyKey: count === 1 ? 'notifications.ai.anomalies.body_one' : 'notifications.ai.anomalies.body',
+        bodyKey: 'notifications.ai.anomalies.body',
         params: { count, critical },
         destination: { type: 'anomalies' },
         organizationId: event.organizationId,

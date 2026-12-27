@@ -1,4 +1,4 @@
-import { RegionalLocaleEffect, VirtexTranslateStore, VirtexMissingTranslationHandler } from '@virtex/shared/ui-i18n';
+import { RegionalLocaleEffect, VirtexTranslateStore, VirtexMissingTranslationHandler, readerLanguageInterceptor } from '@virtex/shared/ui-i18n';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection, isDevMode, provideAppInitializer, inject } from '@angular/core';
 import { provideRouter, withInMemoryScrolling, withNavigationErrorHandler, TitleStrategy } from '@angular/router';
 import { openNewVersion } from '@virtex/shared/ui-version';
@@ -158,6 +158,7 @@ export const appConfig: ApplicationConfig = {
         // for an expired session.
         stepUpInterceptor,
         activeOrganizationInterceptor,
+        readerLanguageInterceptor,
         idempotencyInterceptor,
         // Repeats a read that failed for a passing reason. Reads only: a write is never repeated.
         transientRetryInterceptor,

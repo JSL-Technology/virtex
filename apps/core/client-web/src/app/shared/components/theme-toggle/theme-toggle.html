@@ -1,8 +1,8 @@
 <button
   type="button"
   class="theme-toggle"
-  [attr.aria-label]="theme.isDark() ? 'Activar tema claro' : 'Activar tema oscuro'"
-  [attr.title]="theme.isDark() ? 'Activar tema claro' : 'Activar tema oscuro'"
+  [attr.aria-label]="(theme.isDark() ? 'common.use_light_theme' : 'common.use_dark_theme') | translate"
+  [attr.title]="(theme.isDark() ? 'common.use_light_theme' : 'common.use_dark_theme') | translate"
   (click)="toggle()"
 >
   <lucide-icon

@@ -112,7 +112,7 @@
   "einvoicing.certificate.sealed_with_unknown_key": {
     "es": "El certificado se cifró con la clave «{{keyId}}», que ya no está en el llavero de firma del servidor. Avisa a soporte: la clave debe volver al llavero hasta que el certificado se cifre de nuevo.",
     "en": "The certificate was encrypted with the key “{{keyId}}”, which is no longer in the server's signing keyring. Tell support: the key must return to the keyring until it is re-encrypted.",
-    "pt": "O certificado foi cifrado com a chave «{{keyId}}», que já não está no chaveiro de assinatura do servidor. Avise o suporte: a chave deve voltar ao chaveiro até ser cifrado novamente."
+    "pt": "O certificado foi criptografado com a chave «{{keyId}}», que não está mais no chaveiro de assinatura do servidor. Avise o suporte: a chave deve voltar ao chaveiro até que ele seja criptografado novamente."
   },
   "einvoicing.certificate.self_signed": {
     "es": "El certificado es autofirmado: no lo emitió una entidad certificadora reconocida por la autoridad fiscal ({{authority}}), así que los comprobantes firmados con él serían rechazados.",
@@ -122,7 +122,7 @@
   "einvoicing.certificate.stored_in_a_retired_format": {
     "es": "Este certificado se guardó con un formato de cifrado retirado. Vuelve a subir el archivo .p12 con su contraseña.",
     "en": "This certificate was stored with a retired encryption format. Upload the .p12 file and its password again.",
-    "pt": "Este certificado foi guardado com um formato de cifragem retirado. Carregue novamente o arquivo .p12 e a sua senha."
+    "pt": "Este certificado foi armazenado com um formato de criptografia que não usamos mais. Envie novamente o arquivo .p12 e a sua senha."
   },
   "einvoicing.certificate.trust_store_not_configured": {
     "es": "Este servidor aún no tiene configuradas las entidades de certificación que acepta {{authority}}, así que no puede comprobar el certificado. Avisa al soporte.",
@@ -1072,7 +1072,7 @@
   "einvoicing.events.step_failed": {
     "es": "Falló un paso de esta aplicación al preparar o enviar la declaración ({{detail}}). Si se repite, avisa a soporte con este detalle.",
     "en": "A step of this application failed while preparing or sending the declaration ({{detail}}). If it keeps happening, tell support with this detail.",
-    "pt": "Falhou uma etapa desta aplicação ao preparar ou enviar a declaração ({{detail}}). Se se repetir, avise o suporte com este detalhe."
+    "pt": "Falhou uma etapa deste aplicativo ao preparar ou enviar a declaração ({{detail}}). Se acontecer de novo, avise o suporte com este detalhe."
   },
   "einvoicing.invoice_not_found": {
     "es": "No se encontró la factura del documento electrónico.",
@@ -1216,7 +1216,7 @@
   },
   "einvoicing.note_modifies_rejected_document": {
     "es": "La nota no se envía: el comprobante que modifica ({{document}}) fue rechazado por la autoridad fiscal y no es válido. Corrige y reemite ese comprobante, o anúlalo; la nota debe modificar un comprobante válido.",
-    "en": "The note is not sent: the document it modifies ({{document}}) was rejected by the tax authority and is not valid. Correct and reissue that document, or annul it; the note must modify a valid document.",
+    "en": "The note is not sent: the document it modifies ({{document}}) was rejected by the tax authority and is not valid. Correct and reissue that document, or void it; the note must modify a valid document.",
     "pt": "A nota não é enviada: o comprovante que ela modifica ({{document}}) foi rejeitado pela autoridade fiscal e não é válido. Corrija e reemita esse comprovante, ou anule-o; a nota deve modificar um comprovante válido."
   },
   "einvoicing.note_must_name_the_document_it_modifies": {
@@ -1285,9 +1285,9 @@
     "pt": "A faixa indicada não foi encontrada."
   },
   "einvoicing.range_numbers_already_issued": {
-    "es": "{{count}} documento(s) ya llevan números del tipo {{type}} entre {{startsAt}} y {{endsAt}}. Registrar el rango los volvería a emitir.",
-    "en": "{{count}} document(s) already carry numbers of type {{type}} between {{startsAt}} and {{endsAt}}. Registering the range would issue them again.",
-    "pt": "{{count}} documento(s) já levam números do tipo {{type}} entre {{startsAt}} e {{endsAt}}. Registrar a faixa os emitiria novamente."
+    "es": "Ya hay documentos con números del tipo {{type}} entre {{startsAt}} y {{endsAt}} ({{count}}). Registrar el rango los volvería a emitir.",
+    "en": "There are already documents with numbers of type {{type}} between {{startsAt}} and {{endsAt}} ({{count}}). Registering the range would issue them again.",
+    "pt": "Já há documentos com números do tipo {{type}} entre {{startsAt}} e {{endsAt}} ({{count}}). Registrar a faixa os emitiria novamente."
   },
   "einvoicing.range_overlaps_registered": {
     "es": "El rango {{startsAt}}–{{endsAt}} del tipo {{type}} se superpone con rangos ya registrados ({{ranges}}). Sus números pueden estar ya emitidos; registra solo números que la autoridad te haya autorizado y que nunca hayas usado.",
@@ -1336,7 +1336,7 @@
   },
   "einvoicing.rejection.not_rejected": {
     "es": "Solo se reemite o se anula así un documento que la autoridad rechazó o que nunca recibió; este está en estado {{status}}.",
-    "en": "Only a document the authority rejected, or never received, can be reissued or annulled this way; this one is {{status}}.",
+    "en": "Only a document the authority rejected, or never received, can be reissued or voided this way; this one is {{status}}.",
     "pt": "Somente um documento que a autoridade rejeitou, ou nunca recebeu, pode ser reemitido ou anulado assim; este está em {{status}}."
   },
   "einvoicing.replacement_already_issued": {
@@ -1472,7 +1472,7 @@
   "einvoicing.transport.refused_without_reasons": {
     "es": "La autoridad rechazó el documento sin dar motivos ({{detail}}). Revísalo en su portal antes de corregirlo.",
     "en": "The authority refused the document without giving reasons ({{detail}}). Check it at its portal before correcting it.",
-    "pt": "A autoridade rejeitou o documento sem indicar motivos ({{detail}}). Verifica-o no portal dela antes de o corrigir."
+    "pt": "A autoridade rejeitou o documento sem indicar motivos ({{detail}}). Consulte-o no portal dela antes de corrigi-lo."
   },
   "einvoicing.unknown_message_type_kind_use_commercial": {
     "es": "Tipo de mensaje desconocido: {{kind}}. Usa COMMERCIAL_APPROVAL o SEQUENCE_VOID.",
@@ -1717,7 +1717,7 @@
   "einvoicing.missing.pe.certificate_and_sol": {
     "es": "tu certificado digital y tus claves SOL",
     "en": "your digital certificate and your SOL credentials",
-    "pt": "o seu certificado digital e as tuas chaves SOL"
+    "pt": "o seu certificado digital e as suas chaves SOL"
   },
   "einvoicing.missing.mx.csd": {
     "es": "el Certificado de Sello Digital (CSD)",
@@ -1797,7 +1797,7 @@
   "einvoicing.no_regime_for_country": {
     "es": "Esta aplicación no transmite documentos a la autoridad fiscal del país {{country}}: el documento queda sin enviar. Revisa el país de la empresa.",
     "en": "This application does not transmit documents to the tax authority of country {{country}}: the document is left unsent. Check the company's country.",
-    "pt": "Esta aplicação não transmite documentos à autoridade fiscal do país {{country}}: o documento fica sem envio. Verifica o país da empresa."
+    "pt": "Este aplicativo não transmite documentos à autoridade fiscal do país {{country}}: o documento fica sem envio. Verifique o país da empresa."
   },
   "einvoicing.submission_exchange_interrupted": {
     "es": "El envío a la autoridad se interrumpió antes de recibir su respuesta ({{detail}}), y pudo haberle llegado. No se reenvía a ciegas: primero se le consulta qué tiene.",
@@ -1807,6 +1807,6 @@
   "einvoicing.submission_step_failed": {
     "es": "Falló un paso de esta aplicación al preparar o enviar el documento ({{detail}}). Se reintenta solo; si se repite, avisa a soporte con este detalle.",
     "en": "A step of this application failed while preparing or sending the document ({{detail}}). It is retried on its own; if it keeps happening, tell support with this detail.",
-    "pt": "Um passo desta aplicação falhou ao preparar ou enviar o documento ({{detail}}). É reenviado automaticamente; se se repetir, avisa o suporte com este detalhe."
+    "pt": "Falhou uma etapa deste aplicativo ao preparar ou enviar o documento ({{detail}}). Ele é reenviado automaticamente; se acontecer de novo, avise o suporte com este detalhe."
   }
 }

@@ -364,6 +364,24 @@ const OTHER_VARIETY = {
     [B('equipas?'), 'equipe'],
     [B('comprovativos?'), 'comprovante'],
     [B('(?:está|estão|estamos) a (?:ser|\\p{L}+[aei]r)'), 'gerúndio («está sendo»)'],
+    // «A guardar…», «Pedido: a processar»: what the Brazilian reader reads as an instruction.
+    [/(?:^|[.:] )A (?!partir|receber|pagar)\p{L}+[aei]r\b(?=.*…)/u, 'gerúndio («salvando…»)'],
+    [B('\\p{L}+ámos|detetámos'), '-amos'],
+    [B('montantes?'), 'valor'],
+    [B('predefinid[oa]s?|por (?:omissão|defeito)'), 'padrão'],
+    [B('percentagens?'), 'porcentagem'],
+    [B('contabilístic[oa]s?'), 'contábil'],
+    [B('noutr[oa]s?'), 'em outro'],
+    [B('demasiad[oa]s?'), 'demais'],
+    [B('(?:iniciar|inicie|inicia|terminar|termine) sessão'), 'entrar / sair'],
+    [B('introduz(?:a|ir)?'), 'digite'],
+    [B('separadores|separador (?:nov|do navegador)\\p{L}*'), 'aba'],
+    [B('pronto pagamento'), 'à vista'],
+    [B('cifrad[oa]s?'), 'criptografado'],
+    // The reader is «você». «Tu» slipped in as a possessive and as an imperative at the head of a
+    // sentence — «Verifica os dados», «A tua conta» — in almost every sign-in error.
+    [B('teus?|tuas?|contigo|tens'), 'seu / você tem'],
+    [/(?:^|[.:;] )(?:Tenta|Solicita|Aguarda um|Arrasta|Carrega em|Adiciona|Contacta|Pede um|Verifica (?:[oa]s?|se)|Introduz)(?!\p{L})/u, 'imperativo de você'],
   ],
 };
 
@@ -442,6 +460,55 @@ for (const language of LANGUAGES) {
         }
       }
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4f. A number agrees with its noun.
+// ---------------------------------------------------------------------------
+/**
+ * «1 factura(s) vencida(s)» leaves the reader to finish the sentence, and «1 facturas» is wrong. Both
+ * sides choose the singular by themselves (`pluralKey` in shared/types) when the message has one: the
+ * text with `{{count}}` is the plural, and beside it goes `<key>_one`. Where the sentence is long, the
+ * number goes as a figure and not as its subject: «Hay compras sin clasificar ({{count}}): …».
+ */
+const BRACKETED_PLURAL = /(?<!http)(?<=\p{L})\((?:s|es|as|os|is|ões|ies)\)/iu;
+const COUNTED_NOUN = /\{\{\s*count\s*\}\}[\s-]+(\p{L}{3,}s)(?!\p{L})/gu;
+/** Words that end in «s» without being a plural noun. */
+const NOT_PLURAL = /^(?:más|menos|mais|has|was|this|deles)$/i;
+/** Quantities that are never one, and why. */
+const NEVER_ONE = {
+  'invoices.detail.regime.notice_repeated': 'only shown for a notice that came more than once',
+  'manufacturing.order_bom_ambiguous': 'raised when there is more than one to choose from',
+  'data_transfer.too_many_rows': 'raised above the maximum rows of a file',
+  'relationship_map.truncated.nodes': 'the limit of documents the map draws',
+  'dialog.prompt.reason_too_short': 'the least characters a reason takes',
+  'reports.count_accounts_requested_maximum_per_report': 'raised above the maximum accounts of a report',
+};
+/** Accounting's own texts, being corrected on their branch: this number only goes down. */
+const ACCOUNTING_TEXT = /^(?:accounting|journal_entries|fixed_assets|dimensions|recurring_entries|fiscal_returns|audit_adjustments|inflation_adjustment|ledger)\./;
+const ACCOUNTING_PENDING = 38;
+let accountingPending = 0;
+
+for (const [key, entry] of Object.entries(source)) {
+  const texts = LANGUAGES.map((language) => String(entry[language] ?? ''));
+  const wrong = texts.some((text) => BRACKETED_PLURAL.test(text))
+    ? 'writes the plural in brackets'
+    : !/_(?:one|other)$/.test(key) && !(`${key}_one` in source) && texts.some((text) => [...text.matchAll(COUNTED_NOUN)].some(([, noun]) => !NOT_PLURAL.test(noun)))
+      ? 'counts something and has no singular'
+      : null;
+  if (key in NEVER_ONE) {
+    if (!wrong) fail('plural', `${key}: NEVER_ONE excuses it and it no longer needs it — remove it`);
+  } else if (wrong && ACCOUNTING_TEXT.test(key)) accountingPending += 1;
+  else if (wrong) fail('plural', `${key}: ${wrong} — add "${key}_one", or write the number as a figure: "… ({{count}})"`);
+}
+for (const key of Object.keys(NEVER_ONE)) if (!(key in source)) fail('plural', `${key}: NEVER_ONE names a key that does not exist`);
+if (accountingPending > ACCOUNTING_PENDING) {
+  fail('plural', `accounting has ${accountingPending} texts whose number does not agree with its noun, and ${ACCOUNTING_PENDING} are declared — write the singular of the new ones`);
+} else if (accountingPending < ACCOUNTING_PENDING) notes.push(`accounting: ${accountingPending} texts left whose number does not agree — lower ACCOUNTING_PENDING`);
+for (const [locale, patch] of Object.entries(regional)) {
+  for (const key of Object.keys(patch)) {
+    if (`${key}_one` in source && !(`${key}_one` in patch)) fail('plural', `${locale} rewords ${key} and not "${key}_one", which would say it the other way`);
   }
 }
 

@@ -16,7 +16,6 @@ import { TranslateLoader, provideTranslateLoader } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { UsersService } from '../../../core/api/users.service';
 import { GeoLocationService } from '../../../core/services/geo-location.service';
-import { ConfigService, RegistrationOptions } from '../../../shared/services/config.service';
 
 // Import standalone components used in template to ensure they are available
 import { AuthLayoutComponent } from '../components/auth-layout/auth-layout.component';
@@ -63,13 +62,6 @@ class MockGeoLocationService {
     mismatchSignal = jest.fn().mockReturnValue(null);
 }
 
-class MockConfigService {
-    getRegistrationOptions = jest.fn().mockReturnValue(of({
-        industries: ['tech'],
-        companySizes: ['1-10']
-    }));
-}
-
 describe('RegisterPage', () => {
   let component: RegisterPage;
   let fixture: ComponentFixture<RegisterPage>;
@@ -96,8 +88,7 @@ describe('RegisterPage', () => {
         { provide: CountryService, useClass: MockCountryService },
         { provide: UsersService, useClass: MockUsersService },
         { provide: LanguageService, useClass: MockLanguageService },
-        { provide: GeoLocationService, useClass: MockGeoLocationService },
-        { provide: ConfigService, useClass: MockConfigService }
+        { provide: GeoLocationService, useClass: MockGeoLocationService }
       ]
     });
 

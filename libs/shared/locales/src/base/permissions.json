@@ -637,7 +637,7 @@
   "permissions.groups.wms": {
     "es": "Gestión de almacenes",
     "en": "Warehouse management",
-    "pt": "Gestão de armazéns"
+    "pt": "Gestão de depósitos"
   },
   "permissions.groups.workflow_engine": {
     "es": "Procesos de negocio",

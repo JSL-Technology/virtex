@@ -122,16 +122,16 @@ export class IntegrationSettingsPage implements OnInit {
     this.read('extensions', 'extensions:view', () =>
       this.extensions.consents().pipe(
         map((consents) => {
-          const enabled = consents.filter((consent) => consent.enabled).length;
-          return { state: enabled > 0 ? 'active' : 'inactive', params: { enabled } } as const;
+          const count = consents.filter((consent) => consent.enabled).length;
+          return { state: count > 0 ? 'active' : 'inactive', params: { count } } as const;
         }),
       ),
     );
     if (this.auth.hasFeature('enterprise_sso')) this.read('sso', 'settings:edit_company', () =>
       this.sso.listProviders().pipe(
         map((providers) => {
-          const enabled = providers.filter((provider) => provider.enabled).length;
-          return { state: enabled > 0 ? 'active' : 'inactive', params: { enabled } } as const;
+          const count = providers.filter((provider) => provider.enabled).length;
+          return { state: count > 0 ? 'active' : 'inactive', params: { count } } as const;
         }),
       ),
     );

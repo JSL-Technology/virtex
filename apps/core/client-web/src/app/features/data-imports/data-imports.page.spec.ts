@@ -86,6 +86,15 @@ describe('DataImportsPage', () => {
     expect(api['import']).toHaveBeenCalledWith('customers', expect.any(File), 'validate', { 'nombre del cliente': 'name', rnc: null, notas: 'tax_id' });
   });
 
+  it('takes the file dropped on it, and never lets the browser leave to open it', async () => {
+    await setup(proposal());
+    const zone = (fixture.nativeElement as HTMLElement).querySelector('.file-upload-label') as HTMLElement;
+    const drop = Object.assign(new Event('drop', { cancelable: true }), { dataTransfer: { files: [csv()] } });
+    zone.dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(true);
+    expect(component.selectedFile()?.name).toBe('clientes.csv');
+  });
+
   it('says which required fields are still unmapped', async () => {
     await setup(proposal());
     choose(csv());

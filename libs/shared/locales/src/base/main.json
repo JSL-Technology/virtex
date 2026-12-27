@@ -64,6 +64,11 @@
     "en": "{{count}} pending invitations",
     "pt": "{{count}} convites pendentes"
   },
+  "main.company_switcher.pending_invitations_count_one": {
+    "es": "Una invitación pendiente",
+    "en": "One pending invitation",
+    "pt": "Um convite pendente"
+  },
   "main.company_switcher.switch_failed": {
     "es": "No se pudo cambiar de empresa.",
     "en": "The company could not be switched.",

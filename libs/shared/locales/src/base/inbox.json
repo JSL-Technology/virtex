@@ -14,6 +14,11 @@
     "en": "Invoice {{number}} not issued",
     "pt": "Fatura {{number}} não emitida"
   },
+  "inbox.sales.draft_invoice_unnumbered": {
+    "es": "Factura sin emitir",
+    "en": "Invoice not issued",
+    "pt": "Fatura não emitida"
+  },
   "inbox.sales.overdue_invoice": {
     "es": "Factura {{number}} vencida sin cobrar",
     "en": "Invoice {{number}} overdue",
@@ -29,10 +34,20 @@
     "en": "Supplier bill {{number}} is a draft",
     "pt": "Fatura de fornecedor {{number}} em rascunho"
   },
+  "inbox.payables.draft_bill_unnumbered": {
+    "es": "Factura de proveedor en borrador",
+    "en": "Supplier bill in draft",
+    "pt": "Fatura de fornecedor em rascunho"
+  },
   "inbox.payables.overdue_bill": {
     "es": "Factura de proveedor {{number}} vencida sin pagar",
     "en": "Supplier bill {{number}} overdue",
     "pt": "Fatura de fornecedor {{number}} vencida sem pagar"
+  },
+  "inbox.payables.overdue_bill_unnumbered": {
+    "es": "Factura de proveedor sin número, vencida y sin pagar",
+    "en": "Supplier bill without a number, overdue",
+    "pt": "Fatura de fornecedor sem número, vencida e a pagar"
   },
   "inbox.payables.pay": {
     "es": "Pagar",
@@ -48,5 +63,10 @@
     "es": "{{count}} pendientes",
     "en": "{{count}} pending",
     "pt": "{{count}} pendentes"
+  },
+  "inbox.module_count_one": {
+    "es": "{{count}} pendiente",
+    "en": "{{count}} pending",
+    "pt": "{{count}} pendente"
   }
 }

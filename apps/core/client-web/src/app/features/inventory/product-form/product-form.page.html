@@ -83,7 +83,7 @@
             <input
               type="file"
               id="imageFile"
-              class="file-input"
+              class="sr-only"
               accept="image/png, image/jpeg, image/webp, image/heic, image/heif"
               capture="environment"
               [disabled]="!access.canEdit() || photoState() === 'analysing' || photoState() === 'uploading'"

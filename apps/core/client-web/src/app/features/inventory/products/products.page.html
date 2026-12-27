@@ -23,7 +23,7 @@
   <!-- What a selection can do, in sight (QA R3-B08): it was only in the right-click menu. -->
   @if (selection.count() > 0) {
     <div class="selection-bar card" role="region" [attr.aria-label]="'actions.selection' | translate">
-      <span class="selection-bar__count" role="status">{{ 'actions.selected_n' | translate: { n: selection.count() } }}</span>
+      <span class="selection-bar__count" role="status">{{ 'actions.selected_n' | translate: { count: selection.count() } }}</span>
       <button type="button" class="secondary-button" *appHasPermission="'products:edit'" (click)="archiveSelected()">
         {{ 'actions.archive_n' | translate: { n: selection.count() } }}
       </button>

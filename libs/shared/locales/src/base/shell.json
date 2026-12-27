@@ -14,6 +14,11 @@
     "en": "{{count}} records",
     "pt": "{{count}} registros"
   },
+  "shell.count_one": {
+    "es": "{{count}} registro",
+    "en": "{{count}} record",
+    "pt": "{{count}} registro"
+  },
   "shell.empty": {
     "es": "Todavía no hay nada aquí.",
     "en": "There is nothing here yet.",
@@ -107,7 +112,7 @@
   "shell.field.warehouse": {
     "en": "Warehouse",
     "es": "Almacén",
-    "pt": "Armazém"
+    "pt": "Depósito"
   },
   "shell.field_not_expected_format": {
     "es": "«{{field}}» no tiene el formato esperado",
@@ -305,9 +310,14 @@
     "pt": "“{{field}}” é obrigatório"
   },
   "shell.problems": {
-    "es": "Revisa {{count}} punto(s) antes de guardar",
-    "en": "Check {{count}} item(s) before saving",
-    "pt": "Revise {{count}} ponto(s) antes de salvar"
+    "es": "Revisa {{count}} puntos antes de guardar",
+    "en": "Check {{count}} items before saving",
+    "pt": "Revise {{count}} pontos antes de salvar"
+  },
+  "shell.problems_one": {
+    "es": "Revisa un punto antes de guardar",
+    "en": "Check one item before saving",
+    "pt": "Revise um ponto antes de salvar"
   },
   "shell.saving": {
     "es": "Guardando…",

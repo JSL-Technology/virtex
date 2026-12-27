@@ -138,32 +138,6 @@ export class NotificationsService {
   }
 
   /**
-   * @deprecated Pass keys through {@link createLocalizedNotification}.
-   *
-   * Kept for the one caller that genuinely has no key — the manual test endpoint — so that
-   * removing it does not become a reason to leave that endpoint writing raw text through the
-   * localised path and pretending it was translated.
-   */
-  async createNotification(userId: string, title: string, body: string): Promise<NoticeView> {
-    const savedNotification = await this.notificationRepository.save(
-      this.notificationRepository.create({ userId, title, body }),
-    );
-
-    const notice = noticeView(savedNotification);
-    this.eventsGateway.sendToUser(userId, 'new_notification', notice);
-
-    const subscriptions = await this.pushSubscriptionRepository.find({ where: { userId } });
-    for (const subscription of subscriptions) {
-      await this.pushNotificationsService.sendPushNotification(
-        subscription.toWebPushSubscription(),
-        { title, body },
-      );
-    }
-
-    return notice;
-  }
-
-  /**
    * The reader's notifications, rendered in the language of THIS request.
    *
    * Re-translated on every read rather than served as stored, so somebody who switches to English

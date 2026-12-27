@@ -1,6 +1,7 @@
 import { Component, Input, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup } from '@angular/forms';
+import { CompanySize, Industry } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthInputComponent } from '../../../components/auth-input/auth-input.component';
 import { LucideAngularModule, Building, Briefcase, Users, Globe, Camera } from 'lucide-angular';
@@ -28,22 +29,8 @@ export class StepBusiness {
   readonly UsersIcon = Users;
   readonly GlobeIcon = Globe;
 
-  industries = [
-    { id: 'TECHNOLOGY', label: 'register.industries.technology' },
-    { id: 'RETAIL', label: 'register.industries.retail' },
-    { id: 'MANUFACTURING', label: 'register.industries.manufacturing' },
-    { id: 'SERVICES', label: 'register.industries.services' },
-    { id: 'HEALTHCARE', label: 'register.industries.healthcare' },
-    { id: 'CONSTRUCTION', label: 'register.industries.construction' },
-    { id: 'OTHER', label: 'register.industries.other' }
-  ];
-
-  companySizes = [
-    { id: '1-10', label: '1-10' },
-    { id: '11-50', label: '11-50' },
-    { id: '51-200', label: '51-200' },
-    { id: '201+', label: '201+' }
-  ];
+  protected readonly industries = Object.values(Industry);
+  protected readonly companySizes = Object.values(CompanySize);
 
 
   getErrorMessage(controlName: string): string {

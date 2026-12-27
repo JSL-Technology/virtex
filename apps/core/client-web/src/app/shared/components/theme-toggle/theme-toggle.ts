@@ -8,7 +8,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 @Component({
   selector: 'app-theme-toggle',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideAngularModule, TranslateModule],
   templateUrl: './theme-toggle.html',
   styleUrls: ['./theme-toggle.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

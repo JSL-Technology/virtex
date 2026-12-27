@@ -1,16 +1,18 @@
 import {
+  afterNextRender,
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
+  effect,
   ElementRef,
   HostListener,
-  Input,
-  Type,
-  computed,
-  effect,
   inject,
+  Injector,
+  Input,
   signal,
+  Type,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -82,6 +84,7 @@ export class SettingsModalComponent implements AfterViewInit {
   private readonly title = inject(Title);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly reads = inject(WindowReadsService);
 
   /** Settings is a window of its own over the tabs: what fails to load here is missing here (V-22). */
@@ -96,6 +99,7 @@ export class SettingsModalComponent implements AfterViewInit {
   protected readonly version = environment.version;
 
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
+  private readonly sections = viewChild<ElementRef<HTMLElement>>('sections');
 
   /** The section the address asks for, by any id it has had. */
   readonly requested = signal<string>('my-profile');
@@ -115,7 +119,8 @@ export class SettingsModalComponent implements AfterViewInit {
     const [raw, ...rest] = (value || 'my-profile').split('/');
     this.requested.set(raw || 'my-profile');
     this.action.set(rest.join('/') || null);
-    this.pane.set('section');
+    // «Settings», with no section named, is the list of them. A wide window shows both.
+    this.pane.set(value ? 'section' : 'list');
   }
 
   /** The sections this person may see, for this company's country. */
@@ -197,8 +202,22 @@ export class SettingsModalComponent implements AfterViewInit {
 
   ngAfterViewInit(): void {
     this.measure();
-    // The section's heading takes the focus: a screen reader announces where the dialog opened.
-    queueMicrotask(() => this.document.getElementById('settings-section-title')?.focus());
+    this.focusPane();
+  }
+
+  /**
+   * The section's heading takes the focus: a screen reader announces where the dialog opened. Where
+   * only the list is showing, the section it is on does.
+   */
+  private focusPane(): void {
+    afterNextRender(
+      () => {
+        const list = this.compact() && this.pane() === 'list';
+        const target = list ? this.sections()?.nativeElement.querySelector<HTMLElement>('[aria-current]') : this.document.getElementById('settings-section-title');
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   @HostListener('window:resize')
@@ -212,13 +231,13 @@ export class SettingsModalComponent implements AfterViewInit {
 
   async navigate(section: string): Promise<void> {
     if (section === this.current()?.id) {
-      this.pane.set('section');
+      this.showSection();
       return;
     }
     if (!(await this.confirmLeave())) return;
     this.query.set('');
     void this.router.navigate([], { fragment: settingsFragment(section), queryParamsHandling: 'preserve' });
-    this.pane.set('section');
+    this.showSection();
     this.content()?.nativeElement.scrollTo?.({ top: 0 });
   }
 
@@ -230,6 +249,13 @@ export class SettingsModalComponent implements AfterViewInit {
 
   showList(): void {
     this.pane.set('list');
+    this.focusPane();
+  }
+
+  /** One pane at a time takes with it the control that was pressed; side by side, the list keeps the focus. */
+  private showSection(): void {
+    this.pane.set('section');
+    if (this.compact()) this.focusPane();
   }
 
   async close(): Promise<void> {

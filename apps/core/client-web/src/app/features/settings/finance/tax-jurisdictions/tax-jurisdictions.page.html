@@ -29,8 +29,8 @@
         <label class="form-field">
           <span>{{ 'settings.pages.tax_jurisdictions.level' | translate }}</span>
           <select formControlName="level">
-            @for (level of levels; track level.value) {
-              <option [value]="level.value">{{ level.labelKey | translate }}</option>
+            @for (level of levels; track level) {
+              <option [value]="level">{{ levelKeys[level] | translate }}</option>
             }
           </select>
         </label>
@@ -101,9 +101,9 @@
       }
     </vx-empty-state>
   } @else {
-    @for (group of byState(); track group.state) {
+    @for (group of byState(); track group.countryCode + group.stateCode) {
       <section class="card">
-        <header class="card__head"><h2 class="card__title">{{ group.state }}</h2></header>
+        <header class="card__head"><h2 class="card__title">{{ group.countryCode | vxCountryName }} · {{ group.stateCode }}</h2></header>
         <div class="table-scroll">
         <table class="data-table">
           <thead>
@@ -119,10 +119,10 @@
           <tbody>
             @for (row of group.rows; track row.id) {
               <tr [class.is-retired]="!row.isRegistered">
-                <td>{{ row.level }}</td>
+                <td>{{ levelKeys[row.level] | translate }}</td>
                 <td>{{ row.name }}</td>
                 <td class="numeric">{{ percent(row.rate) | vxNumber: '1.2-4' }}%</td>
-                <td>{{ row.effectiveFrom }}</td>
+                <td class="nowrap">{{ row.effectiveFrom | vxDate }}</td>
                 <td>
                   {{ (row.isRegistered ? 'settings.pages.tax_jurisdictions.yes'
                                        : 'settings.pages.tax_jurisdictions.no') | translate }}

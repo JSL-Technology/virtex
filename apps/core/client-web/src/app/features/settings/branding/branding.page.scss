@@ -54,7 +54,6 @@
   flex: 1 1 10rem;
 
   label.secondary-button { cursor: pointer; }
-  label.secondary-button:focus-within { @include ds.focus-ring; }
   .is-busy { opacity: 0.6; pointer-events: none; }
 }
 

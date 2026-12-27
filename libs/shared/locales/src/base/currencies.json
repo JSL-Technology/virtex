@@ -25,9 +25,14 @@
     "pt": "Taxa de câmbio registrada com sucesso."
   },
   "currencies.exchange_rates_imported": {
-    "es": "Se importaron {{imported}} tasas.",
-    "en": "{{imported}} rates imported.",
-    "pt": "{{imported}} taxas importadas."
+    "es": "Se importaron {{count}} tasas.",
+    "en": "{{count}} rates imported.",
+    "pt": "{{count}} taxas importadas."
+  },
+  "currencies.exchange_rates_imported_one": {
+    "es": "Se importó una tasa.",
+    "en": "One rate imported.",
+    "pt": "Uma taxa importada."
   },
   "currencies.exchange_rates_updated": {
     "es": "Tasas de cambio actualizadas exitosamente.",
@@ -45,9 +50,9 @@
     "pt": "Não é possível consultar taxas futuras: {{endDate}} é posterior a hoje ({{today}})."
   },
   "currencies.historical_backfill_complete_days_days_processed": {
-    "es": "Relleno histórico completado: {{days}} días procesados, {{updated}} tasas almacenadas, {{failed}} días sin datos.",
-    "en": "Historical backfill complete: {{days}} days processed, {{updated}} rates stored, {{failed}} days without data.",
-    "pt": "Preenchimento histórico concluído: {{days}} dias processados, {{updated}} taxas armazenadas, {{failed}} dias sem dados."
+    "es": "Relleno histórico completado. Días procesados: {{days}}; tasas guardadas: {{updated}}; días sin datos: {{failed}}.",
+    "en": "Historical backfill complete. Days processed: {{days}}; rates stored: {{updated}}; days without data: {{failed}}.",
+    "pt": "Preenchimento histórico concluído. Dias processados: {{days}}; taxas armazenadas: {{updated}}; dias sem dados: {{failed}}."
   },
   "currencies.import_duplicate_rate": {
     "es": "La tasa {{pair}} del {{date}} aparece dos veces.",
@@ -264,6 +269,11 @@
     "en": "{{count}} rates ready to import.",
     "pt": "{{count}} taxas prontas para importar."
   },
+  "currencies.rates.import_preview_one": {
+    "es": "Una tasa lista para importar.",
+    "en": "One rate ready to import.",
+    "pt": "Uma taxa pronta para importar."
+  },
   "currencies.rates.import_title": {
     "es": "Importar tasas",
     "en": "Import rates",
@@ -273,6 +283,11 @@
     "es": "Se importaron {{count}} tasas.",
     "en": "{{count}} rates imported.",
     "pt": "{{count}} taxas importadas."
+  },
+  "currencies.rates.imported_one": {
+    "es": "Se importó una tasa.",
+    "en": "One rate imported.",
+    "pt": "Uma taxa importada."
   },
   "currencies.rates.load_failed": {
     "es": "No se pudieron cargar las tasas.",

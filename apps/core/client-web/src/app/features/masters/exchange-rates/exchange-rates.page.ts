@@ -23,6 +23,7 @@ import {
   parseRateTable,
 } from '../data/exchange-rates.service';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { VxFileInputComponent } from '../../../shared/components/file-input/file-input.component';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -40,7 +41,7 @@ const todayIso = (): string => tenantToday();
 @Component({
   selector: 'app-exchange-rates-page',
   standalone: true,
-  imports: [VxEmptyStateComponent, VxNumberInputDirective, ...VX_DATE, 
+  imports: [VxEmptyStateComponent, VxFileInputComponent, VxNumberInputDirective, ...VX_DATE, 
     FormsModule,
     ReactiveFormsModule,
     TranslateModule,

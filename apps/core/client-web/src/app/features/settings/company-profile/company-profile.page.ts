@@ -8,6 +8,7 @@ import { CommonModule } from '@angular/common';
 import { LucideAngularModule, Lock } from 'lucide-angular';
 import { OrganizationProfile, OrganizationService } from '../../../shared/service/organization.service';
 import { NotificationService } from '../../../core/services/notification';
+import { Industry } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { CountryNamesService } from '../../../core/i18n/countries';
@@ -17,8 +18,8 @@ import { formatTaxId } from '../../../shared/utils/tax-id-format';
 import { TaxpayerKind } from '../../../core/services/country.service';
 import { VxFiscalFieldsComponent, answeredFiscalFields, fiscalFieldsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 
-/** The industries signup offers, by stored code. The same list, so the profile can show the answer. */
-const INDUSTRIES = ['TECHNOLOGY', 'RETAIL', 'MANUFACTURING', 'SERVICES', 'HEALTHCARE', 'CONSTRUCTION', 'OTHER'] as const;
+/** What signup offers, so the profile can show the answer. */
+const INDUSTRIES: readonly string[] = Object.values(Industry);
 
 /** Optional text fields: an emptied field is sent as `null`, which the API stores as "not set". */
 const OPTIONAL_FIELDS = ['industry', 'address', 'city', 'state', 'postalCode', 'phone', 'website'] as const;
@@ -254,7 +255,7 @@ export class CompanyProfilePage implements OnInit {
   /** An industry stored outside the signup list is still shown, as itself. */
   protected industryIsCustom(): boolean {
     const value = this.profileForm.get('industry')?.value as string;
-    return !!value && !(INDUSTRIES as readonly string[]).includes(value);
+    return !!value && !INDUSTRIES.includes(value);
   }
 
   saveProfile(done: (ok: boolean) => void = () => undefined): void {

@@ -17,6 +17,7 @@ const REASONS: Readonly<Record<string, readonly string[]>> = {
     'inventory.product_form.fixed_tax_none',
     'inventory.product_form.no_category',
     'inventory.product_form.tracking.none',
+    'masters.tax_form.no_country',
     'purchasing.rfqs.no_requisition',
     'workflow_engine.common.no',
     'workflow_engine.designer.background_none',

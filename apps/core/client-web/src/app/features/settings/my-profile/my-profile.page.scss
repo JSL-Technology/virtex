@@ -42,7 +42,6 @@
   @include ds.transition(border-color, color);
   @include ds.focus-ring;
 
-  &:focus-within { @include ds.focus-ring; }
   &:hover:not(:disabled) { border-color: var(--accent-solid); color: var(--accent-text); }
   &:disabled { color: var(--content-disabled); cursor: not-allowed; }
 

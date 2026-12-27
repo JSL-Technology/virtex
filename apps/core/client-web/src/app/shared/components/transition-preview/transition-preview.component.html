@@ -82,7 +82,7 @@
       <div class="tp__row">
         <span>{{ movement.titleKey | translate }}</span>
         <span class="tp__row-value">
-          {{ 'transition.line_count' | vxPluralKey: movement.movements.length | translate: { count: movement.movements.length } }}
+          {{ 'transition.line_count' | translate: { count: movement.movements.length } }}
         </span>
       </div>
     }

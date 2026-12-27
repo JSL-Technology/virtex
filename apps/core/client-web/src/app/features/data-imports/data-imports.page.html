@@ -31,8 +31,8 @@
         <h2 id="import-step-2" class="form-section-title import-step"><span class="import-step__number" aria-hidden="true">2</span>{{ 'data_imports.upload_file' | translate }}</h2>
         <p class="section-note">{{ 'data_imports.select_csv_or_excel_file_from' | translate }}</p>
         <div class="file-upload-container">
-          <input type="file" id="fileUpload" (change)="onFileSelected($event)" [disabled]="!selectedDataset()" accept=".csv,.xlsx" />
-          <label for="fileUpload" class="file-upload-label" [class.disabled]="!selectedDataset()">
+          <input type="file" id="fileUpload" class="sr-only" (change)="onFileSelected($event)" [disabled]="!selectedDataset()" accept=".csv,.xlsx" />
+          <label for="fileUpload" class="file-upload-label" [class.disabled]="!selectedDataset()" (dragover)="$event.preventDefault()" (drop)="onFileDropped($event)">
             <lucide-icon [img]="FileIcon" size="24" aria-hidden="true"></lucide-icon>
             @if (selectedFile(); as file) {
               <span class="file-name">{{ file.name }}</span>

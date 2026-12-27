@@ -5,9 +5,6 @@
   </header>
 
   @if (policy(); as p) {
-    @if (!canManage()) {
-      <p class="section-note" role="note">{{ 'ai.policy.read_only' | translate }}</p>
-    }
 
     <article class="form-section">
       <h3 class="form-section-title">{{ 'ai.policy.sending' | translate }}</h3>

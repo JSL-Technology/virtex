@@ -21,8 +21,8 @@
         <label class="form-field">
           <span>{{ 'settings.pages.withholding.kind' | translate }}</span>
           <select formControlName="kind">
-            @for (kind of kinds; track kind.value) {
-              <option [value]="kind.value">{{ kind.labelKey | translate }}</option>
+            @for (kind of kinds; track kind) {
+              <option [value]="kind">{{ kindKeys[kind] | translate }}</option>
             }
           </select>
           <small class="field-hint">{{ 'settings.pages.withholding.tax_withholds_part_tax_charged_base' | translate }}</small>
@@ -97,7 +97,7 @@
             <tr [class.is-retired]="!row.isActive">
               <td>{{ row.code }}</td>
               <td>{{ row.label }}</td>
-              <td>{{ row.kind }}</td>
+              <td>{{ kindKeys[row.kind] | translate }}</td>
               <td class="numeric">{{ percent(row.rate) | vxNumber: '1.2-4' }}%</td>
               <td class="w-basis">{{ row.legalBasis }}</td>
               <td class="actions-column">

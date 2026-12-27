@@ -7,13 +7,14 @@ import {
   InboxAnswer,
   InboxQueue,
   ModuleInboxPort,
+  inboxTitle,
 } from '../../shared/inbox/module-inbox.port';
 import { PERMISSIONS } from '../../shared/permissions';
 import { type Viewer, withinBranches } from '../../shared/viewer';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { VendorBill, VendorBillStatus } from '../entities/vendor-bill.entity';
-import { vendorBillName } from '../vendor-bill-name';
+import { vendorBillNumber } from '../vendor-bill-name';
 
 /**
  * Lo que tiene bloqueado Compras.
@@ -72,8 +73,7 @@ export class PayablesInboxProvider extends ModuleInboxPort implements OnModuleIn
       count,
       items: rows.map((bill) => ({
         id: bill.id,
-        titleKey: 'inbox.payables.overdue_bill',
-        titleParams: { number: vendorBillName(bill) },
+        ...inboxTitle(vendorBillNumber(bill), 'inbox.payables.overdue_bill', 'inbox.payables.overdue_bill_unnumbered'),
         destination: { type: 'vendor_bill' as const, id: bill.id },
         blockedSince: new Date(bill.dueDate).toISOString(),
         counterparty: bill.vendor?.name ?? null,
@@ -98,8 +98,7 @@ export class PayablesInboxProvider extends ModuleInboxPort implements OnModuleIn
       count,
       items: rows.map((bill) => ({
         id: bill.id,
-        titleKey: 'inbox.payables.draft_bill',
-        titleParams: { number: vendorBillName(bill) },
+        ...inboxTitle(vendorBillNumber(bill), 'inbox.payables.draft_bill', 'inbox.payables.draft_bill_unnumbered'),
         destination: { type: 'vendor_bill' as const, id: bill.id },
         blockedSince: new Date(bill.date).toISOString(),
         counterparty: bill.vendor?.name ?? null,

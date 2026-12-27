@@ -52,7 +52,10 @@ describe('SecuritySettingsPage', () => {
         },
       ],
     });
-    useCatalogue({ 'settings.security.entity.bank_accounts': 'Cuenta bancaria' });
+    useCatalogue({
+      'settings.security.entity.bank_accounts': 'Cuenta bancaria',
+      'settings.security.assistant_question': 'Consulta de un asistente ({{tool}})',
+    });
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SecuritySettingsPage);
     fixture.componentRef.setInput('view', view);
@@ -126,7 +129,8 @@ describe('SecuritySettingsPage', () => {
 
     expect(page.changes(row)).toEqual([{ field: 'name', before: 'Caja', after: 'Caja chica' }]);
     expect(page.entityName('bank_accounts')).toBe('Cuenta bancaria');
-    expect(page.entityName('price_lists')).toBe('Price lists');
+    expect(page.entityName('kept_from_an_older_version')).toBe('Kept from an older version');
+    expect(page.entityName('mcp_tool:list_invoices')).toBe('Consulta de un asistente (list_invoices)');
   });
 
   it('names the record by its number or name, and hides the IP column when no row has one', () => {
@@ -135,6 +139,8 @@ describe('SecuritySettingsPage', () => {
     http.expectOne((r) => r.url.endsWith('/audit')).flush({ rows: [{ ...row, recordLabel: 'Caja chica' }], page: 1, pageSize: 50, total: 1, hasMore: false });
     expect(page.recordName({ ...row, recordLabel: 'Caja chica' })).toBe('Caja chica');
     expect(page.recordName(row)).toBe('settings.security.record_id 9c000000');
+    // Reading a report leaves its own name as the id: there is no record to name.
+    expect(page.recordName({ ...row, entity: 'cash_flow_statement', entityId: 'cash_flow_statement' })).toBe('');
     expect(page.showIp()).toBe(false);
   });
 

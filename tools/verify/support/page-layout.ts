@@ -23,8 +23,21 @@ const SCROLLS_SIDEWAYS = 'table, [role="grid"], [role="tablist"], pre, svg, canv
 export async function cutAtTheEdge(page: Page, shot?: `${string}.png`): Promise<string[]> {
   const before = page.viewport();
   await page.setViewport({ width: PHONE, height: 640 });
+  // Cortado es lo que sigue en el mismo sitio en dos medidas seguidas: una gráfica se redibuja en medio
+  // segundo, y a mitad de camino tiene fuera de la ventana lo que un instante después está dentro.
+  let cut = await outside(page);
+  for (let was = ''; cut.length > 0 && cut.join() !== was; ) {
+    was = cut.join();
+    cut = await outside(page);
+  }
+  if (shot) await page.screenshot({ path: shot });
+  if (before) await page.setViewport(before);
+  return cut;
+}
+
+async function outside(page: Page): Promise<string[]> {
   await page.evaluate(() => new Promise((done) => setTimeout(done, 250)));
-  const cut = await page.evaluate((sideways) => {
+  return page.evaluate((sideways) => {
     const scrolled = (element: Element): boolean => {
       if (element.closest('[data-canvas]')) return true;
       if (!element.closest(sideways)) return false;
@@ -56,9 +69,31 @@ export async function cutAtTheEdge(page: Page, shot?: `${string}.png`): Promise<
         return `${name} «${(element.getAttribute('aria-label') || element.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 50)}» [${Math.round(left)}–${Math.round(right)}]`;
       });
   }, SCROLLS_SIDEWAYS);
-  if (shot) await page.screenshot({ path: shot });
-  if (before) await page.setViewport(before);
-  return cut;
+}
+
+/**
+ * Los selectores de archivo que no todos pueden usar.
+ *
+ * El navegador los dibuja en SU idioma, así que se ocultan y se ve su etiqueta. Ocultarlos con
+ * `display: none` los saca del teclado, y ocultarlos bien deja el foco en algo que no se ve: la etiqueta
+ * tiene que enseñarlo. Uno que abre un botón no cuenta: el botón ya es del teclado.
+ */
+export async function filePickersOutOfReach(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const found = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="file"]')).flatMap((picker) => {
+      const label = picker.labels?.[0];
+      const name = `«${(label?.textContent || label?.title || picker.id || '').replace(/\s+/g, ' ').trim().slice(0, 50)}»`;
+      if (picker.checkVisibility() && picker.getBoundingClientRect().width > 2) return [`${name} lo dibuja el navegador, en su idioma`];
+      if (!label?.checkVisibility()) return [];
+      if (!picker.checkVisibility()) return [`${name} solo se abre con el ratón`];
+      if (picker.disabled) return [];
+      picker.focus({ focusVisible: true } as FocusOptions);
+      return getComputedStyle(label).outlineStyle === 'none' ? [`${name} recibe el foco y no se ve`] : [];
+    });
+    before?.focus();
+    return found;
+  });
 }
 
 /** El título de una pantalla: cuántos hay, a qué tamaño y a qué distancia del borde empieza lo suyo. */

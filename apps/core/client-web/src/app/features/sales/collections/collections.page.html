@@ -91,7 +91,7 @@
                 </td>
                 <td class="text-right co__num" [class.co__negative]="item.daysOverdue > 0">
                   @if (item.daysOverdue > 0) {
-                    {{ 'collections.days_overdue' | translate: { days: item.daysOverdue } }}
+                    {{ 'collections.days_overdue' | translate: { count: item.daysOverdue } }}
                   } @else {
                     {{ 'collections.due_on' | translate: { date: (item.dueDate | vxDate) } }}
                   }

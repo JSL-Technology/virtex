@@ -140,6 +140,33 @@ describe('MainLayout', () => {
     expect(document.activeElement).toBe($('[data-menu="account"]'));
   });
 
+  /** The panel is a stand-in here: something inside takes the focus, as its field does, and closes it. */
+  it('al cerrar el asistente, el foco vuelve a donde estaba; si la persona ya salió de él, se queda con ella', () => {
+    phone();
+    const openPanel = (): HTMLElement => {
+      press('[data-menu="account"]');
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.user-menu-dropdown .dropdown-item')]
+        .find((item) => item.textContent?.includes('ai.copilot.open'))
+        ?.click();
+      draw();
+      const panel = $('app-copilot-panel') as HTMLElement;
+      panel.tabIndex = -1;
+      panel.focus();
+      return panel;
+    };
+
+    openPanel().dispatchEvent(new CustomEvent('dismissed'));
+    draw();
+    expect($('app-copilot-panel')).toBeNull();
+    expect(document.activeElement).toBe($('[data-menu="account"]'));
+
+    const panel = openPanel();
+    $('#main-content')?.focus();
+    panel.dispatchEvent(new CustomEvent('dismissed'));
+    draw();
+    expect(document.activeElement).toBe($('#main-content'));
+  });
+
   /** The strip of tabs is hidden there, and nothing else led back to a window already open. */
   it('en un teléfono, las pestañas abiertas se alcanzan desde un botón de la barra que dice cuántas hay', () => {
     const TABS = '[aria-label="tabs.open_tabs_aria"]';

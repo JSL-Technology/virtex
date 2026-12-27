@@ -307,7 +307,7 @@ export class ExchangeRatesService {
         await this.storeAudited(manager, rows.slice(start, start + 500), organizationId, actorUserId ?? null);
       }
     });
-    return { messageKey: 'currencies.exchange_rates_imported', messageParams: { imported: rows.length }, imported: rows.length };
+    return { messageKey: 'currencies.exchange_rates_imported', messageParams: { count: rows.length }, imported: rows.length };
   }
 
   /**

@@ -1,4 +1,4 @@
-import { TranslateModule, VxPluralKeyPipe } from '@virtex/shared/ui-i18n';
+import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { LucideAngularModule, Rows3, Trash2 } from 'lucide-angular';
@@ -14,7 +14,7 @@ export const LANE_COLORS = ['viz-1', 'viz-2', 'viz-3', 'viz-4', 'viz-5', 'viz-6'
 @Component({
   selector: 'app-workflow-group-panel',
   standalone: true,
-  imports: [TranslateModule, VxPluralKeyPipe, LucideAngularModule],
+  imports: [TranslateModule, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './inspector.scss',
   template: `
@@ -44,7 +44,7 @@ export const LANE_COLORS = ['viz-1', 'viz-2', 'viz-3', 'viz-4', 'viz-5', 'viz-6'
           }
         </div>
       </div>
-      <p class="insp-hint">{{ 'workflow_engine.designer.lane_steps' | vxPluralKey: members() | translate: { count: members() } }}</p>
+      <p class="insp-hint">{{ 'workflow_engine.designer.lane_steps' | translate: { count: members() } }}</p>
       <p class="insp-hint">{{ 'workflow_engine.designer.lane_hint' | translate }}</p>
     </section>
   `,

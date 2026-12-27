@@ -7,8 +7,8 @@ import {
   InboxAnswer,
   InboxQueue,
   ModuleInboxPort,
+  inboxTitle,
 } from '../../shared/inbox/module-inbox.port';
-import { toIsoDate } from '../../common/dates';
 import { PERMISSIONS } from '../../shared/permissions';
 import { type Viewer, withinBranches } from '../../shared/viewer';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
@@ -74,7 +74,7 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
       items: rows.map((invoice) => ({
         id: invoice.id,
         titleKey: 'inbox.sales.overdue_invoice',
-        titleParams: { number: nameOf(invoice) },
+        titleParams: { number: invoice.invoiceNumber },
         destination: { type: 'invoice' as const, id: invoice.id },
         blockedSince: new Date(invoice.dueDate).toISOString(),
         counterparty: invoice.customerName || null,
@@ -100,8 +100,7 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
       count,
       items: rows.map((invoice) => ({
         id: invoice.id,
-        titleKey: 'inbox.sales.draft_invoice',
-        titleParams: { number: nameOf(invoice) },
+        ...inboxTitle(invoice.invoiceNumber, 'inbox.sales.draft_invoice', 'inbox.sales.draft_invoice_unnumbered'),
         destination: { type: 'invoice' as const, id: invoice.id },
         blockedSince: new Date(invoice.issueDate).toISOString(),
         counterparty: invoice.customerName || null,
@@ -110,9 +109,4 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
       })),
     };
   }
-}
-
-/** Un borrador aún no tiene número: lo distinguen el cliente y la fecha, no ocho letras de su id. */
-function nameOf(invoice: Pick<Invoice, 'invoiceNumber' | 'customerName' | 'issueDate'>): string {
-  return invoice.invoiceNumber || [invoice.customerName, toIsoDate(invoice.issueDate)].filter(Boolean).join(' · ');
 }

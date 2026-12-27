@@ -32,7 +32,7 @@
   "core.session_idle.sign_out": {
     "es": "Cerrar sesión",
     "en": "Sign out",
-    "pt": "Terminar sessão"
+    "pt": "Sair"
   },
   "core.session_idle.stay": {
     "es": "Seguir conectado",

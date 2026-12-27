@@ -54,6 +54,11 @@
     "en": "It cannot be deleted: {{count}} bank accounts are held at this bank. Deactivate it instead.",
     "pt": "Não é possível excluir: {{count}} contas bancárias estão neste banco. Desative-o em vez disso."
   },
+  "treasury.bank_in_use_one": {
+    "es": "No se puede eliminar: una cuenta bancaria está en este banco. Desactívalo en su lugar.",
+    "en": "Cannot delete: one bank account is held at this bank. Deactivate it instead.",
+    "pt": "Não é possível excluir: uma conta bancária está neste banco. Desative-o em vez disso."
+  },
   "treasury.bank_inactive": {
     "es": "El banco está inactivo. Actívalo antes de abrir cuentas en él.",
     "en": "The bank is inactive. Activate it before opening accounts there.",
@@ -379,6 +384,11 @@
     "es": "Se muestran las más recientes; quedan {{count}} transferencias más.",
     "en": "Showing the most recent; {{count}} more transfers exist.",
     "pt": "Mostrando as mais recentes; restam mais {{count}} transferências."
+  },
+  "treasury.showing_most_recent_count_more_transfers_one": {
+    "es": "Se muestran las más recientes; queda una transferencia más.",
+    "en": "Showing the most recent; one more transfer remains.",
+    "pt": "Mostrando as mais recentes; resta mais uma transferência."
   },
   "treasury.source_destination_accounts_cannot_same": {
     "es": "Las cuentas de origen y destino no pueden ser la misma.",

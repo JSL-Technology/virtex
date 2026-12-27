@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { TranslateService } from '@ngx-translate/core';
+import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { StatusBarComponent } from './status-bar.component';
 import { StatusBarService, CurrentPeriod } from './status-bar.service';
 import { AuthService } from '../../core/services/auth';
@@ -47,12 +48,15 @@ describe('StatusBarComponent', () => {
   });
 
   it('dice el periodo y que está abierto', async () => {
-    // The translate pipe is stubbed in tests and returns the key unsubstituted, so the month is
-    // asserted where the component actually decides it rather than through the rendered sentence.
     const el = await render(open);
-    expect(fixture.componentInstance['periodLabel']()).toBe('2026-09');
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('es', { 'status_bar.period_open': 'Período {{period}} abierto' });
+    translate.use('es');
+    TestBed.inject(LocaleStore).setLanguage('es');
+    fixture.detectChanges();
     expect(el.querySelector('.sb__item--ok')).toBeTruthy();
-    expect(el.textContent).toContain('status_bar.period_open');
+    // The month as it is read, never as it is stored.
+    expect(el.textContent).toContain('Período septiembre de 2026 abierto');
   });
 
   it('distingue un periodo cerrado, que es el que impide trabajar', async () => {
@@ -69,7 +73,6 @@ describe('StatusBarComponent', () => {
   it('no inventa un periodo cuando el inquilino aún no tiene calendario', async () => {
     // Onboarding is a normal state; showing a made-up period would be worse than showing none.
     const el = await render(null);
-    expect(fixture.componentInstance['periodLabel']()).toBeNull();
     expect(el.textContent).not.toContain('status_bar.period_open');
     expect(el.textContent).not.toContain('status_bar.period_closed');
     expect(el.querySelector('.sb__item--ok')).toBeNull();

@@ -114,6 +114,16 @@ export async function confirmPassword(page: Page): Promise<boolean> {
   return true;
 }
 
+const untranslated = new WeakMap<Page, string[]>();
+
+/**
+ * Los textos que la página ha pedido y ningún catálogo tiene, desde la última vez que se preguntó.
+ *
+ * El cliente lo avisa en la consola y enseña el final de la clave («Backup codes»): en pantalla
+ * parece un texto en inglés más, así que quien lo mira no sabe que falta.
+ */
+export const takeUntranslated = (page: Page): string[] => [...new Set(untranslated.get(page)?.splice(0) ?? [])];
+
 /** Una pestaña lista para medir: sin animaciones, para no medir un color a medio camino. */
 export async function openPage(context: BrowserContext, viewport: Viewport = { width: 1440, height: 900 }): Promise<Page> {
   // Una ventana por página: el navegador congela las pestañas que no están delante.
@@ -121,6 +131,11 @@ export async function openPage(context: BrowserContext, viewport: Viewport = { w
   await page.emulateFocusedPage(true);
   await page.setViewport(viewport);
   await page.setBypassCSP(true);
+  const missing: string[] = [];
+  untranslated.set(page, missing);
+  page.on('console', (message) => {
+    if (message.text().startsWith('[i18n] Missing translation')) missing.push(message.text().replace('[i18n] Missing translation: ', ''));
+  });
   await page.evaluateOnNewDocument(() => {
     const still = document.createElement('style');
     still.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}';
@@ -197,6 +212,7 @@ export async function axeViolations(page: Page, rules?: string[]): Promise<AxeVi
   const faint: string[] = [];
   for (const { selector, why } of unknown) {
     const seen = await seenContrast(page, selector);
+    if (seen === 'covered') continue;
     if (!seen) faint.push(`${selector}  ${why}`);
     else if (seen.ratio < seen.wanted) faint.push(`${selector}  contrast of ${seen.ratio}, visto en pantalla (${seen.colours}); hace falta ${seen.wanted}`);
   }

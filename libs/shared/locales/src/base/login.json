@@ -117,7 +117,7 @@
   "login.errors.social.cancelled": {
     "es": "Cancelaste el acceso con esa cuenta. Puedes intentarlo otra vez o entrar de otra forma.",
     "en": "You cancelled signing in with that account. You can try again or sign in another way.",
-    "pt": "Você cancelou o acesso com essa conta. Pode tentar de novo ou entrar de outra forma."
+    "pt": "Você cancelou o acesso com essa conta. Você pode tentar de novo ou entrar de outra forma."
   },
   "login.errors.social.company_not_ready": {
     "es": "Tu empresa todavía no ha terminado de preparar este acceso. Avisa a quien la administra.",

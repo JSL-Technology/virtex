@@ -1463,7 +1463,7 @@
   "accounting.journal_entry_form.entry_created": {
     "es": "Asiento contable creado.",
     "en": "Journal entry created.",
-    "pt": "Lançamento contabilístico criado."
+    "pt": "Lançamento contábil criado."
   },
   "accounting.journal_entry_form.entry_modified_original_reversed_new_one": {
     "es": "Asiento modificado: se reversó el original y se contabilizó el nuevo.",
@@ -1503,7 +1503,7 @@
   "accounting.journal_entry_form.ledgers_load_failed": {
     "es": "No pudimos cargar los libros contables.",
     "en": "We could not load the ledgers.",
-    "pt": "Não foi possível carregar os livros contabilísticos."
+    "pt": "Não foi possível carregar os livros contábeis."
   },
   "accounting.journal_entry_form.line_both_sides": {
     "es": "Cada línea lleva un débito o un crédito, no ambos. Revisa la(s) línea(s) {{lines}}.",
@@ -2703,7 +2703,7 @@
   "accounting.reconciliation.paused_hint": {
     "es": "Se deshicieron demasiadas conciliaciones automáticas de esta cuenta; ahora todo espera a una persona.",
     "en": "Too many automatic matches on this account were undone; everything now waits for a person.",
-    "pt": "Foram desfeitas demasiadas conciliações automáticas desta conta; agora tudo espera por uma pessoa."
+    "pt": "Foram desfeitas conciliações automáticas demais desta conta; agora tudo espera por uma pessoa."
   },
   "accounting.reconciliation.proof": {
     "es": "Cuadre",

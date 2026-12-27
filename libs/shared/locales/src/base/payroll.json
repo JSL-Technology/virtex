@@ -130,7 +130,7 @@
   "payroll.concepts.calc_label.percentage": {
     "es": "Porcentaje",
     "en": "Percentage",
-    "pt": "Percentagem"
+    "pt": "Porcentagem"
   },
   "payroll.concepts.calc_label.statutory": {
     "es": "De ley",
@@ -180,7 +180,7 @@
   "payroll.concepts.rate_help": {
     "es": "Fracción para un porcentaje (0,03) o multiplicador para horas (1,35).",
     "en": "A fraction for a percentage (0.03) or a multiplier for hours (1.35).",
-    "pt": "Uma fração para uma percentagem (0,03) ou um multiplicador para horas (1,35)."
+    "pt": "Uma fração para uma porcentagem (0,03) ou um multiplicador para horas (1,35)."
   },
   "payroll.concepts.save_failed": {
     "es": "No se pudo guardar el concepto.",
@@ -454,6 +454,11 @@
     "es": "Tabla de {{count}} tramos",
     "en": "Table of {{count}} brackets",
     "pt": "Tabela de {{count}} faixas"
+  },
+  "payroll.parameters.brackets_count_one": {
+    "es": "Tabla de un tramo",
+    "en": "Table with one bracket",
+    "pt": "Tabela de uma faixa"
   },
   "payroll.parameters.cap": {
     "es": "Tope (× salario mínimo)",
@@ -947,9 +952,14 @@
     "pt": "A folha não tem holerites e não pode ser aprovada."
   },
   "payroll.run_has_unusual_inputs": {
-    "es": "La corrida tiene {{count}} novedad(es) que pagan más que el salario mensual del empleado. Revísalas y confirma que las viste para aprobar.",
-    "en": "The run has {{count}} input(s) paying more than the employee monthly salary. Review them and confirm you saw them to approve.",
-    "pt": "A folha tem {{count}} ocorrência(s) que pagam mais do que o salário mensal do empregado. Reveja-as e confirme que as viu para aprovar."
+    "es": "La corrida tiene {{count}} novedades que pagan más que el salario mensual del empleado. Revísalas y confirma que las viste para aprobar.",
+    "en": "The run has {{count}} inputs that pay more than the employee’s monthly salary. Review them and confirm you saw them to approve.",
+    "pt": "A folha tem {{count}} ocorrências que pagam mais do que o salário mensal do funcionário. Revise-as e confirme que as viu para aprovar."
+  },
+  "payroll.run_has_unusual_inputs_one": {
+    "es": "La corrida tiene una novedad que paga más que el salario mensual del empleado. Revísala y confirma que la viste para aprobar.",
+    "en": "The run has one input that pays more than the employee’s monthly salary. Review it and confirm you saw it to approve.",
+    "pt": "A folha tem uma ocorrência que paga mais do que o salário mensal do funcionário. Revise-a e confirme que a viu para aprovar."
   },
   "payroll.run_not_found": {
     "es": "No se encontró la nómina.",
@@ -1139,7 +1149,7 @@
   "payroll.runs.rate_percent": {
     "es": "Porcentaje",
     "en": "Percentage",
-    "pt": "Percentagem"
+    "pt": "Porcentagem"
   },
   "payroll.runs.save_inputs": {
     "es": "Guardar novedades",
@@ -1218,9 +1228,9 @@
     "pt": "Um conceito do sistema não pode ser excluído; desative-o."
   },
   "payroll.unknown_concept_inputs_p1": {
-    "es": "Concepto(s) desconocido(s) en las novedades: {{p1}}.",
-    "en": "Unknown concept(s) in the inputs: {{p1}}.",
-    "pt": "Conceito(s) desconhecido(s) nos lançamentos: {{p1}}."
+    "es": "Hay novedades con conceptos que no existen: {{p1}}.",
+    "en": "Some inputs use concepts that do not exist: {{p1}}.",
+    "pt": "Há ocorrências com conceitos que não existem: {{p1}}."
   },
   "payroll.whoever_approves_payroll_cannot_whoever_calculated": {
     "es": "Quien aprueba la nómina no puede ser quien la calculó (segregación de funciones).",

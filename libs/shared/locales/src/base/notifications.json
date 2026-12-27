@@ -166,12 +166,12 @@
   },
   "notifications.customer_refused_document.body": {
     "es": "{{customer}} rechazó el comprobante {{document}}. Sigue vigente hasta que lo anules con una nota de crédito.",
-    "en": "{{customer}} refused document {{document}}. It stands until you annul it with a credit note.",
+    "en": "{{customer}} refused document {{document}}. It stands until you void it with a credit note.",
     "pt": "{{customer}} rejeitou o documento {{document}}. Ele continua vigente até que você o anule com uma nota de crédito."
   },
   "notifications.customer_refused_document.body_with_reason": {
     "es": "{{customer}} rechazó el comprobante {{document}}: «{{reason}}». Sigue vigente hasta que lo anules con una nota de crédito.",
-    "en": "{{customer}} refused document {{document}}: «{{reason}}». It stands until you annul it with a credit note.",
+    "en": "{{customer}} refused document {{document}}: «{{reason}}». It stands until you void it with a credit note.",
     "pt": "{{customer}} rejeitou o documento {{document}}: «{{reason}}». Ele continua vigente até que você o anule com uma nota de crédito."
   },
   "notifications.customer_refused_document.title": {
@@ -260,9 +260,14 @@
     "pt": "Notificações"
   },
   "notifications.overdue_invoices.body": {
-    "en": "{{count}} invoice(s) fell overdue for {{amount}}. In all, {{totalCount}} are overdue for {{totalAmount}}.",
-    "es": "{{count}} factura(s) vencieron por {{amount}}. En total hay {{totalCount}} vencida(s) por {{totalAmount}}.",
-    "pt": "{{count}} fatura(s) venceram somando {{amount}}. No total, {{totalCount}} vencida(s) somando {{totalAmount}}."
+    "es": "{{count}} facturas vencieron por {{amount}}. En total, lo vencido suma {{totalAmount}} (facturas: {{totalCount}}).",
+    "en": "{{count}} invoices fell overdue for {{amount}}. In all, {{totalAmount}} is overdue (invoices: {{totalCount}}).",
+    "pt": "{{count}} faturas venceram somando {{amount}}. No total, o vencido soma {{totalAmount}} (faturas: {{totalCount}})."
+  },
+  "notifications.overdue_invoices.body_one": {
+    "es": "Una factura venció por {{amount}}. En total, lo vencido suma {{totalAmount}} (facturas: {{totalCount}}).",
+    "en": "One invoice fell overdue for {{amount}}. In all, {{totalAmount}} is overdue (invoices: {{totalCount}}).",
+    "pt": "Uma fatura venceu no valor de {{amount}}. No total, o vencido soma {{totalAmount}} (faturas: {{totalCount}})."
   },
   "notifications.overdue_invoices.title": {
     "en": "Overdue invoices",

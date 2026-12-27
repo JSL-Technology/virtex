@@ -62,7 +62,7 @@
   "customers.final_consumer_cannot_be_deleted": {
     "es": "El consumidor final no se puede eliminar: es el cliente de las ventas que no identifican al comprador. Puedes cambiarle el nombre.",
     "en": "The final consumer cannot be deleted: it is the customer of sales that do not identify the buyer. You can rename it.",
-    "pt": "O consumidor final não pode ser eliminado: é o cliente das vendas que não identificam o comprador. Pode mudar-lhe o nome."
+    "pt": "O consumidor final não pode ser excluído: é o cliente das vendas que não identificam o comprador. Você pode mudar o nome dele."
   },
   "customers.invoice_invoice_number_status_cannot_take": {
     "es": "La factura {{invoiceNumber}} está en estado {{status}} y no admite cobros.",

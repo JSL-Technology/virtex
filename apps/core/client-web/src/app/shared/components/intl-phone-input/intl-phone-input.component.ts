@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
 import {
   AbstractControl,
   ControlValueAccessor,
@@ -90,9 +91,12 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
   private readonly localeStore = inject(LocaleStore);
   private readonly countryNames = inject(CountryNamesService);
 
-  /** The markets the product serves, each with its ISO code and calling code. */
-  readonly countries = toSignal(this.countryService.getSupportedCountries(), {
-    initialValue: [] as SupportedCountry[],
+  /**
+   * The markets the product serves, each with its ISO code and calling code. Without the list the
+   * field still works: the country it is on needs nothing from the server.
+   */
+  readonly countries = toSignal(this.countryService.getSupportedCountries().pipe(catchError(() => of<SupportedCountry[]>([]))), {
+    initialValue: [],
   });
 
   /** The selected ISO region (`DO`, `MX`, …) and the national number the user is typing. */
@@ -104,11 +108,19 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
   /**
    * The served countries named in the READER'S language and sorted as it sorts (QA A-12). The API
    * names them in one language for everybody, so an English page listed «República Dominicana».
+   *
+   * The country on the field is always one of them. A number of a country the product does not
+   * serve —a buyer in Spain— had none selected, and the browser showed the first of the list by it.
    */
   readonly countryOptions = computed(() => {
     const collator = new Intl.Collator(this.localeStore.locale(), { sensitivity: 'base' });
-    return this.countries()
-      .map((c) => ({ code: c.countryCode, callingCode: c.callingCode, name: this.countryNames.nameOf(c.countryCode) || c.name }))
+    const options = this.countries().map((c) => ({ code: c.countryCode, callingCode: c.callingCode, name: this.countryNames.nameOf(c.countryCode) || c.name }));
+    const region = this.region();
+    const dialCode = callingCodeForRegion(region);
+    if (dialCode && !options.some((option) => option.code === region)) {
+      options.push({ code: region, callingCode: dialCode, name: this.countryNames.nameOf(region) || region });
+    }
+    return options
       .sort((a, b) => collator.compare(a.name, b.name));
   });
 

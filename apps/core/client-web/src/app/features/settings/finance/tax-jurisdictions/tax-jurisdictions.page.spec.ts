@@ -76,11 +76,11 @@ describe('TaxJurisdictionsPage', () => {
     // thinks about "Texas" and "Jalisco" as separate places, and two states sharing a code across
     // countries would otherwise collapse into one heading.
     const groups = component.byState();
-    expect(groups.map((group) => group.state)).toEqual(['US · TX', 'US · CA']);
+    expect(groups.map((group) => `${group.countryCode} · ${group.stateCode}`)).toEqual(['US · TX', 'US · CA']);
 
     // The state-level and the city-level jurisdiction of the same state belong together: a sale in
     // Austin bears both, and reading them apart is how one of the two gets forgotten.
-    expect(groups.find((group) => group.state === 'US · TX')?.rows).toHaveLength(2);
+    expect(groups.find((group) => group.stateCode === 'TX')?.rows).toHaveLength(2);
   });
 
   it('sends the rate as a fraction, not as the percentage the operator typed', () => {
