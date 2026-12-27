@@ -976,5 +976,5 @@ versiones línea por línea. Si esta tabla no coincide exactamente con lo que ca
     productos y almacenes);
   - `ai/mcp/` (el servidor OAuth del MCP: `mcp-oauth.controller.ts` envía `iss` y `mcp-urls.ts` no lo
     anuncia en los metadatos);
-  - `shared/permissions/` (el catálogo de permisos).
+  - el catálogo de permisos, hoy en `libs/shared/types/src/lib/permissions/`.
 - La versión de `@nestjs/swagger` y su `setOpenAPIVersion`: `node_modules/@nestjs/swagger/dist/document-builder.js`.

@@ -4,7 +4,7 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { ConfigService } from '@nestjs/config';
 import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { hasPermission } from '@virtex/shared/util-auth';
-import { INBOUND_MAIL_PURPOSES, InboundMailPurpose, InboundMessageStatus } from '@virtex/shared/types';
+import { INBOUND_MAIL_PURPOSES, InboundMailPurpose, InboundMessageStatus, type Permission } from '@virtex/shared/types';
 import { Public } from '../security/decorators/public.decorator';
 import { SkipCsrf } from '../security/decorators/skip-csrf.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
@@ -34,8 +34,8 @@ export class UpdateMailboxDto {
 }
 
 /** What reading, and acting on, each purpose's mail requires: the permissions of the records it becomes. */
-const READ: Record<InboundMailPurpose, string> = { BILLS: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW, ORDERS: PERMISSIONS.INVOICES_VIEW };
-const ACT: Record<InboundMailPurpose, string> = { BILLS: PERMISSIONS.ACCOUNTS_PAYABLE_CREATE, ORDERS: PERMISSIONS.INVOICES_CREATE };
+const READ: Record<InboundMailPurpose, Permission> = { BILLS: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW, ORDERS: PERMISSIONS.INVOICES_VIEW };
+const ACT: Record<InboundMailPurpose, Permission> = { BILLS: PERMISSIONS.ACCOUNTS_PAYABLE_CREATE, ORDERS: PERMISSIONS.INVOICES_CREATE };
 
 function purposeOf(value: string): InboundMailPurpose {
   const purpose = value?.toUpperCase() as InboundMailPurpose;
@@ -43,7 +43,7 @@ function purposeOf(value: string): InboundMailPurpose {
   return purpose;
 }
 
-function requirePermission(user: AuthenticatedUser, permission: string): void {
+function requirePermission(user: AuthenticatedUser, permission: Permission): void {
   if (!hasPermission(user.permissions ?? [], [permission])) throw new ForbiddenError('auth.you_do_not_have_permission_perform');
 }
 

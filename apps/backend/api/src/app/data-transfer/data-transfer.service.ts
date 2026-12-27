@@ -7,7 +7,7 @@ import { validate } from 'class-validator';
 import * as ExcelJS from 'exceljs';
 import * as Papa from 'papaparse';
 import { Repository } from 'typeorm';
-import { ColumnMappingSource, DataTransferFormat, DataTransferKind, DataTransferMode, DataTransferStatus } from '@virtex/shared/types';
+import { ColumnMappingSource, DataTransferFormat, DataTransferKind, DataTransferMode, DataTransferStatus, type Permission } from '@virtex/shared/types';
 import {
   DataTransferColumn,
   DataTransferContext,
@@ -465,7 +465,7 @@ export class DataTransferService {
     return dataset;
   }
 
-  private holds(user: AuthenticatedUser, permission: string): boolean {
+  private holds(user: AuthenticatedUser, permission: Permission): boolean {
     return hasPermission(user.permissions ?? [], [permission]);
   }
 

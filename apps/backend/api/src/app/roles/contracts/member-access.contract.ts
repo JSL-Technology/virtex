@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { hasPermission } from '@virtex/shared/util-auth';
 import type { Queryable } from '../../common/database/queryable';
 import { likeTerm } from '../../common/database/search-term';
@@ -78,7 +79,7 @@ export async function loadMembers(db: Queryable, organizationId: string, filter:
 export async function membersWithPermission(
   db: Queryable,
   organizationId: string,
-  permission: string,
+  permission: Permission,
   except: string | null = null,
 ): Promise<CompanyMember[]> {
   const members = await loadMembers(db, organizationId, { except });
@@ -101,7 +102,7 @@ export async function membersWithRole(
  *
  * By what they hold, never by the name of a role: a company names its roles as it likes.
  */
-export const ADMINISTRATOR_CAPABILITIES = ['users:edit', 'roles:edit'] as const;
+export const ADMINISTRATOR_CAPABILITIES = ['users:edit', 'roles:edit'] as const satisfies readonly Permission[];
 
 /** Whether these permissions, held in a company, make somebody its administrator. */
 export function isAdministrator(permissions: readonly string[]): boolean {
@@ -199,9 +200,9 @@ async function accessOf(db: Queryable, organizationId: string, ids?: readonly st
 }
 
 /** Holds every one of `required` (an empty list is held by any active member). */
-export function holdsAll(access: Pick<MemberAccess, 'active' | 'permissions'>, required: readonly string[]): boolean {
+export function holdsAll(access: Pick<MemberAccess, 'active' | 'permissions'>, required: readonly Permission[]): boolean {
   if (!access.active) return false;
-  return required.length === 0 || hasPermission(access.permissions, [...required]);
+  return required.length === 0 || hasPermission(access.permissions, required);
 }
 
 function splitPermissions(raw: string | null): string[] {

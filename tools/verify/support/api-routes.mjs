@@ -45,7 +45,7 @@ export function readApiRoutes(root, ts) {
 
   const permissionValues = new Map();
   for (const file of [
-    ...walkFiles(path.join(API, 'shared/permissions')),
+    ...walkFiles(path.join(root, 'libs/shared/types/src/lib/permissions')),
     path.join(API, 'security/platform-permissions.ts'),
   ]) {
     if (!file.endsWith('.ts') || file.endsWith('.spec.ts')) continue;
@@ -91,8 +91,13 @@ export function readApiRoutes(root, ts) {
     if (has.length) {
       return has.flatMap((d) =>
         d.args.map((a) => {
-          if (ts.isPropertyAccessExpression(a))
-            return permissionValues.get(a.name.text) ?? `?${a.getText()}`;
+          if (ts.isPropertyAccessExpression(a)) {
+            const permission = permissionValues.get(a.name.text);
+            // Sin su valor, los controles que comparan permisos dejan de ver la ruta y no lo dicen.
+            if (!permission)
+              throw new Error(`${a.getText()} no está en los catálogos de permisos que lee api-routes.mjs`);
+            return permission;
+          }
           if (ts.isStringLiteralLike(a)) return a.text;
           return `policy:${a.getText()}`;
         }),

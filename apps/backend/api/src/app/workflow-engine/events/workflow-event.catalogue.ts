@@ -1,5 +1,9 @@
-import { BUSINESS_EVENTS } from '../../contracts/business-events/business-events.contract';
-import { WorkflowSubject, WorkflowVariable } from '../contracts/workflow-graph';
+import type { DestinationType } from '@virtex/shared/types';
+import type { DomainEvent } from '../../common/events/domain-event';
+import { BUSINESS_EVENTS, type BusinessEvent } from '../../contracts/business-events/business-events.contract';
+import type { VendorBillPostedEvent, VendorBillVoidedEvent } from '../../contracts/business-events/purchasing.events';
+import type { InvoiceEvent, QuoteEvent } from '../../contracts/business-events/sales.events';
+import type { WorkflowSubject, WorkflowVariable } from '../contracts/workflow-graph';
 
 /** What an event contributes to a new instance: its context, what it is about, and who caused it. */
 export interface WorkflowEventStart {
@@ -14,275 +18,233 @@ export interface WorkflowEventDefinition {
   group: 'sales' | 'purchasing' | 'accounting' | 'approvals' | 'customers' | 'integration';
   /** The variables an instance started by this event receives — the designer offers them. */
   fields: WorkflowVariable[];
-  /** The type of document the instance is about (its subject), when the event has one. */
+  /** The document the instance is about, when the event leaves it waiting for a decision a step can take. */
   subjectType?: string;
-  map(payload: Record<string, unknown>): WorkflowEventStart;
+  start(payload: BusinessEvent): WorkflowEventStart;
 }
 
 /** Events an integration may fire through the API without a domain module behind them. */
 export const CUSTOM_EVENT_PREFIX = 'custom.';
 const CUSTOM_EVENT = /^custom\.[a-z0-9][a-z0-9_.-]{0,100}$/;
 
-const str = (value: unknown): string | null => (value === undefined || value === null ? null : String(value));
-const num = (value: unknown): number | null => {
-  if (value === undefined || value === null || value === '') return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-};
-const obj = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-const actor = (payload: Record<string, unknown>): string | null => str(payload['actorUserId']);
-
-const field = (name: string, type: WorkflowVariable['type']): WorkflowVariable => ({
-  name,
-  type,
-  label: `workflow_engine.event_field.${name}`,
-});
-
-function invoiceStart(payload: Record<string, unknown>): WorkflowEventStart {
-  const customer = obj(payload['customer']);
-  const id = str(payload['invoiceId'] ?? payload['id']);
-  const number = str(payload['invoiceNumber']);
-  return {
-    context: {
-      invoiceId: id,
-      invoiceNumber: number,
-      status: str(payload['status']),
-      total: num(payload['total']),
-      balance: num(payload['balance']),
-      currencyCode: str(payload['currencyCode']),
-      customerId: str(payload['customerId'] ?? customer['id']),
-      customerName: str(payload['customerName'] ?? customer['companyName']),
-      dueDate: str(payload['dueDate']),
-    },
-    subject: id ? { type: 'invoice', id, label: number ?? id.slice(0, 8) } : null,
-    actorUserId: actor(payload),
-  };
+/** One variable: what the designer is told it is, and where its value comes from. */
+interface Variable<P> {
+  type: 'string' | 'number' | 'date';
+  read: (payload: P) => string | number | null | undefined;
 }
-
-function quoteStart(payload: Record<string, unknown>): WorkflowEventStart {
-  const id = str(payload['quoteId']);
-  const number = str(payload['quoteNumber']);
-  return {
-    context: {
-      quoteId: id,
-      quoteNumber: number,
-      status: str(payload['status']),
-      total: num(payload['total']),
-      currencyCode: str(payload['currencyCode']),
-      customerId: str(payload['customerId']),
-      customerName: str(payload['customerName']),
-      reason: str(payload['reason']),
-    },
-    subject: id ? { type: 'quote', id, label: number ?? id.slice(0, 8) } : null,
-    actorUserId: actor(payload),
-  };
-}
-
-const INVOICE_FIELDS = [
-  field('invoiceId', 'string'),
-  field('invoiceNumber', 'string'),
-  field('status', 'string'),
-  field('total', 'number'),
-  field('balance', 'number'),
-  field('currencyCode', 'string'),
-  field('customerId', 'string'),
-  field('customerName', 'string'),
-  field('dueDate', 'date'),
-];
-
-const QUOTE_FIELDS = [
-  field('quoteId', 'string'),
-  field('quoteNumber', 'string'),
-  field('status', 'string'),
-  field('total', 'number'),
-  field('currencyCode', 'string'),
-  field('customerId', 'string'),
-  field('customerName', 'string'),
-];
+const text = <P>(read: (payload: P) => string | null | undefined): Variable<P> => ({ type: 'string', read });
+const number = <P>(read: (payload: P) => number | null | undefined): Variable<P> => ({ type: 'number', read });
+const date = <P>(read: (payload: P) => string | null | undefined): Variable<P> => ({ type: 'date', read });
 
 /**
- * Every business event a process can be started from, with how its payload becomes an instance.
+ * One event a process can be started from.
  *
- * Each mapper is explicit about what it copies: a payload can be a whole entity with relations and
- * internal columns, and only the business fields a process should reason about cross into the
- * instance context (which is visible to anyone who can read the run). The fields list is what the
- * designer offers in its variable pickers for a process subscribed to that event.
+ * The variables are written ONCE: the list the designer offers and the values the instance receives
+ * come out of the same entry. They used to be two lists side by side, and `invoice.created` offered a
+ * balance and a due date that no instance ever had (FU-05).
+ *
+ * Each is copied by name on purpose: only the business fields a process should reason about cross into
+ * the instance's context, which anyone who can read the run can see.
  */
+function startedBy<P extends BusinessEvent>(
+  event: DomainEvent<P>,
+  definition: {
+    group: WorkflowEventDefinition['group'];
+    variables: Readonly<Record<string, Variable<NoInfer<P>>>>;
+    /** What the process is about: a document of the product, and how a person recognises it. */
+    subject: { type: DestinationType; id: (payload: NoInfer<P>) => string; label?: (payload: NoInfer<P>) => string | null | undefined };
+    /** The document waits for a decision, and a step of the process can take it. */
+    awaitsDecision?: boolean;
+    /** Whose process it is, when it is not whoever did it. */
+    onBehalfOf?: (payload: NoInfer<P>) => string | null;
+  },
+): WorkflowEventDefinition {
+  const { group, variables, subject, awaitsDecision, onBehalfOf } = definition;
+  return {
+    key: event.name,
+    group,
+    fields: Object.entries(variables).map(([name, { type }]) => ({ name, type, label: `workflow_engine.event_field.${name}` })),
+    ...(awaitsDecision && { subjectType: subject.type }),
+    start: (announced) => {
+      const payload = announced as P;
+      const id = subject.id(payload);
+      return {
+        context: Object.fromEntries(Object.entries(variables).map(([name, { read }]) => [name, read(payload) ?? null])),
+        subject: { type: subject.type, id, label: subject.label?.(payload) || id.slice(0, 8) },
+        actorUserId: onBehalfOf ? onBehalfOf(payload) : payload.actorUserId,
+      };
+    },
+  };
+}
+
+const INVOICE = {
+  invoiceId: text((invoice: InvoiceEvent) => invoice.invoiceId),
+  invoiceNumber: text((invoice: InvoiceEvent) => invoice.invoiceNumber),
+  status: text((invoice: InvoiceEvent) => invoice.status),
+  total: number((invoice: InvoiceEvent) => invoice.total),
+  balance: number((invoice: InvoiceEvent) => invoice.balance),
+  currencyCode: text((invoice: InvoiceEvent) => invoice.currencyCode),
+  customerId: text((invoice: InvoiceEvent) => invoice.customerId),
+  customerName: text((invoice: InvoiceEvent) => invoice.customerName),
+  dueDate: date((invoice: InvoiceEvent) => invoice.dueDate),
+};
+const INVOICE_SUBJECT = { type: 'invoice', id: (invoice: InvoiceEvent) => invoice.invoiceId, label: (invoice: InvoiceEvent) => invoice.invoiceNumber } as const;
+
+const QUOTE = {
+  quoteId: text((quote: QuoteEvent) => quote.quoteId),
+  quoteNumber: text((quote: QuoteEvent) => quote.quoteNumber),
+  status: text((quote: QuoteEvent) => quote.status),
+  total: number((quote: QuoteEvent) => quote.total),
+  currencyCode: text((quote: QuoteEvent) => quote.currencyCode),
+  customerId: text((quote: QuoteEvent) => quote.customerId),
+  customerName: text((quote: QuoteEvent) => quote.customerName),
+};
+const QUOTE_SUBJECT = { type: 'quote', id: (quote: QuoteEvent) => quote.quoteId, label: (quote: QuoteEvent) => quote.quoteNumber } as const;
+
+type BillEvent = VendorBillPostedEvent | VendorBillVoidedEvent;
+const BILL = {
+  billId: text((bill: BillEvent) => bill.billId),
+  billNumber: text((bill: BillEvent) => bill.billNumber),
+  supplierId: text((bill: BillEvent) => bill.supplierId),
+  supplierName: text((bill: BillEvent) => bill.supplierName),
+  total: number((bill: BillEvent) => bill.total),
+  currencyCode: text((bill: BillEvent) => bill.currencyCode),
+};
+const BILL_SUBJECT = { type: 'vendor_bill', id: (bill: BillEvent) => bill.billId, label: (bill: BillEvent) => bill.billNumber } as const;
+
+/** Every business event a process can be started from, with what it gives the process. */
 export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
-  { key: BUSINESS_EVENTS.INVOICE_CREATED, group: 'sales', fields: INVOICE_FIELDS, map: invoiceStart },
-  { key: BUSINESS_EVENTS.INVOICE_ISSUED, group: 'sales', fields: INVOICE_FIELDS, map: invoiceStart },
-  {
-    key: BUSINESS_EVENTS.CREDIT_NOTE_CREATED,
+  startedBy(BUSINESS_EVENTS.INVOICE_CREATED, { group: 'sales', subject: INVOICE_SUBJECT, variables: INVOICE }),
+  startedBy(BUSINESS_EVENTS.INVOICE_ISSUED, { group: 'sales', subject: INVOICE_SUBJECT, variables: INVOICE }),
+  startedBy(BUSINESS_EVENTS.INVOICE_VOIDED, {
     group: 'sales',
-    fields: [field('creditNoteId', 'string'), field('creditNoteNumber', 'string'), field('invoiceId', 'string'), field('invoiceNumber', 'string'), field('total', 'number'), field('customerName', 'string')],
-    map: (payload) => {
-      const note = obj(payload['creditNote']);
-      const original = obj(payload['originalInvoice']);
-      const id = str(note['id']);
-      return {
-        context: {
-          creditNoteId: id,
-          creditNoteNumber: str(note['invoiceNumber']),
-          invoiceId: str(original['id']),
-          invoiceNumber: str(original['invoiceNumber']),
-          total: num(note['total']),
-          customerName: str(obj(note['customer'])['companyName']),
-        },
-        subject: id ? { type: 'credit_note', id, label: str(note['invoiceNumber']) ?? id.slice(0, 8) } : null,
-        actorUserId: actor(payload),
-      };
+    subject: INVOICE_SUBJECT,
+    variables: { ...INVOICE, reason: text((invoice) => invoice.reason) },
+  }),
+  startedBy(BUSINESS_EVENTS.CREDIT_NOTE_CREATED, {
+    group: 'sales',
+    subject: { type: 'credit_note', id: (note) => note.noteId, label: (note) => note.noteNumber },
+    variables: {
+      creditNoteId: text((note) => note.noteId),
+      creditNoteNumber: text((note) => note.noteNumber),
+      invoiceId: text((note) => note.invoiceId),
+      invoiceNumber: text((note) => note.invoiceNumber),
+      total: number((note) => note.total),
+      currencyCode: text((note) => note.currencyCode),
+      customerId: text((note) => note.customerId),
+      customerName: text((note) => note.customerName),
     },
-  },
-  { key: BUSINESS_EVENTS.QUOTE_CREATED, group: 'sales', fields: QUOTE_FIELDS, map: quoteStart },
-  { key: BUSINESS_EVENTS.QUOTE_ACCEPTED, group: 'sales', fields: QUOTE_FIELDS, map: quoteStart },
-  { key: BUSINESS_EVENTS.QUOTE_REJECTED, group: 'sales', fields: [...QUOTE_FIELDS, field('reason', 'string')], map: quoteStart },
-  {
-    key: BUSINESS_EVENTS.CUSTOMER_CREATED,
+  }),
+  startedBy(BUSINESS_EVENTS.DEBIT_NOTE_CREATED, {
+    group: 'sales',
+    subject: { type: 'debit_note', id: (note) => note.noteId, label: (note) => note.noteNumber },
+    variables: {
+      debitNoteId: text((note) => note.noteId),
+      debitNoteNumber: text((note) => note.noteNumber),
+      invoiceId: text((note) => note.invoiceId),
+      invoiceNumber: text((note) => note.invoiceNumber),
+      total: number((note) => note.total),
+      currencyCode: text((note) => note.currencyCode),
+      customerId: text((note) => note.customerId),
+      customerName: text((note) => note.customerName),
+    },
+  }),
+  startedBy(BUSINESS_EVENTS.QUOTE_CREATED, { group: 'sales', subject: QUOTE_SUBJECT, variables: QUOTE }),
+  startedBy(BUSINESS_EVENTS.QUOTE_ACCEPTED, { group: 'sales', subject: QUOTE_SUBJECT, variables: QUOTE }),
+  startedBy(BUSINESS_EVENTS.QUOTE_REJECTED, {
+    group: 'sales',
+    subject: QUOTE_SUBJECT,
+    variables: { ...QUOTE, reason: text((quote) => quote.reason) },
+  }),
+  startedBy(BUSINESS_EVENTS.CUSTOMER_CREATED, {
     group: 'customers',
-    fields: [field('customerId', 'string'), field('customerName', 'string'), field('email', 'string'), field('country', 'string')],
-    map: (payload) => {
-      const id = str(payload['customerId']);
-      return {
-        context: { customerId: id, customerName: str(payload['customerName']), email: str(payload['email']), country: str(payload['country']) },
-        subject: id ? { type: 'customer', id, label: str(payload['customerName']) ?? id.slice(0, 8) } : null,
-        actorUserId: actor(payload),
-      };
+    subject: { type: 'customer', id: (customer) => customer.customerId, label: (customer) => customer.customerName },
+    variables: {
+      customerId: text((customer) => customer.customerId),
+      customerName: text((customer) => customer.customerName),
+      email: text((customer) => customer.email),
+      country: text((customer) => customer.country),
     },
-  },
-  {
-    key: BUSINESS_EVENTS.CUSTOMER_PAYMENT_RECEIVED,
+  }),
+  startedBy(BUSINESS_EVENTS.CUSTOMER_PAYMENT_RECEIVED, {
     group: 'customers',
-    fields: [field('paymentId', 'string'), field('receiptNumber', 'string'), field('total', 'number'), field('currencyCode', 'string'), field('customerId', 'string')],
-    map: (payload) => {
-      const id = str(payload['paymentId']);
-      return {
-        context: {
-          paymentId: id,
-          receiptNumber: str(payload['receiptNumber']),
-          total: num(payload['total']),
-          currencyCode: str(payload['currencyCode']),
-          customerId: str(payload['customerId']),
-        },
-        subject: id ? { type: 'customer_payment', id, label: str(payload['receiptNumber']) ?? id.slice(0, 8) } : null,
-        actorUserId: actor(payload),
-      };
+    subject: { type: 'customer_payment', id: (receipt) => receipt.paymentId, label: (receipt) => receipt.receiptNumber },
+    variables: {
+      paymentId: text((receipt) => receipt.paymentId),
+      receiptNumber: text((receipt) => receipt.receiptNumber),
+      total: number((receipt) => receipt.total),
+      currencyCode: text((receipt) => receipt.currencyCode),
+      customerId: text((receipt) => receipt.customerId),
     },
-  },
-  {
-    key: BUSINESS_EVENTS.PURCHASE_ORDER_CREATED,
+  }),
+  startedBy(BUSINESS_EVENTS.PURCHASE_ORDER_CREATED, {
     group: 'purchasing',
-    subjectType: 'purchase_order',
-    fields: [field('purchaseOrderId', 'string'), field('number', 'string'), field('total', 'number'), field('currencyCode', 'string'), field('supplierId', 'string'), field('supplierName', 'string')],
-    map: (payload) => {
-      const id = str(payload['purchaseOrderId']);
-      return {
-        context: {
-          purchaseOrderId: id,
-          number: str(payload['number']),
-          total: num(payload['total']),
-          currencyCode: str(payload['currencyCode']),
-          supplierId: str(payload['supplierId']),
-          supplierName: str(payload['supplierName']),
-        },
-        subject: id ? { type: 'purchase_order', id, label: str(payload['number']) ?? id.slice(0, 8) } : null,
-        actorUserId: actor(payload),
-      };
+    awaitsDecision: true,
+    subject: { type: 'purchase_order', id: (order) => order.purchaseOrderId, label: (order) => order.number },
+    variables: {
+      purchaseOrderId: text((order) => order.purchaseOrderId),
+      number: text((order) => order.number),
+      total: number((order) => order.total),
+      currencyCode: text((order) => order.currencyCode),
+      supplierId: text((order) => order.supplierId),
+      supplierName: text((order) => order.supplierName),
     },
-  },
-  {
-    key: BUSINESS_EVENTS.GOODS_RECEIPT_CREATED,
+  }),
+  startedBy(BUSINESS_EVENTS.GOODS_RECEIPT_CREATED, {
     group: 'purchasing',
-    fields: [field('receiptId', 'string'), field('number', 'string'), field('purchaseOrderNumber', 'string'), field('supplierName', 'string')],
-    map: (payload) => {
-      const id = str(payload['receiptId']);
-      return {
-        context: {
-          receiptId: id,
-          number: str(payload['number']),
-          purchaseOrderId: str(payload['purchaseOrderId']),
-          purchaseOrderNumber: str(payload['purchaseOrderNumber']),
-          supplierName: str(payload['supplierName']),
-        },
-        subject: id ? { type: 'goods_receipt', id, label: str(payload['number']) ?? id.slice(0, 8) } : null,
-        actorUserId: actor(payload),
-      };
+    subject: { type: 'goods_receipt', id: (receipt) => receipt.receiptId, label: (receipt) => receipt.number },
+    variables: {
+      receiptId: text((receipt) => receipt.receiptId),
+      number: text((receipt) => receipt.number),
+      purchaseOrderId: text((receipt) => receipt.purchaseOrderId),
+      purchaseOrderNumber: text((receipt) => receipt.purchaseOrderNumber),
+      supplierId: text((receipt) => receipt.supplierId),
+      supplierName: text((receipt) => receipt.supplierName),
+      currencyCode: text((receipt) => receipt.currencyCode),
     },
-  },
-  {
-    key: BUSINESS_EVENTS.VENDOR_BILL_POSTED,
+  }),
+  startedBy(BUSINESS_EVENTS.VENDOR_BILL_POSTED, {
     group: 'purchasing',
-    fields: [field('billId', 'string'), field('journalEntryId', 'string')],
-    map: (payload) => {
-      const id = str(payload['billId']);
-      return {
-        context: { billId: id, journalEntryId: str(payload['journalEntryId']) },
-        subject: id ? { type: 'vendor_bill', id, label: id.slice(0, 8) } : null,
-        actorUserId: actor(payload),
-      };
-    },
-  },
-  {
-    key: BUSINESS_EVENTS.VENDOR_BILL_VOIDED,
+    subject: BILL_SUBJECT,
+    variables: { ...BILL, journalEntryId: text((bill) => bill.journalEntryId) },
+  }),
+  startedBy(BUSINESS_EVENTS.VENDOR_BILL_VOIDED, {
     group: 'purchasing',
-    fields: [field('billId', 'string')],
-    map: (payload) => {
-      const id = str(payload['billId']);
-      return {
-        context: { billId: id },
-        subject: id ? { type: 'vendor_bill', id, label: id.slice(0, 8) } : null,
-        actorUserId: actor(payload),
-      };
-    },
-  },
-  {
-    key: BUSINESS_EVENTS.JOURNAL_ENTRY_POSTED,
+    subject: BILL_SUBJECT,
+    variables: { ...BILL, reason: text((bill) => bill.reason) },
+  }),
+  startedBy(BUSINESS_EVENTS.JOURNAL_ENTRY_POSTED, {
     group: 'accounting',
-    fields: [field('entryId', 'string')],
-    map: (payload) => {
-      const id = str(payload['entryId']);
-      return {
-        context: { entryId: id },
-        subject: id ? { type: 'journal_entry', id, label: id.slice(0, 8) } : null,
-        actorUserId: actor(payload),
-      };
+    subject: { type: 'journal_entry', id: (entry) => entry.entryId },
+    variables: { entryId: text((entry) => entry.entryId) },
+  }),
+  startedBy(BUSINESS_EVENTS.APPROVAL_REQUESTED, {
+    group: 'approvals',
+    awaitsDecision: true,
+    subject: { type: 'approval_request', id: (request) => request.requestId, label: (request) => request.reference ?? request.documentType },
+    // Of whoever asked, also when it is a second approver's turn: a step may leave them out of it.
+    onBehalfOf: (request) => request.requestedByUserId,
+    variables: {
+      requestId: text((request) => request.requestId),
+      documentType: text((request) => request.documentType),
+      documentId: text((request) => request.documentId),
+      amount: number((request) => request.amount),
+      currencyCode: text((request) => request.currencyCode),
+      reference: text((request) => request.reference),
     },
-  },
-  {
-    key: BUSINESS_EVENTS.APPROVAL_REQUESTED,
+  }),
+  startedBy(BUSINESS_EVENTS.APPROVAL_DECIDED, {
     group: 'approvals',
-    subjectType: 'approval_request',
-    fields: [field('requestId', 'string'), field('documentType', 'string'), field('documentId', 'string'), field('amount', 'number'), field('currencyCode', 'string'), field('reference', 'string')],
-    map: (payload) => ({
-      context: {
-        requestId: str(payload['requestId']),
-        documentType: str(payload['documentType']),
-        documentId: str(payload['documentId']),
-        amount: num(payload['amount']),
-        currencyCode: str(payload['currencyCode']),
-        reference: str(payload['reference']),
-      },
-      subject: { type: 'approval_request', id: str(payload['requestId']) ?? undefined, label: str(payload['reference']) ?? str(payload['documentType']) ?? undefined },
-      actorUserId: str(payload['requestedByUserId']),
-    }),
-  },
-  {
-    key: BUSINESS_EVENTS.APPROVAL_DECIDED,
-    group: 'approvals',
-    fields: [field('requestId', 'string'), field('documentType', 'string'), field('documentId', 'string'), field('decision', 'string'), field('reason', 'string'), field('reference', 'string')],
-    map: (payload) => ({
-      context: {
-        requestId: str(payload['requestId']),
-        documentType: str(payload['documentType']),
-        documentId: str(payload['documentId']),
-        decision: str(payload['decision']),
-        reason: str(payload['reason']),
-        reference: str(payload['reference']),
-      },
-      subject: { type: 'approval_request', id: str(payload['requestId']) ?? undefined, label: str(payload['reference']) ?? str(payload['documentType']) ?? undefined },
-      actorUserId: str(payload['actorUserId']),
-    }),
-  },
+    subject: { type: 'approval_request', id: (request) => request.requestId, label: (request) => request.reference ?? request.documentType },
+    variables: {
+      requestId: text((request) => request.requestId),
+      documentType: text((request) => request.documentType),
+      documentId: text((request) => request.documentId),
+      decision: text((request) => request.decision),
+      reason: text((request) => request.reason),
+      reference: text((request) => request.reference),
+    },
+  }),
 ];
 
 const BY_KEY = new Map(WORKFLOW_EVENT_CATALOGUE.map((definition) => [definition.key, definition]));

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -10,30 +10,16 @@ import { CompanyMember, loadMembers } from '../../roles/contracts/member-access.
 import { NotificationsService } from '../../notifications/notifications.service';
 import { MailService } from '../../mail/mail.service';
 import { SaasResource } from '../enums/saas-resource.enum';
+import {
+  PLAN_LIMIT_NEAR,
+  PLAN_LIMIT_REACHED,
+  SUBSCRIPTION_PAYMENT_FAILED,
+  SUBSCRIPTION_PAYMENT_SUCCEEDED,
+  type PlanLimitEvent,
+  type SubscriptionPaymentFailedEvent,
+  type SubscriptionPaymentSucceededEvent,
+} from '../events/billing.events';
 import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
-
-interface PaymentFailedEvent {
-  organizationId: string;
-  amountDue: number;
-  currency: string;
-  attemptCount: number;
-  nextAttempt: Date | null;
-  gracePeriodEnd: Date | null;
-}
-
-interface PaymentSucceededEvent {
-  organizationId: string;
-  amountPaid: number;
-  currency: string;
-}
-
-interface LimitEvent {
-  organizationId: string;
-  resource: SaasResource;
-  currentUsage: number;
-  limit: number;
-  percentage?: number;
-}
 
 /**
  * Catalogue keys for the metered resources, so a notification does not read `journal_entries` —
@@ -112,8 +98,8 @@ export class BillingNotificationsListener {
     return { amount: zeroDecimal.has(upper) ? minorUnits : minorUnits / 100, currency: upper };
   }
 
-  @OnEvent('billing.payment_failed')
-  async onPaymentFailed(event: PaymentFailedEvent): Promise<void> {
+  @OnDomainEvent(SUBSCRIPTION_PAYMENT_FAILED)
+  async onPaymentFailed(event: SubscriptionPaymentFailedEvent): Promise<void> {
     const { amount, currency } = this.amountOf(event.amountDue, event.currency);
 
     // Four sentences were concatenated in TypeScript, with two conditional clauses spliced in by
@@ -140,8 +126,8 @@ export class BillingNotificationsListener {
     });
   }
 
-  @OnEvent('billing.payment_succeeded')
-  async onPaymentSucceeded(event: PaymentSucceededEvent): Promise<void> {
+  @OnDomainEvent(SUBSCRIPTION_PAYMENT_SUCCEEDED)
+  async onPaymentSucceeded(event: SubscriptionPaymentSucceededEvent): Promise<void> {
     // Only worth saying after a failure — a routine renewal notice is noise. The grace period
     // having been cleared is the signal that this recovery follows a problem.
     const organization = await this.organizationRepository.findOne({
@@ -162,8 +148,8 @@ export class BillingNotificationsListener {
     );
   }
 
-  @OnEvent('saas.limit_warning')
-  async onLimitWarning(event: LimitEvent): Promise<void> {
+  @OnDomainEvent(PLAN_LIMIT_NEAR)
+  async onLimitWarning(event: PlanLimitEvent): Promise<void> {
     await this.notifyEveryone(
       event.organizationId,
       'limit_warning',
@@ -191,8 +177,8 @@ export class BillingNotificationsListener {
     return RESOURCE_LABEL_KEYS[resource] ?? resource;
   }
 
-  @OnEvent('saas.limit_reached')
-  async onLimitReached(event: LimitEvent): Promise<void> {
+  @OnDomainEvent(PLAN_LIMIT_REACHED)
+  async onLimitReached(event: PlanLimitEvent): Promise<void> {
     await this.notifyEveryone(event.organizationId, 'limit_reached', {
       titleKey: 'saas.limit_reached.title',
       bodyKey: 'saas.limit_reached.body',

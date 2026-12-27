@@ -107,7 +107,7 @@ async function main(): Promise<void> {
     state: '32',
     phone: '8095550100',
     email: `sonda${stamp}@example.com`,
-  });
+  }, ds.manager);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);
@@ -1102,7 +1102,7 @@ async function main(): Promise<void> {
       city: 'Bogotá',
       phone: '6015550100',
       email: `sonda-co${stamp}@example.com`,
-    });
+    }, ds.manager);
     // Subscribed where the product keeps it: the control plane (M4).
     await grantProbeSubscription(app, coOrg.id, plan?.id);
     await localization.applyFiscalPackage(coOrg, ds.manager);
@@ -1149,7 +1149,7 @@ async function main(): Promise<void> {
       city: 'Austin',
       phone: '5125550100',
       email: `probe-us${stamp}@example.com`,
-    });
+    }, ds.manager);
     // Subscribed where the product keeps it: the control plane (M4).
     await grantProbeSubscription(app, usOrg.id, plan?.id);
     await localization.applyFiscalPackage(usOrg, ds.manager);

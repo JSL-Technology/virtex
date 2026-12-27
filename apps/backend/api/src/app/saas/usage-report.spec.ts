@@ -32,7 +32,7 @@ describe('SaaS usage report', () => {
     { findOne: jest.fn(async () => org) } as never,
     usageRepository as never, { emit: jest.fn() } as never, {} as never,
     { query } as never,
-    {} as never, {} as never, {} as never,
+    {} as never, {} as never, {} as never, {} as never,
   );
 
   it('counts lifetime resources from the rows: there is no counter for them', async () => {

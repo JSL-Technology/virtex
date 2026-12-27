@@ -28,6 +28,7 @@ describe('InvoiceRejectionService — a document the authority never received (Q
       fiscalSequence: 1,
       fiscalSeries: '',
       fiscalNumberExpiresAt: '2027-12-31',
+      customerId: 'c-1',
       customerTaxId: '131000001',
       customerName: 'Zona Franca QA SRL',
       creditedTotal: 0,

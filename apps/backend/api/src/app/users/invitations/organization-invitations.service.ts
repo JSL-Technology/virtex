@@ -1,5 +1,6 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
 import { MEMBER_JOINED, MemberJoinedEvent } from '../events/member-joined.event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -71,8 +72,8 @@ export class OrganizationInvitationsService {
     private readonly saasService: SaasService,
     private readonly dataSource: DataSource,
     private readonly rolesService: RolesService,
-    /** The inviter hears that the invitation was accepted (QA R3-M09). Optional for hand-built suites. */
-    @Optional() private readonly events?: EventEmitter2,
+    /** The inviter hears that the invitation was accepted (QA R3-M09). */
+    private readonly events: EventEmitter2,
   ) {}
 
   /**
@@ -241,7 +242,7 @@ export class OrganizationInvitationsService {
       email: member.email,
       invitedById: invitation.invitedById ?? null,
     };
-    this.events?.emit(MEMBER_JOINED, joined);
+    announce(this.events, MEMBER_JOINED, joined);
     this.logger.log(
       { event: 'organization_invitation_accepted', invitationId, userId, organizationId: invitation.organizationId },
       'Invitation accepted',

@@ -1,3 +1,4 @@
+import type { RequiredPermission } from '@virtex/shared/types';
 import type { LucideIconData } from 'lucide-angular';
 import type { KeyChord } from '../../../core/keyboard/keyboard-shortcuts';
 
@@ -60,7 +61,7 @@ export interface MenuItem<C extends MenuContext = MenuContext> {
   icon?: LucideIconData;
   chord?: KeyChord;
   /** Se oculta si el usuario no tiene el/los permiso(s) (mismo criterio que `*appHasPermission`). */
-  permission?: string | string[];
+  permission?: RequiredPermission | readonly RequiredPermission[];
   /** Pinta la acción como destructiva (eliminar). */
   danger?: boolean;
   /** Clave i18n de una aclaración que la etiqueta no alcanza a decir; la barra la muestra al pasar por encima. */

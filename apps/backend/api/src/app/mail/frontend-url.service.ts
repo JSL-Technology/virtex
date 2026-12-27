@@ -137,6 +137,11 @@ export class FrontendUrlService {
     return this.screen({ type: 'home' });
   }
 
+  /** The person's own security: their open sessions, to close the one they do not know. */
+  accountSecurity(): string {
+    return this.screen({ type: 'settings_account_security' });
+  }
+
   /**
    * Confirm an email-address change.
    *

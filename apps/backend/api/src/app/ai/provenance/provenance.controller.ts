@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
@@ -12,7 +13,7 @@ import { aiProvenanceOf } from '../../contracts/ai/provenance.contract';
 import { InModule } from '../../shared/product-scope/product-scope';
 
 /** The permission that lets a person read each kind of record — and so where it came from. */
-const READ_PERMISSION: Record<string, string> = {
+const READ_PERMISSION: Record<string, Permission> = {
   invoice: PERMISSIONS.INVOICES_VIEW,
   quote: PERMISSIONS.INVOICES_VIEW,
   purchase_order: PERMISSIONS.PROCUREMENT_VIEW,

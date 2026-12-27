@@ -1,3 +1,4 @@
+import type { RequiredPermission } from '@virtex/shared/types';
 import { computed, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
@@ -41,7 +42,7 @@ export function authServiceMock(options: AuthServiceMockOptions = {}) {
     user$: of(user as User | null),
 
     // The real matcher, so a spec sees `'sales:*'` and platform permissions as the screen does.
-    hasPermissions: (required: string[]) => hasPermission(permissions, required),
+    hasPermissions: (required: readonly RequiredPermission[]) => hasPermission(permissions, required),
     getPermissions$: (): Observable<string[]> => of(permissions),
     // The plan has everything unless a spec is about what it lacks.
     hasModule: () => true,

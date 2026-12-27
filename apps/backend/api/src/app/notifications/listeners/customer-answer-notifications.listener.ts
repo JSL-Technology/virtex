@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import { DataSource } from 'typeorm';
 import { matchLanguage } from '@virtex/shared/types';
 import { PERMISSIONS } from '../../shared/permissions';
@@ -24,7 +24,7 @@ export class CustomerAnswerNotificationsListener {
     private readonly dataSource: DataSource,
   ) {}
 
-  @OnEvent(CUSTOMER_REFUSED_DOCUMENT, { async: true })
+  @OnDomainEvent(CUSTOMER_REFUSED_DOCUMENT)
   async onRefused(event: CustomerRefusedDocumentEvent): Promise<void> {
     try {
       await runAsTenantJob(this.dataSource, event.organizationId, () => this.announce(event));

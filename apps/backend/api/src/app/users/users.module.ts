@@ -23,6 +23,7 @@ import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
 import { PasswordService } from '../auth/services/password.service';
 import { OrganizationsModule } from '../organizations/organizations.module';
+import { WebsocketsModule } from '../websockets/websockets.module';
 import { OrganizationInvitation } from '../organizations/entities/organization-invitation.entity';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
 import { OrganizationInvitationsController } from './invitations/organization-invitations.controller';
@@ -35,6 +36,7 @@ import { OrganizationInvitationsController } from './invitations/organization-in
     MailModule,
     UserCacheModule,
     StorageModule,
+    WebsocketsModule,
     forwardRef(() => AuthModule),
     forwardRef(() => AuditModule),
     forwardRef(() => OrganizationsModule),

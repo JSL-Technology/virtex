@@ -20,7 +20,7 @@ describeWithDb('AiSettingsService', () => {
   let service: AiSettingsService;
   const events = new EventEmitter2();
   const emitted: unknown[] = [];
-  events.on(AI_BUDGET_THRESHOLD, (event) => emitted.push(event));
+  events.on(AI_BUDGET_THRESHOLD.name, (event) => emitted.push(event));
   const config = { get: (key: string) => ({ AI_DEFAULT_MONTHLY_BUDGET_USD: 10, AI_MAX_MONTHLY_BUDGET_USD: 100 })[key] };
 
   const spend = (usd: number) =>

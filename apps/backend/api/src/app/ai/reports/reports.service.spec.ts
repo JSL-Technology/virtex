@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { DataSource } from 'typeorm';
 import { ReportsService, canReadReport, flatten, parseContent } from './reports.service';
 import { atInstant } from '../../common/testing/clock';
@@ -35,8 +36,8 @@ describe('report checks', () => {
 });
 
 describe('who may read a report', () => {
-  const company = { audience: 'ORGANIZATION' as const, requiredPermissions: ['ai_reports:view', 'reports:view_financial'], requestedByUserId: null };
-  const personal = { audience: 'REQUESTER' as const, requiredPermissions: ['ai_reports:view'], requestedByUserId: 'u-1' };
+  const company = { audience: 'ORGANIZATION' as const, requiredPermissions: ['ai_reports:view', 'reports:view_financial'] as Permission[], requestedByUserId: null };
+  const personal = { audience: 'REQUESTER' as const, requiredPermissions: ['ai_reports:view'] as Permission[], requestedByUserId: 'u-1' };
 
   it('a company-wide report needs every source permission and no branch limit', () => {
     expect(canReadReport(company, { id: 'u-1', permissions: ['ai_reports:view', 'reports:view_financial'], branches: null })).toBe(true);

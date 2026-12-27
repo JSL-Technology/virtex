@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -26,7 +27,7 @@ export interface ReturnFilingView {
   extension: string;
   tracked: boolean;
   /** A permission the reader needs beyond the right to read returns, where the filing names one. */
-  permission: string | null;
+  permission: Permission | null;
   /**
    * Why the authority does not ask this company for it, as the company is set up today; null when
    * it is owed. A period that is built is decided again from its own comprobantes.

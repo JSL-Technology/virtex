@@ -4,12 +4,15 @@ import { IsNull, Not, Repository } from 'typeorm';
 import * as argon2 from 'argon2';
 import * as Bowser from 'bowser';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import type { Place } from '@virtex/shared/types';
+import { announce } from '../../common/events/domain-event';
 import { GeoService } from '../../geo/geo.service';
 import { AuthConfig } from '../auth.config';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { VerificationCode, VerificationType } from '../entities/verification-code.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
+import { SUSPICIOUS_SIGN_IN } from '../events/auth.events';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { returnedRows } from '../../shared/database/returned-rows';
 
@@ -31,61 +34,51 @@ export class SecurityAnalysisService {
   ) {}
 
   /**
-   * Checks for "Impossible Travel" anomalies based on the user's last login IP.
-   * Emits a 'security.suspicious_travel' event when suspicious speed is detected,
-   * rather than blocking login — avoids false positives from VPN or flights.
+   * Tells the person when their account is entered from a place its previous use makes unlikely:
+   * nobody covers that distance in that time. It never refuses the sign-in: a VPN or a change of
+   * network looks exactly the same.
+   *
+   * ## Why `TokenService.generateAuthResponse` asks it, and nobody else
+   *
+   * It has to be asked once per sign-in, whichever way it came, and BEFORE the new session is on
+   * record. It was called from the password and the social ways only: a second factor on the web, a
+   * passkey and the company's single sign-on never asked. And with the second factor in the same
+   * request it was asked after the session had been recorded, so it compared the sign-in with
+   * itself and always found it zero kilometres away.
+   *
+   * ## Where the previous place comes from
+   *
+   * From the SESSION records and not from the audit log, whose address is masked (`186.19.*.*`) and
+   * resolves nowhere. `refresh_tokens` keeps the place of every session, resolved at sign-in from
+   * the real address.
    */
-  async checkImpossibleTravel(userId: string, currentIp?: string): Promise<void> {
-    if (!currentIp || !userId) return;
+  async watchForImpossibleTravel(user: User, ipAddress: string): Promise<void> {
+    try {
+      const here = this.geoService.getLocation(ipAddress);
+      if (!here.ll || !here.country) return;
+      const previous = await this.lastKnownLocation(user.id);
+      if (!previous) return;
 
-    // The previous location comes from the SESSION record, not from the audit log.
-    //
-    // This check could never fire before. It read `auditService.getLastLogin().ipAddress`, but
-    // the login listener records the address inside `new_value.ipAddressMasked` and passes only
-    // six arguments to `record()` — whose seventh parameter is `ipAddress` — so the column was
-    // always NULL and the guard returned on its first line. Even had it been populated, the
-    // stored value is masked (`186.19.*.*`), which no geolocation database can resolve.
-    //
-    // `refresh_tokens` already stores the resolved country, city and coordinates for every
-    // session, written from the real address at sign-in and never afterwards. It is the correct
-    // source: it exists, it is accurate, and using it adds no new personal data anywhere.
-    const previous = await this.lastKnownLocation(userId);
-    if (!previous) return;
+      const distanceKm = this.geoService.calculateDistance(...previous.ll, ...here.ll);
+      // A minimum, so that two sign-ins in the same second do not divide by zero.
+      const hours = Math.max((Date.now() - previous.at.getTime()) / 3_600_000, 0.01);
+      const speed = distanceKm / hours;
+      if (distanceKm <= AuthConfig.IMPOSSIBLE_TRAVEL_MIN_DISTANCE || speed <= AuthConfig.IMPOSSIBLE_TRAVEL_MAX_SPEED) return;
 
-    const currentLocation = this.geoService.getLocation(currentIp);
-
-    if (currentLocation.ll && previous.ll) {
-      const [currentLat, currentLon] = currentLocation.ll;
-      const [lastLat, lastLon] = previous.ll;
-
-      const distanceKm = this.geoService.calculateDistance(lastLat, lastLon, currentLat, currentLon);
-      const timeDiffHours = (Date.now() - previous.at.getTime()) / (1000 * 60 * 60);
-
-      // Avoid division by zero
-      const safeTimeDiff = timeDiffHours < 0.01 ? 0.01 : timeDiffHours;
-
-      const speed = distanceKm / safeTimeDiff;
-
-      const maxSpeed = AuthConfig.IMPOSSIBLE_TRAVEL_MAX_SPEED;
-      const minDistance = AuthConfig.IMPOSSIBLE_TRAVEL_MIN_DISTANCE;
-
-      if (distanceKm > minDistance && speed > maxSpeed) {
-        this.logger.warn(
-          { event: 'impossible_travel', userId, distanceKm: Math.round(distanceKm), speedKmh: Math.round(speed) },
-          `[SECURITY] Suspicious travel detected for user ${userId}. ` +
-          `Distance: ${distanceKm.toFixed(2)} km, Time: ${timeDiffHours.toFixed(2)} h, Speed: ${speed.toFixed(2)} km/h.`,
-        );
-        // The raw addresses are deliberately NOT in the payload: listeners persist and email
-        // this, and the country pair is what a human needs to judge the alert.
-        this.eventEmitter.emit('security.suspicious_travel', {
-          userId,
-          speed: speed.toFixed(2),
-          distanceKm: distanceKm.toFixed(2),
-          fromCountry: previous.country,
-          toCountry: currentLocation.country,
-          at: new Date().toISOString(),
-        });
-      }
+      this.logger.warn(
+        { event: 'impossible_travel', userId: user.id, distanceKm: Math.round(distanceKm), speedKmh: Math.round(speed) },
+        `[SECURITY] Suspicious travel detected for user ${user.id}.`,
+      );
+      announce(this.eventEmitter, SUSPICIOUS_SIGN_IN, {
+        userId: user.id,
+        person: { email: user.email, firstName: user.firstName, preferredLanguage: user.preferredLanguage },
+        place: { city: here.city || null, country: here.country },
+        previousPlace: previous.place,
+        at: new Date(),
+      });
+    } catch (error) {
+      // Watching is a courtesy to the person signing in, never a reason to keep them out.
+      this.logger.error({ event: 'impossible_travel_unchecked', userId: user.id }, `Could not compare the sign-in with the previous one: ${(error as Error).message}`);
     }
   }
 
@@ -145,29 +138,26 @@ export class SecurityAnalysisService {
   }
 
   /**
-   * Where this user was last seen, from the session records.
+   * Where this person was last seen, from the session records.
    *
-   * Only rows that actually carry coordinates are considered: a session opened from an address
-   * the geolocation database does not know contributes nothing, and treating "unknown" as a
-   * position would manufacture the very alert this is meant to raise honestly.
+   * Only rows that carry coordinates are considered: a session opened from an address the
+   * geolocation database does not know contributes nothing, and treating "unknown" as a position
+   * would manufacture the very alert this is meant to raise honestly. Nor one opened by
+   * impersonation: that is where the support operator sits, not where the person was.
    */
-  private async lastKnownLocation(
-    userId: string,
-  ): Promise<{ ll: [number, number]; country: string | null; at: Date } | null> {
+  private async lastKnownLocation(userId: string): Promise<{ ll: [number, number]; place: Place; at: Date } | null> {
     const row = await this.refreshTokenRepository.findOne({
-      where: { userId, latitude: Not(IsNull()), longitude: Not(IsNull()) },
+      where: { userId, impersonatorId: IsNull(), latitude: Not(IsNull()), longitude: Not(IsNull()), country: Not(IsNull()) },
       order: { lastActiveAt: 'DESC' },
-      select: ['latitude', 'longitude', 'country', 'lastActiveAt', 'createdAt'],
+      select: ['latitude', 'longitude', 'country', 'city', 'lastActiveAt', 'createdAt'],
     });
-
-    if (!row || row.latitude === null || row.longitude === null) return null;
+    if (!row) return null;
     return {
       ll: [Number(row.latitude), Number(row.longitude)],
-      country: row.country ?? null,
+      place: { city: row.city || null, country: row.country ?? null },
       at: row.lastActiveAt ?? row.createdAt,
     };
   }
-
 
   /**
    * Lightweight User Agent Parser.

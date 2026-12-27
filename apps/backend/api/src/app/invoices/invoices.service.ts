@@ -21,7 +21,9 @@ import {
 import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
+import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
+import { invoiceFact, noteFact } from './events/invoice-facts';
 import { standardSalesTaxRate } from '../inventory/contracts/sellable-product.contract';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager, In, IsNull } from 'typeorm';
@@ -399,19 +401,9 @@ export class InvoicesService {
     });
 
     // Every new invoice, draft or issued, is a business fact a process may start from.
-    this.eventEmitter.emit(BUSINESS_EVENTS.INVOICE_CREATED, {
-      organizationId,
-      actorUserId,
-      invoiceId: created.id,
-      invoiceNumber: created.invoiceNumber,
-      status: created.status,
-      total: Number(created.total ?? 0),
-      currencyCode: (created as { currencyCode?: string }).currencyCode ?? null,
-      customerId: created.customer?.id ?? (created as { customerId?: string }).customerId ?? null,
-      customerName: (created.customer as { companyName?: string } | undefined)?.companyName ?? null,
-    });
+    announce(this.eventEmitter, BUSINESS_EVENTS.INVOICE_CREATED, invoiceFact(created, actorUserId));
     if (created.status !== InvoiceStatus.DRAFT) {
-      this.eventEmitter.emit('invoice.issued', created);
+      announce(this.eventEmitter, BUSINESS_EVENTS.INVOICE_ISSUED, invoiceFact(created, actorUserId));
       this.triggerFiscalTransmission(created);
     }
     return created;
@@ -439,7 +431,7 @@ export class InvoicesService {
       return this.issueWithin(invoice, type ?? null, organizationId, manager);
     });
 
-    this.eventEmitter.emit('invoice.issued', issued);
+    announce(this.eventEmitter, BUSINESS_EVENTS.INVOICE_ISSUED, invoiceFact(issued));
     this.triggerFiscalTransmission(issued);
     return issued;
   }
@@ -452,8 +444,8 @@ export class InvoicesService {
    * WOULD happen would be a second source of truth about money, and the two would drift.
    *
    * Nothing escapes the rollback: the fiscal number, the stock movement and both postings are
-   * database writes, and the non-database effects (`invoice.issued`, the e-CF submission) are
-   * emitted by `issue()` AFTER its transaction commits, so this path never reaches them.
+   * database writes, and the non-database effects (`INVOICE_ISSUED`, the e-CF submission) are
+   * announced by `issue()` AFTER its transaction commits, so this path never reaches them.
    */
   async previewIssue(
     invoiceId: string,
@@ -1850,7 +1842,7 @@ export class InvoicesService {
    * checked before the note is built, and the note reduces the outstanding balance.
    */
   async createCreditNote(dto: CreateCreditNoteDto, organizationId: string): Promise<Invoice> {
-    const created = await this.dataSource.transaction(async (manager) => {
+    const { note: created, original: credited } = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
 
       // Serialise concurrent credit notes against the same invoice: two of them checking the
@@ -2092,13 +2084,13 @@ export class InvoicesService {
       await manager.save(original);
       if (original.status === InvoiceStatus.VOID) await publishInvoiceEvent(manager, 'invoice.voided', original);
 
-      this.eventEmitter.emit('invoice.credit-note-created', {
-        originalInvoice: original,
-        creditNote: issuedNote,
-      });
-      return issuedNote;
+      return { note: issuedNote, original };
     });
 
+    announce(this.eventEmitter, BUSINESS_EVENTS.CREDIT_NOTE_CREATED, noteFact(created, credited));
+    if (credited.status === InvoiceStatus.VOID) {
+      announce(this.eventEmitter, BUSINESS_EVENTS.INVOICE_VOIDED, { ...invoiceFact(credited), reason: credited.voidReason ?? null });
+    }
     this.triggerFiscalTransmission(created);
     return created;
   }
@@ -2122,7 +2114,7 @@ export class InvoicesService {
    * Both rules are the general ones; confirm each market's with a local accountant.
    */
   async createDebitNote(invoiceId: string, dto: DebitNoteBodyDto, organizationId: string, actorUserId: string | null = null): Promise<Invoice> {
-    const created = await this.dataSource.transaction(async (manager) => {
+    const { note: created, original: charged } = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
       await repo
         .createQueryBuilder('invoice')
@@ -2243,9 +2235,9 @@ export class InvoicesService {
       });
       const saved = await manager.save(note);
       const issued = await this.issueWithin(saved, null, organizationId, manager);
-      this.eventEmitter.emit('invoice.debit-note-created', { originalInvoice: original, debitNote: issued, actorUserId });
-      return issued;
+      return { note: issued, original };
     });
+    announce(this.eventEmitter, BUSINESS_EVENTS.DEBIT_NOTE_CREATED, noteFact(created, charged, actorUserId));
     this.triggerFiscalTransmission(created);
     return created;
   }
@@ -2289,7 +2281,7 @@ export class InvoicesService {
    * are mirrored on the day it is cancelled and its goods return to stock, in one transaction.
    */
   async cancel(invoiceId: string, dto: CancelInvoiceBodyDto, organizationId: string, actorUserId: string | null = null): Promise<Invoice> {
-    return this.dataSource.transaction(async (manager) => {
+    const cancelled = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(Invoice);
       await repo
         .createQueryBuilder('invoice')
@@ -2333,10 +2325,11 @@ export class InvoicesService {
       await restateInvoiceBalance(manager, invoice);
       const saved = await manager.save(invoice);
       await publishInvoiceEvent(manager, 'invoice.voided', saved);
-      this.eventEmitter.emit('invoice.cancelled', { invoice: saved, actorUserId });
       this.logger.log(`Factura ${saved.invoiceNumber}${saved.fiscalNumber ? ` / ${saved.fiscalNumber}` : ''} anulada (${route.kind}).`);
       return saved;
     });
+    announce(this.eventEmitter, BUSINESS_EVENTS.INVOICE_VOIDED, { ...invoiceFact(cancelled, actorUserId), reason: cancelled.voidReason ?? null });
+    return cancelled;
   }
 
   /**

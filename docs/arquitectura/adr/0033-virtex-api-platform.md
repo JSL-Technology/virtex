@@ -222,7 +222,7 @@ terceros». Existen las piezas que reutiliza, en `apps/backend/api/src/app/`:
 
 - la empresa de cada petición (`shared/tenancy/active-company.ts`) y la seguridad por fila
   ([02](../02-tenencia-y-datos.md));
-- la función de autorización y el catálogo de permisos (`shared/permissions/`);
+- la función de autorización y el catálogo de permisos (`libs/shared/types/src/lib/permissions/`);
 - la idempotencia de las escrituras (`shared/idempotency/`), sin la instalación en la clave y sin barrido;
 - los 19 eventos de negocio (`contracts/business-events/`), que hoy se emiten después del commit, sin bandeja
   de salida (`shared/after-commit/after-commit.service.ts`);

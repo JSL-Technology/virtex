@@ -120,6 +120,7 @@ describeWithDb('customer collections', () => {
       // The real narrative service, so the entries carry the sentences the ledger will actually
       // show rather than a stub's.
       new LedgerNarrativeService(new I18nService()),
+      new EventEmitter2(),
     );
   });
 

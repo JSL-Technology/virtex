@@ -1,6 +1,7 @@
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
 import { Cron } from '@nestjs/schedule';
 import { DataSource, EntityManager } from 'typeorm';
 import { AI_RUN_FINDINGS, AiRunFindingsEvent } from '../../contracts/ai-insights/ai-run-findings.contract';
@@ -61,7 +62,7 @@ export class AiRunNotifierService {
       // A scenario is somebody's own question, answered on their screen: not news for the bell.
       return null;
     });
-    if (event) this.events.emit(AI_RUN_FINDINGS, event);
+    if (event) announce(this.events, AI_RUN_FINDINGS, event);
     return event;
   }
 

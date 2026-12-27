@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { EntityManager } from 'typeorm';
+import { announceAfterCommit } from '../../common/events/domain-event';
 import { AfterCommit } from '../transactions/after-commit.contract';
 import { ForbiddenError } from '../../i18n/localized.exception';
 import { BUDGET_EXCEEDED, type BudgetExceededEvent } from '../business-events/budget.events';
@@ -84,14 +85,11 @@ export class BudgetControlRegistry {
       throw new ForbiddenError(enforcement.refusalKey, { detail: decision.messageKey, ...decision.params });
     }
     if (decision.outcome === 'warn') {
-      const event: BudgetExceededEvent = {
+      await announceAfterCommit(this.afterCommit, manager, this.events, BUDGET_EXCEEDED, {
         ...decision.exceeded,
         organizationId,
         source: enforcement.source,
         actorUserId: enforcement.actorUserId,
-      };
-      await this.afterCommit.runAfterCommit(manager, BUDGET_EXCEEDED, async () => {
-        this.events.emit(BUDGET_EXCEEDED, event);
       });
     }
     return decision;

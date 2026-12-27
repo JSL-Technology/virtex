@@ -17,6 +17,7 @@
  *  - `owner`, what to use instead;
  *  - `roots`, the folders it reads, and `outside`, the owner's own files;
  *  - `find(file)`, yielding `{ at, what }` for each place, or `patterns`, where a pattern is enough;
+ *  - `across(files)`, for what only the whole set can tell, yielding also the `file` of the place;
  *  - `pending`, known places that somebody else is correcting. One that no longer fails must go.
  *
  * `--only=<id>` runs one of them.
@@ -43,17 +44,21 @@ for (const name of readdirSync(RULES).filter((entry) => entry.endsWith('.mjs')).
   if (only && rule.id !== only) continue;
   const find = rule.find ?? matching(rule.patterns);
   const pending = new Map(Object.entries(rule.pending ?? {}).map(([path]) => [path, false]));
+  const judge = (file, { at, what, use }) => {
+    const line = file.lineAt(at);
+    if (file.allows(line, `${rule.id}-allow`)) return;
+    if (pending.has(file.path)) pending.set(file.path, true);
+    else failures.push(`[${rule.id}] ${file.path}:${line} ${what}. Use ${use ?? rule.owner}.`);
+  };
+  const read = [];
   let files = 0;
   for (const file of sourceFiles(ROOT, rule.roots, rule.extensions)) {
     if (rule.outside.some((outside) => outside.test(file.path))) continue;
     files += 1;
-    for (const { at, what, use } of find(file)) {
-      const line = file.lineAt(at);
-      if (file.allows(line, `${rule.id}-allow`)) continue;
-      if (pending.has(file.path)) pending.set(file.path, true);
-      else failures.push(`[${rule.id}] ${file.path}:${line} ${what}. Use ${use ?? rule.owner}.`);
-    }
+    if (rule.across) read.push(file);
+    for (const place of find(file)) judge(file, place);
   }
+  for (const place of rule.across?.(read) ?? []) judge(place.file, place);
   if (files === 0) failures.push(`[${rule.id}] read no file: its folders moved.`);
   for (const [path, stillFails] of pending) {
     if (!stillFails) failures.push(`[${rule.id}] ${path} is corrected: take it off \`pending\`.`);

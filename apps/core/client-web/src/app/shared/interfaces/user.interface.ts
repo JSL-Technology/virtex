@@ -27,10 +27,4 @@ import type {
 export type Role = RoleContract;
 export type Organization = OrganizationContract;
 
-export interface User extends AuthUserContract {
-  /**
-   * UI-only presence flag, derived from the websocket channel rather than the REST payload.
-   * `isOnline` is the server's persisted value; this mirrors the live socket state.
-   */
-  online?: boolean;
-}
+export type User = AuthUserContract;

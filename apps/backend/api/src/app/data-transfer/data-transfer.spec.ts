@@ -63,12 +63,12 @@ describeWithDb('data transfer', () => {
     roles: [],
     permissions,
   });
-  const admin = () => user(['contacts:view', 'contacts:create']);
+  const admin = () => user(['customers:view', 'customers:create']);
 
   const dataset: DataTransferDataset<ContactDto> = {
     id: 'contacts',
     labelKey: 'data_transfer.datasets.contacts',
-    viewPermission: 'contacts:view',
+    viewPermission: 'customers:view',
     columns: [
       { key: 'nombre', property: 'name', required: true, example: 'Ana' },
       { key: 'correo', property: 'email', example: 'ana@example.test' },
@@ -82,7 +82,7 @@ describeWithDb('data transfer', () => {
       total: 2,
     }),
     import: {
-      createPermission: 'contacts:create',
+      createPermission: 'customers:create',
       dto: ContactDto,
       uniqueBy: 'codigo',
       exists: async (value) => existing.has(value.toUpperCase()),
@@ -101,14 +101,14 @@ describeWithDb('data transfer', () => {
   const balances: DataTransferDataset<BalanceDto> = {
     id: 'balances',
     labelKey: 'data_transfer.datasets.balances',
-    viewPermission: 'balances:view',
+    viewPermission: 'coa:view',
     columns: [
       { key: 'cuenta', property: 'account', required: true },
       { key: 'importe', property: 'amount', required: true },
     ],
     exportPage: async () => ({ rows: [], total: 0 }),
     import: {
-      createPermission: 'balances:create',
+      createPermission: 'journal_entries:create',
       dto: BalanceDto,
       checkFile: async (dtos) => {
         const sum = dtos.reduce((total, dto) => total + dto.amount, 0);
@@ -124,7 +124,7 @@ describeWithDb('data transfer', () => {
       },
     },
   };
-  const ledgerUser = () => user(['balances:view', 'balances:create']);
+  const ledgerUser = () => user(['coa:view', 'journal_entries:create']);
 
   /** A CSV as the import routes hand it over: inspected, typed by its bytes. */
   const csvFile = (text: string) => inspectedFile('dataImport', 'contactos.csv', text);
@@ -220,7 +220,7 @@ describeWithDb('data transfer', () => {
     expect(proposal.mapping).toEqual({ nombre: 'nombre', 'mail del cliente': 'correo', notas: null });
     expect(proposal).toMatchObject({ source: 'ai', missing: [] });
     expect(stored).toEqual([]);
-    await expect(withAi.proposeMapping(user(['contacts:view']), 'contacts', await csvFile('a\n1\n'))).rejects.toMatchObject({
+    await expect(withAi.proposeMapping(user(['customers:view']), 'contacts', await csvFile('a\n1\n'))).rejects.toMatchObject({
       messageKey: 'data_transfer.not_allowed_to_import',
     });
   });
@@ -300,10 +300,10 @@ describeWithDb('data transfer', () => {
     await expect(service.export(user([]), 'contacts', 'csv')).rejects.toMatchObject({
       messageKey: 'data_transfer.not_allowed_to_export',
     });
-    await expect(service.import(user(['contacts:view']), 'contacts', await csvFile('nombre\nAna\n'), 'commit')).rejects.toMatchObject(
+    await expect(service.import(user(['customers:view']), 'contacts', await csvFile('nombre\nAna\n'), 'commit')).rejects.toMatchObject(
       { messageKey: 'data_transfer.not_allowed_to_import' },
     );
-    expect(service.datasets(user(['contacts:view']))).toEqual([
+    expect(service.datasets(user(['customers:view']))).toEqual([
       expect.objectContaining({ id: 'contacts', importable: false }),
     ]);
   });

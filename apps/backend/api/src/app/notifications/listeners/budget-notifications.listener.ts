@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import { DataSource } from 'typeorm';
 import { LanguageCode, matchLanguage } from '@virtex/shared/types';
 import { PERMISSIONS } from '../../shared/permissions';
@@ -26,7 +26,7 @@ export class BudgetNotificationsListener {
     private readonly dataSource: DataSource,
   ) {}
 
-  @OnEvent(BUDGET_EXCEEDED, { async: true })
+  @OnDomainEvent(BUDGET_EXCEEDED)
   async onExceeded(event: BudgetExceededEvent): Promise<void> {
     try {
       await runAsTenantJob(this.dataSource, event.organizationId, () => this.announce(event));

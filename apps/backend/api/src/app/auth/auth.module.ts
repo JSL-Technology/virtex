@@ -70,13 +70,12 @@ import { SocialAuthService } from './services/social-auth.service';
 import { MfaOrchestratorService } from './services/mfa-orchestrator.service';
 import { UserCacheModule } from './modules/user-cache.module';
 import { PaymentModule } from '../payment/payment.module';
-import { EventEmitterModule } from '@nestjs/event-emitter';
 import { PasswordService } from './services/password.service';
-import { AuthSubscriber } from './events/auth.events';
 import { RegistrationStrategyFactory } from './strategies/registration/registration-strategy.factory';
 import { ProfileRegistrationStrategy } from './strategies/registration/profile-registration.strategy';
 import { AuthAuditListener } from './listeners/auth-audit.listener';
 import { WelcomeEmailListener } from './listeners/welcome-email.listener';
+import { SuspiciousSignInEmailListener } from './listeners/suspicious-sign-in-email.listener';
 import { CsrfGuard } from './guards/csrf.guard';
 import { StepUpGuard } from './guards/step-up.guard';
 import { IsOrganizationOwnerPolicy } from './policies/is-organization-owner.policy';
@@ -84,7 +83,6 @@ import { KeyManagementModule } from './services/key-management.module';
 
 @Module({
   imports: [
-    EventEmitterModule.forRoot(),
     ConfigModule,
     AuditModule,
     OrganizationsModule,
@@ -198,11 +196,11 @@ import { KeyManagementModule } from './services/key-management.module';
     SocialAuthService,
     MfaOrchestratorService,
     PasswordService,
-    AuthSubscriber,
     RegistrationStrategyFactory,
     ProfileRegistrationStrategy,
     AuthAuditListener,
     WelcomeEmailListener,
+    SuspiciousSignInEmailListener,
     CsrfGuard,
     StepUpGuard,
     // M-05 FIX: register the ABAC policy so PermissionsGuard can resolve it via DI

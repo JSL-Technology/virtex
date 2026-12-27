@@ -1,4 +1,4 @@
-import type { Destination } from '@virtex/shared/types';
+import type { Destination, Permission } from '@virtex/shared/types';
 
 /**
  * A place where documents wait for someone's decision (QA A-11).
@@ -46,7 +46,7 @@ export interface PendingDecision {
 export interface ApprovalSource {
   readonly sourceId: string;
   /** The permission deciding on this source requires; viewers without it never see its items. */
-  readonly decidePermission: string;
+  readonly decidePermission: Permission;
   pendingFor(viewer: ApprovalViewer): Promise<PendingDecision[]>;
   approve(id: string, viewer: ApprovalViewer, comment?: string): Promise<void>;
   /** A rejection always carries its reason: a refusal without one is not a decision. */

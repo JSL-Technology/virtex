@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import { DataSource } from 'typeorm';
 import { LanguageCode, matchLanguage } from '@virtex/shared/types';
 import { PERMISSIONS } from '../../shared/permissions';
@@ -36,7 +36,7 @@ export class OperationsNotificationsListener {
     private readonly dataSource: DataSource,
   ) {}
 
-  @OnEvent(PAYROLL_RUN_CALCULATED, { async: true })
+  @OnDomainEvent(PAYROLL_RUN_CALCULATED)
   async onCalculated(event: PayrollRunEvent): Promise<void> {
     await this.safely(event, async () => {
       const approvers = await membersWithPermission(
@@ -49,14 +49,14 @@ export class OperationsNotificationsListener {
     });
   }
 
-  @OnEvent(PAYROLL_RUN_APPROVED, { async: true })
+  @OnDomainEvent(PAYROLL_RUN_APPROVED)
   async onApproved(event: PayrollRunEvent): Promise<void> {
     await this.safely(event, async () => {
       await this.notifyPayroll(await this.members(event.organizationId, [event.calculatedBy], event.actorUserId), event, 'approved');
     });
   }
 
-  @OnEvent(PAYROLL_RUN_PAID, { async: true })
+  @OnDomainEvent(PAYROLL_RUN_PAID)
   async onPaid(event: PayrollRunEvent): Promise<void> {
     await this.safely(event, async () => {
       const recipients = await this.members(event.organizationId, [event.calculatedBy, event.approvedBy], event.actorUserId);
@@ -64,7 +64,7 @@ export class OperationsNotificationsListener {
     });
   }
 
-  @OnEvent(MEMBER_JOINED, { async: true })
+  @OnDomainEvent(MEMBER_JOINED)
   async onMemberJoined(event: MemberJoinedEvent): Promise<void> {
     try {
       await runAsTenantJob(this.dataSource, event.organizationId, () => this.announceMember(event));

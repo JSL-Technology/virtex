@@ -29,6 +29,9 @@
     "strictTemplates": true,
     "strictInjectionParameters": true,
     "strictInputAccessModifiers": true,
-    "typeCheckHostBindings": true
+    "typeCheckHostBindings": true,
+    // What the compiler only warned about scrolled by in every build: a `??` beside a value that is
+    // never missing hides either a type that is wrong or a case that cannot happen.
+    "extendedDiagnostics": { "defaultCategory": "error" }
   }
 }

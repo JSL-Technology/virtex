@@ -2,7 +2,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { of } from 'rxjs';
+import type { ConnectedMembers, MemberPresence } from '@virtex/shared/types';
+import { NEVER, Observable, Subject, of } from 'rxjs';
 import { UserManagementPage } from './user-management.page';
 import { UsersService, InviteUserDto, UpdateUserDto } from '../../../core/api/users.service';
 import { RolesService } from '../../../core/api/roles.service';
@@ -20,8 +21,8 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { agreedTo } from '../../../../testing/consequences';
 
 const mockUsers: any[] = [
-  { id: '1', firstName: 'John', lastName: 'Doe', email: 'john@doe.com', status: UserStatus.ACTIVE, roles: [{id: '1', name: 'Admin'}], organizationId: '1', isOnline: true, createdAt: new Date() },
-  { id: '2', firstName: 'Jane', lastName: 'Doe', email: 'jane@doe.com', status: UserStatus.PENDING, roles: [{id: '2', name: 'User'}], organizationId: '1', isOnline: false, createdAt: new Date() },
+  { id: '1', firstName: 'John', lastName: 'Doe', email: 'john@doe.com', status: UserStatus.ACTIVE, roles: [{id: '1', name: 'Admin'}], organizationId: '1', createdAt: new Date() },
+  { id: '2', firstName: 'Jane', lastName: 'Doe', email: 'jane@doe.com', status: UserStatus.PENDING, roles: [{id: '2', name: 'User'}], organizationId: '1', createdAt: new Date() },
 ];
 
 const mockRoles: any[] = [
@@ -37,6 +38,7 @@ describe('UserManagementPage', () => {
     getUsers: jest.fn(() => of({ data: mockUsers, total: mockUsers.length })),
     // Invitations sent to people who already have an account: listed apart, withdrawable.
     getSentInvitations: jest.fn(() => of([])),
+    getPresence: jest.fn((): Observable<ConnectedMembers> => of({ connected: ['1'] })),
     revokeInvitation: jest.fn(() => of({ messageKey: 'users.invitation_revoked' })),
     inviteUser: jest.fn(() => of(mockUsers[0])),
     updateUser: jest.fn(() => of(mockUsers[0])),
@@ -48,6 +50,9 @@ describe('UserManagementPage', () => {
     blockAndLogout: jest.fn(() => of(undefined)),
   };
 
+  const presence = new Subject<MemberPresence>();
+  const connection = new Subject<void>();
+
   const mockRolesService = {
     getRoles: jest.fn(() => of(mockRoles)),
   };
@@ -58,8 +63,8 @@ describe('UserManagementPage', () => {
   };
 
   const mockWebSocketService = {
-    listen: () => of({}),
-    disconnect: jest.fn(),
+    listen: () => presence,
+    connectionReady$: connection,
   };
 
   // The page reads permissions and the current user, and now drives every mutation through the
@@ -134,6 +139,36 @@ describe('UserManagementPage', () => {
     expect(mockUsersService.getUsers).toHaveBeenCalled();
     expect(component.users().length).toBe(2);
     expect(component.totalUsers()).toBe(2);
+  });
+
+  describe('who has the application open', () => {
+    const marks = () =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('.user-avatar-small')].map(
+        (avatar) => avatar.querySelector('.user-status')?.getAttribute('aria-label')?.split('.').pop() ?? 'unknown',
+      );
+
+    it('says it as the server knows it on opening, not once each one moves', () => {
+      expect(marks()).toEqual(['connected', 'disconnected']);
+    });
+
+    it('follows whoever comes and goes', () => {
+      presence.next({ userId: '2', isOnline: true });
+      presence.next({ userId: '1', isOnline: false });
+      fixture.detectChanges();
+      expect(marks()).toEqual(['disconnected', 'connected']);
+    });
+
+    it('asks again after a reconnection, and marks nobody absent while it is not known', () => {
+      mockUsersService.getPresence.mockReturnValueOnce(of({ connected: ['2'] }));
+      connection.next();
+      fixture.detectChanges();
+      expect(marks()).toEqual(['disconnected', 'connected']);
+
+      mockUsersService.getPresence.mockReturnValueOnce(NEVER);
+      fixture = TestBed.createComponent(UserManagementPage);
+      fixture.detectChanges();
+      expect(marks()).toEqual(['unknown', 'unknown']);
+    });
   });
 
   it('should open invite modal', () => {

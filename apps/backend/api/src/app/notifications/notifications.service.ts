@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { companyAdministrators } from '../roles/contracts/member-access.contract';
 import { BadRequestError } from '../i18n/localized.exception';
-import { LanguageCode, asDestination, destinationAddress, matchLanguage, type Destination, type NoticeView } from '@virtex/shared/types';
+import { LanguageCode, asDestination, destinationAddress, isPlace, matchLanguage, placeName, regionNames, type Destination, type NoticeView } from '@virtex/shared/types';
 import { I18nService } from '../i18n/i18n.service';
 import { currentLanguage } from '../i18n/request-locale';
 import { Notification } from './entities/notification.entity';
@@ -158,11 +158,13 @@ export class NotificationsService implements MemberNotices {
   /**
    * A parameter named `…Key` holds a catalogue key — `documentKey: 'approvals.document_type.vendor_bill'`
    * — and is rendered in the reader's language as the parameter without the suffix (`document`).
-   * Stored as the key, so the history re-renders with the reader's language like the rest.
+   * Stored as the key, so the history re-renders with the reader's language like the rest. A place
+   * is kept as its city and its country's code for the same reason.
    */
   private renderParams(params: Record<string, unknown>, language: LanguageCode): Record<string, unknown> {
     const rendered: Record<string, unknown> = { ...params };
     for (const [name, value] of Object.entries(params)) {
+      if (isPlace(value)) rendered[name] = placeName(value, regionNames(language));
       if (name.endsWith('Key') && name.length > 3 && typeof value === 'string') {
         rendered[name.slice(0, -3)] = this.i18n.translate(value, language);
       }

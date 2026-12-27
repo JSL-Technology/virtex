@@ -393,3 +393,74 @@ Al quitar las excepciones salieron 114 errores en la web y 131 nombres sin usar 
 **Prueba.** `webauthn.service.spec.ts` y `auth.spec.ts`, para la llave repetida. Con `strict: false` puesto otra vez en la web, el control falla y dice el archivo y la línea.
 
 **Control.** `verify:single-source` (regla `compiler-rules`): ningún `tsconfig` cambia una regla del compilador fuera de los dos archivos dueños.
+
+## El alta pagada que se devolvía
+
+No estaba en la auditoría. Salió al revisar en FU-02 quién usaba el servicio de altas, y es un defecto crítico: cuesta dinero y clientes.
+
+**Qué pasaba.** Al pagar, la cuenta la crean dos caminos: el aviso de Stripe y el navegador cuando vuelve. Los dos leían la misma solicitud sin bloquearla. Si llegaban a la vez, el segundo encontraba la empresa ya creada, lo tomaba por un alta fallida, **cancelaba la suscripción, devolvía el pago** y mandaba un correo diciendo que la cuenta no se pudo crear. La cuenta existía y funcionaba.
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Había dos lugares que decidían qué hacer con un alta fallida; queda uno.
+- *¿Quién es el dueño?* `RegistrationService.settlePaidSignup`. El adaptador de Stripe le habla por un contrato (`contracts/registration/paid-signup.contract.ts`).
+- *¿Qué impide que vuelva?* La base: la solicitud se bloquea mientras se decide, y solo quien la pasa de «pendiente» a «fallida» puede devolver el dinero.
+- *¿Se puede desplegar sin parar?* Sí. No cambia la base.
+
+**Qué cambió**
+- El segundo en llegar espera, encuentra la cuenta y entra en ella.
+- Un alta ya devuelta no se puede completar después, y dos fallos no devuelven ni avisan dos veces.
+- Si algo falla al recibir el aviso, Stripe recibe un error y lo vuelve a mandar. Antes el fallo se perdía.
+
+**Prueba.** `registration-paid-once.integration.spec.ts`, con los dos caminos a la vez sobre la base real. Cuatro de sus cinco casos fallaban antes.
+
+**Lo que queda dicho.** Si Stripe no acepta la cancelación o la devolución, solo queda en el registro del servidor. No hay pantalla para verlo ni para darlo por resuelto.
+
+## FU-05 · Permisos y avisos escritos como texto
+
+**Al ir a corregirlo apareció más.** La auditoría decía «hoy no hay contradicción», y era cierto de los permisos. En los avisos había muchas:
+
+| Qué se avisaba | Qué pasaba de verdad |
+|---|---|
+| Una nota de crédito | No decía de qué empresa era: ningún proceso automático que empezara por ella arrancó nunca. Además se avisaba antes de guardarla |
+| Una nota de débito, una factura anulada | Se avisaba con un nombre que nadie escuchaba |
+| Alguien entra a la cuenta desde el otro lado del mundo | Nadie lo escuchaba. Con segundo factor, además, la entrada se comparaba consigo misma y nunca parecía rara. Con llave de acceso o con el acceso de la empresa no se miraba |
+| Se alcanzó un límite del plan | Salía un aviso y un correo por cada operación rechazada |
+| Una factura creada | El diseñador de procesos ofrecía el saldo y el vencimiento, y el proceso nunca los recibía |
+| Se cerró tu sesión | El motivo llegaba después de cortar la conexión, en español fijo, y se perdía si la persona estaba conectada a otra copia del servidor |
+| Quién está conectado | Todos salían desconectados hasta que se movían |
+| Se creó una empresa | Preparaba los libros por una segunda vía que ya no hacía falta |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Reunir los nombres en constantes quitaba las erratas y dejaba lo peor: cada lado describía a su manera lo que viaja. Ahora el nombre y su contenido se declaran juntos.
+- *¿Quién es el dueño?* Los permisos y los mensajes en tiempo real, `@virtex/shared/types`. Los avisos entre módulos, su declaración: en `contracts/`, o en la carpeta `events/` del módulo que los da.
+- *¿Qué impide que vuelva?* El compilador: un permiso mal escrito no compila, tampoco en una plantilla, ni un aviso incompleto. Lo que el compilador no ve, que nadie dé o nadie oiga un aviso, lo ve el control.
+- *¿Se puede desplegar sin parar?* Sí. Mientras conviven dos versiones, una sesión cerrada desde la anterior tarda hasta cinco minutos en llegar a quien está conectado a la nueva.
+
+**Qué cambió**
+- Quien da un aviso lo hace cuando el dato ya está guardado. Si la operación se deshace, no se avisa.
+- Quien lo oye no puede hacer fallar a quien lo da. Lo que necesita respuesta ya no es un aviso.
+- A la dueña o el dueño de una cuenta le llegan un correo y una notificación cuando alguien entra desde un lugar al que no pudo viajar, sea cual sea la forma de entrar.
+- El límite del plan se avisa una vez al día. Una vista previa, que se deshace, no avisa.
+- Un proceso puede empezar por una nota de débito o por una factura anulada, y recibe todo lo que el diseñador ofrece.
+- Los mensajes en tiempo real llegan a todas las copias del servidor, con el motivo en el idioma de cada persona.
+- La segunda vía de preparar los libros se borró.
+- Las dependencias prohibidas entre módulos bajan de 954 a 947.
+
+**Prueba**
+- `workflow-event.catalogue.spec.ts`: de cada aviso, lo que se ofrece es lo que se recibe, y tiene nombre en el diseñador.
+- `suspicious-sign-in.spec.ts` y `suspicious-sign-in-notice.spec.ts`: la entrada lejana se detecta y llega. Cambiar de empresa o entrar como soporte no la disparan.
+- `lifetime-quota.integration.spec.ts`: tres rechazos, un aviso; una vista previa, ninguno.
+- `credit-note-tax-window.spec.ts`: la nota se avisa completa y después de guardarse.
+- Los mensajes en tiempo real, con dos copias del servidor sobre un Redis real.
+
+**Lo que queda dicho**
+- Un aviso no es una cola: si el servidor se cae entre guardar y avisar, se pierde. Lo que no puede perderse ya va por la bandeja de salida (ADR-0009).
+- Solo se compara al entrar. Una sesión abierta que cambia de lugar no se mira.
+
+**Control.** `verify:single-source` (regla `domain-events`): falla si un aviso se da o se oye por su nombre, si se declara dos veces, si nadie lo da o si nadie lo oye.
+
+Al mover el catálogo de permisos, `verify:screen-permissions` siguió leyendo la carpeta antigua: apuntaba «?» en cada permiso y daba por resueltas ocho pantallas que no lo estaban. Lo vio la comprobación completa antes de subir. Ahora lee el catálogo nuevo y falla ante un permiso que no conoce.
+
+**Para la sesión de Contabilidad**
+- El asiento contabilizado solo se avisa cuando pasa por aprobación, y desde dentro de su transacción.
+- Los mensajes `job-status` e `import-*` ya tienen tipo, y ninguna pantalla los escucha.

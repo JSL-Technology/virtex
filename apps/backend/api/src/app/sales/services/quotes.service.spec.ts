@@ -1,3 +1,4 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { QuoteStatus } from '@virtex/shared/types';
 import { QuotesService } from './quotes.service';
 import { Quote } from '../entities/quote.entity';
@@ -82,6 +83,7 @@ describe('QuotesService', () => {
     sequences as never,
     invoices as never,
     reservations as never,
+    new EventEmitter2(),
   );
 
   const dto = (over: Partial<CreateQuoteDto> = {}): CreateQuoteDto => ({

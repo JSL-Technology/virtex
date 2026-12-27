@@ -150,7 +150,7 @@ export class ProductFormPage implements OnInit {
    */
   readonly fiscalFields = this.countryPack.productFiscalFields;
   /** The product's fiscal codes as the form holds them; keys the market does not declare are kept. */
-  readonly fiscalCodes = signal<Record<string, string>>({});
+  readonly fiscalCodes = signal<Partial<Record<string, string>>>({});
 
   setFiscalCode(key: string, value: string): void {
     this.fiscalCodes.update((codes) => ({ ...codes, [key]: value.trim() }));

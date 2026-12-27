@@ -1013,12 +1013,15 @@
       "amount",
       "balance",
       "bill_id",
+      "bill_number",
       "country",
       "credit_note_id",
       "credit_note_number",
       "currency_code",
       "customer_id",
       "customer_name",
+      "debit_note_id",
+      "debit_note_number",
       "decision",
       "document_id",
       "document_type",
@@ -1478,6 +1481,9 @@
         "any": "every account serves",
         "posting": "refused only when the account takes no entries, which has its own message"
       }
+    },
+    "dialog.session_ended": {
+      "from": "libs/shared/types/src/lib/contracts/realtime.contract.ts#FORCED_SIGN_OUT_CAUSES"
     }
   },
   "not_keys": [

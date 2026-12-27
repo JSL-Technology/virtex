@@ -1,6 +1,7 @@
 import { accountServes } from '../../contracts/accounting/account-purposes';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce, type DomainEvent } from '../../common/events/domain-event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, LessThanOrEqual, Repository } from 'typeorm';
 import { EmploymentStatus, PayFrequency, PayrollRunStatus, PayrollRunType } from '@virtex/shared/types';
@@ -101,13 +102,13 @@ export class PayrollRunService {
     private readonly tenantCountry: TenantCountryResolver,
     private readonly accounting: PayrollAccountingService,
     private readonly severance: SeveranceService,
-    /** Who must act next is told (QA R3-M09). Optional for the suites that build this by hand. */
-    @Optional() private readonly events?: EventEmitter2,
+    /** Who must act next is told (QA R3-M09). */
+    private readonly events: EventEmitter2,
   ) {}
 
-  /** Published after the commit, so a rolled-back step is never announced. */
-  private announce(event: string, run: PayrollRun, actorUserId: string): void {
-    const payload: PayrollRunEvent = {
+  /** After the commit, so a rolled-back step is never announced. */
+  private announceMove(event: DomainEvent<PayrollRunEvent>, run: PayrollRun, actorUserId: string): void {
+    announce(this.events, event, {
       organizationId: run.organizationId,
       runId: run.id,
       name: run.name,
@@ -116,8 +117,7 @@ export class PayrollRunService {
       calculatedBy: run.calculatedBy ?? null,
       approvedBy: run.approvedBy ?? null,
       actorUserId,
-    };
-    this.events?.emit(event, payload);
+    });
   }
 
   /**
@@ -391,7 +391,7 @@ export class PayrollRunService {
       this.logger.log(`Corrida ${runId} calculada: ${computed.length} volantes.`);
       return saved;
     });
-    this.announce(PAYROLL_RUN_CALCULATED, calculated, actorUserId);
+    this.announceMove(PAYROLL_RUN_CALCULATED, calculated, actorUserId);
     return calculated;
   }
 
@@ -438,7 +438,7 @@ export class PayrollRunService {
       run.approvedAt = new Date();
       return em.save(run);
     });
-    this.announce(PAYROLL_RUN_APPROVED, approved, actorUserId);
+    this.announceMove(PAYROLL_RUN_APPROVED, approved, actorUserId);
     return approved;
   }
 
@@ -486,7 +486,7 @@ export class PayrollRunService {
       run.paidAt = new Date();
       return em.save(run);
     });
-    this.announce(PAYROLL_RUN_PAID, paid, actorUserId);
+    this.announceMove(PAYROLL_RUN_PAID, paid, actorUserId);
     return paid;
   }
 

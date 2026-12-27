@@ -273,5 +273,5 @@ describeWithDb('what is owed, by everybody who says it', () => {
       { forInvoices: async () => ({ byInvoice: new Map(), computedAt: null }) } as never,
       nothing, nothing,
     );
-  const receipts = () => new CustomerPaymentsService(nothing, nothing, nothing, noRates, ds, { ledgerBalance: async () => 0 } as never, nothing);
+  const receipts = () => new CustomerPaymentsService(nothing, nothing, nothing, noRates, ds, { ledgerBalance: async () => 0 } as never, nothing, nothing);
 });

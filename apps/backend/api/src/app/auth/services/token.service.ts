@@ -99,6 +99,8 @@ export class TokenService {
    *                           social login, invitation); pass the previous token's `sessionId`
    *                           when rotating, so the session keeps a stable identity across
    *                           rotations (see RefreshToken.sessionId).
+   * @param options.replaces   The session this new one takes the place of, when the person was
+   *                           already signed in and nobody authenticated again: changing company.
    */
   async generateAuthResponse(
     user: User,
@@ -106,7 +108,7 @@ export class TokenService {
     ipAddress?: string,
     userAgent?: string,
     rememberMe = false,
-    options: { sessionId?: string; refreshExpirationOverride?: string } = {},
+    options: { sessionId?: string; replaces?: string; refreshExpirationOverride?: string } = {},
   ) {
     // The session's own facts, read from the server — never from whatever the caller passed.
     //
@@ -155,8 +157,13 @@ export class TokenService {
     //
     // A rotation is NOT an authentication and carries `options.sessionId`, so it is excluded:
     // re-clearing a budget every fifteen minutes would be a write that says nothing.
-    if (!options.sessionId) {
+    // Nor is changing company, which replaces the session the person already had.
+    const isSignIn = !options.sessionId && !options.replaces;
+    if (isSignIn) {
       await this.securityAnalysisService.resetLoginAttempts(user);
+      // Before this session is on record, or it would be compared with itself. An operator who
+      // impersonates somebody is not that person travelling.
+      if (ipAddress && !facts.impersonatorId) await this.securityAnalysisService.watchForImpossibleTravel(user, ipAddress);
     }
 
     const payload = this.buildPayload(user, extraPayload);

@@ -281,11 +281,6 @@ export class UserResponseDto implements AuthUserContract {
   @Transform(({ value }) => value ?? false, { toClassOnly: true })
   isTwoFactorEnabled: boolean;
 
-  @ApiProperty()
-  @Expose()
-  @Transform(({ value }) => value ?? false, { toClassOnly: true })
-  isOnline: boolean;
-
   @ApiPropertyOptional()
   @Expose()
   lastActivity: string | null;

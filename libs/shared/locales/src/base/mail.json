@@ -29,7 +29,7 @@
     "en": "There were too many failed attempts. It unlocks by itself in {{minutes}} min, or now with this link.",
     "pt": "Houve tentativas demais sem sucesso. Ela se desbloqueia sozinha em {{minutes}} min, ou agora por este link."
   },
-  "mail.account_locked.reset_password_link": {
+  "mail.common.reset_password_link": {
     "es": "restablecer mi contraseña",
     "en": "reset my password",
     "pt": "redefinir minha senha"
@@ -518,6 +518,46 @@
     "es": "Confirma tu correo electrónico",
     "en": "Confirm your email address",
     "pt": "Confirme seu e-mail"
+  },
+  "mail.suspicious_sign_in.body": {
+    "es": "Alguien entró en tu cuenta de {{appName}} desde {{place}} el {{when}} (hora UTC). Poco antes se había usado desde {{previousPlace}}, demasiado lejos para haber viajado en ese tiempo.",
+    "en": "Someone signed in to your {{appName}} account from {{place}} on {{when}} (UTC). Shortly before, it had been used from {{previousPlace}}, too far away to have travelled in that time.",
+    "pt": "Alguém entrou na sua conta {{appName}} a partir de {{place}} em {{when}} (horário UTC). Pouco antes, ela tinha sido usada a partir de {{previousPlace}}, longe demais para ter viajado nesse tempo."
+  },
+  "mail.suspicious_sign_in.heading": {
+    "es": "¿Fuiste tú?",
+    "en": "Was this you?",
+    "pt": "Foi você?"
+  },
+  "mail.suspicious_sign_in.if_it_was_not_you": {
+    "es": "¿No fuiste tú? Cierra esa sesión y cambia tu contraseña cuanto antes:",
+    "en": "Wasn't you? Close that session and change your password as soon as possible:",
+    "pt": "Não foi você? Encerre essa sessão e troque sua senha o quanto antes:"
+  },
+  "mail.suspicious_sign_in.if_it_was_you": {
+    "es": "Si fuiste tú, por ejemplo con una VPN, no tienes que hacer nada. Si no, revisa qué sesiones están abiertas:",
+    "en": "If it was you, for example through a VPN, you don't have to do anything. If not, check which sessions are open:",
+    "pt": "Se foi você, por exemplo com uma VPN, não precisa fazer nada. Se não, confira quais sessões estão abertas:"
+  },
+  "mail.suspicious_sign_in.preheader": {
+    "es": "Alguien entró en tu cuenta desde {{place}}. Si no fuiste tú, ciérrale la sesión.",
+    "en": "Someone signed in to your account from {{place}}. If it wasn't you, close that session.",
+    "pt": "Alguém entrou na sua conta a partir de {{place}}. Se não foi você, encerre essa sessão."
+  },
+  "mail.suspicious_sign_in.review_sessions": {
+    "es": "Revisar mis sesiones",
+    "en": "Review my sessions",
+    "pt": "Revisar minhas sessões"
+  },
+  "mail.suspicious_sign_in.subject": {
+    "es": "Un inicio de sesión inesperado en tu cuenta de {{appName}}",
+    "en": "An unexpected sign-in to your {{appName}} account",
+    "pt": "Uma entrada inesperada na sua conta {{appName}}"
+  },
+  "mail.suspicious_sign_in.title": {
+    "es": "Inicio de sesión inesperado · {{appName}}",
+    "en": "Unexpected sign-in · {{appName}}",
+    "pt": "Entrada inesperada · {{appName}}"
   },
   "mail.user_invitation.if_you_did_not_request_invitation": {
     "es": "Si no has solicitado esta invitación, por favor ignora este correo.",

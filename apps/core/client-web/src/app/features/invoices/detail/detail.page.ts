@@ -927,7 +927,7 @@ export class InvoiceDetailPage implements OnInit {
 
   /** The partial credit note being composed: line id → quantity to credit. */
   readonly crediting = signal(false);
-  readonly creditQuantities = signal<Record<string, number>>({});
+  readonly creditQuantities = signal<Partial<Record<string, number>>>({});
   readonly creditReason = signal('');
 
   /** What can still be credited on each line. */
@@ -982,9 +982,7 @@ export class InvoiceDetailPage implements OnInit {
       this.notificationService.showError('invoices.detail.credit_note_reason_too_short');
       return;
     }
-    const items = Object.entries(this.creditQuantities())
-      .filter(([, quantity]) => quantity > 0)
-      .map(([lineId, quantity]) => ({ lineId, quantity }));
+    const items = Object.entries(this.creditQuantities()).flatMap(([lineId, quantity]) => (quantity ? [{ lineId, quantity }] : []));
     if (items.length === 0) {
       this.notificationService.showError('invoices.detail.credit_note_no_lines');
       return;

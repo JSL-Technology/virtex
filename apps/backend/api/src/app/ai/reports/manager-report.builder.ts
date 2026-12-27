@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { CopilotToolContext, CopilotToolRegistry, toolAllowed } from '../../contracts/copilot/copilot-tools.contract';
 import { MemberAccess } from '../../roles/contracts/member-access.contract';
@@ -57,7 +58,7 @@ interface FactSource {
 export class ManagerReportBuilder implements ReportBuilder, OnModuleInit {
   readonly kind = 'MANAGER_MONTHLY' as const;
   readonly requestedAudience = 'REQUESTER' as const;
-  readonly basePermissions: readonly string[] = [];
+  readonly basePermissions: readonly Permission[] = [];
   private readonly logger = new Logger(ManagerReportBuilder.name);
 
   static readonly SOURCES: FactSource[] = [
@@ -101,7 +102,7 @@ export class ManagerReportBuilder implements ReportBuilder, OnModuleInit {
         ? { id: access.userId, organizationId, permissions: access.permissions, language: report.language, branches: access.branches }
         : { id: '', organizationId, permissions: [], language: report.language, branches: null },
     };
-    const required = new Set<string>();
+    const required = new Set<Permission>();
 
     const facts: Record<string, unknown> = { period, periodStart: bounds.start, periodEnd: bounds.end, previousPeriod: bounds.previous };
     const unavailable: string[] = [];

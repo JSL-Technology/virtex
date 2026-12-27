@@ -1,3 +1,5 @@
+import { AfterCommitService } from '../../shared/after-commit/after-commit.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource, EntityManager } from 'typeorm';
 import { RegistrationService } from './registration.service';
 import { PendingRegistration, PendingRegistrationStatus } from '../entities/pending-registration.entity';
@@ -63,11 +65,13 @@ describeWithDb('a paid signup is materialised once', () => {
     ds = await openTestDataSource();
     plan = await ds.getRepository(Plan).save(ds.getRepository(Plan).create({ slug: `qa-signup-${run}`, name: 'QA', monthlyPriceId: `price_qa_signup_${run}` }));
     const nothing = {} as never;
+    const afterCommit = new AfterCommitService(ds);
+    afterCommit.onModuleInit();
     service = new RegistrationService(
       ds,
       { create: createCompany } as never,
       mail as never,
-      { emitAsync: jest.fn(async () => []) } as never,
+      new EventEmitter2(),
       nothing,
       nothing,
       nothing,
@@ -82,6 +86,7 @@ describeWithDb('a paid signup is materialised once', () => {
       nothing,
       { recordFounder: jest.fn(async () => undefined) } as never,
       { subscribe } as never,
+      afterCommit,
     );
   });
 

@@ -44,6 +44,16 @@
     "en": "Reset the structure",
     "pt": "Redefinir a estrutura"
   },
+  "dialog.session_ended.blocked_by_administrator": {
+    "es": "Un administrador bloqueó tu cuenta y cerró tu sesión.",
+    "en": "An administrator blocked your account and signed you out.",
+    "pt": "Um administrador bloqueou sua conta e encerrou sua sessão."
+  },
+  "dialog.session_ended.closed_by_administrator": {
+    "es": "Un administrador cerró tu sesión.",
+    "en": "An administrator signed you out.",
+    "pt": "Um administrador encerrou sua sessão."
+  },
   "dialog.session_ended.title": {
     "es": "Sesión terminada",
     "en": "Session ended",

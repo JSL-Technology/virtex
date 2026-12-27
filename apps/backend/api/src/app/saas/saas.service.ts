@@ -18,6 +18,9 @@ import {
   SaasNoPlanException,
 } from './exceptions/saas-exception';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce, type DomainEvent } from '../common/events/domain-event';
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
+import { PLAN_LIMIT_NEAR, PLAN_LIMIT_REACHED, type PlanLimitEvent } from './events/billing.events';
 import { BillingPeriod, QuotaPeriod } from '@virtex/shared/types';
 import { UsageMetricRepository } from './repositories/usage-metric.repository';
 import { MetricsService } from '../metrics/metrics.service';
@@ -31,6 +34,11 @@ import { withTenant } from '../shared/tenancy/tenant-job';
 export type UsageRow =
   | { resource: string; type: 'numeric'; used: number; limit: number; isUnlimited: boolean; period: QuotaPeriod }
   | { resource: string; type: 'boolean'; isEnabled: boolean; used: null; limit: null };
+
+/** From this share of a limit on, whoever manages the subscription is warned. */
+const NEAR_THE_LIMIT = 0.8;
+
+const LIMIT_NOTICE_EVERY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class SaasService implements OnModuleInit {
@@ -51,6 +59,7 @@ export class SaasService implements OnModuleInit {
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private metricsService: MetricsService,
     private userCacheService: UserCacheService,
+    private afterCommit: AfterCommit,
   ) {}
 
   /**
@@ -451,9 +460,9 @@ export class SaasService implements OnModuleInit {
             this.logger.warn(`Could not invalidate the limit cache: ${(e as Error).message}`);
         }
         if (!isUnlimited && limitDef.limit > 0) {
-            const percentage = result.count / limitDef.limit;
-            if (percentage >= 0.8 && percentage < 1.0) {
-                this.emitLimitWarningEvent(organizationId, resource, result.count, limitDef.limit, percentage);
+            const share = result.count / limitDef.limit;
+            if (share >= NEAR_THE_LIMIT && share < 1.0) {
+                await this.tellAfterCommit(manager, PLAN_LIMIT_NEAR, { organizationId, resource, currentUsage: result.count, limit: limitDef.limit });
             }
         }
     }
@@ -462,11 +471,12 @@ export class SaasService implements OnModuleInit {
         // Ensure cache is blocked
         await this.cacheManager.set(cacheKey, false, 5 * 60 * 1000);
         this.metricsService.limitHitCounter.labels(resource).inc();
-        this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit);
+        // Now, not after a commit: what was refused never commits.
+        await this.tellOfLimit(PLAN_LIMIT_REACHED, { organizationId, resource, currentUsage: result.count, limit: limitDef.limit });
         throw new SaasLimitReachedException(resource);
     } else {
         if (allowOverage && !isUnlimited && result.count > limitDef.limit) {
-            this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit);
+            await this.tellAfterCommit(manager, PLAN_LIMIT_REACHED, { organizationId, resource, currentUsage: result.count, limit: limitDef.limit });
         }
     }
   }
@@ -558,17 +568,23 @@ export class SaasService implements OnModuleInit {
 
     const after = existing + increment;
     if (after > limitDef.limit) {
-      this.emitLimitReachedEvent(organizationId, resource, existing, limitDef.limit);
       if (!limitDef.allowOverage) {
         this.metricsService.limitHitCounter.labels(resource).inc();
+        // Now, not after a commit: what was refused never commits.
+        await this.tellOfLimit(PLAN_LIMIT_REACHED, { organizationId, resource, currentUsage: existing, limit: limitDef.limit });
         throw new SaasLimitReachedException(resource);
       }
+      await this.tellAfterCommit(manager, PLAN_LIMIT_REACHED, { organizationId, resource, currentUsage: after, limit: limitDef.limit });
       return;
     }
-    const percentage = after / limitDef.limit;
-    if (percentage >= 0.8) {
-      this.emitLimitWarningEvent(organizationId, resource, after, limitDef.limit, percentage);
+    if (after / limitDef.limit >= NEAR_THE_LIMIT) {
+      await this.tellAfterCommit(manager, PLAN_LIMIT_NEAR, { organizationId, resource, currentUsage: after, limit: limitDef.limit });
     }
+  }
+
+  /** Once the operation that used it is in the database: a preview, always rolled back, uses nothing. */
+  private tellAfterCommit(manager: EntityManager, event: DomainEvent<PlanLimitEvent>, usage: PlanLimitEvent): Promise<void> {
+    return this.afterCommit.runAfterCommit(manager, event.name, () => this.tellOfLimit(event, usage));
   }
 
   /** How many of a lifetime resource exist, counted on `runner`; `null` when there is no source. */
@@ -771,34 +787,21 @@ export class SaasService implements OnModuleInit {
     return canProceed;
   }
 
-  private emitLimitReachedEvent(organizationId: string, resource: SaasResource, currentUsage: number, limit: number) {
-      this.eventEmitter.emit('saas.limit_reached', {
-          organizationId,
-          resource,
-          currentUsage,
-          limit,
-          timestamp: new Date()
-      });
-  }
-
-  private emitLimitWarningEvent(organizationId: string, resource: SaasResource, currentUsage: number, limit: number, percentage: number) {
-      const cacheKey = SaasCacheKeyFactory.warningDebounce(organizationId, resource);
-      this.cacheManager.get(cacheKey).then(lastWarning => {
-          if (!lastWarning) {
-              this.eventEmitter.emit('saas.limit_warning', {
-                  organizationId,
-                  resource,
-                  currentUsage,
-                  limit,
-                  percentage,
-                  timestamp: new Date()
-              });
-              this.cacheManager.set(cacheKey, '1', 24 * 60 * 60 * 1000).catch(err =>
-                  this.logger.error(`Failed to set debounce cache for warning: ${err.message}`)
-              );
-          }
-      }).catch(err => {
-          this.logger.error(`Error checking debounce cache for warning: ${err.message}`);
-      });
+  /**
+   * Tells whoever manages the subscription, once a day for each limit.
+   *
+   * Only the warning was held back. «You have reached the limit» went out, with its e-mail, for every
+   * operation refused and for every one charged beyond the limit: a busy till sent dozens a day.
+   */
+  private async tellOfLimit(event: DomainEvent<PlanLimitEvent>, usage: PlanLimitEvent): Promise<void> {
+      const key = SaasCacheKeyFactory.limitNotice(event.name, usage.organizationId, usage.resource, usage.limit);
+      try {
+          if (await this.cacheManager.get(key)) return;
+          await this.cacheManager.set(key, '1', LIMIT_NOTICE_EVERY_MS);
+      } catch (error) {
+          // Told twice rather than not at all.
+          this.logger.warn(`Could not hold back a repeated limit notice: ${(error as Error).message}`);
+      }
+      announce(this.eventEmitter, event, usage);
   }
 }

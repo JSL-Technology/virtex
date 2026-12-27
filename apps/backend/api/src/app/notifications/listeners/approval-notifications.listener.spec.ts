@@ -1,6 +1,6 @@
 import { ApprovalNotificationsListener } from './approval-notifications.listener';
 import { answerMembers } from '../../roles/contracts/testing/company-members.double';
-import { ApprovalDecidedEvent, ApprovalRequestedEvent } from '../../workflows/events/approval.events';
+import { ApprovalDecidedEvent, ApprovalRequestedEvent } from '../../contracts/business-events/approval.events';
 
 /** QA B-02: approvals reach the people who must act on them, and the decision reaches the requester. */
 describe('ApprovalNotificationsListener', () => {
@@ -24,6 +24,7 @@ describe('ApprovalNotificationsListener', () => {
     roleId: 'role-cfo',
     stepOrder: 2,
     requestedByUserId: 'clerk',
+    actorUserId: 'clerk',
   };
 
   it('tells the approvers of the open step, and not the requester', async () => {

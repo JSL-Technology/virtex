@@ -7,10 +7,11 @@ import { Repository, LessThan, MoreThan, In } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
 import ms from 'ms';
 import * as ipaddr from 'ipaddr.js';
 import * as crypto from 'crypto';
-import { ActionType, UserStatus } from '@virtex/shared/types';
+import { ActionType, type ForcedSignOutCause, UserStatus } from '@virtex/shared/types';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
@@ -20,7 +21,7 @@ import { UsersService } from '../../users/users.service';
 import { SecurityAnalysisService } from './security-analysis.service';
 import { TokenService } from './token.service';
 import { UserSecurity } from '../../users/entities/user-security.entity';
-import { AuthEvents, AuthAuditActionEvent, AuthSessionsRevokedEvent } from '../events/auth.events';
+import { AUTH_ACTION_TO_AUDIT, SESSIONS_REVOKED, AuthAuditActionEvent, AuthSessionsRevokedEvent } from '../events/auth.events';
 import { AuthError } from '../enums/auth-error.enum';
 import { GeoService } from '../../geo/geo.service';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
@@ -321,9 +322,7 @@ export class SessionService extends SessionInvalidatorPort {
       });
 
       // H9 FIX: Emit audit event with hashed email and masked IP — no PII in plaintext logs.
-      this.eventEmitter.emit(
-          AuthEvents.AUDIT_ACTION,
-          new AuthAuditActionEvent(
+      announce(this.eventEmitter, AUTH_ACTION_TO_AUDIT, new AuthAuditActionEvent(
               user.id,
               'User',
               user.id,
@@ -741,7 +740,7 @@ export class SessionService extends SessionInvalidatorPort {
    * Global logout: bump tokenVersion (invalidates every access token at once), revoke every
    * refresh row, and denylist each family so nothing survives on a stale cache read.
    */
-  async terminateAllSessions(userId: string): Promise<void> {
+  async terminateAllSessions(userId: string, cause?: ForcedSignOutCause): Promise<void> {
     const rows = await this.refreshTokenRepository.find({
       where: { userId, isRevoked: false },
       select: ['id', 'sessionId'],
@@ -755,7 +754,7 @@ export class SessionService extends SessionInvalidatorPort {
     );
     await this.sessionRegistry.revokeMany(families);
     await this.userCacheService.clearUserSession(userId);
-    this.announceRevocation(userId, families);
+    this.announceRevocation(userId, families, cause);
   }
 
   /**
@@ -769,11 +768,9 @@ export class SessionService extends SessionInvalidatorPort {
    * Fire-and-forget by design: a listener that fails must not roll back a revocation that has
    * already been written to the database and the denylist.
    */
-  private announceRevocation(userId: string, sessionIds: readonly string[]): void {
+  private announceRevocation(userId: string, sessionIds: readonly string[], cause?: ForcedSignOutCause): void {
     if (!sessionIds.length) return;
-    this.eventEmitter.emit(
-      AuthEvents.SESSIONS_REVOKED,
-      new AuthSessionsRevokedEvent(userId, sessionIds),
+    announce(this.eventEmitter, SESSIONS_REVOKED, new AuthSessionsRevokedEvent(userId, sessionIds, cause),
     );
   }
 

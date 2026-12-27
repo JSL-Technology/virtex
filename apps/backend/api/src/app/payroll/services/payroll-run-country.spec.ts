@@ -1,3 +1,4 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PayrollRunService } from './payroll-run.service';
 
 /**
@@ -17,7 +18,7 @@ describe('PayrollRunService — the run follows the tenant country', () => {
       runs as never, {} as never, {} as never, {} as never, {} as never, {} as never,
       {} as never, {} as never,
       { resolve: jest.fn(async () => tenantCountry) } as never,
-      {} as never, {} as never,
+      {} as never, {} as never, new EventEmitter2(),
     );
     return { svc, runs };
   }

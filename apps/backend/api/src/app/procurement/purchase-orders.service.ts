@@ -1,6 +1,6 @@
 import { ResolvedUnit, UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
 import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PurchaseOrder } from './entities/purchase-order.entity';
@@ -28,8 +28,8 @@ import { toIsoDate } from '../common/dates';
 import { canTransition, GoodsReceiptStatus, PurchaseOrderStatus } from '@virtex/shared/types';
 import { PURCHASE_ORDER_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
-import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from '../workflows/events/approval.events';
 import { PERMISSIONS } from '../shared/permissions';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
@@ -79,16 +79,15 @@ export class PurchaseOrdersService {
     private readonly inventory: GoodsReceiptPort,
     /** The unit each line is ordered in, and the stock units one of it holds (INV-14). */
     private readonly units: UnitConversionPort,
-    // Optional only so the suites that build this service by hand for domestic orders keep
-    // compiling; the application always injects it.
-    @Optional() private readonly exchangeRates?: ExchangeRates,
-    /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
-    @Optional() private readonly events?: EventEmitter2,
+    private readonly exchangeRates: ExchangeRates,
+    /** Who must approve, and who asked, are told (QA B-02). */
+    private readonly events: EventEmitter2,
   ) {}
 
-  private announceRequested(order: PurchaseOrder, requestedByUserId: string | null): void {
-    const event: ApprovalRequestedEvent = {
+  private announceRequested(order: PurchaseOrder, actorUserId: string | null): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_REQUESTED, {
       organizationId: order.organizationId,
+      actorUserId,
       requestId: order.id,
       documentType: 'PURCHASE_ORDER',
       documentId: order.id,
@@ -96,29 +95,22 @@ export class PurchaseOrdersService {
       currencyCode: order.currencyCode,
       reference: order.number,
       permission: PERMISSIONS.PROCUREMENT_APPROVE,
-      requestedByUserId,
-    };
-    this.events?.emit(APPROVAL_REQUESTED, event);
+      requestedByUserId: actorUserId,
+    });
   }
 
-  private announceDecided(
-    order: PurchaseOrder,
-    decision: 'APPROVED' | 'REJECTED',
-    actorUserId: string,
-    reason?: string,
-  ): void {
-    const event: ApprovalDecidedEvent = {
+  private announceDecided(order: PurchaseOrder, decision: 'APPROVED' | 'REJECTED', actorUserId: string, reason?: string): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_DECIDED, {
       organizationId: order.organizationId,
+      actorUserId,
       requestId: order.id,
       documentType: 'PURCHASE_ORDER',
       documentId: order.id,
       decision,
       requestedByUserId: order.createdByUserId ?? null,
-      actorUserId,
       reason: reason ?? null,
       reference: order.number,
-    };
-    this.events?.emit(APPROVAL_DECIDED, event);
+    });
   }
 
   async findAll(
@@ -179,7 +171,7 @@ export class PurchaseOrdersService {
       supplierName = (order.supplier as { name?: string } | null)?.name ?? null;
       return order;
     });
-    this.events?.emit(BUSINESS_EVENTS.PURCHASE_ORDER_CREATED, {
+    announce(this.events, BUSINESS_EVENTS.PURCHASE_ORDER_CREATED, {
       organizationId,
       actorUserId,
       purchaseOrderId: created.id,

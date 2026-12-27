@@ -1,6 +1,8 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
+import { currentActor } from '../shared/tenancy/tenant-context';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Customer } from './entities/customer.entity';
@@ -44,7 +46,7 @@ export class CustomersService {
     private readonly saasService: SaasService,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
-    @Optional() private readonly events?: EventEmitter2,
+    private readonly events: EventEmitter2,
   ) {}
 
   /**
@@ -169,12 +171,13 @@ export class CustomersService {
       return saved;
     });
     // After the commit: a listener reacting to it must find the row.
-    this.events?.emit(BUSINESS_EVENTS.CUSTOMER_CREATED, {
+    announce(this.events, BUSINESS_EVENTS.CUSTOMER_CREATED, {
       organizationId,
+      actorUserId: currentActor()?.userId ?? null,
       customerId: created.id,
-      customerName: created.companyName ?? null,
-      email: (created as { email?: string | null }).email ?? null,
-      country: (created as { country?: string | null }).country ?? null,
+      customerName: created.companyName,
+      email: created.email ?? null,
+      country: created.country ?? null,
     });
     return created;
   }

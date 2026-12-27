@@ -1,3 +1,4 @@
+import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
 import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -67,7 +68,7 @@ describe('RegistrationService', () => {
   };
 
   const mockEventEmitter = {
-    emitAsync: jest.fn(),
+    emit: jest.fn(),
   };
 
   const mockOrganizationRepo = {
@@ -108,6 +109,7 @@ describe('RegistrationService', () => {
         { provide: OrganizationsService, useValue: mockOrganizationsService },
         { provide: MailService, useValue: mockMailService },
         { provide: EventEmitter2, useValue: mockEventEmitter },
+        { provide: AfterCommit, useValue: { runAfterCommit: async (_manager: unknown, _what: string, run: () => Promise<unknown>) => void (await run()) } },
         { provide: getRepositoryToken(Organization), useValue: mockOrganizationRepo },
         { provide: GoogleRecaptchaValidator, useValue: mockRecaptchaValidator },
         { provide: RegistrationStrategyFactory, useValue: mockStrategyFactory },

@@ -16,6 +16,7 @@ import ts from 'typescript';
  *   const REASONS = ['a', 'b'] as const             its elements, and those of a list it is made from (`...OTHERS`)
  *   type Value = `${OrderStatus}`                   the values of the enum
  *   const LABELS = { a: 'x', b: 'y' }               its properties; `LABELS.*`, what they hold
+ *   const EVENTS = { PAID: domainEvent<P>('a.b') }   `EVENTS.*`, the names of the events
  *   interface Run { trigger: 'manual' | 'event' }   Run.trigger, and the same of a class
  */
 export function valuesIn(file) {
@@ -36,7 +37,10 @@ export function valuesIn(file) {
   };
   visit(source);
 
-  const literal = (node) => (node && (ts.isStringLiteralLike(node) || ts.isNumericLiteral(node)) ? node.text : null);
+  const literal = (node) => {
+    if (node && ts.isCallExpression(node) && node.expression.getText() === 'domainEvent') return literal(node.arguments[0]);
+    return node && (ts.isStringLiteralLike(node) || ts.isNumericLiteral(node)) ? node.text : null;
+  };
   const all = (nodes, read) => {
     const values = [];
     for (const node of nodes) {

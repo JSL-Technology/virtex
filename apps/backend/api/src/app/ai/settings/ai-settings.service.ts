@@ -1,12 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { AiOrganizationSettings } from '../entities/ai-organization-settings.entity';
 import { AiFeature, AI_ROUTES } from '../gateway/ai-models';
 import { BadRequestError, ForbiddenError, TooManyRequestsError } from '../../i18n/localized.exception';
-import { AI_BUDGET_THRESHOLD, AiBudgetThresholdEvent } from '../../contracts/ai-insights/ai-budget.contract';
+import { AI_BUDGET_THRESHOLD } from '../../contracts/ai-insights/ai-budget.contract';
 import { roundAmount } from '../../common/money';
 
 /** The settings a company has in effect: its own row over the platform's defaults. */
@@ -184,13 +185,13 @@ export class AiSettingsService {
           [organizationId, month, threshold],
         )) as unknown[];
         if (!claimed.length) continue;
-        this.events.emit(AI_BUDGET_THRESHOLD, {
+        announce(this.events, AI_BUDGET_THRESHOLD, {
           organizationId,
           percent: threshold,
           month,
           spentUsd: roundAmount(spent.monthUsd),
           budgetUsd: settings.monthlyBudgetUsd,
-        } satisfies AiBudgetThresholdEvent);
+        });
       }
     } catch (error) {
       // A notice that could not be sent must never fail the call that was already paid for.

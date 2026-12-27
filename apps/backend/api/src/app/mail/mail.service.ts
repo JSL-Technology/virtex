@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
-import { DEFAULT_LANGUAGE, LanguageCode, matchLanguage } from '@virtex/shared/types';
+import { DEFAULT_LANGUAGE, LanguageCode, matchLanguage, type Place } from '@virtex/shared/types';
 import { User } from '../users/entities/user.entity/user.entity';
 import { currentLanguage } from '../i18n/request-locale';
 import { FrontendUrlService } from './frontend-url.service';
@@ -40,6 +40,9 @@ export interface MailIdentity {
   replyTo: string | null;
   copyTo: string | null;
 }
+
+/** What a letter needs to know of the person it goes to. */
+export type Addressee = Pick<User, 'email' | 'firstName' | 'preferredLanguage'>;
 
 @Injectable()
 export class MailService {
@@ -197,6 +200,29 @@ export class MailService {
     });
   }
 
+  /**
+   * Tell somebody their account was entered from a place its previous use makes unlikely. To the
+   * address on the account, which whoever got in with a stolen password does not control.
+   */
+  async sendSuspiciousSignInEmail(user: Addressee, signIn: { place: Place; previousPlace: Place; at: Date }) {
+    const language = this.languageFor(user);
+
+    await this.enqueue({
+      to: user.email,
+      subjectKey: 'mail.suspicious_sign_in.subject',
+      subjectParams: { appName: this.appName },
+      language,
+      template: 'suspicious-sign-in',
+      context: {
+        ...this.baseContext(),
+        name: user.firstName,
+        ...signIn,
+        sessionsUrl: this.links.accountSecurity(),
+        resetPasswordUrl: this.links.forgotPassword(language),
+      },
+    });
+  }
+
   async sendUserInvitation(user: User, token: string) {
     const language = this.languageFor(user);
 
@@ -327,7 +353,7 @@ export class MailService {
    * Never used for an invitation: an invitation for an existing account is a request the person
    * accepts (`sendOrganizationInvitationEmail`), not access granted on somebody else's say-so.
    */
-  async sendAddedToOrganizationEmail(user: User, organizationName: string) {
+  async sendAddedToOrganizationEmail(user: Addressee, organizationName: string) {
     const language = this.languageFor(user);
 
     await this.enqueue({
@@ -508,7 +534,7 @@ export class MailService {
    * The organization's name travels with it because a customer can own several tenants, and
    * "your account is ready" without saying WHICH account is a question, not an answer.
    */
-  async sendWelcomeEmail(user: User, organizationName: string) {
+  async sendWelcomeEmail(user: Addressee, organizationName: string) {
     const language = this.languageFor(user);
 
     await this.enqueue({

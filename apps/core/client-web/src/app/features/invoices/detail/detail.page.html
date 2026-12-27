@@ -653,7 +653,7 @@
   <app-invoice-email-dialog
     [invoiceId]="inv.id"
     [number]="inv.fiscalNumber ?? inv.invoiceNumber"
-    [customer]="inv.customerName ?? ''"
+    [customer]="inv.customerName"
     [canCompose]="canComposeEmail()"
     [busy]="sendingEmail()"
     (sent)="sendEmail($event)"

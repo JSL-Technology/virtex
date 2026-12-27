@@ -9,6 +9,7 @@ import { PushSubscription } from '../push-notifications/entities/push-subscripti
 import { ApprovalNotificationsListener } from './listeners/approval-notifications.listener';
 import { AiNotificationsListener } from './listeners/ai-notifications.listener';
 import { OperationsNotificationsListener } from './listeners/operations-notifications.listener';
+import { SecurityNotificationsListener } from './listeners/security-notifications.listener';
 import { IntegrationNotificationsListener } from './listeners/integration-notifications.listener';
 import { BudgetNotificationsListener } from './listeners/budget-notifications.listener';
 import { CustomerAnswerNotificationsListener } from './listeners/customer-answer-notifications.listener';
@@ -27,6 +28,7 @@ import { MemberNotices } from './contracts/member-notices.contract';
     ApprovalNotificationsListener,
     AiNotificationsListener,
     OperationsNotificationsListener,
+    SecurityNotificationsListener,
     IntegrationNotificationsListener,
     BudgetNotificationsListener,
     CustomerAnswerNotificationsListener,

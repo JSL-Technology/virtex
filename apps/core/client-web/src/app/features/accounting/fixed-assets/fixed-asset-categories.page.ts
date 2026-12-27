@@ -75,7 +75,7 @@ export class FixedAssetCategoriesPage implements OnInit {
                     id: 'revalue',
                     label: 'fixed_assets.class_revaluation.action',
                     icon: Scale,
-                    permission: 'fixed_assets:manage',
+                    permission: 'fixed_assets:manage' as const,
                     run: () => this.navigation.open(`/accounting/fixed-assets/categories/${category.id}/revaluation`, 'preview'),
                   },
                 ]

@@ -2,6 +2,8 @@ import { Injectable, Inject, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
+import { SUBSCRIPTION_PAYMENT_FAILED, SUBSCRIPTION_PAYMENT_SUCCEEDED } from '../../saas/events/billing.events';
 import Stripe from 'stripe';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { BillingPeriod, SubscriptionStanding } from '@virtex/shared/types';
@@ -33,8 +35,8 @@ import { overviewFromRecord } from '../billing-overview';
 interface AfterCommit {
   /** Organizations whose cached entitlement is stale. */
   stale: Set<string>;
-  /** Notifications about a change that was actually recorded. */
-  events: Array<{ name: string; payload: object }>;
+  /** Who is told of a change that was actually recorded. */
+  announcements: Array<() => void>;
 }
 
 /** The id of a Stripe reference, whether it arrived expanded or as a bare id. */
@@ -717,7 +719,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       // Stripe does not deliver events in order, and an older payload applied after a newer one
       // would put back a status, a period or a plan the customer has already left.
       const subscription = await this.subscriptionBehind(event);
-      const after: AfterCommit = { stale: new Set(), events: [] };
+      const after: AfterCommit = { stale: new Set(), announcements: [] };
 
       await this.dataSource.transaction(async (manager) => {
         // Claim the event before doing anything with it. Two deliveries of one event used to both
@@ -891,29 +893,20 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
 
     for (const payerId of await this.billingState.companiesOn(manager, billed)) {
       if (await this.billingState.billingParentOf(manager, payerId)) continue;
-      after.events.push(
+      after.announcements.push(() =>
         type === 'invoice.payment_failed'
-          ? {
-              name: 'billing.payment_failed',
-              payload: {
-                organizationId: payerId,
-                invoiceId: invoice.id,
-                amountDue: invoice.amount_due,
-                currency: invoice.currency,
-                attemptCount: invoice.attempt_count ?? 0,
-                nextAttempt: invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null,
-                gracePeriodEnd: billed.gracePeriodEnd,
-              },
-            }
-          : {
-              name: 'billing.payment_succeeded',
-              payload: {
-                organizationId: payerId,
-                invoiceId: invoice.id,
-                amountPaid: invoice.amount_paid,
-                currency: invoice.currency,
-              },
-            },
+          ? announce(this.eventEmitter, SUBSCRIPTION_PAYMENT_FAILED, {
+              organizationId: payerId,
+              amountDue: invoice.amount_due,
+              currency: invoice.currency,
+              nextAttempt: invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null,
+              gracePeriodEnd: billed.gracePeriodEnd ?? null,
+            })
+          : announce(this.eventEmitter, SUBSCRIPTION_PAYMENT_SUCCEEDED, {
+              organizationId: payerId,
+              amountPaid: invoice.amount_paid,
+              currency: invoice.currency,
+            }),
       );
     }
   }
@@ -928,7 +921,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
    */
   private async runAfterCommit(after: AfterCommit): Promise<void> {
     await this.invalidate([...after.stale]);
-    for (const { name, payload } of after.events) this.eventEmitter.emit(name, payload);
+    for (const tell of after.announcements) tell();
   }
 
   private async invalidate(organizationIds: readonly string[]): Promise<void> {

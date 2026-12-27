@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { hasPermission } from '@virtex/shared/util-auth';
 
 /**
@@ -16,31 +17,28 @@ export const POS_PERMISSIONS = {
    * holds it may do it from the till as well, where the sales that wait for it are.
    */
   DECLARE_CONTINGENCY: 'settings:edit_company',
-} as const;
+} as const satisfies Record<string, Permission>;
 
 export function canAccessPos(
   permissions: readonly string[] | null | undefined,
 ): boolean {
-  return hasPermission([...(permissions ?? [])], [POS_PERMISSIONS.ACCESS]);
+  return hasPermission(permissions, [POS_PERMISSIONS.ACCESS]);
 }
 
 export function canOperatePos(
   permissions: readonly string[] | null | undefined,
 ): boolean {
-  return hasPermission([...(permissions ?? [])], [POS_PERMISSIONS.OPERATE]);
+  return hasPermission(permissions, [POS_PERMISSIONS.OPERATE]);
 }
 
 export function canSupervisePos(
   permissions: readonly string[] | null | undefined,
 ): boolean {
-  return hasPermission([...(permissions ?? [])], [POS_PERMISSIONS.SUPERVISE]);
+  return hasPermission(permissions, [POS_PERMISSIONS.SUPERVISE]);
 }
 
 export function canDeclareContingency(
   permissions: readonly string[] | null | undefined,
 ): boolean {
-  return hasPermission(
-    [...(permissions ?? [])],
-    [POS_PERMISSIONS.DECLARE_CONTINGENCY],
-  );
+  return hasPermission(permissions, [POS_PERMISSIONS.DECLARE_CONTINGENCY]);
 }

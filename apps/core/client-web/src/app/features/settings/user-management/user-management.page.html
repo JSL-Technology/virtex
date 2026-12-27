@@ -47,7 +47,16 @@
                   <div class="user-avatar-container">
                     <div class="user-avatar-small">
                       {{ user.firstName.charAt(0) }}{{ user.lastName.charAt(0) }}
-                      <div class="user-status" [ngClass]="user.isOnline ? 'status-online' : 'status-offline'"></div>
+                      @if (connected(); as connected) {
+                        @let presence = (connected.has(user.id) ? 'users.presence.connected' : 'users.presence.disconnected') | translate;
+                        <div
+                          class="user-status"
+                          role="img"
+                          [ngClass]="connected.has(user.id) ? 'status-online' : 'status-offline'"
+                          [attr.aria-label]="presence"
+                          [title]="presence"
+                        ></div>
+                      }
                     </div>
                     {{ user.firstName }} {{ user.lastName }}
                   </div>

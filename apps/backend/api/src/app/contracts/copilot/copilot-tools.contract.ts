@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { Injectable } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
@@ -110,7 +111,7 @@ interface CopilotToolBase {
   description: string;
   inputSchema: CopilotSchema;
   /** Every one is required (as `@HasPermission` with several arguments). */
-  permissions: string[];
+  permissions: Permission[];
   /** Plan feature that must be enabled, if any (e.g. `ai_forecasting`). */
   feature?: string;
   branchScope: CopilotBranchScope;

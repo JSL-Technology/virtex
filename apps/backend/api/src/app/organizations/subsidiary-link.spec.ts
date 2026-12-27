@@ -78,7 +78,6 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
       saas as never,
       {} as never,
       membership as never,
-      {} as never,
       controlPlane,
       subscriptions,
     );

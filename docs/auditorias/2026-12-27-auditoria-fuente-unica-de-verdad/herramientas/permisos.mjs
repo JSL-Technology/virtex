@@ -3,9 +3,9 @@
  *
  * Uso: node permisos.mjs
  *
- * El catálogo vive en `apps/backend/api/src/app/shared/permissions`. Los clientes no lo importan:
- * escriben el permiso como texto. Un texto que no existe en el catálogo es un botón, un menú o una
- * ruta que nadie verá nunca (o que se compara con algo que el servidor ya no entrega).
+ * El catálogo vive en `libs/shared/types/src/lib/permissions` (FU-05). Los clientes escriben el
+ * permiso como texto y el compilador lo compara con él; esto cuenta dónde se usa cada uno. Antes de
+ * FU-05 nada lo comparaba, y un texto inexistente era un botón o una ruta que nadie vería nunca.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -24,7 +24,7 @@ function files(dir, test) {
 }
 
 const catalogue = new Map();
-for (const file of files(join(API, 'shared/permissions'), (path) => path.endsWith('.permissions.ts'))) {
+for (const file of files(join(ROOT, 'libs/shared/types/src/lib/permissions'), (path) => path.endsWith('.permissions.ts'))) {
   for (const [, key, value] of readFileSync(file, 'utf8').matchAll(/^\s*([A-Z0-9_]+):\s*'([a-z0-9_*:.-]+)'/gm)) catalogue.set(value, key);
 }
 

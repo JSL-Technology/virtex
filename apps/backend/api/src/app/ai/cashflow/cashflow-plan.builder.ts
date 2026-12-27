@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
@@ -5,7 +6,7 @@ import { EngineRunsService } from '../engine/engine-runs.service';
 import { AiCashflowItem } from '../entities/ai-cashflow-item.entity';
 import { AiReport } from '../entities/ai-report.entity';
 import { ReportBrief, ReportBuilder, ReportsService } from '../reports/reports.service';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
+import { PERMISSIONS } from '../../shared/permissions';
 import { MemberAccess } from '../../roles/contracts/member-access.contract';
 import { roundAmount } from '../../common/money';
 
@@ -25,7 +26,7 @@ export class CashflowPlanBuilder implements ReportBuilder, OnModuleInit {
   readonly kind = 'CASHFLOW_PLAN' as const;
   /** Written from the company-wide projection: shared by everyone who may read the projection. */
   readonly requestedAudience = 'ORGANIZATION' as const;
-  readonly basePermissions: readonly string[] = [AI_PERMISSIONS.AI_CASHFLOW_VIEW];
+  readonly basePermissions: readonly Permission[] = [PERMISSIONS.AI_CASHFLOW_VIEW];
 
   constructor(
     private readonly reports: ReportsService,
@@ -53,7 +54,7 @@ export class CashflowPlanBuilder implements ReportBuilder, OnModuleInit {
     });
     const byComponent = (m['byComponent'] ?? {}) as Record<string, number>;
     return {
-      requiredPermissions: [AI_PERMISSIONS.AI_CASHFLOW_VIEW],
+      requiredPermissions: [PERMISSIONS.AI_CASHFLOW_VIEW],
       sourceRunId: run.id,
       instructions:
         'Write the cash plan for the next weeks: where the balance is heading, the moment it is tightest and how ' +

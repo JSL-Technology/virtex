@@ -5,7 +5,7 @@ import * as crypto from 'crypto';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { UserCacheService } from '../modules/user-cache.service';
 import { MembershipService } from '../../organizations/services/membership.service';
-import { hasPermission } from '@virtex/shared/util-auth';
+import { hasPermission, coversPermissions } from '@virtex/shared/util-auth';
 import { UserStatus } from '@virtex/shared/types';
 import { AuthenticatedUser } from '../../security/principal';
 import { permissionsIn } from '../../roles/contracts/role-scope.contract';
@@ -72,10 +72,10 @@ export class ImpersonationService {
     }
 
     for (const permission of targetPermissions) {
-      // hasPermission understands prefix wildcards ('users:*'), so an operator holding
+      // coversPermissions understands prefix wildcards ('users:*'), so an operator holding
       // 'users:*' legitimately covers a target's 'users:read'. This keeps the decision
       // consistent with PermissionsGuard and RolesService.
-      if (!hasPermission(actorPermissions, [permission])) {
+      if (!coversPermissions(actorPermissions, [permission])) {
         throw new ForbiddenError('auth.you_cannot_impersonate_user_who_holds');
       }
     }

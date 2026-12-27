@@ -164,7 +164,7 @@ describeWithDb('API keys', () => {
     await dataSource.query(`UPDATE api_keys SET created_at = now() - interval '200 days' WHERE id = $1`, [idle.key.id]);
 
     await expect(notifier.notify(organizationId)).resolves.toBe(1);
-    expect(emit).toHaveBeenCalledWith(API_KEY_EXPIRING, expect.objectContaining({ organizationId, apiKeyId: soon.key.id, name: 'Por caducar', hint: soon.key.hint }));
+    expect(emit).toHaveBeenCalledWith(API_KEY_EXPIRING.name, expect.objectContaining({ organizationId, apiKeyId: soon.key.id, name: 'Por caducar', hint: soon.key.hint }));
     await expect(notifier.notify(organizationId)).resolves.toBe(0);
   });
 });

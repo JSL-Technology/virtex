@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { CloseReadinessRegistry } from '../../contracts/closing/close-readiness.contract';
@@ -60,7 +61,7 @@ const PRIORITY: Record<string, number> = {
 export class CloseAssistantService implements ReportBuilder, OnModuleInit {
   readonly kind = 'CLOSE_ASSISTANT' as const;
   readonly requestedAudience = 'REQUESTER' as const;
-  readonly basePermissions: readonly string[] = [PERMISSIONS.ACCOUNTING_VIEW];
+  readonly basePermissions: readonly Permission[] = [PERMISSIONS.ACCOUNTING_VIEW];
 
   constructor(
     private readonly readiness: CloseReadinessRegistry,

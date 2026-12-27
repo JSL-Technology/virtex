@@ -26,7 +26,7 @@ import { DeviceIconId, deviceIconFor, isDesktopApp } from './device-presentation
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
 import { authorization } from '../../../../core/services/step-up-actions';
-import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
+import { PlacePipe } from '../../../../shared/pipes/country-name.pipe';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
 type SetupStep = 'INTRO' | 'EMAIL_VERIFY' | 'QR_SETUP' | 'BACKUP_CODES';
@@ -34,7 +34,7 @@ type SetupStep = 'INTRO' | 'EMAIL_VERIFY' | 'QR_SETUP' | 'BACKUP_CODES';
 @Component({
   selector: 'app-security-settings',
   standalone: true,
-  imports: [CountryNamePipe, NonePipe, CommonModule, LucideAngularModule, TranslateModule, QRCodeComponent, FormsModule, ConfirmationModalComponent, OtpComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDialogComponent, VxBadgeComponent, DeviceIconComponent],
+  imports: [PlacePipe, NonePipe, CommonModule, LucideAngularModule, TranslateModule, QRCodeComponent, FormsModule, ConfirmationModalComponent, OtpComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDialogComponent, VxBadgeComponent, DeviceIconComponent],
   templateUrl: './security-settings.component.html',
   styleUrls: ['./security-settings.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

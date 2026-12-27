@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { Logger } from '@nestjs/common';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { ForbiddenError } from '../i18n/localized.exception';
@@ -13,7 +14,7 @@ const logger = new Logger('FixedAssetEventPermissions');
  * type, from the request when it is recorded or previewed, and from the event itself when it is
  * voided, which takes it back into the books.
  */
-const REQUIRED_BEYOND_MANAGE: Partial<Record<FixedAssetEventType, string>> = {
+const REQUIRED_BEYOND_MANAGE: Partial<Record<FixedAssetEventType, Permission>> = {
   [FixedAssetEventType.PARTIAL_DISPOSAL]: PERMISSIONS.FIXED_ASSETS_DISPOSE,
 };
 

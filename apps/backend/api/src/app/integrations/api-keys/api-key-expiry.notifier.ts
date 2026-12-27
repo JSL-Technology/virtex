@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
 import { Cron } from '@nestjs/schedule';
 import { API_KEY_EXPIRY_NOTICE_DAYS } from '@virtex/shared/types';
 import { DataSource } from 'typeorm';
@@ -47,7 +48,7 @@ export class ApiKeyExpiryNotifier {
     );
     for (const row of rows) {
       const event: ApiKeyExpiringEvent = { ...row, organizationId, expiresAt: new Date(row.expiresAt).toISOString() };
-      this.events.emit(API_KEY_EXPIRING, event);
+      announce(this.events, API_KEY_EXPIRING, event);
     }
     return rows.length;
   }

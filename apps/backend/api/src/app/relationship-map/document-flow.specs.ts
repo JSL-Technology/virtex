@@ -12,25 +12,7 @@
  * `document-flow.specs.spec.ts` checks every name here against the real entities.
  */
 
-import {
-  FlowDocumentType,
-  type CustomerPaymentStatusValue,
-  type FiscalSubmissionStatusValue,
-  type FlowModule,
-  type FlowRelationCategory,
-  type FlowStatusKind,
-  type GoodsReceiptStatusValue,
-  type InvoiceStatusValue,
-  type PaymentBatchStatusValue,
-  type PayrollRunStatusValue,
-  type PosSaleStatusValue,
-  type PurchaseOrderStatusValue,
-  type PurchaseRequisitionStatusValue,
-  type QuoteStatusValue,
-  type StockDocumentStatusValue,
-  type VendorBillStatusValue,
-  type VendorDebitNoteStatusValue,
-} from '@virtex/shared/types';
+import { FlowDocumentType, type CustomerPaymentStatusValue, type FiscalSubmissionStatusValue, type FlowModule, type FlowRelationCategory, type FlowStatusKind, type GoodsReceiptStatusValue, type InvoiceStatusValue, type PaymentBatchStatusValue, type PayrollRunStatusValue, type PosSaleStatusValue, type PurchaseOrderStatusValue, type PurchaseRequisitionStatusValue, type QuoteStatusValue, type StockDocumentStatusValue, type VendorBillStatusValue, type VendorDebitNoteStatusValue, type Permission } from '@virtex/shared/types';
 
 /** A value read from a joined row: `via` is the FK property on the document, `prop` is on `entity`. */
 export interface LookupJoin {
@@ -60,7 +42,7 @@ export interface NodeSpec {
    * The permission that lets someone read this document on its own screen. Without it, the map
    * still shows the node (so the chain keeps its shape) but withholds every identifying field.
    */
-  permission: string;
+  permission: Permission;
   /** Tenant column properties. Defaults to `['organizationId']`; several = the row belongs to either. */
   orgProps?: string[];
   /**
@@ -157,7 +139,7 @@ const P = {
   STOCK: 'inventory:view_stock',
   PAYROLL: 'payroll:view',
   ASSETS: 'fixed_assets:view',
-} as const;
+} as const satisfies Record<string, Permission>;
 
 // ── Status maps, one per enum ──────────────────────────────────────────────────────────────────
 

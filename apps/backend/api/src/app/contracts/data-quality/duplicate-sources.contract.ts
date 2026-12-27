@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { RecordDestinationType, DuplicateEntityType } from '@virtex/shared/types';
+import type { RecordDestinationType, DuplicateEntityType, Permission } from '@virtex/shared/types';
 
 export interface DuplicateRecord {
   id: string;
@@ -15,9 +15,9 @@ export interface DuplicateRecord {
 export interface DuplicateSource {
   type: DuplicateEntityType;
   /** Needed to see this type's suggestions. */
-  viewPermission: string;
+  viewPermission: Permission;
   /** Needed to decide on them. */
-  editPermission: string;
+  editPermission: Permission;
   /** Active records, a page at a time, in a stable order. */
   records(organizationId: string, offset: number, limit: number): Promise<DuplicateRecord[]>;
   /** What one of its records is, for the client to open it. */

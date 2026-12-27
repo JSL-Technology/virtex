@@ -1,7 +1,10 @@
 import { toStockQuantity } from '../../inventory/contracts/unit-conversion.contract';
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../../contracts/business-events/business-events.contract';
+import type { QuoteEvent } from '../../contracts/business-events/sales.events';
+import { currentActor } from '../../shared/tenancy/tenant-context';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager, In } from 'typeorm';
 import { QuoteStatus } from '@virtex/shared/types';
@@ -67,20 +70,22 @@ export class QuotesService {
     private readonly invoicesService: InvoicesService,
     /** The goods an accepted quote sets aside until it is invoiced or withdrawn (INV-07). */
     private readonly reservations: StockReservationRegistry,
-    @Optional() private readonly events?: EventEmitter2,
+    private readonly events: EventEmitter2,
   ) {}
 
-  /** Announce a business fact after its transaction committed (see `contracts/business-events`). */
-  private announce(name: string, quote: { id: string; quoteNumber?: string; total?: number; currencyCode?: string; status?: string }, organizationId: string, extra: Record<string, unknown> = {}): void {
-    this.events?.emit(name, {
+  /** What is announced of a quote, once its transaction has committed. */
+  private factOf(quote: Quote, organizationId: string, actorUserId = currentActor()?.userId ?? null): QuoteEvent {
+    return {
       organizationId,
+      actorUserId,
       quoteId: quote.id,
-      quoteNumber: quote.quoteNumber ?? null,
-      total: quote.total === undefined ? null : Number(quote.total),
-      currencyCode: quote.currencyCode ?? null,
-      status: quote.status ?? null,
-      ...extra,
-    });
+      quoteNumber: quote.quoteNumber,
+      status: quote.status,
+      total: Number(quote.total),
+      currencyCode: quote.currencyCode,
+      customerId: quote.customer.id,
+      customerName: quote.customer.companyName,
+    };
   }
 
   /** What the quote comes to, without saving: the invoice engine on the quote's lines. */
@@ -117,11 +122,7 @@ export class QuotesService {
       this.applyComputation(quote, dto, computed, exchangeRate, baseCurrency);
       return manager.save(quote);
     });
-    this.announce(BUSINESS_EVENTS.QUOTE_CREATED, created, organizationId, {
-      customerId: created.customer?.id ?? null,
-      customerName: (created.customer as { companyName?: string } | undefined)?.companyName ?? null,
-      actorUserId: owner.id,
-    });
+    announce(this.events, BUSINESS_EVENTS.QUOTE_CREATED, this.factOf(created, organizationId, owner.id));
     return created;
   }
 
@@ -225,7 +226,7 @@ export class QuotesService {
         );
       },
     );
-    this.announce(BUSINESS_EVENTS.QUOTE_ACCEPTED, view, organizationId);
+    announce(this.events, BUSINESS_EVENTS.QUOTE_ACCEPTED, this.factOf(view, organizationId));
     return Object.assign(view, { stockShortfalls });
   }
 
@@ -245,7 +246,7 @@ export class QuotesService {
       // What an accepted quote had set aside is free again (INV-07); a no-op for one never accepted.
       (manager, quote) => this.reservations.release(manager, organizationId, { sourceType: QUOTE_DEMAND, sourceId: quote.id }, 'rejected'),
     );
-    this.announce(BUSINESS_EVENTS.QUOTE_REJECTED, view, organizationId, { reason: text });
+    announce(this.events, BUSINESS_EVENTS.QUOTE_REJECTED, { ...this.factOf(view, organizationId), reason: text });
     return view;
   }
 

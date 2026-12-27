@@ -11,6 +11,7 @@
  * registry. Importing goes through the domain's own DTO and its own service, so a row is held to
  * exactly the rules the form holds a person to — tax-id validation, plan limits, uniqueness.
  */
+import type { Permission } from '@virtex/shared/types';
 
 /** One column of the file. */
 export interface DataTransferColumn {
@@ -40,7 +41,7 @@ export interface DataTransferContext {
 /** How a domain accepts rows, if it accepts them at all. */
 export interface DataTransferImport<TDto extends object = object> {
   /** The permission that creating one of these by hand requires. Importing requires the same. */
-  readonly createPermission: string;
+  readonly createPermission: Permission;
   /** The DTO the domain's own create endpoint validates. */
   readonly dto: new () => TDto;
   /** A column whose value must be unique within the file and among the tenant's records. */
@@ -101,7 +102,7 @@ export interface DataTransferDataset<TDto extends object = object> {
    */
   readonly hintKey?: string;
   /** Reading these records by hand requires it; exporting them requires the same. */
-  readonly viewPermission: string;
+  readonly viewPermission: Permission;
   readonly columns: readonly DataTransferColumn[];
   /**
    * One page of the tenant's records, as plain objects keyed by {@link DataTransferColumn.property}.

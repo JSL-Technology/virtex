@@ -1,3 +1,5 @@
+import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
 import {
@@ -67,8 +69,8 @@ describeWithDb('quotations and agreements', () => {
       entities: [`${__dirname}/../**/*.entity.{js,ts}`],
     });
     await dataSource.initialize();
-    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource, unitConversionsFor(dataSource));
-    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, unitConversionsFor(dataSource));
+    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource, unitConversionsFor(dataSource), new EventEmitter2());
+    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, unitConversionsFor(dataSource), testExchangeRateResolver(dataSource), new EventEmitter2());
     rfqs = new RfqsService(dataSource, orders, requisitions);
     agreements = new PurchaseAgreementsService(dataSource, orders);
   });

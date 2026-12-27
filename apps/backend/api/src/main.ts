@@ -18,6 +18,7 @@ import { isDevLikeEnvironment } from './app/config/environment';
 import { parseTrustProxy } from './app/shared/http/trust-proxy';
 import { countRequests, endGracefully } from './app/shared/process/ending';
 import { httpCorsOptions, parseCorsOrigins } from './app/shared/http/cors-origins';
+import { redisConnectionOptions } from './app/cache/redis.config';
 import { ConfiguredIoAdapter } from './app/websockets/configured-io.adapter';
 import { REQUEST_RECEIVE_TIMEOUT_MS, registerMultipart } from './app/common/uploads/multipart-plugin';
 
@@ -270,7 +271,7 @@ async function bootstrap() {
   // gateways bind to whatever adapter is installed when they initialise, and registering it after
   // left every gateway on the default adapter, without these origins, while Nest warned on every
   // boot that the configured one would never be applied.
-  app.useWebSocketAdapter(new ConfiguredIoAdapter(app, { http: corsOrigins, websocket: wsOrigins }));
+  app.useWebSocketAdapter(new ConfiguredIoAdapter(app, { http: corsOrigins, websocket: wsOrigins }, redisConnectionOptions(configService)));
 
   useContainer(app.select(AppModule), { fallbackOnErrors: true });
 

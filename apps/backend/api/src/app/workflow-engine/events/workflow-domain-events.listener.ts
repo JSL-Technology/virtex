@@ -2,22 +2,23 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import type { BusinessEvent } from '../../contracts/business-events/business-events.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { WorkflowTriggerService } from '../workflow-trigger.service';
-import { WORKFLOW_EVENT_CATALOGUE } from './workflow-event.catalogue';
+import { WORKFLOW_EVENT_CATALOGUE, type WorkflowEventDefinition } from './workflow-event.catalogue';
 
 /**
- * Bridges the business events the domain modules emit to the processes subscribed to them.
+ * Bridges the business events the domain modules announce to the processes subscribed to them.
  *
- * It subscribes by name to every catalogued event, so the engine never imports the module that
- * emitted it. The work is deferred off the emitter's call stack and run in its own tenant job: the
+ * It subscribes to every catalogued event, by name and not with `@OnDomainEvent`: the list is data.
+ * The engine never imports the module that announced it. The work is deferred off the emitter's call stack and run in its own tenant job: the
  * request that emitted the event has usually finished (and released its connection) by the time a
  * process starts, and a process failing to start must never fail the invoice that triggered it.
  */
 @Injectable()
 export class WorkflowDomainEventsListener implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WorkflowDomainEventsListener.name);
-  private readonly handlers = new Map<string, (payload: unknown) => void>();
+  private readonly handlers = new Map<string, (payload: BusinessEvent) => void>();
 
   constructor(
     private readonly events: EventEmitter2,
@@ -27,8 +28,8 @@ export class WorkflowDomainEventsListener implements OnModuleInit, OnModuleDestr
 
   onModuleInit(): void {
     for (const definition of WORKFLOW_EVENT_CATALOGUE) {
-      const handler = (payload: unknown) => {
-        setImmediate(() => void this.handle(definition.key, payload));
+      const handler = (payload: BusinessEvent) => {
+        setImmediate(() => void this.handle(definition, payload));
       };
       this.handlers.set(definition.key, handler);
       this.events.on(definition.key, handler);
@@ -40,17 +41,13 @@ export class WorkflowDomainEventsListener implements OnModuleInit, OnModuleDestr
     this.handlers.clear();
   }
 
-  async handle(eventName: string, payload: unknown): Promise<void> {
-    const raw = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
-    const organizationId = typeof raw['organizationId'] === 'string' ? (raw['organizationId'] as string) : null;
-    if (!organizationId) return;
+  async handle(definition: WorkflowEventDefinition, payload: BusinessEvent): Promise<void> {
+    const { organizationId } = payload;
     try {
-      const started = await runAsTenantJob(this.dataSource, organizationId, () =>
-        this.triggers.fromDomainEvent(organizationId, eventName, raw),
-      );
-      if (started > 0) this.logger.log(`${eventName}: ${started} flujo(s) iniciado(s) (empresa ${organizationId}).`);
+      const started = await runAsTenantJob(this.dataSource, organizationId, () => this.triggers.fromDomainEvent(definition, payload));
+      if (started > 0) this.logger.log(`${definition.key}: ${started} flujo(s) iniciado(s) (empresa ${organizationId}).`);
     } catch (error) {
-      this.logger.error(`${eventName}: no se pudieron iniciar los flujos suscritos: ${(error as Error)?.message ?? error}`);
+      this.logger.error(`${definition.key}: no se pudieron iniciar los flujos suscritos: ${(error as Error)?.message ?? error}`);
     }
   }
 }

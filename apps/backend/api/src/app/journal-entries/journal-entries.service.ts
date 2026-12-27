@@ -39,6 +39,8 @@ import { AccountPeriodLock } from '../accounting/entities/account-period-lock.en
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { WorkflowsService } from '../workflows/workflows.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
+import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { Readable } from 'stream';
 import { ActionType, DocumentTypeForApproval } from '@virtex/shared/types';
 import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
@@ -1186,9 +1188,10 @@ export class JournalEntriesService {
       systemReason: 'approval-granted',
     });
 
-    this.eventEmitter.emit('journal-entry.posted', {
-      entryId: posted.id,
+    announce(this.eventEmitter, BUSINESS_EVENTS.JOURNAL_ENTRY_POSTED, {
       organizationId,
+      actorUserId: approvedByUserId,
+      entryId: posted.id,
     });
     return posted;
   }

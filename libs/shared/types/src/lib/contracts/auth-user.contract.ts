@@ -200,7 +200,6 @@ export interface AuthUserContract {
   isEmailVerified: boolean;
   isPhoneVerified: boolean;
   isTwoFactorEnabled: boolean;
-  isOnline: boolean;
   lastActivity?: string | null;
   createdAt?: string | null;
 

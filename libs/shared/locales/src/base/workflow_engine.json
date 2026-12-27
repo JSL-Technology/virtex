@@ -1424,10 +1424,20 @@
     "en": "Credit note issued",
     "pt": "Nota de crédito emitida"
   },
+  "workflow_engine.event.invoice_debit_note_created": {
+    "es": "Nota de débito emitida",
+    "en": "Debit note issued",
+    "pt": "Nota de débito emitida"
+  },
   "workflow_engine.event.invoice_issued": {
     "es": "Factura emitida",
     "en": "Invoice issued",
     "pt": "Fatura emitida"
+  },
+  "workflow_engine.event.invoice_voided": {
+    "es": "Factura anulada",
+    "en": "Invoice voided",
+    "pt": "Fatura anulada"
   },
   "workflow_engine.event.journal_entry_posted": {
     "es": "Asiento contabilizado",
@@ -1479,6 +1489,11 @@
     "en": "Vendor bill ID",
     "pt": "ID da fatura de fornecedor"
   },
+  "workflow_engine.event_field.bill_number": {
+    "es": "Número de factura de proveedor",
+    "en": "Vendor bill number",
+    "pt": "Número da fatura de fornecedor"
+  },
   "workflow_engine.event_field.country": {
     "es": "País",
     "en": "Country",
@@ -1508,6 +1523,16 @@
     "es": "Cliente",
     "en": "Customer",
     "pt": "Cliente"
+  },
+  "workflow_engine.event_field.debit_note_id": {
+    "es": "ID de nota de débito",
+    "en": "Debit note ID",
+    "pt": "ID da nota de débito"
+  },
+  "workflow_engine.event_field.debit_note_number": {
+    "es": "Número de nota de débito",
+    "en": "Debit note number",
+    "pt": "Número da nota de débito"
   },
   "workflow_engine.event_field.decision": {
     "es": "Decisión",

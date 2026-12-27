@@ -280,7 +280,6 @@
     "PATCH /users/:id · field-refused · body.email",
     "PATCH /users/:id · field-refused · body.preferredLanguage",
     "PATCH /users/:id · server-untyped · (the whole answer)",
-    "PATCH /users/profile · field-refused · body.email",
     "PATCH /users/profile · server-untyped · (the whole answer)",
     "POST /accounting/close-period · field-not-sent · message",
     "POST /accounting/ledgers · field-refused · body.createdAt",

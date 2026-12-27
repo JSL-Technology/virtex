@@ -24,7 +24,6 @@ describe('SocialAuthService — linking a federated identity', () => {
       {} as never,
       {} as never,
       { record: jest.fn() } as never,
-      { checkImpossibleTravel: jest.fn() } as never,
       tokenService as never,
     );
     return { service, usersService, tokenService };

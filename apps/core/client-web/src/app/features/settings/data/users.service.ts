@@ -1,4 +1,4 @@
-import type { Consent, RegionalFormat } from '@virtex/shared/types';
+import type { ConnectedMembers, Consent, RegionalFormat } from '@virtex/shared/types';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -94,6 +94,11 @@ export class UsersService {
   /** Clears the current user's profile photo, returning them to the default avatar. */
   removeAvatar(consent: Consent<'remove_avatar'>): Observable<{ avatarUrl: string | null }> {
       return this.http.delete<{ avatarUrl: string | null }>(`${this.apiUrl}/profile/avatar`);
+  }
+
+  /** Who of the company has a window open right now. */
+  getPresence(): Observable<ConnectedMembers> {
+    return this.http.get<ConnectedMembers>(`${this.apiUrl}/presence`);
   }
 
   getUsers(options: {

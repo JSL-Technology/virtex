@@ -162,7 +162,7 @@ describeWithDb('Webhooks', () => {
       expect(sent).toHaveLength(MAX_ATTEMPTS);
       expect(await theOne(endpoint.id)).toMatchObject({ status: 'FAILED', nextAttemptAt: null });
       expect(await viewed(endpoint.id)).toMatchObject({ status: 'DISABLED', disabledReason: 'UNREACHABLE', failed: 1 });
-      expect(told).toEqual([[WEBHOOK_DISABLED, expect.objectContaining({ organizationId, endpointId: endpoint.id, name: 'Tienda en línea' })]]);
+      expect(told).toEqual([[WEBHOOK_DISABLED.name, expect.objectContaining({ organizationId, endpointId: endpoint.id, name: 'Tienda en línea' })]]);
 
       // It goes on collecting, and everything goes out once somebody mends it.
       await publish({ id: 'c2' });
@@ -196,7 +196,7 @@ describeWithDb('Webhooks', () => {
       answer = () => ({ status: 410 });
       await send();
       expect(await viewed(endpoint.id)).toMatchObject({ status: 'DISABLED', disabledReason: 'GONE', failed: 1 });
-      expect(told.map(([name]) => name)).toEqual([WEBHOOK_DISABLED]);
+      expect(told.map(([name]) => name)).toEqual([WEBHOOK_DISABLED.name]);
     });
 
     it('is told of once it has failed for a day, and only once', async () => {
@@ -210,7 +210,7 @@ describeWithDb('Webhooks', () => {
         await later();
         await send();
       }
-      expect(told.map(([name]) => name)).toEqual([WEBHOOK_FAILING]);
+      expect(told.map(([name]) => name)).toEqual([WEBHOOK_FAILING.name]);
     });
 
     it('does not hold the rest back: one message at a time until it answers, however many wait', async () => {

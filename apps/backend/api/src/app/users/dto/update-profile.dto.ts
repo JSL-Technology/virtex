@@ -19,12 +19,12 @@ export class UpdateProfileDto {
   @IsString()
   @NormalizePhone()
   @IsE164PhoneNumber({ message: 'validation.update_profile.phone_number_must_be_in_e_164_format' })
-  phone?: string;
+  phone?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(150, { message: 'validation.constraints.max_length|{"max":150}' })
-  jobTitle?: string;
+  jobTitle?: string | null;
 
   // H-01 FIX: Email cannot be changed through the generic profile update.
   // Use POST /users/profile/email-change/request + confirm flow instead.

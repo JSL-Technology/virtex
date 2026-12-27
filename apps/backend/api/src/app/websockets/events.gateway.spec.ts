@@ -1,300 +1,292 @@
-import { EventsGateway, SOCKET_REVALIDATE_EVERY_MS } from './events.gateway';
+import { createServer, type Server as HttpServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { ServerMessage } from '@virtex/shared/types';
+import { io, type Socket as ClientSocket } from 'socket.io-client';
+import { ConfiguredIoAdapter } from './configured-io.adapter';
+import { EventsGateway, type RealtimeServer, SOCKET_REVALIDATE_EVERY_MS } from './events.gateway';
 
-/**
- * Presence never crosses a tenant boundary.
- *
- * The gateway announced every connection with `this.server.emit(...)`, which reaches EVERY socket
- * on the server. So each tenant learned when any user of any other tenant came online: staff names
- * and working hours, disclosed by the feature meant to show colleagues. This repository has already
- * shipped a leak of the same shape once — a migration records webhook subscribers receiving every
- * tenant's payloads — which is why this is a test and not a code review note.
- */
-describe('EventsGateway · aislamiento entre empresas', () => {
-  const ORG_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-  const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+/** `describe` when Redis is configured, `describe.skip` otherwise (see jest.global-setup). */
+const describeWithRedis: jest.Describe = process.env['REDIS_HOST'] ? describe : describe.skip;
+const REDIS = { host: process.env['REDIS_HOST'] ?? 'localhost', port: Number(process.env['REDIS_PORT'] ?? 6379) };
+/** Nothing listens there. */
+const NO_REDIS = { host: '127.0.0.1', port: 1 };
 
-  /**
-   * A stand-in for `SessionRevocationBroadcaster` that loops a publish straight back to whatever
-   * handler `onModuleInit` registered — the same round trip a single real Redis instance makes,
-   * just without the network hop. Good enough for these tests: they exercise what happens once a
-   * revocation is DELIVERED, not the delivery mechanism itself.
-   */
-  function buildBroadcaster() {
-    let handler: ((message: { userId: string; sessionIds: string[] }) => void) | null = null;
-    return {
-      onRevoked: (h: (message: { userId: string; sessionIds: string[] }) => void) => {
-        handler = h;
-      },
-      publish: async (message: { userId: string; sessionIds: string[] }) => {
-        handler?.(message);
-      },
-    };
+const ORG_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+interface Claims {
+  id: string;
+  organizationId?: string;
+  sessionId?: string;
+}
+
+/** What Identity answers: these suites are about the channel, not about who may enter. */
+const ended = new Set<string>();
+const claimsOf = (cookie: string): Claims | null => (cookie.startsWith('who=') ? JSON.parse(decodeURIComponent(cookie.slice(4))) : null);
+const identity = {
+  authenticate: async (cookie: string) => {
+    const claims = claimsOf(cookie);
+    if (claims && ended.has(claims.sessionId ?? claims.id)) throw new Error('AUTH_SESSION_EXPIRED');
+    return claims;
+  },
+  revalidate: async (cookie: string) => {
+    const claims = claimsOf(cookie);
+    return Boolean(claims) && !ended.has(claims?.sessionId ?? '') && !ended.has(claims?.id ?? '');
+  },
+};
+
+/** One copy of the API: its own process as far as Socket.IO can tell, sharing only Redis. */
+class Replica {
+  private readonly http: HttpServer = createServer();
+  private readonly adapter: ConfiguredIoAdapter;
+  readonly gateway = new EventsGateway(identity as never);
+
+  constructor(redis: { host: string; port: number }) {
+    this.adapter = new ConfiguredIoAdapter(this.http as never, { http: [], websocket: [] }, redis);
   }
 
-  function build(options: { revokedSessions?: string[]; invalidUsers?: Set<string> } = {}) {
-    const emitted: Array<{ room: string | null; event: string; data: unknown }> = [];
-    const sockets = new Map<string, { disconnect: jest.Mock }>();
-    const server = {
-      emit: (event: string, data: unknown) => emitted.push({ room: null, event, data }),
-      to: (room: string) => ({
-        emit: (event: string, data: unknown) => emitted.push({ room, event, data }),
-      }),
-      sockets: { sockets },
-    };
-
-    const revoked = new Set(options.revokedSessions ?? []);
-
-    // The handshake does not decide identity; `SocketAuthenticatorPort` does, with the same rules
-    // as every HTTP request (see `SocketAuthenticator`). This double answers the way the real one
-    // does: `null` for a cookie with no acceptable token, and a rejection for a genuine token whose
-    // session has been revoked. The identity it returns is whatever `connect()` put in the cookie.
-    const authenticator = {
-      authenticate: async (cookieHeader: string) => {
-        const raw = /(?:^|;\s*)access_token=([^;]+)/.exec(cookieHeader)?.[1];
-        if (!raw) return null;
-        const claims = JSON.parse(decodeURIComponent(raw)) as {
-          id: string;
-          organizationId?: string;
-          sessionId?: string;
-        };
-        if (claims.sessionId && revoked.has(claims.sessionId)) {
-          throw new Error('AUTH_SESSION_EXPIRED');
-        }
-        return claims;
-      },
-      // Re-checks the identity the handshake proved, as `SocketAuthenticator.revalidate` does.
-      revalidate: async (cookieHeader: string) => {
-        const raw = /(?:^|;\s*)access_token=([^;]+)/.exec(cookieHeader)?.[1];
-        if (!raw) return false;
-        const claims = JSON.parse(decodeURIComponent(raw)) as { id: string; sessionId?: string };
-        if (claims.sessionId && revoked.has(claims.sessionId)) return false;
-        return !(options.invalidUsers?.has(claims.id) ?? false);
-      },
-    };
-    const broadcaster = buildBroadcaster();
-    const gateway = new EventsGateway(authenticator as never, broadcaster as never);
-    (gateway as unknown as { server: unknown }).server = server;
-    gateway.onModuleInit();
-    return { gateway, emitted, sockets, broadcaster };
+  async start(): Promise<this> {
+    const server = this.adapter.createIOServer(0) as unknown as RealtimeServer;
+    this.gateway.server = server;
+    this.gateway.afterInit(server);
+    server.on('connection', (socket) => {
+      socket.on('disconnect', () => void this.gateway.handleDisconnect(socket));
+      void this.gateway.handleConnection(socket);
+    });
+    await new Promise<void>((resolve) => this.http.listen(0, '127.0.0.1', resolve));
+    return this;
   }
 
-  const identityCookie = (claims: { id: string; organizationId?: string; sessionId?: string }) =>
-    `access_token=${encodeURIComponent(JSON.stringify(claims))}`;
-
-  function connect(
-    gateway: EventsGateway,
-    userId: string,
-    organizationId: string,
-    socketId: string,
-    sessionId = `session-${socketId}`,
-  ) {
-    const joined: string[] = [];
-    const client = {
-      id: socketId,
-      handshake: { headers: { cookie: identityCookie({ id: userId, organizationId, sessionId }) } },
-      join: (room: string) => joined.push(room),
-      disconnect: jest.fn(),
-    };
-
-    return { client, joined, done: gateway.handleConnection(client as never) };
+  get url(): string {
+    return `http://127.0.0.1:${(this.http.address() as AddressInfo).port}`;
   }
 
-  it('el socket entra en la sala de su empresa', async () => {
-    const { gateway } = build();
-    const a = connect(gateway, 'user-a', ORG_A, 'sock-a');
-    await a.done;
-    expect(a.joined).toEqual([`org:${ORG_A}`]);
+  async stop(): Promise<void> {
+    await this.gateway.server.close();
+    await this.adapter.dispose();
+  }
+}
+
+/** A window somebody has open, with everything it was told. */
+class Window {
+  readonly heard: Array<[ServerMessage, unknown]> = [];
+  readonly socket: ClientSocket;
+
+  constructor(replica: Replica, claims: Claims | null) {
+    this.socket = io(replica.url, {
+      transports: ['websocket'],
+      reconnection: false,
+      forceNew: true,
+      extraHeaders: { cookie: claims ? `who=${encodeURIComponent(JSON.stringify(claims))}` : 'other=1' },
+    });
+    this.socket.onAny((name: ServerMessage, payload: unknown) => this.heard.push([name, payload]));
+  }
+
+  presence(): unknown[] {
+    return this.heard.filter(([name]) => name === 'user-status-update').map(([, payload]) => payload);
+  }
+}
+
+const until = async (condition: () => boolean, what: string): Promise<void> => {
+  const limit = Date.now() + 4_000;
+  while (!condition()) {
+    if (Date.now() > limit) throw new Error(`Never happened: ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+};
+/** Long enough for a message that should not arrive to have arrived. */
+const aMoment = () => new Promise((resolve) => setTimeout(resolve, 150));
+
+describeWithRedis('EventsGateway · two replicas of the API', () => {
+  let here: Replica;
+  let there: Replica;
+  const windows: Window[] = [];
+
+  /** Opened, and admitted: a window hears its own arrival. */
+  async function open(replica: Replica, claims: Claims & { organizationId: string }): Promise<Window> {
+    const window = new Window(replica, claims);
+    windows.push(window);
+    await until(() => window.presence().length > 0, `${claims.id} connected`);
+    return window;
+  }
+
+  beforeAll(async () => {
+    [here, there] = await Promise.all([new Replica(REDIS).start(), new Replica(REDIS).start()]);
+    // Each one is subscribed once the other can be asked.
+    await until(() => here.gateway.server.of('/').adapter !== undefined, 'started');
+    await aMoment();
+  });
+  afterEach(async () => {
+    windows.splice(0).forEach(({ socket }) => socket.disconnect());
+    ended.clear();
+    await until(() => [here, there].every(({ gateway }) => gateway.server.of('/').sockets.size === 0), 'every window closed');
+    await aMoment();
+  });
+  afterAll(() => Promise.all([here.stop(), there.stop()]));
+
+  it('tells a person wherever their windows are connected', async () => {
+    const one = await open(here, { id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+    const other = await open(there, { id: 'ana', organizationId: ORG_B, sessionId: 's2' });
+    const someoneElse = await open(there, { id: 'luis', organizationId: ORG_A, sessionId: 's3' });
+
+    here.gateway.sendToUser('ana', 'import-progress', { batchId: 'b', progress: 50, processed: 1, total: 2 });
+
+    const told = (window: Window) => window.heard.some(([name]) => name === 'import-progress');
+    await until(() => told(one) && told(other), 'both windows told');
+    await aMoment();
+    expect(told(someoneElse)).toBe(false);
   });
 
-  it('anuncia la conexión solo a la sala de su empresa, nunca a todos', async () => {
-    const { gateway, emitted } = build();
-    await connect(gateway, 'user-a', ORG_A, 'sock-a').done;
+  // It used to reach every socket of the server: staff names and working hours, to other companies.
+  it('announces who comes only to their company', async () => {
+    const colleague = await open(there, { id: 'luis', organizationId: ORG_A, sessionId: 's3' });
+    const stranger = await open(there, { id: 'eva', organizationId: ORG_B, sessionId: 's4' });
 
-    expect(emitted).toHaveLength(1);
-    expect(emitted[0].room).toBe(`org:${ORG_A}`);
-    expect(emitted[0].data).toEqual({ userId: 'user-a', isOnline: true });
+    await open(here, { id: 'ana', organizationId: ORG_A, sessionId: 's1' });
 
-    // The regression: a null room means it went to every socket on the server.
-    expect(emitted.filter((e) => e.room === null)).toEqual([]);
+    await until(() => colleague.presence().length === 2, 'the colleague told');
+    await aMoment();
+    expect(colleague.presence()).toContainEqual({ userId: 'ana', isOnline: true });
+    expect(stranger.presence()).toEqual([{ userId: 'eva', isOnline: true }]);
   });
 
-  it('la empresa B no recibe la presencia de la empresa A', async () => {
-    const { gateway, emitted } = build();
-    await connect(gateway, 'user-a', ORG_A, 'sock-a').done;
-    await connect(gateway, 'user-b', ORG_B, 'sock-b').done;
+  it('says somebody left when their last window closes, not while another replica holds one', async () => {
+    const colleague = await open(here, { id: 'luis', organizationId: ORG_A, sessionId: 's3' });
+    const first = await open(here, { id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+    const last = await open(there, { id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+    const gone = () => colleague.presence().some((said) => (said as { isOnline: boolean }).isOnline === false);
 
-    const roomsForA = emitted.filter((e) => (e.data as { userId: string }).userId === 'user-a');
-    expect(roomsForA.every((e) => e.room === `org:${ORG_A}`)).toBe(true);
-    expect(roomsForA.some((e) => e.room === `org:${ORG_B}`)).toBe(false);
+    first.socket.disconnect();
+    await aMoment();
+    expect(gone()).toBe(false);
+
+    last.socket.disconnect();
+    await until(gone, 'announced as gone');
   });
 
-  it('la desconexión también se anuncia solo dentro de la empresa', async () => {
-    const { gateway, emitted } = build();
-    const a = connect(gateway, 'user-a', ORG_A, 'sock-a');
-    await a.done;
-    emitted.length = 0;
+  // Counted by person and not by company, closing the window of one said nothing in it.
+  it('says somebody left a company though they keep another one open', async () => {
+    const colleague = await open(here, { id: 'luis', organizationId: ORG_A, sessionId: 's3' });
+    const inA = await open(here, { id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+    await open(here, { id: 'ana', organizationId: ORG_B, sessionId: 's1' });
 
-    gateway.handleDisconnect({ id: 'sock-a' } as never);
-
-    expect(emitted).toEqual([
-      { room: `org:${ORG_A}`, event: 'user-status-update', data: { userId: 'user-a', isOnline: false } },
-    ]);
+    inA.socket.disconnect();
+    await until(() => colleague.presence().some((said) => (said as { isOnline: boolean }).isOnline === false), 'gone from A');
   });
 
-  it('rechaza un token sin empresa en vez de dejar un socket sin sala', async () => {
-    const { gateway, emitted } = build();
-    const client = {
-      id: 'sock-x',
-      handshake: { headers: { cookie: identityCookie({ id: 'user-x' }) } },
-      join: jest.fn(),
-      disconnect: jest.fn(),
-    };
+  it('knows who of a company is connected, whichever replica holds them', async () => {
+    await open(here, { id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+    await open(there, { id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+    await open(there, { id: 'luis', organizationId: ORG_A, sessionId: 's3' });
+    await open(there, { id: 'eva', organizationId: ORG_B, sessionId: 's4' });
 
-    await gateway.handleConnection(client as never);
-
-    expect(client.disconnect).toHaveBeenCalled();
-    expect(client.join).not.toHaveBeenCalled();
-    expect(emitted).toEqual([]);
+    expect((await here.gateway.connectedMembers(ORG_A)).sort()).toEqual(['ana', 'luis']);
+    expect(await there.gateway.connectedMembers(ORG_B)).toEqual(['eva']);
   });
 
-  it('cuelga un handshake sin token aceptable, sin entrar en ninguna sala', async () => {
-    const { gateway, emitted } = build();
-    const client = {
-      id: 'sock-anon',
-      handshake: { headers: { cookie: 'otra_cookie=1' } },
-      join: jest.fn(),
-      disconnect: jest.fn(),
-    };
+  describe('a session that is over', () => {
+    it('hangs up on its windows on every replica, saying why first', async () => {
+      const near = await open(here, { id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+      const far = await open(there, { id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+      const colleague = await open(there, { id: 'luis', organizationId: ORG_A, sessionId: 's3' });
 
-    await gateway.handleConnection(client as never);
+      here.gateway.endSessions({ userId: 'ana', sessionIds: ['s1'], cause: 'blocked_by_administrator' });
 
-    expect(client.disconnect).toHaveBeenCalled();
-    expect(client.join).not.toHaveBeenCalled();
-    expect(emitted).toEqual([]);
-  });
-
-  describe('una sesión revocada no sobrevive en el socket', () => {
-    /**
-     * `logout` y «revocar este dispositivo» NO suben `tokenVersion` —a propósito, porque eso
-     * cerraría todas las demás sesiones—, así que su único efecto sobre un token de acceso ya
-     * emitido es la lista de revocación. El camino HTTP la consulta en cada petición; este
-     * handshake no la consultaba, de modo que un token capturado seguía abriendo un socket
-     * después de que la víctima pulsara «cerrar sesión», y ese socket recibía los eventos de la
-     * empresa hasta que el token caducaba solo (hasta quince minutos).
-     */
-    it('rechaza el handshake de una sesión ya revocada', async () => {
-      const { gateway } = build({ revokedSessions: ['session-sock-a'] });
-      const a = connect(gateway, 'user-a', ORG_A, 'sock-a');
-      await a.done;
-
-      expect(a.client.disconnect).toHaveBeenCalled();
-      expect(a.joined).toEqual([]);
+      await until(() => !near.socket.connected && !far.socket.connected, 'both hung up');
+      for (const window of [near, far]) expect(window.heard).toContainEqual(['force-logout', { cause: 'blocked_by_administrator' }]);
+      expect(colleague.socket.connected).toBe(true);
+      expect(colleague.heard.map(([name]) => name)).not.toContain('force-logout');
     });
 
-    it('acepta el handshake de una sesión viva', async () => {
-      const { gateway } = build({ revokedSessions: ['otra-sesion'] });
-      const a = connect(gateway, 'user-a', ORG_A, 'sock-a');
-      await a.done;
+    it('leaves the person’s other sessions alone, and gives no reason when nobody else ended it', async () => {
+      const closed = await open(there, { id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+      const phone = await open(there, { id: 'ana', organizationId: ORG_A, sessionId: 's2' });
 
-      expect(a.client.disconnect).not.toHaveBeenCalled();
-      expect(a.joined).toEqual([`org:${ORG_A}`]);
+      here.gateway.endSessions({ userId: 'ana', sessionIds: ['s1'] });
+
+      await until(() => !closed.socket.connected, 'hung up');
+      await aMoment();
+      expect(closed.heard.map(([name]) => name)).not.toContain('force-logout');
+      expect(phone.socket.connected).toBe(true);
     });
 
-    /**
-     * El handshake cierra la puerta a las conexiones NUEVAS; esto la cierra para la que ya está
-     * dentro. Sin ello, la lista de revocación no tiene sobre qué actuar en un socket abierto.
-     */
-    it('cuelga el socket que ya estaba abierto cuando su sesión se revoca', async () => {
-      const { gateway, sockets, broadcaster } = build();
-      const a = connect(gateway, 'user-a', ORG_A, 'sock-a');
-      await a.done;
-
-      const socket = { disconnect: jest.fn() };
-      sockets.set('sock-a', socket);
-
-      await broadcaster.publish({ userId: 'user-a', sessionIds: ['session-sock-a'] });
-
-      expect(socket.disconnect).toHaveBeenCalledWith(true);
-    });
-
-    it('no toca el socket de otra persona', async () => {
-      const { gateway, sockets, broadcaster } = build();
-      const a = connect(gateway, 'user-a', ORG_A, 'sock-a');
-      const b = connect(gateway, 'user-b', ORG_B, 'sock-b');
-      await Promise.all([a.done, b.done]);
-
-      const socketA = { disconnect: jest.fn() };
-      const socketB = { disconnect: jest.fn() };
-      sockets.set('sock-a', socketA);
-      sockets.set('sock-b', socketB);
-
-      await broadcaster.publish({ userId: 'user-a', sessionIds: ['session-sock-a'] });
-
-      expect(socketA.disconnect).toHaveBeenCalled();
-      expect(socketB.disconnect).not.toHaveBeenCalled();
-    });
-
-    it('deja en paz otra sesión del mismo usuario', async () => {
-      // Revocar UN dispositivo no es cerrar la sesión en todos: el resto sigue.
-      const { gateway, sockets, broadcaster } = build();
-      const a = connect(gateway, 'user-a', ORG_A, 'sock-a', 'session-viva');
-      await a.done;
-
-      const socket = { disconnect: jest.fn() };
-      sockets.set('sock-a', socket);
-
-      await broadcaster.publish({ userId: 'user-a', sessionIds: ['session-otra'] });
-
-      expect(socket.disconnect).not.toHaveBeenCalled();
+    it('takes with any of them a window whose token names none', async () => {
+      const unnamed = await open(there, { id: 'ana', organizationId: ORG_A });
+      here.gateway.endSessions({ userId: 'ana', sessionIds: ['s1'] });
+      await until(() => !unnamed.socket.connected, 'hung up');
     });
   });
+});
 
-  describe('revalidación periódica de los sockets abiertos', () => {
-    /** Registers the connected client with the fake server, as Socket.IO would. */
-    async function open(
-      ctx: ReturnType<typeof build>,
-      userId: string,
-      socketId: string,
-    ) {
-      const c = connect(ctx.gateway, userId, ORG_A, socketId);
-      ctx.sockets.set(socketId, { disconnect: c.client.disconnect, handshake: c.client.handshake } as never);
-      await c.done;
-      return c.client;
-    }
+describe('EventsGateway · one replica, with Redis away', () => {
+  let replica: Replica;
+  const opened: Window[] = [];
 
-    it('cuelga el socket de quien ya no puede estar: miembro suspendido, cuenta bloqueada', async () => {
-      const invalidUsers = new Set<string>();
-      const ctx = build({ invalidUsers });
-      const socket = await open(ctx, 'user-a', 'sock-a');
+  async function open(claims: Claims & { organizationId: string }): Promise<Window> {
+    const window = new Window(replica, claims);
+    opened.push(window);
+    await until(() => window.presence().length > 0, `${claims.id} connected`);
+    return window;
+  }
 
-      invalidUsers.add('user-a');
-      await ctx.gateway.revalidateSockets(Date.now() + SOCKET_REVALIDATE_EVERY_MS + 1);
+  beforeAll(async () => {
+    replica = await new Replica(NO_REDIS).start();
+  });
+  afterEach(async () => {
+    opened.splice(0).forEach(({ socket }) => socket.disconnect());
+    ended.clear();
+    await until(() => replica.gateway.server.of('/').sockets.size === 0, 'every window closed');
+  });
+  afterAll(() => replica.stop());
 
-      expect(socket.disconnect).toHaveBeenCalledWith(true);
+  it.each([
+    ['no acceptable token', null],
+    ['a token that names no company', { id: 'ana' }],
+    ['a session already over', { id: 'ana', organizationId: ORG_A, sessionId: 'over' }],
+  ])('does not admit %s', async (_, claims) => {
+    ended.add('over');
+    const window = new Window(replica, claims);
+    let closed = false;
+    window.socket.on('disconnect', () => (closed = true));
+    await until(() => closed, 'refused');
+    expect(window.heard).toEqual([]);
+  });
+
+  it('goes on telling its own windows, and hanging up on them', async () => {
+    const window = await open({ id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+    replica.gateway.endSessions({ userId: 'ana', sessionIds: ['s1'], cause: 'closed_by_administrator' });
+    await until(() => !window.socket.connected, 'hung up');
+    expect(window.heard).toContainEqual(['force-logout', { cause: 'closed_by_administrator' }]);
+  });
+
+  it('does not pass half an answer for who is connected', async () => {
+    await open({ id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+    await expect(replica.gateway.connectedMembers(ORG_A)).rejects.toMatchObject({ messageKey: 'users.presence_unavailable' });
+  });
+
+  describe('re-checking who is inside', () => {
+    const later = () => Date.now() + SOCKET_REVALIDATE_EVERY_MS + 1;
+
+    it('hangs up on whoever may no longer be there: a suspended member, a blocked account', async () => {
+      const gone = await open({ id: 'ana', organizationId: ORG_A, sessionId: 's1' });
+      const stays = await open({ id: 'luis', organizationId: ORG_A, sessionId: 's3' });
+      ended.add('ana');
+
+      // Not before its turn.
+      await replica.gateway.revalidateSockets();
+      await aMoment();
+      expect(gone.socket.connected).toBe(true);
+
+      await replica.gateway.revalidateSockets(later());
+      await until(() => !gone.socket.connected, 'hung up');
+      expect(stays.socket.connected).toBe(true);
     });
 
-    it('deja en paz a quien sigue siendo válido', async () => {
-      const ctx = build();
-      const socket = await open(ctx, 'user-a', 'sock-a');
-
-      await ctx.gateway.revalidateSockets(Date.now() + SOCKET_REVALIDATE_EVERY_MS + 1);
-
-      expect(socket.disconnect).not.toHaveBeenCalled();
-    });
-
-    it('no vuelve a comprobar un socket antes de que le toque', async () => {
-      const invalidUsers = new Set<string>(['user-a']);
-      const ctx = build({ invalidUsers });
-      const socket = await open(ctx, 'user-a', 'sock-a');
-
-      await ctx.gateway.revalidateSockets(Date.now());
-
-      expect(socket.disconnect).not.toHaveBeenCalled();
-    });
-
-    it('para su temporizador al cerrarse el módulo', () => {
-      const ctx = build();
-      expect(() => ctx.gateway.onModuleDestroy()).not.toThrow();
+    it('stops its timer with the module', () => {
+      const gateway = new EventsGateway(identity as never);
+      gateway.onModuleInit();
+      gateway.onModuleDestroy();
+      expect((gateway as unknown as { revalidationTimer: unknown }).revalidationTimer).toBeNull();
     });
   });
 });

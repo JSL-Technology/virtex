@@ -23,8 +23,9 @@ import { OrganizationSettings } from '../organizations/entities/organization-set
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { VendorPayment } from './entities/vendor-payment.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announceAfterCommit } from '../common/events/domain-event';
 import { AfterCommit } from '../contracts/transactions/after-commit.contract';
-import type { VendorBillPostedEvent, VendorBillVoidedEvent } from './events/vendor-bill.events';
+import { vendorBillFact } from './events/vendor-bill-fact';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import {
@@ -1195,19 +1196,11 @@ export class AccountsPayableService {
     this.logger.log(
       `Factura ${bill.id} aprobada y contabilizada en el asiento ${entry.entryNumber}.`,
     );
-    const postedPayload: VendorBillPostedEvent = {
-      billId: bill.id,
-      organizationId,
-      journalEntryId: entry.id,
-      branchId: bill.branchId,
-      lines: billLinesForInventory,
-    };
     // The business fact, for whoever reacts to it (the workflow engine). Stock does not hang on it.
-    await this.afterCommit.runAfterCommit(
-      manager,
-      `vendor-bill-posted:${bill.id}`,
-      () => Promise.resolve(this.eventEmitter.emit(BUSINESS_EVENTS.VENDOR_BILL_POSTED, postedPayload)),
-    );
+    await announceAfterCommit(this.afterCommit, manager, this.eventEmitter, BUSINESS_EVENTS.VENDOR_BILL_POSTED, {
+      ...vendorBillFact(saved, actorUserId),
+      journalEntryId: entry.id,
+    });
     return saved;
   }
 
@@ -2192,21 +2185,10 @@ export class AccountsPayableService {
       bill.voidedByUserId = actorUserId;
       const voided = await manager.save(bill);
 
-      const voidedPayload: VendorBillVoidedEvent = {
-        billId: bill.id,
-        organizationId,
+      await announceAfterCommit(this.afterCommit, manager, this.eventEmitter, BUSINESS_EVENTS.VENDOR_BILL_VOIDED, {
+        ...vendorBillFact(voided, actorUserId),
         reason,
-        actorUserId,
-        reversalJournalEntryId: bill.reversalJournalEntryId,
-        branchId: bill.branchId,
-        lines: voidLines,
-        wasPosted,
-      };
-      await this.afterCommit.runAfterCommit(
-        manager,
-        `vendor-bill-voided:${bill.id}`,
-        () => Promise.resolve(this.eventEmitter.emit(BUSINESS_EVENTS.VENDOR_BILL_VOIDED, voidedPayload)),
-      );
+      });
       this.logger.log(
         `Factura ${id} anulada por ${actorUserId}. Razón: ${reason}. Reversión: ${bill.reversalJournalEntryId ?? 'sin asiento previo'}.`,
       );

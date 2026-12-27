@@ -1,5 +1,5 @@
 import { Type } from '@angular/core';
-import type { SaasFeatureKey } from '@virtex/shared/types';
+import type { SaasFeatureKey, RequiredPermission } from '@virtex/shared/types';
 import {
   BellRing,
   BookOpenCheck,
@@ -56,9 +56,9 @@ export interface SettingsSectionDef {
   icon: LucideIconData;
   scope: SettingsScope;
   /** Needed to see the section at all; of several, any one. Absent: every member. */
-  viewPermission?: string | readonly string[];
+  viewPermission?: RequiredPermission | readonly RequiredPermission[];
   /** Needed to change it; without it the section is shown read only, and says why. Absent: = view. */
-  editPermission?: string;
+  editPermission?: RequiredPermission;
   /** Extra words people search the section by, comma-separated, as an i18n key. */
   keywordsKey?: string;
   /** Shown only for companies of these countries. */

@@ -1,3 +1,5 @@
+import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
 import { GoodsReceiptStatus, PurchaseOrderStatus, PurchaseRequisitionStatus, SupplierStatus } from '@virtex/shared/types';
@@ -67,6 +69,7 @@ describeWithDb('purchasing', () => {
       dataSource.getRepository(PurchaseRequisition),
       dataSource,
       unitConversionsFor(dataSource),
+      new EventEmitter2(),
     );
     orders = new PurchaseOrdersService(
       dataSource.getRepository(PurchaseOrder),
@@ -74,6 +77,8 @@ describeWithDb('purchasing', () => {
       requisitions,
       goodsReceipts,
       unitConversionsFor(dataSource),
+      testExchangeRateResolver(dataSource),
+      new EventEmitter2(),
     );
   });
 
@@ -319,6 +324,7 @@ describeWithDb('purchasing', () => {
         goodsReceipts,
         unitConversionsFor(dataSource),
         exchangeRates as never,
+        new EventEmitter2(),
       );
       const order = await fx.create(
         { supplierId, currencyCode: 'eur', lines: [{ description: 'Válvula', quantity: 2, unitPrice: 100 }] },
@@ -456,7 +462,7 @@ describeWithDb('purchasing', () => {
   describe('goods receipts', () => {
     let receipts: GoodsReceiptsService;
     beforeAll(() => {
-      receipts = new GoodsReceiptsService(dataSource, orders, goodsReceipts as never);
+      receipts = new GoodsReceiptsService(dataSource, orders, goodsReceipts as never, new EventEmitter2());
     });
 
     const sentOrder = async () => {

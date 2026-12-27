@@ -181,7 +181,7 @@
             @if (r.error) { <p>{{ r.error }}</p> }
           </div>
         </div>
-        @if (r.logs?.length) {
+        @if (r.logs.length) {
           <pre class="ext__logs">{{ r.logs.join('\n') }}</pre>
         }
       }

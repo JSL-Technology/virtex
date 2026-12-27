@@ -127,7 +127,7 @@ type TriggerFilter = 'all' | 'manual' | 'event';
           <tbody>
             @for (row of rows(); track row.key) {
               @let main = row.draft ?? row.published ?? null;
-              @let latest = row.versions[0] ?? null;
+              @let latest = row.versions.at(0) ?? null;
               @let inactive = !row.published && !row.draft;
               <tr appRowLink>
                 <td class="wfl__name">

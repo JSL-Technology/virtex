@@ -1,3 +1,4 @@
+import type { RequiredPermission } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -145,7 +146,7 @@ export class IntegrationSettingsPage {
     return INTEGRATION_COPY[card.id].status[card.state];
   }
 
-  private readIfAllowed<T>(permission: string, source: () => Observable<T>): Refreshable<T> | null {
+  private readIfAllowed<T>(permission: RequiredPermission, source: () => Observable<T>): Refreshable<T> | null {
     if (!this.auth.hasPermissions([permission])) return null;
     const read = refreshable(source);
     read.load();

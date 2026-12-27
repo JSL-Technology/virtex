@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import { DataSource } from 'typeorm';
 import { matchLanguage } from '@virtex/shared/types';
 import { API_KEY_EXPIRING, ApiKeyExpiringEvent, WEBHOOK_DISABLED, WEBHOOK_FAILING, WebhookTroubleEvent } from '../../contracts/business-events/integration-health.events';
@@ -21,7 +21,7 @@ export class IntegrationNotificationsListener {
     private readonly dataSource: DataSource,
   ) {}
 
-  @OnEvent(API_KEY_EXPIRING, { async: true })
+  @OnDomainEvent(API_KEY_EXPIRING)
   onApiKeyExpiring(event: ApiKeyExpiringEvent): Promise<void> {
     return this.tell(event.organizationId, {
       titleKey: 'notifications.api_key_expiring.title',
@@ -30,7 +30,7 @@ export class IntegrationNotificationsListener {
     });
   }
 
-  @OnEvent(WEBHOOK_FAILING, { async: true })
+  @OnDomainEvent(WEBHOOK_FAILING)
   onWebhookFailing(event: WebhookTroubleEvent): Promise<void> {
     return this.tell(event.organizationId, {
       titleKey: 'notifications.webhook_failing.title',
@@ -39,7 +39,7 @@ export class IntegrationNotificationsListener {
     });
   }
 
-  @OnEvent(WEBHOOK_DISABLED, { async: true })
+  @OnDomainEvent(WEBHOOK_DISABLED)
   onWebhookDisabled(event: WebhookTroubleEvent): Promise<void> {
     return this.tell(event.organizationId, {
       titleKey: 'notifications.webhook_disabled.title',

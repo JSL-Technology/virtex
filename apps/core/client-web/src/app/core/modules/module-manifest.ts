@@ -1,5 +1,5 @@
 import { Type } from '@angular/core';
-import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
+import type { PlatformModule, SaasFeatureKey, RequiredPermission } from '@virtex/shared/types';
 
 /**
  * A module declares itself once.
@@ -104,7 +104,7 @@ export interface ModuleRoute {
    * that gets skipped. The backend remains the authority; this mirrors it so the UI does not offer
    * a door the server will slam.
    */
-  permission: string;
+  permission: WindowPermission;
 
   /**
    * What else a person must hold for the window to be able to read anything at all.
@@ -114,7 +114,7 @@ export interface ModuleRoute {
    * refused on opening it. For a window that is only partly useful without another module's reading,
    * this is not the place: the page asks for that part, and draws it, when the person holds it.
    */
-  alsoNeeds?: readonly string[];
+  alsoNeeds?: readonly RequiredPermission[];
 
   /**
    * At least one of these, for a window that gathers several kinds of record and shows each person
@@ -124,7 +124,7 @@ export interface ModuleRoute {
    * signed in, so somebody who could read none of the three was offered an empty screen — and the
    * Analysis area with it. Any one of the three is a reason to open it; none of them is not.
    */
-  anyOf?: readonly string[];
+  anyOf?: readonly RequiredPermission[];
 
   /**
    * The permission that changes what this window shows, when it is not the one that opens it.
@@ -138,7 +138,7 @@ export interface ModuleRoute {
    * Absent means that whoever opens the window may change it. A draft that opens with a reading
    * permission has to declare it: `module-manifest.spec.ts` fails otherwise.
    */
-  editPermission?: string;
+  editPermission?: RequiredPermission;
 
   /**
    * The plan capability the window needs, when it is one a plan sells as a step up — AI,
@@ -284,7 +284,10 @@ export function fullPath(module: ModuleManifest, route: ModuleRoute): string {
  */
 export const AUTHENTICATED_ONLY = 'authenticated';
 
+/** What a window may ask of whoever opens it: a permission, or only that they are signed in. */
+export type WindowPermission = RequiredPermission | typeof AUTHENTICATED_ONLY;
+
 /** The permissions a permission check should be given for what a route declares. */
-export function requiredPermissionsFor(permission: string, alsoNeeds: readonly string[] = []): string[] {
+export function requiredPermissionsFor(permission: WindowPermission, alsoNeeds: readonly RequiredPermission[] = []): RequiredPermission[] {
   return permission === AUTHENTICATED_ONLY ? [...alsoNeeds] : [permission, ...alsoNeeds];
 }

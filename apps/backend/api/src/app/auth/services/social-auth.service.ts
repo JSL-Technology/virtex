@@ -6,7 +6,6 @@ import { ActionType, UserStatus } from '@virtex/shared/types';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { SocialUser } from '../interfaces/social-user.interface';
 import { UsersService } from '../../users/users.service';
-import { SecurityAnalysisService } from './security-analysis.service';
 import { AuditTrailService } from '../../audit/audit.service';
 import { TokenService } from './token.service';
 import { ConflictError, UnauthorizedError } from '../../i18n/localized.exception';
@@ -20,7 +19,6 @@ export class SocialAuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly auditService: AuditTrailService,
-    private readonly securityAnalysisService: SecurityAnalysisService,
     private readonly tokenService: TokenService,
   ) {}
 
@@ -87,8 +85,6 @@ export class SocialAuthService {
       if (user.status !== UserStatus.ACTIVE) {
         throw new UnauthorizedError('auth.user_inactive_blocked');
       }
-
-      await this.securityAnalysisService.checkImpossibleTravel(user.id, ipAddress);
 
       // L-10 / H-13 FIX: Do not store raw PII (email/IP/UA) in the audit trail. Mirror the
       // hashing used elsewhere (mfa-orchestrator / session.service) for privacy/GDPR

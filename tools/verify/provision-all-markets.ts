@@ -73,7 +73,7 @@ async function main() {
         legalName: `Probe ${code}`,
         country: code,
         fiscalRegionId: region.id,
-      });
+      }, ds.manager);
     } catch (e) {
       failures.push(`${code}: organization could not be created — ${(e as Error).message}`);
       continue;

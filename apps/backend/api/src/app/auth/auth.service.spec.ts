@@ -111,7 +111,7 @@ describe('AuthService', () => {
         { provide: MailService, useValue: { sendDuplicateRegistrationEmail: jest.fn() } },
         { provide: AuditTrailService, useValue: { record: jest.fn() } },
         { provide: UserCacheService, useValue: mockUserCacheService },
-        { provide: EventEmitter2, useValue: { emitAsync: jest.fn() } },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: CryptoUtil, useValue: { decrypt: jest.fn(), encrypt: jest.fn() } },
         { provide: OrganizationsService, useValue: { create: jest.fn() } },
         { provide: RegistrationService, useValue: mockRegistrationService },
@@ -141,7 +141,6 @@ describe('AuthService', () => {
         {
           provide: SecurityAnalysisService,
           useValue: {
-            checkImpossibleTravel: jest.fn(),
             validateTwoFactorCode: jest.fn(),
           },
         },

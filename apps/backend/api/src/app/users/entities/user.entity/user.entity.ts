@@ -73,9 +73,6 @@ export class User {
   })
   status: UserStatus;
 
-  @Column({ name: 'is_online', default: false })
-  isOnline: boolean;
-
   @Column({ name: 'last_activity', type: 'timestamptz', nullable: true })
   lastActivity?: Date;
 

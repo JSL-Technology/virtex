@@ -7,7 +7,7 @@ import { UpdateRoleDto } from './dto/update-role.dto';
 import { UserCacheService } from '../auth/modules/user-cache.service';
 import { User } from '../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../security/principal';
-import { hasPermission } from '@virtex/shared/util-auth';
+import { coversPermissions } from '@virtex/shared/util-auth';
 import { isPlatformPermission } from '../security/platform-permissions';
 import { RoleDelegationPort } from '../auth/ports/role-delegation.port';
 /**
@@ -123,11 +123,11 @@ export class RolesService extends RoleDelegationPort {
             });
         }
 
-        // permission-matcher-allow: the super-admin shortcut; every other right goes through hasPermission below.
+        // permission-matcher-allow: the super-admin shortcut; every other right goes through coversPermissions below.
         if (actorPermissions.includes('*')) return;
 
         for (const permission of permissions) {
-            if (!hasPermission(actorPermissions, [permission])) {
+            if (!coversPermissions(actorPermissions, [permission])) {
                 throw new ForbiddenError('roles.you_cannot_assign_permission_permission_because', { permission });
             }
         }
@@ -192,10 +192,10 @@ export class RolesService extends RoleDelegationPort {
         }
 
         // Otherwise the actor may only assign roles whose permissions they already hold.
-        // hasPermission honors prefix wildcards (e.g. 'users:*') so the check stays consistent
+        // coversPermissions honors prefix wildcards (e.g. 'users:*') so the check stays consistent
         // with PermissionsGuard and the shared frontend util.
         for (const permission of rolePermissions) {
-            if (!hasPermission(actorPermissions, [permission])) {
+            if (!coversPermissions(actorPermissions, [permission])) {
                 throw new ForbiddenError('roles.you_cannot_assign_role_includes_permission', { permission });
             }
         }

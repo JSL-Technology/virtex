@@ -10,7 +10,6 @@ import {
   switchMap,
   tap,
   of,
-  take,
   firstValueFrom,
   timeout,
 } from 'rxjs';
@@ -63,7 +62,7 @@ export interface AddCompanyPayload {
 import { readCsrfCookie } from '../auth/csrf-token';
 import { ReturnUrlService } from '../auth/return-url';
 import { hasPermission } from '@virtex/shared/util-auth';
-import { Consent, PlatformModule, SaasFeatureKey, CSRF_HEADER } from '@virtex/shared/types';
+import { Consent, PlatformModule, SaasFeatureKey, CSRF_HEADER, type RequiredPermission } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { LanguageService } from './language';
 import { ActivityTrackerService } from './activity-tracker.service';
@@ -281,25 +280,13 @@ export class AuthService {
     if (this.forcedLogoutListenerAttached) return;
     this.forcedLogoutListenerAttached = true;
 
-    // Espera a que la conexión esté lista
-    this.webSocketService.connectionReady$.pipe(take(1)).subscribe(() => {
-      this.webSocketService
-        .listen<{ reason: string }>('force-logout')
-        .subscribe((data) => {
-          this.logout();
-          //  Este aviso NO SE MOSTRABA NUNCA. Pasaba por `ModalService.open()`, que se suscribe
-          //  a `onConfirm`/`onCancel`/`onCloseModal` mientras `ModalComponent` declara
-          //  `confirmed`/`cancelled`/`closed`: la llamada lanzaba `TypeError` antes de adjuntar
-          //  nada al DOM. El usuario acababa en la pantalla de acceso sin saber por qué.
-          //
-          //  `data.reason` es prosa del servidor, ya localizada por el servidor, así que va como
-          //  mensaje y no como clave. El título sí es del catálogo.
-          void this.dialogService.alert({
-            title: 'dialog.session_ended.title',
-            message: data.reason,
-            variant: 'warning',
-          });
-        });
+    this.webSocketService.listen('force-logout').subscribe(({ cause }) => {
+      this.logout();
+      void this.dialogService.alert({
+        title: 'dialog.session_ended.title',
+        message: `dialog.session_ended.${cause}`,
+        variant: 'warning',
+      });
     });
   }
 
@@ -307,7 +294,7 @@ export class AuthService {
    * Whether the current user holds every one of `requiredPermissions`. Wildcards are honoured
    * (`sales.*` grants `sales.create`, `*` grants everything).
    */
-  hasPermissions(requiredPermissions: string[]): boolean {
+  hasPermissions(requiredPermissions: readonly RequiredPermission[]): boolean {
     const user = this.currentUser();
     return hasPermission(user?.permissions, requiredPermissions);
   }
@@ -706,7 +693,6 @@ export class AuthService {
     this.describeSession(user, policy);
 
     this.webSocketService.connect();
-    this.webSocketService.emit('user-status', { isOnline: true });
     this.listenForForcedLogout();
     return true;
   }
@@ -745,7 +731,6 @@ export class AuthService {
    * next is the caller's: `logout` navigates to the sign-in page, a guard answers with it.
    */
   private endSessionLocally(reason: SignOutReason | undefined, broadcast: boolean): void {
-    this.webSocketService.emit('user-status', { isOnline: false });
     this.applySignedOut();
     this.activity.clear();
     if (broadcast) {

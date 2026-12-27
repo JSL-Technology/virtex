@@ -1,3 +1,4 @@
+import type { RequiredPermission } from '@virtex/shared/types';
 import { Injectable, computed, inject } from '@angular/core';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/services/auth';
@@ -51,7 +52,7 @@ export class SettingsCatalogue {
   }
 
   /** Of several permissions, any one. */
-  private allowed(permission: string | readonly string[] | undefined): boolean {
+  private allowed(permission: RequiredPermission | readonly RequiredPermission[] | undefined): boolean {
     return !permission || [permission].flat().some((one) => this.auth.hasPermissions([one]));
   }
 }

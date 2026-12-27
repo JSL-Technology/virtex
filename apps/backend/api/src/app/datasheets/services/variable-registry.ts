@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { PERMISSIONS } from '../../shared/permissions';
 
 export enum VariableModule {
@@ -29,7 +30,7 @@ export interface ERPVariable {
    * read-only user — could pull EBITDA, the cash position, gross margin, the cost of any product
    * and the whole sales history through a spreadsheet formula.
    */
-  permission: string | null;
+  permission: Permission | null;
 }
 
 /**

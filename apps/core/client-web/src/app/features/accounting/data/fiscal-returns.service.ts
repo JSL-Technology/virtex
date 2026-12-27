@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError, map } from 'rxjs';
@@ -68,7 +69,7 @@ export interface ReturnFiling {
    * A permission needed beyond the right to read the returns, where the filing carries material not
    * everyone who reads returns may see — the social-security files name every employee's salary.
    */
-  permission: string | null;
+  permission: Permission | null;
   /** Not owed by this company as it is set up today; a built month is decided from its own records. */
   dispensation?: ReturnDispensation | null;
   options: readonly ReturnFilingOption[];

@@ -22,6 +22,12 @@
       "what": "customers.\"totalBilled\"",
       "leftUnusedBy": "1790300000000-OwedDocuments",
       "why": "The previous version names it in every read of a customer. Nothing ever computed it: it held whatever the request said."
+    },
+    {
+      "match": "ALTER TABLE \"users\" DROP COLUMN \"is_online\"",
+      "what": "users.is_online",
+      "leftUnusedBy": "1790300000000-OwedDocuments",
+      "why": "The previous version names it in every read of a person. Nothing ever wrote it: who is connected is asked of the live channel."
     }
   ]
 }

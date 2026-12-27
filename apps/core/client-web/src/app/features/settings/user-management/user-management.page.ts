@@ -105,16 +105,14 @@ export class UserManagementPage implements OnInit {
         sortColumn: this.sortColumn(),
         sortDirection: this.sortDirection(),
       }),
-    { failed: 'settings.user_management.users_could_not_loaded', answered: () => this.presence.set(new Map()) },
+    { failed: 'settings.user_management.users_could_not_loaded' },
   );
-  /** Who came or went since the list was read: the server tells it one person at a time. */
-  private readonly presence = signal<ReadonlyMap<string, boolean>>(new Map());
-  readonly users = computed<ApiUser[]>(() => {
-    const presence = this.presence();
-    return (this.usersRead.value()?.data ?? []).map((user) => {
-      const isOnline = presence.get(user.id);
-      return isOnline === undefined ? user : { ...user, isOnline };
-    });
+  readonly users = computed<ApiUser[]>(() => this.usersRead.value()?.data ?? []);
+  private readonly presenceRead = refreshable(() => this.usersService.getPresence());
+  /** Who has a window open. While it is not known nobody is marked: «absent» would be a guess. */
+  protected readonly connected = computed<ReadonlySet<string> | undefined>(() => {
+    const presence = this.presenceRead.value();
+    return presence && new Set(presence.connected);
   });
   protected readonly rolesRead = refreshable(() => this.rolesService.getRoles().pipe(leaveToWindow()));
   roles = computed<Role[]>(() => this.rolesRead.value() ?? []);
@@ -197,10 +195,19 @@ export class UserManagementPage implements OnInit {
     this.usersRead.load();
     this.invitationsRead.load();
 
+    this.presenceRead.load();
+
     this.webSocketService
-      .listen<{ userId: string; isOnline: boolean }>('user-status-update')
+      .listen('user-status-update')
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ userId, isOnline }) => this.presence.update((known) => new Map(known).set(userId, isOnline)));
+      .subscribe(({ userId, isOnline }) =>
+        this.presenceRead.update(({ connected }) => {
+          const others = connected.filter((id) => id !== userId);
+          return { connected: isOnline ? [...others, userId] : others };
+        }),
+      );
+    // Whoever came or went while this window was not connected was not told to it.
+    this.webSocketService.connectionReady$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.presenceRead.load());
   }
 
   buildForm(): void {

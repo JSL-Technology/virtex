@@ -70,7 +70,7 @@ Las rutas son de `apps/backend/api/src/app/`.
   - fija la empresa en la conexión (`runInTenantContext`) para la seguridad por fila, que está en 190
     tablas ([doc 02](../../arquitectura/02-tenencia-y-datos.md)).
 - **Autorización:** un catálogo de 169 permisos
-  ([shared/permissions](../../../apps/backend/api/src/app/shared/permissions/)) y una sola función que
+  ([permissions](../../../libs/shared/types/src/lib/permissions/)) y una sola función que
   decide ([ADR-0007](../../arquitectura/adr/0007-autorizacion.md)).
 - **Idempotencia:** la tabla `idempotency_records`, con índice único (empresa, clave), y el interceptor
   `@Idempotent()` ([shared/idempotency](../../../apps/backend/api/src/app/shared/idempotency/)). Le faltan

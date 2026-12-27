@@ -213,6 +213,7 @@ En ningún paso una aplicación ve datos de la otra empresa, y cada acción qued
 - Que no existe el pedido de venta: en `apps/` y `libs/` no hay ninguna entidad ni referencia a
   `SalesOrder`, `sales_orders`, `sales-order`, `SaleOrder` ni `sale_orders`. Las órdenes que existen son las
   de producción (`manufacturing`) y las de compra (`procurement`).
-- Los nombres de los permisos del ejemplo: `shared/permissions/invoices.permissions.ts` (`procurement:manage`
-  y `procurement:approve`) y `shared/permissions/treasury.permissions.ts` (`accounts_payable:view`).
+- Los nombres de los permisos del ejemplo: `procurement:manage` y `procurement:approve`, en
+  `libs/shared/types/src/lib/permissions/sales.permissions.ts`, y `accounts_payable:view`, en
+  `finance.permissions.ts` de la misma carpeta.
 - La hoja de ruta y sus criterios de aceptación: [capítulo 12](../arquitectura/12-hoja-de-ruta.md).

@@ -1,3 +1,4 @@
+import type { RequiredPermission } from '@virtex/shared/types';
 import { Signal, computed, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AuthService } from '../services/auth';
@@ -17,7 +18,7 @@ export const EDIT_PERMISSION_DATA = 'editPermission';
 export class ScreenAccess {
   readonly canEdit: Signal<boolean>;
 
-  constructor(holder: Pick<AuthService, 'hasPermissions'> | null, editPermission: string | null) {
+  constructor(holder: Pick<AuthService, 'hasPermissions'> | null, editPermission: RequiredPermission | null) {
     this.canEdit = computed(() => !editPermission || !!holder?.hasPermissions([editPermission]));
   }
 }
@@ -29,6 +30,6 @@ export class ScreenAccess {
  * declaration. Outside a screen —a dialog, a test— nothing is declared and nothing is held back.
  */
 export function injectScreenAccess(): ScreenAccess {
-  const declared = inject(ActivatedRoute, { optional: true })?.snapshot?.data?.[EDIT_PERMISSION_DATA];
-  return typeof declared === 'string' ? new ScreenAccess(inject(AuthService), declared) : new ScreenAccess(null, null);
+  const declared = inject(ActivatedRoute, { optional: true })?.snapshot?.data?.[EDIT_PERMISSION_DATA] as RequiredPermission | undefined;
+  return declared ? new ScreenAccess(inject(AuthService), declared) : new ScreenAccess(null, null);
 }

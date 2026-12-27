@@ -22,7 +22,6 @@ import { permissionsIn, roleCountsHere, rolesIn } from '../roles/contracts/role-
 import * as crypto from 'crypto';
 import { UserCacheService } from '../auth/modules/user-cache.service';
 import { UserSecurity } from './entities/user-security.entity';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { MembershipService } from '../organizations/services/membership.service';
@@ -58,7 +57,6 @@ export class UsersService extends UserProfilePort {
     private readonly mailService: MailService,
     private readonly userCacheService: UserCacheService,
     private readonly passwordService: PasswordVerifierPort,
-    private readonly eventEmitter: EventEmitter2,
     private readonly saasService: SaasService,
     private readonly dataSource: DataSource,
     private readonly sessionService: SessionInvalidatorPort,
@@ -1042,8 +1040,6 @@ export class UsersService extends UserProfilePort {
         `Could not notify the previous address of an administrative email change: ${(error as Error).message}`,
       );
     }
-
-    this.eventEmitter.emit('user.admin.email-changed', { userId, oldEmail, newEmail: normalized, organizationId });
   }
 
   /**
@@ -1059,12 +1055,7 @@ export class UsersService extends UserProfilePort {
     this.assertHomeOrganization(user, organizationId);
     this.assertActorOutranks(actor, user);
 
-    await this.sessionService.terminateAllSessions(userId);
-
-    this.eventEmitter.emit('user.force-logout', {
-      userId,
-      reason: 'Su sesión ha sido cerrada por un administrador.',
-    });
+    await this.sessionService.terminateAllSessions(userId, 'closed_by_administrator');
 
     return { messageKey: 'users.user_session_has_closed' };
   }
@@ -1091,27 +1082,9 @@ export class UsersService extends UserProfilePort {
 
     user.status = UserStatus.BLOCKED;
     await saveIdentity(this.userRepository.manager, user);
-    await this.sessionService.terminateAllSessions(userId);
-
-    this.eventEmitter.emit('user.force-logout', {
-      userId,
-      reason:
-        'Su cuenta ha sido bloqueada y su sesión ha sido cerrada por un administrador.',
-    });
+    await this.sessionService.terminateAllSessions(userId, 'blocked_by_administrator');
 
     return { messageKey: 'users.user_has_blocked_their_session_closed' };
-  }
-
-  async setOnlineStatus(userId: string, isOnline: boolean): Promise<User> {
-    const user = await this.userRepository.findOneBy({ id: userId });
-    if (!user) {
-      throw new NotFoundError('users.user_not_found');
-    }
-    user.isOnline = isOnline;
-    await this.userRepository.update({ id: userId }, { isOnline });
-    const updatedUser = user;
-    this.eventEmitter.emit('user.status.changed', { userId, isOnline });
-    return updatedUser;
   }
 
   // --- Auth Abstraction Methods ---

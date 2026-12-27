@@ -31,9 +31,9 @@ export class NotificationCenterService {
   private readonly pushNotificationService = inject(PushNotificationService);
 
   constructor() {
-    this.websocketService.connectionReady$.subscribe(() => {
-      this.listenForNewNotifications();
-    });
+    this.listenForNewNotifications();
+    // What was told while the window was not connected is in the list, and nowhere else.
+    this.websocketService.connectionReady$.subscribe(() => this.read.reload());
   }
 
   /** Called when the active company changes. */
@@ -51,7 +51,7 @@ export class NotificationCenterService {
   }
 
   private listenForNewNotifications() {
-    this.websocketService.listen<Notification>('new_notification').subscribe((notice) => {
+    this.websocketService.listen('new_notification').subscribe((notice) => {
       if (notice.organizationId && this.company() && notice.organizationId !== this.company()) return;
       // With no list to add it to, the whole list is asked for, and this one comes in it.
       if (this.read.value()) this.read.update((held) => [notice, ...held.filter(({ id }) => id !== notice.id)]);

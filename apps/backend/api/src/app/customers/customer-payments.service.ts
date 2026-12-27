@@ -1,5 +1,6 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In, EntityManager, FindOperator } from 'typeorm';
@@ -86,7 +87,7 @@ export class CustomerPaymentsService {
     private readonly balances: AccountBalancesService,
     /** The ledger's narrative, in the language the books are kept in. */
     private readonly narrative: LedgerNarrativeService,
-    @Optional() private readonly events?: EventEmitter2,
+    private readonly events: EventEmitter2,
   ) {}
 
   /**
@@ -558,14 +559,14 @@ export class CustomerPaymentsService {
       );
       return saved;
     });
-    this.events?.emit(BUSINESS_EVENTS.CUSTOMER_PAYMENT_RECEIVED, {
+    announce(this.events, BUSINESS_EVENTS.CUSTOMER_PAYMENT_RECEIVED, {
       organizationId,
       actorUserId,
       paymentId: received.id,
       receiptNumber: received.receiptNumber,
       total: Number(received.totalAmount ?? 0),
       currencyCode: received.currencyCode,
-      customerId: received.customerId ?? null,
+      customerId: received.customerId,
     });
     return received;
   }

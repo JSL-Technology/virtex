@@ -10,7 +10,7 @@ import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { loadMemberAccess } from '../../roles/contracts/member-access.contract';
 import { withTenant } from '../../shared/tenancy/tenant-job';
 import { isLocalizedError } from '../../i18n/localized.exception';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
+import { PERMISSIONS } from '../../shared/permissions';
 import { CopilotService } from '../copilot/copilot.service';
 import { AiSettingsService } from '../settings/ai-settings.service';
 import { McpOAuthService, ResolvedToken } from './mcp-oauth.service';
@@ -58,7 +58,7 @@ export class McpService {
     return withTenant(this.dataSource, token.organizationId, async () => {
       const access = await loadMemberAccess(this.dataSource.manager, token.organizationId, token.userId);
       if (!access.active) return 'not_a_member' as const;
-      if (!hasPermission(access.permissions, [AI_PERMISSIONS.AI_COPILOT_USE])) return 'no_permission' as const;
+      if (!hasPermission(access.permissions, [PERMISSIONS.AI_COPILOT_USE])) return 'no_permission' as const;
       if (!(await this.entitlements.checkFeature(token.organizationId, 'ai_assistant'))) return 'not_in_plan' as const;
       const policy = await this.settings.get(token.organizationId);
       // What the company decided for its assistant holds for agents that act like one.

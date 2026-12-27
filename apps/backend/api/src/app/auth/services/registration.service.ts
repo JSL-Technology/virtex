@@ -19,7 +19,9 @@ import { User } from '../../users/entities/user.entity/user.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { MailService } from '../../mail/mail.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
-import { UserRegisteredEvent } from '../events/user-registered.event';
+import { USER_REGISTERED } from '../events/user-registered.event';
+import { announceAfterCommit } from '../../common/events/domain-event';
+import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
 import { createDefaultTenantRoles } from '../../roles/tenant-roles.provisioning';
 import { AuthConfig } from '../auth.config';
 import { UserSecurity } from '../../users/entities/user-security.entity';
@@ -116,6 +118,7 @@ export class RegistrationService {
     private readonly userCacheService: UserCacheService,
     private readonly controlPlane: ControlPlaneService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly afterCommit: AfterCommit,
   ) {}
 
   /**
@@ -344,13 +347,13 @@ export class RegistrationService {
     // failure.
     //
     // This is what an ERP alta is FOR, and it never ran. `ProfileRegistrationStrategy.provision()`
-    // existed and its only caller was its own unit test; the `user.registered` event below was
+    // existed and its only caller was its own unit test; the «user registered» event below was
     // supposed to carry it, and its single listener had an empty body described as a
     // "Placeholder implementation to satisfy build requirements". So every tenant that ever paid
     // opened its books with zero accounts and zero taxes: no journal entry, no invoice, no period
     // close — a fiscal product that cannot post a debit.
     //
-    // Deliberately NOT an event listener. `emitAsync` swallows the distinction between "no
+    // Deliberately NOT an event listener. An announcement swallows the distinction between "no
     // subscriber", "subscriber threw" and "subscriber succeeded", which is exactly how this got
     // lost; and provisioning must share the transaction, so a chart of accounts that fails
     // half-written rolls back with the account rather than leaving a tenant nobody can use.
@@ -359,12 +362,13 @@ export class RegistrationService {
       await strategy.provision(organization, user, manager);
     }
 
-    // Kept as an integration point (outbound webhooks subscribe to it), but nothing the tenant
-    // needs in order to function may depend on a listener existing.
-    await this.eventEmitter.emitAsync(
-      'user.registered',
-      new UserRegisteredEvent(user, organization, manager, !existingUser)
-    );
+    // Nothing the company needs in order to work hangs on this: only what follows from it existing.
+    await announceAfterCommit(this.afterCommit, manager, this.eventEmitter, USER_REGISTERED, {
+      organizationId: organization.id,
+      organizationName: organization.legalName,
+      person: { email: user.email, firstName: user.firstName, preferredLanguage: user.preferredLanguage },
+      isNewIdentity: !existingUser,
+    });
 
     // The caller signs the person into the tenant they just paid for, so the principal it gets
     // back describes THAT tenant — for an existing identity the stored `organizationId` still

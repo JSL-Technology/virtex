@@ -56,6 +56,14 @@ const CONTEXTS: Record<string, Record<string, unknown>> = {
     unlockUrl: 'https://app.example.test/es/auth/unlock#token=abc',
     resetPasswordUrl: 'https://app.example.test/es/auth/forgot-password',
   },
+  'suspicious-sign-in': {
+    name: 'Ana',
+    place: { city: 'Madrid', country: 'ES' },
+    previousPlace: { city: 'Santo Domingo', country: 'DO' },
+    at: '2026-12-27T14:05:00.000Z',
+    sessionsUrl: 'https://app.example.test/settings/account-security',
+    resetPasswordUrl: 'https://app.example.test/es/auth/forgot-password',
+  },
   'registration-email-verify': {
     name: 'Ana',
     code: '482913',

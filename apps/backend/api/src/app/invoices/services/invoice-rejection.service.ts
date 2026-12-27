@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
+import { BUSINESS_EVENTS } from '../../contracts/business-events/business-events.contract';
+import { invoiceFact } from '../events/invoice-facts';
 import { DataSource, EntityManager } from 'typeorm';
 import { InvoiceStatus, InvoiceType, UnreceivedCause } from '@virtex/shared/types';
 import { CancellationMode, Invoice } from '../entities/invoice.entity';
@@ -172,7 +175,6 @@ export class InvoiceRejectionService {
       return kept;
     });
 
-    this.eventEmitter.emit('invoice.fiscal-reissued', { invoice: saved, actorUserId });
     this.logger.log(`Documento ${saved.invoiceNumber} reemitido corregido como ${saved.fiscalNumber ?? '—'}.`);
     runAsTenantJob(this.dataSource, organizationId, () => this.fiscalSubmissions.process(saved.id, organizationId)).catch((error) =>
       this.logger.error(`Fiscal transmission for ${saved.invoiceNumber} failed: ${(error as Error).message}`),
@@ -185,7 +187,7 @@ export class InvoiceRejectionService {
    * never received is withdrawn — annulled without being sent.
    */
   async annul(invoiceId: string, dto: AnnulRejectedDto, organizationId: string, actorUserId: string | null): Promise<Invoice> {
-    return this.dataSource.transaction(async (manager) => {
+    const annulled = await this.dataSource.transaction(async (manager) => {
       const invoice = await this.lockInvoice(manager, invoiceId, organizationId);
       const locked = await this.rejections.lockUnreceived(manager, organizationId, { invoiceId });
       const { submission, cause } = locked;
@@ -220,13 +222,14 @@ export class InvoiceRejectionService {
       });
       await publishInvoiceEvent(manager, 'invoice.voided', saved);
 
-      this.eventEmitter.emit('invoice.cancelled', { invoice: saved, actorUserId });
       this.logger.log(
         `Documento ${saved.invoiceNumber} / ${saved.fiscalNumber ?? '—'} ${cause === UnreceivedCause.REJECTED ? 'anulado por rechazo' : 'retirado sin enviarse'}` +
           `${released ? '; su número vuelve al rango' : ''}.`,
       );
       return saved;
     });
+    announce(this.eventEmitter, BUSINESS_EVENTS.INVOICE_VOIDED, { ...invoiceFact(annulled, actorUserId), reason: annulled.voidReason ?? null });
+    return annulled;
   }
 
   /** Why the document cannot be annulled, as a message key; null when it can. */

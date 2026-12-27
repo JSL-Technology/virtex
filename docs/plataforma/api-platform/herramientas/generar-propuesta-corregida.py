@@ -368,7 +368,7 @@ replace(
     fix('C7', 'los alcances son los permisos de VIRTEX',
         'Decía `products:read`, `products:write`, `sales:create`, `finance:read`, `accounting:entries:create`, '
         '`reports:read` y otros, y `sales:create` en el párrafo siguiente. Los alcances de la API son los mismos nombres '
-        'del catálogo de permisos de VIRTEX (169 en `shared/permissions`), como ya manda el capítulo 10: un solo '
+        'del catálogo de permisos de VIRTEX (169 en `libs/shared/types/src/lib/permissions`), como ya manda el capítulo 10: un solo '
         'vocabulario y una sola función que decide (ADR-0007). Así ningún alcance agrupa en silencio permisos que se '
         'añadan después, como haría un `write` o un `finance:read`, y la pantalla de consentimiento los muestra agrupados '
         'por área para que se lean fácil, como hace Xero con los alcances granulares que exige a las aplicaciones nuevas '

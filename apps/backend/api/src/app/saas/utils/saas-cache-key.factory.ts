@@ -22,7 +22,7 @@ export class SaasCacheKeyFactory {
     return `company_placement:${orgId}:${version}`;
   }
 
-  static warningDebounce(orgId: string, resource: string): string {
-    return `debounce:limit_warning:${orgId}:${resource}`;
+  static limitNotice(notice: string, orgId: string, resource: string, limit: number): string {
+    return `debounce:${notice}:${orgId}:${resource}:${limit}`;
   }
 }

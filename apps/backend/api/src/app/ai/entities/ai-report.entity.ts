@@ -1,5 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-import type { AiRunStatus } from '@virtex/shared/types';
+import type { AiRunStatus, Permission } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 
 export type AiReportKind = 'CASHFLOW_PLAN' | 'MANAGER_MONTHLY' | 'SCENARIO_COMPARISON' | 'CLOSE_ASSISTANT';
@@ -58,7 +58,7 @@ export class AiReport {
 
   /** Every permission guarding a source the facts came from; reading the report requires all of them. */
   @Column({ name: 'required_permissions', type: 'jsonb', default: [] })
-  requiredPermissions: string[];
+  requiredPermissions: Permission[];
 
   @Column({ name: 'requested_by_user_id', type: 'uuid', nullable: true })
   requestedByUserId: string | null;

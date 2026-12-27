@@ -58,7 +58,6 @@ describe('AuthService — sign in', () => {
   const securityAnalysisService = {
     handleFailedLoginAttempt: jest.fn().mockResolvedValue({ lockedNow: false }),
     resetLoginAttempts: jest.fn(),
-    checkImpossibleTravel: jest.fn(),
   };
   const tokenService = {
     generateAuthResponse: jest.fn().mockResolvedValue({

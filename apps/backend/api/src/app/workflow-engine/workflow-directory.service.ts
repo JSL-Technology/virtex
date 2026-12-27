@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { type ChoicePage, LanguageCode, matchLanguage, type PersonChoice } from '@virtex/shared/types';
+import { type ChoicePage, LanguageCode, matchLanguage, type PersonChoice, type Permission } from '@virtex/shared/types';
 import { hasPermission } from '@virtex/shared/util-auth';
 import {
   CompanyMember,
@@ -80,7 +80,7 @@ export class WorkflowDirectoryService {
     return new Set((await this.users(organizationId, unique)).map((user) => user.id));
   }
 
-  async userIdsWithPermission(organizationId: string, permission: string): Promise<string[]> {
+  async userIdsWithPermission(organizationId: string, permission: Permission): Promise<string[]> {
     return (await membersWithPermission(this.dataSource, organizationId, permission)).map((member) => member.id);
   }
 
@@ -96,7 +96,7 @@ export class WorkflowDirectoryService {
 }
 
 /** Whether a role may do something, on the matcher the request guard uses (`*`, `module:*`). */
-export function roleHolds(role: Pick<CompanyRole, 'permissions'>, permission: string): boolean {
+export function roleHolds(role: Pick<CompanyRole, 'permissions'>, permission: Permission): boolean {
   return hasPermission(role.permissions, [permission]);
 }
 

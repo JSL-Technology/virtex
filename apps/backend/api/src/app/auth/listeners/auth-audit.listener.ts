@@ -1,14 +1,20 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { OnEvent } from '@nestjs/event-emitter';
 import { ActionType } from '@virtex/shared/types';
 import { AuditTrailService } from '../../audit/audit.service';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import {
+  ACCOUNT_LOCKED,
+  AUTH_ACTION_TO_AUDIT,
+  IMPERSONATED,
+  LOGIN_FAILED,
+  LOGIN_SUCCESS,
   AuthAccountLockedEvent,
-  AuthEvents,
-  AuthLoginSuccessEvent,
+  AuthAuditActionEvent,
+  AuthImpersonateEvent,
   AuthLoginFailedEvent,
+  AuthLoginSuccessEvent,
 } from '../events/auth.events';
 
 @Injectable()
@@ -17,7 +23,7 @@ export class AuthAuditListener {
 
   constructor(private readonly auditService: AuditTrailService) {}
 
-  @OnEvent(AuthEvents.LOGIN_SUCCESS)
+  @OnDomainEvent(LOGIN_SUCCESS)
   async handleLoginSuccess(event: AuthLoginSuccessEvent) {
     const maskedEmail = this.maskEmail(event.email);
     this.logger.log(
@@ -38,7 +44,7 @@ export class AuthAuditListener {
     );
   }
 
-  @OnEvent(AuthEvents.LOGIN_FAILED)
+  @OnDomainEvent(LOGIN_FAILED)
   async handleLoginFailed(event: AuthLoginFailedEvent) {
     const maskedEmail = this.maskEmail(event.email);
     this.logger.warn(
@@ -68,7 +74,7 @@ export class AuthAuditListener {
    * the oracle would have cost the ability to see a credential-stuffing run land on a real
    * password. `credentialsWereValid` is exactly that signal, and it never crosses the wire.
    */
-  @OnEvent(AuthEvents.ACCOUNT_LOCKED)
+  @OnDomainEvent(ACCOUNT_LOCKED)
   async handleAccountLocked(event: AuthAccountLockedEvent) {
     const maskedEmail = this.maskEmail(event.email);
     this.logger.warn(
@@ -90,6 +96,33 @@ export class AuthAuditListener {
         lockoutUntil: event.lockoutUntil?.toISOString(),
         ipAddressMasked: this.maskIp(event.ipAddress),
       },
+      undefined,
+    );
+  }
+
+  @OnDomainEvent(IMPERSONATED)
+  async handleImpersonated(event: AuthImpersonateEvent) {
+    await this.auditService.record(
+      event.adminId,
+      'User',
+      event.targetUserId,
+      ActionType.IMPERSONATE,
+      {
+        targetEmailHash: createHash('sha256').update(event.targetUserEmail ?? '').digest('hex').slice(0, 16),
+        adminEmailHash: createHash('sha256').update(event.adminEmail ?? '').digest('hex').slice(0, 16),
+      },
+      undefined,
+    );
+  }
+
+  @OnDomainEvent(AUTH_ACTION_TO_AUDIT)
+  async handleAction(event: AuthAuditActionEvent) {
+    await this.auditService.record(
+      event.userId,
+      event.entityType,
+      event.entityId,
+      event.action,
+      { ...event.details, correlationId: event.correlationId },
       undefined,
     );
   }

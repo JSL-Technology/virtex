@@ -94,7 +94,7 @@ async function main(): Promise<void> {
     state: '01',
     phone: '8095550103',
     email: `qa-contabilidad${stamp}@example.com`,
-  });
+  }, ds.manager);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);
@@ -344,7 +344,7 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
     state: '01',
     phone: '8095550104',
     email: `qa-divisas${stamp}@example.com`,
-  });
+  }, ds.manager);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, firstValueFrom } from 'rxjs';
-import { AskedId, Consent } from '@virtex/shared/types';
+import { AskedId, Consent, type RequiredPermission } from '@virtex/shared/types';
 import { AuthService } from './auth';
 import { FormatService } from '@virtex/shared/ui-i18n';
 import { DialogService } from './dialog.service';
@@ -24,7 +24,7 @@ export interface SafeDeleteOptions<A extends AskedId> {
    * Present when the record can be deactivated instead. Deactivating is an edit, with its own
    * permission: whoever may delete but not edit is told why it cannot go, not offered a refusal.
    */
-  deactivate?: { permission: string; run: () => Observable<unknown> };
+  deactivate?: { permission: RequiredPermission; run: () => Observable<unknown> };
   keys: {
     deleted: string;
     deleteFailed: string;

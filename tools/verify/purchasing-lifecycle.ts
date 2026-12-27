@@ -75,7 +75,7 @@ async function main(): Promise<void> {
     state: '01',
     phone: '8095550102',
     email: `compras${stamp}@example.com`,
-  });
+  }, ds.manager);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);

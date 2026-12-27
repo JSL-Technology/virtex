@@ -1,5 +1,5 @@
-import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
-import { requiredPermissionsFor } from './module-manifest';
+import type { PlatformModule, SaasFeatureKey, RequiredPermission } from '@virtex/shared/types';
+import { requiredPermissionsFor, type WindowPermission } from './module-manifest';
 
 /** The key a route's data carries its requirement under (`buildModuleRoutes`, `permissionsGuard`). */
 export const ACCESS_DATA = 'access';
@@ -12,16 +12,16 @@ export const ACCESS_DATA = 'access';
  * - for a step-up capability, the plan's feature.
  */
 export interface AccessRequirement {
-  permission: string;
-  alsoNeeds?: readonly string[];
-  anyOf?: readonly string[];
+  permission: WindowPermission;
+  alsoNeeds?: readonly RequiredPermission[];
+  anyOf?: readonly RequiredPermission[];
   module?: PlatformModule | null;
   feature?: SaasFeatureKey | null;
 }
 
 /** The questions the access rule asks, answered by `AuthService` from the session. */
 export interface AccessHolder {
-  hasPermissions(permissions: string[]): boolean;
+  hasPermissions(permissions: readonly RequiredPermission[]): boolean;
   hasModule(module: PlatformModule): boolean;
   hasFeature(feature: SaasFeatureKey): boolean;
 }

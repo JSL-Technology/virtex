@@ -1,3 +1,4 @@
+import type { RequiredPermission } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FORMAT_PIPES, FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
@@ -15,7 +16,7 @@ interface ArchiveYear extends ArchiveCounts {
 }
 
 /** What opening them one by one takes: the archive holds what was sold and what was bought. */
-const NEEDED = ['invoices:view', 'accounts_payable:view'];
+const NEEDED: readonly RequiredPermission[] = ['invoices:view', 'accounts_payable:view'];
 
 /**
  * The company's own copy of its electronic fiscal documents, a year or a month at a time (R-06).

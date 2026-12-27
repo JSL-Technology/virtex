@@ -1,6 +1,7 @@
 import { MovedLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { DataSource } from 'typeorm';
 import { GoodsReceiptStatus, PurchaseOrderStatus } from '@virtex/shared/types';
@@ -104,7 +105,7 @@ export class GoodsReceiptsService {
     private readonly dataSource: DataSource,
     private readonly orders: PurchaseOrdersService,
     private readonly inventory: GoodsReceiptPort,
-    @Optional() private readonly events?: EventEmitter2,
+    private readonly events: EventEmitter2,
   ) {}
 
   /** Record a delivery against an order and answer with the receipt it became. */
@@ -114,7 +115,7 @@ export class GoodsReceiptsService {
     await this.orders.findOne(orderId, organizationId, actorUserId);
     const { receipt } = await this.orders.receiveDocument(orderId, delivery, organizationId, actorUserId);
     const view = await this.findOne(receipt.id, organizationId);
-    this.events?.emit(BUSINESS_EVENTS.GOODS_RECEIPT_CREATED, {
+    announce(this.events, BUSINESS_EVENTS.GOODS_RECEIPT_CREATED, {
       organizationId,
       actorUserId,
       receiptId: view.id,

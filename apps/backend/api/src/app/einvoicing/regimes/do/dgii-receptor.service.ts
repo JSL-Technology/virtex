@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../../common/events/domain-event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Not, Repository } from 'typeorm';
 import { type CursorQueryDto, cursorPage } from '../../../common/public-api/cursor-page';
@@ -248,7 +249,7 @@ export class DgiiReceptorService {
       };
     });
     // A refused e-CF stands until its issuer annuls it with a credit note: somebody has to know.
-    if (refused) this.events.emit(CUSTOMER_REFUSED_DOCUMENT, refused);
+    if (refused) announce(this.events, CUSTOMER_REFUSED_DOCUMENT, refused);
   }
 
   /**

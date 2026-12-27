@@ -1,5 +1,5 @@
 import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
@@ -14,7 +14,8 @@ import { roundAmount, toCents } from '../common/money';
 import { canTransition, PurchaseRequisitionStatus } from '@virtex/shared/types';
 import { REQUISITION_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from '../workflows/events/approval.events';
+import { announce } from '../common/events/domain-event';
+import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { PERMISSIONS } from '../shared/permissions';
 import { ForApproval, OWN_REQUEST_KEY, isOwnToApprove } from './own-document.rule';
 
@@ -43,17 +44,32 @@ export class ProcurementService {
     private readonly dataSource: DataSource,
     /** The unit each line is requested in must convert to the product's stock unit (INV-14). */
     private readonly units: UnitConversionPort,
-    /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
-    @Optional() private readonly events?: EventEmitter2,
+    /** Who must approve, and who asked, are told (QA B-02). */
+    private readonly events: EventEmitter2,
   ) {}
 
-  /** Published after the transaction has committed, by the caller that owns it. */
-  private announce(
-    requisition: PurchaseRequisition,
-    outcome: 'REQUESTED' | 'APPROVED' | 'REJECTED',
-    actorUserId?: string,
-  ): void {
-    const base = {
+  /** Who decides hears that it waits for them. After the commit, like the decision. */
+  private announceRequested(requisition: PurchaseRequisition): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_REQUESTED, {
+      ...this.asRequest(requisition),
+      actorUserId: requisition.requestedByUserId ?? null,
+      amount: Number(requisition.totalAmount ?? 0),
+      permission: PERMISSIONS.PROCUREMENT_APPROVE,
+    });
+  }
+
+  /** Whoever asked hears how it ended. */
+  private announceDecided(requisition: PurchaseRequisition, decision: 'APPROVED' | 'REJECTED', actorUserId: string): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_DECIDED, {
+      ...this.asRequest(requisition),
+      actorUserId,
+      decision,
+      reason: requisition.rejectionReason ?? null,
+    });
+  }
+
+  private asRequest(requisition: PurchaseRequisition) {
+    return {
       organizationId: requisition.organizationId,
       requestId: requisition.id,
       documentType: 'PURCHASE_REQUISITION',
@@ -61,22 +77,6 @@ export class ProcurementService {
       reference: requisition.number,
       requestedByUserId: requisition.requestedByUserId ?? null,
     };
-    if (outcome === 'REQUESTED') {
-      const event: ApprovalRequestedEvent = {
-        ...base,
-        amount: Number(requisition.totalAmount ?? 0),
-        permission: PERMISSIONS.PROCUREMENT_APPROVE,
-      };
-      this.events?.emit(APPROVAL_REQUESTED, event);
-      return;
-    }
-    const event: ApprovalDecidedEvent = {
-      ...base,
-      decision: outcome,
-      actorUserId: actorUserId ?? '',
-      reason: requisition.rejectionReason ?? null,
-    };
-    this.events?.emit(APPROVAL_DECIDED, event);
   }
 
   async findAll(
@@ -168,7 +168,7 @@ export class ProcurementService {
   /** Send it for approval. */
   async submit(id: string, organizationId: string): Promise<PurchaseRequisition> {
     const requisition = await this.transition(id, organizationId, PurchaseRequisitionStatus.PENDING_APPROVAL);
-    this.announce(requisition, 'REQUESTED');
+    this.announceRequested(requisition);
     return requisition;
   }
 
@@ -188,7 +188,7 @@ export class ProcurementService {
       requisition.decidedAt = new Date();
       requisition.rejectionReason = null;
     });
-    this.announce(approved, 'APPROVED', actorUserId);
+    this.announceDecided(approved, 'APPROVED', actorUserId);
     return approved;
   }
 
@@ -203,7 +203,7 @@ export class ProcurementService {
       requisition.decidedAt = new Date();
       requisition.rejectionReason = reason;
     });
-    this.announce(rejected, 'REJECTED', actorUserId);
+    this.announceDecided(rejected, 'REJECTED', actorUserId);
     return rejected;
   }
 

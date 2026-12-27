@@ -31,9 +31,7 @@ describe('AuthService', () => {
   };
 
   const mockWebSocketService = {
-    connectionReady$: new Subject(),
     connect: jest.fn(),
-    emit: jest.fn(),
     listen: jest.fn().mockReturnValue(new Subject()),
     disconnect: jest.fn(),
   };

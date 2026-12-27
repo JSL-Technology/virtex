@@ -51,7 +51,7 @@ describe('permissionsGuard', () => {
   });
 
   it('a window of a module no product of the company runs on goes to the page that says so, naming the module', async () => {
-    const anomalies = { permission: 'ai_anomalies:view', module: 'inteligencia' as const, feature: 'ai_anomalies' as const };
+    const anomalies = { permission: 'ai_anomalies:view' as const, module: 'inteligencia' as const, feature: 'ai_anomalies' as const };
     // A company working under Retail: intelligence is none of its modules, whatever its plan says.
     await expect(run(anomalies, ['ai_anomalies:view'], ['ai_anomalies'], ['ventas', 'reportes'])).resolves.toBe(
       '/unauthorized?url=%2Fe%2Fqa%2Freports%2Fanomalies&module=inteligencia',

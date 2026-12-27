@@ -49,7 +49,7 @@ describeWithDb('budget control', () => {
   /** What budget control announces, as the notifications listener would receive it. */
   const budgetEvents = new EventEmitter2();
   const announced: BudgetExceededEvent[] = [];
-  budgetEvents.on(BUDGET_EXCEEDED, (event: BudgetExceededEvent) => announced.push(event));
+  budgetEvents.on(BUDGET_EXCEEDED.name, (event: BudgetExceededEvent) => announced.push(event));
 
   let organizationId: string;
   let ledgerId: string;

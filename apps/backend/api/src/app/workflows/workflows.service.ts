@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
@@ -32,7 +32,8 @@ import {
   compileApprovalPolicy,
   stepOrderOf,
 } from './approval-policy-graph';
-import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from './events/approval.events';
+import { announce } from '../common/events/domain-event';
+import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 
 /** Who is acting, and under what authority. */
 export interface ApprovalActor {
@@ -112,8 +113,7 @@ export class WorkflowsService {
     private readonly dataSource: DataSource,
     private readonly engine: WorkflowEngineService,
     private readonly definitions: WorkflowDefinitionsService,
-    /** Optional so the flow runs without listeners (unit tests); nothing depends on being heard. */
-    @Optional() private readonly events?: EventEmitter2,
+    private readonly events: EventEmitter2,
   ) {}
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -302,16 +302,17 @@ export class WorkflowsService {
       const request = await this.requestRepository.findOne({ where: { id: requestId } });
       if (!request?.instanceId || request.status !== ApprovalStatus.PENDING) return;
       const [task] = await this.engine.openTasksFor([request.instanceId], request.organizationId);
-      if (task) this.announceStep(request, task);
+      if (task) this.announceStep(request, task, request.requestedByUserId ?? null);
     } catch (error) {
       this.logger.warn(`Approval ${requestId} raised but not announced: ${(error as Error).message}`);
     }
   }
 
-  /** The approvers of the step now open are told. Published after the commit, never inside it. */
-  private announceStep(request: ApprovalRequest, task: WorkflowTask): void {
-    const event: ApprovalRequestedEvent = {
+  /** The approvers of the step now open are told. Announced after the commit, never inside it. */
+  private announceStep(request: ApprovalRequest, task: WorkflowTask, actorUserId: string | null): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_REQUESTED, {
       organizationId: request.organizationId,
+      actorUserId,
       requestId: request.id,
       documentType: request.documentType,
       documentId: request.documentId,
@@ -319,28 +320,21 @@ export class WorkflowsService {
       roleId: task.assigneeRoleId,
       stepOrder: stepOrderOf(task.nodeId),
       requestedByUserId: request.requestedByUserId ?? null,
-    };
-    this.events?.emit(APPROVAL_REQUESTED, event);
+    });
   }
 
   /** Whoever raised the request is told how it ended. */
-  private announceDecision(
-    request: ApprovalRequest,
-    decision: 'APPROVED' | 'REJECTED',
-    actorUserId: string,
-    reason?: string,
-  ): void {
-    const event: ApprovalDecidedEvent = {
+  private announceDecision(request: ApprovalRequest, decision: 'APPROVED' | 'REJECTED', actorUserId: string, reason?: string): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_DECIDED, {
       organizationId: request.organizationId,
+      actorUserId,
       requestId: request.id,
       documentType: request.documentType,
       documentId: request.documentId,
       decision,
       requestedByUserId: request.requestedByUserId ?? null,
-      actorUserId,
       reason: reason ?? null,
-    };
-    this.events?.emit(APPROVAL_DECIDED, event);
+    });
   }
 
   /**
@@ -406,7 +400,7 @@ export class WorkflowsService {
     });
 
     if (open) {
-      this.announceStep(request, open);
+      this.announceStep(request, open, actor.userId);
     } else {
       this.announceDecision(request, 'APPROVED', actor.userId);
       this.logger.log(`Solicitud ${request.id} (${request.documentType}) aprobada por ${actor.userId}.`);

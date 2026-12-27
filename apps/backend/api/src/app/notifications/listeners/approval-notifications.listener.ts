@@ -1,13 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import { DataSource } from 'typeorm';
 import { LanguageCode, composeKey, matchLanguage } from '@virtex/shared/types';
-import {
-  APPROVAL_DECIDED,
-  APPROVAL_REQUESTED,
-  ApprovalDecidedEvent,
-  ApprovalRequestedEvent,
-} from '../../workflows/events/approval.events';
+import type { ApprovalDecidedEvent, ApprovalRequestedEvent } from '../../contracts/business-events/approval.events';
+import { BUSINESS_EVENTS } from '../../contracts/business-events/business-events.contract';
 import { approvalDocument } from '../../contracts/approvals/approval-documents';
 import { NotificationsService } from '../notifications.service';
 import { CompanyMember, loadMembers, membersWithPermission, membersWithRole } from '../../roles/contracts/member-access.contract';
@@ -34,7 +30,7 @@ export class ApprovalNotificationsListener {
     private readonly dataSource: DataSource,
   ) {}
 
-  @OnEvent(APPROVAL_REQUESTED)
+  @OnDomainEvent(BUSINESS_EVENTS.APPROVAL_REQUESTED)
   async onRequested(event: ApprovalRequestedEvent): Promise<void> {
     try {
       // Its own tenant context: the event is published after the request's commit, often after
@@ -74,7 +70,7 @@ export class ApprovalNotificationsListener {
     }
   }
 
-  @OnEvent(APPROVAL_DECIDED)
+  @OnDomainEvent(BUSINESS_EVENTS.APPROVAL_DECIDED)
   async onDecided(event: ApprovalDecidedEvent): Promise<void> {
     if (!event.requestedByUserId || event.requestedByUserId === event.actorUserId) return;
     const requesterId = event.requestedByUserId;

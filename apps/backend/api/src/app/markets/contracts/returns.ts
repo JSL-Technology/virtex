@@ -1,12 +1,6 @@
 import type { CapabilityCoverage } from './coverage';
 import type { WithholdingPartyType } from './taxes';
-import type {
-  Destination,
-  PaymentSettlementKind,
-  FiscalEmissionMode,
-  TaxTreatmentValue,
-  EmployeeNoticeKind,
-} from '@virtex/shared/types';
+import type { Destination, PaymentSettlementKind, FiscalEmissionMode, TaxTreatmentValue, EmployeeNoticeKind, Permission } from '@virtex/shared/types';
 
 /**
  * The periodic returns a market's authority requires, and how the product helps file them.
@@ -517,7 +511,7 @@ export interface MarketReturnFiling {
    * salary: a sales return does not, and whoever may read one should not thereby read the other.
    * Named by the product's own permission key, as `prepareWith` names its routes.
    */
-  permission?: string;
+  permission?: Permission;
   /**
    * Whether the filing is this company's at all: a form that exists only for the taxpayers of a
    * special regime is not offered to the others. Absent, it is every company's of the market.

@@ -1,4 +1,5 @@
 import { Injectable, computed, inject } from '@angular/core';
+import { placeName, regionNames, type Place } from '@virtex/shared/types';
 import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
 
 /**
@@ -37,9 +38,6 @@ export const ISO_COUNTRY_CODES: readonly string[] = Object.freeze([
   'YE','YT',
   'ZA','ZM','ZW',
 ]);
-
-/** The only thing `Intl.DisplayNames` accepts here: it throws at anything else. */
-const ISO_CODE = /^[a-z]{2}$/i;
 
 /** A country as a picker shows it: the stored code, and the name the reader sees. */
 export interface CountryOption {
@@ -87,28 +85,16 @@ export class CountryNamesService {
   });
 
   /** Made once per language: a list names a country in every row, at every change on screen. */
-  private readonly display = computed(() => this.displayNames(this.store.locale()));
+  private readonly display = computed(() => regionNames(this.store.locale()));
 
   /** One country's name, for showing a stored code outside a picker. What is not a code is shown as it is. */
   nameOf(code: string | null | undefined): string {
     if (!code) return '';
-    return ISO_CODE.test(code) ? this.display()(code.toUpperCase()) : code;
+    return this.display()(code);
   }
 
-  /**
-   * `Intl.DisplayNames` where it exists, the bare code where it does not.
-   *
-   * Every browser the product supports has it; the fallback is for a server-side render or a test
-   * environment with a trimmed ICU, where showing `ES` is honest and throwing is not.
-   */
-  private displayNames(locale: string): (code: string) => string {
-    const DisplayNames = (Intl as { DisplayNames?: typeof Intl.DisplayNames }).DisplayNames;
-    if (!DisplayNames) return (code) => code;
-    try {
-      const names = new DisplayNames([locale], { type: 'region' });
-      return (code) => names.of(code) ?? code;
-    } catch {
-      return (code) => code;
-    }
+  /** «Madrid, España», for a record that keeps where something happened. */
+  placeOf(place: Partial<Place>): string {
+    return placeName(place, this.display());
   }
 }

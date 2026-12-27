@@ -23,6 +23,7 @@ export const DESTINATIONS = {
   // ── Records ────────────────────────────────────────────────────────────────────────────────
   invoice: '/invoices/:id',
   credit_note: '/invoices/:id',
+  debit_note: '/invoices/:id',
   quote: '/quotes/:id/edit',
   customer: '/contacts/customers/:id/edit',
   /** A receipt is read in the list of receipts: it has no screen of its own. */

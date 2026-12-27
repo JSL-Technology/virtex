@@ -50,7 +50,7 @@
             <td>{{ row.depreciationMethod ? ('fixed_assets.methods.' + row.depreciationMethod | translate) : '—' }}</td>
             <td class="numeric">{{ row.residualRate ? asPercent(row.residualRate) + ' %' : '—' }}</td>
             <td>
-              {{ 'fixed_assets.measurement.models.' + (row.measurementModel ?? 'COST') | translate }}
+              {{ 'fixed_assets.measurement.models.' + row.measurementModel | translate }}
               @if (row.measurementModel === 'REVALUATION') {
                 <a *appHasPermission="'fixed_assets:manage'" class="field-hint" [routerLink]="['/accounting/fixed-assets/categories', row.id, 'revaluation']">
                   · {{ 'fixed_assets.class_revaluation.action' | translate }}

@@ -3,6 +3,7 @@ import { Injectable, Logger, Inject } from '@nestjs/common';
 import { SessionSwitchPort } from './ports/session-switch.port';
 import { JwtService } from '@nestjs/jwt';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import * as crypto from 'crypto';
@@ -21,7 +22,7 @@ import { PasswordService } from './services/password.service';
 import { AccountUnlockService } from './services/account-unlock.service';
 import {
   AuthAccountLockedEvent,
-  AuthEvents,
+  LOGIN_SUCCESS, LOGIN_FAILED, ACCOUNT_LOCKED,
   AuthLoginFailedEvent,
   AuthLoginSuccessEvent,
 } from './events/auth.events';
@@ -123,9 +124,7 @@ export class AuthService extends SessionSwitchPort {
               if (lockedNow) {
                   await this.accountUnlockService.notifyLocked(user, { force: true });
               }
-              this.eventEmitter.emit(
-                  AuthEvents.LOGIN_FAILED,
-                  new AuthLoginFailedEvent(user.id, user.email, 'Invalid Credentials', ipAddress, userAgent, correlationId)
+              announce(this.eventEmitter, LOGIN_FAILED, new AuthLoginFailedEvent(user.id, user.email, 'Invalid Credentials', ipAddress, userAgent, correlationId)
               );
           }
           await this.simulateDelay();
@@ -137,9 +136,7 @@ export class AuthService extends SessionSwitchPort {
     await this.assertNotLockedOut(user, isLockedOut, ipAddress, userAgent, correlationId);
 
     if (user.status !== UserStatus.ACTIVE) {
-       this.eventEmitter.emit(
-           AuthEvents.LOGIN_FAILED,
-           new AuthLoginFailedEvent(user.id, user.email, 'User Inactive/Blocked', ipAddress, userAgent, correlationId)
+       announce(this.eventEmitter, LOGIN_FAILED, new AuthLoginFailedEvent(user.id, user.email, 'User Inactive/Blocked', ipAddress, userAgent, correlationId)
        );
 
        if (user.status === UserStatus.BLOCKED) {
@@ -173,7 +170,6 @@ export class AuthService extends SessionSwitchPort {
       }
 
       const result = await this.mfaOrchestratorService.complete2faLogin(user, twoFactorCode, ipAddress, userAgent, Boolean(rememberMe));
-      await this.securityAnalysisService.checkImpossibleTravel(user.id, ipAddress);
 
     // Explicitly construct the result to satisfy type system without casting
     return {
@@ -184,16 +180,12 @@ export class AuthService extends SessionSwitchPort {
     };
     }
 
-    await this.securityAnalysisService.checkImpossibleTravel(user.id, ipAddress);
-
     // `resetLoginAttempts` is deliberately NOT called here any more. It was called here and only
     // here, which is exactly why an account with a second factor never had its budget cleared —
     // the 2FA branch above returns before this line. It now hangs off
     // `TokenService.generateAuthResponse`, the one point every successful authentication reaches.
 
-    this.eventEmitter.emit(
-        AuthEvents.LOGIN_SUCCESS,
-        new AuthLoginSuccessEvent(user.id, user.email, ipAddress, userAgent, correlationId)
+    announce(this.eventEmitter, LOGIN_SUCCESS, new AuthLoginSuccessEvent(user.id, user.email, ipAddress, userAgent, correlationId)
     );
 
     // Reaching here means the account has no second factor — the 2FA branch above returned
@@ -264,13 +256,9 @@ export class AuthService extends SessionSwitchPort {
   ): Promise<void> {
     if (!isLockedOut) return;
 
-    this.eventEmitter.emit(
-      AuthEvents.LOGIN_FAILED,
-      new AuthLoginFailedEvent(user.id, user.email, 'Account Locked', ipAddress, userAgent, correlationId),
+    announce(this.eventEmitter, LOGIN_FAILED, new AuthLoginFailedEvent(user.id, user.email, 'Account Locked', ipAddress, userAgent, correlationId),
     );
-    this.eventEmitter.emit(
-      AuthEvents.ACCOUNT_LOCKED,
-      new AuthAccountLockedEvent(
+    announce(this.eventEmitter, ACCOUNT_LOCKED, new AuthAccountLockedEvent(
         user.id,
         user.email,
         user.security?.lockoutUntil ?? null,
