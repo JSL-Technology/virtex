@@ -4,6 +4,7 @@ import { Cron } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DateTime } from 'luxon';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { ExchangeRateFeedStatus, ExchangeRateType } from '@virtex/shared/types';
 import { addDaysIso, daysBetween } from '../common/dates';
 import { roundAmount } from '../common/money';
 import { ExternalEffect, externalEffectAllowed } from '../config/external-effects';
@@ -11,14 +12,14 @@ import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
 import { allMarkets, OfficialRateFormatError, OfficialRateQuote, RegisteredOfficialRateFeed } from '../markets';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
-import { ExchangeRateFeedState, ExchangeRateFeedStatus } from './entities/exchange-rate-feed.entity';
+import { ExchangeRateFeedState } from './entities/exchange-rate-feed.entity';
 import {
   ExchangeRateFeedRun,
   ExchangeRateFeedRunStatus,
   FeedRunDiscrepancy,
   FeedRunQuote,
 } from './entities/exchange-rate-feed-run.entity';
-import { ExchangeRate, ExchangeRateType } from './entities/exchange-rate.entity';
+import { ExchangeRate } from './entities/exchange-rate.entity';
 import { OfficialRatesTransport } from './official-rates.transport';
 
 /** The feeds this service reads: every market's (`OFFICIAL_RATE_FEEDS`), or a test's own. */

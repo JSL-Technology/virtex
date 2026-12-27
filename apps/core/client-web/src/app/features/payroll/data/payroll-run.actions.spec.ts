@@ -1,11 +1,11 @@
+import type { PayrollRunStatusValue } from '@virtex/shared/types';
 import { offerOf, reasonOf } from '../../../../testing/document-actions';
 import { payrollRunActions } from './payroll-run.actions';
-import type { PayrollRunStatus } from './payroll.service';
 
-const run = (status: PayrollRunStatus, calculatedBy: string | null = 'ana') => payrollRunActions({ status, calculatedBy }, 'luis', () => undefined);
+const run = (status: PayrollRunStatusValue, calculatedBy: string | null = 'ana') => payrollRunActions({ status, calculatedBy }, 'luis', () => undefined);
 
 describe('payroll actions', () => {
-  it.each<[PayrollRunStatus, string[]]>([
+  it.each<[PayrollRunStatusValue, string[]]>([
     ['DRAFT', ['calculate', 'cancel']],
     ['CALCULATED', ['calculate', 'approve', 'cancel']],
     ['APPROVED', ['pay']],

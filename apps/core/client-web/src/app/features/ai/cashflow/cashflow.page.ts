@@ -5,7 +5,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, RefreshCw, Sparkles, FlaskConical } from 'lucide-angular';
 import { FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, CashflowItemKind, CashflowItemSort } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
 import { CashflowChartComponent } from './cashflow-chart.component';
 import { AiReport, CashflowDocument, CashflowOverview, CashflowScenarioInput, CashflowScenarioResult, CashflowService, CashflowMetrics, CashflowProjection } from './cashflow.service';
@@ -54,8 +54,8 @@ export class CashflowPage implements OnInit {
   readonly overview = computed<CashflowOverview | null>(() => this.overviewRead.value() ?? null);
   readonly refreshing = signal(false);
 
-  readonly docKind = signal<'RECEIVABLE' | 'PAYABLE'>('RECEIVABLE');
-  readonly docSort = signal<'risk' | 'amount' | 'expected'>('risk');
+  readonly docKind = signal<CashflowItemKind>('RECEIVABLE');
+  readonly docSort = signal<CashflowItemSort>('risk');
   protected readonly documentsRead = refreshable(() => this.api.documents(this.docKind(), this.docSort(), 25));
   readonly documents = computed<CashflowDocument[]>(() => this.documentsRead.value()?.items ?? []);
   readonly documentsTotal = computed(() => this.documentsRead.value()?.total ?? 0);
@@ -117,12 +117,12 @@ export class CashflowPage implements OnInit {
     });
   }
 
-  setDocKind(kind: 'RECEIVABLE' | 'PAYABLE'): void {
+  setDocKind(kind: CashflowItemKind): void {
     this.docKind.set(kind);
     this.documentsRead.load();
   }
 
-  setDocSort(sort: 'risk' | 'amount' | 'expected'): void {
+  setDocSort(sort: CashflowItemSort): void {
     this.docSort.set(sort);
     this.documentsRead.load();
   }

@@ -1,6 +1,6 @@
+import { PosShiftStatus } from '@virtex/shared/types';
 import { normaliseScalePlu, scalePluTransformer } from '../inventory/contracts/scale-plu';
 import { PosService } from './pos.service';
-import { PosShiftStatus } from './entities/pos-shift.entity';
 import { PosScaleLabelFormat } from './entities/pos-scale-label-format.entity';
 import { replaceScaleLabelFormats, scaleLabelFormatsOf } from './pos-scale-labels';
 

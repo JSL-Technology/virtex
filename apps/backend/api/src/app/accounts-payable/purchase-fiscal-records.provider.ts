@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, IsNull, Not, Repository } from 'typeorm';
+import { VendorBillStatus, VendorDebitNoteStatus } from '@virtex/shared/types';
 import {
   PurchaseFiscalDocument,
   PurchaseFiscalQuery,
@@ -11,8 +12,8 @@ import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { vendorBillName } from './vendor-bill-name';
 import { SelfIssuedBillsService } from './self-issued-bills.service';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
-import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
+import { VendorDebitNote } from './entities/vendor-debit-note.entity';
 
 /** The states of a document of the company's own under which the authority holds nothing valid. */
 const NEVER_FILED: ReadonlySet<string> = new Set(['REJECTED', 'WITHDRAWN']);

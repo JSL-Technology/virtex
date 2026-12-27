@@ -9,29 +9,9 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { JurisdictionLevel, SourcingRule } from '@virtex/shared/types';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { numericTransformerNotNull } from '../../../common/database/numeric.transformer';
-
-/** The level a rate is levied at. Their sum is what a buyer pays. */
-export enum JurisdictionLevel {
-  STATE = 'STATE',
-  COUNTY = 'COUNTY',
-  CITY = 'CITY',
-  /** Transit authorities, stadium districts, special purpose districts. */
-  SPECIAL = 'SPECIAL',
-}
-
-/**
- * Which address decides the rate.
- *
- * Most US states are destination-sourced: the rate is the buyer's. A minority are origin-sourced
- * for intrastate sales, where it is the seller's. Getting this wrong does not produce an error —
- * it produces a return that is wrong by the difference between two towns, every month.
- */
-export enum SourcingRule {
-  DESTINATION = 'DESTINATION',
-  ORIGIN = 'ORIGIN',
-}
 
 /**
  * A rate the tenant is registered to collect, in one jurisdiction, over one period.

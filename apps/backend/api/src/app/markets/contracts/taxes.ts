@@ -1,3 +1,4 @@
+import type { TaxpayerType, WithholdingKind, WithholdingScope } from '@virtex/shared/types';
 import type { CoverageLine } from './coverage';
 import type { FiscalFieldSpec } from './identity';
 
@@ -45,40 +46,8 @@ export interface MarketTaxScheme {
   noRegistrationMeansNoTax?: boolean;
 }
 
-/** What a withholding is levied on. */
-export type WithholdingKind =
-  /** A share of the output consumption tax on the document. */
-  | 'VAT'
-  /** A share of the taxable base, on account of the seller's income tax. */
-  | 'INCOME';
-
-/**
- * A party's fiscal classification — the fact that decides whether a buyer withholds and at what
- * rate. Assigned by the tax authority, not inferred by the product: a company is a designated
- * withholding agent because it appears on the authority's list, and nothing on the customer record
- * can establish that. Recorded on customers, suppliers and the tenant's own settings.
- */
-export enum TaxpayerType {
-  /** A natural person, not registered as a business. */
-  INDIVIDUAL = 'INDIVIDUAL',
-  /** A company, ordinary regime. */
-  COMPANY = 'COMPANY',
-  /**
-   * A taxpayer the authority has designated a withholding agent. The designation is published; it is
-   * not derived from size.
-   */
-  WITHHOLDING_AGENT = 'WITHHOLDING_AGENT',
-  /** The State and its dependencies, which withhold on their own account. */
-  GOVERNMENT = 'GOVERNMENT',
-  /** A party outside the country. Exports are generally zero-rated and nothing is withheld here. */
-  FOREIGN = 'FOREIGN',
-}
-
 /** {@link TaxpayerType} as its string values, for market data. */
 export type WithholdingPartyType = `${TaxpayerType}`;
-
-/** What is being sold, which several regimes distinguish. */
-export type WithholdingScope = 'SERVICES' | 'GOODS' | 'ANY';
 
 export interface MarketWithholdingRegime {
   /** Stable identifier recorded on the document, so a filing can be traced to the rule applied. */

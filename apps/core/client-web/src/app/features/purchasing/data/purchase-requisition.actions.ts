@@ -1,6 +1,7 @@
 import { CheckCircle, RotateCcw, Send, ShoppingCart, XCircle } from 'lucide-angular';
+import type { PurchaseRequisitionStatusValue } from '@virtex/shared/types';
 import { MenuBlock, MenuItem, onlyInStatus } from '../../../shared/components/context-menu';
-import type { PurchaseRequisition, PurchaseRequisitionStatus } from '../../../core/api/purchasing.service';
+import type { PurchaseRequisition } from '../../../core/api/purchasing.service';
 
 export type PurchaseRequisitionAction = 'submit' | 'approve' | 'convert' | 'reopen' | 'reject';
 
@@ -12,7 +13,7 @@ export function purchaseRequisitionActions(
   requisition: Pick<PurchaseRequisition, 'status' | 'approvalBlockedKey'>,
   run: (action: PurchaseRequisitionAction) => void,
 ): MenuItem[] {
-  const only = (...statuses: PurchaseRequisitionStatus[]): MenuBlock | null =>
+  const only = (...statuses: PurchaseRequisitionStatusValue[]): MenuBlock | null =>
     onlyInStatus(requisition.status, statuses, 'purchasing.requisitions.status_label.');
   const own = (): MenuBlock | null =>
     requisition.approvalBlockedKey ? { key: requisition.approvalBlockedKey } : null;

@@ -1,4 +1,4 @@
-import { RECEIPT_SETTLEMENT_KINDS, type ReceiptSettlementKind } from '@virtex/shared/types';
+import { RECEIPT_SETTLEMENT_KINDS, type ReceiptSettlementKind, CustomerPaymentStatus } from '@virtex/shared/types';
 import { oneOf } from '../../common/database/one-of';
 import {
   Entity,
@@ -17,12 +17,6 @@ import { Customer } from './customer.entity';
 import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { BankAccount } from '../../treasury/entities/bank-account.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
-
-export enum CustomerPaymentStatus {
-  POSTED = 'POSTED',
-  /** Reversed — a bounced cheque, a returned transfer, a receipt issued in error. */
-  VOID = 'VOID',
-}
 
 /**
  * Money received from a customer.

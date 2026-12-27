@@ -1,7 +1,8 @@
 import type { EntityManager } from 'typeorm';
+import { InvoiceStatus, InvoiceType } from '@virtex/shared/types';
 
 import { roundToCurrency } from '../../common/money';
-import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
+import { Invoice } from '../entities/invoice.entity';
 
 /**
  * What an invoice owes, and the status that goes with it, from the documents that settle it: what it

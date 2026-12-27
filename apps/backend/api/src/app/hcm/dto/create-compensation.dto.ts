@@ -1,5 +1,5 @@
 import { IsDateString, IsEnum, IsNumber, IsOptional, IsPositive, Length } from 'class-validator';
-import { PayFrequency } from '../entities/employee-compensation.entity';
+import { PayFrequency } from '@virtex/shared/types';
 
 export class CreateCompensationDto {
   @IsDateString({ strict: true })

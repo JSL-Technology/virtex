@@ -1,5 +1,6 @@
+import type { ReceivedDocumentError } from '@virtex/shared/types';
 import { BadRequestError } from '../i18n/localized.exception';
-import { fiscalAuthorityOf, exampleDocumentNumber, type ReceivedDocumentCheck, type ReceivedDocumentError } from '../markets';
+import { fiscalAuthorityOf, exampleDocumentNumber, type ReceivedDocumentCheck } from '../markets';
 
 /** What is wrong with the number, as whoever is copying it can act on it. */
 const REASON: Readonly<Record<ReceivedDocumentError, string>> = {

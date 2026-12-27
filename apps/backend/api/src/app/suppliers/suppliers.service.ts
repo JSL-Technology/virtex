@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Supplier, SupplierStatus } from './entities/supplier.entity';
+import { Supplier } from './entities/supplier.entity';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { DataSource, EntityManager } from 'typeorm';
+import { SupplierStatus } from '@virtex/shared/types';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';

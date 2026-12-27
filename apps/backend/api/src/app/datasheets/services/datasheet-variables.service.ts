@@ -4,12 +4,10 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, LessThanOrEqual, Not, Repository } from 'typeorm';
+import { ProductStatus, VendorBillStatus } from '@virtex/shared/types';
 import { ERPVariable, VARIABLE_REGISTRY } from './variable-registry';
-import { Product, ProductStatus } from '../../inventory/entities/product.entity';
-import {
-  VendorBill,
-  VendorBillStatus,
-} from '../../accounts-payable/entities/vendor-bill.entity';
+import { Product } from '../../inventory/entities/product.entity';
+import { VendorBill } from '../../accounts-payable/entities/vendor-bill.entity';
 import { Employee } from '../../hcm/entities/employee.entity';
 import { Budget } from '../../budgets/entities/budget.entity';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';

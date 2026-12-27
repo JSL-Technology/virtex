@@ -1,9 +1,10 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ProductStatus } from '@virtex/shared/types';
 import { DuplicateRecord, DuplicateSourceRegistry } from '../contracts/data-quality/duplicate-sources.contract';
 import { PERMISSIONS } from '../shared/permissions';
-import { Product, ProductStatus } from './entities/product.entity';
+import { Product } from './entities/product.entity';
 
 /** Active products, offered to the duplicate check (by name, SKU and barcode). */
 @Injectable()

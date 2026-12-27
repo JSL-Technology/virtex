@@ -1,11 +1,11 @@
+import type { QuoteStatusValue } from '@virtex/shared/types';
 import { offerOf, reasonOf } from '../../../../../testing/document-actions';
 import { quoteActions } from './quote.actions';
-import type { QuoteStatus } from './quotes.service';
 
-const quote = (status: QuoteStatus, expired = false) => quoteActions({ status, expired }, () => undefined);
+const quote = (status: QuoteStatusValue, expired = false) => quoteActions({ status, expired }, () => undefined);
 
 describe('quote actions', () => {
-  it.each<[QuoteStatus, string[]]>([
+  it.each<[QuoteStatusValue, string[]]>([
     ['DRAFT', ['mark-sent', 'accept', 'duplicate', 'cancel', 'reject']],
     ['SENT', ['accept', 'duplicate', 'reject', 'cancel']],
     ['ACCEPTED', ['convert', 'duplicate', 'reject']],

@@ -14,7 +14,6 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import { ConflictException, InternalServerErrorException } from '@nestjs/common';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { Role } from '../../roles/entities/role.entity';
-import { RoleEnum } from '../../roles/enums/role.enum';
 import { RegisterUserDto } from '../dto/register-user.dto';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
 import { RegistrationStrategyFactory } from '../strategies/registration/registration-strategy.factory';

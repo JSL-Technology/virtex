@@ -8,6 +8,16 @@ import { HelpService } from '../help/help.service';
 import { CashflowService } from '../cashflow/cashflow.service';
 import { cashflowReader } from '../company-wide';
 import { DataSource } from 'typeorm';
+import {
+  AI_INVENTORY_STATUSES,
+  ANOMALY_CATEGORIES,
+  ANOMALY_SEVERITIES,
+  ANOMALY_STATUSES,
+  CASHFLOW_ITEM_KINDS,
+  CASHFLOW_ITEM_SORTS,
+  INVENTORY_INSIGHT_SORTS,
+  InventoryInsightSort,
+} from '@virtex/shared/types';
 import { organizationFiscalIdentity } from '../../organizations/contracts/fiscal-identity.contract';
 
 /** The AI module's own findings, as copilot tools: forecasts, stock risks, anomalies, lead times. */
@@ -61,14 +71,14 @@ export class AiCopilotTools implements OnModuleInit {
         permissions: [AI_PERMISSIONS.AI_CASHFLOW_VIEW],
         feature: 'ai_cashflow',
         inputSchema: s.object({
-          kind: s.enum(['RECEIVABLE', 'PAYABLE']),
-          sort: s.enum(['risk', 'amount', 'expected']),
+          kind: s.enum(CASHFLOW_ITEM_KINDS),
+          sort: s.enum(CASHFLOW_ITEM_SORTS),
           limit: s.integer('1-50'),
         }),
         run: async (ctx, input) =>
           this.cashflow.documents(ctx.organizationId, {
             kind: input['kind'] === 'PAYABLE' ? 'PAYABLE' : 'RECEIVABLE',
-            sort: (['risk', 'amount', 'expected'] as const).find((value) => value === input['sort']) ?? 'risk',
+            sort: CASHFLOW_ITEM_SORTS.find((value) => value === input['sort']) ?? 'risk',
             limit: Math.min(Math.max(Number(input['limit'] ?? 20), 1), 50),
           }),
       },
@@ -105,16 +115,16 @@ export class AiCopilotTools implements OnModuleInit {
         permissions: [AI_PERMISSIONS.AI_FORECASTS_VIEW],
         feature: 'ai_forecasting',
         inputSchema: s.object({
-          status: s.nullable(s.enum(['STOCKOUT_RISK', 'REORDER', 'OVERSTOCK', 'DEAD_STOCK', 'OK'])),
+          status: s.nullable(s.enum(AI_INVENTORY_STATUSES)),
           search: s.nullable(s.string('Product name or SKU fragment')),
-          sort: s.enum(['risk', 'top_sellers'], 'risk = most urgent first; top_sellers = highest 30-day forecast first'),
+          sort: s.enum(INVENTORY_INSIGHT_SORTS, 'risk = most urgent first; top_sellers = highest 30-day forecast first'),
           limit: s.integer('1-50'),
         }),
         run: async (ctx, input) =>
           this.forecasting.insights(ctx.organizationId, {
             status: opt(input, 'status'),
             search: opt(input, 'search'),
-            sort: (opt<string>(input, 'sort') as 'risk' | 'top_sellers') ?? 'risk',
+            sort: (opt<string>(input, 'sort') as InventoryInsightSort) ?? 'risk',
             limit: Math.min(Math.max(Number(opt(input, 'limit') ?? 20), 1), 50),
           }, ctx.user.branches),
       },
@@ -163,9 +173,9 @@ export class AiCopilotTools implements OnModuleInit {
         permissions: [AI_PERMISSIONS.AI_ANOMALIES_VIEW],
         feature: 'ai_anomalies',
         inputSchema: s.object({
-          status: s.nullable(s.enum(['OPEN', 'CONFIRMED', 'DISMISSED'])),
-          severity: s.nullable(s.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])),
-          category: s.nullable(s.enum(['sales', 'purchases', 'inventory', 'cash', 'security'])),
+          status: s.nullable(s.enum(ANOMALY_STATUSES)),
+          severity: s.nullable(s.enum(ANOMALY_SEVERITIES)),
+          category: s.nullable(s.enum(ANOMALY_CATEGORIES)),
           limit: s.integer('1-30'),
         }),
         run: async (ctx, input) =>

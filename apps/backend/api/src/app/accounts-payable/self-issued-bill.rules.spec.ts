@@ -1,4 +1,4 @@
-import { TaxpayerType } from '../markets';
+import { TaxpayerType } from '@virtex/shared/types';
 import { assertSelfIssuedBill, withStatedTax, type SelfIssuedBillFacts, type SelfIssuedBillSupplier } from './self-issued-bill.rules';
 
 /**

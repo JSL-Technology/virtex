@@ -1,5 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { DocumentTypeForApproval } from './approval-policy.entity';
+import type { DocumentTypeForApproval } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { WorkflowInstance } from '../../workflow-engine/contracts/managed-process';
 

@@ -12,12 +12,10 @@ import {
   RelationId,
   ManyToOne,
 } from 'typeorm';
+import { BudgetControlMode, ExchangeRateType, FiscalEmissionMode, TaxpayerType, BrandingFont } from '@virtex/shared/types';
 import { Organization } from './organization.entity';
-import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.contract';
-import { TaxpayerType } from '../../markets';
 import { numericTransformerWithDefault } from '../../common/database/numeric.transformer';
-import type { FiscalEmissionMode, ReturnDispensationPolicy } from '../contracts/fiscal-emission-mode.contract';
-import type { BudgetControlMode } from '../../contracts/accounting/budget-control.contract';
+import type { ReturnDispensationPolicy } from '../contracts/fiscal-emission-mode.contract';
 
 @Index('ux_organization_settings_organization_id', ['organizationId'], { unique: true })
 // Declared here as well as in the migration, so the schema-drift check sees it.
@@ -61,9 +59,6 @@ export class OrganizationSettings {
   @RelationId((s: OrganizationSettings) => s.organization)
   @Column({ name: 'organization_id' })
   organizationId!: string;
-
-
-
 
 
   /**
@@ -124,14 +119,8 @@ export class OrganizationSettings {
   exchangeRateType!: ExchangeRateType;
 
 
-
-
-
   @Column({ name: 'default_inventory_id', type: 'uuid', nullable: true })
   defaultInventoryId: string | null = null;
-
-
-
 
 
   @Column({ name: 'default_accounts_receivable_id', type: 'uuid', nullable: true })
@@ -385,9 +374,6 @@ export class OrganizationSettings {
   defaultPayrollTaxWithholdingPayableAccountId: string | null = null;
 
 
-
-
-
   @Column({
     name: 'default_intercompany_receivable_id',
     type: 'uuid',
@@ -401,9 +387,6 @@ export class OrganizationSettings {
     nullable: true,
   })
   defaultIntercompanyPayableAccountId: string | null = null;
-
-
-
 
 
   @Column({ name: 'fiscal_archive_after_years', type: 'int', default: 5 })
@@ -539,7 +522,7 @@ export class OrganizationSettings {
    * chose was seen by that administrator, on that browser — and «Save changes» saved nothing.
    */
   @Column({ type: 'jsonb', nullable: true })
-  branding: { accentColor?: string; fontFamily?: string; borderRadius?: number } | null = null;
+  branding: { accentColor?: string; fontFamily?: BrandingFont; borderRadius?: number } | null = null;
 
   /**
    * How the company writes dates, numbers and times for everyone (`RegionalFormat`): the order of

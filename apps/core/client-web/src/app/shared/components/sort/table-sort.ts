@@ -1,5 +1,8 @@
 import { Signal, computed, signal } from '@angular/core';
 
+/** What a header announces about its order (`aria-sort`). */
+export type AriaSort = 'ascending' | 'descending' | 'none';
+
 export type SortDirection = 'asc' | 'desc';
 
 export interface SortState<K extends string = string> {
@@ -84,7 +87,7 @@ export class TableSort<T, K extends string = string> {
   }
 
   /** `aria-sort` for a header: what a screen reader announces. */
-  ariaSort(key: K): 'ascending' | 'descending' | 'none' {
+  ariaSort(key: K): AriaSort {
     const { key: current, direction } = this.state();
     if (current !== key) return 'none';
     return direction === 'asc' ? 'ascending' : 'descending';

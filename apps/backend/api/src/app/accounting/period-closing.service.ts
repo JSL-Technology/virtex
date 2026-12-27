@@ -10,6 +10,7 @@ import {
   MoreThan,
   MoreThanOrEqual,
 } from 'typeorm';
+import { ActionType } from '@virtex/shared/types';
 import {
   AccountingPeriod,
   ModuleSlug,
@@ -32,7 +33,6 @@ import {
 } from '../journal-entries/dto/create-journal-entry.dto';
 import { ReopenPeriodDto } from './dto/reopen-period.dto';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { ClosingAutomationService } from './closing-automation.service';
 import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';

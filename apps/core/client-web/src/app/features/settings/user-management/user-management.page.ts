@@ -471,10 +471,6 @@ export class UserManagementPage implements OnInit {
     this.usersRead.load();
   }
 
-  sortTable(column: 'firstName' | 'email' | 'status'): void {
-    this.sort.toggle(column);
-  }
-
   changePageSize(size: number): void {
     this.pageSize.set(size);
     this.currentPage.set(1);

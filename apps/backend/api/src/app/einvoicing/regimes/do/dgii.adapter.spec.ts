@@ -1,8 +1,9 @@
 import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { InvoiceType } from '@virtex/shared/types';
 import { ServiceUnavailableError } from '../../../i18n/localized.exception';
-import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
+import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { AuthorityServiceNotOfferedError, FiscalCredentialsRefusedError, FiscalRegimeContext } from '../fiscal-regime.types';
 import { DgiiRegimeAdapter } from './dgii.adapter';

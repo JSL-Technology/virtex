@@ -3,14 +3,14 @@ import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LucideAngularModule, Image, Trash2 } from 'lucide-angular';
-import { BrandingService, UiFont } from '../../../core/services/branding';
+import { BrandingService } from '../../../core/services/branding';
 import { ThemeService } from '../../../core/services/theme';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { LivePreview } from '../../../shared/components/live-preview/live-preview';
 import { LanguageSelector } from '../../../shared/components/language-selector/language-selector';
 import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
-import { LANGUAGE_ENDONYMS } from '@virtex/shared/types';
+import { LANGUAGE_ENDONYMS, BrandingFont } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { SettingsActionsDirective, SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
 import { RegionalFormatPage } from '../regional-format/regional-format.page';
@@ -92,7 +92,7 @@ export class BrandingPage implements OnInit {
    * written into the option text, so an English interface offered "Poppins (Geométrica
    * Sans-serif)" and a Portuguese one the same. The template joins them.
    */
-  readonly fonts: { id: UiFont; styleKey: string }[] = [
+  readonly fonts: { id: BrandingFont; styleKey: string }[] = [
     { id: 'Inter', styleKey: 'settings.branding.font_style.modern_sans' },
     { id: 'Poppins', styleKey: 'settings.branding.font_style.geometric_sans' },
     { id: 'Lato', styleKey: 'settings.branding.font_style.friendly_sans' },

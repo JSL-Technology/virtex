@@ -1,4 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import type { FiscalEnvironment } from '@virtex/shared/types';
 import { FiscalNotice, FiscalSubmission } from './fiscal-submission.entity';
 
 /** What an exchange with the authority was. */
@@ -69,7 +70,7 @@ export class FiscalSubmissionAttempt {
 
   /** The authority environment the request went to. */
   @Column({ type: 'varchar', length: 16, nullable: true })
-  environment?: string | null;
+  environment?: FiscalEnvironment | null;
 
   /** The digest of the document sent, so what was sent can be told from what is stored. */
   @Column({ name: 'payload_sha256', type: 'varchar', length: 64, nullable: true })

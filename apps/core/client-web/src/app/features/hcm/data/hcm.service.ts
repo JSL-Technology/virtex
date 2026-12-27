@@ -1,13 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import { Consent, ContractTypeValue, EmploymentStatusValue, IdentityDocumentRequirement, PayFrequencyValue } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
 
-export type EmploymentStatus = 'ACTIVE' | 'SUSPENDED' | 'TERMINATED';
-export type ContractType = 'INDEFINITE' | 'FIXED_TERM' | 'OCCASIONAL';
-export type PayFrequency = 'MONTHLY' | 'BIWEEKLY' | 'WEEKLY';
 
 /**
  * One identity document the tenant's country issues, as the catalogue endpoint returns it.
@@ -33,7 +30,7 @@ export interface IdentityDocumentTypeOption {
   example: string | null;
   /** Shape check for immediate feedback. The server re-checks, including any check digit. */
   pattern: string;
-  requirement: 'required' | 'optional';
+  requirement: IdentityDocumentRequirement;
   isDefault: boolean;
 }
 
@@ -86,9 +83,9 @@ export interface Employee {
   healthFundCode: string | null;
   /** Any further statutory identifier the country's filings need. */
   statutoryEnrolment: Record<string, string> | null;
-  employmentStatus: EmploymentStatus;
+  employmentStatus: EmploymentStatusValue;
   terminationDate: string | null;
-  contractType: ContractType;
+  contractType: ContractTypeValue;
   createdAt: string;
   updatedAt: string;
 }
@@ -98,7 +95,7 @@ export interface EmployeeCompensation {
   employeeId: string;
   effectiveFrom: string;
   baseSalary: number;
-  payFrequency: PayFrequency;
+  payFrequency: PayFrequencyValue;
   currencyCode: string;
   createdAt: string;
 }
@@ -125,7 +122,7 @@ export type SaveEmployee = Partial<
   lastName: string;
   email: string;
   /** The starting salary, on a hire only. Dated the hire day unless `effectiveFrom` says otherwise. */
-  initialCompensation?: { baseSalary: number; payFrequency?: 'MONTHLY' | 'BIWEEKLY' | 'WEEKLY'; effectiveFrom?: string };
+  initialCompensation?: { baseSalary: number; payFrequency?: PayFrequencyValue; effectiveFrom?: string };
 };
 
 /**
@@ -213,7 +210,7 @@ export class HcmService {
 
   addCompensation(
     employeeId: string,
-    body: { effectiveFrom: string; baseSalary: number; payFrequency?: PayFrequency; currencyCode?: string },
+    body: { effectiveFrom: string; baseSalary: number; payFrequency?: PayFrequencyValue; currencyCode?: string },
     shown: StepUpShown<'add_compensation'>,
   ): Observable<EmployeeCompensation> {
     return this.http.post<EmployeeCompensation>(

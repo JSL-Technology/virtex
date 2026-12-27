@@ -3,7 +3,6 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { localizedNameIn } from '@virtex/shared/types';
 import { AccountType } from '../chart-of-accounts/enums/account-enums';
-import { InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { roundAmount } from '../common/money';
 import { periodCloseDueSql } from '../shared/database/period-close-due';
 import { addMonthsIso, startOfMonthIso } from '../common/dates';

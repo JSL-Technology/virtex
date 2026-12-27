@@ -1,19 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { UploadRefusal } from '../../common/uploads/upload-inspector';
-import type { RecordDestinationType } from '@virtex/shared/types';
-
-/**
- * Mail a company receives at one of its Virtex addresses, handed to the module that owns its
- * purpose: supplier bills to Purchases, customer orders to Sales.
- *
- * The inbound-mail module receives, authenticates, stores and queues each message; it knows no
- * domain. A domain registers a handler for its purpose and turns the message into drafts — never
- * into anything posted, sent or paid: what arrives by mail is written by someone outside the
- * company, so a person reviews it before it counts.
- */
-export type InboundMailPurpose = 'BILLS' | 'ORDERS';
-
-export const INBOUND_MAIL_PURPOSES: readonly InboundMailPurpose[] = ['BILLS', 'ORDERS'];
+import type { RecordDestinationType, InboundMailPurpose, AttachmentRefusal } from '@virtex/shared/types';
 
 /**
  * An attachment the mailbox kept. Its type and name are what its bytes are (`UploadInspector`, for
@@ -38,7 +24,7 @@ export interface InboundMailAttachment {
 export interface UnreadAttachment {
   attachmentId: string;
   fileName: string;
-  reason: UploadRefusal | 'count' | 'not_in_plan' | 'reader_unavailable';
+  reason: AttachmentRefusal;
 }
 
 export interface InboundMailMessage {

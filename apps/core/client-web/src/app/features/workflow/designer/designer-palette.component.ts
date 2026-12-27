@@ -1,11 +1,11 @@
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, WorkflowNodeTypeValue } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FFlowModule } from '@foblex/flow';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { type LucideIconData, ChevronDown, LucideAngularModule, Rows3, Search, X } from 'lucide-angular';
 import { NODE_ICONS, nodeTypeKey } from '../data/workflow-labels';
-import { WorkflowGraphNode, WorkflowNodeType } from '../data/workflow.service';
+import { WorkflowGraphNode } from '../data/workflow.service';
 import { DesignerCatalogs } from './designer-catalogs';
 
 export type PaletteCategory = 'people' | 'logic' | 'automation' | 'flow' | 'structure';
@@ -15,7 +15,7 @@ export interface PaletteItem {
   id: string;
   category: PaletteCategory;
   kind: 'node' | 'lane';
-  type?: WorkflowNodeType;
+  type?: WorkflowNodeTypeValue;
   preset?: Partial<WorkflowGraphNode>;
   label: string;
   description: string;
@@ -108,7 +108,7 @@ export class DesignerPaletteComponent {
 
   readonly items = computed<PaletteItem[]>(() => {
     const t = (key: string) => this.translate.instant(key);
-    const node = (type: WorkflowNodeType, category: PaletteCategory): PaletteItem => ({
+    const node = (type: WorkflowNodeTypeValue, category: PaletteCategory): PaletteItem => ({
       id: `node:${type}`,
       category,
       kind: 'node',

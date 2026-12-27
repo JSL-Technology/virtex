@@ -1,6 +1,6 @@
 import { SaasResource } from './enums/saas-resource.enum';
-import { QuotaPeriod } from './enums/quota-period.enum';
 import type { SaasFeatureKey } from '@virtex/shared/types';
+import { QuotaPeriod } from '@virtex/shared/types';
 
 export interface PlanLimitConfig {
   resource: SaasResource;

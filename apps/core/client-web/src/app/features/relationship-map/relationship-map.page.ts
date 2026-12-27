@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-angular';
 import { TranslateModule, FormatService } from '@virtex/shared/ui-i18n';
+import type { FlowDocumentTypeValue, FlowStatusKind } from '@virtex/shared/types';
 import { FlowCanvasComponent, FlowCanvasEdge, FlowCanvasNode, layeredLayout } from '../../shared/flow';
 import { relationshipMapPath } from '../../shared/components/relationship-map-link';
 import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
@@ -46,11 +47,9 @@ import {
   FLOW_DEPTH_CHOICES,
   FLOW_MAX_LIMIT,
   FlowDocumentSearchHit,
-  FlowDocumentType,
   FlowDocumentTypeInfo,
   FlowEdge,
   FlowNode,
-  FlowStatusKind,
   RelationshipMapService,
 } from './data/relationship-map.service';
 import { flowDestination, presentationOf } from './data/relationship-map.registry';
@@ -191,7 +190,7 @@ export class RelationshipMapPage {
   private readonly typesRead = refreshable(() => this.service.types());
   readonly types = computed<FlowDocumentTypeInfo[]>(() => this.typesRead.value() ?? []);
   readonly searchText = signal('');
-  readonly searchType = signal<FlowDocumentType | ''>('');
+  readonly searchType = signal<FlowDocumentTypeValue | ''>('');
   /** It searches as the person types; one letter is not a search. */
   protected find(): void {
     if (this.searchText().trim().length < 2) this.hitsRead.clear();

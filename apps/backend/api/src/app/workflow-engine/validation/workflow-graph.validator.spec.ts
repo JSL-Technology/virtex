@@ -1,4 +1,5 @@
-import { WorkflowGraph, WorkflowNodeType, WorkflowTrigger } from '../contracts/workflow-graph';
+import { WorkflowNodeType } from '@virtex/shared/types';
+import { WorkflowGraph, WorkflowTrigger } from '../contracts/workflow-graph';
 import { WorkflowValidationContext, semanticIssues, structuralIssues } from './workflow-graph.validator';
 
 const USER = '11111111-1111-4111-8111-111111111111';

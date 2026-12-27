@@ -1,10 +1,12 @@
+import type { BillingPeriod, QuotaPeriodValue } from '@virtex/shared/types';
+
 export interface PlanLimit {
   // No `id`: the catalogue endpoint (`PlanLimitResponseDto`) exposes only resource/limit/period,
   // so a limit has no identity of its own on the wire. Tracking a `@for` by it yielded empty keys
   // for every row (NG0955); the stable identity within a plan is resource + period.
   resource: string;
   limit: number;
-  period: 'monthly' | 'lifetime';
+  period: QuotaPeriodValue;
 }
 
 export interface Plan {
@@ -34,9 +36,6 @@ export interface Plan {
   limits: PlanLimit[];
   features?: { featureKey: string; isEnabled: boolean }[];
 }
-
-/** Monthly or annual, as the server names them. */
-export type BillingPeriod = 'monthly' | 'annual';
 
 /**
  * Currencies with no minor unit. Mirrors the server's list; an amount in one of these is already

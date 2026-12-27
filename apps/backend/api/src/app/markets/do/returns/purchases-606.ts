@@ -1,4 +1,5 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPeriod, ReturnPurchaseRecord } from '../../contracts';
+import { NO_SUPPLIER_NAMED, PURCHASE_RECORDS } from '../documents/comprobante-types';
 import { isPersonalDominicanTaxId, isValidDominicanTaxId } from '../identity';
 import { checkReceivedNcf } from '../purchases';
 import { compactDate, digitsOnly, fileName, fileOf, dgiiAmount, identificationType, optionalAmount } from './formats';
@@ -110,15 +111,11 @@ interface Line606 {
   readonly incomeTaxWithheld: number;
 }
 
-/** NCF types the buyer issues where no Dominican supplier is there to name: the filer is named. */
-const FILER_NAMED = new Set(['B13', 'E43', 'B17', 'E47']);
-/** NCF types issued to an informal supplier, who is a person: a cédula, or a foreign person's RNC. */
-const INFORMAL_SUPPLIER = new Set(['B11', 'E41']);
-
 function line606(document: ReturnPurchaseRecord, filerTaxId: string, period: ReturnPeriod): Line606 {
   const checked = document.fiscalNumber ? checkReceivedNcf(document.fiscalNumber) : null;
   const ncfType = checked?.ok ? checked.ncf.type : null;
-  const taxId = ncfType && FILER_NAMED.has(ncfType) ? filerTaxId : digitsOnly(document.supplierTaxId);
+  // Where there is no Dominican supplier to name, the filer is named.
+  const taxId = ncfType && NO_SUPPLIER_NAMED.has(ncfType) ? filerTaxId : digitsOnly(document.supplierTaxId);
   const paidInTime = paidWithin(document, period);
   return {
     document,
@@ -142,7 +139,8 @@ export function paidWithin(document: ReturnPurchaseRecord, period: ReturnPeriod)
 /** The 606 field numbers a line cannot be filed without, as the DGII's tool validates them. */
 function missingFields(line: Line606): number[] {
   const fields: number[] = [];
-  if (line.ncfType && INFORMAL_SUPPLIER.has(line.ncfType) && !isPersonalDominicanTaxId(line.taxId)) fields.push(1);
+  // An informal supplier is a person: a cédula, or a foreign person's RNC.
+  if (line.ncfType && PURCHASE_RECORDS.has(line.ncfType) && !isPersonalDominicanTaxId(line.taxId)) fields.push(1);
   // A withholding always travels with its payment date: `line606` holds a withholding back to the
   // month the bill is paid in, so field 7 is never missing on a line that carries one.
   if (line.document.servicesAmount + line.document.goodsAmount <= 0) fields.push(10);

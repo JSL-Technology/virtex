@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import { Consent, AgentRunStatus, AgentRunTrigger, CopilotVerdict } from '@virtex/shared/types';
 import type { Destination } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
@@ -16,8 +16,8 @@ export interface AgentProposal {
 export interface AgentRun {
   id: string;
   agent: string;
-  trigger: 'SCHEDULED' | 'MANUAL' | 'WORKFLOW';
-  status: 'SUCCEEDED' | 'FAILED' | 'NOTHING_TO_DO';
+  trigger: AgentRunTrigger;
+  status: AgentRunStatus;
   summary: Record<string, number | string | null>;
   proposals: AgentProposal[];
   notes: Array<{ key: string; params?: Record<string, unknown> }>;
@@ -37,7 +37,7 @@ export interface CopilotProposalEntry {
 
 export interface CopilotFeedbackReport {
   last30Days: { up: number; down: number; reported: number };
-  items: Array<{ id: string; verdict: 'UP' | 'DOWN' | 'REPORT'; comment: string | null; createdAt: string; toolsUsed: string[] }>;
+  items: Array<{ id: string; verdict: CopilotVerdict; comment: string | null; createdAt: string; toolsUsed: string[] }>;
 }
 
 export interface ReplenishmentSettings {

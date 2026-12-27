@@ -1,15 +1,9 @@
 import { Entity, Column, ManyToOne, JoinColumn, Index, Check } from 'typeorm';
+import { PayFrequency } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { Employee } from './employee.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-/** How often the base salary is paid. The statutory bases are monthly, so others are normalised. */
-export enum PayFrequency {
-  MONTHLY = 'MONTHLY',
-  BIWEEKLY = 'BIWEEKLY',
-  WEEKLY = 'WEEKLY',
-}
 
 /**
  * A salary, effective from a date — one row per change, never an overwrite.

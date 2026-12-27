@@ -1,12 +1,13 @@
+import type { VendorBillStatusValue } from '@virtex/shared/types';
 import { offerOf, reasonOf } from '../../../../testing/document-actions';
-import type { VendorBill, VendorBillStatus } from '../../../core/services/accounts-payable';
+import type { VendorBill } from '../../../core/services/accounts-payable';
 import { VendorBillViewer, vendorBillActions } from './vendor-bill.actions';
 
-const bill = (status: VendorBillStatus, over: Partial<VendorBill> = {}, viewer: VendorBillViewer = { userId: 'luis' }) =>
+const bill = (status: VendorBillStatusValue, over: Partial<VendorBill> = {}, viewer: VendorBillViewer = { userId: 'luis' }) =>
   vendorBillActions({ status, balance: 100, supplierFiscalNumber: 'E310000000001', matchHeldBy: null, ...over } as VendorBill, viewer, () => undefined);
 
 describe('supplier invoice actions', () => {
-  it.each<[VendorBillStatus, Partial<VendorBill>, string[]]>([
+  it.each<[VendorBillStatusValue, Partial<VendorBill>, string[]]>([
     ['DRAFT', {}, ['edit', 'submit', 'void']],
     ['PENDING_APPROVAL', {}, ['void']],
     ['ON_HOLD', {}, ['release-hold', 'void']],

@@ -1,5 +1,5 @@
 import { registerDecorator, ValidationOptions } from 'class-validator';
-import { CELL_TYPES } from '../entities/datasheet-sheet.entity';
+import { DATASHEET_CELL_TYPES } from '@virtex/shared/types';
 
 /** Generous for a sheet somebody types; a wall for one that is a database in disguise. */
 export const MAX_SHEET_CELLS = 20_000;
@@ -20,7 +20,7 @@ const isCell = (value: unknown): boolean =>
   isRecord(value) &&
   'v' in value &&
   isScalar(value.v) &&
-  (value.t === undefined || (CELL_TYPES as readonly unknown[]).includes(value.t)) &&
+  (value.t === undefined || (DATASHEET_CELL_TYPES as readonly unknown[]).includes(value.t)) &&
   Object.keys(value).every((key) => key === 'v' || key === 't');
 
 export function areSheetCells(value: unknown): boolean {

@@ -1,11 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Consent, terminalDisplayName } from '@virtex/shared/types';
+import { Consent, terminalDisplayName, SigningDeviceStatusValue, OfflinePolicyField } from '@virtex/shared/types';
 import { Observable } from 'rxjs';
 import { authorizing } from '../../../core/services/step-up-actions';
 import { environment } from '../../../../environments/environment';
-
-export type OfflinePolicyField = 'leaseHours' | 'consumerReserve' | 'taxpayerReserve' | 'paperReserve';
 
 /** What the company decides about its tills selling without the server (R-05). */
 export type OfflinePolicy = { signingEnabled: boolean } & Record<OfflinePolicyField, number>;
@@ -19,15 +17,13 @@ export interface OfflinePolicyView extends OfflinePolicy {
   updatedAt: string | null;
 }
 
-export type SigningDeviceStatus = 'PENDING' | 'AUTHORIZED' | 'REVOKED';
-
 /** A device that asked to sign the company's documents by itself, and where that stands. */
 export interface SigningDevice {
   id: string;
   terminalId: string;
   label: string | null;
   branch: { id: string; code: string; name: string } | null;
-  status: SigningDeviceStatus;
+  status: SigningDeviceStatusValue;
   fingerprint: string;
   /** What both screens show, to compare before authorising. */
   verificationCode: string;

@@ -6,6 +6,8 @@
  * other country's answer.
  */
 
+import type { MarketStatus, LanguageCode } from '@virtex/shared/types';
+
 /** A first-level division, coded as the market's e-invoicing schemas require. */
 export interface AdministrativeDivision {
   /** Official code as it appears in the tax authority's catalogue. */
@@ -31,9 +33,6 @@ export interface MarketAddressModel {
   postalCodePattern?: string;
   postalCodeRequired: boolean;
 }
-
-/** The statutory language of a market's books and documents. */
-export type BooksLanguage = 'es' | 'en' | 'pt';
 
 /** How numbers and dates are written in the market. */
 export interface MarketFormats {
@@ -64,7 +63,7 @@ export interface MarketProfile {
    * The language a new company's ledger, journals and seeded names are written in. It must be the
    * language of `locale`; `market-catalogue.spec.ts` checks it.
    */
-  booksLanguage: BooksLanguage;
+  booksLanguage: LanguageCode;
   /**
    * IANA time zone of the market's fiscal day. A signature time, an emission date and the cut-off
    * of a monthly return are statements about local time in the issuer's country, and the server
@@ -90,5 +89,5 @@ export interface MarketProfile {
    * `preview` deliberately does not block signup: the customer can use the product and knows what
    * they are buying.
    */
-  marketStatus: 'available' | 'preview';
+  marketStatus: MarketStatus;
 }

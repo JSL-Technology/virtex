@@ -2,10 +2,7 @@ import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contr
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import {
-  PurchaseRequisition,
-  PurchaseRequisitionStatus,
-} from './entities/purchase-requisition.entity';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { PurchaseRequisitionLine } from './entities/purchase-requisition-line.entity';
 import { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
 import { UpdatePurchaseRequisitionDto } from './dto/update-purchase-requisition.dto';
@@ -14,7 +11,7 @@ import { Page, resolvePaging, toPage } from '../common/pagination';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount, toCents } from '../common/money';
-import { canTransition } from '@virtex/shared/types';
+import { canTransition, PurchaseRequisitionStatus } from '@virtex/shared/types';
 import { REQUISITION_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from '../workflows/events/approval.events';

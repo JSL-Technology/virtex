@@ -8,7 +8,7 @@ import {
 import { inject, Injector } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
-import { asDestination } from '@virtex/shared/types';
+import { asDestination, CSRF_HEADER } from '@virtex/shared/types';
 import type { DestinationType } from '@virtex/shared/types';
 import { Destinations } from '../navigation/destinations.service';
 import { AuthService } from '../services/auth';
@@ -63,7 +63,7 @@ export const authInterceptor: HttpInterceptorFn = (
   const xsrfToken = readCsrfCookie();
   if (xsrfToken && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     authReq = authReq.clone({
-      headers: authReq.headers.set('X-XSRF-TOKEN', xsrfToken),
+      headers: authReq.headers.set(CSRF_HEADER, xsrfToken),
     });
   }
 
@@ -135,7 +135,7 @@ export const authInterceptor: HttpInterceptorFn = (
                 !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
               ) {
                 retryReq = authReq.clone({
-                  headers: authReq.headers.set('X-XSRF-TOKEN', newToken),
+                  headers: authReq.headers.set(CSRF_HEADER, newToken),
                 });
               }
 
@@ -176,7 +176,7 @@ export const authInterceptor: HttpInterceptorFn = (
                 !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
               ) {
                 retryReq = authReq.clone({
-                  headers: authReq.headers.set('X-XSRF-TOKEN', newToken),
+                  headers: authReq.headers.set(CSRF_HEADER, newToken),
                 });
               }
 

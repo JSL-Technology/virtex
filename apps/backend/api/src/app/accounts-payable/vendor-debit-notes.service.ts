@@ -4,9 +4,9 @@ import { supplierDocumentRefused } from './supplier-document-refusal';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager } from 'typeorm';
-import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import { VendorDebitNote } from './entities/vendor-debit-note.entity';
 import { CreateVendorDebitNoteDto } from './dto/create-vendor-debit-note.dto';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
 import { UpdateVendorDebitNoteDto } from './dto/update-vendor-debit-note.dto';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
@@ -30,7 +30,7 @@ import { checkReceivedDocument, fiscalAuthorityOf } from '../markets';
 import { VendorDebitNoteQueryDto } from './dto/vendor-debit-note-query.dto';
 import { restateBillBalance } from './vendor-bill-balance';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
-import { isOwedBill } from '@virtex/shared/types';
+import { isOwedBill, VendorBillStatus, VendorDebitNoteStatus } from '@virtex/shared/types';
 
 /** One page of a list. */
 export interface Paged<T> {

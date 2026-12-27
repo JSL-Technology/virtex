@@ -1,11 +1,12 @@
 import { UnitConversionService } from '../inventory/unit-conversion.service';
 import { DataSource } from 'typeorm';
+import { ProductKind } from '@virtex/shared/types';
 import { ManufacturingService } from './manufacturing.service';
 import { ProductionOrder, ProductionStatus } from './entities/production-order.entity';
 import { BillOfMaterial } from './entities/bill-of-material.entity';
 import { BillOfMaterialItem } from './entities/bill-of-material-item.entity';
 import { WorkCenter } from './entities/work-center.entity';
-import { Product, ProductKind } from '../inventory/entities/product.entity';
+import { Product } from '../inventory/entities/product.entity';
 import { StockLedgerService } from '../inventory/stock-ledger.service';
 import { PRODUCTION_REPORT_SOURCE, ProductionStockService } from '../inventory/production-stock.service';
 import {

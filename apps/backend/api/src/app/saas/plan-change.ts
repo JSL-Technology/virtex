@@ -4,6 +4,7 @@
  * A closed list because the history is read by whoever has to reconcile what a customer was charged
  * for against what the product let them use, and a free-text reason cannot be grouped or counted.
  */
+import { SubscriptionStanding } from '@virtex/shared/types';
 export enum PlanChangeReason {
   /** The plan a signup paid for, recorded when its organization is created. */
   REGISTRATION = 'registration',
@@ -27,21 +28,6 @@ export interface PlanChange {
 }
 
 /**
- * Where a subscription stands, as the product acts on it. One definition, read by the entitlement
- * guard, by the plan change and by every adapter that records what the provider says.
- */
-export const SubscriptionStanding = {
-  /** In force: the tenant is entitled, and the plan the subscription bills is the tenant's plan. */
-  IN_FORCE: new Set<string>(['active', 'trialing', 'past_due']),
-  /**
-   * Exists at the provider and still owes something — a first payment, an unpaid renewal, a trial
-   * that ended without a payment method. It is settled before it can change; buying a second
-   * subscription beside it would bill the customer twice.
-   */
-  UNSETTLED: new Set<string>(['incomplete', 'unpaid', 'paused']),
-} as const;
-
-/**
  * Whether a company is in service: a subscription in force, or a grace period that has not ended.
  *
  * The one rule both doors apply — `ProductAccessGuard` for a request, and every job that acts
@@ -57,11 +43,6 @@ export function inService(
   const graceEnd = organization.gracePeriodEnd ? new Date(organization.gracePeriodEnd) : null;
   return Boolean(graceEnd && graceEnd > now);
 }
-
-/** Statuses in which the customer is back in good standing: an open dunning window closes. */
-const GOOD_STANDING = new Set<string>(['active', 'trialing']);
-/** Statuses that open the dunning window when none is running. */
-const IN_ARREARS = new Set<string>(['past_due', 'unpaid']);
 
 /**
  * The dunning window, applied to a status the provider reported.
@@ -79,11 +60,11 @@ export function applyDunningWindow(
   graceDays: number,
   now: Date = new Date(),
 ): void {
-  if (GOOD_STANDING.has(status)) {
+  if (SubscriptionStanding.GOOD_STANDING.has(status)) {
     organization.gracePeriodEnd = null;
     return;
   }
-  if (IN_ARREARS.has(status) && !organization.gracePeriodEnd) {
+  if (SubscriptionStanding.IN_ARREARS.has(status) && !organization.gracePeriodEnd) {
     const end = new Date(now);
     end.setDate(end.getDate() + graceDays);
     organization.gracePeriodEnd = end;

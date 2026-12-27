@@ -1,4 +1,4 @@
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, isOneOf, WORKFLOW_ENGINE_VARIABLES } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -31,8 +31,6 @@ const REFRESH_MS = 15000;
 const REPLAY_STEP_MS = 650;
 const RUNTIME_PREFS: CanvasPrefs = { snap: false, guides: false, minimap: true, background: 'dots', connectionsOnTop: false };
 
-/** Context keys the engine writes itself; each has its own words in the catalogue. */
-const ENGINE_FACTS = new Set(['lastOutcome', 'lastComment', 'lastActorUserId', 'event', 'webhook', 'subprocess', 'document', 'parentInstanceId']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
@@ -263,7 +261,8 @@ export class WorkflowInstancePage {
         });
         continue;
       }
-      if (ENGINE_FACTS.has(key)) {
+      // What the engine writes itself has its own words in the catalogue.
+      if (isOneOf(WORKFLOW_ENGINE_VARIABLES, key)) {
         facts.push({ key, label: this.translate.instant(composeKey('workflow_engine.fact', key)), value: this.engineValue(key, value), group: 'system' });
         continue;
       }

@@ -1,7 +1,7 @@
 import { Ban, FileCheck, FileMinus, HandCoins, LockOpen, Pencil, Send } from 'lucide-angular';
 import { MenuBlock, MenuItem, onlyInStatus } from '../../../shared/components/context-menu';
-import type { VendorBill, VendorBillStatus } from '../../../core/services/accounts-payable';
-import { OWED_BILL_STATUSES, isOwedBill } from '@virtex/shared/types';
+import type { VendorBill } from '../../../core/services/accounts-payable';
+import { OWED_BILL_STATUSES, isOwedBill, VendorBillStatusValue } from '@virtex/shared/types';
 
 export type VendorBillAction =
   | 'edit'
@@ -28,7 +28,7 @@ export function vendorBillActions(
   viewer: VendorBillViewer,
   run: (action: VendorBillAction) => void,
 ): MenuItem[] {
-  const only = (...statuses: VendorBillStatus[]): MenuBlock | null =>
+  const only = (...statuses: VendorBillStatusValue[]): MenuBlock | null =>
     onlyInStatus(bill.status, statuses, 'accounts_payable.status.');
   const owes = (): MenuBlock | null =>
     only(...OWED_BILL_STATUSES) ?? (isOwedBill(bill) ? null : { key: 'accounts_payable.detail.nothing_owed' });

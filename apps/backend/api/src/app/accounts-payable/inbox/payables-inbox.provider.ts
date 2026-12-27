@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, LessThan, Repository } from 'typeorm';
+import { VendorBillStatus } from '@virtex/shared/types';
 
 import {
   INBOX_ITEM_LIMIT,
@@ -13,7 +14,7 @@ import { PERMISSIONS } from '../../shared/permissions';
 import { type Viewer, withinBranches } from '../../shared/viewer';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
-import { VendorBill, VendorBillStatus } from '../entities/vendor-bill.entity';
+import { VendorBill } from '../entities/vendor-bill.entity';
 import { vendorBillNumber } from '../vendor-bill-name';
 import { PAYABLES } from '../contracts/payables.contract';
 

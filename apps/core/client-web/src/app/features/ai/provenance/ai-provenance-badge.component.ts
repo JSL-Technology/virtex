@@ -1,12 +1,10 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { TranslatePipe } from '@ngx-translate/core';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, AiProvenanceSource } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { VxBadgeComponent } from '../../../shared/components/badge/badge.component';
 import { refreshable } from '../../../core/http/reads/refreshable';
-
-export type AiProvenanceSource = 'AI_COPILOT' | 'AI_CAPTURE' | 'AI_AGENT' | 'AI_RECONCILIATION' | 'AI_MAIL' | 'AI_MCP';
 
 export interface AiProvenance {
   source: AiProvenanceSource;

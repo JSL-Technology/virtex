@@ -12,7 +12,7 @@ import { StepUpService } from '../../../core/services/step-up.service';
 import { formatPlanPrice, minorUnitFactorFor } from '../../../core/models/plan.model';
 import { LanguageService } from '../../../core/services/language';
 import { TranslateService } from '@ngx-translate/core';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, SubscriptionStanding } from '@virtex/shared/types';
 import { VxEmptyStateComponent, VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
 import { VxBadgeComponent, type VxTone } from '../../../shared/components/badge';
 import { VxPaymentCardComponent } from '../../../shared/components/payment-card';
@@ -81,7 +81,7 @@ export class BillingPage implements OnInit {
    */
   hasActiveSubscription = computed(() => {
     const sub = this.overview()?.subscription;
-    return !!sub && sub.managedBy === 'provider' && ['active', 'trialing', 'past_due'].includes(sub.status);
+    return !!sub && sub.managedBy === 'provider' && SubscriptionStanding.IN_FORCE.has(sub.status);
   });
 
   /** The company this one is billed through; its plan, card and invoices are managed there. */
@@ -247,8 +247,8 @@ export class BillingPage implements OnInit {
 
   /** Paying, or owed something: what a subscription's status asks of the reader. */
   statusTone(status: string): VxTone {
-    if (status === 'active' || status === 'trialing') return 'ok';
-    return status === 'past_due' || status === 'unpaid' ? 'warning' : 'neutral';
+    if (SubscriptionStanding.GOOD_STANDING.has(status)) return 'ok';
+    return SubscriptionStanding.IN_ARREARS.has(status) ? 'warning' : 'neutral';
   }
 
   /** What an invoice was for: the provider's own description, or the reader's words for one. */

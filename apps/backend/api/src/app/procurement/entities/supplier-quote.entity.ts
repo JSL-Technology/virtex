@@ -1,15 +1,9 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { SupplierQuoteStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { PurchaseRfq } from './purchase-rfq.entity';
-
-export enum SupplierQuoteStatus {
-  RECEIVED = 'RECEIVED',
-  AWARDED = 'AWARDED',
-  /** Another quotation won. */
-  DECLINED = 'DECLINED',
-}
 
 /**
  * A supplier's answer to a request for quotation (CMP-15): its price per line, how long it holds,

@@ -1,7 +1,8 @@
 import type { EntityManager } from 'typeorm';
+import { VendorBillStatus } from '@virtex/shared/types';
 
 import { roundToCurrency } from '../common/money';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
 
 /** What a posted bill made payable to the supplier: its total less what was withheld from them. */
 export function billPayable(

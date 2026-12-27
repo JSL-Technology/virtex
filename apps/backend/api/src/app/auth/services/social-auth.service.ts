@@ -2,12 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { ActionType, UserStatus } from '@virtex/shared/types';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { SocialUser } from '../interfaces/social-user.interface';
 import { UsersService } from '../../users/users.service';
 import { SecurityAnalysisService } from './security-analysis.service';
 import { AuditTrailService } from '../../audit/audit.service';
-import { ActionType } from '../../audit/entities/audit-log.entity';
 import { TokenService } from './token.service';
 import { ConflictError, UnauthorizedError } from '../../i18n/localized.exception';
 

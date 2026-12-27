@@ -1,7 +1,8 @@
+import type { BillingManager } from '@virtex/shared/types';
 import type { Organization } from '../organizations/entities/organization.entity';
 import { SaasService } from '../saas/saas.service';
 import { minorUnitFactor } from '../saas/saas.config';
-import type { BillingManager, BillingOverview } from './payment-gateway.port';
+import type { BillingOverview } from './payment-gateway.port';
 
 /**
  * The billing overview as this product's own records have it, with nothing read from a provider.

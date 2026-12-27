@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import type { FiscalSubmissionStatus, PaperDocumentKind, ReplacementState, UnreceivedCause } from '@virtex/shared/types';
+import { FiscalSubmission } from '../entities/fiscal-submission.entity';
 import { FiscalContingency } from '../entities/fiscal-contingency.entity';
-import { UnreceivedCause } from '../entities/fiscal-submission-rejection.entity';
 import { FiscalRangeService } from './fiscal-range.service';
 import { FiscalRejectionService, RejectedDocumentRef } from './fiscal-rejection.service';
 import { FiscalSubmissionService, visibleSubmission, VisibleSubmission } from './fiscal-submission.service';
@@ -14,12 +14,10 @@ import {
   NO_PAPER_DOCUMENTS,
   PAPER_DOCUMENT_COLUMNS,
   PaperDocumentCounts,
-  PaperDocumentKind,
   paperDocumentOf,
   PaperDocumentRef,
   PaperDocumentRow,
   readPaperDocuments,
-  ReplacementState,
 } from './contingency-paper-documents';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import { BadRequestError, ConflictError, isLocalizedError, NotFoundError } from '../../i18n/localized.exception';

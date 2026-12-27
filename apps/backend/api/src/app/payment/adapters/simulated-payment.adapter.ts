@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
+import { BillingPeriod, SubscriptionStanding } from '@virtex/shared/types';
 import {
   BillingInvoice,
   BillingOverview,
@@ -15,8 +16,7 @@ import {
 } from '../payment-gateway.port';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { SaasService } from '../../saas/saas.service';
-import type { BillingPeriod } from '../../saas/enums/billing-period.enum';
-import { PlanChangeReason, SubscriptionStanding } from '../../saas/plan-change';
+import { PlanChangeReason } from '../../saas/plan-change';
 import { BadRequestError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import { isDevLikeEnvironment } from '../../config/environment';
 import { BillingStateService } from '../billing-state.service';

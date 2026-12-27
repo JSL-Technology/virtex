@@ -1,6 +1,7 @@
-import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
-import { Invoice, InvoiceStatus, InvoiceType } from './entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from './entities/invoice-line-item.entity';
+import { FiscalSubmissionStatus, InvoiceStatus, InvoiceType, TaxTreatment } from '@virtex/shared/types';
+import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
+import { Invoice } from './entities/invoice.entity';
+import { InvoiceLineItem } from './entities/invoice-line-item.entity';
 import { InvoicesService } from './invoices.service';
 
 /**

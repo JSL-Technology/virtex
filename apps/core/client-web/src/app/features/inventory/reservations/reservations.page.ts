@@ -4,16 +4,12 @@ import { RouterLink } from '@angular/router';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { StockReservationStatus, StockReservationStatusValue } from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { StockSourcePipe } from '../data/stock-source';
 import { VxPagerComponent } from '../../../shared/components/pager';
-import {
-  STOCK_RESERVATION_STATUSES,
-  StockReservationRow,
-  StockReservationStatus,
-  StockService,
-} from '../data/stock.service';
+import { StockReservationRow, StockService } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { refreshable } from '../../../core/http/reads/refreshable';
@@ -47,7 +43,7 @@ export class StockReservationsPage implements OnInit {
   readonly sourceType = input<string>();
   readonly sourceId = input<string>();
 
-  protected readonly statuses = STOCK_RESERVATION_STATUSES;
+  protected readonly statuses = Object.values(StockReservationStatus);
 
   protected readonly rowsRead = refreshable(
     () =>
@@ -70,7 +66,7 @@ export class StockReservationsPage implements OnInit {
   readonly total = computed(() => this.rowsRead.latest()?.total ?? 0);
   readonly page = signal(1);
   readonly limit = signal(100);
-  readonly status = signal<StockReservationStatus | 'ALL'>('OPEN');
+  readonly status = signal<StockReservationStatusValue | 'ALL'>('OPEN');
   readonly warehouseFilter = signal('');
 
   readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
@@ -102,7 +98,7 @@ export class StockReservationsPage implements OnInit {
     return `inventory.reservations.source.${type}`;
   }
 
-  protected statusKey(status: StockReservationStatus): string {
+  protected statusKey(status: StockReservationStatusValue): string {
     return `inventory.reservations.status.${status.toLowerCase()}`;
   }
 

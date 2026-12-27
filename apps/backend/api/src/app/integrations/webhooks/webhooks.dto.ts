@@ -1,8 +1,7 @@
 import { Transform } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
-import { CREDENTIAL_OVERLAP_HOURS, INTEGRATION_EVENT_TYPES, IntegrationEventType } from '@virtex/shared/types';
+import { CREDENTIAL_OVERLAP_HOURS, INTEGRATION_EVENT_TYPES, IntegrationEventType, WebhookDeliveryStatus } from '@virtex/shared/types';
 import { CursorQueryDto } from '../../common/public-api/cursor-page';
-import { WebhookDeliveryStatus } from './webhook-delivery.entity';
 
 const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 

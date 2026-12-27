@@ -2,15 +2,16 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@a
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, Plus } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { PurchaseAgreementStatusValue } from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
-import { AgreementStatus, PurchaseAgreement, PurchasingService } from '../data/purchasing.service';
+import { PurchaseAgreement, PurchasingService } from '../data/purchasing.service';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
-export const AGREEMENT_TONE: Record<AgreementStatus, VxTone> = { DRAFT: 'neutral', ACTIVE: 'ok', CLOSED: 'info', CANCELLED: 'danger' };
+export const AGREEMENT_TONE: Record<PurchaseAgreementStatusValue, VxTone> = { DRAFT: 'neutral', ACTIVE: 'ok', CLOSED: 'info', CANCELLED: 'danger' };
 
 /**
  * Purchase agreements — blanket orders (audit 2026-11-07, CMP-15): the prices agreed with each

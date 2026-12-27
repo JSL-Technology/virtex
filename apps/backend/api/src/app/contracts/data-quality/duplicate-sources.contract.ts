@@ -1,14 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { RecordDestinationType } from '@virtex/shared/types';
-
-/**
- * The master records data-quality checks for duplicates, offered by the modules that own them.
- *
- * Customers belong to sales, suppliers to purchasing, products to inventory; the duplicate check
- * reads all three without importing any — each registers a source here, with the permissions that
- * guard reading and editing its records, exactly as datasets register for import and export.
- */
-export type DuplicateEntityType = 'CUSTOMER' | 'SUPPLIER' | 'PRODUCT';
+import type { RecordDestinationType, DuplicateEntityType } from '@virtex/shared/types';
 
 export interface DuplicateRecord {
   id: string;

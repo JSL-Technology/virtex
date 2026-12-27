@@ -1,5 +1,6 @@
+import { FiscalEnvironment } from '@virtex/shared/types';
 import { FiscalRegimeSettingsService } from './fiscal-regime-settings.service';
-import { FiscalEnvironment, FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
+import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 
 /**
  * The environment card's view (audit 2026-12-13, F-01 and A-04): the environment the company is in,

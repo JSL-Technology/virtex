@@ -1,6 +1,6 @@
 import { BrandingService } from '../../core/services/branding';
 import { LanguageService } from '../../core/services/language';
-import { ThemeService } from '../../core/services/theme';
+import { THEME_MODES, ThemeService } from '../../core/services/theme';
 import { ViewportService } from '../../core/services/viewport.service';
 import { TabStateService } from '../../core/tabs/tab-state.service';
 import { TabSearchService } from '../../core/tabs/tab-search.service';
@@ -253,7 +253,7 @@ export class MainLayout implements OnInit {
   /** Language and theme in the user menu (QA M-10). */
   protected readonly languageService = inject(LanguageService);
   protected readonly themeService = inject(ThemeService);
-  protected readonly THEME_MODES = ['light', 'dark', 'system'] as const;
+  protected readonly THEME_MODES = THEME_MODES;
   protected readonly router = inject(Router);
   private readonly location = inject(Location);
 

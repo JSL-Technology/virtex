@@ -1,10 +1,10 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { createTestOrganization, deleteTestOrganizations, describeWithDb, openTestDataSource } from '../../../common/database/testing/integration-db';
 import { IssuedFiscalNumbersRegistry } from '../../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../../../invoices/issued-fiscal-numbers.source';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from '../../entities/fiscal-document-event.entity';
-import { FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
 import { FiscalDocumentRange } from '../../entities/fiscal-document-range.entity';
 import { CertificateVaultService } from '../../services/certificate-vault.service';
 import { DgiiAuthService } from './dgii-auth.service';

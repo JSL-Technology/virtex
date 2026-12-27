@@ -1,10 +1,10 @@
 import { DataSource } from 'typeorm';
+import { ExchangeRateFeedStatus, ExchangeRateType } from '@virtex/shared/types';
 import { OfficialRateFeed, OfficialRateFormatError, RegisteredOfficialRateFeed } from '../markets';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
-import { ExchangeRateFeedState, ExchangeRateFeedStatus } from './entities/exchange-rate-feed.entity';
+import { ExchangeRateFeedState } from './entities/exchange-rate-feed.entity';
 import { ExchangeRateFeedRun } from './entities/exchange-rate-feed-run.entity';
-import { ExchangeRateType } from './entities/exchange-rate.entity';
 import { testExchangeRateResolver } from './exchange-rate-resolver.testing';
 import { OfficialRatesService, OfficialRateFeedRegistry } from './official-rates.service';
 import { OfficialRatesTransport, PublisherResponse } from './official-rates.transport';

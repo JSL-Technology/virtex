@@ -1,8 +1,7 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import type { CopilotChartType } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { AiConversation } from './ai-conversation.entity';
-
-export type AiChartType = 'line' | 'area' | 'column' | 'bar' | 'pie';
 
 /** Which part of a read tool's result a chart draws: the rows, the label of each, the series. */
 export interface AiChartMapping {
@@ -56,7 +55,7 @@ export class AiChart {
   title: string;
 
   @Column({ name: 'chart_type', type: 'varchar', length: 16 })
-  chartType: AiChartType;
+  chartType: CopilotChartType;
 
   @Column({ name: 'source_tool', type: 'varchar', length: 64 })
   sourceTool: string;

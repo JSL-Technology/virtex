@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { DataTransferFormat, DataTransferService } from '../api/data-transfer.service';
+import type { DataTransferFormat } from '@virtex/shared/types';
+import { DataTransferService } from '../api/data-transfer.service';
 import { saveFile } from '../files/browser-files';
 import { NotificationService } from '../services/notification';
 

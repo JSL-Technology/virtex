@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { DataSource, EntityMetadata } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
-import { FlowDocumentType } from './contracts/document-flow.contracts';
+import type { FlowDocumentType } from '@virtex/shared/types';
 import { EDGE_SPECS, EdgeSpec, NODE_SPECS, NodeSpec } from './document-flow.specs';
 
 /**

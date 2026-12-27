@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { InvoiceStatus, InvoiceType } from '@virtex/shared/types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, stateTestBooksCurrency } from './common/database/testing/integration-db';
 import { addDaysIso } from './common/dates';
 import { testOwed } from './owed.testing';
@@ -7,7 +8,7 @@ import { DashboardChartsService } from './dashboard/dashboard-charts.service';
 import { HeadlineFiguresService } from './dashboard/headline-figures.service';
 import { DatasheetVariablesService } from './datasheets/services/datasheet-variables.service';
 import { InvoiceLineItem } from './invoices/entities/invoice-line-item.entity';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from './invoices/entities/invoice.entity';
+import { CancellationMode, Invoice } from './invoices/entities/invoice.entity';
 import { organizationToday } from './organizations/contracts/fiscal-today.contract';
 import { ProfitabilityService } from './reports/profitability.service';
 import type { AuthenticatedUser } from './security/principal';

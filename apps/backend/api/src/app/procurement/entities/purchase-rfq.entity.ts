@@ -1,16 +1,8 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { RfqStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-export enum RfqStatus {
-  DRAFT = 'DRAFT',
-  /** Sent to the invited suppliers; their quotations are recorded against it. */
-  SENT = 'SENT',
-  /** One quotation won, and became a purchase order. */
-  AWARDED = 'AWARDED',
-  CANCELLED = 'CANCELLED',
-}
 
 /**
  * A request for quotation (audit 2026-11-07, CMP-15): what is needed, asked of several suppliers,

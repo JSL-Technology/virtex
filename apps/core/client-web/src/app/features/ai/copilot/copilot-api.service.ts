@@ -1,8 +1,18 @@
-import type { Destination, RecordDestinationType } from '@virtex/shared/types';
+import type { Destination } from '@virtex/shared/types';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, firstValueFrom } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import {
+  Consent,
+  CopilotChartType,
+  CopilotProposalChannel,
+  CopilotRole,
+  CopilotSourceUnavailable,
+  CopilotVerdict,
+  CopilotProposalStatus,
+  CopilotRecordType,
+  CSRF_HEADER,
+} from '@virtex/shared/types';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../../environments/environment';
 import { readCsrfCookie } from '../../../core/auth/csrf-token';
@@ -14,8 +24,6 @@ export interface CopilotConversation {
   updatedAt: string;
 }
 
-export type CopilotProposalStatus = 'PROPOSED' | 'CONFIRMED' | 'REJECTED' | 'FAILED' | 'EXPIRED';
-
 /** A draft the copilot prepared. Nothing exists in the ERP until the person confirms it. */
 export interface CopilotProposal {
   id: string;
@@ -25,7 +33,7 @@ export interface CopilotProposal {
   /** Proposed after the assistant read text written outside the company: worth a closer look. */
   afterExternalText?: boolean;
   /** Proposed in the assistant, or by an external agent over MCP. */
-  channel?: 'COPILOT' | 'MCP';
+  channel?: CopilotProposalChannel;
   status: CopilotProposalStatus;
   /** The draft that was created, once confirmed. */
   result: { destination: Destination; label: string } | null;
@@ -33,8 +41,6 @@ export interface CopilotProposal {
   createdAt?: string;
   decidedAt?: string | null;
 }
-
-export type CopilotChartType = 'line' | 'area' | 'column' | 'bar' | 'pie';
 
 /** What a chart shows, read by the server from a tool's own result. */
 export interface CopilotChartData {
@@ -54,23 +60,21 @@ export interface CopilotChart {
   /** Null when a pinned chart cannot be drawn now (see `unavailable`). */
   data: CopilotChartData | null;
   pinned: boolean;
-  unavailable?: 'not_allowed' | 'failed';
+  unavailable?: CopilotSourceUnavailable;
   createdAt: string;
 }
 
 /** A record an answer rests on, to open and check. */
 export interface CopilotSource {
   tool: string;
-  type: RecordDestinationType;
+  type: CopilotRecordType;
   id: string;
   label: string;
 }
 
-export type CopilotVerdict = 'UP' | 'DOWN' | 'REPORT';
-
 export interface CopilotEntry {
   seq: number;
-  role: 'user' | 'assistant';
+  role: CopilotRole;
   text: string;
   /** The tools an answer consulted: where its figures came from. */
   toolsUsed: string[];
@@ -245,7 +249,7 @@ export class CopilotApiService {
       'Accept-Language': this.locale.language(),
     };
     const csrf = readCsrfCookie();
-    if (csrf) headers['X-XSRF-TOKEN'] = csrf;
+    if (csrf) headers[CSRF_HEADER] = csrf;
     return fetch(`${this.url}/conversations/${conversationId}/messages`, {
       method: 'POST',
       credentials: 'include',

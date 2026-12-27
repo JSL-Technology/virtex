@@ -2,15 +2,16 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@a
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, Plus } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { RfqStatusValue } from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
-import { PurchasingService, Rfq, RfqStatus } from '../data/purchasing.service';
+import { PurchasingService, Rfq } from '../data/purchasing.service';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
-export const RFQ_TONE: Record<RfqStatus, VxTone> = { DRAFT: 'neutral', SENT: 'info', AWARDED: 'ok', CANCELLED: 'danger' };
+export const RFQ_TONE: Record<RfqStatusValue, VxTone> = { DRAFT: 'neutral', SENT: 'info', AWARDED: 'ok', CANCELLED: 'danger' };
 
 /**
  * Requests for quotation (audit 2026-11-07, CMP-15): what was asked of several suppliers, and where

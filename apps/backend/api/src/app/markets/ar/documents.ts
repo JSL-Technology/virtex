@@ -1,4 +1,5 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import type { InvoiceTypeValue } from '@virtex/shared/types';
 import type { MarketDocuments, MarketFiscalDocumentType, MarketNumbering } from '../contracts';
 import { CREDIT_NOTE_ONLY } from '../kit/documents';
 
@@ -34,11 +35,12 @@ const ISSUER_CLASS: Readonly<Record<string, 'A_OR_B' | 'C'>> = {
 };
 
 /** The comprobante codes of each class, by purpose (AFIP `CbteTipo`). */
-const CODES: Readonly<Record<'A' | 'B' | 'C', Readonly<Record<'INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE', string>>>> = {
+const CODES = {
   A: { INVOICE: '1', DEBIT_NOTE: '2', CREDIT_NOTE: '3' },
   B: { INVOICE: '6', DEBIT_NOTE: '7', CREDIT_NOTE: '8' },
   C: { INVOICE: '11', DEBIT_NOTE: '12', CREDIT_NOTE: '13' },
-};
+} as const satisfies Readonly<Record<string, Readonly<Record<InvoiceTypeValue, string>>>>;
+type InvoiceClass = keyof typeof CODES;
 
 /**
  * AFIP: the number is AFIP's own (`FECompUltimoAutorizado` + 1), read at transmission, so nothing is
@@ -53,9 +55,7 @@ const NUMBERING: MarketNumbering = {
   requestedType: 'CONFIRM',
   typeOf(document) {
     const original = document.original?.documentType ?? null;
-    const originalClass = original
-      ? (Object.entries(CODES).find(([, byPurpose]) => Object.values(byPurpose).includes(original))?.[0] as 'A' | 'B' | 'C' | undefined)
-      : undefined;
+    const originalClass = (Object.keys(CODES) as InvoiceClass[]).find((one) => Object.values<string>(CODES[one]).includes(original ?? ''));
     const issuer = ISSUER_CLASS[document.issuerFiscalProfile['condicionIva'] ?? ''];
     if (!issuer) return null;
     const buyerRegistered = document.buyer.fiscalAttributes?.['condicionIva'] === '1';

@@ -1,4 +1,5 @@
 import { roundTyped, toCents } from '@virtex/shared/money';
+import type { ProductKindValue } from '@virtex/shared/types';
 
 import type { CatalogueItem } from '../core/pos-api.service';
 import { round2, sum } from './money';
@@ -29,7 +30,7 @@ export interface CartLine {
   quantity: number;
   /** The server-resolved rate (`CatalogueItem.taxRate`). */
   taxRate: number;
-  kind: 'GOOD' | 'SERVICE';
+  kind: ProductKindValue;
   /** On hand when the catalogue was last loaded; a service has no limit. */
   stock: number;
   /** What `price` is derived from at each quantity; see {@link unitPriceAt}. */

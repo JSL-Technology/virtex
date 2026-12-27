@@ -2,10 +2,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { CustomerStatus } from '@virtex/shared/types';
 import { Lead } from '../entities/lead.entity';
 import { CreateLeadDto } from '../dto/create-lead.dto';
 import { Opportunity } from '../entities/opportunity.entity';
-import { Customer, CustomerStatus } from '../../customers/entities/customer.entity';
+import { Customer } from '../../customers/entities/customer.entity';
 import { NotFoundError } from '../../i18n/localized.exception';
 
 @Injectable()

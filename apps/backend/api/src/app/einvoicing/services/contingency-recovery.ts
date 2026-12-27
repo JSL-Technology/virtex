@@ -1,4 +1,3 @@
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 
 /**
  * Sending what was owed while the authority could not be reached, the way the authority asks (R-09).
@@ -28,6 +27,8 @@ import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
  * In every mode, nothing issued after an owed document that is not due yet goes before it, and a
  * document issued while others are owed waits behind them (`RunOptions.inQueueOrder`).
  */
+
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 
 /** How many of the oldest owed documents are sent before the authority has decided on one. */
 export const RECOVERY_PROBES = 3;

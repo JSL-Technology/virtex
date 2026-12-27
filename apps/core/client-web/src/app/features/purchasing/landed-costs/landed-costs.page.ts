@@ -13,12 +13,12 @@ import { NotificationService } from '../../../core/services/notification';
 import {
   GoodsReceiptRow,
   LandedCostApplication,
-  LandedCostMethod,
   LandedCostType,
   PurchasingService,
 } from '../data/purchasing.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { sumAmounts } from '@virtex/shared/money';
+import { LandedCostAllocationMethod, LandedCostAllocationMethodValue } from '@virtex/shared/types';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
@@ -56,9 +56,9 @@ export class LandedCostsPage implements OnInit {
   readonly types = computed<LandedCostType[]>(() => this.costsRead.value()?.types ?? []);
   readonly applied = computed<LandedCostApplication[]>(() => this.costsRead.value()?.applied ?? []);
   readonly receipts = computed<GoodsReceiptRow[]>(() => this.costsRead.value()?.receipts.items ?? []);
-  readonly methods: LandedCostMethod[] = ['VALUE', 'QUANTITY', 'WEIGHT', 'VOLUME'];
+  readonly methods: LandedCostAllocationMethodValue[] = Object.values(LandedCostAllocationMethod);
 
-  readonly typeDraft = signal<{ name: string; allocationMethod: LandedCostMethod; glAccountId: string | null }>({
+  readonly typeDraft = signal<{ name: string; allocationMethod: LandedCostAllocationMethodValue; glAccountId: string | null }>({
     name: '',
     allocationMethod: 'VALUE',
     glAccountId: null,
@@ -93,7 +93,7 @@ export class LandedCostsPage implements OnInit {
     return this.types().find((type) => type.id === id)?.name ?? '—';
   }
 
-  patchType(patch: Partial<{ name: string; allocationMethod: LandedCostMethod; glAccountId: string | null }>): void {
+  patchType(patch: Partial<{ name: string; allocationMethod: LandedCostAllocationMethodValue; glAccountId: string | null }>): void {
     this.typeDraft.update((draft) => ({ ...draft, ...patch }));
   }
 

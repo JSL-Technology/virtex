@@ -2,7 +2,7 @@ import { RecordDependents } from '../../../core/services/safe-delete.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import { Consent, SupplierBankAccountTypeValue } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { Supplier, SupplierBankAccount } from '../../../core/models/supplier.model';
 import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
@@ -34,7 +34,7 @@ export class SuppliersService {
   /** Re-authenticates (step-up): changing where a supplier is paid is resolved by the interceptor. */
   addBankAccount(
     id: string,
-    account: { bankName: string; accountNumber: string; accountType: 'CHECKING' | 'SAVINGS'; accountHolder?: string | null; isDefault?: boolean },
+    account: { bankName: string; accountNumber: string; accountType: SupplierBankAccountTypeValue; accountHolder?: string | null; isDefault?: boolean },
     supplier: string,
   ): Observable<SupplierBankAccount> {
     return this.http.post<SupplierBankAccount>(`${this.apiUrl}/${id}/bank-accounts`, account, authorizing('add_supplier_account', { supplier, account_number: `${account.bankName} · ${account.accountNumber}` }));

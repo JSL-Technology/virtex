@@ -19,12 +19,16 @@ test('the values of an enum, a union, a list and the names of a table', () => {
     export const KINDS = ['a', 'b'] as const;
     export type Kind = (typeof KINDS)[number];
     const TONES = { ok: 'success', 'not-ok': 'danger' } satisfies Record<string, string>;
-    type Tone = keyof typeof TONES;`);
+    type Tone = keyof typeof TONES;
+    export type StatusValue = \`\${Status}\`;
+    export const MORE = [...KINDS, 'c'] as const;`);
   assert.deepEqual(found.get('Status'), ['DRAFT', 'SENT']);
   assert.deepEqual(found.get('Reason'), ['late', 'lost', 'broken']);
   assert.deepEqual(found.get('Kind'), ['a', 'b']);
   assert.deepEqual(found.get('Tone'), ['ok', 'not-ok']);
   assert.deepEqual(found.get('TONES.*'), ['success', 'danger']);
+  assert.deepEqual(found.get('StatusValue'), ['DRAFT', 'SENT']);
+  assert.deepEqual(found.get('MORE'), ['a', 'b', 'c']);
 });
 
 test('the field of an interface or a class', () => {
@@ -41,6 +45,8 @@ test('what cannot be listed is not half listed: an open type, a type of another 
     type Open = 'a' | string;
     type Partly = 'a' | Elsewhere;
     type Loop = 'a' | Loop;
-    const SPREAD = { ...Elsewhere, b: 1 };`);
-  for (const name of ['Open', 'Partly', 'Loop', 'SPREAD']) assert.equal(found.has(name), false, name);
+    const SPREAD = { ...Elsewhere, b: 1 };
+    const LONGER = [...Elsewhere, 'b'];
+    type Dated = \`\${Elsewhere}-day\`;`);
+  for (const name of ['Open', 'Partly', 'Loop', 'SPREAD', 'LONGER', 'Dated']) assert.equal(found.has(name), false, name);
 });

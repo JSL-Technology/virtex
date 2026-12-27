@@ -1,7 +1,7 @@
 import { EntityManager } from 'typeorm';
-import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
-import { TaxpayerType } from '../../../markets';
+import { InvoiceType, TaxpayerType, TaxTreatment } from '@virtex/shared/types';
+import { Invoice } from '../../../invoices/entities/invoice.entity';
+import { InvoiceLineItem } from '../../../invoices/entities/invoice-line-item.entity';
 import { DgiiRegimeAdapter } from './dgii.adapter';
 import { dgiiBuyerIdentification, dgiiCountryName } from './dgii-buyer';
 import { EcfXmlBuilderService } from './ecf-xml-builder.service';

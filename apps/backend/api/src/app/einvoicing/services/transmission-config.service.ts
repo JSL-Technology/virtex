@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
+import type { CredentialScheme } from '@virtex/shared/types';
 import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { BadRequestError } from '../../i18n/localized.exception';
@@ -24,7 +25,7 @@ export interface TransmissionSettingsView {
   transmissionEndpoint: string | null;
   statusEndpoint: string | null;
   soapAction: string | null;
-  credentialScheme: 'BEARER' | 'BASIC' | null;
+  credentialScheme: CredentialScheme | null;
   hasCredential: boolean;
   credentialUpdatedAt: Date | null;
   configured: boolean;
@@ -34,7 +35,7 @@ export interface TransmissionSettingsInput {
   transmissionEndpoint?: string | null;
   statusEndpoint?: string | null;
   soapAction?: string | null;
-  credentialScheme?: 'BEARER' | 'BASIC' | null;
+  credentialScheme?: CredentialScheme | null;
   /** A token (BEARER), or `user:password` (BASIC). Write-only. `null` removes it. */
   credential?: string | null;
 }
@@ -166,6 +167,6 @@ export class TransmissionConfigService {
   }
 }
 
-function authorizationHeader(scheme: 'BEARER' | 'BASIC', secret: string): string {
+function authorizationHeader(scheme: CredentialScheme, secret: string): string {
   return scheme === 'BEARER' ? `Bearer ${secret}` : `Basic ${Buffer.from(secret, 'utf8').toString('base64')}`;
 }

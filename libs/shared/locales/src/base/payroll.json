@@ -1046,6 +1046,26 @@
     "en": "Inputs saved.",
     "pt": "Variáveis salvas."
   },
+  "payroll.runs.line_kind.earning": {
+    "es": "Ingreso",
+    "en": "Earning",
+    "pt": "Rendimento"
+  },
+  "payroll.runs.line_kind.employee_deduction": {
+    "es": "Deducción",
+    "en": "Deduction",
+    "pt": "Desconto"
+  },
+  "payroll.runs.line_kind.employer_contribution": {
+    "es": "Aporte patronal",
+    "en": "Employer contribution",
+    "pt": "Encargo patronal"
+  },
+  "payroll.runs.line_kind.informational": {
+    "es": "Informativa",
+    "en": "For information",
+    "pt": "Informativa"
+  },
   "payroll.runs.month_invalid": {
     "en": "Choose a valid month for the payroll.",
     "es": "Elige un mes válido para la nómina.",

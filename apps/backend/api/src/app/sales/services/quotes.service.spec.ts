@@ -1,5 +1,6 @@
+import { QuoteStatus } from '@virtex/shared/types';
 import { QuotesService } from './quotes.service';
-import { Quote, QuoteStatus } from '../entities/quote.entity';
+import { Quote } from '../entities/quote.entity';
 import { QuoteLine } from '../entities/quote-line.entity';
 import { CreateQuoteDto } from '../dto/create-quote.dto';
 

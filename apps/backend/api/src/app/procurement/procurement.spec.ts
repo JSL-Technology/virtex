@@ -1,13 +1,13 @@
 import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
+import { GoodsReceiptStatus, PurchaseOrderStatus, PurchaseRequisitionStatus, SupplierStatus } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
-import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
-import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
-import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
+import { Supplier } from '../suppliers/entities/supplier.entity';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
+import { PurchaseOrder } from './entities/purchase-order.entity';
 import { ProcurementService } from './procurement.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { GoodsReceiptsService } from './goods-receipts.service';
-import { GoodsReceiptStatus } from './entities/purchase-order-receipt.entity';
 import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 
 /**

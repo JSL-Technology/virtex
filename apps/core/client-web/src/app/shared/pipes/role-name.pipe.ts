@@ -1,8 +1,6 @@
 import { Pipe, PipeTransform, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-
-/** The roles the platform seeds for every tenant, by stored name. */
-export const SYSTEM_ROLE_NAMES = ['ADMINISTRATOR', 'ACCOUNTANT', 'SELLER', 'MEMBER'] as const;
+import { RoleEnum } from '@virtex/shared/types';
 
 /**
  * A role's name in the reader's language: the platform's own roles are stored by an identifier
@@ -13,7 +11,7 @@ export const SYSTEM_ROLE_NAMES = ['ADMINISTRATOR', 'ACCOUNTANT', 'SELLER', 'MEMB
 export function roleLabel(translate: TranslateService, name: string | null | undefined): string {
   if (!name) return translate.instant('user.role.no_role');
   const upper = name.toUpperCase();
-  if ((SYSTEM_ROLE_NAMES as readonly string[]).includes(upper)) {
+  if ((Object.values(RoleEnum) as readonly string[]).includes(upper)) {
     return translate.instant(`user.role.${upper.toLowerCase()}`);
   }
   return name;

@@ -1,36 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import { Consent, CertificateHolderKind, CounterpartyDeliveryStatusValue, FiscalSubmissionStatusValue, ReceivedAnswerVerdict } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 import { authorizing } from './step-up-actions';
 import type { FiscalRefusal } from './invoices';
-import type { ReceivedAnswerVerdict } from './accounts-payable';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
-
-/**
- * Where a document stands with its authority. One vocabulary for every market: the Dominican e-CF
- * had states of its own while six other regimes shared another set.
- *
- * `CONTINGENCY` is a document issued while the authority could not be reached — the sale happened
- * and the number is spent, so it is owed and retried. `ACCEPTED_WITH_OBSERVATIONS` is an
- * authority's own third verdict («Aceptado Condicional»): the document stands and the observations
- * are the taxpayer's to read. `UNKNOWN` is a document that may be at the authority and whose fate
- * nobody knows yet (a timeout, a lost answer): it is never resent blind — it is asked about, and
- * where the authority offers nothing to ask, a person reconciles it (audit 2026-12-13, H-02).
- * `WITHDRAWN` is a document the authority never received, annulled without being sent (QA-05).
- */
-export type FiscalSubmissionStatus =
-  | 'PENDING'
-  | 'NOT_CONFIGURED'
-  | 'SENT'
-  | 'CONTINGENCY'
-  | 'ACCEPTED'
-  | 'ACCEPTED_WITH_OBSERVATIONS'
-  | 'REJECTED'
-  | 'UNKNOWN'
-  | 'ERROR'
-  | 'WITHDRAWN';
 
 /**
  * A notice of this application's about a document (QA-25): a catalogue key and its data, with how
@@ -60,7 +35,7 @@ export interface FiscalSubmissionView {
   regime: string;
   fiscalNumber: string | null;
   documentType: string | null;
-  status: FiscalSubmissionStatus;
+  status: FiscalSubmissionStatusValue;
   documentKey: string | null;
   trackingId: string | null;
   verificationUrl: string | null;
@@ -100,7 +75,7 @@ export interface FiscalCertificateView {
   /** The identifier the certificate was issued to, without separators. */
   holderTaxId?: string | null;
   /** `company`: issued to the company's identifier. `person`: to a natural person's. */
-  holderKind?: 'company' | 'person' | null;
+  holderKind?: CertificateHolderKind | null;
   /** The name of that identifier in the regime's market: `RNC`, `Cédula`, `RFC`, `NIT`… */
   holderIdLabel?: string | null;
   /** The tax authority the certificate signs for: `DGII`, `SAT`, `DIAN`… */
@@ -113,16 +88,13 @@ export interface FiscalCertificateView {
   createdAt: string;
 }
 
-/** Where the delivery of a filed document to the buyer's electronic receptor stands (N-01). */
-export type CounterpartyDeliveryStatus = 'PENDING' | 'DELIVERED' | 'NOT_RECEIVED' | 'NOT_ELECTRONIC' | 'SKIPPED' | 'FAILED';
-
 export interface CounterpartyDeliveryView {
   id: string;
   submissionId: string;
   fiscalNumber: string;
   counterpartyTaxId: string | null;
   counterpartyName: string | null;
-  status: CounterpartyDeliveryStatus;
+  status: CounterpartyDeliveryStatusValue;
   endpointHost: string | null;
   reasonCode: string | null;
   acknowledgementVerified: boolean | null;

@@ -1,11 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { EntityManager } from 'typeorm';
-import { RECEIPT_SETTLEMENT_KINDS, type ReceiptSettlementKind } from '@virtex/shared/types';
+import { RECEIPT_SETTLEMENT_KINDS, type ReceiptSettlementKind, CustomerPaymentStatus } from '@virtex/shared/types';
 import { toIsoDate } from '../../common/dates';
 import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
 import { publishIntegrationEvent } from '../../shared/integration-events/publish-integration-event';
 import { CustomerPaymentLine } from '../entities/customer-payment-line.entity';
-import { CustomerPayment, CustomerPaymentStatus } from '../entities/customer-payment.entity';
+import { CustomerPayment } from '../entities/customer-payment.entity';
 
 const nullableText = { type: String, nullable: true } as const;
 

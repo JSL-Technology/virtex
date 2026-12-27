@@ -14,7 +14,7 @@ import { VxDialogComponent } from '../../shared/components/dialog';
 import { KeyboardScrollDirective } from '../../shared/directives/keyboard-scroll.directive';
 import { PinnedChartsComponent } from '../ai/copilot/pinned-charts.component';
 import { BoardService } from './board/board.service';
-import { addCard, changeCard, moveCard, removeCard, tidy } from './board/board-layout';
+import { addCard, changeCard, type BoardDirection, moveCard, removeCard, tidy } from './board/board-layout';
 import { BOARD_COLUMNS, INDICATORS, INDICATOR_IDS, type ChartType, type IndicatorId, type PlacedIndicator } from './board/indicator-catalogue';
 import { IndicatorsStore } from './data/indicators.store';
 import { IndicatorCardComponent } from './widgets/indicator-card.component';
@@ -131,7 +131,7 @@ export class DashboardPage implements OnInit, TabAware {
       this.board.change(next);
       this.focusAfter(`[data-adjust="${id}"]`);
     };
-    const move = (direction: 'up' | 'down' | 'left' | 'right') => () => apply(moveCard(this.board.board(), id, direction));
+    const move = (direction: BoardDirection) => () => apply(moveCard(this.board.board(), id, direction));
     const resize = (change: Partial<PlacedIndicator>) => () => apply(changeCard(this.board.board(), id, change));
     const sections: MenuSection[] = [];
     if (indicator.kind === 'chart' && indicator.types.length > 1) {

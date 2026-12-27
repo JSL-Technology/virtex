@@ -2,6 +2,7 @@ import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DataSource, LessThan } from 'typeorm';
+import { ActionType } from '@virtex/shared/types';
 import { JournalEntry, JournalEntryStatus } from './entities/journal-entry.entity';
 import { JournalEntriesService } from './journal-entries.service';
 import {
@@ -11,7 +12,6 @@ import {
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { toIsoDate } from '../chart-of-accounts/account-balances.service';
 
 /**

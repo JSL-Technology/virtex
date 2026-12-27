@@ -5,16 +5,16 @@ import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contr
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
 import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
-import { VendorBillLine, VendorBillLineNature } from './entities/vendor-bill-line.entity';
+import { VendorBillLine } from './entities/vendor-bill-line.entity';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, IsNull, DataSource, EntityManager, FindOperator } from 'typeorm';
-import { MatchException, VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { MatchException, VendorBill } from './entities/vendor-bill.entity';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { UpdateVendorBillDto } from './dto/update-vendor-bill.dto';
 import { QuoteVendorBillDto, type VendorBillQuote } from './dto/quote-vendor-bill.dto';
 import { PayVendorBillsDto } from './dto/pay-vendor-bills.dto';
-import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
+import { PaymentBatch } from './entities/payment-batch.entity';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { assertRecordable, VendorBillFiguresService, type BillFigureLine, type BillFigures } from './vendor-bill-figures.service';
@@ -27,13 +27,11 @@ import { AfterCommit } from '../contracts/transactions/after-commit.contract';
 import type { VendorBillPostedEvent, VendorBillVoidedEvent } from './events/vendor-bill.events';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
-import { PurchaseOrderStatus } from '../procurement/entities/purchase-order.entity';
 import {
   CreateJournalEntryDto,
   CreateJournalEntryLineDto,
 } from '../journal-entries/dto/create-journal-entry.dto';
 import { WorkflowsService } from '../workflows/workflows.service';
-import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { resolveAccountByRole } from './payables-accounts';
@@ -71,7 +69,7 @@ import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type Agi
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
-import { isOwedBill } from '@virtex/shared/types';
+import { isOwedBill, DocumentTypeForApproval, PaymentBatchStatus, PurchaseOrderStatus, VendorBillLineNature, VendorBillStatus } from '@virtex/shared/types';
 import { billPayable, restateBillBalance } from './vendor-bill-balance';
 import { PAYABLES } from './contracts/payables.contract';
 import { balanceInBooks } from '../shared/database/owed-documents';

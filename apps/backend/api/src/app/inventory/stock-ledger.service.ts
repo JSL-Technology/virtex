@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager, QueryFailedError } from 'typeorm';
-import { Product, ProductKind } from './entities/product.entity';
-import { StockMovement, StockMovementType } from '../supply-chain/entities/stock-movement.entity';
+import { ProductKind, StockMovementType, StockReservationStatus } from '@virtex/shared/types';
+import { Product } from './entities/product.entity';
+import { StockMovement } from '../supply-chain/entities/stock-movement.entity';
 import { StockLevel } from '../supply-chain/entities/stock-level.entity';
-import { StockReservation, StockReservationStatus } from './entities/stock-reservation.entity';
+import { StockReservation } from './entities/stock-reservation.entity';
 import { StockLot } from './entities/stock-lot.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { branchDefaultWarehouseId } from '../organizations/contracts/branch.contract';

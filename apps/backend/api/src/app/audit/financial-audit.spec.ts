@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { ActionType } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { BankAccount } from '../treasury/entities/bank-account.entity';
@@ -10,7 +11,7 @@ import {
   AccountType,
 } from '../chart-of-accounts/enums/account-enums';
 import { Budget } from '../budgets/entities/budget.entity';
-import { AuditLog, ActionType } from './entities/audit-log.entity';
+import { AuditLog } from './entities/audit-log.entity';
 import { FinancialAuditSubscriber } from './financial-audit.subscriber';
 import { AuditTrailService } from './audit.service';
 

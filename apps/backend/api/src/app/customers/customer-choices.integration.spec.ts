@@ -1,8 +1,9 @@
 import type { DataSource } from 'typeorm';
+import { CustomerStatus } from '@virtex/shared/types';
 
 import { createTestOrganization, deleteTestOrganizations, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { CustomerChoicesService } from './customer-choices.service';
-import { Customer, CustomerStatus } from './entities/customer.entity';
+import { Customer } from './entities/customer.entity';
 
 /** A new document names a customer in use; an old one still says whose it is (audit 2026-12-27, FU-47). */
 describeWithDb('the customers a field offers', () => {

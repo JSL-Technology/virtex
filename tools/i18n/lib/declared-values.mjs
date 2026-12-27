@@ -13,7 +13,8 @@ import ts from 'typescript';
  *
  *   enum OrderStatus { DRAFT = 'DRAFT' }            its values
  *   type State = 'on' | 'off' | OtherInTheFile      its members, and those of the types it names there
- *   const REASONS = ['a', 'b'] as const             its elements
+ *   const REASONS = ['a', 'b'] as const             its elements, and those of a list it is made from (`...OTHERS`)
+ *   type Value = `${OrderStatus}`                   the values of the enum
  *   const LABELS = { a: 'x', b: 'y' }               its properties; `LABELS.*`, what they hold
  *   interface Run { trigger: 'manual' | 'event' }   Run.trigger, and the same of a class
  */
@@ -61,7 +62,16 @@ export function valuesIn(file) {
     if (ts.isIndexedAccessTypeNode(node)) return read(node.objectType, seen);
     if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.KeyOfKeyword) return read(node.type, seen);
     if (ts.isTypeQueryNode(node) && ts.isIdentifier(node.exprName)) return named(node.exprName.text, seen);
-    if (ts.isArrayLiteralExpression(node)) return all(node.elements, (element) => { const value = literal(element); return value === null ? null : [value]; });
+    if (ts.isArrayLiteralExpression(node)) {
+      return all(node.elements, (element) => {
+        //  `[...OTHERS, 'one more']`: a list made from another of the same file.
+        if (ts.isSpreadElement(element)) return ts.isIdentifier(element.expression) ? named(element.expression.text, seen) : null;
+        const value = literal(element);
+        return value === null ? null : [value];
+      });
+    }
+    //  `${Status}`: the values of an enum as plain text, the way they travel.
+    if (ts.isTemplateLiteralTypeNode(node)) return !node.head.text && node.templateSpans.length === 1 && !node.templateSpans[0].literal.text ? read(node.templateSpans[0].type, seen) : null;
     if (ts.isObjectLiteralExpression(node)) {
       return all(node.properties, (property) => {
         const name = property.name;

@@ -1,12 +1,18 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Consent, IntegrationEventType, OutboundFailure, PublicApiScope } from '@virtex/shared/types';
+import {
+  Consent,
+  IntegrationEventType,
+  OutboundFailure,
+  PublicApiScope,
+  ApiKeyStatus,
+  WebhookDeliveryStatusValue,
+  WebhookDisabledReasonValue,
+  WebhookEndpointStatusValue,
+} from '@virtex/shared/types';
 import { Observable } from 'rxjs';
 import { authorizing } from '../../../core/services/step-up-actions';
 import { environment } from '../../../../environments/environment';
-
-/** `OWNER_WITHOUT_ACCESS`: live, but it stands for someone who no longer works in this company. */
-export type ApiKeyStatus = 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'OWNER_WITHOUT_ACCESS';
 
 export interface ApiKeyView {
   id: string;
@@ -33,16 +39,14 @@ export interface IssuedApiKey {
   token: string;
 }
 
-export type WebhookStatus = 'ACTIVE' | 'PAUSED' | 'DISABLED';
-
 export interface WebhookView {
   id: string;
   name: string;
   url: string;
   events: IntegrationEventType[];
-  status: WebhookStatus;
+  status: WebhookEndpointStatusValue;
   /** Why the product stopped it: the server said that address is gone, or never answered. */
-  disabledReason: 'GONE' | 'UNREACHABLE' | null;
+  disabledReason: WebhookDisabledReasonValue | null;
   disabledAt: string | null;
   failingSince: string | null;
   lastSuccessAt: string | null;
@@ -67,8 +71,6 @@ export interface IssuedWebhookSecret {
   secret: string;
 }
 
-export type DeliveryStatus = 'PENDING' | 'DELIVERED' | 'FAILED';
-
 export interface DeliveryAttempt {
   at: string;
   durationMs: number;
@@ -81,7 +83,7 @@ export interface DeliveryView {
   id: string;
   eventId: string;
   type: string;
-  status: DeliveryStatus;
+  status: WebhookDeliveryStatusValue;
   createdAt: string;
   nextAttemptAt: string | null;
   lastAttempt: DeliveryAttempt | null;
@@ -157,7 +159,7 @@ export class IntegrationsService {
     return this.http.post<{ deliveryId: string }>(`${this.api}/webhooks/${id}/test`, {});
   }
 
-  deliveries(id: string, query: { status?: DeliveryStatus | null; cursor?: string | null }): Observable<DeliveryPage> {
+  deliveries(id: string, query: { status?: WebhookDeliveryStatusValue | null; cursor?: string | null }): Observable<DeliveryPage> {
     let params = new HttpParams();
     if (query.status) params = params.set('status', query.status);
     if (query.cursor) params = params.set('cursor', query.cursor);

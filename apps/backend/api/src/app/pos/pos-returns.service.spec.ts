@@ -1,10 +1,10 @@
 import { EntityManager } from 'typeorm';
+import { PosSaleStatus, PosShiftStatus } from '@virtex/shared/types';
 import { creditNoteRefundsTax } from '../markets';
 import { PosReturnsService, returnLines } from './pos-returns.service';
 import { PosPostingService } from './pos-posting.service';
-import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
+import { PosSale } from './entities/pos-sale.entity';
 import { PosSaleReturn } from './entities/pos-sale-return.entity';
-import { PosShiftStatus } from './entities/pos-shift.entity';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
 
 /**

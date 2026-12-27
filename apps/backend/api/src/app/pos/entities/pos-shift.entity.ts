@@ -7,17 +7,13 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { PosShiftStatus } from '@virtex/shared/types';
 import {
   numericTransformer,
   numericTransformerNotNull,
 } from '../../common/database/numeric.transformer';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
-
-export enum PosShiftStatus {
-  OPEN = 'OPEN',
-  CLOSED = 'CLOSED',
-}
 
 /**
  * A till session on one terminal: who opened it, with how much float, and what it took.

@@ -1,4 +1,5 @@
 import type { AccountTypeCode } from '../accounting/account-classification.contract';
+import { ProductKindValue, TaxTreatmentValue, TrackingMethodValue } from './stock.contract';
 
 /**
  * What a field offers when a person has to choose one record of many — an account, a product, a
@@ -63,13 +64,6 @@ export interface AccountChoice {
   readonly currency: string | null;
 }
 
-/** How a sale of it is taxed. */
-export const TAX_TREATMENTS = ['TAXED', 'ZERO_RATED', 'EXEMPT'] as const;
-export type TaxTreatmentCode = (typeof TAX_TREATMENTS)[number];
-
-/** How a product is followed through the warehouse: by quantity alone, by lot, or piece by piece. */
-export const TRACKING_METHODS = ['NONE', 'LOT', 'SERIAL_NUMBER'] as const;
-export type TrackingMethodCode = (typeof TRACKING_METHODS)[number];
 
 /** What a product is wanted for: `any` includes the ones withdrawn from the catalogue. */
 export const PRODUCT_PURPOSES = ['any', 'sale', 'purchase', 'stock'] as const;
@@ -80,17 +74,17 @@ export interface ProductChoice {
   readonly id: string;
   readonly sku: string | null;
   readonly name: string;
-  readonly kind: 'GOOD' | 'SERVICE';
+  readonly kind: ProductKindValue;
   readonly price: number;
   readonly cost: number;
-  readonly taxTreatment: TaxTreatmentCode;
+  readonly taxTreatment: TaxTreatmentValue;
   /** The rate a line of it is taxed at, as a fraction: 0 when it is not taxed. */
   readonly taxRate: number;
   readonly stock: number;
   readonly unitOfMeasure: string;
   readonly purchaseUnitOfMeasure: string | null;
   readonly salesUnitOfMeasure: string | null;
-  readonly trackingMethod: TrackingMethodCode;
+  readonly trackingMethod: TrackingMethodValue;
   readonly tracksExpiry: boolean;
   /** No longer in the catalogue. New documents are not offered it; one that names it still reads it. */
   readonly withdrawn: boolean;

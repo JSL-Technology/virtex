@@ -13,6 +13,7 @@ import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_SELECT } from '../../../shared/components/select';
 import { SupplierBankAccount } from '../../../core/models/supplier.model';
 import { TranslateService } from '@ngx-translate/core';
+import type { SupplierBankAccountTypeValue } from '@virtex/shared/types';
 import {
   IdentityDocumentsService,
   IdentityDocumentTypeOption,
@@ -206,13 +207,13 @@ export class SupplierForm implements OnInit {
   // ── Bank accounts (CMP-17) ──────────────────────────────────────────────────
   private readonly bankAccountsRead = refreshable(() => this.suppliersService.listBankAccounts(this.supplierId!));
   readonly bankAccounts = computed<SupplierBankAccount[]>(() => this.bankAccountsRead.value() ?? []);
-  readonly bankDraft = signal<{ bankName: string; accountNumber: string; accountType: 'CHECKING' | 'SAVINGS' }>({
+  readonly bankDraft = signal<{ bankName: string; accountNumber: string; accountType: SupplierBankAccountTypeValue }>({
     bankName: '',
     accountNumber: '',
     accountType: 'CHECKING',
   });
 
-  patchBankDraft(patch: Partial<{ bankName: string; accountNumber: string; accountType: 'CHECKING' | 'SAVINGS' }>): void {
+  patchBankDraft(patch: Partial<{ bankName: string; accountNumber: string; accountType: SupplierBankAccountTypeValue }>): void {
     this.bankDraft.update((draft) => ({ ...draft, ...patch }));
   }
 

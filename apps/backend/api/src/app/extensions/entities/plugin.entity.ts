@@ -9,13 +9,8 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { PluginStatus } from '@virtex/shared/types';
 import { PluginVersion } from './plugin-version.entity';
-
-export enum PluginStatus {
-  ACTIVE = 'ACTIVE',
-  DISABLED = 'DISABLED',
-  REVOKED = 'REVOKED',
-}
 
 /**
  * A marketplace extension.

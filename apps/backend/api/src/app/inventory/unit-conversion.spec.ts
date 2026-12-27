@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
-import { Product, ProductKind } from './entities/product.entity';
+import { ProductKind } from '@virtex/shared/types';
+import { Product } from './entities/product.entity';
 import { ProductUnitConversion } from './entities/product-unit-conversion.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { StockLedgerService } from './stock-ledger.service';

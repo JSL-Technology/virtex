@@ -1,5 +1,6 @@
 import { Controller, Post, Get, Body, Headers, Req, UseGuards, Ip, HttpCode, HttpStatus } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import { ActionType } from '@virtex/shared/types';
 import { PaymentService } from './payment.service';
 import type { HttpRequest as Request } from '../common/http/http.types';
 import { StepUpGuard } from '../auth/guards/step-up.guard';
@@ -10,7 +11,6 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { SaasService } from '../saas/saas.service';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { FrontendUrlService } from '../mail/frontend-url.service';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
 import { Public } from '../security/decorators/public.decorator';

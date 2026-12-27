@@ -1,8 +1,6 @@
 import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, Matches, Max, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
-
-/** The categories the catalogue groups units by; a company unit joins one of them. */
-export const UNIT_CATEGORIES = ['Units', 'Weight', 'Length', 'Area', 'Volume', 'Time'] as const;
+import { UNIT_CATEGORIES, UnitCategory } from '@virtex/shared/types';
 
 export class CreateTenantUnitOfMeasureDto {
   /** Short code products carry, e.g. `SC50`. Upper case, letters, digits and hyphens. */
@@ -20,7 +18,7 @@ export class CreateTenantUnitOfMeasureDto {
   name: string;
 
   @IsIn(UNIT_CATEGORIES)
-  category: (typeof UNIT_CATEGORIES)[number];
+  category: UnitCategory;
 
   /**
    * How many of the category's reference unit it is — 50 for a 50 kg sack, the kilogram being the

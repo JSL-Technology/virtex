@@ -1,6 +1,12 @@
 import type { CapabilityCoverage } from './coverage';
 import type { WithholdingPartyType } from './taxes';
-import type { Destination, PaymentSettlementKind } from '@virtex/shared/types';
+import type {
+  Destination,
+  PaymentSettlementKind,
+  FiscalEmissionMode,
+  TaxTreatmentValue,
+  EmployeeNoticeKind,
+} from '@virtex/shared/types';
 
 /**
  * The periodic returns a market's authority requires, and how the product helps file them.
@@ -175,7 +181,7 @@ export type ReturnAuthorityStanding = 'ACCEPTED' | 'AWAITING_VERDICT' | 'NOT_REC
 /** One line of an issued document, as the tax engine stored it. */
 export interface ReturnSalesLine {
   /** `TAXED` at `rate`; `ZERO_RATED` with right to deduct (exports); `EXEMPT` without it. */
-  treatment: 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
+  treatment: TaxTreatmentValue;
   /** The rate as a fraction (0.18), zero unless taxed. */
   rate: number;
   /** What the tax was charged on: the line's amount net of its share of any document discount. */
@@ -367,7 +373,7 @@ export interface ReturnPayslipRecord extends ReturnWorker {
 
 /** Something the social-security authority must be told about an employee in the period. */
 export interface ReturnEmployeeEventRecord extends ReturnWorker {
-  kind: 'HIRE' | 'TERMINATION' | 'SALARY_CHANGE';
+  kind: EmployeeNoticeKind;
   employeeName: string;
   socialSecurityNumber: string | null;
   /** `YYYY-MM-DD`. */
@@ -467,7 +473,7 @@ export interface ReturnDispensation {
  */
 export interface ReturnDispensationFacts {
   /** Which comprobantes the company issues, where its market has two kinds; null if not set. */
-  emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null;
+  emissionMode: FiscalEmissionMode | null;
   /** Who files, with what it declared to its authority: a tax regime of its own files other returns. */
   filer: ReturnFiler;
   sales?: readonly ReturnSalesRecord[];

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
+import type { InboundMailPurpose } from '@virtex/shared/types';
 import { ConsequencesService } from '../../core/consequences/consequences.service';
-import { InboundMailPurpose, InboundMailService } from './inbound-mail.service';
+import { InboundMailService } from './inbound-mail.service';
 
 /**
  * Takes a message out of the inbox, with the way back in the notice.

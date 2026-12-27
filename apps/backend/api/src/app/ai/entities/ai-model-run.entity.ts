@@ -1,9 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import type { AiRunStatus, AiRunTrigger, AiRunKind } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-export type AiModelRunKind = 'FORECAST' | 'ANOMALY' | 'CASHFLOW' | 'SCENARIO';
-export type AiModelRunStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
-export type AiModelRunTrigger = 'SCHEDULED' | 'MANUAL' | 'EVENT';
 
 /**
  * One execution of the forecasting or anomaly engine for one tenant.
@@ -27,13 +24,13 @@ export class AiModelRun {
   organization?: TenantRef;
 
   @Column({ type: 'varchar', length: 16 })
-  kind: AiModelRunKind;
+  kind: AiRunKind;
 
   @Column({ type: 'varchar', length: 16, default: 'QUEUED' })
-  status: AiModelRunStatus;
+  status: AiRunStatus;
 
   @Column({ type: 'varchar', length: 16 })
-  trigger: AiModelRunTrigger;
+  trigger: AiRunTrigger;
 
   @Column({ name: 'requested_by_user_id', type: 'uuid', nullable: true })
   requestedByUserId: string | null;

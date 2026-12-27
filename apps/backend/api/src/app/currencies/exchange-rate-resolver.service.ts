@@ -3,7 +3,6 @@ import { DataSource, EntityManager, LessThanOrEqual } from 'typeorm';
 import { ExchangeRate } from './entities/exchange-rate.entity';
 import {
   ExchangeRates,
-  ExchangeRateType,
   type ConvertedAmount,
   type ResolvedRate,
 } from '../contracts/exchange-rates/exchange-rates.contract';
@@ -23,6 +22,7 @@ import { addNotice } from '../i18n/request-notices';
 import { convert, roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { differenceInCalendarDays } from 'date-fns';
+import { ExchangeRateType } from '@virtex/shared/types';
 
 /** How a rate was arrived at: the contract's shape, re-exported for this module's own files. */
 export type { ResolvedRate };

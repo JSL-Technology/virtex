@@ -6,15 +6,13 @@ import {
   ManyToOne,
   JoinColumn
 } from 'typeorm';
+import { DatasheetCellType } from '@virtex/shared/types';
 import { DatasheetBook } from './datasheet-book.entity';
-
-/** What a cell shows its content as; without one, as text. */
-export const CELL_TYPES = ['number', 'currency', 'date'] as const;
 
 export interface SheetCell {
   /** What the person typed: a value or a formula. */
   v: string | number | boolean | null;
-  t?: (typeof CELL_TYPES)[number];
+  t?: DatasheetCellType;
 }
 
 export type SheetCells = Record<string, SheetCell>;

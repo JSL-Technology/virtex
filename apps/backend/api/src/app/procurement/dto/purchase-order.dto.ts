@@ -19,7 +19,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { PurchaseOrderStatus } from '../entities/purchase-order.entity';
+import { PurchaseOrderStatus } from '@virtex/shared/types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 
 export class PurchaseOrderLineDto {

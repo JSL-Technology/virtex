@@ -1,4 +1,4 @@
-import { Consent } from '@virtex/shared/types';
+import { Consent, WorkflowTaskView } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Destinations } from '../../../core/navigation/destinations.service';
@@ -190,7 +190,7 @@ export class WorkflowTasksPage {
   /** `?task=<id>` from a notification or a run's «open task» link. */
   readonly task = input<string>('');
 
-  readonly view = signal<'open' | 'done'>('open');
+  readonly view = signal<WorkflowTaskView>('open');
   protected readonly tasksRead = refreshable(() => this.service.myTasks(this.view()), {
     failed: 'workflow_engine.load_failed',
     again: () => this.view() === 'open' && REFRESH_MS,
@@ -247,7 +247,7 @@ export class WorkflowTasksPage {
     });
   }
 
-  setView(view: 'open' | 'done'): void {
+  setView(view: WorkflowTaskView): void {
     if (this.view() === view) return;
     this.view.set(view);
     this.tasksRead.load();

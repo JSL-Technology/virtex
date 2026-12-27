@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, FindOptionsWhere, In, IsNull } from 'typeorm';
+import { PosShiftStatus, SigningDeviceStatus } from '@virtex/shared/types';
 import { PosOfflineNumber } from './entities/pos-offline-number.entity';
-import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
-import { PosSigningDevice, PosSigningDeviceStatus } from './entities/pos-signing-device.entity';
+import { PosShift } from './entities/pos-shift.entity';
+import { PosSigningDevice } from './entities/pos-signing-device.entity';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
 import { organizationFiscalIdentity, unansweredDocumentFiscalFields } from '../organizations/contracts/fiscal-identity.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
@@ -173,7 +174,7 @@ export class PosOfflineNumbersService {
     const targets: Array<{ documentType: string | null; count: number; deviceId: string | null }> = [];
     if (deviceId && policy.signingEnabled && this.kits.supports(country)) {
       const authorized = await manager.exists(PosSigningDevice, {
-        where: { id: deviceId, organizationId, terminalId, status: PosSigningDeviceStatus.AUTHORIZED },
+        where: { id: deviceId, organizationId, terminalId, status: SigningDeviceStatus.AUTHORIZED },
       });
       if (authorized) {
         targets.push(

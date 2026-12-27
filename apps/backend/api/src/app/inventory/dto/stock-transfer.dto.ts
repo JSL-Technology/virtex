@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { IsPositive } from 'class-validator';
+import { StockDocumentStatus, StockDocumentStatusValue } from '@virtex/shared/types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../contracts/document-lot.dto';
 
 export class StockTransferLineDto {
@@ -56,9 +57,9 @@ export class SaveStockTransferDto {
 }
 
 export class StockTransferQueryDto {
-  @IsIn(['DRAFT', 'POSTED', 'CANCELLED'])
+  @IsIn(Object.values(StockDocumentStatus))
   @IsOptional()
-  status?: 'DRAFT' | 'POSTED' | 'CANCELLED';
+  status?: StockDocumentStatusValue;
 
   @IsUUID()
   @IsOptional()

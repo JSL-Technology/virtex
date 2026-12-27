@@ -3,12 +3,12 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { LucideAngularModule, ArrowLeftRight, ClipboardCheck } from 'lucide-angular';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, STOCK_LEVELS, StockLevel } from '@virtex/shared/types';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
-import { STOCK_LEVELS, StockLevel, StockOnHandRow, StockService } from '../data/stock.service';
+import { StockOnHandRow, StockService } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';

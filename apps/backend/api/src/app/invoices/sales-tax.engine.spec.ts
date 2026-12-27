@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
+import { TaxTreatment } from '@virtex/shared/types';
 import { computeDocument, assertAllowedTaxRate, roundToCurrency } from './sales-tax.engine';
-import { TaxTreatment } from './entities/invoice-line-item.entity';
 
 /**
  * The arithmetic of a fiscal document, tested.

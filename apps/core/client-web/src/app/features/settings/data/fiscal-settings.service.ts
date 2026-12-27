@@ -1,7 +1,20 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, catchError, map } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import {
+  Consent,
+  CoverageLevel,
+  CredentialScheme,
+  FiscalDocumentSide,
+  FiscalEnvironmentValue,
+  FiscalRangeSecretKindValue,
+  JurisdictionLevelValue,
+  SourcingRuleValue,
+  UnusedNumbersOrigin,
+  WithholdingKind,
+  WithholdingScope,
+  FiscalSubmissionStatusValue,
+} from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
 import { DownloadedFile, fileFromResponse } from '../../../core/files/browser-files';
@@ -17,12 +30,12 @@ export interface TaxJurisdiction {
   county?: string | null;
   city?: string | null;
   postalCode?: string | null;
-  level: 'STATE' | 'COUNTY' | 'CITY' | 'SPECIAL';
+  level: JurisdictionLevelValue;
   name: string;
   /** As a fraction: `0.0825` is 8.25 %. */
   rate: number;
   isRegistered: boolean;
-  sourcing: 'DESTINATION' | 'ORIGIN';
+  sourcing: SourcingRuleValue;
   effectiveFrom: string;
   effectiveTo?: string | null;
 }
@@ -35,7 +48,7 @@ export interface TransmissionSettings {
   transmissionEndpoint: string | null;
   statusEndpoint: string | null;
   soapAction: string | null;
-  credentialScheme: 'BEARER' | 'BASIC' | null;
+  credentialScheme: CredentialScheme | null;
   hasCredential: boolean;
   credentialUpdatedAt: string | null;
   configured: boolean;
@@ -45,7 +58,7 @@ export interface TransmissionSettingsInput {
   transmissionEndpoint?: string | null;
   statusEndpoint?: string | null;
   soapAction?: string | null;
-  credentialScheme?: 'BEARER' | 'BASIC' | null;
+  credentialScheme?: CredentialScheme | null;
   /** Write-only: sent when replaced, `null` to remove. */
   credential?: string | null;
 }
@@ -55,11 +68,11 @@ export interface WithholdingRegime {
   id: string;
   code: string;
   label: string;
-  kind: 'VAT' | 'INCOME';
+  kind: WithholdingKind;
   rate: number;
   payers: string[];
   payees: string[];
-  scope: 'SERVICES' | 'GOODS' | 'ANY';
+  scope: WithholdingScope;
   legalBasis: string;
   isActive: boolean;
 }
@@ -70,7 +83,7 @@ export type WithholdingRegimeInput = Omit<WithholdingRegime, 'id'>;
 export interface CapabilityCoverage {
   capability: string;
   /** `not-applicable`: the market has no such obligation (a US invoice carries no fiscal stamp). */
-  level: 'implemented' | 'needs-credentials' | 'needs-configuration' | 'not-implemented' | 'not-applicable';
+  level: CoverageLevel;
   detail?: string;
   requires?: string;
 }
@@ -84,7 +97,7 @@ export interface FiscalDocumentTypeView {
   sequenceFormat: string | null;
   expirationRequired: boolean;
   isElectronic: boolean;
-  side: 'sales' | 'purchase' | 'either';
+  side: FiscalDocumentSide;
   isCreditNote: boolean;
   requiresBuyerTaxId: boolean;
 }
@@ -107,21 +120,15 @@ export interface MarketCoverage {
   capabilities: CapabilityCoverage[];
 }
 
-/**
- * Which of the authority's environments the tenant transmits to: pre-certification (the DGII's
- * TesteCF, where the market has one), certification, or production — the only one with legal effect.
- */
-export type FiscalEnvironment = 'PRODUCTION' | 'CERTIFICATION' | 'TEST';
-
 /** The environment the company is in, and the ones its market offers. */
 export interface AuthorityEnvironment {
-  environment: FiscalEnvironment;
-  offered: FiscalEnvironment[];
+  environment: FiscalEnvironmentValue;
+  offered: FiscalEnvironmentValue[];
   /**
    * What each offered environment cannot do, as message keys (audit 2026-12-13, A-04): the DGII's
    * certification environment publishes no receiver directory, so nothing is delivered there.
    */
-  limitations?: Partial<Record<FiscalEnvironment, string[]>>;
+  limitations?: Partial<Record<FiscalEnvironmentValue, string[]>>;
 }
 
 /**
@@ -130,7 +137,7 @@ export interface AuthorityEnvironment {
  */
 export interface AuthoritySuspension {
   since: string;
-  environment: FiscalEnvironment;
+  environment: FiscalEnvironmentValue;
   certificateId: string | null;
   /** What the authority said, joined into one text, as the log keeps it. */
   reason: string | null;
@@ -149,7 +156,7 @@ export interface SubmissionForReview {
   fiscalNumber: string | null;
   documentType: string | null;
   status: string;
-  environment: FiscalEnvironment | null;
+  environment: FiscalEnvironmentValue | null;
   lastError: string | null;
   /** The authority's words on its latest answer, verbatim (QA-25). */
   messages: string[];
@@ -209,7 +216,7 @@ export interface SubmissionHistory {
  * by their country, and the adapter names precisely what is missing when it cannot build.
  */
 export interface FiscalRegimeSettings {
-  environment: FiscalEnvironment;
+  environment: FiscalEnvironmentValue;
   establishment?: string | null;
   emissionPoint?: string | null;
   numericCode?: string | null;
@@ -320,7 +327,7 @@ export interface VoidableStretch {
    * Past the last number issued; given back by a document that was withdrawn or annulled; or set
    * aside when the database was restored, because a document lost with it may carry them.
    */
-  origin: 'UNISSUED' | 'RELEASED' | 'RECOVERED';
+  origin: UnusedNumbersOrigin;
   /** Its range is in force: the next documents of its type take these numbers. */
   inForce: boolean;
   validUntil: string | null;
@@ -341,7 +348,7 @@ export interface NumberVoid {
   firstNumber: string;
   lastNumber: string;
   count: number;
-  status: 'PENDING' | 'CONTINGENCY' | 'SENT' | 'ACCEPTED' | 'ACCEPTED_WITH_OBSERVATIONS' | 'REJECTED' | 'ERROR';
+  status: FiscalSubmissionStatusValue;
   trackingId: string | null;
   authorityMessages: AuthorityMessageView[];
   /** This application's notice on the declaration, apart from the authority's words (QA-25). */
@@ -361,7 +368,7 @@ export interface RegisterFiscalRangeInput {
   validUntil?: string;
   authorizationCode?: string;
   secret?: string;
-  secretKind?: 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
+  secretKind?: FiscalRangeSecretKindValue;
 }
 
 /**
@@ -462,7 +469,7 @@ export class FiscalSettingsService {
   }
 
   /** Re-authenticated on the server: it decides whether documents have legal effect. */
-  setAuthorityEnvironment(environment: FiscalEnvironment, shown: StepUpShown<'change_fiscal_environment'>): Observable<AuthorityEnvironment> {
+  setAuthorityEnvironment(environment: FiscalEnvironmentValue, shown: StepUpShown<'change_fiscal_environment'>): Observable<AuthorityEnvironment> {
     return this.http.put<AuthorityEnvironment>(`${this.einvoicing}/environment`, { environment }, authorizing('change_fiscal_environment', shown));
   }
 

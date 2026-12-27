@@ -1,9 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, WORKFLOW_PREDICATE_OPS, WorkflowPredicateOp, isUnaryOp } from '@virtex/shared/types';
 import { LucideAngularModule, Plus, Trash2, ListPlus } from 'lucide-angular';
-import { PREDICATE_OPS, PredicateOp, UNARY_OPS, WorkflowPredicate } from '../data/workflow.service';
+import { WorkflowPredicate } from '../data/workflow.service';
 
 /** A variable the author can compare against, with its type driving the operator and value inputs. */
 export interface ConditionVariable {
@@ -16,7 +16,7 @@ interface Leaf {
   kind: 'leaf';
   id: number;
   var: string;
-  op: PredicateOp;
+  op: WorkflowPredicateOp;
   value: string;
   /** Typing a path by hand (a nested field such as `webhook.status`) instead of picking one. */
   custom?: boolean;
@@ -31,10 +31,10 @@ interface Group {
 }
 
 const MAX_DEPTH = 3;
-const NUMERIC_OPS: PredicateOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'exists', 'not_exists'];
-const TEXT_OPS: PredicateOp[] = ['eq', 'ne', 'contains', 'not_contains', 'starts_with', 'ends_with', 'in', 'nin', 'exists', 'not_exists'];
-const BOOL_OPS: PredicateOp[] = ['truthy', 'falsy', 'exists', 'not_exists'];
-const DATE_OPS: PredicateOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'exists', 'not_exists'];
+const NUMERIC_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'exists', 'not_exists'];
+const TEXT_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'contains', 'not_contains', 'starts_with', 'ends_with', 'in', 'nin', 'exists', 'not_exists'];
+const BOOL_OPS: WorkflowPredicateOp[] = ['truthy', 'falsy', 'exists', 'not_exists'];
+const DATE_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'exists', 'not_exists'];
 
 let nextId = 1;
 
@@ -207,19 +207,19 @@ export class ConditionEditorComponent {
     this.patch(leaf, { var: value });
   }
 
-  opKey(op: PredicateOp): string {
+  opKey(op: WorkflowPredicateOp): string {
     return composeKey('workflow_engine.op', op);
   }
 
-  isUnary(op: PredicateOp): boolean {
-    return UNARY_OPS.has(op);
+  isUnary(op: WorkflowPredicateOp): boolean {
+    return isUnaryOp(op);
   }
 
-  isList(op: PredicateOp): boolean {
+  isList(op: WorkflowPredicateOp): boolean {
     return op === 'in' || op === 'nin';
   }
 
-  opsFor(leaf: Leaf): readonly PredicateOp[] {
+  opsFor(leaf: Leaf): readonly WorkflowPredicateOp[] {
     switch (this.typeOf().get(leaf.var)) {
       case 'number':
         return NUMERIC_OPS;
@@ -233,7 +233,7 @@ export class ConditionEditorComponent {
       case 'user':
         return TEXT_OPS;
       default:
-        return PREDICATE_OPS;
+        return WORKFLOW_PREDICATE_OPS;
     }
   }
 
@@ -339,7 +339,7 @@ function fromGroup(group: Group, types: Map<string, string>): WorkflowPredicate 
 function fromLeaf(leaf: Leaf, types: Map<string, string>): WorkflowPredicate | undefined {
   const name = leaf.var.trim();
   if (!name) return undefined;
-  if (UNARY_OPS.has(leaf.op)) return { var: name, op: leaf.op };
+  if (isUnaryOp(leaf.op)) return { var: name, op: leaf.op };
   const type = types.get(name);
   const coerce = (raw: string): unknown => {
     const text = raw.trim();

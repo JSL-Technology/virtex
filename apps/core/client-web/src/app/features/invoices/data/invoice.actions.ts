@@ -1,8 +1,8 @@
 import { Ban, Copy, FileDown, FileMinus, FilePen, FilePlus2, FileUp, HandCoins, Mail, Printer, Send, Trash2 } from 'lucide-angular';
 import { MenuBlock, MenuItem } from '../../../shared/components/context-menu';
-import type { Invoice, InvoiceStatus } from '../../../core/services/invoices';
+import type { Invoice } from '../../../core/services/invoices';
 import { invoiceStatusKey } from '../../../core/services/invoice-status';
-import { OWED_INVOICE_STATUSES, isOwedInvoice } from '@virtex/shared/types';
+import { OWED_INVOICE_STATUSES, isOwedInvoice, InvoiceStatusValue } from '@virtex/shared/types';
 
 export type InvoiceAction =
   | 'issue'
@@ -19,7 +19,7 @@ export type InvoiceAction =
   | 'delete-draft';
 
 /** An issued document that still stands. */
-const ISSUED: readonly InvoiceStatus[] = [...OWED_INVOICE_STATUSES, 'Paid'];
+const ISSUED: readonly InvoiceStatusValue[] = [...OWED_INVOICE_STATUSES, 'Paid'];
 
 /**
  * What can be done with an invoice or a credit note: who may, and in which status. Read by the
@@ -37,7 +37,7 @@ export function invoiceActions(
   options: { debitNotes: boolean },
   run: (action: InvoiceAction) => void,
 ): MenuItem[] {
-  const only = (...statuses: readonly InvoiceStatus[]): MenuBlock | null =>
+  const only = (...statuses: readonly InvoiceStatusValue[]): MenuBlock | null =>
     statuses.includes(invoice.status) ? null : { statuses: statuses.map(invoiceStatusKey) };
   const draft = invoice.status === 'Draft';
   const isInvoice = invoice.type === 'INVOICE';

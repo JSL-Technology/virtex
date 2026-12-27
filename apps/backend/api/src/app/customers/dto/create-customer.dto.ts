@@ -15,9 +15,8 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { CustomerStatus, TaxpayerType } from '@virtex/shared/types';
 import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
-import { TaxpayerType } from '../../markets';
-import { CustomerStatus } from '../entities/customer.entity';
 
 export class CreateCustomerDto {
   @BlankToUndefined()

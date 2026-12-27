@@ -10,11 +10,7 @@ import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../sh
 import { TranslateModule, FORMAT_PIPES, FormatService, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
-import {
-  PurchaseRequisition,
-  PurchaseRequisitionStatus,
-  PurchasingService,
-} from '../../../../core/api/purchasing.service';
+import { PurchaseRequisition, PurchasingService } from '../../../../core/api/purchasing.service';
 import { ProductUnitsService, pricePerLineUnit } from '../../../inventory/data/product-units.service';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -29,7 +25,7 @@ import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PurchaseRequisitionAction, purchaseRequisitionActions } from '../../data/purchase-requisition.actions';
 import { roundTyped } from '@virtex/shared/money';
 import { Choices } from '../../../../shared/choices';
-import { ProductChoice } from '@virtex/shared/types';
+import { ProductChoice, PurchaseRequisitionStatusValue } from '@virtex/shared/types';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
@@ -93,7 +89,7 @@ export class RequisitionFormPage implements OnInit {
   readonly problems = signal<DraftProblem[]>([]);
 
   readonly isNew = computed(() => !this.current());
-  readonly status = computed<PurchaseRequisitionStatus | null>(() => this.current()?.status ?? null);
+  readonly status = computed<PurchaseRequisitionStatusValue | null>(() => this.current()?.status ?? null);
 
   /** El mismo vocabulario que la lista de solicitudes, y ahora la misma tabla. */
   readonly statusTone = computed<VxTone>(() => {

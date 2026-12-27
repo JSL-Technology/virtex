@@ -1,22 +1,14 @@
 import { fiscalQrDataUri } from '@virtex/shared/fiscal-qr';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { attemptsOfDocument, FiscalNotice, FiscalSubmission, FiscalSubmissionStatus, noticeAfter, receivedByAuthority } from '../entities/fiscal-submission.entity';
-import { Invoice, InvoiceType } from '../../invoices/entities/invoice.entity';
+import { attemptsOfDocument, FiscalNotice, FiscalSubmission, noticeAfter, receivedByAuthority } from '../entities/fiscal-submission.entity';
+import { Invoice } from '../../invoices/entities/invoice.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
-import {
-  AuthorityAssignedNumber,
-  FiscalRegimeAdapter,
-  FiscalRegimeContext,
-  FiscalTransmissionResult,
-  RegimeNotConfigured,
-  SealedFiscalDocument,
-  FiscalCredentialsRefusedError,
-  FiscalDocumentRefusedError,
-} from '../regimes/fiscal-regime.types';
+import { AuthorityAssignedNumber, FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult, RegimeNotConfigured, SealedFiscalDocument, FiscalCredentialsRefusedError, FiscalDocumentRefusedError, type PriorDelivery } from '../regimes/fiscal-regime.types';
 import { NotFoundError, ConflictError, BadRequestError, InternalServerError, UnprocessableEntityError, isLocalizedError } from '../../i18n/localized.exception';
 import { HttpException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import { FiscalSubmissionStatus, InvoiceType, FiscalEnvironment } from '@virtex/shared/types';
 import { FiscalAttemptKind, FiscalDelivery, FiscalSubmissionAttempt } from '../entities/fiscal-submission-attempt.entity';
 import { FiscalSubmissionTransition } from '../entities/fiscal-submission-transition.entity';
 import { I18nService } from '../../i18n/i18n.service';
@@ -653,7 +645,7 @@ export class FiscalSubmissionService {
   }
 
   /** The environment this process will reach for the company: the regime's say, where it has one (T-02). */
-  private async environmentFor(adapter: FiscalRegimeAdapter, organizationId: string, countryCode: string): Promise<string> {
+  private async environmentFor(adapter: FiscalRegimeAdapter, organizationId: string, countryCode: string): Promise<FiscalEnvironment> {
     return (await adapter.effectiveEnvironment?.(organizationId)) ?? (await this.conduct.environmentOf(organizationId, countryCode));
   }
 
@@ -671,7 +663,7 @@ export class FiscalSubmissionService {
    * claimed more than once is read as possibly delivered: nothing recorded whether its earlier
    * attempts left, and the safe reading is the one that asks first.
    */
-  private async priorDelivery(claimed: FiscalSubmission): Promise<'NONE' | 'NOT_DELIVERED' | 'POSSIBLY_DELIVERED'> {
+  private async priorDelivery(claimed: FiscalSubmission): Promise<PriorDelivery> {
     const rows: Array<{ delivery: string | null; finished: boolean }> = await this.dataSource.query(
       // This document's only: what became of the rejected one it replaced is settled.
       `SELECT "delivery", "finished_at" IS NOT NULL AS finished FROM "fiscal_submission_attempts"
@@ -702,7 +694,7 @@ export class FiscalSubmissionService {
     claimed: FiscalSubmission,
     adapter: FiscalRegimeAdapter,
     kind: FiscalAttemptKind,
-    fields: { environment: string | null; payloadSha256: string | null; authorizedBy: string | null; evidence: Record<string, unknown> },
+    fields: { environment: FiscalEnvironment | null; payloadSha256: string | null; authorizedBy: string | null; evidence: Record<string, unknown> },
   ): Promise<{ id: string; submission: FiscalSubmission }> {
     const leaseMs = Math.max(LEASE_MINUTES * 60_000, (adapter.maxExchangeMs?.() ?? 0) + 60_000);
     let rows: Array<{ id: string }>;
@@ -852,7 +844,7 @@ export class FiscalSubmissionService {
    * The exchange is suspended for refused credentials: the document waits as not configured, and
    * is due again at once when the suspension is lifted (`resumeAuthority`, a new certificate).
    */
-  private suspended(claimed: FiscalSubmission, environment: string): Promise<FiscalSubmission> {
+  private suspended(claimed: FiscalSubmission, environment: FiscalEnvironment): Promise<FiscalSubmission> {
     return this.finish(
       claimed,
       {

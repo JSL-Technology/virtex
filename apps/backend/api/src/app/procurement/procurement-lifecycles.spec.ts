@@ -1,11 +1,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { canTransition, mainPath } from '@virtex/shared/types';
+import { canTransition, mainPath, PurchaseOrderStatus, PurchaseRequisitionStatus } from '@virtex/shared/types';
 
 import { PURCHASE_ORDER_LIFECYCLE, REQUISITION_LIFECYCLE } from './procurement-lifecycles';
-import { PurchaseOrderStatus } from './entities/purchase-order.entity';
-import { PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
 
 /**
  * Lo que compras declara sobre la vida de sus dos documentos.

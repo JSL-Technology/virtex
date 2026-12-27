@@ -4,7 +4,7 @@ import { GenericModulePage } from './components/generic-module.page';
 import { AuthService } from '../services/auth';
 import { editDataOf, resolveRoute, RegisteredRoute } from '../modules/module-registry';
 import { WindowKind } from '../modules/module-manifest';
-import { accessDenial } from '../modules/route-access';
+import { type AccessDenial, accessDenial } from '../modules/route-access';
 
 export interface ResolvedTab {
   definition: TabDefinition;
@@ -73,7 +73,7 @@ export class TabRegistryService {
    *
    * The menu's own rule on the menu's own declaration.
    */
-  denial(definition: TabDefinition): 'permission' | 'product' | 'plan' | null {
+  denial(definition: TabDefinition): AccessDenial | null {
     return definition.access ? accessDenial(this.auth, definition.access) : null;
   }
 

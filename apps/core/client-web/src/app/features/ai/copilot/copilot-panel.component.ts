@@ -16,7 +16,7 @@ import { LucideAngularModule, Sparkles, X, Plus, History, Trash2, SendHorizontal
 import { Subscription } from 'rxjs';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, CopilotRole, CopilotVerdict } from '@virtex/shared/types';
 import {
   CopilotApiService,
   CopilotCapability,
@@ -26,7 +26,6 @@ import {
   CopilotProposal,
   CopilotRequestError,
   CopilotSource,
-  CopilotVerdict,
 } from './copilot-api.service';
 import { renderCopilotMarkdown } from './copilot-markdown';
 import { CopilotChartComponent } from './copilot-chart.component';
@@ -40,7 +39,7 @@ import { refreshable } from '../../../core/http/reads/refreshable';
 /** One bubble of the conversation as the panel draws it. */
 interface PanelMessage {
   key: string;
-  role: 'user' | 'assistant';
+  role: CopilotRole;
   text: string;
   toolsUsed: string[];
   proposals: string[];

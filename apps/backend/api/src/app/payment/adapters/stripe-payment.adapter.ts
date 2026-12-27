@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import Stripe from 'stripe';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { BillingPeriod, SubscriptionStanding } from '@virtex/shared/types';
 import {
   BillingInvoice,
   BillingOverview,
@@ -21,10 +22,9 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import type { Plan } from '../../saas/entities/plan.entity';
 import { SaasService } from '../../saas/saas.service';
 import { SAAS_PLANS, minorUnitFactor } from '../../saas/saas.config';
-import { PlanChangeReason, SubscriptionStanding } from '../../saas/plan-change';
+import { PlanChangeReason } from '../../saas/plan-change';
 import { RegistrationPaymentCompletedEvent } from '../events/registration-payment-completed.event';
 import { BadRequestError, ConflictError, ServiceUnavailableError } from '../../i18n/localized.exception';
-import type { BillingPeriod } from '../../saas/enums/billing-period.enum';
 import { knownMarket } from '../../markets';
 import { BillingStateService, type SubscriptionSnapshot } from '../billing-state.service';
 import { overviewFromRecord } from '../billing-overview';

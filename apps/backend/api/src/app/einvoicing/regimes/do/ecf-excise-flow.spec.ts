@@ -1,6 +1,7 @@
+import { TaxTreatment } from '@virtex/shared/types';
 import { excise, EXCISE_KEYS as K } from '../../../markets/do/taxes/excise';
 import { computeDocument } from '../../../invoices/sales-tax.engine';
-import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
+import { InvoiceLineItem } from '../../../invoices/entities/invoice-line-item.entity';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { exciseOf } from './dgii.adapter';
 import { EcfBuildContext, EcfXmlBuilderService } from './ecf-xml-builder.service';

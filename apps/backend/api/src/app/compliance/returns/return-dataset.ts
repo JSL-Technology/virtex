@@ -15,8 +15,8 @@ import type {
   WithholdingPartyType,
 } from '../../markets/contracts';
 import { creditNoteRefundsTax, marketFor } from '../../markets';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, neverFiled } from '../../invoices/entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from '../../invoices/entities/invoice-line-item.entity';
+import { CancellationMode, Invoice, neverFiled } from '../../invoices/entities/invoice.entity';
+import { InvoiceLineItem } from '../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
 import { AccountNature } from '../../chart-of-accounts/enums/account-enums';
@@ -30,7 +30,7 @@ import type { PurchaseFiscalDocument } from '../../contracts/fiscal-records/purc
 import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { convert, roundAmount } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
-import { TENDER_METHODS, TENDER_SETTLEMENT, type PaymentSettlementKind } from '@virtex/shared/types';
+import { TENDER_METHODS, TENDER_SETTLEMENT, type PaymentSettlementKind, InvoiceStatus, InvoiceType, TaxTreatment } from '@virtex/shared/types';
 
 /** What one period's dataset is built for. */
 export interface ReturnDatasetScope {

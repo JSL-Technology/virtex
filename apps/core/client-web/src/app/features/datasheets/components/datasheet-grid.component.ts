@@ -5,10 +5,11 @@ import { registerAllModules } from 'handsontable/registry';
 import Handsontable from 'handsontable';
 import { DetailedCellError, HyperFormula } from 'hyperformula';
 import { FormatService } from '@virtex/shared/ui-i18n';
+import type { DatasheetCellType } from '@virtex/shared/types';
 import { DatasheetVariablesService, ERPVariable, SheetSnapshot } from '../services/datasheet-variables.service';
 import { ErpValues } from '../services/erp-values';
 import { completeCalls, missingFigure, registerErpFunctions } from '../services/erp-functions';
-import { CellContent, CellType, SheetCells, cellAddress, toCells, toRows } from './sheet-cells';
+import { CellContent, SheetCells, cellAddress, toCells, toRows } from './sheet-cells';
 
 registerAllModules();
 
@@ -22,7 +23,7 @@ export interface SelectedCell {
   content: string;
 }
 
-type CellMeta = Handsontable.CellProperties & { sheetType?: CellType };
+type CellMeta = Handsontable.CellProperties & { sheetType?: DatasheetCellType };
 
 /**
  * The cells: Handsontable for the grid and HyperFormula for the formulas, with the ERP's figures as
@@ -143,7 +144,7 @@ export class DatasheetGridComponent implements OnInit, OnDestroy {
   }
 
   /** Show the selected cells as text, number, money or date. */
-  setCellType(type: CellType | 'general'): void {
+  setCellType(type: DatasheetCellType | 'general'): void {
     const hot = this.hot;
     for (const [fromRow, fromCol, toRow, toCol] of hot?.getSelected() ?? []) {
       for (let row = Math.max(0, Math.min(fromRow, toRow)); row <= Math.max(fromRow, toRow); row++) {
@@ -218,7 +219,7 @@ export class DatasheetGridComponent implements OnInit, OnDestroy {
     td.classList.toggle('sheet-cell--figure', typeof value === 'number');
   }
 
-  private shown(value: unknown, type: CellType | undefined): string | null {
+  private shown(value: unknown, type: DatasheetCellType | undefined): string | null {
     if (value === null || value === undefined || value === '') return null;
     if (type === 'date') return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? this.format.date(value) : null;
     if (typeof value !== 'number' || !type) return null;

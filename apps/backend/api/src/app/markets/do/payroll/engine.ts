@@ -1,7 +1,7 @@
+import { ContributionBase } from '@virtex/shared/types';
 import {
   BonusInput,
   BonusResult,
-  ContributionBase,
   ContributionConcept,
   ContributionResult,
   PayrollEngine,

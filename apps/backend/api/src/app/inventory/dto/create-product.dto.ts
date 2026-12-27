@@ -19,7 +19,7 @@ import {
   IsBoolean,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { ProductKind, ProductStatus, TrackingMethod } from '../entities/product.entity';
+import { ProductKind, ProductStatus, TaxTreatment, TaxTreatmentValue, TrackingMethod } from '@virtex/shared/types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../contracts/document-lot.dto';
 
 /** Upper case and trimmed; blank is «none». */
@@ -185,9 +185,9 @@ export class CreateProductDto {
    * How the item is treated for consumption tax. The form had no field for it — nor for the rate
    * — so every product was created "taxed at 0 %", which the till read literally (QA C-08).
    */
-  @IsIn(['TAXED', 'ZERO_RATED', 'EXEMPT'], { message: 'validation.constraints.is_in' })
+  @IsIn(Object.values(TaxTreatment), { message: 'validation.constraints.is_in' })
   @IsOptional()
-  taxTreatment?: 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
+  taxTreatment?: TaxTreatmentValue;
 
   /** A fraction: 0.18, never 18 (QA M-05). Omitted on a taxed item, the tenant's standard rate. */
   @IsNumber({ maxDecimalPlaces: 6 })

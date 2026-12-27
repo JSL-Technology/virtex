@@ -4,9 +4,10 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import type { TrackingMethodValue } from '@virtex/shared/types';
 
 import { ProductTracking, ProductTrackingService } from '../data/product-tracking.service';
-import { DocumentLot, StockLotRow, StockService, TrackingMethod } from '../data/stock.service';
+import { DocumentLot, StockLotRow, StockService } from '../data/stock.service';
 import { LotLinesEditorComponent } from './lot-lines-editor.component';
 
 @Component({
@@ -51,7 +52,7 @@ const lot = (over: Partial<StockLotRow>): StockLotRow => ({
 
 /** The lots of one document line (V4): what it sends, and what it hides for an untracked product. */
 describe('LotLinesEditorComponent', () => {
-  let tracking: TrackingMethod;
+  let tracking: TrackingMethodValue;
   let available: StockLotRow[];
   const availableLots = jest.fn();
 

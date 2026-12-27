@@ -8,17 +8,11 @@ import {
   CreateDateColumn,
   Index,
 } from 'typeorm';
+import { PaymentBatchStatus } from '@virtex/shared/types';
 import { VendorPayment } from './vendor-payment.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { BankAccount } from '../../treasury/entities/bank-account.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
-
-export enum PaymentBatchStatus {
-  PENDING = 'PENDING',
-  PROCESSING = 'PROCESSING',
-  PAID = 'PAID',
-  VOID = 'VOID',
-}
 
 /** One payment run: the bills it settled, the account the money left, and the entry it produced. */
 @Index('IDX_payment_batches_org_branch', ['organizationId', 'branchId'])

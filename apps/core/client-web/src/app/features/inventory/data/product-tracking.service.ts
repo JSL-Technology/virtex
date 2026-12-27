@@ -1,14 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of } from 'rxjs';
+import type { TrackingMethodValue } from '@virtex/shared/types';
 
 import { Choices } from '../../../shared/choices';
-import { TrackingMethod } from './stock.service';
 
 /** How a product is followed through the warehouse, as a document line needs to know it (V4). */
 export interface ProductTracking {
   productId: string;
   name: string;
-  trackingMethod: TrackingMethod;
+  trackingMethod: TrackingMethodValue;
   tracksExpiry: boolean;
 }
 

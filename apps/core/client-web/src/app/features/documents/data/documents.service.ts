@@ -1,22 +1,20 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import { Consent, DocumentNodeKindValue, DocumentTemplateTypeValue } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { readBlobError } from '../../../core/http/read-blob-error';
 
-export type DocumentNodeKind = 'FOLDER' | 'FILE';
-export type DocumentTemplateType = 'NONE' | 'INVOICE' | 'QUOTE' | 'EMAIL' | 'CONTRACT' | 'OTHER';
 
 export interface DocumentNode {
   id: string;
   parentId: string | null;
-  kind: DocumentNodeKind;
+  kind: DocumentNodeKindValue;
   name: string;
   mimeType: string | null;
   /** Bytes as stored. */
   fileSize: number;
-  templateType: DocumentTemplateType;
+  templateType: DocumentTemplateTypeValue;
   description: string | null;
   createdByUserId: string | null;
   createdAt: string;
@@ -46,7 +44,7 @@ export class DocumentsService {
     parentId?: string | null;
     search?: string;
     templatesOnly?: boolean;
-    templateType?: DocumentTemplateType;
+    templateType?: DocumentTemplateTypeValue;
   } = {}): Observable<DocumentPage> {
     let params = new HttpParams();
     if (options.parentId) params = params.set('parentId', options.parentId);
@@ -70,7 +68,7 @@ export class DocumentsService {
 
   upload(
     file: File,
-    options: { parentId?: string | null; templateType?: DocumentTemplateType; description?: string } = {},
+    options: { parentId?: string | null; templateType?: DocumentTemplateTypeValue; description?: string } = {},
   ): Observable<DocumentNode> {
     const body = new FormData();
     body.append('file', file, file.name);
@@ -92,7 +90,7 @@ export class DocumentsService {
 
   update(
     id: string,
-    body: { templateType?: DocumentTemplateType; description?: string },
+    body: { templateType?: DocumentTemplateTypeValue; description?: string },
   ): Observable<DocumentNode> {
     return this.http.patch<DocumentNode>(`${this.apiUrl}/${id}`, body);
   }

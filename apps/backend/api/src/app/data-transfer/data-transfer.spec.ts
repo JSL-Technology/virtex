@@ -1,6 +1,7 @@
 import { IsEmail, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
 import { DataSource } from 'typeorm';
 import * as ExcelJS from 'exceljs';
+import { DataTransferStatus } from '@virtex/shared/types';
 import { DataTransferDataset } from '../contracts/data-transfer/data-transfer.contract';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import {
@@ -13,7 +14,7 @@ import { BadRequestError } from '../i18n/localized.exception';
 import { I18nService } from '../i18n/i18n.service';
 import { AuthenticatedUser } from '../security/principal';
 import { DataTransferService } from './data-transfer.service';
-import { DataTransferRun, DataTransferStatus } from './entities/data-transfer-run.entity';
+import { DataTransferRun } from './entities/data-transfer-run.entity';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
 
 class ContactDto {

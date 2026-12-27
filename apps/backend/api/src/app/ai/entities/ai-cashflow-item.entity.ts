@@ -1,9 +1,8 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import type { CashflowItemKind } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import type { AiModelRun } from './ai-model-run.entity';
-
-export type AiCashflowItemKind = 'RECEIVABLE' | 'PAYABLE';
 
 /**
  * An open invoice or bill in the projection, with when its money is likely to move: the chance it
@@ -30,7 +29,7 @@ export class AiCashflowItem {
   run?: AiModelRun;
 
   @Column({ type: 'varchar', length: 16 })
-  kind: AiCashflowItemKind;
+  kind: CashflowItemKind;
 
   @Column({ name: 'document_id', type: 'uuid' })
   documentId: string;

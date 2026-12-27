@@ -1,8 +1,8 @@
+import { WorkflowNodeType } from '@virtex/shared/types';
 import { evaluatePredicate, getPath } from './workflow-predicate';
 import { coerceFields, sanitizeContext } from './workflow-context';
 import { interpolate } from '../workflow-directory.service';
 import { isBlockedAddress } from '../security/safe-webhook';
-import { WorkflowNodeType } from './workflow-graph';
 import { WorkflowRuntimeError, computeWake, describeFailure, follow, pickConditionEdge, pickEdge } from '../workflow-engine.service';
 
 describe('workflow predicates', () => {

@@ -11,7 +11,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { isPlatformBrowser } from '@angular/common';
-import { Consent } from '@virtex/shared/types';
+import { Consent, BrandingFont } from '@virtex/shared/types';
 
 import { brandAccent } from '../utils/brand-accent';
 import { parseColor, toHex, toRgbTriplet } from '../utils/color';
@@ -20,19 +20,6 @@ import { refreshable } from '../http/reads/refreshable';
 
 export type UiDensity = 'compact' | 'comfy';
 export type ContentWidth = 'normal' | 'wide';
-
-export type UiFont =
-  | 'Inter'
-  | 'Roboto Slab'
-  | 'Source Code Pro'
-  | 'Lato'
-  | 'Montserrat'
-  | 'Merriweather'
-  | 'Poppins'
-  | 'Roboto'
-  | 'Open Sans'
-  | 'Playfair Display'
-  | 'Nunito';
 
 /**
  * `uiMode` ya NO forma parte de la marca.
@@ -53,7 +40,7 @@ export type UiFont =
  */
 export interface BrandingSettings {
   accentColor: string;
-  fontFamily: UiFont;
+  fontFamily: BrandingFont;
   borderRadius: number;
   density: UiDensity;
   logoUrl: string | null;
@@ -98,7 +85,7 @@ const DEFAULTS: BrandingSettings = {
 /** The company's part of the branding, as the server keeps it. */
 export interface CompanyBranding {
   accentColor: string | null;
-  fontFamily: UiFont | null;
+  fontFamily: BrandingFont | null;
   borderRadius: number | null;
   logoUrl: string | null;
 }

@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Plugin, PluginStatus } from './entities/plugin.entity';
+import { PluginStatus, ExtensionRunStatus } from '@virtex/shared/types';
+import { Plugin } from './entities/plugin.entity';
 import { PluginChannel, PluginVersion } from './entities/plugin-version.entity';
 import { TenantConsent } from './entities/tenant-consent.entity';
 import { PluginAdmissionService } from './services/plugin-admission.service';
@@ -481,7 +482,7 @@ export class ExtensionsService {
     });
 
     return {
-      status: result.success ? 'success' : 'execution_failed',
+      status: (result.success ? 'success' : 'execution_failed') satisfies ExtensionRunStatus as ExtensionRunStatus,
       logs: result.logs,
       error: result.error,
       executionTimeMs: result.executionTimeMs,

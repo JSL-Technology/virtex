@@ -25,6 +25,7 @@ export type Translate = (key: string, language: SeedLanguage) => string;
  * backfill migration imports this file and migrations run without the application's module
  * resolution.
  */
+// closed-lists-allow: a migration imports this file, and it must read the languages as they were that day.
 export type SeedLanguage = 'es' | 'en' | 'pt';
 
 function seedLanguage(value: string | null | undefined): SeedLanguage {

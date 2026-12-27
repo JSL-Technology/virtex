@@ -20,10 +20,8 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { OmitType } from '@nestjs/mapped-types';
-import { TaxTreatment } from '../entities/invoice-line-item.entity';
-import { INVOICE_CONSIDERATIONS, InvoiceConsideration } from '../entities/invoice.entity';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
-import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind } from '@virtex/shared/types';
+import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind, INVOICE_CONSIDERATIONS, InvoiceConsideration, TaxTreatment } from '@virtex/shared/types';
 
 export class InvoiceLineDto {
   /**

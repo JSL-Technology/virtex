@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { SubscriptionStanding } from '@virtex/shared/types';
 import type { Plan } from '../saas/entities/plan.entity';
 import { SAAS_CONFIG } from '../saas/saas.config';
-import { applyDunningWindow, type PlanChange, SubscriptionStanding } from '../saas/plan-change';
+import { applyDunningWindow, type PlanChange } from '../saas/plan-change';
 import type { Subscription } from '../control-plane/entities/subscription.entity';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 

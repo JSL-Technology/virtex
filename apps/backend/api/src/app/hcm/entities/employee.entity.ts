@@ -1,26 +1,11 @@
 import { Check, Column, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { ContractType, EmploymentStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { IdentityDocumentType } from '../../localization/entities/identity-document-type.entity';
 import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
 import { EmployeeCompensation } from './employee-compensation.entity';
 import { Department } from './department.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-/** How the employment ended, or that it has not. Drives whether payroll picks the person up. */
-export enum EmploymentStatus {
-  ACTIVE = 'ACTIVE',
-  /** On the books but not paid this period — unpaid leave, suspension. */
-  SUSPENDED = 'SUSPENDED',
-  /** Left the company. Kept for history (payslips, TSS filings) but never in a new run. */
-  TERMINATED = 'TERMINATED',
-}
-
-/** The contract a person works under. Affects severance and some contributions. */
-export enum ContractType {
-  INDEFINITE = 'INDEFINITE',
-  FIXED_TERM = 'FIXED_TERM',
-  OCCASIONAL = 'OCCASIONAL',
-}
 
 /**
  * `IdentityDocumentType` used to be declared here as a PostgreSQL enum of `CEDULA`, `PASSPORT` and

@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import type { AuditedRecord } from '@virtex/shared/types';
-import { AuditLog, ActionType } from './entities/audit-log.entity';
+import { ActionType } from '@virtex/shared/types';
+import { AuditLog } from './entities/audit-log.entity';
 import { currentApiKeyId } from '../shared/tenancy/tenant-context';
 
 /**

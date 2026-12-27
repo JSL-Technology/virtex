@@ -6,6 +6,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { TaxpayerKind } from '@virtex/shared/types';
 import type { OrganizationCreatedEvent } from '../accounting/handlers/organization-provisioning.handler';
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
@@ -17,7 +18,6 @@ import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { LocalizationProvisioningPort } from '../localization/localization-provisioning.port';
 import { MembershipService } from './services/membership.service';
 import {
-  TaxpayerKind,
   canonicalizeTaxId,
   coaSegmentsFor,
   fiscalAuthorityOf,

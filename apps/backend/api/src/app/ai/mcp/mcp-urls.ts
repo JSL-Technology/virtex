@@ -1,5 +1,6 @@
 import type { FastifyRequest } from 'fastify';
 import type { ConfigService } from '@nestjs/config';
+import { MCP_SCOPES } from '@virtex/shared/types';
 
 /**
  * Where the API is reached from outside, for OAuth metadata and the MCP resource identifier:
@@ -30,12 +31,12 @@ export function oauthMetadata(base: string, origin: string) {
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none'],
       revocation_endpoint_auth_methods_supported: ['none'],
-      scopes_supported: ['erp:read', 'erp:draft'],
+      scopes_supported: MCP_SCOPES,
     },
     protectedResource: {
       resource: `${base}/mcp`,
       authorization_servers: [origin],
-      scopes_supported: ['erp:read', 'erp:draft'],
+      scopes_supported: MCP_SCOPES,
       bearer_methods_supported: ['header'],
       resource_name: 'Virtex ERP',
     },

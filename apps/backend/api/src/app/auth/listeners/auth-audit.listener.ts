@@ -2,8 +2,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { OnEvent } from '@nestjs/event-emitter';
+import { ActionType } from '@virtex/shared/types';
 import { AuditTrailService } from '../../audit/audit.service';
-import { ActionType } from '../../audit/entities/audit-log.entity';
 import {
   AuthAccountLockedEvent,
   AuthEvents,

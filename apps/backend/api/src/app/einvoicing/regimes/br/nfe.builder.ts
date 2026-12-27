@@ -1,5 +1,6 @@
 import * as xmlbuilder from 'xmlbuilder';
-import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
+import { InvoiceType, InvoiceTypeValue } from '@virtex/shared/types';
+import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { Customer } from '../../../customers/entities/customer.entity';
 import { roundToCurrency } from '../../../common/money';
@@ -309,21 +310,21 @@ const NFE_NS = 'http://www.portalfiscal.inf.br/nfe';
  * Brazil has no separate credit or debit note: the same model `55` carries a sale, a return of what
  * was sold and a complement of its value, told apart by `finNFe` and by the NF-e each refers to.
  */
-function purposeOf(invoice: Invoice): 'INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE' {
+function purposeOf(invoice: Invoice): InvoiceTypeValue {
   if (invoice.type === InvoiceType.CREDIT_NOTE) return 'CREDIT_NOTE';
   if (invoice.type === InvoiceType.DEBIT_NOTE) return 'DEBIT_NOTE';
   return 'INVOICE';
 }
 
 /** `finNFe`: 1 normal, 2 complementar, 4 devolução. */
-const PURPOSE_CODE: Readonly<Record<'INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE', string>> = {
+const PURPOSE_CODE: Readonly<Record<InvoiceTypeValue, string>> = {
   INVOICE: '1',
   CREDIT_NOTE: '4',
   DEBIT_NOTE: '2',
 };
 
 /** `natOp`: the nature of the operation, which the SEFAZ prints and a person reads. */
-const NATURE: Readonly<Record<'INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE', string>> = {
+const NATURE: Readonly<Record<InvoiceTypeValue, string>> = {
   INVOICE: 'Venda de mercadoria',
   CREDIT_NOTE: 'Devolucao de venda',
   DEBIT_NOTE: 'Complemento de valor',

@@ -1,19 +1,20 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { AiRunStatus, CashflowItemKind, CashflowItemSort, AiRunKind } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export interface CashflowRun {
   id: string;
-  kind: 'CASHFLOW' | 'SCENARIO';
-  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+  kind: AiRunKind;
+  status: AiRunStatus;
   createdAt: string;
   finishedAt: string | null;
   error: string | null;
 }
 
 export interface CashflowDriver {
-  kind: 'RECEIVABLE' | 'PAYABLE';
+  kind: CashflowItemKind;
   documentId: string;
   partyName: string;
   amount: number;
@@ -70,7 +71,7 @@ export interface CashflowOverview {
 
 export interface CashflowDocument {
   id: string;
-  kind: 'RECEIVABLE' | 'PAYABLE';
+  kind: CashflowItemKind;
   documentId: string;
   partyName: string;
   number: string | null;
@@ -100,7 +101,7 @@ export interface CashflowScenarioResult {
 export interface AiReport {
   id: string;
   kind: string;
-  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+  status: AiRunStatus;
   createdAt: string;
   finishedAt: string | null;
   error: string | null;
@@ -125,7 +126,7 @@ export class CashflowService {
     return this.http.post<CashflowRun>(`${this.url}/runs`, { threshold });
   }
 
-  documents(kind: 'RECEIVABLE' | 'PAYABLE', sort: 'amount' | 'risk' | 'expected', limit = 25, offset = 0): Observable<{ total: number; items: CashflowDocument[] }> {
+  documents(kind: CashflowItemKind, sort: CashflowItemSort, limit = 25, offset = 0): Observable<{ total: number; items: CashflowDocument[] }> {
     const params = new HttpParams().set('kind', kind).set('sort', sort).set('limit', limit).set('offset', offset);
     return this.http.get<{ total: number; items: CashflowDocument[] }>(`${this.url}/documents`, { params });
   }

@@ -1,4 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import type { PublicApiScope } from '@virtex/shared/types';
 
 /**
  * A credential a program uses to reach the public API for one company (ADR-0017, audit R-16).
@@ -34,7 +35,7 @@ export class ApiKey {
   hint: string;
 
   @Column({ type: 'text', array: true })
-  scopes: string[];
+  scopes: PublicApiScope[];
 
   /** Whom it acts as. Without a foreign key: a person removed leaves a key that no longer works, not a gap in the list. */
   @Column({ name: 'created_by_user_id', type: 'uuid' })

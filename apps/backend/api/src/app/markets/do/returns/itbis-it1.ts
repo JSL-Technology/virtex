@@ -7,6 +7,7 @@ import type {
   ReturnSalesRecord,
   ReturnWithholdingSuffered,
 } from '../../contracts';
+import { CREDIT_NOTES, EXPORTS, GOVERNMENT, NOTES, PURCHASE_RECORDS, SPECIAL_REGIMES } from '../documents/comprobante-types';
 import { checkReceivedNcf } from '../purchases';
 import { dgiiPeriod, digitsOnly, LINE_BREAK, money, round2 } from './formats';
 import { declaredSales } from './declared-sales';
@@ -75,13 +76,6 @@ const ANNEX_TYPE_BOXES: Readonly<Record<string, number>> = {
   B15: 7, E45: 7,
   B16: 8, E46: 8,
 };
-const CREDIT_NOTES = new Set(['B04', 'E34']);
-const NOTES = new Set(['B03', 'E33', 'B04', 'E34']);
-const EXPORTS = new Set(['B16', 'E46']);
-const SPECIAL_REGIMES = new Set(['B14', 'E44']);
-const GOVERNMENT = new Set(['B15', 'E45']);
-/** Comprobantes de compras: issued by the buyer to an informal supplier (Norma General 05-19). */
-const PURCHASE_RECORDS = new Set(['B11', 'E41']);
 
 /** IT-1 section II.B: the box for each rate, and the box of the ITBIS it yields (section III). */
 const RATES: readonly { rate: number; base: number; tax: number }[] = [

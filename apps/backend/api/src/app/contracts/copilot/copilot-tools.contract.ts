@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
 import { hasPermission } from '@virtex/shared/util-auth';
-import type { RecordDestinationType } from '@virtex/shared/types';
+import type { RecordDestinationType, CopilotRecordType } from '@virtex/shared/types';
 
 /**
  * The copilot's tools, contributed by the modules that own the data.
@@ -40,9 +40,6 @@ export function toolAllowed(tool: Pick<CopilotToolBase, 'permissions' | 'branchS
   if (!hasPermission(user.permissions, tool.permissions)) return false;
   return !(tool.branchScope === 'unscoped' && user.branches !== null);
 }
-
-/** A kind of record a tool returns, so an answer can link to the records it rests on. */
-export type CopilotRecordType = Extract<RecordDestinationType, 'invoice' | 'quote' | 'purchase_order' | 'customer' | 'supplier' | 'product' | 'vendor_bill'>;
 
 /** One of them: what it is and how it is called. The client knows where it opens (`Destination`). */
 export interface CopilotRecordRef {

@@ -19,9 +19,9 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { MembershipService } from '../organizations/services/membership.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { ForbiddenException, Logger } from '@nestjs/common';
+import { UserStatus } from '@virtex/shared/types';
 import { expectLocalizedError } from '../i18n/testing/expect-localized-error';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
-import { UserStatus } from './entities/user.entity/user.entity';
 import * as identityWrites from './persistence/identity-writes';
 
 describe('UsersService', () => {

@@ -1,4 +1,4 @@
-import { Consent, composeKey } from '@virtex/shared/types';
+import { Consent, composeKey, WorkflowNodeType, WorkflowNodeTypeValue } from '@virtex/shared/types';
 import { TranslateModule, VxDatePipe } from '@virtex/shared/ui-i18n';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -80,7 +80,6 @@ import {
   WorkflowDefinition,
   WorkflowGraphNode,
   WorkflowIssue,
-  WorkflowNodeType,
   WorkflowService,
   WorkflowVersionSummary,
 } from '../data/workflow.service';
@@ -265,7 +264,7 @@ export class WorkflowDesignerPage {
   readonly searchOpen = signal(false);
   readonly searchQuery = signal('');
   readonly searchCursor = signal(0);
-  readonly typeFilter = signal<Set<WorkflowNodeType>>(new Set());
+  readonly typeFilter = signal<Set<WorkflowNodeTypeValue>>(new Set());
 
   readonly prefs = signal<StoredPrefs>(loadPrefs());
   readonly layoutMenuOpen = signal(false);
@@ -404,7 +403,7 @@ export class WorkflowDesignerPage {
     return s.groups.length === 1 && !s.nodes.length && !s.edges.length ? this.store.selectedGroups()[0] ?? null : null;
   });
 
-  protected readonly nodeTypes: WorkflowNodeType[] = ['start', 'task', 'approval', 'condition', 'action', 'timer', 'end'];
+  protected readonly nodeTypes: WorkflowNodeTypeValue[] = Object.values(WorkflowNodeType);
   protected readonly shortcuts: Array<{ chord: KeyChord; labelKey: string }> = [
     { chord: { mod: true, key: 'S' }, labelKey: 'workflow_engine.shortcut.save' },
     { chord: { mod: true, key: 'Z' }, labelKey: 'workflow_engine.shortcut.undo' },
@@ -1077,7 +1076,7 @@ export class WorkflowDesignerPage {
     this.searchCursor.set(0);
   }
 
-  toggleType(type: WorkflowNodeType): void {
+  toggleType(type: WorkflowNodeTypeValue): void {
     this.typeFilter.update((set) => {
       const next = new Set(set);
       if (next.has(type)) next.delete(type);
@@ -1195,7 +1194,7 @@ export class WorkflowDesignerPage {
     return definitionStatusTone(definition.status);
   }
 
-  typeKey(type: WorkflowNodeType): string {
+  typeKey(type: WorkflowNodeTypeValue): string {
     return nodeTypeKey(type);
   }
 

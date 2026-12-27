@@ -1,4 +1,5 @@
 import { HttpInterceptorFn } from '@angular/common/http';
+import { CSRF_HEADER } from '@virtex/shared/types';
 import { readCsrfCookie } from './csrf-token';
 
 /**
@@ -11,7 +12,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   const token = readCsrfCookie();
   if (token && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     authReq = authReq.clone({
-      headers: authReq.headers.set('X-XSRF-TOKEN', token),
+      headers: authReq.headers.set(CSRF_HEADER, token),
     });
   }
   return next(authReq);

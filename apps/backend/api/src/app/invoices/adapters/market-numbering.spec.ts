@@ -1,8 +1,9 @@
 import type { EntityManager } from 'typeorm';
+import { InvoiceType } from '@virtex/shared/types';
 import { FiscalAdapterFactory } from './fiscal-adapter.factory';
 import { MarketFiscalAdapter } from './market-fiscal.adapter';
 import type { FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
-import { Invoice, InvoiceType } from '../entities/invoice.entity';
+import { Invoice } from '../entities/invoice.entity';
 import { BadRequestError } from '../../i18n/localized.exception';
 import {
   allMarkets,

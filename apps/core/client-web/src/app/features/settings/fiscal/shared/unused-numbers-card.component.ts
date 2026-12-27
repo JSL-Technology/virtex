@@ -9,7 +9,7 @@ import { AuthService } from '../../../../core/services/auth';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
-import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { VxBadgeComponent, type VxTone } from '../../../../shared/components/badge';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { saveFile } from '../../../../core/files/browser-files';
@@ -100,7 +100,7 @@ export class UnusedNumbersCardComponent implements OnInit {
     return stretch.inForce ? 'settings.fiscal.unused.origin_in_force' : 'settings.fiscal.unused.origin_retired';
   }
 
-  protected toneOf(status: NumberVoid['status']): 'ok' | 'warning' | 'danger' | 'neutral' {
+  protected toneOf(status: NumberVoid['status']): VxTone {
     switch (status) {
       case 'ACCEPTED':
         return 'ok';

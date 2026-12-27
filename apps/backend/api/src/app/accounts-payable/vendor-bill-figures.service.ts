@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { BillFigureField, OpenWithholdingQuestion, VendorBillLineNature, VendorBillLineNatureValue } from '@virtex/shared/types';
 import { roundAmount, sumAmounts, toCents } from '../common/money';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { BadRequestError } from '../i18n/localized.exception';
@@ -17,7 +18,6 @@ import {
   type MarketWithholdingRegime,
 } from '../markets';
 import type { Supplier } from '../suppliers/entities/supplier.entity';
-import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
 
 /** A line, as far as the bill's figures depend on it. */
 export interface BillFigureLine {
@@ -60,12 +60,9 @@ export interface BillFacts<Line extends BillFigureLine = BillFigureLine> {
 
 /** Why a figure cannot be recorded as stated: the refusal, and the figure it is about. */
 export interface BillFigureProblem {
-  field: 'taxRate' | 'taxAmount' | 'taxToCost' | 'withholding' | 'baseSplit';
+  field: BillFigureField;
   error: BadRequestError;
 }
-
-/** What the law asks to know about the purchase before its withholding can be resolved. */
-export type OpenWithholdingQuestion = 'SUPPLIER_NOT_CLASSIFIED' | 'FOREIGN_CONCEPT_NOT_STATED';
 
 export interface BillFigures<Line extends BillFigureLine = BillFigureLine> {
   lines: Array<Line & { total: number; taxRate?: number; nature: VendorBillLineNature }>;
@@ -381,7 +378,7 @@ export class VendorBillFiguresService {
 
     // Services when the document contains any: every regime that distinguishes the two withholds on
     // services and not on goods, so treating a mixed bill as goods under-withholds.
-    const scope: 'SERVICES' | 'GOODS' = base.services > 0 ? 'SERVICES' : 'GOODS';
+    const scope: VendorBillLineNatureValue = base.services > 0 ? 'SERVICES' : 'GOODS';
     const number = checkReceivedDocument(facts.country, facts.supplierFiscalNumber);
     const documentType = facts.selfIssuedDocumentType ?? number.type;
     const unregisteredPayee = isForUnregisteredSupplier(facts.country, documentType);
@@ -480,7 +477,7 @@ const percent = (rate: number): string => `${roundAmount(rate * 100)}%`;
  */
 function withheldAmounts(
   resolved: Pick<ResolvedWithholding, 'taxWithholdingRate' | 'incomeTaxWithholdingRate'>,
-  scope: 'SERVICES' | 'GOODS',
+  scope: VendorBillLineNatureValue,
   base: { tax: number; services: number; goods: number; subtotal: number },
 ): { taxWithheld: number; incomeTaxWithheld: number } {
   return {

@@ -26,6 +26,7 @@ process.env['SIGNING_ALLOW_TEST_CERTIFICATES'] = 'true';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { DataSource } from 'typeorm';
+import { FiscalContingencyScope, InvoiceStatus, ProductKind, TaxTreatment } from '@virtex/shared/types';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { InvoicesService } from '../../apps/backend/api/src/app/invoices/invoices.service';
@@ -37,14 +38,11 @@ import { LocalizationService } from '../../apps/backend/api/src/app/localization
 import { OrganizationsService } from '../../apps/backend/api/src/app/organizations/organizations.service';
 import { StockLedgerService } from '../../apps/backend/api/src/app/inventory/stock-ledger.service';
 import { InventoryService } from '../../apps/backend/api/src/app/inventory/inventory.service';
-import { Product, ProductKind } from '../../apps/backend/api/src/app/inventory/entities/product.entity';
+import { Product } from '../../apps/backend/api/src/app/inventory/entities/product.entity';
 import { FiscalRegimeSettingsService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-regime-settings.service';
-import { InvoiceStatus } from '../../apps/backend/api/src/app/invoices/entities/invoice.entity';
 import { adjustmentCodeFor } from '../../apps/backend/api/src/app/markets';
-import { TaxTreatment } from '../../apps/backend/api/src/app/invoices/entities/invoice-line-item.entity';
 import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
 import { FiscalContingencyService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-contingency.service';
-import { FiscalContingencyScope } from '../../apps/backend/api/src/app/einvoicing/entities/fiscal-contingency.entity';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { makeTestCertificate } from './support/test-certificate';
 import { grantProbeSubscription } from './support/probe-subscription';

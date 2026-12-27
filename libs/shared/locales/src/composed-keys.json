@@ -71,19 +71,19 @@
       "subtotal_tax_vs_total"
     ],
     "accounts_payable.capture.document_error": {
-      "from": "apps/backend/api/src/app/markets/contracts/purchases.ts#ReceivedDocumentError"
+      "from": "libs/shared/types/src/lib/contracts/payables.contract.ts#RECEIVED_DOCUMENT_ERRORS"
     },
     "accounts_payable.capture.document_warning": {
-      "from": "apps/backend/api/src/app/markets/do/purchases.ts#ReceivedNcfWarning"
+      "from": "libs/shared/types/src/lib/contracts/payables.contract.ts#RECEIVED_DOCUMENT_WARNINGS"
     },
     "accounts_payable.debit_notes.status": {
-      "from": "apps/backend/api/src/app/accounts-payable/entities/vendor-debit-note.entity.ts#VendorDebitNoteStatus"
+      "from": "libs/shared/types/src/lib/contracts/payables.contract.ts#VendorDebitNoteStatus"
     },
     "accounts_payable.payments.status": {
-      "from": "apps/backend/api/src/app/accounts-payable/entities/payment-batch.entity.ts#PaymentBatchStatus"
+      "from": "libs/shared/types/src/lib/contracts/payables.contract.ts#PaymentBatchStatus"
     },
     "accounts_payable.status": {
-      "from": "apps/backend/api/src/app/accounts-payable/entities/vendor-bill.entity.ts#VendorBillStatus"
+      "from": "libs/shared/types/src/lib/contracts/payables.contract.ts#VendorBillStatus"
     },
     "ai.admin.feature": [
       "vision",
@@ -95,7 +95,7 @@
       "from": "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.ts#AiSettingsPage.runKinds"
     },
     "ai.admin.run_status": {
-      "from": "apps/backend/api/src/app/ai/entities/ai-model-run.entity.ts#AiModelRunStatus"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#AI_RUN_STATUSES"
     },
     "ai.admin.state": {
       "from": "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.ts#Availability"
@@ -120,16 +120,16 @@
       "PENDING_APPROVAL"
     ],
     "ai.agents.status": {
-      "from": "apps/backend/api/src/app/ai/entities/ai-agent-run.entity.ts#AiAgentRun.status"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#AGENT_RUN_STATUSES"
     },
     "ai.agents.trigger": {
-      "from": "apps/backend/api/src/app/ai/entities/ai-agent-run.entity.ts#AiAgentRun.trigger"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#AGENT_RUN_TRIGGERS"
     },
     "ai.agents.verdict": {
-      "from": "apps/backend/api/src/app/ai/entities/ai-message-feedback.entity.ts#AiMessageVerdict"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#COPILOT_VERDICTS"
     },
     "ai.anomalies.category_label": {
-      "from": "apps/core/client-web/src/app/features/ai/anomalies/anomalies.page.ts#AnomaliesPage.CATEGORIES"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#ANOMALY_CATEGORIES"
     },
     "ai.anomalies.detector": {
       "from": "apps/core/client-web/src/app/features/ai/anomalies/anomalies.page.ts#EVIDENCE_FIELDS"
@@ -201,10 +201,10 @@
       "timezone"
     ],
     "ai.anomalies.severity_label": {
-      "from": "apps/backend/api/src/app/ai/entities/ai-anomaly.entity.ts#AiAnomalySeverity"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#ANOMALY_SEVERITIES"
     },
     "ai.anomalies.status_label": {
-      "from": "apps/backend/api/src/app/ai/entities/ai-anomaly.entity.ts#AiAnomalyStatus"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#ANOMALY_STATUSES"
     },
     "ai.anomalies.value": [
       "same_fiscal_number",
@@ -240,10 +240,10 @@
       "scenario"
     ],
     "ai.cashflow.kind": {
-      "from": "apps/backend/api/src/app/ai/entities/ai-cashflow-item.entity.ts#AiCashflowItemKind"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#CASHFLOW_ITEM_KINDS"
     },
     "ai.copilot.chart.unavailable": {
-      "from": "apps/backend/api/src/app/ai/copilot/copilot.service.ts#PublicChart.unavailable"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#COPILOT_SOURCE_UNAVAILABLE"
     },
     "ai.copilot.proposal": [
       "draft_invoice",
@@ -252,7 +252,7 @@
       "draft_payment_reminder"
     ],
     "ai.copilot.proposal_status": {
-      "from": "apps/core/client-web/src/app/features/ai/copilot/copilot-api.service.ts#CopilotProposalStatus"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#CopilotProposalStatus"
     },
     "ai.copilot.tool": [
       "anomalies",
@@ -286,28 +286,28 @@
       "show_chart"
     ],
     "ai.data_quality.reason": {
-      "from": "apps/backend/api/src/app/ai/data-quality/duplicate-matching.ts#DuplicateReason"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#DUPLICATE_REASONS"
     },
     "ai.data_quality.status": {
-      "from": "apps/backend/api/src/app/ai/entities/ai-duplicate-suggestion.entity.ts#DuplicateStatus"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#DUPLICATE_STATUSES"
     },
     "ai.data_quality.type": {
-      "from": "apps/backend/api/src/app/contracts/data-quality/duplicate-sources.contract.ts#DuplicateEntityType"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#DUPLICATE_ENTITY_TYPES"
     },
     "ai.manager_report.status": {
-      "from": "apps/backend/api/src/app/ai/entities/ai-report.entity.ts#AiReportStatus"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#AI_RUN_STATUSES"
     },
     "ai.photo.match_reason": {
-      "from": "apps/backend/api/src/app/inventory/contracts/product-catalog.contract.ts#ProductMatch.reason"
+      "from": "libs/shared/types/src/lib/contracts/stock.contract.ts#PRODUCT_MATCH_REASONS"
     },
     "ai.policy.feature": {
       "from": "apps/backend/api/src/app/ai/gateway/ai-models.ts#AiFeature"
     },
     "ai.predictions.status_label": {
-      "from": "apps/backend/api/src/app/ai/entities/ai-inventory-insight.entity.ts#AiInventoryStatus"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#AI_INVENTORY_STATUSES"
     },
     "ai.provenance.source": {
-      "from": "apps/backend/api/src/app/contracts/ai/provenance.contract.ts#AiProvenanceSource"
+      "from": "libs/shared/types/src/lib/contracts/ai.contract.ts#AI_PROVENANCE_SOURCES"
     },
     "approvals.document_type": {
       "from": "apps/backend/api/src/app/contracts/approvals/approval-documents.ts#APPROVAL_DOCUMENTS"
@@ -366,19 +366,19 @@
       "accounting.description"
     ],
     "collections.action": {
-      "from": "apps/backend/api/src/app/collections/collection-priority.ts#CollectionAction"
+      "from": "libs/shared/types/src/lib/contracts/receivables.contract.ts#COLLECTION_ACTIONS"
     },
     "collections.kind": {
-      "from": "apps/backend/api/src/app/collections/entities/collection-activity.entity.ts#COLLECTION_ACTIVITY_KINDS"
+      "from": "libs/shared/types/src/lib/contracts/receivables.contract.ts#COLLECTION_ACTIVITY_KINDS"
     },
     "collections.outcome_option": {
-      "from": "apps/backend/api/src/app/collections/entities/collection-activity.entity.ts#CallOutcome"
+      "from": "libs/shared/types/src/lib/contracts/receivables.contract.ts#CALL_OUTCOMES"
     },
     "collections.reason": {
-      "from": "apps/backend/api/src/app/collections/collection-priority.ts#CollectionReason"
+      "from": "libs/shared/types/src/lib/contracts/receivables.contract.ts#COLLECTION_REASONS"
     },
     "collections.tone_option": {
-      "from": "apps/backend/api/src/app/invoices/dto/compose-invoice-message.dto.ts#MessageTone"
+      "from": "libs/shared/types/src/lib/contracts/receivables.contract.ts#MESSAGE_TONES"
     },
     "common.dependents": [
       "activities",
@@ -402,19 +402,19 @@
       "vendor_bills"
     ],
     "common.toast": {
-      "from": "apps/core/client-web/src/app/shared/interfaces/toast.interface.ts#ToastType"
+      "from": "libs/shared/types/src/lib/contracts/notice.contract.ts#MESSAGE_KINDS"
     },
     "currencies.rates.methods": {
-      "from": "apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract.ts#ResolvedRate.method"
+      "from": "libs/shared/types/src/lib/contracts/exchange-rates.contract.ts#EXCHANGE_RATE_METHODS"
     },
     "currencies.rates.scopes": {
-      "from": "apps/backend/api/src/app/currencies/dto/exchange-rate.dto.ts#RateScope"
+      "from": "libs/shared/types/src/lib/contracts/exchange-rates.contract.ts#RateScope"
     },
     "currencies.rates.types": {
-      "from": "apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract.ts#ExchangeRateType"
+      "from": "libs/shared/types/src/lib/contracts/exchange-rates.contract.ts#ExchangeRateType"
     },
     "customer_receipts.status": {
-      "from": "apps/backend/api/src/app/customers/entities/customer-payment.entity.ts#CustomerPaymentStatus"
+      "from": "libs/shared/types/src/lib/contracts/receivables.contract.ts#CustomerPaymentStatus"
     },
     "data_transfer.datasets": [
       "customers",
@@ -428,17 +428,17 @@
       "pos_sales"
     ],
     "data_transfer.status": {
-      "from": "apps/backend/api/src/app/data-transfer/entities/data-transfer-run.entity.ts#DataTransferStatus"
+      "from": "libs/shared/types/src/lib/contracts/company-files.contract.ts#DataTransferStatus"
     },
     "documents.templates.type": {
-      "from": "apps/backend/api/src/app/documents/entities/document-node.entity.ts#DocumentTemplateType"
+      "from": "libs/shared/types/src/lib/contracts/company-files.contract.ts#DocumentTemplateType"
     },
     "errors": [],
     "extensions.run_status": {
-      "from": "apps/core/client-web/src/app/features/extensions/extensions.service.ts#ExecuteExtensionResult.status"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#ExtensionRunStatus"
     },
     "extensions.status": {
-      "from": "apps/backend/api/src/app/extensions/entities/plugin.entity.ts#PluginStatus"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#PluginStatus"
     },
     "fiscal.ar": [],
     "fiscal.br": [],
@@ -512,36 +512,36 @@
       "from": "apps/core/client-web/src/app/features/accounting/data/fixed-assets.service.ts#TaxDepreciationMethod"
     },
     "hcm.employees.form.frequency_label": {
-      "from": "apps/backend/api/src/app/hcm/entities/employee-compensation.entity.ts#PayFrequency"
+      "from": "libs/shared/types/src/lib/contracts/payroll.contract.ts#PayFrequency"
     },
     "hcm.employees.status_label": {
-      "from": "apps/backend/api/src/app/hcm/entities/employee.entity.ts#EmploymentStatus"
+      "from": "libs/shared/types/src/lib/contracts/payroll.contract.ts#EmploymentStatus"
     },
     "identity_document": [],
     "inbound_mail.attachment_reason": {
-      "from": "apps/core/client-web/src/app/features/inbound-mail/inbound-mail.service.ts#AttachmentRefusal"
+      "from": "libs/shared/types/src/lib/files/upload-refusal.ts#ATTACHMENT_REFUSALS"
     },
     "inbound_mail.bill_reason": {
       "from": "apps/backend/api/src/app/accounts-payable/inbox/bill-mail.handler.ts#BillReviewReason"
     },
     "inbound_mail.inbox_title": {
-      "from": "apps/backend/api/src/app/contracts/inbound-mail/inbound-mail.contract.ts#InboundMailPurpose"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#INBOUND_MAIL_PURPOSES"
     },
     "inbound_mail.order_reason": {
       "from": "apps/backend/api/src/app/sales/inbox/order-mail.handler.ts#OrderReviewReason"
     },
     "inbound_mail.purpose": {
-      "from": "apps/backend/api/src/app/contracts/inbound-mail/inbound-mail.contract.ts#InboundMailPurpose"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#INBOUND_MAIL_PURPOSES"
     },
     "inbound_mail.purpose_help": {
-      "from": "apps/backend/api/src/app/contracts/inbound-mail/inbound-mail.contract.ts#InboundMailPurpose"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#INBOUND_MAIL_PURPOSES"
     },
     "inbound_mail.record": [
       "vendor_bill",
       "quote"
     ],
     "inbound_mail.status": {
-      "from": "apps/backend/api/src/app/inbound-mail/entities/inbound-message.entity.ts#InboundMessageStatus"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#INBOUND_MESSAGE_STATUSES"
     },
     "inflation_adjustment.page.index_source": {
       "from": "apps/backend/api/src/app/currencies/price-indices.service.ts#PriceIndexSource"
@@ -553,19 +553,19 @@
       "from": "apps/backend/api/src/app/common/net/outbound-address.ts#EndpointRejection"
     },
     "inventory.common.status": {
-      "from": "apps/backend/api/src/app/inventory/entities/inventory-adjustment.entity.ts#InventoryAdjustmentStatus"
+      "from": "libs/shared/types/src/lib/contracts/stock.contract.ts#StockDocumentStatus"
     },
     "inventory.stock.level": {
-      "from": "apps/backend/api/src/app/inventory/dto/stock-query.dto.ts#STOCK_LEVELS"
+      "from": "libs/shared/types/src/lib/contracts/stock.contract.ts#STOCK_LEVELS"
     },
     "inventory.movements.type": {
-      "from": "apps/backend/api/src/app/supply-chain/entities/stock-movement.entity.ts#StockMovementType"
+      "from": "libs/shared/types/src/lib/contracts/stock.contract.ts#STOCK_MOVEMENT_TYPES"
     },
     "inventory.lots.status": {
-      "from": "apps/backend/api/src/app/inventory/entities/stock-lot.entity.ts#StockLotStatus"
+      "from": "libs/shared/types/src/lib/contracts/stock.contract.ts#StockLotStatus"
     },
     "inventory.lots.event": {
-      "from": "apps/backend/api/src/app/inventory/entities/stock-lot-event.entity.ts#StockLotEventKind"
+      "from": "libs/shared/types/src/lib/contracts/stock.contract.ts#StockLotEventKind"
     },
     "pos.scale_label": {
       "from": "libs/shared/types/src/lib/store-devices/scale-label.contract.ts#ScaleLabelLayoutProblem"
@@ -596,7 +596,7 @@
       "invalid_quantity"
     ],
     "inventory.product_form.tracking": {
-      "from": "apps/backend/api/src/app/inventory/entities/product.entity.ts#TrackingMethod"
+      "from": "libs/shared/types/src/lib/contracts/stock.contract.ts#TrackingMethod"
     },
     "inventory.reservations.reason": [
       "consumed",
@@ -613,19 +613,22 @@
       "from": "apps/backend/api/src/app/inventory/dto/stock-query.dto.ts#RESERVATION_STATUSES"
     },
     "invoices.adjustment_reason": {
-      "from": "apps/backend/api/src/app/markets/contracts/documents.ts#AdjustmentReason"
+      "from": [
+        "libs/shared/types/src/lib/contracts/receivables.contract.ts#CREDIT_NOTE_REASONS",
+        "libs/shared/types/src/lib/contracts/receivables.contract.ts#DEBIT_NOTE_REASONS"
+      ]
     },
     "invoices.detail.regime.hint": {
-      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission.entity.ts#FiscalSubmissionStatus"
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#FiscalSubmissionStatus"
     },
     "invoices.detail.regime.status": {
-      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission.entity.ts#FiscalSubmissionStatus"
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#FiscalSubmissionStatus"
     },
     "invoices.email.tone": {
-      "from": "apps/backend/api/src/app/invoices/dto/compose-invoice-message.dto.ts#MessageTone"
+      "from": "libs/shared/types/src/lib/contracts/receivables.contract.ts#MESSAGE_TONES"
     },
     "invoices.status": {
-      "from": "apps/backend/api/src/app/invoices/entities/invoice.entity.ts#InvoiceStatus"
+      "from": "libs/shared/types/src/lib/contracts/receivables.contract.ts#InvoiceStatus"
     },
     "ledger.adjustment_type": {
       "from": "apps/backend/api/src/app/journal-entries/dto/period-end-adjustment.dto.ts#AdjustmentType"
@@ -700,10 +703,10 @@
       "from": "apps/backend/api/src/app/treasury/entities/bank.entity.ts#BANK_KINDS"
     },
     "masters.price_lists.status_label": {
-      "from": "apps/backend/api/src/app/price-lists/entities/price-list.entity.ts#PriceListStatus"
+      "from": "libs/shared/types/src/lib/contracts/stock.contract.ts#PriceListStatus"
     },
     "masters.units_of_measure.category": {
-      "from": "apps/backend/api/src/app/units-of-measure/dto/create-tenant-unit-of-measure.dto.ts#UNIT_CATEGORIES"
+      "from": "libs/shared/types/src/lib/contracts/stock.contract.ts#UNIT_CATEGORIES"
     },
     "notifications.document_type": {
       "from": "apps/backend/api/src/app/contracts/approvals/approval-documents.ts#APPROVAL_DOCUMENTS"
@@ -728,25 +731,28 @@
       "vendor_debit_note_void"
     ],
     "payroll.concepts.calc_label": {
-      "from": "apps/backend/api/src/app/payroll/entities/payroll-concept.entity.ts#ConceptCalculation"
+      "from": "libs/shared/types/src/lib/contracts/payroll.contract.ts#ConceptCalculation"
     },
     "payroll.concepts.type_label": {
-      "from": "apps/backend/api/src/app/payroll/entities/payroll-concept.entity.ts#ConceptType"
+      "from": "libs/shared/types/src/lib/contracts/payroll.contract.ts#ConceptType"
     },
     "payroll.parameters.base_label": {
-      "from": "apps/backend/api/src/app/markets/contracts/payroll.ts#ContributionBase"
+      "from": "libs/shared/types/src/lib/contracts/payroll.contract.ts#ContributionBase"
     },
     "payroll.parameters.key_label": {
-      "from": "apps/backend/api/src/app/payroll/entities/statutory-reference.entity.ts#StatutoryReferenceKey"
+      "from": "libs/shared/types/src/lib/contracts/payroll.contract.ts#StatutoryReferenceKey"
     },
     "payroll.parameters.regime_label": {
       "from": "apps/backend/api/src/app/markets/do/payroll/engine.ts#DO_CONTRIBUTION"
     },
+    "payroll.runs.line_kind": {
+      "from": "libs/shared/types/src/lib/contracts/payroll.contract.ts#PayslipLineKind"
+    },
     "payroll.runs.status_label": {
-      "from": "apps/backend/api/src/app/payroll/entities/payroll-run.entity.ts#PayrollRunStatus"
+      "from": "libs/shared/types/src/lib/contracts/payroll.contract.ts#PayrollRunStatus"
     },
     "payroll.runs.type_label": {
-      "from": "apps/backend/api/src/app/payroll/entities/payroll-run.entity.ts#PayrollRunType"
+      "from": "libs/shared/types/src/lib/contracts/payroll.contract.ts#PayrollRunType"
     },
     "permissions.actions": [],
     "permissions.groups": [],
@@ -760,31 +766,31 @@
       ]
     },
     "pos.sale_status": {
-      "from": "apps/backend/api/src/app/pos/entities/pos-sale.entity.ts#PosSaleStatus"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#PosSaleStatus"
     },
     "pos.ticket.document_type": {
       "from": "apps/pos/src/app/domain/receipt.ts#DO_DOCUMENT_TITLES"
     },
     "purchasing.agreements.status": {
-      "from": "apps/backend/api/src/app/procurement/entities/purchase-agreement.entity.ts#PurchaseAgreementStatus"
+      "from": "libs/shared/types/src/lib/contracts/purchasing.contract.ts#PurchaseAgreementStatus"
     },
     "purchasing.landed_costs.method": {
-      "from": "apps/backend/api/src/app/supply-chain/entities/landed-cost.entity.ts#LandedCostAllocationMethod"
+      "from": "libs/shared/types/src/lib/contracts/purchasing.contract.ts#LandedCostAllocationMethod"
     },
     "purchasing.orders.status_label": {
-      "from": "apps/backend/api/src/app/procurement/entities/purchase-order.entity.ts#PurchaseOrderStatus"
+      "from": "libs/shared/types/src/lib/contracts/purchasing.contract.ts#PurchaseOrderStatus"
     },
     "purchasing.receipts.status": {
-      "from": "apps/backend/api/src/app/procurement/entities/purchase-order-receipt.entity.ts#GoodsReceiptStatus"
+      "from": "libs/shared/types/src/lib/contracts/purchasing.contract.ts#GoodsReceiptStatus"
     },
     "purchasing.requisitions.status_label": {
-      "from": "apps/backend/api/src/app/procurement/entities/purchase-requisition.entity.ts#PurchaseRequisitionStatus"
+      "from": "libs/shared/types/src/lib/contracts/purchasing.contract.ts#PurchaseRequisitionStatus"
     },
     "purchasing.rfqs.quote_status": {
-      "from": "apps/backend/api/src/app/procurement/entities/supplier-quote.entity.ts#SupplierQuoteStatus"
+      "from": "libs/shared/types/src/lib/contracts/purchasing.contract.ts#SupplierQuoteStatus"
     },
     "purchasing.rfqs.status": {
-      "from": "apps/backend/api/src/app/procurement/entities/purchase-rfq.entity.ts#RfqStatus"
+      "from": "libs/shared/types/src/lib/contracts/purchasing.contract.ts#RfqStatus"
     },
     "recurring_entries.frequency": {
       "from": "apps/backend/api/src/app/journal-entries/entities/recurring-journal-entry.entity.ts#Frequency"
@@ -793,7 +799,7 @@
       "from": "libs/shared/types/src/lib/enums/registration.enums.ts#Industry"
     },
     "relationship_map.category": {
-      "from": "apps/backend/api/src/app/relationship-map/contracts/document-flow.contracts.ts#FlowRelationCategory"
+      "from": "libs/shared/types/src/lib/contracts/relationship-map.contract.ts#FLOW_RELATION_CATEGORIES"
     },
     "relationship_map.csv": [
       "type",
@@ -807,10 +813,10 @@
       "depth"
     ],
     "relationship_map.doc": {
-      "from": "apps/backend/api/src/app/relationship-map/contracts/document-flow.contracts.ts#FlowDocumentType"
+      "from": "libs/shared/types/src/lib/contracts/relationship-map.contract.ts#FlowDocumentType"
     },
     "relationship_map.module": {
-      "from": "apps/backend/api/src/app/relationship-map/contracts/document-flow.contracts.ts#FlowModule"
+      "from": "libs/shared/types/src/lib/contracts/relationship-map.contract.ts#FLOW_MODULES"
     },
     "relationship_map.rel": [
       "quoted",
@@ -832,7 +838,7 @@
       "modified"
     ],
     "relationship_map.status": {
-      "from": "apps/backend/api/src/app/relationship-map/contracts/document-flow.contracts.ts#FlowStatusKind"
+      "from": "libs/shared/types/src/lib/contracts/relationship-map.contract.ts#FLOW_STATUS_KINDS"
     },
     "relationship_map.subtype": {
       "from": "apps/backend/api/src/app/markets/cl/documents.ts#ADJUSTMENT_CODES"
@@ -854,7 +860,7 @@
       "from": "apps/backend/api/src/app/saas/enums/saas-resource.enum.ts#SaasResource"
     },
     "sales.quotes.status": {
-      "from": "apps/backend/api/src/app/sales/entities/quote.entity.ts#QuoteStatus",
+      "from": "libs/shared/types/src/lib/contracts/receivables.contract.ts#QuoteStatus",
       "and": [
         "EXPIRED"
       ]
@@ -866,7 +872,7 @@
       "from": "apps/backend/api/src/app/markets/contracts/coverage.ts#CoverageCapability"
     },
     "settings.fiscal.level": {
-      "from": "apps/backend/api/src/app/markets/contracts/coverage.ts#CoverageLevel"
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#COVERAGE_LEVELS"
     },
     "settings.permission_names": [
       "ai_settings_manage",
@@ -895,19 +901,19 @@
       "from": "apps/core/client-web/src/app/features/settings/shell/settings-registry.ts#SettingsScope"
     },
     "settings.sections.budget_control_mode": {
-      "from": "apps/backend/api/src/app/contracts/accounting/budget-control.contract.ts#BudgetControlMode"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#BUDGET_CONTROL_MODES"
     },
     "settings.sections.inflation_policy": {
       "from": "libs/shared/types/src/lib/accounting/inflation-restatement.contract.ts#InflationAdjustmentPolicy"
     },
     "settings.sections.rate_type": {
-      "from": "apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract.ts#ExchangeRateType"
+      "from": "libs/shared/types/src/lib/contracts/exchange-rates.contract.ts#ExchangeRateType"
     },
     "settings.sections.taxpayer_type": {
-      "from": "apps/backend/api/src/app/markets/contracts/taxes.ts#TaxpayerType"
+      "from": "libs/shared/types/src/lib/contracts/receivables.contract.ts#TaxpayerType"
     },
     "settings.security.action": {
-      "from": "apps/backend/api/src/app/audit/entities/audit-log.entity.ts#ActionType"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#ActionType"
     },
     "settings.security.entity": {
       "from": [
@@ -953,13 +959,13 @@
       "unit"
     ],
     "user.role": {
-      "from": "apps/backend/api/src/app/roles/enums/role.enum.ts#RoleEnum",
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#RoleEnum",
       "and": [
         "no_role"
       ]
     },
     "user.status": {
-      "from": "libs/shared/types/src/lib/contracts/auth-user.contract.ts#UserStatusValue"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#UserStatus"
     },
     "user.theme_mode": {
       "from": "apps/core/client-web/src/app/core/services/theme.ts#ThemeMode"
@@ -992,10 +998,10 @@
       "zoom"
     ],
     "workflow_engine.connection_style": {
-      "from": "apps/core/client-web/src/app/features/workflow/data/workflow.service.ts#ConnectionStyle"
+      "from": "libs/shared/types/src/lib/contracts/workflow.contract.ts#WORKFLOW_CONNECTION_STYLES"
     },
     "workflow_engine.definition_status": {
-      "from": "apps/backend/api/src/app/workflow-engine/entities/workflow-definition.entity.ts#WorkflowDefinitionStatus"
+      "from": "libs/shared/types/src/lib/contracts/workflow.contract.ts#WorkflowDefinitionStatus"
     },
     "workflow_engine.designer.scheme_hint": {
       "from": "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts#ControlScheme"
@@ -1042,7 +1048,7 @@
       "from": "apps/backend/api/src/app/workflow-engine/events/workflow-event.catalogue.ts#WorkflowEventDefinition.group"
     },
     "workflow_engine.fact": {
-      "from": "apps/backend/api/src/app/workflow-engine/validation/workflow-graph.validator.ts#ENGINE_VARIABLES"
+      "from": "libs/shared/types/src/lib/contracts/workflow.contract.ts#WORKFLOW_ENGINE_VARIABLES"
     },
     "workflow_engine.fact_field": [
       "ok",
@@ -1061,7 +1067,7 @@
       "from": "apps/core/client-web/src/app/features/workflow/instances/workflow-instance.page.ts#order"
     },
     "workflow_engine.instance_status": {
-      "from": "apps/backend/api/src/app/workflow-engine/entities/workflow-instance.entity.ts#WorkflowInstanceStatus"
+      "from": "libs/shared/types/src/lib/contracts/workflow.contract.ts#WorkflowInstanceStatus"
     },
     "workflow_engine.invalid_graph": [
       "one_start",
@@ -1158,10 +1164,10 @@
       "from": "apps/core/client-web/src/app/features/workflow/list/workflow-list.page.ts#StatusFilter"
     },
     "workflow_engine.node": {
-      "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowNodeType"
+      "from": "libs/shared/types/src/lib/contracts/workflow.contract.ts#WorkflowNodeType"
     },
     "workflow_engine.op": {
-      "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowPredicateOp"
+      "from": "libs/shared/types/src/lib/contracts/workflow.contract.ts#WORKFLOW_PREDICATE_OPS"
     },
     "workflow_engine.outcome": {
       "from": "apps/core/client-web/src/app/features/workflow/data/workflow-labels.ts#KNOWN_OUTCOMES"
@@ -1170,7 +1176,7 @@
       "from": "apps/core/client-web/src/app/features/workflow/designer/designer-palette.component.ts#PaletteCategory"
     },
     "workflow_engine.palette.describe": {
-      "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowNodeType",
+      "from": "libs/shared/types/src/lib/contracts/workflow.contract.ts#WorkflowNodeType",
       "and": [
         "lane"
       ],
@@ -1179,7 +1185,7 @@
       }
     },
     "workflow_engine.run_state": {
-      "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowToken.state",
+      "from": "libs/shared/types/src/lib/contracts/workflow.contract.ts#WORKFLOW_TOKEN_STATES",
       "and": [
         "failed",
         "pending",
@@ -1187,7 +1193,7 @@
       ]
     },
     "workflow_engine.task_status": {
-      "from": "apps/backend/api/src/app/workflow-engine/entities/workflow-task.entity.ts#WorkflowTaskStatus"
+      "from": "libs/shared/types/src/lib/contracts/workflow.contract.ts#WorkflowTaskStatus"
     },
     "workflow_engine.template": [],
     "workflow_engine.timeline": [
@@ -1210,7 +1216,7 @@
       "completed_plain"
     ],
     "workflow_engine.variable_type": {
-      "from": "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts#WorkflowVariableType"
+      "from": "libs/shared/types/src/lib/contracts/workflow.contract.ts#WORKFLOW_VARIABLE_TYPES"
     },
     "workflow_engine.webhook_result": {
       "from": "apps/backend/api/src/app/workflow-engine/security/safe-webhook.ts#WebhookResult.reason",
@@ -1243,19 +1249,19 @@
       "from": "apps/pos/src/app/domain/fiscal-standing.ts#FiscalStanding"
     },
     "invoices.detail.rejection.cause": {
-      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission-rejection.entity.ts#UnreceivedCause"
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#UnreceivedCause"
     },
     "invoices.detail.rejection.resolution": {
-      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission-rejection.entity.ts#FiscalRejectionResolution",
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#FiscalRejectionResolution",
       "and": [
         "OPEN"
       ]
     },
     "accounts_payable.received.answer.authority_status": {
-      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission.entity.ts#FiscalSubmissionStatus"
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#FiscalSubmissionStatus"
     },
     "settings.fiscal.contingency.state": {
-      "from": "apps/backend/api/src/app/einvoicing/services/contingency-paper-documents.ts#ReplacementState"
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#REPLACEMENT_STATES"
     },
     "fiscal_archive.folder": {
       "from": "apps/backend/api/src/app/einvoicing/services/fiscal-archive.service.ts#ArchiveSource"
@@ -1273,28 +1279,28 @@
     },
     "fiscal_archive.status": {
       "from": [
-        "apps/backend/api/src/app/einvoicing/entities/fiscal-submission.entity.ts#FiscalSubmissionStatus",
+        "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#FiscalSubmissionStatus",
         "apps/backend/api/src/app/contracts/fiscal-records/received-document-verification.contract.ts#ReceivedAuthorityStatus",
         "apps/backend/api/src/app/einvoicing/entities/received-fiscal-document.entity.ts#ReceivedFiscalDocumentStatus"
       ]
     },
     "settings.fiscal.unused.status": {
-      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-submission.entity.ts#FiscalSubmissionStatus"
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#FiscalSubmissionStatus"
     },
     "settings.fiscal.offline_tills.state": {
-      "from": "apps/backend/api/src/app/pos/entities/pos-signing-device.entity.ts#PosSigningDeviceStatus"
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#SigningDeviceStatus"
     },
     "settings.fiscal.offline_tills.dialog": {
       "from": "apps/core/client-web/src/app/features/settings/fiscal/shared/offline-till-dialog.component.ts#DeviceAct"
     },
     "settings.integrations.api_keys.state": {
-      "from": "apps/backend/api/src/app/integrations/api-keys/api-keys.service.ts#ApiKeyStatus"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#API_KEY_STATUSES"
     },
     "settings.integrations.webhooks.state": {
-      "from": "apps/backend/api/src/app/integrations/webhooks/webhook-endpoint.entity.ts#WebhookEndpointStatus"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#WebhookEndpointStatus"
     },
     "settings.integrations.webhooks.delivery": {
-      "from": "apps/backend/api/src/app/integrations/webhooks/webhook-delivery.entity.ts#WebhookDeliveryStatus"
+      "from": "libs/shared/types/src/lib/contracts/administration.contract.ts#WebhookDeliveryStatus"
     },
     "settings.fiscal.offline_tills.act": {
       "from": "apps/core/client-web/src/app/features/settings/fiscal/shared/offline-till-dialog.component.ts#DeviceAct"
@@ -1303,10 +1309,10 @@
       "from": "apps/core/client-web/src/app/features/settings/fiscal/shared/offline-till-dialog.component.ts#DeviceAct"
     },
     "accounts_payable.received.answer.supplier_status": {
-      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-counterparty-delivery.entity.ts#CounterpartyDeliveryStatus"
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#CounterpartyDeliveryStatus"
     },
     "invoices.detail.delivery.status": {
-      "from": "apps/backend/api/src/app/einvoicing/entities/fiscal-counterparty-delivery.entity.ts#CounterpartyDeliveryStatus"
+      "from": "libs/shared/types/src/lib/contracts/electronic-invoicing.contract.ts#CounterpartyDeliveryStatus"
     },
     "invoices.detail.delivery.reason": {
       "from": "apps/backend/api/src/app/einvoicing/regimes/do/dgii-receptor.service.ts#NotReceivedMotive"

@@ -287,6 +287,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:single-source
 
+      # What a client declares that the API answers, against what the method really returns. A closed
+      # list cannot differ at all; the other known differences are listed in
+      # `tools/verify/wire-contracts.baseline.json`, and that list only gets shorter (FU-01).
+      - name: npm run verify:wire-contracts
+        if: ${{ !cancelled() }}
+        run: npm run verify:wire-contracts
+
       # A query condition with an OR carries its own parentheses. TypeORM joins conditions with AND as
       # they are written, so a bare OR ends every filter above it — the date, the status and the
       # company: the dollar position of a bank account included what was posted after the date asked.

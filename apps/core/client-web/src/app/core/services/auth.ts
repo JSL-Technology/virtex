@@ -63,7 +63,7 @@ export interface AddCompanyPayload {
 import { readCsrfCookie } from '../auth/csrf-token';
 import { ReturnUrlService } from '../auth/return-url';
 import { hasPermission } from '@virtex/shared/util-auth';
-import type { Consent, PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
+import { Consent, PlatformModule, SaasFeatureKey, CSRF_HEADER } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { LanguageService } from './language';
 import { ActivityTrackerService } from './activity-tracker.service';
@@ -892,7 +892,7 @@ export class AuthService {
         keepalive: true,
         headers: {
           'Content-Type': 'application/json',
-          'X-XSRF-TOKEN': xsrfToken as string,
+          [CSRF_HEADER]: xsrfToken as string,
         },
         body: '{}',
       })

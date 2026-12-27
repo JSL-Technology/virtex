@@ -1,8 +1,8 @@
 import { Check, Column, Entity, Index } from 'typeorm';
+import type { PayrollParameterKind, PayrollParameterSource } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformer } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-import type { PayrollParameterKind } from '../../markets';
 
 /** One bracket of a withholding table, annual amounts. */
 export interface WithholdingBracket {
@@ -15,9 +15,6 @@ export interface WithholdingBracket {
   /** Tax accumulated on the lower brackets. */
   baseAmount: number;
 }
-
-/** Where a figure came from: the market's published default, or the company itself. */
-export type PayrollParameterSource = 'STATUTORY_DEFAULT' | 'COMPANY';
 
 /**
  * A payroll parameter the COMPANY keeps: a rate, a table or an amount, in force from a date.

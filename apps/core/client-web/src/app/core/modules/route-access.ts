@@ -26,6 +26,9 @@ export interface AccessHolder {
   hasFeature(feature: SaasFeatureKey): boolean;
 }
 
+/** What stands between the person and a window: their role, no product of the company, or its plan. */
+export type AccessDenial = 'permission' | 'product' | 'plan';
+
 /**
  * Why a window cannot be opened, or null when it can.
  *
@@ -41,7 +44,7 @@ export interface AccessHolder {
  * manager's report, and each answered 403 when opened (IA-01, IA-02, TES-20). The tabs and the
  * guard then kept a copy of it, which every new kind of requirement had to remember: they call it.
  */
-export function accessDenial(holder: AccessHolder, requirement: AccessRequirement): 'permission' | 'product' | 'plan' | null {
+export function accessDenial(holder: AccessHolder, requirement: AccessRequirement): AccessDenial | null {
   const permissions = requiredPermissionsFor(requirement.permission, requirement.alsoNeeds);
   if (permissions.length && !holder.hasPermissions(permissions)) return 'permission';
   if (requirement.anyOf?.length && !requirement.anyOf.some((one) => holder.hasPermissions([one]))) return 'permission';

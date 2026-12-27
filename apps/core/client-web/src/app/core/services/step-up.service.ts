@@ -1,10 +1,8 @@
 import { Injectable, Signal, WritableSignal, inject, signal, ViewContainerRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, of, switchMap, take, catchError, finalize, shareReplay } from 'rxjs';
-import {
-  PasswordConfirmModalComponent,
-  StepUpFactor,
-} from '../../shared/components/password-confirm-modal/password-confirm-modal.component';
+import type { StepUpFactor } from '@virtex/shared/types';
+import { PasswordConfirmModalComponent } from '../../shared/components/password-confirm-modal/password-confirm-modal.component';
 import { environment } from '../../../environments/environment';
 import { SINGLE_USE_SCOPES, STEP_UP_ACTIONS, StepUpScope, StepUpSubject } from './step-up-actions';
 

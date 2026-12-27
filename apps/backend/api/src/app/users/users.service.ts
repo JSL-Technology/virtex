@@ -1,4 +1,5 @@
-import { normaliseRegionalFormat } from '@virtex/shared/types';
+import { normaliseRegionalFormat, UserStatus, isOneOf } from '@virtex/shared/types';
+import { USER_SORT_COLUMNS } from './dto/list-users-query.dto';
 
 import { Injectable, Inject, forwardRef, Logger, UnauthorizedException } from '@nestjs/common';
 import { AuthError } from '../auth/enums/auth-error.enum';
@@ -8,7 +9,6 @@ import { PasswordVerifierPort } from '../auth/ports/password-verifier.port';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { User } from './entities/user.entity/user.entity';
-import { UserStatus } from './entities/user.entity/user.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { InviteUserDto } from './entities/user.entity/invite-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -246,14 +246,7 @@ export class UsersService extends UserProfilePort {
     }
 
     if (sortColumn && sortDirection) {
-      const allowedColumns = [
-        'firstName',
-        'lastName',
-        'email',
-        'status',
-        'createdAt',
-      ];
-      if (allowedColumns.includes(sortColumn)) {
+      if (isOneOf(USER_SORT_COLUMNS, sortColumn)) {
         queryBuilder.orderBy(`user.${sortColumn}`, sortDirection);
       }
     } else {

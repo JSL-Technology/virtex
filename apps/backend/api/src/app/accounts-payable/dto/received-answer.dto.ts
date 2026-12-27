@@ -1,5 +1,5 @@
 import { IsIn, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
-import { RECEIVED_ANSWER_VERDICTS, type ReceivedAnswerVerdict } from '../../contracts/fiscal-records/received-document-answer.contract';
+import { RECEIVED_ANSWER_VERDICTS, ReceivedAnswerVerdict } from '@virtex/shared/types';
 
 /**
  * The company's answer to a document it received. The document is the one the route names, so its

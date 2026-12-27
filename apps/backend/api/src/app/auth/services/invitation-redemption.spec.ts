@@ -1,8 +1,9 @@
 import { DataSource } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { PasswordRecoveryService } from './password-recovery.service';
 import { createHash } from 'node:crypto';
+import { UserStatus } from '@virtex/shared/types';
 
 /**
  * Redeeming an invitation, against a real Postgres: what was wrong lived in what TypeORM writes.

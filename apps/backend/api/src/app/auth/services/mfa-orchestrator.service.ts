@@ -12,7 +12,6 @@ import { MailService } from '../../mail/mail.service';
 import { AbstractSmsProvider } from './abstract-sms.provider';
 import { SecurityAnalysisService } from './security-analysis.service';
 import { AuditTrailService } from '../../audit/audit.service';
-import { ActionType } from '../../audit/entities/audit-log.entity';
 import { TokenService } from './token.service';
 import { UsersService } from '../../users/users.service';
 import { UserSecurity } from '../../users/entities/user-security.entity';
@@ -22,7 +21,7 @@ import { SmsAbuseGuardService } from './sms-abuse.guard.service';
 import { AuthConfig } from '../auth.config';
 import { BadRequestError, InternalServerError, ServiceUnavailableError, UnauthorizedError, isLocalizedError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
-import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
+import { DEFAULT_LANGUAGE, matchLanguage, ActionType } from '@virtex/shared/types';
 import { currentLanguage } from '../../i18n/request-locale';
 
 /** A stable, non-identifying handle for a verification destination, for logs. */

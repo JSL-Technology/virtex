@@ -1,6 +1,5 @@
 
 import { Type } from 'class-transformer';
-import { VendorBillLineNature } from '../entities/vendor-bill-line.entity';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 import {
   ArrayMaxSize,
@@ -20,6 +19,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { VendorBillLineNature } from '@virtex/shared/types';
 
 class CreateVendorBillLineDto {
   @IsString()

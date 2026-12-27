@@ -1,13 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
+import type { WebhookDeliveryStatus } from '@virtex/shared/types';
 import { cursorPage } from '../../common/public-api/cursor-page';
 import { NotFoundError } from '../../i18n/localized.exception';
 import { AuthenticatedUser } from '../../security/principal';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { currentTenantStore } from '../../shared/tenancy/tenant-context';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
-import { WebhookAttempt, WebhookDelivery, WebhookDeliveryStatus } from './webhook-delivery.entity';
+import { WebhookAttempt, WebhookDelivery } from './webhook-delivery.entity';
 import { WebhookEndpoint } from './webhook-endpoint.entity';
 import { messageOf } from './webhook-dispatcher.service';
 import { mayRead } from './webhook-endpoints.service';

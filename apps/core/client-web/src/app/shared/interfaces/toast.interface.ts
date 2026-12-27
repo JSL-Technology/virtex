@@ -1,6 +1,4 @@
-import type { Destination } from '@virtex/shared/types';
-
-export type ToastType = 'success' | 'error' | 'info' | 'warning';
+import type { Destination, MessageKind } from '@virtex/shared/types';
 
 /**
  * The one thing a toast can ask the reader to do next.
@@ -35,7 +33,7 @@ export interface ToastAction {
 
 export interface Toast {
   id: string;
-  type: ToastType;
+  type: MessageKind;
   message: string; // This can be a translation key or a plain string
   /**
    * How long it stays, in milliseconds. `0` means it stays until the reader dismisses it.

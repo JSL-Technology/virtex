@@ -14,3 +14,7 @@ export interface NoticeView {
   /** What it is about, for the client to open. Null when there is nothing to open. */
   destination: Destination | null;
 }
+
+/** What a short message says of what just happened: it went well, it failed, careful, or simply so. */
+export const MESSAGE_KINDS = ['success', 'error', 'warning', 'info'] as const;
+export type MessageKind = (typeof MESSAGE_KINDS)[number];

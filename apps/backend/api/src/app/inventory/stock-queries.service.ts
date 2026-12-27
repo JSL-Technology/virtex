@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import type { StockReservationStatusValue, StockMovementType } from '@virtex/shared/types';
 import { StockMovementsQueryDto, StockOnHandQueryDto, StockReservationsQueryDto } from './dto/stock-query.dto';
 import { likeTerm } from '../common/database/search-term';
 import { roundAmount } from '../common/money';
@@ -39,7 +40,7 @@ export interface StockReservationRow {
   quantityReleased: number;
   /** Passed on to the document this one became. */
   quantityTransferred: number;
-  status: 'OPEN' | 'FULFILLED' | 'RELEASED' | 'TRANSFERRED';
+  status: StockReservationStatusValue;
   closeReason: string | null;
   createdAt: string;
   closedAt: string | null;
@@ -53,7 +54,7 @@ export interface StockMovementRow {
   productName: string;
   warehouseId: string;
   warehouseName: string;
-  type: string;
+  type: StockMovementType;
   reference: string;
   sourceType: string | null;
   sourceId: string | null;

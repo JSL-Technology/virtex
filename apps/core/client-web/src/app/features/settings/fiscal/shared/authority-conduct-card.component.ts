@@ -15,10 +15,10 @@ import {
   wordCitedParams,
 } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
+import { FiscalEnvironmentValue, FiscalSubmissionStatus, isOneOf } from '@virtex/shared/types';
 import {
   AuthorityStatus,
   AuthoritySuspension,
-  FiscalEnvironment,
   FiscalSettingsService,
   SubmissionForReview,
   SubmissionHistory,
@@ -37,7 +37,7 @@ import { HasPermissionDirective } from '../../../../shared/directives/has-permis
 import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
-const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
+const ENVIRONMENT_LABELS: Record<FiscalEnvironmentValue, string> = {
   TEST: 'settings.fiscal.authority.env_test',
   CERTIFICATION: 'settings.pages.einvoicing.env_certification',
   PRODUCTION: 'settings.pages.einvoicing.env_production',
@@ -64,12 +64,6 @@ const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
  *   of unknown fate (H-02) the row offers what the invoice page offers — record the authority's
  *   Track ID, or authorize resending it — and any row shows its exchanges and changes of state.
  */
-/** The statuses a submission can hold, each with its words in `invoices.detail.regime.status.*`. */
-const SUBMISSION_STATUSES = new Set([
-  'PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ACCEPTED', 'ACCEPTED_WITH_OBSERVATIONS', 'REJECTED', 'ERROR', 'UNKNOWN',
-  'WITHDRAWN',
-]);
-
 @Component({
   selector: 'vx-authority-conduct-card',
   standalone: true,
@@ -98,9 +92,9 @@ export class AuthorityConductCardComponent implements OnInit {
   readonly context = input<InvoicingContext | null>(null);
 
   private readonly environmentRead = refreshable(() => this.api.authorityEnvironment());
-  readonly environment = computed<FiscalEnvironment | null>(() => this.environmentRead.value()?.environment ?? null);
-  readonly offered = computed<FiscalEnvironment[]>(() => this.environmentRead.value()?.offered ?? []);
-  readonly limitations = computed<Partial<Record<FiscalEnvironment, string[]>>>(() => this.environmentRead.value()?.limitations ?? {});
+  readonly environment = computed<FiscalEnvironmentValue | null>(() => this.environmentRead.value()?.environment ?? null);
+  readonly offered = computed<FiscalEnvironmentValue[]>(() => this.environmentRead.value()?.offered ?? []);
+  readonly limitations = computed<Partial<Record<FiscalEnvironmentValue, string[]>>>(() => this.environmentRead.value()?.limitations ?? {});
   protected readonly suspensionRead = refreshable(() => this.api.authoritySuspension());
   readonly suspension = computed<AuthoritySuspension | null>(() => this.suspensionRead.value()?.suspension ?? null);
   protected readonly statusRead = refreshable(() => this.api.authorityStatus());
@@ -135,7 +129,7 @@ export class AuthorityConductCardComponent implements OnInit {
     this.load();
   }
 
-  labelOf(environment: FiscalEnvironment | null): string {
+  labelOf(environment: FiscalEnvironmentValue | null): string {
     return environment ? ENVIRONMENT_LABELS[environment] : '';
   }
 
@@ -151,7 +145,7 @@ export class AuthorityConductCardComponent implements OnInit {
     return status.exchange.unreachableSince !== null || status.exchange.announcedAvailable === false;
   }
 
-  async choose(next: FiscalEnvironment): Promise<void> {
+  async choose(next: FiscalEnvironmentValue): Promise<void> {
     if (next === this.environment() || this.busy()) return;
     const confirmed = await this.dialog.confirm({
       title: 'settings.fiscal.authority.change_title',
@@ -235,7 +229,7 @@ export class AuthorityConductCardComponent implements OnInit {
 
   /** A submission status, or what an exchange came to, in words: the codes stay out of sight. */
   statusLabel(status: string | null | undefined): string {
-    return status && SUBMISSION_STATUSES.has(status) ? `invoices.detail.regime.status.${status.toLowerCase()}` : (status ?? '—');
+    return isOneOf(Object.values(FiscalSubmissionStatus), status) ? `invoices.detail.regime.status.${status.toLowerCase()}` : (status ?? '—');
   }
 
   /** What an exchange was: the document sent, or a question about it. */

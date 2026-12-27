@@ -1,9 +1,3 @@
-import {
-  FlowDocumentType,
-  FlowModule,
-  FlowRelationCategory,
-  FlowStatusKind,
-} from './contracts/document-flow.contracts';
 
 /**
  * The declarative registry the whole module runs on.
@@ -17,6 +11,8 @@ import {
  *
  * `document-flow.specs.spec.ts` checks every name here against the real entities.
  */
+
+import { FlowDocumentType, FlowModule, FlowRelationCategory, FlowStatusKind } from '@virtex/shared/types';
 
 /** A value read from a joined row: `via` is the FK property on the document, `prop` is on `entity`. */
 export interface LookupJoin {

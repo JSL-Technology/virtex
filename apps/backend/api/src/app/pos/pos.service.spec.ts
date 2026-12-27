@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { PosSaleStatus, PosShiftStatus } from '@virtex/shared/types';
 import { PosService } from './pos.service';
-import { PosShiftStatus } from './entities/pos-shift.entity';
-import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
+import { PosSale } from './entities/pos-sale.entity';
 
 /**
  * The rules that make a till trustworthy.

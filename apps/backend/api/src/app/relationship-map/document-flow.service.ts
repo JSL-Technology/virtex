@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
+import { FlowDocumentType, type FlowRelationCategory } from '@virtex/shared/types';
 import {
   ForbiddenError,
   NotFoundError,
@@ -10,13 +11,10 @@ import { BranchScope, loadBranchScope } from '../organizations/contracts/branch.
 import {
   DocumentFlowMap,
   FlowDocumentSearchHit,
-  FlowDocumentType,
   FlowDocumentTypeInfo,
   FlowEdge,
   FlowNode,
-  FlowRelationCategory,
   FlowTruncation,
-  FLOW_DOCUMENT_TYPES,
 } from './contracts/document-flow.contracts';
 import { CompiledEdge, CompiledNode, DocumentFlowCatalog } from './document-flow.catalog';
 import { relationKey, statusKindOf, statusLabelKeyOf } from './document-flow.specs';
@@ -214,7 +212,7 @@ export class DocumentFlowService {
 
   /** The document types the caller can open a map from (their permissions decide). */
   documentTypes(principal: FlowPrincipal): FlowDocumentTypeInfo[] {
-    return FLOW_DOCUMENT_TYPES.flatMap((type) => {
+    return Object.values(FlowDocumentType).flatMap((type) => {
       const compiled = this.catalog.node(type);
       if (!compiled || !hasPermission(principal.permissions, [compiled.spec.permission])) return [];
       return [

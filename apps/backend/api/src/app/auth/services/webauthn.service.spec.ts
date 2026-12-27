@@ -6,8 +6,8 @@ jest.mock('@simplewebauthn/server', () => ({
 }));
 
 import { verifyAuthenticationResponse } from '@simplewebauthn/server';
+import { UserStatus } from '@virtex/shared/types';
 import { WebAuthnService } from './webauthn.service';
-import { UserStatus } from '../../users/entities/user.entity/user.entity';
 
 /**
  * A passkey sign-in must build the SAME principal as the password sign-in — tenant (`organization`)

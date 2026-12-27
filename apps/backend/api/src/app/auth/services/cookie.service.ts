@@ -4,6 +4,7 @@ import type { HttpResponse as Response } from '../../common/http/http.types';
 import { AuthConfig } from '../auth.config';
 import { isDevLikeEnvironment } from '../../config/environment';
 import * as crypto from 'crypto';
+import { CSRF_COOKIE_NAMES, CSRF_COOKIE } from '@virtex/shared/types';
 
 /** Binding value used when a CSRF token is minted outside an authenticated session. */
 const ANONYMOUS_BINDING = 'anon';
@@ -238,12 +239,12 @@ export class CookieService {
    * place.
    */
   private csrfCookieNames(): string[] {
-    return ['__Host-XSRF-TOKEN', 'XSRF-TOKEN'];
+    return [...CSRF_COOKIE_NAMES];
   }
 
   /** The name this environment writes. Prefixed everywhere except plain-HTTP local development. */
   csrfCookieName(): string {
-    return this.isInsecureDevEnvironment() ? 'XSRF-TOKEN' : '__Host-XSRF-TOKEN';
+    return this.isInsecureDevEnvironment() ? CSRF_COOKIE.plain : CSRF_COOKIE.secure;
   }
 
   /** Read the CSRF token under whichever name it was issued. */

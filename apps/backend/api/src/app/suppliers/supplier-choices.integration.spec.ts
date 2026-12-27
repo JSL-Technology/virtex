@@ -1,8 +1,9 @@
 import type { DataSource } from 'typeorm';
+import { SupplierStatus } from '@virtex/shared/types';
 
 import { createTestOrganization, deleteTestOrganizations, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { assertSuppliersOpen } from './contracts/open-supplier';
-import { Supplier, SupplierStatus } from './entities/supplier.entity';
+import { Supplier } from './entities/supplier.entity';
 import { SupplierChoicesService } from './supplier-choices.service';
 
 /** A blocked supplier is offered to no new document, and none accepts it (audit 2026-12-27, FU-47). */

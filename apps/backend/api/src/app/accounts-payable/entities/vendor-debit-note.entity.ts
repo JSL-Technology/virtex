@@ -1,21 +1,10 @@
 
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { VendorDebitNoteStatus } from '@virtex/shared/types';
 import type { VendorBill } from './vendor-bill.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-/**
- * A debit note is a posted document: it reduced what the supplier is owed and booked an entry when
- * it was issued. From then on it is corrected the way every posted document is — voided, with a
- * reversing entry, a reason, a date and an author — never edited or deleted. Editing its amount
- * used to leave the entry and the bill's balance saying something else; deleting it left the entry
- * in the ledger for a document that no longer existed.
- */
-export enum VendorDebitNoteStatus {
-  POSTED = 'POSTED',
-  VOIDED = 'VOIDED',
-}
 
 @Entity()
 @Index('UQ_vendor_debit_note_org_number', ['organizationId', 'number'], { unique: true })

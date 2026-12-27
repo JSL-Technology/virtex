@@ -75,11 +75,14 @@ export function changeCard(board: Board, id: IndicatorId, change: Partial<Omit<P
   return tidy(settle(next, id));
 }
 
+/** Where a card is moved with the keyboard. */
+export type BoardDirection = 'up' | 'down' | 'left' | 'right';
+
 /**
  * The card one place up or down: over the nearest card it shares a column with, not one 50 px row
  * at a time — eight presses to pass a chart is not a way of arranging anything.
  */
-export function moveCard(board: Board, id: IndicatorId, direction: 'up' | 'down' | 'left' | 'right'): PlacedIndicator[] {
+export function moveCard(board: Board, id: IndicatorId, direction: BoardDirection): PlacedIndicator[] {
   const card = board.find((one) => one.id === id);
   if (!card) return [...board];
   if (direction === 'left' || direction === 'right') return changeCard(board, id, { x: card.x + (direction === 'left' ? -1 : 1) });

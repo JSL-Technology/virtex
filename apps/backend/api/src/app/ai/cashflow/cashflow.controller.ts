@@ -11,6 +11,7 @@ import { CheckFeature } from '../../saas/contracts/entitlements.contract';
 import { currentLanguage } from '../../i18n/request-locale';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { DataSource } from 'typeorm';
+import { CASHFLOW_ITEM_SORTS } from '@virtex/shared/types';
 import { CashflowService } from './cashflow.service';
 import { assertCompanyWide, cashflowReader } from '../company-wide';
 import { ReportsService } from '../reports/reports.service';
@@ -95,7 +96,7 @@ export class CashflowController {
     await assertCompanyWide(this.dataSource, user);
     return this.cashflow.documents(user.organizationId, {
       kind: kind === 'PAYABLE' ? 'PAYABLE' : 'RECEIVABLE',
-      sort: (['amount', 'risk', 'expected'] as const).find((value) => value === sort) ?? 'amount',
+      sort: CASHFLOW_ITEM_SORTS.find((value) => value === sort) ?? 'amount',
       limit,
       offset,
     });

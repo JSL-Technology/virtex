@@ -6,9 +6,9 @@ import { AuthService } from '../../../core/services/auth';
 import { LucideAngularModule, Plus, Save, Trash2 } from 'lucide-angular';
 import { catchError, forkJoin, of } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
+import type { PayrollParameterKind } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
 import {
-  CompanyParameterKind,
   CompanyPayrollParameter,
   CompanyPayrollParameterInput,
   IncomeTaxBracket,
@@ -41,7 +41,7 @@ interface CompanyParameterDraft {
   isNew: boolean;
   code: string;
   name: string;
-  kind: CompanyParameterKind;
+  kind: PayrollParameterKind;
   jurisdiction: string;
   employeePercent: number | null;
   employerPercent: number | null;
@@ -159,7 +159,7 @@ export class PayrollParametersPage {
   /** The states to attach a state parameter to, from the market's pack. */
   readonly divisions = computed(() => this.countryPack.pack()?.divisions ?? []);
 
-  protected readonly kinds: ReadonlyArray<{ value: CompanyParameterKind; labelKey: string }> = [
+  protected readonly kinds: ReadonlyArray<{ value: PayrollParameterKind; labelKey: string }> = [
     { value: 'CONTRIBUTION', labelKey: 'payroll.parameters.kind.contribution' },
     { value: 'TABLE', labelKey: 'payroll.parameters.kind.table' },
     { value: 'AMOUNT', labelKey: 'payroll.parameters.kind.amount' },

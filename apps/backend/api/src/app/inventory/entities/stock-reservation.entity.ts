@@ -1,26 +1,9 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { StockReservationStatus } from '@virtex/shared/types';
 import { Product } from './product.entity';
 import { Warehouse } from '../../supply-chain/entities/warehouse.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-/**
- * How a reservation ended, or that it has not.
- *
- * - `OPEN`: part of it is still set aside (`quantityOpen > 0`).
- * - `FULFILLED`: the goods left for the document that reserved them (all of it consumed, or what
- *   was not consumed released when the document was issued).
- * - `RELEASED`: given back without leaving: the customer said no, the draft was discarded.
- * - `TRANSFERRED`: passed on to the document this one became — an accepted quote's to the invoice
- *   made from it, which holds the goods in a row of its own. The quote's row stays as the record
- *   that it held them, and until when.
- */
-export enum StockReservationStatus {
-  OPEN = 'OPEN',
-  FULFILLED = 'FULFILLED',
-  RELEASED = 'RELEASED',
-  TRANSFERRED = 'TRANSFERRED',
-}
 
 /**
  * Goods set aside in one warehouse for one document that will take them later (audit 2026-11-07,

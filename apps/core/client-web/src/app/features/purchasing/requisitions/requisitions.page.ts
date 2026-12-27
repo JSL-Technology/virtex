@@ -7,12 +7,9 @@ import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { refreshable } from '../../../core/http/reads/refreshable';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { PurchaseRequisitionStatusValue } from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import {
-  PurchaseRequisition,
-  PurchaseRequisitionStatus,
-  PurchasingService,
-} from '../../../core/api/purchasing.service';
+import { PurchaseRequisition, PurchasingService } from '../../../core/api/purchasing.service';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
@@ -21,7 +18,7 @@ import { rowSections } from '../../../shared/components/action-bar';
 import { purchaseRequisitionActions } from '../data/purchase-requisition.actions';
 
 /** Lo que significa cada estado de una solicitud. El color lo pone `vx-badge`, una vez. */
-const STATUS_TONE: Record<PurchaseRequisitionStatus, VxTone> = {
+const STATUS_TONE: Record<PurchaseRequisitionStatusValue, VxTone> = {
   DRAFT: 'draft',
   PENDING_APPROVAL: 'warning',
   APPROVED: 'ok',
@@ -76,7 +73,7 @@ export class RequisitionsPage implements OnInit {
     this.requisitionsRead.load();
   }
 
-  statusTone(status: PurchaseRequisitionStatus): VxTone {
+  statusTone(status: PurchaseRequisitionStatusValue): VxTone {
     return STATUS_TONE[status] ?? 'neutral';
   }
 

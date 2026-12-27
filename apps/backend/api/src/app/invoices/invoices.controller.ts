@@ -18,7 +18,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import { InvoicesService, InvoiceListQuery, InvoiceFiscalValidity } from './invoices.service';
+import { InvoicesService, InvoiceListQuery } from './invoices.service';
 import { InvoiceRendererService } from './services/invoice-renderer.service';
 import { CreateInvoiceDto, UpdateInvoiceDraftDto } from './dto/create-invoice.dto';
 import { CreditNoteBodyDto } from './dto/create-credit-note.dto';
@@ -33,19 +33,18 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { InOpenPeriod, MakesInvoice } from './invoice-route.decorators';
 import { AuthenticatedUser } from '../security/principal';
-import { InvoiceStatus } from './entities/invoice.entity';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 
 import { MailService } from '../mail/mail.service';
 import { SendInvoiceDto } from './dto/send-invoice.dto';
-import { ComposeInvoiceMessageDto, MessageTone } from './dto/compose-invoice-message.dto';
+import { ComposeInvoiceMessageDto } from './dto/compose-invoice-message.dto';
 import { AiAssistPort } from '../contracts/ai/ai-assist.contract';
 import { CheckFeature } from '../saas/contracts/entitlements.contract';
 import { Throttle } from '@nestjs/throttler';
 import { BadRequestError } from '../i18n/localized.exception';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
 import { InModule } from '../shared/product-scope/product-scope';
-import { isOwedInvoice, isPastDue } from '@virtex/shared/types';
+import { isOwedInvoice, isPastDue, InvoiceFiscalValidity, InvoiceStatus, MessageTone } from '@virtex/shared/types';
 /**
  * Sales documents.
  *

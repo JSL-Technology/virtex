@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import { Consent, UnitScope, UnitCategory } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export interface UnitOfMeasure {
@@ -13,7 +13,7 @@ export interface UnitOfMeasure {
   /** A company unit's name, in the company's own words (QA M-18). */
   name?: string;
   /** `platform`: the shared catalogue. `company`: defined by this company, which may delete it. */
-  scope?: 'platform' | 'company';
+  scope?: UnitScope;
   /**
    * How many of its category's reference unit it is — 0.45359237 for the pound (INV-14). Any two
    * units of a category with one convert; `null` when its size depends on the product (a box).
@@ -31,13 +31,10 @@ export const CATEGORY_REFERENCE_UNIT: Readonly<Record<string, string>> = {
   Time: 'HR',
 };
 
-/** The categories units are grouped by, in the order the screen lists them. */
-export const UNIT_CATEGORIES = ['Units', 'Weight', 'Length', 'Area', 'Volume', 'Time'] as const;
-
 export interface CompanyUnitInput {
   symbol: string;
   name: string;
-  category: (typeof UNIT_CATEGORIES)[number];
+  category: UnitCategory;
   /** Omitted or `null`: its size is the product's own. */
   ratio?: number | null;
 }

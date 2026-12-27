@@ -15,7 +15,7 @@ import {
   MaxLength,
   ArrayMaxSize,
 } from 'class-validator';
-import { PriceListStatus } from '../entities/price-list.entity';
+import { PriceListStatus } from '@virtex/shared/types';
 
 class CreatePriceListItemDto {
   @IsUUID()

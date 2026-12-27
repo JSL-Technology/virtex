@@ -4,21 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Shield, AlertCircle, KeyRound } from 'lucide-angular';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { StepUpFactor } from '@virtex/shared/types';
 import { VxDialogComponent } from '../dialog';
 import { VxSpinnerComponent } from '../feedback';
 import type { StepUpSubject } from '../../../core/services/step-up-actions';
-
-/**
- * Which credential the server will accept for this step-up. Decided by the server, not here.
- *
- * `'sso'` is not optional to support. An account provisioned through enterprise SSO or a social
- * provider has neither a password nor a TOTP secret, and the server answers `'sso'` for it. This
- * union used to omit that value, so the component fell through to the password prompt, sent a
- * password the account does not have, received 403, and rendered it as "too many attempts" — an
- * unbreakable loop that left every federated account unable to invite a colleague, change its
- * own email, revoke a session, open billing or enrol a second factor.
- */
-export type StepUpFactor = 'password' | 'otp' | 'sso' | 'none';
 
 /**
  * Re-authentication prompt shown before a sensitive action.

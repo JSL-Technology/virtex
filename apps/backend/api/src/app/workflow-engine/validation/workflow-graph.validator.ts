@@ -1,13 +1,18 @@
 import {
-  UNARY_PREDICATE_OPS,
-  WORKFLOW_LIMITS,
-  WORKFLOW_NODE_TYPES,
   WORKFLOW_PREDICATE_OPS,
   WORKFLOW_VARIABLE_TYPES,
+  WorkflowIssueSeverity,
+  WorkflowNodeType,
+  WorkflowParamType,
+  isUnaryOp,
+  isOneOf,
+  WORKFLOW_ENGINE_VARIABLES,
+} from '@virtex/shared/types';
+import {
+  WORKFLOW_LIMITS,
   WorkflowGraph,
   WorkflowGraphEdge,
   WorkflowGraphNode,
-  WorkflowNodeType,
   WorkflowPredicate,
   WorkflowTrigger,
   WorkflowVariable,
@@ -23,7 +28,7 @@ import { predicateVariables } from '../contracts/workflow-predicate';
  */
 export interface WorkflowIssue {
   code: string;
-  severity: 'error' | 'warning';
+  severity: WorkflowIssueSeverity;
   nodeId?: string;
   edgeId?: string;
   params?: Record<string, string | number>;
@@ -33,7 +38,7 @@ export interface WorkflowIssue {
 export interface WorkflowActionParam {
   name: string;
   labelKey: string;
-  type: 'string' | 'text' | 'number' | 'boolean' | 'url' | 'user' | 'select' | 'json' | 'process' | 'variable';
+  type: WorkflowParamType;
   /** For `select`: catalogue keys for each option's label (`option` → key). */
   optionLabelKeys?: Record<string, string>;
   /** A default the designer pre-fills. */
@@ -78,7 +83,7 @@ export interface WorkflowValidationContext {
  * other structural problem — a malformed variable, an over-long text — is reported TOGETHER with
  * the semantic ones, so fixing one issue never reveals three more that were there all along.
  */
-const FATAL_STRUCTURAL: ReadonlySet<string> = new Set([
+export const FATAL_STRUCTURAL: ReadonlySet<string> = new Set([
   'graph_malformed',
   'too_many_nodes',
   'too_many_edges',
@@ -91,18 +96,6 @@ const FATAL_STRUCTURAL: ReadonlySet<string> = new Set([
   'duplicate_edge_id',
   'config_malformed',
 ]);
-
-/** Variables the engine itself writes into every instance context. */
-export const ENGINE_VARIABLES: readonly string[] = [
-  'lastOutcome',
-  'lastComment',
-  'lastActorUserId',
-  'event',
-  'webhook',
-  'subprocess',
-  'document',
-  'parentInstanceId',
-];
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,4}$/;
@@ -183,7 +176,7 @@ export function structuralIssues(graph: unknown, trigger?: unknown): WorkflowIss
     }
     if (ids.has(node.id)) add('duplicate_node_id', { nodeId: node.id });
     ids.add(node.id);
-    if (!WORKFLOW_NODE_TYPES.includes(node.type)) add('node_bad_type', { nodeId: node.id });
+    if (!isOneOf(Object.values(WorkflowNodeType), node.type)) add('node_bad_type', { nodeId: node.id });
     if (node.name !== undefined && !isText(node.name, WORKFLOW_LIMITS.maxNameLength))
       add('node_name_too_long', { nodeId: node.id, params: { max: WORKFLOW_LIMITS.maxNameLength } });
     if (node.description !== undefined && !isText(node.description, WORKFLOW_LIMITS.maxTextLength))
@@ -349,7 +342,7 @@ export function predicateProblem(predicate: unknown): string | null {
     if (leaves > WORKFLOW_LIMITS.maxPredicateLeaves) return 'condition_too_large';
     if (typeof p['var'] !== 'string' || !VARIABLE_NAME.test(p['var'])) return 'condition_bad_variable';
     if (!WORKFLOW_PREDICATE_OPS.includes(p['op'] as never)) return 'condition_bad_operator';
-    if (!UNARY_PREDICATE_OPS.has(p['op'] as never) && (p['value'] === undefined || p['value'] === '')) return 'condition_missing_value';
+    if (!isUnaryOp(p['op']) && (p['value'] === undefined || p['value'] === '')) return 'condition_missing_value';
     if ((p['op'] === 'in' || p['op'] === 'nin') && !Array.isArray(p['value'])) return 'condition_needs_list';
     return null;
   };
@@ -558,7 +551,7 @@ export function semanticIssues(
         ? [...(ctx.actionWrites?.(node.config.action, node.config.actionParams ?? {}) ?? [])]
         : [],
     ),
-    ...ENGINE_VARIABLES,
+    ...WORKFLOW_ENGINE_VARIABLES,
   ]);
   const isDeclared = (path: string) => declared.has(path) || declared.has(path.split('.')[0]);
   const undeclared = (variable: string, extra: Partial<WorkflowIssue>) =>

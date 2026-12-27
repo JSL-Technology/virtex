@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { PaymentBatchStatus, TaxpayerType, VendorBillStatus, VendorDebitNoteStatus } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { deleteTestOrganizations } from '../common/database/testing/integration-db';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
@@ -31,7 +32,7 @@ import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { AccountsPayableService } from './accounts-payable.service';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import {
   BankAccount,
@@ -39,14 +40,13 @@ import {
 } from '../treasury/entities/bank-account.entity';
 import { WithholdingResolverService } from '../invoices/services/withholding-resolver.service';
 import { VendorBillFiguresService } from './vendor-bill-figures.service';
-import { TaxpayerType } from '../markets';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 import { VendorDebitNotesService } from './vendor-debit-notes.service';
-import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import { VendorDebitNote } from './entities/vendor-debit-note.entity';
 import { VendorPaymentsService } from './vendor-payments.service';
 import { SupplierStatementService } from './supplier-statement.service';
-import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
+import { PaymentBatch } from './entities/payment-batch.entity';
 import { selfIssuedBills } from './testing/self-issued-bills';
 
 /**

@@ -8,10 +8,10 @@ import {
   CountryService,
   type FiscalFieldSpec,
   type SupportedCountry,
-  type TaxpayerKind,
 } from '../../../../../core/services/country.service';
 import { AuthInputComponent } from '../../../components/auth-input/auth-input.component';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { TaxpayerKindValue } from '@virtex/shared/types';
 import { CountryNamesService } from '../../../../../core/i18n/countries';
 import { CountryFlagComponent } from '../../../../../shared/components/country-flag/country-flag.component';
 import { VxOptionCodePipe } from '../../../../../shared/components/fiscal-fields';
@@ -158,11 +158,11 @@ export class StepConfiguration {
   }
 
   /** The taxpayer kind currently chosen, read reactively so the field list follows it. */
-  private readonly kindSignal = signal<TaxpayerKind | undefined>('company');
+  private readonly kindSignal = signal<TaxpayerKindValue | undefined>('company');
   readonly selectedKind = this.kindSignal.asReadonly();
 
   onTaxpayerKindChange(event: Event) {
-    const value = (event.target as HTMLSelectElement).value as TaxpayerKind;
+    const value = (event.target as HTMLSelectElement).value as TaxpayerKindValue;
     this.kindSignal.set(value);
     this.taxpayerKindChanged.emit();
   }

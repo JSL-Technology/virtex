@@ -10,8 +10,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { FiscalEnvironment } from '../entities/fiscal-regime-settings.entity';
-import { FiscalRangeSecretKind } from '../entities/fiscal-document-range.entity';
+import { CREDENTIAL_SCHEMES, CredentialScheme, FiscalEnvironment, FiscalRangeSecretKind } from '@virtex/shared/types';
 
 /**
  * The tenant's operational configuration for their market's e-invoicing regime.
@@ -207,8 +206,8 @@ export class UpsertTransmissionSettingsDto {
   soapAction?: string | null;
 
   @IsOptional()
-  @IsEnum(['BEARER', 'BASIC'] as const)
-  credentialScheme?: 'BEARER' | 'BASIC' | null;
+  @IsEnum(CREDENTIAL_SCHEMES)
+  credentialScheme?: CredentialScheme | null;
 
   /** A token (BEARER) or `user:password` (BASIC). `null` removes it. */
   @IsOptional()

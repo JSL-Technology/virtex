@@ -1,10 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
+import { FiscalSubmissionStatus, PosSaleStatus, PosShiftStatus, UnreceivedCause } from '@virtex/shared/types';
 import { PosService } from './pos.service';
 import { PosRejectionService } from './pos-rejection.service';
-import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
-import { PosShiftStatus } from './entities/pos-shift.entity';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
-import { UnreceivedCause } from '../einvoicing/services/fiscal-rejection.service';
+import { PosSale } from './entities/pos-sale.entity';
+import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
 
 /**
  * A till ticket whose e-CF the DGII rejected (audit 2026-12-12, N-02), or that its rules refused

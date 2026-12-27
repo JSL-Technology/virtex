@@ -1,9 +1,10 @@
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
+import { VendorBillStatus } from '@virtex/shared/types';
 import { AccountsPayableService } from './accounts-payable/accounts-payable.service';
 import { CreateVendorBillDto } from './accounts-payable/dto/create-vendor-bill.dto';
-import { VendorBill, VendorBillStatus } from './accounts-payable/entities/vendor-bill.entity';
+import { VendorBill } from './accounts-payable/entities/vendor-bill.entity';
 import { VendorDebitNote } from './accounts-payable/entities/vendor-debit-note.entity';
 import { PurchaseFiscalRecordsProvider } from './accounts-payable/purchase-fiscal-records.provider';
 import { UnitConversionService } from './inventory/unit-conversion.service';

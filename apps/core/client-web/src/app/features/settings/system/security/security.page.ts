@@ -14,12 +14,10 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@virtex/shared/util-au
 import { UsersService } from '../../data/users.service';
 import { SettingsShellService } from '../../shell';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { ActionType, ActionTypeValue } from '@virtex/shared/types';
 import { VxSpinnerComponent, VxErrorStateComponent, VxEmptyStateComponent } from '../../../../shared/components/feedback';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
-/** The action types the trail records (`ActionType` on the server). */
-export const AUDIT_ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT', 'LOGIN_FAILED', 'REFRESH', 'IMPERSONATE', 'READ', 'EXPORT'] as const;
-type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export interface AuditRow {
   id: string;
@@ -29,7 +27,7 @@ export interface AuditRow {
   entityId: string;
   /** The record's number or name from the row's snapshot, when it carries one. */
   recordLabel?: string | null;
-  actionType: AuditAction;
+  actionType: ActionTypeValue;
   ipAddress?: string | null;
   previousValue?: Record<string, unknown> | null;
   newValue?: Record<string, unknown> | null;
@@ -46,7 +44,7 @@ interface AuditPage {
 
 interface AuditFilters {
   userId: string | null;
-  actionType: AuditAction | null;
+  actionType: ActionTypeValue | null;
   entity: string | null;
   from: string | null;
   to: string | null;
@@ -108,7 +106,7 @@ export class SecuritySettingsPage implements OnInit {
 
   protected readonly passwordMin = PASSWORD_MIN_LENGTH;
   protected readonly passwordMax = PASSWORD_MAX_LENGTH;
-  protected readonly actions = AUDIT_ACTIONS;
+  protected readonly actions = Object.values(ActionType);
 
   /** The trail is privileged reading (`audit:view_trail`); without it the section is not offered. */
   readonly canReadTrail = this.auth.hasPermissions(['audit:view_trail']);
@@ -162,7 +160,7 @@ export class SecuritySettingsPage implements OnInit {
 
   readonly personLabel = (person: Person): string => person.name;
   readonly personValue = (person: Person): string => person.id;
-  readonly actionLabel = (action: AuditAction): string => this.translate.instant(`settings.security.action.${action.toLowerCase()}`);
+  readonly actionLabel = (action: ActionTypeValue): string => this.translate.instant(`settings.security.action.${action.toLowerCase()}`);
   readonly entityLabel = (entity: string): string => this.entityName(entity);
 
   ngOnInit(): void {

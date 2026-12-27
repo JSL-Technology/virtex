@@ -1,7 +1,7 @@
 import { EntityManager } from 'typeorm';
-import { isMassUnit } from '@virtex/shared/types';
+import { isMassUnit, ProductKind, ProductStatus, TrackingMethod } from '@virtex/shared/types';
 import type { ProductPicturesPort } from './product-pictures.contract';
-import { Product, ProductKind, ProductStatus, TrackingMethod } from '../entities/product.entity';
+import { Product } from '../entities/product.entity';
 import { marketExcise } from '../../markets';
 import { companyCountryOf } from '../../organizations/contracts/company.contract';
 

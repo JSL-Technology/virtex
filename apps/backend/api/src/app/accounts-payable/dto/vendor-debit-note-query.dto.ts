@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsDateString, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
-import { VendorDebitNoteStatus } from '../entities/vendor-debit-note.entity';
+import { VendorDebitNoteStatus } from '@virtex/shared/types';
 
 export class VendorDebitNoteQueryDto {
   @IsUUID()

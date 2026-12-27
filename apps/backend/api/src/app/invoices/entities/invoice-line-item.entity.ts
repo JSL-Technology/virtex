@@ -1,24 +1,9 @@
 import type { DocumentLot } from '../../inventory/contracts/stock-lots.contract';
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index, Check } from 'typeorm';
+import { TaxTreatment } from '@virtex/shared/types';
 import type { Invoice } from './invoice.entity';
 import { Product } from '../../inventory/entities/product.entity';
 import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
-
-/**
- * How a line is treated for consumption tax. The distinction is not cosmetic: the DGII's
- * `IndicadorFacturacion` has separate codes for "taxed at the standard rate", "taxed at the reduced
- * rate", "zero-rated" (exports, which carry the right to deduct input tax) and "exempt" (which does
- * not), and the 606/607 reports separate them too. Collapsing all of them onto a 0 % rate — which
- * is what a single `taxRate` field forces — misstates the return.
- */
-export enum TaxTreatment {
-  /** Levied at the market's standard or reduced rate; the rate is on the line. */
-  TAXED = 'TAXED',
-  /** Rate of zero WITH right to deduct input tax: exports, certain basic goods. */
-  ZERO_RATED = 'ZERO_RATED',
-  /** Outside the scope of the tax: no output tax, no right to deduct. */
-  EXEMPT = 'EXEMPT',
-}
 
 @Entity({ name: 'invoice_line_item' })
 @Check('CHK_invoice_line_item_excise_unit_amount', '"excise_unit_amount" >= 0')

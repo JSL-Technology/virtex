@@ -2,14 +2,13 @@ import { countryToday } from '../../shared/fiscal-clock';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import type { IdentityDocumentHolder, IdentityDocumentUse } from '@virtex/shared/types';
 import { IdentityDocumentType } from '../entities/identity-document-type.entity';
 import {
   IDENTITY_DOCUMENT_TYPES,
   SUPRANATIONAL_COUNTRY,
   canonicalize,
   resolveChecksum,
-  type DocumentAppliesTo,
-  type DocumentContext,
   type IdentityDocumentTypeSpec,
 } from '../../markets';
 
@@ -69,8 +68,8 @@ export interface PartyDocumentInput {
   documentCountry?: string | null;
   /** Where to look when the caller named no country — normally the tenant's. */
   fallbackCountry: string;
-  appliesTo: DocumentAppliesTo;
-  usedFor: DocumentContext;
+  appliesTo: IdentityDocumentHolder;
+  usedFor: IdentityDocumentUse;
   /**
    * Reject an empty value when the country declares a `required` document for this context.
    *
@@ -176,7 +175,7 @@ export class IdentityDocumentService implements OnModuleInit {
    */
   async listForCountry(
     countryCode: string,
-    filters: { appliesTo?: DocumentAppliesTo; usedFor?: DocumentContext } = {},
+    filters: { appliesTo?: IdentityDocumentHolder; usedFor?: IdentityDocumentUse } = {},
   ): Promise<IdentityDocumentType[]> {
     const country = (countryCode ?? '').trim().toUpperCase();
     const today = countryToday(country);
@@ -323,8 +322,8 @@ export class IdentityDocumentService implements OnModuleInit {
   /** The pre-selected option for a context, or null when the country names none. */
   async defaultFor(
     countryCode: string,
-    appliesTo: DocumentAppliesTo,
-    usedFor: DocumentContext,
+    appliesTo: IdentityDocumentHolder,
+    usedFor: IdentityDocumentUse,
   ): Promise<IdentityDocumentType | null> {
     const candidates = await this.listForCountry(countryCode, { appliesTo, usedFor });
     return candidates.find((row) => row.isDefault) ?? candidates[0] ?? null;

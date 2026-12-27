@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsDateString, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
-import { PaymentBatchStatus } from '../entities/payment-batch.entity';
+import { PaymentBatchStatus } from '@virtex/shared/types';
 
 export class VendorPaymentQueryDto {
   @IsUUID()

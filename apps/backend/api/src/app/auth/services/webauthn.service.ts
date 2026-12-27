@@ -11,10 +11,11 @@ import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { UsersService } from '../../users/users.service';
 import { Passkey } from '../../users/entities/passkey.entity';
 import * as crypto from 'crypto';
+import { UserStatus } from '@virtex/shared/types';
 import { UserIdentity } from '../interfaces/authenticated-user.interface';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../i18n/localized.exception';
 

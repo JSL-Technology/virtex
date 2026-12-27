@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import type { DataTransferKind } from '@virtex/shared/types';
 import type { HttpResponse as Response } from '../common/http/http.types';
 import { generatedFileResponse } from '../common/http/file-response';
 import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
@@ -24,7 +25,6 @@ import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { DataTransferService } from './data-transfer.service';
 import { ExportRequestDto, ImportQueryDto, RunsQueryDto, TemplateParamsDto } from './dto/data-transfer.dto';
-import { DataTransferKind } from './entities/data-transfer-run.entity';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
 import { InModule } from '../shared/product-scope/product-scope';
 

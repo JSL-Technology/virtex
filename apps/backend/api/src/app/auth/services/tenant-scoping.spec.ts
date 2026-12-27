@@ -1,6 +1,6 @@
+import { UserStatus } from '@virtex/shared/types';
 import { UserIdentityService } from './user-identity.service';
 import { CachedUser } from '../interfaces/cached-user.interface';
-import { UserStatus } from '../../users/entities/user.entity/user.entity';
 import { TokenService } from './token.service';
 import { User } from '../../users/entities/user.entity/user.entity';
 

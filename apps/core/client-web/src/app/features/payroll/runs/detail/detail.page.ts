@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable } from 'rxjs';
+import { PayslipLineKindValue, composeKey } from '@virtex/shared/types';
 import { TreasuryService, CashPositionRow } from '../../../accounting/data/treasury.service';
 import { DocumentShellComponent, DocumentTone } from '../../../../shared/components/gestures';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
@@ -150,6 +151,10 @@ export class PayrollRunDetailPage implements OnInit {
   readonly statusKey = computed(() =>
     this.status() ? `payroll.runs.status_label.${this.status()}` : null,
   );
+
+  protected lineKindKey(kind: PayslipLineKindValue): string {
+    return composeKey('payroll.runs.line_kind', kind);
+  }
 
   /**
    * Semantic, never decorative: `APPROVED` is the point of no return for the ledger, so it reads

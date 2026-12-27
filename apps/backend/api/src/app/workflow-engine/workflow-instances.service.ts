@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
+import { WorkflowDefinitionStatus, WorkflowNodeType } from '@virtex/shared/types';
 import { ConflictError, NotFoundError } from '../i18n/localized.exception';
-import { WorkflowDefinition, WorkflowDefinitionStatus } from './entities/workflow-definition.entity';
+import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowInstance } from './entities/workflow-instance.entity';
 import { WorkflowTask } from './entities/workflow-task.entity';
 import { WorkflowTransition } from './entities/workflow-transition.entity';
@@ -17,7 +18,7 @@ export interface WorkflowInstanceRow extends WorkflowInstance {
   /** Names of the nodes the run is currently on (waiting or active). */
   currentSteps: string[];
   /** The steps the run waits on, with their type so a step without a name reads as «Temporizador», not `timer`. */
-  currentNodes: { id: string; name: string | null; type: string }[];
+  currentNodes: { id: string; name: string | null; type: WorkflowNodeType }[];
   startedByName: string | null;
   openTaskCount: number;
   /** For a failed run: the parameters of its failure's catalogue key (which step, which outcome). */
@@ -195,7 +196,7 @@ export class WorkflowInstancesService {
         .filter((token) => token.state !== 'done')
         .map((token) => {
           const node = nodes.get(token.nodeId);
-          return { id: token.nodeId, name: node?.name?.trim() || null, type: node?.type ?? 'task' };
+          return { id: token.nodeId, name: node?.name?.trim() || null, type: node?.type ?? WorkflowNodeType.TASK };
         });
       const currentSteps = currentNodes.map((node) => node.name ?? node.type);
       return Object.assign(instance, {

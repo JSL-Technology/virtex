@@ -7,8 +7,9 @@ import {
 } from 'typeorm';
 import { Logger } from '@nestjs/common';
 import type { AuditedRecord } from '@virtex/shared/types';
+import { ActionType } from '@virtex/shared/types';
 import { currentActor, currentOrganizationId } from '../shared/tenancy/tenant-context';
-import { ActionType, AuditLog } from './entities/audit-log.entity';
+import { AuditLog } from './entities/audit-log.entity';
 
 /**
  * Every change to a financial document leaves a row, in the transaction that made it.

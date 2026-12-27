@@ -13,13 +13,13 @@
  */
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
+import { UserStatus } from '@virtex/shared/types';
 import { User } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
 import { Organization } from '../../apps/backend/api/src/app/organizations/entities/organization.entity';
 import { Role } from '../../apps/backend/api/src/app/roles/entities/role.entity';
 import { MembershipService } from '../../apps/backend/api/src/app/organizations/services/membership.service';
 import { UserIdentityService } from '../../apps/backend/api/src/app/auth/services/user-identity.service';
 import { CachedUser } from '../../apps/backend/api/src/app/auth/interfaces/cached-user.interface';
-import { UserStatus } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
 import { bootApplication } from './support/qa-company-session';
 
 const failures: string[] = [];

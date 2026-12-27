@@ -1,17 +1,16 @@
+import type {
+  ConceptCalculationValue,
+  ConceptTypeValue,
+  ContributionBase,
+  ContributionBucket,
+  PayrollParameterKind,
+  StatutoryColumn,
+} from '@virtex/shared/types';
 import type { CoverageLine } from './coverage';
 
 /**
  * What a market's payroll starts with, and whether the product computes it.
  */
-
-/** What a company payroll parameter is. */
-export type PayrollParameterKind =
-  /** A rate on wages, split employee/employer, optionally capped by an annual wage base. */
-  | 'CONTRIBUTION'
-  /** A withholding table (brackets) the company enters from the authority's publication. */
-  | 'TABLE'
-  /** A single amount (a minimum wage, an allowance). */
-  | 'AMOUNT';
 
 /**
  * A payroll parameter a company starts with, as an editable statutory default. Every figure carries
@@ -42,8 +41,8 @@ export interface PayrollParameterSeed {
 export interface PayrollConceptSeed {
   code: string;
   nameKey: string;
-  type: 'EARNING' | 'DEDUCTION' | 'EMPLOYER_CONTRIBUTION';
-  calculation: 'FIXED' | 'PERCENTAGE' | 'HOURLY' | 'STATUTORY';
+  type: ConceptTypeValue;
+  calculation: ConceptCalculationValue;
   rate: number | null;
   taxable: boolean;
   /** Part of the social-security base. */
@@ -73,14 +72,6 @@ export interface MarketPayroll {
 }
 
 // ── A market's payroll engine ───────────────────────────────────────────────────────────────
-
-/** What a rate is applied to. */
-export enum ContributionBase {
-  /** The salary, bounded by multiples of the minimum contributory wage (DO: AFP, SFS, SRL). */
-  SALARY_CAPPED = 'SALARY_CAPPED',
-  /** The whole payroll, uncapped (DO: INFOTEP's employer levy). */
-  PAYROLL_UNCAPPED = 'PAYROLL_UNCAPPED',
-}
 
 /**
  * The statutory parameters in force for a country on a date, resolved once and then frozen.
@@ -161,16 +152,6 @@ export interface BonusResult {
 }
 
 /**
- * Which liability a contribution is owed under, in the ledger.
- *
- * A country has as many funds as its law creates (four in DO, five in MX, six in CO); the ledger
- * has three payroll liabilities beside the net wage and the income tax, one per KIND of fund. The
- * strategy says which kind each of its contributions is, so the posting never names an
- * institution (audit 2026-11-07, JUR-01).
- */
-export type ContributionBucket = 'PENSION' | 'HEALTH' | 'OTHER';
-
-/**
  * One entry of a country's contribution catalogue — the RULE about a contribution. Its RATES are
  * versioned data in `payroll_statutory_contributions`, keyed by the same `code`.
  */
@@ -246,7 +227,7 @@ export interface StatutoryIdentifierSpec {
    * on `employees`; anything else is a key inside `statutory_enrolment`, so a country needing a
    * fourth identifier adds it without a migration.
    */
-  field: 'socialSecurityNumber' | 'pensionFundCode' | 'healthFundCode' | string;
+  field: StatutoryColumn | string;
   /** Catalogue key for the field's label, so the form can name it in the country's terms. */
   labelKey: string;
   /** Anchored on both ends. Null means the country imposes no shape this product can assert. */

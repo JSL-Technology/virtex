@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
+import { InvoiceFiscalValidity } from '@virtex/shared/types';
 import { Invoice } from './entities/invoice.entity';
-import { InvoiceFiscalValidity, InvoicesService } from './invoices.service';
+import { InvoicesService } from './invoices.service';
 import {
   createTestOrganization,
   describeWithDb,

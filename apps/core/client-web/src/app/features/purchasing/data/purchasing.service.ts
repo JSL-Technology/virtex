@@ -2,26 +2,17 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import {
+  Consent,
+  LandedCostAllocationMethodValue,
+  PurchaseAgreementStatusValue,
+  PurchaseOrderStatusValue,
+  PurchaseRequisitionStatusValue,
+  RfqStatusValue,
+  SupplierQuoteStatusValue,
+} from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import type { DocumentLot, MovedLot } from '../../inventory/data/stock.service';
-
-export type PurchaseRequisitionStatus =
-  | 'DRAFT'
-  | 'PENDING_APPROVAL'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'CONVERTED_TO_PO';
-
-export type PurchaseOrderStatus =
-  | 'DRAFT'
-  | 'PENDING_APPROVAL'
-  | 'APPROVED'
-  | 'SENT'
-  | 'PARTIALLY_RECEIVED'
-  | 'RECEIVED'
-  | 'CLOSED'
-  | 'CANCELLED';
 
 export interface PurchaseRequisitionLine {
   id?: string;
@@ -35,7 +26,7 @@ export interface PurchaseRequisitionLine {
 export interface PurchaseRequisition {
   id: string;
   number: string;
-  status: PurchaseRequisitionStatus;
+  status: PurchaseRequisitionStatusValue;
   totalAmount: number;
   requiredDate: string | null;
   notes: string | null;
@@ -144,13 +135,11 @@ export interface GoodsReceipt {
   }>;
 }
 
-export type LandedCostMethod = 'VALUE' | 'QUANTITY' | 'WEIGHT' | 'VOLUME';
-
 /** A kind of landed cost — freight, customs — with how it is prorated and the account it credits. */
 export interface LandedCostType {
   id: string;
   name: string;
-  allocationMethod: LandedCostMethod;
+  allocationMethod: LandedCostAllocationMethodValue;
   glAccountId: string | null;
   isActive: boolean;
 }
@@ -161,7 +150,7 @@ export interface LandedCostApplication {
   landedCostId: string;
   date: string;
   amount: string;
-  allocationMethod: LandedCostMethod;
+  allocationMethod: LandedCostAllocationMethodValue;
   receiptIds: string[];
   reference: string | null;
   status: 'POSTED' | 'VOID';
@@ -205,7 +194,7 @@ export interface PurchaseOrder {
   supplier?: { id: string; name: string } | null;
   orderDate: string;
   expectedDate: string | null;
-  status: PurchaseOrderStatus;
+  status: PurchaseOrderStatusValue;
   currencyCode: string;
   subtotal: number;
   taxTotal: number;
@@ -236,8 +225,6 @@ export interface Paged<T> {
 
 // ── Requests for quotation and agreements (audit 2026-11-07, CMP-15) ─────────────────────────────
 
-export type RfqStatus = 'DRAFT' | 'SENT' | 'AWARDED' | 'CANCELLED';
-
 export interface RfqLine { id: string; productId: string | null; description: string; quantity: number; unitOfMeasure: string; sortOrder: number }
 
 export interface SupplierQuote {
@@ -247,7 +234,7 @@ export interface SupplierQuote {
   receivedOn: string;
   validUntil: string;
   leadTimeDays: number | null;
-  status: 'RECEIVED' | 'AWARDED' | 'DECLINED';
+  status: SupplierQuoteStatusValue;
   subtotal: number;
   taxTotal: number;
   total: number;
@@ -258,7 +245,7 @@ export interface Rfq {
   id: string;
   number: string;
   title: string;
-  status: RfqStatus;
+  status: RfqStatusValue;
   requisitionId: string | null;
   currencyCode: string;
   responseDueDate: string | null;
@@ -295,15 +282,13 @@ export interface RfqComparison {
   lines: Array<{ rfqLineId: string; description: string; quantity: number; offers: Array<{ quoteId: string; supplierId: string; unitPrice: number; amount: number; lowest: boolean }> }>;
 }
 
-export type AgreementStatus = 'DRAFT' | 'ACTIVE' | 'CLOSED' | 'CANCELLED';
-
 export interface PurchaseAgreement {
   id: string;
   number: string;
   title: string;
   supplierId: string;
   supplierName: string | null;
-  status: AgreementStatus;
+  status: PurchaseAgreementStatusValue;
   validFrom: string;
   validTo: string;
   currencyCode: string;
@@ -313,7 +298,7 @@ export interface PurchaseAgreement {
   usage?: Array<{ agreementLineId: string; description: string; unitPrice: number; maxQuantity: number | null; usedQuantity: number; remainingQuantity: number | null }>;
   usedAmount?: number;
   remainingAmount?: number | null;
-  releases?: Array<{ id: string; number: string; status: PurchaseOrderStatus; total: number; orderDate: string }>;
+  releases?: Array<{ id: string; number: string; status: PurchaseOrderStatusValue; total: number; orderDate: string }>;
 }
 
 /**
@@ -474,7 +459,7 @@ export class PurchasingService {
     return this.http.get<LandedCostType[]>(`${environment.apiUrl}/wms/landed-costs`);
   }
 
-  createLandedCostType(body: { name: string; allocationMethod: LandedCostMethod; glAccountId: string }): Observable<LandedCostType> {
+  createLandedCostType(body: { name: string; allocationMethod: LandedCostAllocationMethodValue; glAccountId: string }): Observable<LandedCostType> {
     return this.http.post<LandedCostType>(`${environment.apiUrl}/wms/landed-costs`, body);
   }
 

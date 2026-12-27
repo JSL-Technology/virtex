@@ -6,7 +6,6 @@ import {
     IsSupportedCountry,
     IsTaxIdValidForCountry,
 } from '../../common/validators/fiscal-profile.validator';
-import { TaxpayerKind } from '../../markets';
 import { IsE164PhoneNumber, NormalizePhone } from '../../common/validators/is-e164-phone-number.validator';
 import {
     IsString,
@@ -23,7 +22,7 @@ import { IsNewPassword } from '../../common/validators/passwords.validator';
 import { AsIndustry } from '../../common/transformers/industry.transformer';
 import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
 import { ApiProperty } from '@nestjs/swagger';
-import { CompanySize, Industry } from '@virtex/shared/types';
+import { CompanySize, Industry, TaxpayerKind } from '@virtex/shared/types';
 
 export class RegisterUserDto {
 

@@ -1,9 +1,9 @@
 import { Transform } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { UserStatus } from '../entities/user.entity/user.entity';
+import { UserStatus } from '@virtex/shared/types';
 
-/** Columns the user list may be ordered by. Mirrors the service's allow-list. */
+/** The columns the user list may be ordered by: this request refuses another, and the service orders by no other. */
 export const USER_SORT_COLUMNS = ['firstName', 'lastName', 'email', 'status', 'createdAt'] as const;
 export type UserSortColumn = (typeof USER_SORT_COLUMNS)[number];
 

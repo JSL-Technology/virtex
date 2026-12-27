@@ -1,4 +1,5 @@
 import * as forge from 'node-forge';
+import type { CertificateHolderKind } from '@virtex/shared/types';
 import { CertificatePolicy } from '../contracts/certificate-policy';
 import { assessCertificate, inspectCertificate } from './certificate-inspector';
 import { verifyCertificateChain } from './certificate-trust';
@@ -22,7 +23,7 @@ import { verifyCertificateChain } from './certificate-trust';
  * the two ends of the exchange cannot drift apart.
  */
 export type SignerVerdict =
-  | { accepted: true; holderTaxId: string; holderKind: 'company' | 'person'; anchor: string | null }
+  | { accepted: true; holderTaxId: string; holderKind: CertificateHolderKind; anchor: string | null }
   | { accepted: false; reason: 'no_certificate' | 'untrusted_chain' | 'no_trust_store' | 'not_the_signer'; detail?: string };
 
 export interface SignerExpectations {

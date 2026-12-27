@@ -7,6 +7,7 @@ import { validate } from 'class-validator';
 import * as ExcelJS from 'exceljs';
 import * as Papa from 'papaparse';
 import { Repository } from 'typeorm';
+import { ColumnMappingSource, DataTransferFormat, DataTransferKind, DataTransferMode, DataTransferStatus } from '@virtex/shared/types';
 import {
   DataTransferColumn,
   DataTransferContext,
@@ -23,14 +24,7 @@ import { fiscalDate } from '../shared/fiscal-clock';
 import { describeValidationError, flatten } from '../i18n/validation-messages';
 import { AuthenticatedUser } from '../security/principal';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
-import {
-  DataTransferKind,
-  DataTransferProblem,
-  DataTransferRun,
-  DataTransferStatus,
-} from './entities/data-transfer-run.entity';
-
-export type DataTransferFormat = 'csv' | 'xlsx';
+import { DataTransferProblem, DataTransferRun } from './entities/data-transfer-run.entity';
 
 export interface DataTransferFile {
   fileName: string;
@@ -194,7 +188,7 @@ export class DataTransferService {
     if (!headers.length) throw new BadRequestError('data_transfer.file_has_no_rows');
     const sample = rows.slice(0, 5);
     const mapping = deterministicMapping(headers, dataset.columns);
-    let source: 'template' | 'headers' | 'ai' = Object.values(mapping).every(Boolean) ? 'template' : 'headers';
+    let source: ColumnMappingSource = Object.values(mapping).every(Boolean) ? 'template' : 'headers';
 
     const unmatched = headers.filter((header) => !mapping[header]);
     const free = dataset.columns.map((column) => column.key).filter((key) => !Object.values(mapping).includes(key));
@@ -281,7 +275,7 @@ export class DataTransferService {
     user: AuthenticatedUser,
     datasetId: string,
     file: InspectedFile<'dataImport'>,
-    mode: 'validate' | 'commit',
+    mode: DataTransferMode,
     mapping?: ColumnMapping | null,
   ): Promise<ImportReport> {
     const dataset = this.require(datasetId);

@@ -1,6 +1,7 @@
 import { Ban, CheckCircle, Copy, FileText, Send, XCircle } from 'lucide-angular';
+import type { QuoteStatusValue } from '@virtex/shared/types';
 import { MenuBlock, MenuItem, onlyInStatus } from '../../../../shared/components/context-menu';
-import type { Quote, QuoteStatus } from './quotes.service';
+import type { Quote } from './quotes.service';
 
 export type QuoteAction = 'mark-sent' | 'accept' | 'convert' | 'duplicate' | 'reject' | 'cancel';
 
@@ -10,7 +11,7 @@ export type QuoteAction = 'mark-sent' | 'accept' | 'convert' | 'duplicate' | 're
  */
 export function quoteActions(quote: Pick<Quote, 'status' | 'expired'>, run: (action: QuoteAction) => void): MenuItem[] {
   const permission = 'invoices:create';
-  const only = (...statuses: QuoteStatus[]): MenuBlock | null =>
+  const only = (...statuses: QuoteStatusValue[]): MenuBlock | null =>
     onlyInStatus(quote.status, statuses, 'sales.quotes.status.');
   // An expired offer no longer binds the seller at that price: it gets a new date, or a copy.
   const current = (): MenuBlock | null => (quote.expired ? { key: 'sales.quotes.expired_block' } : null);

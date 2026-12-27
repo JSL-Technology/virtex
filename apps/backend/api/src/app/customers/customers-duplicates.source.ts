@@ -1,9 +1,10 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
+import { CustomerStatus } from '@virtex/shared/types';
 import { DuplicateRecord, DuplicateSourceRegistry } from '../contracts/data-quality/duplicate-sources.contract';
 import { PERMISSIONS } from '../shared/permissions';
-import { Customer, CustomerStatus } from './entities/customer.entity';
+import { Customer } from './entities/customer.entity';
 
 /** Customers, offered to the duplicate check: every one not set inactive. */
 @Injectable()

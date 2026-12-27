@@ -1,4 +1,23 @@
-import { type LedgerEffect, type LedgerEffectLine, type LocalizedName, type Precondition, type TransitionEffect, type TransitionPreview, type PaymentSettlementKind, type PaymentStatement, isOwedInvoice, isPastDue } from '@virtex/shared/types';
+import {
+  type LedgerEffect,
+  type LedgerEffectLine,
+  type LocalizedName,
+  type Precondition,
+  type TransitionEffect,
+  type TransitionPreview,
+  type PaymentSettlementKind,
+  type PaymentStatement,
+  isOwedInvoice,
+  isPastDue,
+  FiscalEmissionMode,
+  InvoiceFiscalValidity,
+  InvoiceStatus,
+  InvoiceType,
+  ProductKind,
+  TaxTreatment,
+  EmissionKind,
+  UnreceivedCause,
+} from '@virtex/shared/types';
 import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
@@ -7,8 +26,8 @@ import { standardSalesTaxRate } from '../inventory/contracts/sellable-product.co
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Invoice, InvoiceStatus, InvoiceType, CancellationMode } from './entities/invoice.entity';
-import { InvoiceLineItem, LineExciseDetails, TaxTreatment } from './entities/invoice-line-item.entity';
+import { Invoice, CancellationMode } from './entities/invoice.entity';
+import { InvoiceLineItem, LineExciseDetails } from './entities/invoice-line-item.entity';
 import { CreateInvoiceDto, InvoiceLineDto, UpdateInvoiceDraftDto } from './dto/create-invoice.dto';
 import { CreateCreditNoteDto } from './dto/create-credit-note.dto';
 import { CancelInvoiceBodyDto, DebitNoteBodyDto } from './dto/debit-note.dto';
@@ -44,7 +63,7 @@ import { CustomersService } from '../customers/customers.service';
 import { StockReservationRegistry } from '../contracts/stock-reservations/stock-reservation.contract';
 import { ResolvedUnit, UnitConversionPort, perLineUnit, toStockQuantity } from '../inventory/contracts/unit-conversion.contract';
 import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
-import { Product, ProductKind } from '../inventory/entities/product.entity';
+import { Product } from '../inventory/entities/product.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
@@ -66,11 +85,10 @@ import { convertToCurrency, roundAmount, roundToCurrency, toMinorUnits } from '.
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
-import { UnreceivedCause, unreceivedCauseOf, unreceivedCauseSql } from '../einvoicing/services/fiscal-rejection.service';
+import { unreceivedCauseOf, unreceivedCauseSql } from '../einvoicing/services/fiscal-rejection.service';
 import { InvoiceRenderContext, PrintedReference } from './services/invoice-renderer.service';
-import { EmissionKind, FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/fiscal-adapter.interface';
+import { FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/fiscal-adapter.interface';
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
-import type { FiscalEmissionMode } from '../organizations/contracts/fiscal-emission-mode.contract';
 import { statedPayment } from '../treasury/contracts/payment-method.contract';
 import { restateInvoiceBalance } from './contracts/invoice-balance.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
@@ -136,20 +154,6 @@ import { Account } from '../chart-of-accounts/entities/account.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
-
-/**
- * Whether the authority holds a valid document for an invoice, as the list filters on it (QA-20).
- *
- * `NONE`: the authority rejected it, or never received it (`unreceivedCauseSql`), and it is still a
- * live document — not a draft, which has no number, nor annulled, which already left every book
- * the authority reads. `VALID`: every other one. The register shows the first as «Sin validez
- * fiscal» rather than by its stored status, so a filter on a stored status (Por cobrar, Pagada)
- * asks for `VALID` too and the rows it returns read what was asked for.
- */
-export enum InvoiceFiscalValidity {
-  NONE = 'none',
-  VALID = 'valid',
-}
 
 /** The stored statuses under which an invoice the authority holds nothing valid for still stands so. */
 export const STATUSES_WITHOUT_STANDING: readonly InvoiceStatus[] = [InvoiceStatus.DRAFT, InvoiceStatus.VOID];

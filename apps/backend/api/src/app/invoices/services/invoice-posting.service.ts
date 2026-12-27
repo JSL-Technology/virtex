@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { Invoice, InvoiceType } from '../entities/invoice.entity';
+import { Invoice } from '../entities/invoice.entity';
 import { Account } from '../../chart-of-accounts/entities/account.entity';
 import { AccountRole } from '../../chart-of-accounts/enums/account-enums';
 import { ModuleSlug, AccountingPostingPort } from '../../journal-entries/accounting-posting.port';
@@ -23,7 +23,7 @@ import { OrganizationSettings } from '../../organizations/entities/organization-
 import type { Ledger } from '../../accounting/entities/ledger.entity';
 import type { SystemJournalCode } from '../../contracts/ledger-posting/system-journals';
 import { described, LedgerText } from '../../contracts/ledger-posting/ledger-text';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, InvoiceType } from '@virtex/shared/types';
 
 /**
  * Turns a sales document into a balanced ledger entry.

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { PriceListStatus } from './entities/price-list.entity';
+import { PriceListStatus, PriceSource } from '@virtex/shared/types';
 
 /** What is being priced: one product, at one quantity. */
 export interface PriceQuery {
@@ -28,7 +28,7 @@ export interface ApplicablePriceList {
 /** A line priced for a document: the list price where there is one, the catalogue's otherwise. */
 export interface PricedLine extends ResolvedPrice {
   /** `PRICE_LIST`, `CATALOGUE`, or `NONE` for a product with no price anywhere. */
-  source: 'PRICE_LIST' | 'CATALOGUE' | 'NONE';
+  source: PriceSource;
   price: number | null;
 }
 

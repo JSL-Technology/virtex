@@ -19,8 +19,7 @@ import {
   Wallet,
   type LucideIconData,
 } from 'lucide-angular';
-import type { Destination, RecordDestinationType } from '@virtex/shared/types';
-import { FlowDocumentType } from './relationship-map.models';
+import type { Destination, RecordDestinationType, FlowDocumentTypeValue } from '@virtex/shared/types';
 
 /**
  * How the client presents each document type: its icon and what it is in the catalogue of
@@ -34,7 +33,7 @@ export interface FlowTypePresentation {
   opens: RecordDestinationType | null;
 }
 
-export const FLOW_TYPE_REGISTRY: Record<FlowDocumentType, FlowTypePresentation> = {
+export const FLOW_TYPE_REGISTRY: Record<FlowDocumentTypeValue, FlowTypePresentation> = {
   SALES_OPPORTUNITY: { icon: Target, opens: null },
   SALES_QUOTE: { icon: FileText, opens: 'quote' },
   SALES_INVOICE: { icon: Receipt, opens: 'invoice' },
@@ -56,7 +55,7 @@ export const FLOW_TYPE_REGISTRY: Record<FlowDocumentType, FlowTypePresentation> 
 };
 
 export function presentationOf(type: string): FlowTypePresentation {
-  return FLOW_TYPE_REGISTRY[type as FlowDocumentType] ?? { icon: FileText, opens: null };
+  return FLOW_TYPE_REGISTRY[type as FlowDocumentTypeValue] ?? { icon: FileText, opens: null };
 }
 
 /** A document of the map, as what `Destinations` opens. */

@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { Consent, composeKey } from '@virtex/shared/types';
+import { Consent, composeKey, ReceivedAnswerVerdict } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { Observable } from 'rxjs';
 import { CountryPackService } from '../../../../core/api/country-pack.service';
-import { AccountsPayableService, ReceivedAnswerVerdict, ReceivedDocumentAnswer, ReceivedPurchaseDocument } from '../../../../core/services/accounts-payable';
+import { AccountsPayableService, ReceivedDocumentAnswer, ReceivedPurchaseDocument } from '../../../../core/services/accounts-payable';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
 import { VxBadgeComponent } from '../../../../shared/components/badge';

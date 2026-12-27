@@ -1,6 +1,4 @@
-import { DocumentLifecycle } from '@virtex/shared/types';
-import { PurchaseOrderStatus } from './entities/purchase-order.entity';
-import { PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
+import { DocumentLifecycle, PurchaseOrderStatus, PurchaseRequisitionStatus } from '@virtex/shared/types';
 
 /**
  * La vida de una requisición y la de una orden de compra.

@@ -1,16 +1,21 @@
 import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
+import {
+  PurchaseAgreementStatus,
+  PurchaseOrderStatus,
+  PurchaseRequisitionStatus,
+  RfqStatus,
+  SupplierQuoteStatus,
+  SupplierStatus,
+} from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
-import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
-import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
-import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
+import { Supplier } from '../suppliers/entities/supplier.entity';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
+import { PurchaseOrder } from './entities/purchase-order.entity';
 import { ProcurementService } from './procurement.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { RfqsService } from './rfqs.service';
 import { PurchaseAgreementsService } from './purchase-agreements.service';
-import { RfqStatus } from './entities/purchase-rfq.entity';
-import { SupplierQuoteStatus } from './entities/supplier-quote.entity';
-import { PurchaseAgreementStatus } from './entities/purchase-agreement.entity';
 import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 
 /**

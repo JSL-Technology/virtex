@@ -1,5 +1,5 @@
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import type { Queryable } from '../../common/database/queryable';
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 
 /**
  * Where an electronic document stands with the authority, in the words published to other programs.

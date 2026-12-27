@@ -1,5 +1,6 @@
 import type { VendorBillQuoteRequest } from '../../../core/services/accounts-payable';
 import { roundTyped } from '@virtex/shared/money';
+import type { VendorBillLineNatureValue } from '@virtex/shared/types';
 
 /** The parts of the bill form its figures depend on, as the form holds them. */
 export interface BillFormValue {
@@ -28,7 +29,7 @@ export interface BillLineValue {
   quantity: number | null;
   unitPrice: number | null;
   productId: string;
-  nature: 'GOODS' | 'SERVICES';
+  nature: VendorBillLineNatureValue;
   taxRate: number | null;
 }
 

@@ -4,10 +4,11 @@ import { RouterLink } from '@angular/router';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { StockLotStatus, StockLotStatusValue } from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
-import { STOCK_LOT_STATUSES, StockLotRow, StockLotStatus, StockService } from '../data/stock.service';
+import { StockLotRow, StockService } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { refreshable } from '../../../core/http/reads/refreshable';
@@ -16,7 +17,7 @@ import { refreshable } from '../../../core/http/reads/refreshable';
 export const EXPIRY_WINDOWS = ['', 'expired', '30', '60', '90', '180'] as const;
 export type ExpiryWindow = (typeof EXPIRY_WINDOWS)[number];
 
-export const LOT_STATUS_TONE: Record<StockLotStatus, VxTone> = { ACTIVE: 'ok', QUARANTINE: 'warning', RECALLED: 'danger' };
+export const LOT_STATUS_TONE: Record<StockLotStatusValue, VxTone> = { ACTIVE: 'ok', QUARANTINE: 'warning', RECALLED: 'danger' };
 
 /** `AAAA-MM-DD`, `days` from the reader's today. */
 function dayFromToday(days: number): string {
@@ -49,7 +50,7 @@ export class StockLotsPage implements OnInit {
   readonly warehouseId = input<string>();
   readonly expiring = input<string>();
 
-  protected readonly statuses = STOCK_LOT_STATUSES;
+  protected readonly statuses = Object.values(StockLotStatus);
   protected readonly windows = EXPIRY_WINDOWS;
   protected readonly tone = LOT_STATUS_TONE;
 
@@ -75,7 +76,7 @@ export class StockLotsPage implements OnInit {
   readonly total = computed(() => this.lotsRead.latest()?.total ?? 0);
   readonly page = signal(1);
   readonly limit = signal(100);
-  readonly status = signal<StockLotStatus | ''>('');
+  readonly status = signal<StockLotStatusValue | ''>('');
   readonly warehouseFilter = signal('');
   readonly window = signal<ExpiryWindow>('');
   readonly search = signal('');
@@ -107,7 +108,7 @@ export class StockLotsPage implements OnInit {
     this.applyFilters();
   }
 
-  protected statusKey(status: StockLotStatus): string {
+  protected statusKey(status: StockLotStatusValue): string {
     return `inventory.lots.status.${status.toLowerCase()}`;
   }
 

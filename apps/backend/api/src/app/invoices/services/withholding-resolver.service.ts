@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { TaxpayerType, VendorBillLineNatureValue, WithholdingKind } from '@virtex/shared/types';
 import { Customer } from '../../customers/entities/customer.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
 import { TenantWithholdingRegime } from '../../localization/fiscal/entities/tenant-withholding-regime.entity';
 import {
-  TaxpayerType,
   applicableWithholdingRegimes,
   knownMarket,
   marketFor,
@@ -123,7 +123,7 @@ export class WithholdingResolverService {
     manager: EntityManager,
     organizationId: string,
     customer: Pick<Customer, 'id' | 'taxpayerType' | 'taxRegime' | 'country'>,
-    scope: 'SERVICES' | 'GOODS',
+    scope: VendorBillLineNatureValue,
     request: WithholdingRequest,
   ): Promise<ResolvedWithholding> {
     const organization = await manager.getRepository(Organization).findOne({
@@ -165,7 +165,7 @@ export class WithholdingResolverService {
     manager: EntityManager,
     organizationId: string,
     supplier: PurchasePayee & { id: string },
-    scope: 'SERVICES' | 'GOODS',
+    scope: VendorBillLineNatureValue,
     request: WithholdingRequest,
   ): Promise<ResolvedWithholding> {
     const organization = await manager.getRepository(Organization).findOne({
@@ -210,7 +210,7 @@ export class WithholdingResolverService {
     countryCode: string | null,
     payerTaxRegime: string | null,
     supplier: PurchasePayee,
-    scope: 'SERVICES' | 'GOODS',
+    scope: VendorBillLineNatureValue,
     request: WithholdingRequest,
   ): Promise<MarketWithholdingRegime[]> {
     const abroad =
@@ -358,7 +358,7 @@ export class WithholdingResolverService {
     countryCode: string | null,
     payeeTaxRegime: string | null,
     customer: Pick<Customer, 'taxpayerType' | 'taxRegime' | 'country'>,
-    scope: 'SERVICES' | 'GOODS',
+    scope: VendorBillLineNatureValue,
     on: string,
     electronic = false,
   ): Promise<MarketWithholdingRegime[]> {
@@ -452,7 +452,7 @@ export class WithholdingResolverService {
   }
 
   private ratesOf(regimes: MarketWithholdingRegime[]): ResolvedWithholding {
-    const of = (kind: 'VAT' | 'INCOME') =>
+    const of = (kind: WithholdingKind) =>
       regimes.find((regime) => regime.kind === kind)?.rate ?? 0;
 
     return {

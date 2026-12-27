@@ -1,4 +1,4 @@
-import type { BooksLanguage } from '../contracts';
+import type { LanguageCode } from '@virtex/shared/types';
 import { neutralMarket } from '../neutral';
 import { allMarkets, knownMarket } from '../registry';
 
@@ -28,7 +28,7 @@ export function divisionName(countryCode: string | null | undefined, code: strin
  *
  * Not the interface language, which follows the person reading it.
  */
-export function languageOfCountry(countryCode: string | null | undefined): BooksLanguage | null {
+export function languageOfCountry(countryCode: string | null | undefined): LanguageCode | null {
   return knownMarket(countryCode)?.profile.booksLanguage ?? null;
 }
 

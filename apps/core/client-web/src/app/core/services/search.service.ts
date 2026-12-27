@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import type { Destination } from '@virtex/shared/types';
+import type { Destination, SearchGroup } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 
 /**
@@ -34,7 +34,7 @@ export interface SearchResult {
 }
 
 export interface SearchResultGroup {
-  type: 'Invoices' | 'Products' | 'Customers';
+  type: SearchGroup;
   results: SearchResult[];
 }
 

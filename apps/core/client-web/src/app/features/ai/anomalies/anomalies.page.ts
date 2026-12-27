@@ -4,14 +4,23 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, RefreshCw, Sparkles, ThumbsUp, ThumbsDown, RotateCcw } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { composeKey } from '@virtex/shared/types';
+import {
+  composeKey,
+  ANOMALY_CATEGORIES,
+  ANOMALY_SEVERITIES,
+  ANOMALY_STATUSES,
+  AnomalySeverity,
+  AnomalyStatus,
+  AnomalyVerdict,
+  AnomalyCategory,
+} from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { AiService, Anomaly, AnomalySeverity, AnomalyStatus, EngineRun } from '../data/ai.service';
+import { AiService, Anomaly, EngineRun } from '../data/ai.service';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
@@ -71,9 +80,9 @@ export class AnomaliesPage implements OnInit {
   protected readonly UsefulIcon = ThumbsUp;
   protected readonly DismissIcon = ThumbsDown;
   protected readonly ReopenIcon = RotateCcw;
-  protected readonly SEVERITIES: AnomalySeverity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
-  protected readonly STATUSES: AnomalyStatus[] = ['OPEN', 'CONFIRMED', 'DISMISSED'];
-  protected readonly CATEGORIES = ['sales', 'purchases', 'inventory', 'cash', 'security'];
+  protected readonly SEVERITIES = [...ANOMALY_SEVERITIES].reverse();
+  protected readonly STATUSES = ANOMALY_STATUSES;
+  protected readonly CATEGORIES = ANOMALY_CATEGORIES;
   /** A catalogue key whose leaf comes from data: `('x', 'STOCKOUT_RISK')` → `x.stockout_risk`. */
   protected readonly k = composeKey;
   protected readonly toneOf = (severity: AnomalySeverity) => SEVERITY_TONE[severity];
@@ -102,7 +111,7 @@ export class AnomaliesPage implements OnInit {
   readonly limit = signal(25);
   readonly statusFilter = signal<AnomalyStatus | ''>('OPEN');
   readonly severityFilter = signal<AnomalySeverity | ''>('');
-  readonly categoryFilter = signal('');
+  readonly categoryFilter = signal<AnomalyCategory | ''>('');
   readonly busy = signal<string | null>(null);
   readonly running = signal(false);
 
@@ -164,7 +173,7 @@ export class AnomaliesPage implements OnInit {
     });
   }
 
-  async verdict(anomaly: Anomaly, verdict: 'USEFUL' | 'FALSE_POSITIVE'): Promise<void> {
+  async verdict(anomaly: Anomaly, verdict: AnomalyVerdict): Promise<void> {
     this.busy.set(anomaly.id);
     await this.consequences.undoable('judge_anomaly', {
       run: (consent) => this.ai.feedback(anomaly.id, verdict, consent),

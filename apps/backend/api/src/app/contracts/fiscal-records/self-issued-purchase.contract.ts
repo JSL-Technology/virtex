@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { InternalServerError } from '../../i18n/localized.exception';
-import type { PaymentSettlementKind } from '@virtex/shared/types';
+import type {
+  PaymentSettlementKind,
+  UnreceivedCauseValue,
+  VendorBillLineNatureValue,
+  FiscalSubmissionStatus,
+} from '@virtex/shared/types';
 import type { AuthorityMessageView } from '../../markets';
 
 /**
@@ -29,7 +34,7 @@ export interface SelfIssuedPurchaseLine {
   unitPrice: number;
   /** `quantity × unitPrice`, as the purchase recorded it. */
   total: number;
-  nature: 'GOODS' | 'SERVICES';
+  nature: VendorBillLineNatureValue;
   /** The consumption-tax rate as a fraction; `0` for an exempt line. Stated on every line. */
   taxRate: number;
   /** The consumption tax of the line, as the purchase computed it; the lines' add up to its own. */
@@ -128,7 +133,7 @@ export interface SelfIssuedCorrection {
 /** One attempt of a purchase's document the authority rejected or never received, kept as it was. */
 export interface SelfIssuedRejection {
   fiscalNumber: string | null;
-  cause: 'REJECTED' | 'NEVER_DELIVERED';
+  cause: UnreceivedCauseValue;
   /** What the authority said, verbatim; empty for a document it never received. */
   messages: string[];
   /** The same words as a screen shows them: each in the reader's language where the catalogue knows it. */
@@ -145,8 +150,7 @@ export interface SelfIssuedRejection {
 export interface SelfIssuedStanding {
   documentType: string | null;
   fiscalNumber: string | null;
-  /** The submission's status (`PENDING`, `SENT`, `ACCEPTED`, `REJECTED`, `CONTINGENCY`…). */
-  status: string;
+  status: FiscalSubmissionStatus;
   /**
    * The paper number this document replaces, for a purchase documented during a contingency (Decreto
    * 587-24, art. 41); null where it is the purchase's own document.
@@ -164,7 +168,7 @@ export interface SelfIssuedStanding {
   /** This application's own notice on where the document stands, by key and parameters. */
   notice: { messageKey: string; params?: Record<string, unknown> } | null;
   /** Why the authority holds no valid document for it, or null where it may hold one. */
-  cause: 'REJECTED' | 'NEVER_DELIVERED' | null;
+  cause: UnreceivedCauseValue | null;
   /** Whether a reissue would keep the number: the authority did not spend it and it has not expired. */
   numberReusable: boolean;
   attempts: number;

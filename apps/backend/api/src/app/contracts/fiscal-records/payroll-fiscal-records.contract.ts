@@ -10,6 +10,7 @@
  *
  * Plain data only: dates as `YYYY-MM-DD`, amounts as numbers in the run's currency.
  */
+import type { EmployeeNoticeKind } from '@virtex/shared/types';
 export interface PayrollFiscalQuery {
   readonly organizationId: string;
   /** First day of the period, inclusive. */
@@ -86,7 +87,7 @@ export interface PayrollFiscalPayslip extends PayrollFiscalWorker {
 
 /** Something the authority must be told about an employee in the period. */
 export interface PayrollFiscalEvent extends PayrollFiscalWorker {
-  readonly kind: 'HIRE' | 'TERMINATION' | 'SALARY_CHANGE';
+  readonly kind: EmployeeNoticeKind;
   readonly employeeName: string;
   readonly socialSecurityNumber: string | null;
   readonly effectiveDate: string;

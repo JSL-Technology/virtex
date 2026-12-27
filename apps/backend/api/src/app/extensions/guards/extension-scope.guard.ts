@@ -8,11 +8,11 @@ import {
   extensionMayRead,
   normalizeExtensionApiPath,
 } from '@virtex/shared/util-auth';
+import { PluginStatus } from '@virtex/shared/types';
 import { AuthenticatedUser } from '../../security/principal';
 import { ForbiddenError } from '../../i18n/localized.exception';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { TenantConsent } from '../entities/tenant-consent.entity';
-import { PluginStatus } from '../entities/plugin.entity';
 
 interface ExtensionRequest {
   method?: string;

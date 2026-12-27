@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
 import { IsEmail, IsIn, IsInt, IsISO31661Alpha2, IsNotEmpty, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
+import { CustomerStatus } from '@virtex/shared/types';
 import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
 import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
-import { Customer, CustomerStatus } from '../entities/customer.entity';
+import { Customer } from '../entities/customer.entity';
 
 const text = (max: number) => ({ maxLength: max });
 const nullableText = { type: String, nullable: true } as const;

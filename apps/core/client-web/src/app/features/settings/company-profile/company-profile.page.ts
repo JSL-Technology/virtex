@@ -7,14 +7,13 @@ import { CommonModule } from '@angular/common';
 import { LucideAngularModule, Lock } from 'lucide-angular';
 import { OrganizationProfile, OrganizationService } from '../../../shared/service/organization.service';
 import { NotificationService } from '../../../core/services/notification';
-import { Industry } from '@virtex/shared/types';
+import { Industry, TaxpayerKindValue } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { CountryNamesService } from '../../../core/i18n/countries';
 import { CountryFlagComponent } from '../../../shared/components/country-flag/country-flag.component';
 import { exampleNationalNumber } from '../../../shared/utils/phone.util';
 import { formatTaxId } from '../../../shared/utils/tax-id-format';
-import { TaxpayerKind } from '../../../core/services/country.service';
 import { VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
 import { VxFiscalFieldsComponent, answeredFiscalFields, fiscalFieldsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 import { refreshable } from '../../../core/http/reads/refreshable';
@@ -116,7 +115,7 @@ export class CompanyProfilePage implements OnInit {
    * before a field was asked — could never give it, and the documents that declare it could not be
    * issued (audit 2026-12-13, F-06).
    */
-  readonly taxpayerKind = signal<TaxpayerKind | null>(null);
+  readonly taxpayerKind = signal<TaxpayerKindValue | null>(null);
   readonly fiscalFields = computed(() => fiscalFieldsFor(this.config()?.fiscalFields ?? [], this.taxpayerKind()));
   /** The stored answers, kept until the country's fields are known and their controls exist. */
   private storedFiscalProfile: Record<string, string | string[]> = {};

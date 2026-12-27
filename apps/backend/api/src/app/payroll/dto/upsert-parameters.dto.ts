@@ -14,8 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { ContributionBase } from '../entities/statutory-contribution.entity';
-import { StatutoryReferenceKey } from '../entities/statutory-reference.entity';
+import { StatutoryReferenceKey, ContributionBase } from '@virtex/shared/types';
 
 export class UpsertContributionDto {
   /**

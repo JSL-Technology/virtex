@@ -2,11 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { ChoicePage, PartyChoice, PartyPurpose } from '@virtex/shared/types';
 import { Repository } from 'typeorm';
+import { CustomerStatus } from '@virtex/shared/types';
 
 import { choicePage } from '../common/database/choices';
 import type { PartyChoicesQueryDto } from '../common/dto/party-choices.dto';
 import { CUSTOMER_MATCHES } from './customer-matches';
-import { Customer, CustomerStatus } from './entities/customer.entity';
+import { Customer } from './entities/customer.entity';
 
 /** For each purpose, the condition a customer meets. */
 const SERVES: Record<PartyPurpose, string> = {

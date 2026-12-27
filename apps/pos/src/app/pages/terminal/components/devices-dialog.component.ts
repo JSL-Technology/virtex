@@ -11,6 +11,8 @@ import {
   isLocalPrinterHost,
   PRINTER_PORT_MAX,
   PRINTER_PORT_MIN,
+  SCALE_COMMANDS,
+  SCALE_UNITS,
   SIMULATORS_ALLOWED,
 } from '../../../devices/device-settings.service';
 import { DevicesService } from '../../../devices/devices.service';
@@ -151,10 +153,9 @@ const CHARSET_SAMPLE = '\u00c1\u00c9\u00cd\u00d3\u00da \u00e1\u00e9\u00ed\u00f3\
             <label class="field">
               {{ 'pos.devices.scale_unit' | translate }}
               <select [value]="draft().scaleUnit" (change)="set('scaleUnit', $any($event.target).value)">
-                <option value="KG" [selected]="draft().scaleUnit === 'KG'">kg</option>
-                <option value="LB" [selected]="draft().scaleUnit === 'LB'">lb</option>
-                <option value="G" [selected]="draft().scaleUnit === 'G'">g</option>
-                <option value="OZ" [selected]="draft().scaleUnit === 'OZ'">oz</option>
+                @for (unit of scaleUnits; track unit) {
+                  <option [value]="unit" [selected]="draft().scaleUnit === unit">{{ unit.toLowerCase() }}</option>
+                }
               </select>
             </label>
             <div class="row">
@@ -233,7 +234,8 @@ export class DevicesDialogComponent {
   protected readonly printerOptions = SIMULATORS_ALLOWED ? ['browser', 'serial', 'network', 'simulator'] : ['browser', 'serial', 'network'];
   protected readonly scaleOptions = SIMULATORS_ALLOWED ? ['none', 'serial', 'simulator'] : ['none', 'serial'];
   protected readonly baudRates = BAUD_RATES;
-  protected readonly scaleCommands = ['W', 'P', 'ENQ'] as const;
+  protected readonly scaleCommands = SCALE_COMMANDS;
+  protected readonly scaleUnits = SCALE_UNITS;
   protected readonly portMin = PRINTER_PORT_MIN;
   protected readonly portMax = PRINTER_PORT_MAX;
 
@@ -327,7 +329,7 @@ export class DevicesDialogComponent {
     this.simulatedWeight.set(value);
     const weight = Number(value.replace(',', '.'));
     this.devices.simulatedScale.weight = value.trim() && Number.isFinite(weight) ? weight : null;
-    this.devices.simulatedScale.unit = this.draft().scaleUnit.toLowerCase() as 'kg' | 'lb' | 'g' | 'oz';
+    this.devices.simulatedScale.unit = this.draft().scaleUnit;
     // A scale settles for a moment after something is put on it.
     this.devices.simulatedScale.settling = 1;
   }

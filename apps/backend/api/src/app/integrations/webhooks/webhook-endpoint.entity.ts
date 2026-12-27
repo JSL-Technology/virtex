@@ -1,20 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { WebhookDisabledReason, WebhookEndpointStatus, IntegrationEventType } from '@virtex/shared/types';
 import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
-
-export enum WebhookEndpointStatus {
-  ACTIVE = 'ACTIVE',
-  /** Stopped by a person. Its events are kept, and go out when it is resumed. */
-  PAUSED = 'PAUSED',
-  /** Stopped by the product, because the server stopped taking them. */
-  DISABLED = 'DISABLED',
-}
-
-export enum WebhookDisabledReason {
-  /** The server answered 410: that address is gone for good. */
-  GONE = 'GONE',
-  /** Nothing got through for as long as a delivery is retried. */
-  UNREACHABLE = 'UNREACHABLE',
-}
 
 /** An address of the company's that is told of what happens (ADR-0017, audit R-16). */
 @Entity({ name: 'webhook_endpoints' })
@@ -42,7 +28,7 @@ export class WebhookEndpoint {
   url: string;
 
   @Column({ type: 'text', array: true })
-  events: string[];
+  events: IntegrationEventType[];
 
   @Column({ type: 'varchar', length: 16, default: WebhookEndpointStatus.ACTIVE })
   status: WebhookEndpointStatus;

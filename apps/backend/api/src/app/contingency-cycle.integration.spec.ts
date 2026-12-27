@@ -1,9 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import { FiscalContingencyScope } from '@virtex/shared/types';
 import { createTestOrganization, describeWithDb, openTestDataSource, purgeFiscalRecords } from './common/database/testing/integration-db';
 import { IssuedFiscalNumbersRegistry } from './contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { SelfIssuedPurchaseRegistry } from './contracts/fiscal-records/self-issued-purchase.contract';
-import { FiscalContingencyScope } from './einvoicing/entities/fiscal-contingency.entity';
 import { DgiiSchemaValidatorService } from './einvoicing/regimes/do/dgii-schema-validator.service';
 import { DgiiRegimeAdapter } from './einvoicing/regimes/do/dgii.adapter';
 import { EcfValidatorService } from './einvoicing/regimes/do/ecf-validator.service';

@@ -6,21 +6,8 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { StatutoryReferenceKey } from '@virtex/shared/types';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
-
-/** The named scalars payroll needs, versioned like every other parameter. */
-export enum StatutoryReferenceKey {
-  /** Minimum contributory wage — the unit the AFP/SFS/SRL caps are multiples of. */
-  MIN_WAGE_COTIZABLE = 'MIN_WAGE_COTIZABLE',
-  /** ISR annual exempt amount, kept explicit for reporting even though it is the first bracket. */
-  ISR_ANNUAL_EXEMPT = 'ISR_ANNUAL_EXEMPT',
-  /**
-   * Employee INFOTEP levy on the year-end bonus (regalía), as a fraction (0.005 = 0.5 %). Versioned
-   * here rather than hardcoded in the christmas-bonus path. Its `value` is the rate; `currencyCode`
-   * is ignored for this key.
-   */
-  BONUS_EMPLOYEE_LEVY_RATE = 'BONUS_EMPLOYEE_LEVY_RATE',
-}
 
 /**
  * A single versioned scalar parameter for a country (e.g. the minimum contributory wage).

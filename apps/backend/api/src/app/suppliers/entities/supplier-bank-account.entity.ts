@@ -9,13 +9,9 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { SupplierBankAccountType } from '@virtex/shared/types';
 import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
 import { Supplier } from './supplier.entity';
-
-export enum SupplierBankAccountType {
-  CHECKING = 'CHECKING',
-  SAVINGS = 'SAVINGS',
-}
 
 /**
  * Where a supplier is paid (audit 2026-11-07, CMP-17). Without it no electronic payment could be

@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { AuditedRecord } from '@virtex/shared/types';
 import type { EntityManager } from 'typeorm';
+import { ActionType } from '@virtex/shared/types';
 import { AccessAuditPort, ChangeAuditPort, RecordedAccess, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { AuditTrailService } from './audit.service';
-import { ActionType } from './entities/audit-log.entity';
 
 /** `AccessAuditPort`: one row per access, the same whichever way it came in. */
 @Injectable()

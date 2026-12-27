@@ -6,8 +6,9 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { refreshable } from '../../../core/http/reads/refreshable';
 import { VxErrorStateComponent } from '../../../shared/components/feedback';
 import { DatasheetImportService, Dataset, IMPORT_ROW_LIMIT } from '../services/datasheet-import.service';
-import type { CellContent, CellType } from './sheet-cells';
+import type { CellContent } from './sheet-cells';
 import { TranslateService } from '@ngx-translate/core';
+import type { DatasheetCellType } from '@virtex/shared/types';
 
 export type DatasheetSidebarTab = 'properties' | 'import';
 
@@ -103,7 +104,7 @@ export class DatasheetSidebarComponent {
 
   readonly activeTab = input<DatasheetSidebarTab>('properties');
   /** The format chosen for the selected cells. */
-  readonly cellTypeChange = output<CellType | 'general'>();
+  readonly cellTypeChange = output<DatasheetCellType | 'general'>();
   /** The records to write from the selected cell, under the name of each column. */
   readonly imported = output<CellContent[][]>();
 

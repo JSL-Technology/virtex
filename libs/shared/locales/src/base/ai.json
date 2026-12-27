@@ -1889,6 +1889,11 @@
     "en": "Nothing has been created yet. It will be created as a draft for you to review.",
     "pt": "Ainda não foi criado nada. Será criado como rascunho para revisar."
   },
+  "ai.copilot.proposal_status.committing": {
+    "es": "Creando el borrador. Si no cambia en un minuto, míralo en la lista de borradores antes de pedirlo otra vez.",
+    "en": "Creating the draft. If this does not change within a minute, look for it among the drafts before asking for it again.",
+    "pt": "Criando o rascunho. Se não mudar em um minuto, procure-o entre os rascunhos antes de pedi-lo de novo."
+  },
   "ai.copilot.proposal_status.confirmed": {
     "es": "Creada como borrador.",
     "en": "Created as a draft.",

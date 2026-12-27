@@ -4,6 +4,7 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { ConfigService } from '@nestjs/config';
 import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { hasPermission } from '@virtex/shared/util-auth';
+import { INBOUND_MAIL_PURPOSES, InboundMailPurpose, InboundMessageStatus } from '@virtex/shared/types';
 import { Public } from '../security/decorators/public.decorator';
 import { SkipCsrf } from '../security/decorators/skip-csrf.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
@@ -15,9 +16,7 @@ import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { storedFileResponse } from '../common/http/file-response';
 import type { HttpResponse } from '../common/http/http.types';
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '../i18n/localized.exception';
-import { INBOUND_MAIL_PURPOSES, InboundMailPurpose } from '../contracts/inbound-mail/inbound-mail.contract';
 import { InboundMailService } from './inbound-mail.service';
-import { InboundMessageStatus } from './entities/inbound-message.entity';
 import { parseInboundMail, verifySignature } from './inbound-payload';
 import { InModule } from '../shared/product-scope/product-scope';
 

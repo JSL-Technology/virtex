@@ -1,14 +1,15 @@
+import type { InvoiceStatusValue } from '@virtex/shared/types';
 import { offerOf, reasonOf } from '../../../../testing/document-actions';
-import type { Invoice, InvoiceStatus } from '../../../core/services/invoices';
+import type { Invoice } from '../../../core/services/invoices';
 import { invoiceActions } from './invoice.actions';
 
-const invoice = (status: InvoiceStatus, over: Partial<Invoice> = {}, debitNotes = true) =>
+const invoice = (status: InvoiceStatusValue, over: Partial<Invoice> = {}, debitNotes = true) =>
   invoiceActions({ type: 'INVOICE', status, balance: 118, total: 118, creditedTotal: 0, consideration: 'ONEROUS', ...over } as Invoice, { debitNotes }, () => undefined);
 
 const READ = ['print', 'email', 'pdf'];
 
 describe('invoice actions', () => {
-  it.each<[InvoiceStatus, Partial<Invoice>, string[]]>([
+  it.each<[InvoiceStatusValue, Partial<Invoice>, string[]]>([
     ['Draft', {}, ['issue', 'edit-draft', 'copy-from', 'duplicate', 'delete-draft']],
     ['Pending', {}, ['collect', ...READ, 'duplicate', 'credit-note', 'debit-note', 'void']],
     ['Partially Paid', { balance: 18 }, ['collect', ...READ, 'duplicate', 'credit-note', 'debit-note', 'void']],

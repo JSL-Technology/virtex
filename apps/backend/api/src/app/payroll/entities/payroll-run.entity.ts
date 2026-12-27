@@ -1,34 +1,9 @@
 import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn, Check } from 'typeorm';
+import { PayrollRunStatus, PayrollRunType } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { Payslip } from './payslip.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-/**
- * The lifecycle of a run. It only moves forward.
- *
- * DRAFT is the only editable state. CALCULATED has payslips and totals but has posted nothing.
- * APPROVED has posted the accounting entry and is immutable. PAID has settled through treasury.
- * CANCELLED is a DRAFT/CALCULATED abandoned before it posted. There is no "edit an APPROVED run":
- * a mistake found after approval is fixed by an adjustment run (`correctsRunId`), never by rewriting
- * history — the same rule the ledger enforces on a posted entry.
- */
-export enum PayrollRunStatus {
-  DRAFT = 'DRAFT',
-  CALCULATED = 'CALCULATED',
-  APPROVED = 'APPROVED',
-  PAID = 'PAID',
-  CANCELLED = 'CANCELLED',
-}
-
-/** The kind of run. An adjustment corrects an already-approved run for the same period. */
-export enum PayrollRunType {
-  REGULAR = 'REGULAR',
-  /** A 13th-month (regalía pascual) run. */
-  CHRISTMAS_BONUS = 'CHRISTMAS_BONUS',
-  /** A complementary/adjustment run that corrects a prior approved run. */
-  ADJUSTMENT = 'ADJUSTMENT',
-}
 
 /**
  * A payroll run for one period — the immutable document the module produces.

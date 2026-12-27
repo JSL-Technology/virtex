@@ -1,11 +1,12 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import type { CopilotRole, CopilotRecordType } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { AiConversation } from './ai-conversation.entity';
 
 /** One record a tool returned, as a link: the invoice itself rather than "list_invoices". */
 export interface AiMessageSource {
   tool: string;
-  type: string;
+  type: CopilotRecordType;
   id: string;
   label: string;
 }
@@ -37,7 +38,7 @@ export class AiMessage {
   seq: number;
 
   @Column({ type: 'varchar', length: 16 })
-  role: 'user' | 'assistant';
+  role: CopilotRole;
 
   @Column({ type: 'jsonb' })
   content: unknown;

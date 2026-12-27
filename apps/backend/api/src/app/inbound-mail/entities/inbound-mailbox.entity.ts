@@ -1,6 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
+import type { InboundMailPurpose } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-import type { InboundMailPurpose } from '../../contracts/inbound-mail/inbound-mail.contract';
 
 /** One address a company receives mail at, for one purpose. */
 @Entity({ name: 'inbound_mailboxes' })

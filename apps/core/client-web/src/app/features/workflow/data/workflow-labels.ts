@@ -1,5 +1,5 @@
 import { TranslateService } from '@ngx-translate/core';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, WorkflowDefinitionStatusValue, WorkflowInstanceStatusValue, WorkflowNodeTypeValue, WorkflowTaskStatusValue } from '@virtex/shared/types';
 import { translateOrLiteral } from '@virtex/shared/ui-i18n';
 import {
   type LucideIconData,
@@ -12,13 +12,7 @@ import {
   Zap,
 } from 'lucide-angular';
 import type { VxTone } from '../../../shared/components/badge/badge.component';
-import {
-  WorkflowDefinitionStatus,
-  WorkflowInstanceStatus,
-  WorkflowIssue,
-  WorkflowNodeType,
-  WorkflowTaskStatus,
-} from './workflow.service';
+import { WorkflowIssue } from './workflow.service';
 
 /**
  * The words and marks the workflow screens share, in one place.
@@ -28,7 +22,7 @@ import {
  * of the product does, so the reader sees their own language and never a raw identifier.
  */
 
-export const NODE_ICONS: Record<WorkflowNodeType, LucideIconData> = {
+export const NODE_ICONS: Record<WorkflowNodeTypeValue, LucideIconData> = {
   start: CircleDot,
   end: Square,
   task: UserCheck,
@@ -107,11 +101,11 @@ export function issueMessage(
   return translate.instant(composeKey('workflow_engine.issue', issue.code), params);
 }
 
-export function definitionStatusTone(status: WorkflowDefinitionStatus): VxTone {
+export function definitionStatusTone(status: WorkflowDefinitionStatusValue): VxTone {
   return status === 'PUBLISHED' ? 'ok' : status === 'DRAFT' ? 'draft' : 'neutral';
 }
 
-export function instanceStatusTone(status: WorkflowInstanceStatus): VxTone {
+export function instanceStatusTone(status: WorkflowInstanceStatusValue): VxTone {
   switch (status) {
     case 'RUNNING':
       return 'info';
@@ -124,19 +118,19 @@ export function instanceStatusTone(status: WorkflowInstanceStatus): VxTone {
   }
 }
 
-export function taskStatusTone(status: WorkflowTaskStatus): VxTone {
+export function taskStatusTone(status: WorkflowTaskStatusValue): VxTone {
   return status === 'OPEN' ? 'info' : status === 'COMPLETED' ? 'ok' : 'neutral';
 }
 
-export function definitionStatusKey(status: WorkflowDefinitionStatus): string {
+export function definitionStatusKey(status: WorkflowDefinitionStatusValue): string {
   return composeKey('workflow_engine.definition_status', status);
 }
 
-export function instanceStatusKey(status: WorkflowInstanceStatus): string {
+export function instanceStatusKey(status: WorkflowInstanceStatusValue): string {
   return composeKey('workflow_engine.instance_status', status);
 }
 
-export function nodeTypeKey(type: WorkflowNodeType): string {
+export function nodeTypeKey(type: WorkflowNodeTypeValue): string {
   return composeKey('workflow_engine.node', type);
 }
 

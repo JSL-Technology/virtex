@@ -1,8 +1,6 @@
 import { EntityManager } from 'typeorm';
-import type { EmissionKind } from '../../markets';
+import { EmissionKind } from '@virtex/shared/types';
 import { Invoice } from '../entities/invoice.entity';
-
-export type { EmissionKind };
 
 /** The fiscal identity a regime assigns to a document at the moment it is issued. */
 export interface FiscalNumberAssignment {

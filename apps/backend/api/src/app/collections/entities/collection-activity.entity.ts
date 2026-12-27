@@ -1,21 +1,14 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import type { CallOutcome, CollectionActivityKind, CollectionActivityStatus, MessageTone } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { numericTransformer } from '../../common/database/numeric.transformer';
 import type { Customer } from '../../customers/entities/customer.entity';
 import type { Invoice } from '../../invoices/entities/invoice.entity';
 
-export const COLLECTION_ACTIVITY_KINDS = ['REMINDER', 'CALL', 'PROMISE', 'NOTE'] as const;
-export type CollectionActivityKind = (typeof COLLECTION_ACTIVITY_KINDS)[number];
-
-export const COLLECTION_ACTIVITY_STATUSES = ['DRAFT', 'DONE', 'CANCELLED'] as const;
-export type CollectionActivityStatus = (typeof COLLECTION_ACTIVITY_STATUSES)[number];
 
 export const COLLECTION_CHANNELS = ['email', 'phone', 'whatsapp', 'visit', 'other'] as const;
 export type CollectionChannel = (typeof COLLECTION_CHANNELS)[number];
 
-/** What a call achieved. A promise is recorded as its own activity, with its date. */
-export const CALL_OUTCOMES = ['reached', 'no_answer', 'promised', 'disputed', 'wrong_contact', 'paid_already'] as const;
-export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 
 /**
  * One thing done to get an invoice (or a customer's balance) paid. A DRAFT is a reminder written
@@ -93,7 +86,7 @@ export class CollectionActivity {
   message: string | null;
 
   @Column({ type: 'varchar', length: 16, nullable: true })
-  tone: string | null;
+  tone: MessageTone | null;
 
   /**
    * The day of the company's reminder schedule this reminder went out for — days from the due date —

@@ -1,5 +1,6 @@
 import { AuthService } from '../../../core/services/auth';
-import { Consent, TransitionPreview, type PaymentStatement, PartyChoice, ProductChoice } from '@virtex/shared/types';
+import type { InvoiceSection } from '../data/invoice-section';
+import { Consent, TransitionPreview, type PaymentStatement, PartyChoice, ProductChoice, TaxTreatmentValue } from '@virtex/shared/types';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
@@ -31,7 +32,6 @@ import {
   Invoice,
   InvoicePreview,
   InvoicingContext,
-  TaxTreatment,
 } from '../../../core/services/invoices';
 import { ProductUnitsService, pricePerLineUnit, quantityInStockUnits } from '../../inventory/data/product-units.service';
 import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
@@ -220,7 +220,7 @@ export class NewInvoicePage implements OnInit {
   });
   context = computed<InvoicingContext | null>(() => this.contextRead.value() ?? null);
   isSaving = signal(false);
-  activeTab = signal<'content' | 'logistics' | 'finance'>('content');
+  activeTab = signal<InvoiceSection>('content');
 
   /** Las secciones del documento. Declaradas como datos porque `vx-tabs` las dibuja. */
   protected readonly TABS: VxTab[] = [
@@ -686,7 +686,7 @@ export class NewInvoicePage implements OnInit {
       quantity: [1, [Validators.required, Validators.min(0.000001)]],
       unitPrice: [0, [Validators.required, Validators.min(0)]],
       discountRate: [0, [Validators.min(0), Validators.max(0.99)]],
-      taxTreatment: ['TAXED' as TaxTreatment],
+      taxTreatment: ['TAXED' as TaxTreatmentValue],
       taxRate: [this.context()?.taxRates[0] ?? 0, [Validators.min(0), Validators.max(1)]],
       //  De la página, no del documento (no se envían): si el precio sigue a la lista de precios y
       //  qué lista lo puso. Escribir un precio a mano apaga lo primero (ver `onUnitPriceTyped`).
@@ -924,7 +924,7 @@ export class NewInvoicePage implements OnInit {
           quantity: Number(line['quantity']),
           unitPrice: numberOrUndefined(line['unitPrice']),
           discountRate: gratuitous ? undefined : numberOrUndefined(line['discountRate']),
-          taxTreatment: line['taxTreatment'] as TaxTreatment,
+          taxTreatment: line['taxTreatment'] as TaxTreatmentValue,
           taxRate: numberOrUndefined(line['taxRate']),
           unitOfMeasure: (line['unitOfMeasure'] as string) || undefined,
           lots: (line['lots'] as DocumentLot[] | undefined)?.length ? (line['lots'] as DocumentLot[]) : undefined,

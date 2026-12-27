@@ -3,10 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In, EntityManager, FindOperator } from 'typeorm';
-import {
-  CustomerPayment,
-  CustomerPaymentStatus,
-} from './entities/customer-payment.entity';
+import { CustomerPayment } from './entities/customer-payment.entity';
 import { CustomerPaymentLine } from './entities/customer-payment-line.entity';
 import { publishPaymentEvent } from './public-api/customer-payment-events';
 import {
@@ -14,7 +11,7 @@ import {
   VoidCustomerPaymentDto,
 } from './dto/create-customer-payment.dto';
 import { Customer } from './entities/customer.entity';
-import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
 import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
 import {
   JournalEntryNumberingService,
@@ -46,7 +43,7 @@ import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type Agi
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
-import { bringsMoney, isOwedInvoice } from '@virtex/shared/types';
+import { bringsMoney, isOwedInvoice, CustomerPaymentStatus } from '@virtex/shared/types';
 import { statedPayment } from '../treasury/contracts/payment-method.contract';
 import { restateInvoiceBalance } from '../invoices/contracts/invoice-balance.contract';
 import { RECEIVABLES } from '../invoices/contracts/receivables.contract';

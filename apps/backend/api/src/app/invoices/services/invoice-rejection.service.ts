@@ -1,12 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource, EntityManager } from 'typeorm';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
+import { InvoiceStatus, InvoiceType, UnreceivedCause } from '@virtex/shared/types';
+import { CancellationMode, Invoice } from '../entities/invoice.entity';
 import { InvoiceLineItem } from '../entities/invoice-line-item.entity';
 import { InvoicesService } from '../invoices.service';
 import { InvoicePostingService } from './invoice-posting.service';
 import { publishInvoiceEvent } from '../public-api/invoice-events';
-import { FiscalRejectionService, LockedUnreceived, UnreceivedCause, VisibleRejection } from '../../einvoicing/services/fiscal-rejection.service';
+import { FiscalRejectionService, LockedUnreceived, VisibleRejection } from '../../einvoicing/services/fiscal-rejection.service';
 import { FiscalRefusal, FiscalSubmission } from '../../einvoicing/entities/fiscal-submission.entity';
 import { FiscalSubmissionService } from '../../einvoicing/services/fiscal-submission.service';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';

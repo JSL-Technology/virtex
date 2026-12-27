@@ -1,17 +1,10 @@
 
 import { Entity, Column, Index, OneToMany } from 'typeorm';
+import { PurchaseRequisitionStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { PurchaseRequisitionLine } from './purchase-requisition-line.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-export enum PurchaseRequisitionStatus {
-  DRAFT = 'DRAFT',
-  PENDING_APPROVAL = 'PENDING_APPROVAL',
-  APPROVED = 'APPROVED',
-  REJECTED = 'REJECTED',
-  CONVERTED_TO_PO = 'CONVERTED_TO_PO'
-}
 
 @Entity('purchase_requisitions')
 // The requisition number is unique per tenant, not across the whole database.

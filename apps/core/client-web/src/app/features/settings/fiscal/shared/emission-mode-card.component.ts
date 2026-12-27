@@ -1,7 +1,8 @@
 import { AuthService } from '../../../../core/services/auth';
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { FiscalEmissionMode, InvoicingContext } from '../../../../core/services/invoices';
+import type { FiscalEmissionMode } from '@virtex/shared/types';
+import { InvoicingContext } from '../../../../core/services/invoices';
 import { NotificationService } from '../../../../core/services/notification';
 import { OrganizationSettingsService } from '../../data/organization-settings.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';

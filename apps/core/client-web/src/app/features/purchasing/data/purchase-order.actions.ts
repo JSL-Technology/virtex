@@ -1,6 +1,7 @@
 import { Ban, CheckCircle, FileText, Mail, PackageCheck, PackageX, RotateCcw, Send, XCircle } from 'lucide-angular';
+import type { PurchaseOrderStatusValue } from '@virtex/shared/types';
 import { MenuBlock, MenuItem, onlyInStatus } from '../../../shared/components/context-menu';
-import type { PurchaseOrder, PurchaseOrderStatus } from '../../../core/api/purchasing.service';
+import type { PurchaseOrder } from '../../../core/api/purchasing.service';
 
 export type PurchaseOrderAction =
   | 'submit'
@@ -23,7 +24,7 @@ export function purchaseOrderActions(
   order: Pick<PurchaseOrder, 'status' | 'lines' | 'approvalBlockedKey'>,
   run: (action: PurchaseOrderAction) => void,
 ): MenuItem[] {
-  const only = (...statuses: PurchaseOrderStatus[]): MenuBlock | null =>
+  const only = (...statuses: PurchaseOrderStatusValue[]): MenuBlock | null =>
     onlyInStatus(order.status, statuses, 'purchasing.orders.status_label.');
   return [
     { id: 'submit', label: 'purchasing.orders.form.submit', icon: Send, permission: 'procurement:manage', primary: true, blocked: () => only('DRAFT'), run: () => run('submit') },

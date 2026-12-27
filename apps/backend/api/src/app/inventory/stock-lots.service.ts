@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { StockLot, StockLotStatus } from './entities/stock-lot.entity';
-import { StockLotEvent, StockLotEventKind } from './entities/stock-lot-event.entity';
+import { StockLotEventKind, StockLotStatus, StockPartyKind, StockMovementType } from '@virtex/shared/types';
+import { StockLot } from './entities/stock-lot.entity';
+import { StockLotEvent } from './entities/stock-lot-event.entity';
 import { Product } from './entities/product.entity';
 import { StockDocumentParty, StockDocumentRegistry } from '../contracts/stock-documents/stock-document.contract';
 import { StockLedgerService } from './stock-ledger.service';
@@ -36,7 +37,7 @@ export interface StockLotRow {
 export interface StockLotMovementRow {
   id: string;
   date: string;
-  type: string;
+  type: StockMovementType;
   warehouseId: string;
   warehouseName: string;
   reference: string;
@@ -48,7 +49,7 @@ export interface StockLotMovementRow {
 
 /** Who received or supplied a lot, and how much, net of returns. */
 export interface StockLotPartySummary {
-  partyKind: 'customer' | 'supplier';
+  partyKind: StockPartyKind;
   partyId: string | null;
   partyName: string;
   partyEmail: string | null;
@@ -505,7 +506,7 @@ function toRow(row: Record<string, unknown>): StockLotRow {
  */
 function summarise(
   movements: ReadonlyArray<StockLotMovementRow>,
-  kind: 'customer' | 'supplier',
+  kind: StockPartyKind,
   delta: (movement: StockLotMovementRow) => number,
 ): StockLotPartySummary[] {
   const byParty = new Map<string, StockLotPartySummary>();

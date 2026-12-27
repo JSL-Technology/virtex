@@ -9,10 +9,10 @@ import { Calculator, LucideAngularModule, RotateCw, UserPlus } from 'lucide-angu
 import { forkJoin, catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { EmploymentStatusValue } from '@virtex/shared/types';
 import {
   Department,
   Employee,
-  EmploymentStatus,
   HcmService,
 } from '../../../core/api/hcm.service';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
@@ -22,7 +22,7 @@ import { RowLinkDirective } from '../../../shared/directives/row-link.directive'
 import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** Qué significa la situación de un empleado. El color lo pone `vx-badge`, una vez. */
-const STATUS_TONE: Record<EmploymentStatus, VxTone> = {
+const STATUS_TONE: Record<EmploymentStatusValue, VxTone> = {
   ACTIVE: 'ok',
   SUSPENDED: 'warning',
   TERMINATED: 'danger',
@@ -114,7 +114,7 @@ export class EmployeesPage {
     return employee.departmentId ? this.departmentNames().get(employee.departmentId) ?? '—' : '—';
   }
 
-  statusTone(status: EmploymentStatus): VxTone {
+  statusTone(status: EmploymentStatusValue): VxTone {
     return STATUS_TONE[status] ?? 'neutral';
   }
 }

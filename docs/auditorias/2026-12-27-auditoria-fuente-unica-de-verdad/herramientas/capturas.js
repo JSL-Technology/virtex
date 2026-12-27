@@ -73,10 +73,11 @@ const shot = async (page, name) => {
   const context = session.context ?? session.page.context();
 
   await step('nomina', async () => {
+    // Ver los recibos pide la contraseña, exista ya la nómina o no.
+    await call(context, 'POST', '/auth/step-up', { scope: 'manage_compensation', password: process.env.QA_PASSWORD });
     let run = list(await call(context, 'GET', '/payroll/runs')).find((item) => item.status !== 'CANCELLED' && Number(item.totalGross) > 0);
     if (!run) {
       const stamp = Date.now().toString().slice(-6);
-      await call(context, 'POST', '/auth/step-up', { scope: 'manage_compensation', password: process.env.QA_PASSWORD });
       await call(context, 'POST', '/hcm/employees', {
         firstName: 'QA Ana',
         lastName: `Prueba ${stamp}`,
@@ -99,8 +100,14 @@ const shot = async (page, name) => {
     await page.locator('tbody tr').filter({ hasText: 'QA Ana' }).first().locator('.text-button').first().click();
     await page.locator('.lines-table').first().waitFor({ timeout: 8000 });
     const lines = await page.locator('.lines-table tr').allInnerTexts();
-    await mark(page.locator('.lines-table'), 'El servidor manda EMPLOYEE_DEDUCTION; el cliente solo conoce DEDUCTION: sale la clave en vez del nombre', '#d92d20', 'abajo');
-    await shot(page, 'fuv-nomina-deduccion-sin-nombre');
+    const named = lines.some((line) => line.includes('Deducción'));
+    await mark(
+      page.locator('.lines-table'),
+      named ? 'Cada línea dice qué es: las dos partes leen la misma lista' : 'El servidor manda EMPLOYEE_DEDUCTION; el cliente solo conoce DEDUCTION: sale la clave en vez del nombre',
+      named ? '#067647' : '#d92d20',
+      'abajo',
+    );
+    await shot(page, named ? 'fuv-nomina-deduccion-con-nombre' : 'fuv-nomina-deduccion-sin-nombre');
     return lines;
   });
 

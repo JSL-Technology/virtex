@@ -1,6 +1,6 @@
+import { QuotaPeriod } from '@virtex/shared/types';
 import { SaasService } from './saas.service';
 import { LimitType } from './entities/plan-limit.entity';
-import { QuotaPeriod } from './enums/quota-period.enum';
 
 /**
  * The billing screen's usage (QA M-10: «0/∞» for invoices, customers… with real data). Lifetime

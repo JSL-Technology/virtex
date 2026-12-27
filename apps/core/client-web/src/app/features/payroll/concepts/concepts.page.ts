@@ -4,14 +4,10 @@ import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, Pencil, Trash2 } from 'lucide-angular';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { ConceptCalculationValue, ConceptType, ConceptTypeValue } from '@virtex/shared/types';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import {
-  ConceptCalculation,
-  ConceptType,
-  PayrollConcept,
-  PayrollService,
-} from '../../../core/api/payroll.service';
+import { PayrollConcept, PayrollService } from '../../../core/api/payroll.service';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
@@ -63,8 +59,8 @@ export class PayrollConceptsPage {
 
   readonly isEmpty = computed(() => !this.conceptsRead.loading() && this.concepts().length === 0);
 
-  readonly types: ConceptType[] = ['EARNING', 'DEDUCTION', 'EMPLOYER_CONTRIBUTION'];
-  readonly calculations: ConceptCalculation[] = ['FIXED', 'PERCENTAGE', 'HOURLY'];
+  readonly types: ConceptTypeValue[] = Object.values(ConceptType);
+  readonly calculations: ConceptCalculationValue[] = ['FIXED', 'PERCENTAGE', 'HOURLY'];
 
   constructor() {
     this.conceptsRead.load();

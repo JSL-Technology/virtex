@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, X } from 'lucide-angular';
+import { WorkflowInstanceScope, WorkflowInstanceStatus, WorkflowInstanceStatusValue, isOneOf } from '@virtex/shared/types';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { DateRangeValue, VxDateRangeComponent, orderedRange } from '../../../shared/components/date';
@@ -11,16 +12,11 @@ import { VX_UI } from '../../../shared/components';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { instanceStatusKey, instanceStatusTone } from '../data/workflow-labels';
-import {
-  WorkflowInstance,
-  WorkflowInstanceStatus,
-  WorkflowService,
-} from '../data/workflow.service';
+import { WorkflowInstance, WorkflowService } from '../data/workflow.service';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
-const STATUSES: WorkflowInstanceStatus[] = ['RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'];
 const SEARCH_DEBOUNCE_MS = 300;
 
 /**
@@ -157,7 +153,7 @@ export class WorkflowInstancesPage {
   // eslint-disable-next-line @angular-eslint/no-input-rename
   readonly initialStatus = input<string>('', { alias: 'status' });
 
-  protected readonly statuses = STATUSES;
+  protected readonly statuses = Object.values(WorkflowInstanceStatus);
   protected readonly ClearIcon = X;
 
   protected readonly runsRead = refreshable(
@@ -183,10 +179,10 @@ export class WorkflowInstancesPage {
   );
 
   readonly query = signal('');
-  readonly status = signal<WorkflowInstanceStatus | ''>('');
+  readonly status = signal<WorkflowInstanceStatusValue | ''>('');
   readonly processKey = signal('');
   readonly definitionFilter = signal('');
-  readonly scope = signal<'all' | 'mine'>('all');
+  readonly scope = signal<WorkflowInstanceScope>('all');
   /** When the runs started, both ends optional; bound two ways with the period field. */
   readonly from = signal<string | null>(null);
   readonly to = signal<string | null>(null);
@@ -209,7 +205,7 @@ export class WorkflowInstancesPage {
       untracked(() => {
         this.processKey.set(key);
         this.definitionFilter.set(definitionId);
-        this.status.set(STATUSES.includes(status as WorkflowInstanceStatus) ? (status as WorkflowInstanceStatus) : '');
+        this.status.set(isOneOf(Object.values(WorkflowInstanceStatus), status) ? status : '');
         this.page.set(1);
         this.load();
       });
@@ -236,7 +232,7 @@ export class WorkflowInstancesPage {
     this.searchTimer = setTimeout(() => this.refilter(), SEARCH_DEBOUNCE_MS);
   }
 
-  setStatus(status: WorkflowInstanceStatus | ''): void {
+  setStatus(status: WorkflowInstanceStatusValue | ''): void {
     this.status.set(status);
     this.refilter();
   }
@@ -247,7 +243,7 @@ export class WorkflowInstancesPage {
     this.refilter();
   }
 
-  setScope(scope: 'all' | 'mine'): void {
+  setScope(scope: WorkflowInstanceScope): void {
     this.scope.set(scope);
     this.refilter();
   }
@@ -292,11 +288,11 @@ export class WorkflowInstancesPage {
     this.load();
   }
 
-  tone(status: WorkflowInstanceStatus) {
+  tone(status: WorkflowInstanceStatusValue) {
     return instanceStatusTone(status);
   }
 
-  statusKey(status: WorkflowInstanceStatus): string {
+  statusKey(status: WorkflowInstanceStatusValue): string {
     return instanceStatusKey(status);
   }
 

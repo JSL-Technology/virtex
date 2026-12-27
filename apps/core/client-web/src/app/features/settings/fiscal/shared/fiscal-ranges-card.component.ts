@@ -4,17 +4,14 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { FiscalEmissionMode } from '../../../../core/services/invoices';
+import type { FiscalEmissionMode, FiscalRangeSecretKindValue } from '@virtex/shared/types';
 import { NotificationService } from '../../../../core/services/notification';
 import { FiscalDocumentTypeView, FiscalRange, FiscalSettingsService, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
-import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { VxBadgeComponent, type VxTone } from '../../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { refreshable } from '../../../../core/http/reads/refreshable';
-
-/** What the authority issues with a range, where it issues anything (the CAF, a technical key). */
-export type FiscalRangeSecretKind = 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
 
 /**
  * The number ranges the tenant's authority granted it, in any market that numbers from one: the
@@ -47,7 +44,7 @@ export class FiscalRangesCardComponent implements OnInit {
   /** Whether the market has both kinds of document, so the mode narrows the types offered. */
   readonly emissionModeApplies = input(false);
   /** What the market's authority issues with a range, or null where it issues nothing. */
-  readonly secretKind = input<FiscalRangeSecretKind | null>(null);
+  readonly secretKind = input<FiscalRangeSecretKindValue | null>(null);
   private readonly auth = inject(AuthService);
   /** Shown, not changeable: retiring a range and putting it back in force are `taxes:edit`. */
   protected readonly readonly = computed(() => !this.auth.hasPermissions(['taxes:edit']));
@@ -175,7 +172,7 @@ export class FiscalRangesCardComponent implements OnInit {
   }
 
   /** What the status column says: the server's reading of the range, not one computed here. */
-  statusKey(range: FiscalRange): { key: string; tone: 'ok' | 'warning' | 'danger' | 'neutral' } {
+  statusKey(range: FiscalRange): { key: string; tone: VxTone } {
     if (!range.isActive) return { key: 'settings.fiscal.range_status_retired', tone: 'neutral' };
     if (range.expired) return { key: 'settings.fiscal.range_status_expired', tone: 'danger' };
     if (range.remaining === 0) return { key: 'settings.fiscal.range_status_exhausted', tone: 'danger' };

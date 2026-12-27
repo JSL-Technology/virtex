@@ -4,9 +4,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as handlebars from 'handlebars';
 import * as puppeteer from 'puppeteer';
-import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
+import { Invoice } from '../entities/invoice.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmission, receivedByAuthority } from '../../einvoicing/entities/fiscal-submission.entity';
 import { minorUnitsFor } from '../../currencies/currency-catalogue';
 import { fromMinorUnits, toMinorUnits } from '../../common/money';
 import { InternalServerError } from '../../i18n/localized.exception';
@@ -21,6 +21,8 @@ import {
   normaliseRegionalFormat,
   withDateFormat,
   withNumberSymbols,
+  InvoiceStatus,
+  InvoiceType,
 } from '@virtex/shared/types';
 import { I18nService } from '../../i18n/i18n.service';
 import { StorageService } from '../../storage/storage.service';

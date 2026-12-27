@@ -26,9 +26,7 @@ import type { SaasFeatureKey } from './plan-features.contract';
 import type { ProductCode, PlatformModule } from './product-catalog.contract';
 import type { LanguageCode, LocaleContextContract } from '../i18n/locale.contract';
 import type { RegionalFormat } from '../i18n/regional-format.contract';
-
-/** Status values a user account can hold. Mirrors the backend `UserStatus` enum. */
-export type UserStatusValue = 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED' | 'BLOCKED';
+import { UserStatusValue } from './administration.contract';
 
 export interface RoleContract {
   id: string;

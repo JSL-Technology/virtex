@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { LucideAngularModule, PlusCircle, Trash2, Upload } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { ExchangeRateType, ExchangeRateTypeValue, RateScopeValue } from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VxPagerComponent } from '../../../shared/components/pager';
@@ -13,12 +14,9 @@ import { ConsequencesService } from '../../../core/consequences/consequences.ser
 import { NotificationService } from '../../../core/services/notification';
 import { Currency, CurrenciesService } from '../data/currencies.service';
 import {
-  EXCHANGE_RATE_TYPES,
   ExchangeRateRow,
-  ExchangeRateType,
   ExchangeRatesService,
   OfficialRateSource,
-  RateScope,
   ResolvedRate,
   parseRateTable,
 } from '../data/exchange-rates.service';
@@ -69,7 +67,7 @@ export class ExchangeRatesPage implements OnInit {
   protected readonly AddIcon = PlusCircle;
   protected readonly ImportIcon = Upload;
   protected readonly DeleteIcon = Trash2;
-  protected readonly rateTypes = EXCHANGE_RATE_TYPES;
+  protected readonly rateTypes = Object.values(ExchangeRateType);
 
   protected readonly rowsRead = refreshable(
     () =>
@@ -96,8 +94,8 @@ export class ExchangeRatesPage implements OnInit {
   readonly page = signal(1);
   readonly limit = signal(100);
   readonly currencyFilter = signal('');
-  readonly typeFilter = signal<ExchangeRateType | ''>('');
-  readonly scopeFilter = signal<RateScope>('ALL');
+  readonly typeFilter = signal<ExchangeRateTypeValue | ''>('');
+  readonly scopeFilter = signal<RateScopeValue>('ALL');
   /** The dates the rates are listed for, both ends optional; bound two ways with the period field. */
   readonly fromFilter = signal<string | null>(null);
   readonly toFilter = signal<string | null>(null);
@@ -109,7 +107,7 @@ export class ExchangeRatesPage implements OnInit {
   readonly importText = signal('');
   readonly importPreview = computed(() => parseRateTable(this.importText()));
   /** The rate a document of that day would convert at: looked up on request. */
-  private readonly wanted = signal<{ from: string; to: string; date: string; rateType: ExchangeRateType | null } | null>(null);
+  private readonly wanted = signal<{ from: string; to: string; date: string; rateType: ExchangeRateTypeValue | null } | null>(null);
   protected readonly resolvedRead = refreshable(
     () => {
       const { from, to, date, rateType } = this.wanted()!;
@@ -140,7 +138,7 @@ export class ExchangeRatesPage implements OnInit {
     toCurrency: ['', [Validators.required, Validators.pattern(/^[A-Za-z]{3}$/)]],
     date: [todayIso(), [Validators.required]],
     rate: [null as number | null, [Validators.required, Validators.min(0.000001)]],
-    rateType: ['OFFICIAL' as ExchangeRateType, [Validators.required]],
+    rateType: ['OFFICIAL' as ExchangeRateTypeValue, [Validators.required]],
     source: ['', [Validators.maxLength(32)]],
   });
 
@@ -148,7 +146,7 @@ export class ExchangeRatesPage implements OnInit {
     from: ['USD', [Validators.required]],
     to: ['', [Validators.required]],
     date: [todayIso(), [Validators.required]],
-    rateType: ['' as ExchangeRateType | ''],
+    rateType: ['' as ExchangeRateTypeValue | ''],
   });
 
   ngOnInit(): void {
@@ -201,7 +199,7 @@ export class ExchangeRatesPage implements OnInit {
         toCurrency: (raw.toCurrency ?? '').toUpperCase(),
         date: raw.date as string,
         rate: Number(raw.rate),
-        rateType: raw.rateType as ExchangeRateType,
+        rateType: raw.rateType as ExchangeRateTypeValue,
         source: (raw.source ?? '').trim() || undefined,
       })
       .subscribe({
@@ -267,7 +265,7 @@ export class ExchangeRatesPage implements OnInit {
       from: (raw.from ?? '').toUpperCase(),
       to: (raw.to ?? '').toUpperCase(),
       date: raw.date as string,
-      rateType: (raw.rateType || null) as ExchangeRateType | null,
+      rateType: (raw.rateType || null) as ExchangeRateTypeValue | null,
     });
     this.resolvedRead.load();
   }

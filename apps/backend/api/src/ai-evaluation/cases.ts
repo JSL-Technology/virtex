@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { MessageTone } from '@virtex/shared/types';
 
 /** Read from the source tree: the cases are data for the evaluation run, not part of the built app. */
 function load(name: string): unknown {
@@ -57,7 +58,7 @@ export interface ReminderCase {
   id: string;
   country: EvalCountry;
   language: EvalLanguage;
-  tone: 'cordial' | 'formal' | 'firm';
+  tone: MessageTone;
   facts: Record<string, string | number | null>;
 }
 

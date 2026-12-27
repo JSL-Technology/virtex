@@ -1,8 +1,8 @@
 import { EntityManager, In } from 'typeorm';
-import { Product, TrackingMethod } from './entities/product.entity';
-import { StockLot, StockLotStatus } from './entities/stock-lot.entity';
+import { StockLotStatus, StockMovementType, TrackingMethod } from '@virtex/shared/types';
+import { Product } from './entities/product.entity';
+import { StockLot } from './entities/stock-lot.entity';
 import { StockLotLevel } from './entities/stock-lot-level.entity';
-import { StockMovementType } from '../supply-chain/entities/stock-movement.entity';
 import { BadRequestError } from '../i18n/localized.exception';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount } from '../common/money';

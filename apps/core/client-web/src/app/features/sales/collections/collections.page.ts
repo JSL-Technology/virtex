@@ -7,20 +7,25 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Mail, PhoneCall, RefreshCw, Sparkles, X } from 'lucide-angular';
 import { FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { composeKey } from '@virtex/shared/types';
+import {
+  composeKey,
+  CALL_OUTCOMES,
+  CallOutcome,
+  CollectionAction,
+  MESSAGE_TONES,
+  MessageTone,
+  LoggedActivityKind,
+} from '@virtex/shared/types';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import {
-  CallOutcome,
-  CollectionAction,
   CollectionActivity,
   CollectionsApiService,
   CollectionsWorklist,
   CollectionsWorklistItem,
-  ReminderTone,
 } from './collections.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
@@ -71,8 +76,8 @@ export class CollectionsPage implements OnInit {
   protected readonly CloseIcon = X;
   protected readonly k = composeKey;
   protected readonly actions = ACTIONS;
-  protected readonly tones: ReminderTone[] = ['cordial', 'formal', 'firm'];
-  protected readonly outcomes: CallOutcome[] = ['reached', 'no_answer', 'promised', 'disputed', 'wrong_contact', 'paid_already'];
+  protected readonly tones: readonly MessageTone[] = MESSAGE_TONES;
+  protected readonly outcomes: readonly CallOutcome[] = CALL_OUTCOMES;
 
   protected readonly worklistRead = refreshable(() => this.api.worklist({ action: this.filter(), limit: 200 }), {
     failed: 'errors.unexpected',
@@ -98,7 +103,7 @@ export class CollectionsPage implements OnInit {
   private startsFromDraft = false;
 
   // The reminder being written.
-  readonly tone = signal<ReminderTone>('formal');
+  readonly tone = signal<MessageTone>('formal');
   readonly message = signal('');
   readonly to = signal('');
   readonly draftId = signal<string | null>(null);
@@ -106,7 +111,7 @@ export class CollectionsPage implements OnInit {
   readonly sending = signal(false);
 
   // The activity being recorded.
-  readonly logKind = signal<'CALL' | 'PROMISE' | 'NOTE'>('CALL');
+  readonly logKind = signal<LoggedActivityKind>('CALL');
   readonly logOutcome = signal<CallOutcome | ''>('');
   readonly logDate = signal('');
   readonly logAmount = signal<number | null>(null);

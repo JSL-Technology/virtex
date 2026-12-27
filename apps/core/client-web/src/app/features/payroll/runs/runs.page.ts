@@ -8,13 +8,9 @@ import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, RotateCw } from 'lucide-angular';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { PayrollRunStatusValue, PayrollRunTypeValue } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
-import {
-  PayrollRun,
-  PayrollRunStatus,
-  PayrollRunType,
-  PayrollService,
-} from '../../../core/api/payroll.service';
+import { PayrollRun, PayrollService } from '../../../core/api/payroll.service';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
@@ -31,7 +27,7 @@ import { refreshable } from '../../../core/http/reads/refreshable';
  * de una hoja de estilos de otra pantalla: una nómina pagada no se «envía» a nadie. El tono dice
  * la idea y `vx-badge` decide el color una sola vez para todo el producto.
  */
-const STATUS_TONE: Record<PayrollRunStatus, VxTone> = {
+const STATUS_TONE: Record<PayrollRunStatusValue, VxTone> = {
   DRAFT: 'draft',
   CALCULATED: 'warning',
   APPROVED: 'info',
@@ -101,7 +97,7 @@ export class PayrollRunsPage {
     this.newYear.set(Number(match[1]));
     this.newMonth.set(Number(match[2]));
   }
-  readonly newType = signal<PayrollRunType>('REGULAR');
+  readonly newType = signal<PayrollRunTypeValue>('REGULAR');
 
   readonly isEmpty = computed(() => !this.runsRead.loading() && this.runs().length === 0);
 
@@ -135,7 +131,7 @@ export class PayrollRunsPage {
       });
   }
 
-  statusTone(status: PayrollRunStatus): VxTone {
+  statusTone(status: PayrollRunStatusValue): VxTone {
     return STATUS_TONE[status] ?? 'neutral';
   }
 

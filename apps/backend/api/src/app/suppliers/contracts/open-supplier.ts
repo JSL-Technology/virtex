@@ -1,6 +1,6 @@
+import { SupplierStatus } from '@virtex/shared/types';
 import type { Queryable } from '../../common/database/queryable';
 import { ConflictError } from '../../i18n/localized.exception';
-import { SupplierStatus } from '../entities/supplier.entity';
 
 /**
  * Whether a supplier can be bought from: the one answer, for what a field offers and for every

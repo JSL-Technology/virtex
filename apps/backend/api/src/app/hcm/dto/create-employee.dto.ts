@@ -13,7 +13,7 @@ import {
   IsUUID,
   ValidateNested,
 } from 'class-validator';
-import { ContractType, EmploymentStatus } from '../entities/employee.entity';
+import { ContractType, EmploymentStatus } from '@virtex/shared/types';
 
 export class CreateEmployeeDto {
   @IsString()

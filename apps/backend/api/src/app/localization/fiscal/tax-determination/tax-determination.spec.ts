@@ -1,10 +1,7 @@
 import { DataSource } from 'typeorm';
+import { JurisdictionLevel, SourcingRule } from '@virtex/shared/types';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import {
-  JurisdictionLevel,
-  SourcingRule,
-  TaxJurisdiction,
-} from '../entities/tax-jurisdiction.entity';
+import { TaxJurisdiction } from '../entities/tax-jurisdiction.entity';
 import { TenantJurisdictionProvider } from './tenant-jurisdiction.provider';
 import { TaxDeterminationService } from './tax-determination.service';
 

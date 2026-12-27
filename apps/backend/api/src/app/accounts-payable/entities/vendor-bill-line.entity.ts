@@ -1,18 +1,9 @@
 import type { DocumentLot } from '../../inventory/contracts/stock-lots.contract';
 import { Check, Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import type { VendorBillLineNature } from '@virtex/shared/types';
 import { PurchaseOrderLine } from '../../procurement/entities/purchase-order-line.entity';
 import type { VendorBill } from './vendor-bill.entity';
 import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
-
-/**
- * Whether a bill line buys goods or services. The 606 reports the two bases separately and every
- * withholding regime that tells them apart levies on services only, so the split is a fact about
- * each line, not a figure typed for the whole document (audit 2026-10-31, AP-02).
- */
-export enum VendorBillLineNature {
-  GOODS = 'GOODS',
-  SERVICES = 'SERVICES',
-}
 
 @Entity()
 @Check('CHK_vendor_bill_line_nature', `"nature" IS NULL OR "nature" IN ('GOODS', 'SERVICES')`)

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import type { UnitScope } from '@virtex/shared/types';
 import { UnitOfMeasure } from './entities/unit-of-measure.entity';
 import { TenantUnitOfMeasure } from './entities/tenant-unit-of-measure.entity';
 import { CreateUnitOfMeasureDto } from './dto/create-unit-of-measure.dto';
@@ -21,7 +22,7 @@ export interface UnitView {
    * carry one convert. `null` when its size is the product's own — a box, a pack.
    */
   ratio: number | null;
-  scope: 'platform' | 'company';
+  scope: UnitScope;
 }
 
 /** Nullable numeric as the screens read it. */

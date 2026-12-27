@@ -5,9 +5,9 @@ import { TranslateService } from '@ngx-translate/core';
 import { DownloadCloud, LucideAngularModule } from 'lucide-angular';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { DataTransferFormat } from '@virtex/shared/types';
 import {
   DataTransferDataset,
-  DataTransferFormat,
   DataTransferRun,
   DataTransferService,
 } from '../../core/api/data-transfer.service';

@@ -7,17 +7,17 @@ import { TranslateModule, VxNumberPipe } from '@virtex/shared/ui-i18n';
 
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { UnitOfMeasure, UnitsOfMeasureService } from '../../../core/api/units-of-measure.service';
-import { CATEGORY_REFERENCE_UNIT, UNIT_CATEGORIES } from '../data/units-of-measure.service';
+import { CATEGORY_REFERENCE_UNIT } from '../data/units-of-measure.service';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { UNIT_CATEGORIES, UnitCategory } from '@virtex/shared/types';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
-type Category = (typeof UNIT_CATEGORIES)[number];
 
 /**
  * The units products are counted, weighed and measured in.
@@ -65,7 +65,7 @@ export class UnitsOfMeasurePage implements OnInit {
   readonly creating = signal(false);
   readonly draftName = signal('');
   readonly draftSymbol = signal('');
-  readonly draftCategory = signal<Category>('Units');
+  readonly draftCategory = signal<UnitCategory>('Units');
   /** Blank: its size depends on the product. */
   readonly draftRatio = signal<number | null>(null);
 

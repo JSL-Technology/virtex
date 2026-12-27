@@ -1,20 +1,15 @@
 import { perStockUnit, toStockQuantity } from '../inventory/contracts/unit-conversion.contract';
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
+import { LandedCostAllocationMethod, LandedCostAllocationStatus } from '@virtex/shared/types';
 import { roundAmount, toCents } from '../common/money';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { GoodsReceiptPort, type ReceivedCostAdjustment } from '../inventory/contracts/goods-receipt.contract';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
-import {
-  LandedCostAllocation,
-  LandedCostAllocationLine,
-  LandedCostAllocationStatus,
-} from './entities/landed-cost-allocation.entity';
+import { LandedCostAllocation, LandedCostAllocationLine } from './entities/landed-cost-allocation.entity';
 import { ApplyLandedCostDto } from './dto/landed-cost-allocation.dto';
-
-type Method = 'VALUE' | 'QUANTITY' | 'WEIGHT' | 'VOLUME';
 
 /**
  * Landed costs applied to received goods (audit 2026-11-07, CMP-21). See {@link LandedCostAllocation}.
@@ -33,7 +28,6 @@ export class LandedCostsService {
     private readonly inventory: GoodsReceiptPort,
     private readonly ledger: LedgerPostingRegistry,
   ) {}
-
 
 
   list(organizationId: string): Promise<LandedCostAllocation[]> {
@@ -74,7 +68,7 @@ export class LandedCostsService {
       );
       if (candidates.length === 0) throw new BadRequestError('procurement.landed_cost.no_stocked_lines');
 
-      const method = String(catalogue.method).toUpperCase() as Method;
+      const method = String(catalogue.method).toUpperCase() as LandedCostAllocationMethod;
       const weights = await this.weightsFor(manager, organizationId, method, candidates);
       const shares = allocate(roundAmount(dto.amount), weights);
 
@@ -192,12 +186,12 @@ export class LandedCostsService {
   private async weightsFor(
     manager: EntityManager,
     organizationId: string,
-    method: Method,
+    method: LandedCostAllocationMethod,
     lines: Array<{ productId: string; quantity: number; unitCost: number; description: string }>,
   ): Promise<number[]> {
-    if (method === 'VALUE') return lines.map((line) => line.quantity * line.unitCost);
-    if (method === 'QUANTITY') return lines.map((line) => line.quantity);
-    const attribute = method === 'WEIGHT' ? 'weight' : 'volume';
+    if (method === LandedCostAllocationMethod.VALUE) return lines.map((line) => line.quantity * line.unitCost);
+    if (method === LandedCostAllocationMethod.QUANTITY) return lines.map((line) => line.quantity);
+    const attribute = method === LandedCostAllocationMethod.WEIGHT ? 'weight' : 'volume';
     const products: Array<{ id: string; value: string | null; name: string }> = await manager.query(
       `SELECT "id", "attributes" ->> $3 AS value, "name" FROM "products" WHERE "id" = ANY($1::uuid[]) AND "organization_id" = $2`,
       [[...new Set(lines.map((line) => line.productId))], organizationId, attribute],

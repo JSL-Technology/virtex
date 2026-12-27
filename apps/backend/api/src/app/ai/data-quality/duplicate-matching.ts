@@ -1,27 +1,5 @@
+import type { DuplicateReason } from '@virtex/shared/types';
 import { DuplicateRecord } from '../../contracts/data-quality/duplicate-sources.contract';
-
-/**
- * Which records are probably the same thing, and why. Pure, so the rules can be read and tested.
- *
- * ## Blocking, then scoring
- *
- * Comparing every record with every other is n² — a million pairs for a thousand customers.
- * Instead records are grouped by what duplicates share: the same tax id, e-mail, phone, code or
- * barcode, or a distinctive word of the name (one that few records use: «Comercial» joins half the
- * book and proves nothing). Only records that share a group are compared, and a group too large to
- * mean anything is skipped.
- *
- * ## The score
- *
- * - The same tax id or the same barcode is all but conclusive (0.98).
- * - Otherwise the names' trigram similarity carries it, raised by the same e-mail, phone or code.
- * - Two different tax ids are two different taxpayers, however alike the names: the score drops.
- *
- * Names are compared without accents, punctuation or legal suffixes (SRL, S.A., EIRL, Inc…), so
- * «Distribuidora Peña, S.R.L.» and «DISTRIBUIDORA PENA SRL» are the same name.
- */
-
-export type DuplicateReason = 'same_tax_id' | 'same_barcode' | 'same_email' | 'same_phone' | 'same_code' | 'similar_name' | 'different_tax_id';
 
 export interface DuplicatePair {
   a: DuplicateRecord;

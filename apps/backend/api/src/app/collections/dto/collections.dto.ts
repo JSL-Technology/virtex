@@ -13,11 +13,17 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { MESSAGE_TONES, MessageTone } from '../../invoices/dto/compose-invoice-message.dto';
-import { CALL_OUTCOMES, CallOutcome, COLLECTION_CHANNELS, CollectionChannel } from '../entities/collection-activity.entity';
-import { CollectionAction } from '../collection-priority';
-
-export const WORKLIST_ACTIONS: readonly CollectionAction[] = ['call', 'firm_reminder', 'reminder', 'courtesy_reminder', 'await_promise', 'wait', 'none'];
+import {
+  CALL_OUTCOMES,
+  CallOutcome,
+  COLLECTION_ACTIONS,
+  CollectionAction,
+  MESSAGE_TONES,
+  MessageTone,
+  LOGGED_ACTIVITY_KINDS,
+  LoggedActivityKind,
+} from '@virtex/shared/types';
+import { COLLECTION_CHANNELS, CollectionChannel } from '../entities/collection-activity.entity';
 
 export class CollectionsWorklistQueryDto {
   @IsOptional()
@@ -29,7 +35,7 @@ export class CollectionsWorklistQueryDto {
   customerId?: string;
 
   @IsOptional()
-  @IsIn(WORKLIST_ACTIONS, { message: 'validation.constraints.is_in' })
+  @IsIn(COLLECTION_ACTIONS, { message: 'validation.constraints.is_in' })
   action?: CollectionAction;
 
   /** Only invoices at least this many days past due (negative: due within that many days). */
@@ -59,8 +65,8 @@ export class LogCollectionActivityDto {
   @IsUUID('4', { message: 'validation.constraints.is_uuid' })
   invoiceId: string;
 
-  @IsIn(['CALL', 'PROMISE', 'NOTE'], { message: 'validation.constraints.is_in' })
-  kind: 'CALL' | 'PROMISE' | 'NOTE';
+  @IsIn(LOGGED_ACTIVITY_KINDS, { message: 'validation.constraints.is_in' })
+  kind: LoggedActivityKind;
 
   @IsOptional()
   @IsIn(COLLECTION_CHANNELS, { message: 'validation.constraints.is_in' })

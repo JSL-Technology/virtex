@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { DocumentTypeForApproval } from '@virtex/shared/types';
 import { JournalEntry, JournalEntryStatus } from './entities/journal-entry.entity';
 import { JournalEntriesService } from './journal-entries.service';
-import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
 import {
   ApprovalHandler,
   ApprovalHandlerRegistry,

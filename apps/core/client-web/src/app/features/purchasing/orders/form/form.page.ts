@@ -14,7 +14,6 @@ import { ConsequencesService } from '../../../../core/consequences/consequences.
 import { NotificationService } from '../../../../core/services/notification';
 import {
   PurchaseOrder,
-  PurchaseOrderStatus,
   PurchasingService,
   PurchaseOrderReceipt,
 } from '../../../../core/api/purchasing.service';
@@ -35,7 +34,7 @@ import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PurchaseOrderAction, purchaseOrderActions } from '../../data/purchase-order.actions';
 import { roundTyped } from '@virtex/shared/money';
 import { Choices } from '../../../../shared/choices';
-import { ProductChoice } from '@virtex/shared/types';
+import { ProductChoice, PurchaseOrderStatusValue } from '@virtex/shared/types';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
@@ -111,7 +110,7 @@ export class PurchaseOrderFormPage implements OnInit {
   readonly problems = signal<DraftProblem[]>([]);
 
   readonly isNew = computed(() => !this.current());
-  readonly status = computed<PurchaseOrderStatus | null>(() => this.current()?.status ?? null);
+  readonly status = computed<PurchaseOrderStatusValue | null>(() => this.current()?.status ?? null);
 
   /**
    * El tono del estado en la cabecera del documento.

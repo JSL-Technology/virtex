@@ -5,6 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { randomBytes, randomUUID } from 'crypto';
 import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
+import type { InboundMailPurpose, InboundMessageStatus } from '@virtex/shared/types';
 import { StorageService } from '../storage/storage.service';
 import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 import { UploadInspector } from '../common/uploads/upload-inspector';
@@ -13,14 +14,12 @@ import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized
 import {
   InboundMailHandlerRegistry,
   InboundMailMessage,
-  InboundMailPurpose,
   InboundMailReview,
 } from '../contracts/inbound-mail/inbound-mail.contract';
 import { recordAiProvenance } from '../contracts/ai/provenance.contract';
 import { InboundMailbox } from './entities/inbound-mailbox.entity';
 import {
   InboundMessage,
-  InboundMessageStatus,
   SkippedInboundAttachment,
   StoredInboundAttachment,
 } from './entities/inbound-message.entity';
@@ -356,7 +355,7 @@ export class InboundMailService {
     }));
   }
 
-  async retry(organizationId: string, purpose: InboundMailPurpose, id: string) {
+  async retry(organizationId: string, purpose: InboundMailPurpose, id: string): Promise<{ id: string; status: InboundMessageStatus }> {
     const row = await this.messages.findOne({ where: { id, organizationId, purpose } });
     if (!row) throw new NotFoundError('inbound_mail.message_not_found');
     if (!['FAILED', 'NEEDS_REVIEW', 'REJECTED'].includes(row.status)) throw new BadRequestError('inbound_mail.not_retryable');
@@ -368,7 +367,12 @@ export class InboundMailService {
   }
 
   /** A person handled it (or it was not for us): it leaves the inbox. */
-  async dismiss(organizationId: string, purpose: InboundMailPurpose, id: string, userId: string) {
+  async dismiss(
+    organizationId: string,
+    purpose: InboundMailPurpose,
+    id: string,
+    userId: string,
+  ): Promise<{ id: string; status: InboundMessageStatus }> {
     const row = await this.messages.findOne({ where: { id, organizationId, purpose } });
     if (!row) throw new NotFoundError('inbound_mail.message_not_found');
     if (row.status === 'DISMISSED') return { id, status: row.status };

@@ -1,8 +1,8 @@
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import type { AiRunStatus } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 
 export type AiReportKind = 'CASHFLOW_PLAN' | 'MANAGER_MONTHLY' | 'SCENARIO_COMPARISON' | 'CLOSE_ASSISTANT';
-export type AiReportStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
 /**
  * Who may read a report. `REQUESTER`: written with the requester's own permissions and branches,
  * for them alone. `ORGANIZATION`: written for the whole company, for those who hold every source
@@ -32,7 +32,7 @@ export class AiReport {
   kind: AiReportKind;
 
   @Column({ type: 'varchar', length: 16, default: 'QUEUED' })
-  status: AiReportStatus;
+  status: AiRunStatus;
 
   /** The month a monthly report covers, `YYYY-MM`. */
   @Column({ type: 'varchar', length: 16, nullable: true })

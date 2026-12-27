@@ -22,6 +22,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { PayrollService, SeverancePreview } from '../../../../core/api/payroll.service';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { PayFrequency, PayFrequencyValue, STATUTORY_COLUMNS } from '@virtex/shared/types';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { refreshWhenStale } from '../../../../core/data/data-version.service';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
@@ -96,8 +97,8 @@ export class EmployeeFormPage implements OnInit {
   /** Working out a settlement is part of preparing the payroll: the API asks for the same. */
   readonly canCalculateSeverance = this.auth.hasPermissions(['payroll:process']);
   readonly initialSalary = signal<number | null>(null);
-  readonly initialFrequency = signal<'MONTHLY' | 'BIWEEKLY' | 'WEEKLY'>('MONTHLY');
-  protected readonly payFrequencies = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'] as const;
+  readonly initialFrequency = signal<PayFrequencyValue>('MONTHLY');
+  protected readonly payFrequencies = Object.values(PayFrequency);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
@@ -130,11 +131,7 @@ export class EmployeeFormPage implements OnInit {
   readonly documentTypes = computed<IdentityDocumentTypeOption[]>(() => this.documentTypesRead.value() ?? []);
 
   /** The employee columns a statutory identifier can bind to directly; anything else is an enrolment key. */
-  private static readonly STATUTORY_COLUMNS = [
-    'socialSecurityNumber',
-    'pensionFundCode',
-    'healthFundCode',
-  ] as const;
+  private static readonly STATUTORY_COLUMNS = STATUTORY_COLUMNS;
 
   /**
    * The statutory (social-security) identifiers this tenant's country asks for, from the server.

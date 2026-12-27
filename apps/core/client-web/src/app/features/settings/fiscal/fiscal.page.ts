@@ -19,7 +19,7 @@ import {
 } from './shared';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
-import { VxBadgeComponent } from '../../../shared/components/badge';
+import { VxBadgeComponent, type VxTone } from '../../../shared/components/badge';
 import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
@@ -71,7 +71,7 @@ export class FiscalSettingsPage implements OnInit {
   }
 
   /** The badge tone of a coverage level: a state, not a sentence (QA U31). */
-  levelTone(level: string): 'ok' | 'warning' | 'danger' | 'neutral' {
+  levelTone(level: string): VxTone {
     switch (level) {
       case 'implemented':
         return 'ok';

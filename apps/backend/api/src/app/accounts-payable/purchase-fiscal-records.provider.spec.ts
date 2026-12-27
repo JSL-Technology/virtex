@@ -1,8 +1,9 @@
 import { Repository } from 'typeorm';
+import { VendorBillStatus, VendorDebitNoteStatus } from '@virtex/shared/types';
 import { PurchaseFiscalRecordsProvider, splitLikeBill } from './purchase-fiscal-records.provider';
 import { PurchaseFiscalRecordsRegistry } from '../contracts/fiscal-records/purchase-fiscal-records.registry';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
-import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
+import { VendorDebitNote } from './entities/vendor-debit-note.entity';
 import type { SelfIssuedBillsService } from './self-issued-bills.service';
 import type { SelfIssuedStanding } from '../contracts/fiscal-records/self-issued-purchase.contract';
 

@@ -11,9 +11,10 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
-import { InventoryAdjustment, StockDocumentStatus, StockService } from '../data/stock.service';
+import { InventoryAdjustment, StockService } from '../data/stock.service';
 import { STOCK_DOCUMENT_TONE } from './adjustment-form.page';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { StockDocumentStatusValue } from '@virtex/shared/types';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
@@ -63,7 +64,7 @@ export class InventoryAdjustmentsPage implements OnInit {
     failed: 'inventory.adjustments.load_failed',
   });
   readonly rows = computed<InventoryAdjustment[]>(() => this.rowsRead.value() ?? []);
-  readonly statusFilter = signal<StockDocumentStatus | ''>('');
+  readonly statusFilter = signal<StockDocumentStatusValue | ''>('');
   readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
 
   ngOnInit(): void {

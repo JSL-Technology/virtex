@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
+import { ConceptCalculation, PayrollRunStatus } from '@virtex/shared/types';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { Employee } from '../../hcm/entities/employee.entity';
-import { ConceptCalculation, PayrollConcept } from '../entities/payroll-concept.entity';
+import { PayrollConcept } from '../entities/payroll-concept.entity';
 import { CONCEPT_RATE_LIMIT } from '../dto/create-concept.dto';
 import { PayrollInput } from '../entities/payroll-input.entity';
-import { PayrollRun, PayrollRunStatus } from '../entities/payroll-run.entity';
+import { PayrollRun } from '../entities/payroll-run.entity';
 import { UpsertInputsDto } from '../dto/upsert-inputs.dto';
 
 /**

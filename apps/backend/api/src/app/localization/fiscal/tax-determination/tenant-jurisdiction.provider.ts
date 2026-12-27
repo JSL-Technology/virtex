@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, IsNull } from 'typeorm';
-import {
-  JurisdictionLevel,
-  SourcingRule,
-  TaxJurisdiction,
-} from '../entities/tax-jurisdiction.entity';
+import { JurisdictionLevel, SourcingRule } from '@virtex/shared/types';
+import { TaxJurisdiction } from '../entities/tax-jurisdiction.entity';
 import {
   TaxDetermination,
   TaxDeterminationAddress,

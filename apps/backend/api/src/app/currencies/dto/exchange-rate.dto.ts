@@ -17,7 +17,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { ExchangeRateType } from '../entities/exchange-rate.entity';
+import { RateScope, ExchangeRateType } from '@virtex/shared/types';
 
 export class RecordRateDto {
   @IsString()
@@ -87,13 +87,6 @@ export class RateLookupDto {
   @IsEnum(ExchangeRateType)
   @IsOptional()
   rateType?: ExchangeRateType;
-}
-
-/** Which rates the history shows: the company's own, the shared market table, or both. */
-export enum RateScope {
-  TENANT = 'TENANT',
-  SHARED = 'SHARED',
-  ALL = 'ALL',
 }
 
 export class RateHistoryQueryDto {

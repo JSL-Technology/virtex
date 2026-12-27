@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { OfflineDocumentTypes } from '@virtex/shared/offline-signing';
 import { DataSource, EntityManager } from 'typeorm';
+import { OFFLINE_POLICY_LIMITS } from '@virtex/shared/types';
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { OfflineSigningKitService } from '../einvoicing/services/offline-signing-kit.service';
 import { BadRequestError } from '../i18n/localized.exception';
@@ -8,7 +9,7 @@ import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factor
 import { fiscalAuthorityOf } from '../markets';
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import type { SaveOfflinePolicyDto } from './dto/offline-signing.dto';
-import { OFFLINE_POLICY_LIMITS, PosOfflinePolicy } from './entities/pos-offline-policy.entity';
+import { PosOfflinePolicy } from './entities/pos-offline-policy.entity';
 
 /** What a company decided, or the defaults of one that decided nothing yet. */
 export type OfflinePolicy = Pick<

@@ -15,6 +15,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { BALANCE_CHANGE_DECISIONS, BalanceChangeDecision, StockDocumentStatus, StockDocumentStatusValue } from '@virtex/shared/types';
 
 export class InventoryAdjustmentLineDto {
   @IsUUID()
@@ -99,26 +100,15 @@ export class SaveInventoryAdjustmentDto {
 }
 
 export class InventoryAdjustmentQueryDto {
-  @IsIn(['DRAFT', 'POSTED', 'CANCELLED'])
+  @IsIn(Object.values(StockDocumentStatus))
   @IsOptional()
-  status?: 'DRAFT' | 'POSTED' | 'CANCELLED';
+  status?: StockDocumentStatusValue;
 
   @IsUUID()
   @IsOptional()
   warehouseId?: string;
 }
 
-/**
- * What to do when a count's balance moved between counting and posting.
- *
- * - `apply_count`: the shelf holds what was counted; the change is taken against today's balance.
- * - `keep_difference`: what was found missing (or extra) when counting is what is booked; the
- *   movements since are left as they are.
- *
- * Omitted, a moved balance refuses the posting and reports every line that moved.
- */
-export const BALANCE_CHANGE_DECISIONS = ['apply_count', 'keep_difference'] as const;
-export type BalanceChangeDecision = (typeof BALANCE_CHANGE_DECISIONS)[number];
 
 export class PostInventoryAdjustmentDto {
   @IsIn(BALANCE_CHANGE_DECISIONS)

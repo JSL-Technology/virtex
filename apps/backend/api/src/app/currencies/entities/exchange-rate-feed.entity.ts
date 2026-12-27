@@ -1,14 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
-
-/**
- * Where a feed stands: watching (it reads and compares, writes nothing), active (its figures are the
- * official rates), or switched off.
- */
-export enum ExchangeRateFeedStatus {
-  SHADOW = 'SHADOW',
-  ACTIVE = 'ACTIVE',
-  DISABLED = 'DISABLED',
-}
+import { ExchangeRateFeedStatus } from '@virtex/shared/types';
 
 /**
  * The state of one official-rate feed in this deployment (FINB-03).

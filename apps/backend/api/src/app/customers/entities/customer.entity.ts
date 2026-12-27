@@ -16,19 +16,12 @@ import { CustomerContact } from './customer-contact.entity';
 import type { CustomerGroup } from './customer-group.entity';
 import { User } from '../../users/entities/user.entity/user.entity';
 import type { LanguageCode } from '@virtex/shared/types';
-import { TaxpayerType } from '../../markets';
+import { CustomerStatus, TaxpayerType } from '@virtex/shared/types';
 import {
   numericTransformer,
   numericTransformerNotNull,
 } from '../../common/database/numeric.transformer';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
-
-export enum CustomerStatus {
-  LEAD = 'LEAD',
-  ACTIVE = 'ACTIVE',
-  INACTIVE = 'INACTIVE',
-  ON_HOLD = 'ON_HOLD',
-}
 
 /**
  * A customer belongs to ONE tenant, and so does its uniqueness.

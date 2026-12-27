@@ -3,7 +3,7 @@ import { InvoicesService } from '../../../core/services/invoices';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { LocaleStore, TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, TrackingMethodValue, TrackingMethod } from '@virtex/shared/types';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, Image, ScanBarcode, Sparkles, X } from 'lucide-angular';
@@ -27,7 +27,6 @@ import { CountryPackService } from '../../../core/api/country-pack.service';
 import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
 import { ProductTrackingService } from '../data/product-tracking.service';
 import { ProductUnitsService } from '../data/product-units.service';
-import { TRACKING_METHODS, TrackingMethod } from '../data/stock.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { EditLockDirective, EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
@@ -280,7 +279,7 @@ export class ProductFormPage implements OnInit {
       salesUnitOfMeasure: [null as string | null],
       //  Seguimiento por lote o por número de serie, y fecha de vencimiento por lote (V4). Cambia
       //  solo mientras no hay existencias; el servidor lo hace cumplir.
-      trackingMethod: ['NONE' as TrackingMethod],
+      trackingMethod: ['NONE' as TrackingMethodValue],
       tracksExpiry: [{ value: false, disabled: true }],
       //  Al crear con saldo inicial un artículo con lotes: qué lotes son ese saldo.
       openingLots: [[] as Array<{ code?: string | null; quantity: number; expiryDate?: string | null; manufacturedOn?: string | null }>],
@@ -319,7 +318,7 @@ export class ProductFormPage implements OnInit {
       if (treatment !== 'TAXED') rate?.setValue(0, { emitEvent: false });
       else if (!Number(rate?.value)) rate?.setValue(this.taxRates()[0] ?? null, { emitEvent: false });
     });
-    this.productForm.get('trackingMethod')?.valueChanges.subscribe((method: TrackingMethod) => {
+    this.productForm.get('trackingMethod')?.valueChanges.subscribe((method: TrackingMethodValue) => {
       this.trackingValue.set(method);
       const expiry = this.productForm.get('tracksExpiry');
       // An expiry is written on a lot: without lots there is nothing to write it on.
@@ -580,16 +579,16 @@ export class ProductFormPage implements OnInit {
   readonly onHand = signal<number | null>(null);
 
   // ── Lots and serial numbers (V4) ───────────────────────────────────────────────────────────
-  protected readonly trackingMethods = TRACKING_METHODS;
+  protected readonly trackingMethods = Object.values(TrackingMethod);
   private readonly productTracking = inject(ProductTrackingService);
   private readonly productUnits = inject(ProductUnitsService);
-  readonly trackingValue = signal<TrackingMethod>('NONE');
+  readonly trackingValue = signal<TrackingMethodValue>('NONE');
   readonly expiryValue = signal(false);
   readonly openingStock = signal(0);
   /** A new tracked product with an opening stock states which lots that stock is. */
   readonly needsOpeningLots = computed(() => !this.isEditMode() && this.trackingValue() !== 'NONE' && this.openingStock() > 0);
 
-  protected trackingKey(method: TrackingMethod): string {
+  protected trackingKey(method: TrackingMethodValue): string {
     return `inventory.product_form.tracking.${method.toLowerCase()}`;
   }
 

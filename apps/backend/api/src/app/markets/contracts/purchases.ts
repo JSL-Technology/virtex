@@ -1,3 +1,11 @@
+import type {
+  ReceivedDocumentError,
+  ReceivedDocumentStanding,
+  VendorBillLineNatureValue,
+  ReceivedDocumentKind,
+  ReceivedDocumentWarning,
+  SelfIssuedCounterparty,
+} from '@virtex/shared/types';
 import type { FiscalFieldSpec } from './identity';
 
 /**
@@ -5,28 +13,22 @@ import type { FiscalFieldSpec } from './identity';
  */
 
 /** The outcome of checking the number on a supplier's document. */
-/**
- * Why a supplier's number was refused. Each has its sentence in the catalogue
- * (`accounts_payable.supplier_document_reason.*`), because the message used to end in the bare
- * word: «… (format)» (QA-23).
- */
-export type ReceivedDocumentError = 'format' | 'unknown_type' | 'check_digit';
 
 export interface ReceivedDocumentCheck {
   /**
    * `unverified` is an honest answer, not a failure: the market's number has no published shape the
    * product checks, so it is kept as written and the person is told it was not verified.
    */
-  status: 'ok' | 'missing' | 'invalid' | 'unverified';
+  status: ReceivedDocumentStanding;
   /** Which number the market's documents carry (see {@link MarketReceivedDocument.kind}). */
-  kind: string;
+  kind: ReceivedDocumentKind;
   normalized: string | null;
   /** The authority's document type, where the number encodes one. */
   type: string | null;
   /** Why the number was refused: `format`, `check_digit`, or a reason the market's rule names. */
   error: ReceivedDocumentError | null;
   /** What is unusual but can be right, in the market rule's own terms. */
-  warnings: string[];
+  warnings: ReceivedDocumentWarning[];
   /**
    * The authority needs the supplier's own identifier on a document of this kind, so a purchase
    * backed by it cannot be filed for a supplier the company has not identified.
@@ -49,11 +51,8 @@ export interface ReceivedDocumentCheck {
  * the supplier's own invoice number, which no authority checks.
  */
 export interface MarketReceivedDocument {
-  /**
-   * A stable name for what the number is: `NCF`, `CFDI_UUID`, `NFE_KEY`, `CUFE`, `FISCAL_NUMBER`,
-   * `INVOICE_NUMBER`. Opaque to the core: it is recorded and shown, never branched on.
-   */
-  kind: string;
+  /** What the number is. Opaque to the core: it is recorded and shown, never branched on. */
+  kind: ReceivedDocumentKind;
   /** Catalogue key of the number's label on purchase forms. */
   labelKey: string;
   /** What the number is, in English, for a reader of the document (a person, or a model). */
@@ -86,7 +85,7 @@ export interface ReceivedDocumentLine {
   /** The line's part of the subtotal, after its discounts and its share of the document's. */
   amount: number | null;
   /** Null where the document does not say it. */
-  nature: 'GOODS' | 'SERVICES' | null;
+  nature: VendorBillLineNatureValue | null;
   /** The principal tax's rate on the line, as a fraction; zero when exempt, null where not said. */
   taxRate: number | null;
 }
@@ -147,7 +146,7 @@ export interface MarketSelfIssuedPurchaseDocument {
    * - `NONE`: nobody is named (the 43's minor expenses: a toll, a parking meter);
    * - `FOREIGN`: a supplier established abroad (the 47), named by its own identifier.
    */
-  counterparty: 'UNREGISTERED' | 'NONE' | 'FOREIGN';
+  counterparty: SelfIssuedCounterparty;
   /** The identifiers an `UNREGISTERED` supplier may have; any personal one of the market where absent. */
   acceptsCounterpartyTaxId?: (taxId: string) => boolean;
   /**

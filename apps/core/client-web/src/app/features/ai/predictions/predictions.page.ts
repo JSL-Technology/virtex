@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, RefreshCw, ChevronDown, ChevronRight } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, AI_INVENTORY_STATUSES, AiInventoryStatus, InventoryInsightSort } from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
@@ -16,7 +16,6 @@ import {
   ForecastSeries,
   ForecastSummary,
   InventoryInsight,
-  InventoryStatus,
   SupplierLeadTime,
   TopSeller,
 } from '../data/ai.service';
@@ -26,15 +25,13 @@ import { VxEmptyStateComponent, VxErrorStateComponent } from '../../../shared/co
 import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** How each status reads: a risk is a danger, a reorder a warning, excess and dead stock information. */
-export const STATUS_TONE: Record<InventoryStatus, VxTone> = {
+export const STATUS_TONE: Record<AiInventoryStatus, VxTone> = {
   STOCKOUT_RISK: 'danger',
   REORDER: 'warning',
   OVERSTOCK: 'info',
   DEAD_STOCK: 'neutral',
   OK: 'ok',
 };
-
-export const STATUSES: InventoryStatus[] = ['STOCKOUT_RISK', 'REORDER', 'OVERSTOCK', 'DEAD_STOCK', 'OK'];
 
 /**
  * Demand predictions: what will sell, where, and what to do about the stock.
@@ -75,10 +72,10 @@ export class PredictionsPage implements OnInit {
   protected readonly RunIcon = RefreshCw;
   protected readonly OpenIcon = ChevronDown;
   protected readonly ClosedIcon = ChevronRight;
-  protected readonly STATUSES = STATUSES;
+  protected readonly STATUSES = AI_INVENTORY_STATUSES;
   /** A catalogue key whose leaf comes from data: `('x', 'STOCKOUT_RISK')` → `x.stockout_risk`. */
   protected readonly k = composeKey;
-  protected readonly toneOf = (status: InventoryStatus) => STATUS_TONE[status];
+  protected readonly toneOf = (status: AiInventoryStatus) => STATUS_TONE[status];
 
   protected readonly rowsRead = refreshable(
     () =>
@@ -108,9 +105,9 @@ export class PredictionsPage implements OnInit {
   readonly page = signal(1);
   readonly limit = signal(50);
   readonly search = signal('');
-  readonly statusFilter = signal<InventoryStatus | ''>('');
+  readonly statusFilter = signal<AiInventoryStatus | ''>('');
   readonly warehouseFilter = signal('');
-  readonly sort = signal<'risk' | 'top_sellers'>('risk');
+  readonly sort = signal<InventoryInsightSort>('risk');
   readonly running = signal(false);
 
   readonly expanded = signal<string | null>(null);
@@ -173,7 +170,7 @@ export class PredictionsPage implements OnInit {
     this.applyFilters();
   }
 
-  filterStatus(status: InventoryStatus | ''): void {
+  filterStatus(status: AiInventoryStatus | ''): void {
     this.statusFilter.set(this.statusFilter() === status ? '' : status);
     this.applyFilters();
   }

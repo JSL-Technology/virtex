@@ -9,7 +9,6 @@ import { DocumentIntentService } from '../../../core/navigation/document-intent.
 import {
   InvoicesService,
   Invoice,
-  InvoiceStatus,
   InvoiceQuery,
 } from '../../../core/services/invoices';
 import { NotificationService } from '../../../core/services/notification';
@@ -33,7 +32,7 @@ import { TableSort, VX_SORT } from '../../../shared/components/sort';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { rowSections } from '../../../shared/components/action-bar';
 import { invoiceActions } from '../data/invoice.actions';
-import { isOwedInvoice } from '@virtex/shared/types';
+import { isOwedInvoice, InvoiceStatusValue } from '@virtex/shared/types';
 import { VxDueDateComponent } from '../../../shared/components/date';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
@@ -109,7 +108,7 @@ export class InvoicesListPage implements OnInit {
   today = tenantToday();
 
   searchTerm = signal('');
-  statusFilter = signal<InvoiceStatus | typeof WITHOUT_FISCAL_VALIDITY | 'All'>('All');
+  statusFilter = signal<InvoiceStatusValue | typeof WITHOUT_FISCAL_VALIDITY | 'All'>('All');
   /** The filter value of the documents the authority holds nothing valid for (QA-20). */
   protected readonly withoutFiscalValidity = WITHOUT_FISCAL_VALIDITY;
   private readonly countryPack = inject(CountryPackService);

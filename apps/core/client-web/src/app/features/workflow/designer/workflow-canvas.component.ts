@@ -35,8 +35,9 @@ import {
   FZoomDirective,
 } from '@foblex/flow';
 import { type LucideIconData, AlertTriangle, CircleAlert, LucideAngularModule } from 'lucide-angular';
+import type { WorkflowConnectionStyle, WorkflowIssueSeverity, WorkflowLayoutDirection, WorkflowNodeTypeValue } from '@virtex/shared/types';
 import { NODE_ICONS } from '../data/workflow-labels';
-import { ConnectionStyle, WorkflowNodeType, WorkflowPoint } from '../data/workflow.service';
+import { WorkflowPoint } from '../data/workflow.service';
 import { GRID, inputOf, nodeOfConnector, outputOf } from './designer-store';
 
 /** What the canvas draws for a step — display values computed by the page. */
@@ -45,13 +46,13 @@ const MIN_READABLE_SCALE = 0.7;
 
 export interface CanvasNode {
   id: string;
-  type: WorkflowNodeType;
+  type: WorkflowNodeTypeValue;
   name: string;
   /** Second line: who does it, which action, how long it waits. */
   meta: string;
   position: WorkflowPoint;
   parentId?: string;
-  issue?: 'error' | 'warning' | null;
+  issue?: WorkflowIssueSeverity | null;
   issueCount?: number;
   /** Faded by a search or filter. */
   dim?: boolean;
@@ -67,7 +68,7 @@ export interface CanvasEdge {
   label?: string;
   tone: 'plain' | 'outcome' | 'condition' | 'fallback' | 'negative';
   waypoints?: WorkflowPoint[];
-  issue?: 'error' | 'warning' | null;
+  issue?: WorkflowIssueSeverity | null;
   dim?: boolean;
   /** Runtime view: the instance went this way. */
   traversed?: boolean;
@@ -299,8 +300,8 @@ export class WorkflowCanvasComponent {
   readonly nodes = input<CanvasNode[]>([]);
   readonly edges = input<CanvasEdge[]>([]);
   readonly groups = input<CanvasGroup[]>([]);
-  readonly connectionStyle = input<ConnectionStyle>('bezier');
-  readonly direction = input<'LR' | 'TB'>('LR');
+  readonly connectionStyle = input<WorkflowConnectionStyle>('bezier');
+  readonly direction = input<WorkflowLayoutDirection>('LR');
   readonly prefs = input<CanvasPrefs>(DEFAULT_CANVAS_PREFS);
   readonly readonly = input(false);
   /** Run view: nothing is draggable or selectable, the path is coloured. */
@@ -530,7 +531,7 @@ export class WorkflowCanvasComponent {
 
   // ── Rendering helpers ───────────────────────────────────────────────────────
 
-  icon(type: WorkflowNodeType): LucideIconData {
+  icon(type: WorkflowNodeTypeValue): LucideIconData {
     return NODE_ICONS[type];
   }
 

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { DocumentTypeForApproval } from './entities/approval-policy.entity';
+import type { DocumentTypeForApproval } from '@virtex/shared/types';
 
 export interface ApprovalOutcomeContext {
   /**

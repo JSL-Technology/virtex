@@ -1,5 +1,5 @@
+import { TaxTreatment } from '@virtex/shared/types';
 import { taxSchemeFor } from '../markets';
-import { TaxTreatment } from './entities/invoice-line-item.entity';
 import { allocate, roundToCurrency, sumInCurrency } from '../common/money';
 import { BadRequestError } from '../i18n/localized.exception';
 

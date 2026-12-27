@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { GtinCheck } from '@virtex/shared/types';
 import { ProductCatalogPort, ProductMatch } from '../../inventory/contracts/product-catalog.contract';
-import { checkGtin, GtinCheck } from './gtin';
+import { checkGtin } from './gtin';
 
 /** What a public product database says about a barcode. Shown as a reference, never saved as-is. */
 export interface ExternalProductReference {

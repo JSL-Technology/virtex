@@ -3,13 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient } from '@angular/common/http';
 import { ApplicationRef, ViewContainerRef, createComponent } from '@angular/core';
 import { of } from 'rxjs';
+import type { StepUpFactor } from '@virtex/shared/types';
 
 import { StepUpScope, StepUpSubject, authorization } from './step-up-actions';
 import { StepUpService } from './step-up.service';
-import {
-  PasswordConfirmModalComponent,
-  StepUpFactor,
-} from '../../shared/components/password-confirm-modal/password-confirm-modal.component';
+import { PasswordConfirmModalComponent } from '../../shared/components/password-confirm-modal/password-confirm-modal.component';
 import { environment } from '../../../environments/environment';
 
 /**

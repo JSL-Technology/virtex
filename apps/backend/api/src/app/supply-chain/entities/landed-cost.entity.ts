@@ -1,14 +1,8 @@
 
 import { Entity, Column } from 'typeorm';
+import { LandedCostAllocationMethod } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-export enum LandedCostAllocationMethod {
-  VALUE = 'VALUE',
-  WEIGHT = 'WEIGHT',
-  VOLUME = 'VOLUME',
-  QUANTITY = 'QUANTITY'
-}
 
 @Entity('landed_costs')
 export class LandedCost extends BaseEntity {

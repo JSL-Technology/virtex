@@ -3,6 +3,7 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, of, throwError } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
+import type { BillingManager, QuotaPeriodValue } from '@virtex/shared/types';
 import { Plan } from '../models/plan.model';
 import { IS_PUBLIC_API } from '../tokens/http-context.tokens';
 import { environment } from '../../../environments/environment';
@@ -24,7 +25,7 @@ export interface BillingSubscription {
    * The payment provider's subscription; the platform's own record (granted plan, trial), with no
    * card behind it; or the parent company's, which this company is billed through.
    */
-  managedBy: 'provider' | 'platform' | 'parent_organization';
+  managedBy: BillingManager;
 }
 
 export interface BillingOverview {
@@ -58,7 +59,7 @@ export interface BillingInvoice {
 
 /** One row of `GET /saas/usage`: a metered quota, or a capability the plan includes or not. */
 export type UsageMetric =
-  | { resource: string; type: 'numeric'; used: number; limit: number; isUnlimited: boolean; period: 'monthly' | 'lifetime' }
+  | { resource: string; type: 'numeric'; used: number; limit: number; isUnlimited: boolean; period: QuotaPeriodValue }
   | { resource: string; type: 'boolean'; isEnabled: boolean; used: null; limit: null };
 
 @Injectable({ providedIn: 'root' })

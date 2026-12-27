@@ -38,9 +38,9 @@ import { Page, resolvePaging, toPage } from '../common/pagination';
 import { AccountPeriodLock } from '../accounting/entities/account-period-lock.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { WorkflowsService } from '../workflows/workflows.service';
-import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Readable } from 'stream';
+import { ActionType, DocumentTypeForApproval } from '@virtex/shared/types';
 import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
 import { normaliseDimensionTags } from '../dimensions/dimension-tags';
 import { companySettingsOf } from '../organizations/contracts/company.contract';
@@ -61,7 +61,6 @@ import {
 } from '../common/money';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { ExchangeRates, type ResolvedRate } from '../contracts/exchange-rates/exchange-rates.contract';
 import { LedgerNarrativeService } from './ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';

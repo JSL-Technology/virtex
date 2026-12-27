@@ -9,15 +9,11 @@ import {
   OneToMany,
   JoinColumn
 } from 'typeorm';
+import { DatasheetMode } from '@virtex/shared/types';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { DatasheetSheet } from './datasheet-sheet.entity';
 import { DatasheetVersion } from './datasheet-version.entity';
-
-export enum DatasheetMode {
-  LIVE = 'live',
-  SNAPSHOT = 'snapshot'
-}
 
 @Entity('datasheet_books')
 export class DatasheetBook {

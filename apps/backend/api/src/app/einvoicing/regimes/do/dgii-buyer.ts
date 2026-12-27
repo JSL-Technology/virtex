@@ -1,4 +1,4 @@
-import { TaxpayerType } from '../../../markets';
+import { TaxpayerType } from '@virtex/shared/types';
 
 /** The buyer's identifier as a document froze it, with the kind of document it is where known. */
 export interface BuyerIdentity {

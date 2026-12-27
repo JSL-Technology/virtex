@@ -1,13 +1,13 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import type { FlowDocumentType } from '@virtex/shared/types';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { DocumentFlowService, FlowPrincipal } from './document-flow.service';
-import { FlowDocumentType } from './contracts/document-flow.contracts';
 import { FlowDocumentTypePipe } from './flow-document-type.pipe';
 import { RelationshipMapQueryDto, RelationshipMapSearchDto } from './dto/relationship-map.dto';
 import { InModule } from '../shared/product-scope/product-scope';

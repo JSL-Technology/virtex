@@ -1,10 +1,16 @@
-import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { AccountRole } from '../../contracts/accounting/account-role.contract';
 import { OrganizationSettings } from '../entities/organization-settings.entity';
-import { FISCAL_EMISSION_MODES, RETURN_DISPENSATION_POLICIES } from '../contracts/fiscal-emission-mode.contract';
-import { BUDGET_CONTROL_MODES } from '../../contracts/accounting/budget-control.contract';
+import { RETURN_DISPENSATION_POLICIES } from '../contracts/fiscal-emission-mode.contract';
 import { normalizeReminderDays } from '../../contracts/collections/reminder-schedule.contract';
-import { type AccountTypeCode, DEPRECIATION_CONVENTIONS, INFLATION_ADJUSTMENT_POLICIES } from '@virtex/shared/types';
+import {
+  type AccountTypeCode,
+  DEPRECIATION_CONVENTIONS,
+  INFLATION_ADJUSTMENT_POLICIES,
+  BUDGET_CONTROL_MODES,
+  ExchangeRateType,
+  FISCAL_EMISSION_MODES,
+  TaxpayerType,
+} from '@virtex/shared/types';
 import { PRICE_INDEX_SERIES_CODES } from '../../markets';
 
 /**
@@ -132,13 +138,8 @@ export const SETTINGS_SECTIONS = {
       defaultExciseTaxPayableId: 'LIABILITY',
       defaultServiceChargePayableId: 'LIABILITY',
     },
-    // Spelled out against the column's own type rather than imported from localization: the
-    // compiler still rejects a value the column cannot hold.
     fields: {
-      taxpayerType: enumField(
-        ['INDIVIDUAL', 'COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT', 'FOREIGN'] as const satisfies readonly `${NonNullable<OrganizationSettings['taxpayerType']>}`[],
-        true,
-      ),
+      taxpayerType: enumField(Object.values(TaxpayerType), true),
     },
   },
   // How the company issues its comprobantes: traditional NCF, electronic e-CF, or both.

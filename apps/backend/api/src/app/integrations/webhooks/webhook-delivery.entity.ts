@@ -1,14 +1,8 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { WebhookDeliveryStatus } from '@virtex/shared/types';
 import type { OutboundFailure } from '../../common/net/public-request';
 import { IntegrationEvent } from './integration-event.entity';
 import { WebhookEndpoint } from './webhook-endpoint.entity';
-
-export enum WebhookDeliveryStatus {
-  PENDING = 'PENDING',
-  DELIVERED = 'DELIVERED',
-  /** Retried for as long as it is worth it, without an answer that took it. */
-  FAILED = 'FAILED',
-}
 
 /** One time a message was sent, and what came back. */
 export interface WebhookAttempt {

@@ -4,11 +4,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
-import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
+import { PosShift } from './entities/pos-shift.entity';
 import { PosDrawerOpening } from './entities/pos-drawer-opening.entity';
 import { PosCashCountStage } from './entities/pos-shift-cash-count.entity';
 import { cashCountsOf, checkCashCount, keepCashCount, PosShiftCashCounts } from './pos-cash-counts';
-import { PosPayment, PosSale, PosSaleItem, PosSaleStatus } from './entities/pos-sale.entity';
+import { PosPayment, PosSale, PosSaleItem } from './entities/pos-sale.entity';
 import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { PosPostingService } from './pos-posting.service';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
@@ -46,8 +46,8 @@ import {
   NotFoundError,
 } from '../i18n/localized.exception';
 import { FiscalSubmissionService, PrintedFiscalStamp } from '../einvoicing/services/fiscal-submission.service';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
-import { FiscalRejectionService, LockedUnreceived, UnreceivedCause, unreceivedCauseSql } from '../einvoicing/services/fiscal-rejection.service';
+import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
+import { FiscalRejectionService, LockedUnreceived, unreceivedCauseSql } from '../einvoicing/services/fiscal-rejection.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { sealThenTransmit, transmitInBackground } from './seal-wait';
@@ -59,6 +59,7 @@ import { fiscalDate } from '../shared/fiscal-clock';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 // Payment methods that put money in the drawer, and the tender methods a report breaks takings down by.
 import type { TenderMethod } from '@virtex/shared/types';
+import { FiscalSubmissionStatus, PosReceiptBlocker, PosSaleStatus, PosShiftStatus, UnreceivedCause } from '@virtex/shared/types';
 import { CASH_METHODS, tenderBreakdown } from './pos-sale-fiscal-document';
 import { bpsAsPercent, exceedsCashierDiscountLimit } from './till-discounts';
 import { replaceScaleLabelFormats, scaleLabelFormatsOf, type ScaleLabelFormat } from './pos-scale-labels';
@@ -95,9 +96,6 @@ export interface PosFiscalReceipt {
   /** For `fiscal_attributes`, the fields as the authority names them; empty otherwise. */
   missingFields: readonly string[];
 }
-
-/** Why no sale can carry the receipt its market requires (`PosFiscalReceipt.blocker`). */
-export type PosReceiptBlocker = 'issuer_tax_id' | 'fiscal_attributes' | 'no_range';
 
 /** What a till needs to know about the company it sells for, before the first sale. */
 export interface PosContext {

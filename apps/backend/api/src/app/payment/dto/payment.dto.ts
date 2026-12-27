@@ -1,7 +1,7 @@
 import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { BILLING_PERIODS, BillingPeriod } from '@virtex/shared/types';
 import { IsCheckoutSessionId } from '../../common/validators/is-checkout-session-id.validator';
-import { BILLING_PERIODS, type BillingPeriod } from '../../saas/enums/billing-period.enum';
 
 /**
  * Change an existing organization's plan.

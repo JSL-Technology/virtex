@@ -1,7 +1,8 @@
 import { DataSource } from 'typeorm';
+import { PosSaleStatus } from '@virtex/shared/types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource, purgeFiscalRecords } from '../common/database/testing/integration-db';
 import { PosOfflineNumber } from './entities/pos-offline-number.entity';
-import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
+import { PosSale } from './entities/pos-sale.entity';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import { PosIssuedFiscalNumbers } from './issued-fiscal-numbers.source';
 

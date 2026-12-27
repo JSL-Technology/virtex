@@ -22,7 +22,7 @@ export const ACTIVITY_ENTITIES = [
 ] as const;
 export type ActivityEntity = (typeof ACTIVITY_ENTITIES)[number];
 
-/** Looking at something is not activity, and neither is signing in. */
+/** What was done to a record. Looking at it is not activity, and neither is signing in. */
 export const ACTIVITY_ACTIONS = ['CREATE', 'UPDATE', 'DELETE'] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

@@ -6,7 +6,7 @@ import {
   IsString,
   IsUUID,
 } from 'class-validator';
-import { LandedCostAllocationMethod } from '../entities/landed-cost.entity';
+import { LandedCostAllocationMethod } from '@virtex/shared/types';
 
 export class CreateLandedCostDto {
   @IsString()

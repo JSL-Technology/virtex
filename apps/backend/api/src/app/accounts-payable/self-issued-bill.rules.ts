@@ -1,6 +1,7 @@
+import { TaxpayerType } from '@virtex/shared/types';
 import { allocate, roundAmount, sumAmounts, toCents } from '../common/money';
 import { BadRequestError } from '../i18n/localized.exception';
-import { fiscalAuthorityOf, selfIssuedDocumentFor, TaxpayerType, validateTaxId, type MarketSelfIssuedPurchaseDocument } from '../markets';
+import { fiscalAuthorityOf, selfIssuedDocumentFor, validateTaxId, type MarketSelfIssuedPurchaseDocument } from '../markets';
 
 /** The classifications of a supplier its authority knows as a taxpayer, and so who issues its own document. */
 const REGISTERED_SUPPLIERS: ReadonlySet<string> = new Set([

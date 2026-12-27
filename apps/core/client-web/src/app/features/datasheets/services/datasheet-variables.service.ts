@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { DatasheetModeValue } from '@virtex/shared/types';
 import { API_URL } from '../../../core/tokens/api-url.token';
 import type { SheetCells } from '../components/sheet-cells';
 import type { ErpAnswer, ErpReference } from './erp-values';
@@ -23,7 +24,7 @@ export interface DatasheetSheet {
 export interface DatasheetBook {
   id?: string;
   name: string;
-  mode: 'live' | 'snapshot';
+  mode: DatasheetModeValue;
   sheets: DatasheetSheet[];
 }
 

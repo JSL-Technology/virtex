@@ -8,17 +8,10 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { WorkflowInstanceStatus } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { WorkflowSubject, WorkflowToken } from '../contracts/workflow-graph';
 import { WorkflowDefinition } from './workflow-definition.entity';
-
-export enum WorkflowInstanceStatus {
-  RUNNING = 'RUNNING',
-  COMPLETED = 'COMPLETED',
-  CANCELLED = 'CANCELLED',
-  /** A node failed irrecoverably (a missing action, a dead-end). Carries the reason in `error`. */
-  FAILED = 'FAILED',
-}
 
 /**
  * One running (or finished) execution of a {@link WorkflowDefinition}.

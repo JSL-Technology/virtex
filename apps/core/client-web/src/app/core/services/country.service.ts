@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, shareReplay, tap } from 'rxjs';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
+import type { MarketStatus, TaxpayerKindValue } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 import { refreshable } from '../http/reads/refreshable';
 
@@ -11,24 +12,11 @@ export interface AdministrativeDivision {
   name: string;
 }
 
-/**
- * One country's fiscal configuration, exactly as the backend publishes it.
- *
- * This used to be a hand-written remapping of whatever a backend strategy's `getConfig()` returned
- * — four different shapes across four strategies — with a `|| '.*'` on the tax-id pattern and a
- * catch-all fallback that also produced `'.*'`. That meant a network hiccup silently turned tax-id
- * validation off, and the user was told the value was fine right up until the server rejected it.
- *
- * The shape now mirrors `PublicCountryConfig` on the server, field for field. There is no defaulting
- * and no fallback object: if the country cannot be loaded, the form says so rather than pretending.
- */
-export type TaxpayerKind = 'company' | 'individual';
-
 /** One entry of a tax authority's published catalogue. */
 export interface FiscalFieldOption {
   code: string;
   label: string;
-  appliesTo?: TaxpayerKind[];
+  appliesTo?: TaxpayerKindValue[];
 }
 
 /**
@@ -50,7 +38,7 @@ export interface FiscalFieldSpec {
   hideCodes?: boolean;
   pattern?: string;
   example?: string;
-  appliesTo?: TaxpayerKind[];
+  appliesTo?: TaxpayerKindValue[];
   /**
    * The authority asks it of every document, not only of the company: the company's answer is the
    * default each document starts with, and a document may state its own (the Dominican
@@ -91,7 +79,7 @@ export interface CountryConfig {
    * e-invoicing is not implemented, and the signup form has to say so before payment instead of
    * promising a regime it cannot satisfy.
    */
-  marketStatus: 'available' | 'preview';
+  marketStatus: MarketStatus;
   /** Whether statutory payroll is computed for this market (JUR-02). */
   payrollAvailable?: boolean;
 

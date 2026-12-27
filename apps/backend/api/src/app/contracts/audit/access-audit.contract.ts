@@ -1,4 +1,4 @@
-import type { AuditedRecord } from '@virtex/shared/types';
+import type { AuditedRecord, ActivityAction } from '@virtex/shared/types';
 import type { EntityManager } from 'typeorm';
 
 /** One access to something sensitive: who, what, by which way in, and what narrowed it down. */
@@ -40,7 +40,7 @@ export interface TransactionalChange {
   /** The table the record lives in, as the audit subscriber names every other financial record. */
   entity: AuditedRecord;
   entityId: string;
-  action: 'CREATE' | 'UPDATE' | 'DELETE';
+  action: ActivityAction;
   /** The record before the change; null for a creation. */
   before: object | null;
   /** The record after it — for a deletion, as it was when deleted, as the subscriber records one. */

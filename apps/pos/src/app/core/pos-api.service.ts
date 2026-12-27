@@ -1,7 +1,20 @@
 import type { OfflineSigningKit } from '@virtex/shared/offline-signing';
 import type { OfflineHolding } from '../domain/offline-sale';
 import { Injectable, inject } from '@angular/core';
-import { CashCountLine, Consent, ScaleLabelLayout, type TenderMethod } from '@virtex/shared/types';
+import {
+  CashCountLine,
+  Consent,
+  ScaleLabelLayout,
+  type TenderMethod,
+  FiscalContingencyScopeValue,
+  PosReceiptBlocker,
+  PosSaleStatusValue,
+  PosShiftStatusValue,
+  ProductKindValue,
+  SigningDeviceStatusValue,
+  TrackingMethodValue,
+  UnreceivedCauseValue,
+} from '@virtex/shared/types';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -24,7 +37,7 @@ export interface CatalogueItem {
   /** The rate the server will tax a line at, already resolved — the till never re-derives it. */
   taxRate: number;
   /** 'GOOD' is stocked; 'SERVICE' is not, and is never out of stock. */
-  kind: 'GOOD' | 'SERVICE';
+  kind: ProductKindValue;
   stock: number;
   unitOfMeasure: string;
   imageUrl: string | null;
@@ -35,7 +48,7 @@ export interface CatalogueItem {
    * scanned; a lot product needs nothing — the server takes the lot that expires first. Absent
    * from an older server: none.
    */
-  trackingMethod?: 'NONE' | 'LOT' | 'SERIAL_NUMBER';
+  trackingMethod?: TrackingMethodValue;
   /** Its code in the shop's scales, read back from a scale label (V6). Absent from an older server. */
   scalePlu?: string | null;
   /** Sold by weight: its unit is a weight, so its quantity comes from the scale or the label (V6). */
@@ -65,7 +78,7 @@ export interface PosContext {
   fiscalReceipt?: {
     required: boolean;
     types: string[];
-    blocker: 'issuer_tax_id' | 'fiscal_attributes' | 'no_range' | null;
+    blocker: PosReceiptBlocker | null;
     /** For `fiscal_attributes`: what every receipt declares and the company has not set (absent: older server). */
     missingFields?: string[];
   };
@@ -99,7 +112,7 @@ export interface PosShift {
   userId: string;
   /** The branch the till stands in; every sale on the shift belongs to it. */
   branchId?: string | null;
-  status: 'OPEN' | 'CLOSED';
+  status: PosShiftStatusValue;
   openingBalance: number;
   salesTotal: number;
   salesCount: number;
@@ -174,7 +187,7 @@ export interface TerminalSigningState {
   /** The device whose key the till named; null when the server knows none by it. */
   device: {
     id: string;
-    status: 'PENDING' | 'AUTHORIZED' | 'REVOKED';
+    status: SigningDeviceStatusValue;
     /** To compare with the one the administrator sees before authorising. */
     verificationCode: string;
     requestedAt: string;
@@ -226,7 +239,7 @@ export interface PosSale {
   payments: PosPayment[];
   amountTendered: number | null;
   changeDue: number;
-  status: 'PAID' | 'CANCELLED';
+  status: PosSaleStatusValue;
   voidedAt?: string | null;
   voidReason?: string | null;
   /** The comprobante fiscal (B02 in the Dominican Republic), when the company has a range in force. */
@@ -242,7 +255,7 @@ export interface PosSale {
    * `REJECTED` (the authority answered no) or `NEVER_DELIVERED` (the regime's rules refused it
    * before it was sent). Either way the ticket can be reissued corrected or voided; null otherwise.
    */
-  fiscalCause?: 'REJECTED' | 'NEVER_DELIVERED' | null;
+  fiscalCause?: UnreceivedCauseValue | null;
   /** Rung while the till could not reach the server, and not yet received by it (the till's own mark). */
   offline?: boolean;
   createdAt: string;
@@ -311,7 +324,7 @@ export interface ReturnSalePayload {
 /** A contingency declared to the tax authority, as the company registers it. */
 export interface ContingencyDeclaration {
   /** The whole company, or only the branches named. */
-  scope: 'TOTAL' | 'PARTIAL';
+  scope: FiscalContingencyScopeValue;
   branchIds?: string[];
   reason: string;
   authorityReference?: string;

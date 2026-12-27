@@ -17,17 +17,14 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { BankAccount, TreasuryService } from '../../../core/api/treasury.service';
-import {
-  AccountsPayableService,
-  PaymentBatchStatus,
-  VendorPaymentRow,
-} from '../../../core/services/accounts-payable';
+import { AccountsPayableService, VendorPaymentRow } from '../../../core/services/accounts-payable';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { PaymentBatchStatusValue } from '@virtex/shared/types';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
-export const PAYMENT_TONE: Record<PaymentBatchStatus, VxTone> = {
+export const PAYMENT_TONE: Record<PaymentBatchStatusValue, VxTone> = {
   PENDING: 'draft',
   PROCESSING: 'info',
   PAID: 'ok',
@@ -113,7 +110,7 @@ export class VendorPaymentsPage implements OnInit {
   readonly limit = signal(50);
   readonly supplierFilter = signal<string | null>(null);
   readonly bankAccountFilter = signal('');
-  readonly statusFilter = signal<PaymentBatchStatus | ''>('');
+  readonly statusFilter = signal<PaymentBatchStatusValue | ''>('');
   readonly branchFilter = signal<string | null>(null);
   readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
 

@@ -1,7 +1,8 @@
 import type { DocumentLot } from './contracts/stock-lots.contract';
 import { Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
-import { Product, ProductKind } from './entities/product.entity';
+import { ProductKind } from '@virtex/shared/types';
+import { Product } from './entities/product.entity';
 import { UnitOfMeasure } from '../units-of-measure/entities/unit-of-measure.entity';
 import { TenantUnitOfMeasure } from '../units-of-measure/entities/tenant-unit-of-measure.entity';
 import { StockLedgerService } from './stock-ledger.service';

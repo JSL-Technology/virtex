@@ -3,8 +3,8 @@ import { DocumentLot, lotsInStockUnits, MovedLot } from './contracts/stock-lots.
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager, DataSource } from 'typeorm';
-import { Product, ProductKind, TrackingMethod } from './entities/product.entity';
-import { StockMovementType } from '../supply-chain/entities/stock-movement.entity';
+import { ProductKind, StockMovementType, TrackingMethod } from '@virtex/shared/types';
+import { Product } from './entities/product.entity';
 import { standardSalesTaxRate } from './contracts/sellable-product.contract';
 import { GoodsReceiptPort, GoodsReceiptRequest, GoodsReceiptResult, GoodsReturnRequest, ReceivedCostAdjustment } from './contracts/goods-receipt.contract';
 import { CreateProductDto, ProductUnitConversionDto } from './dto/create-product.dto';

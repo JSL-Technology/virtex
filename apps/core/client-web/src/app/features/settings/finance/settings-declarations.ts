@@ -1,6 +1,6 @@
 import { AccountGroup, PolicyField } from '../shared/settings-section.component';
 import { SettingsSectionId } from '../data/organization-settings.service';
-import { DEPRECIATION_CONVENTIONS, INFLATION_ADJUSTMENT_POLICIES } from '@virtex/shared/types';
+import { DEPRECIATION_CONVENTIONS, INFLATION_ADJUSTMENT_POLICIES, BUDGET_CONTROL_MODES, ExchangeRateType, TaxpayerType } from '@virtex/shared/types';
 
 /**
  * What each settings row section holds: its default accounts and its policies.
@@ -158,12 +158,7 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
         labelKey: 'settings.sections.fields.exchange_rate_type',
         helpKey: 'settings.sections.fields.exchange_rate_type_help',
         kind: 'select',
-        options: [
-          'OFFICIAL',
-          'MARKET',
-          'BUY',
-          'SELL'
-        ],
+        options: Object.values(ExchangeRateType),
         optionPrefix: 'settings.sections.rate_type.'
       },
       {
@@ -228,13 +223,7 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
         labelKey: 'settings.sections.fields.taxpayer_type',
         helpKey: 'settings.sections.fields.taxpayer_type_help',
         kind: 'select',
-        options: [
-          'COMPANY',
-          'INDIVIDUAL',
-          'WITHHOLDING_AGENT',
-          'GOVERNMENT',
-          'FOREIGN'
-        ],
+        options: Object.values(TaxpayerType),
         optionPrefix: 'settings.sections.taxpayer_type.',
         nullable: true
       }
@@ -296,7 +285,7 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
         labelKey: 'settings.sections.fields.budget_control_mode',
         helpKey: 'settings.sections.fields.budget_control_mode_help',
         kind: 'select',
-        options: ['block', 'warn', 'none'],
+        options: BUDGET_CONTROL_MODES,
         optionPrefix: 'settings.sections.budget_control_mode.'
       },
       {

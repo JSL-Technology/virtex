@@ -1,4 +1,4 @@
-import { Consent } from '@virtex/shared/types';
+import { Consent, BalanceChangeDecision, StockDocumentStatusValue } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -23,11 +23,9 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import {
   AdjustmentDateReadiness,
-  BalanceChangeDecision,
   BalanceConflict,
   InventoryAdjustment,
   SaveInventoryAdjustment,
-  StockDocumentStatus,
   StockService,
 } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
@@ -40,7 +38,7 @@ import type { ProductChoice } from '@virtex/shared/types';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
-export const STOCK_DOCUMENT_TONE: Record<StockDocumentStatus, VxTone> = {
+export const STOCK_DOCUMENT_TONE: Record<StockDocumentStatusValue, VxTone> = {
   DRAFT: 'draft',
   POSTED: 'ok',
   CANCELLED: 'neutral',

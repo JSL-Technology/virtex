@@ -1,37 +1,19 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent, TRACKING_METHODS, type TrackingMethodCode } from '@virtex/shared/types';
+import {
+  Consent,
+  BalanceChangeDecision,
+  StockDocumentStatusValue,
+  StockLevel,
+  StockLotEventKindValue,
+  StockLotStatusValue,
+  StockMovementSort,
+  StockMovementType,
+  StockPartyKind,
+  StockReservationStatusValue,
+} from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
-
-export type StockDocumentStatus = 'DRAFT' | 'POSTED' | 'CANCELLED';
-
-export type StockMovementType =
-  | 'OPENING'
-  | 'PURCHASE_RECEIPT'
-  | 'PURCHASE_RETURN'
-  | 'SALE_DISPATCH'
-  | 'SALE_RETURN'
-  | 'ADJUSTMENT'
-  | 'REVALUATION'
-  | 'TRANSFER_OUT'
-  | 'TRANSFER_IN'
-  | 'PRODUCTION_ISSUE'
-  | 'PRODUCTION_RECEIPT';
-
-export const STOCK_MOVEMENT_TYPES: readonly StockMovementType[] = [
-  'OPENING',
-  'PURCHASE_RECEIPT',
-  'PURCHASE_RETURN',
-  'SALE_DISPATCH',
-  'SALE_RETURN',
-  'ADJUSTMENT',
-  'REVALUATION',
-  'TRANSFER_OUT',
-  'TRANSFER_IN',
-  'PRODUCTION_ISSUE',
-  'PRODUCTION_RECEIPT',
-];
 
 export interface Paged<T> {
   items: T[];
@@ -58,8 +40,6 @@ export interface StockOnHandRow {
   value: number;
 }
 
-export type StockReservationStatus = 'OPEN' | 'FULFILLED' | 'RELEASED' | 'TRANSFERRED';
-export const STOCK_RESERVATION_STATUSES: readonly StockReservationStatus[] = ['OPEN', 'FULFILLED', 'RELEASED', 'TRANSFERRED'];
 
 /** Goods set aside in a warehouse for one document, and what became of them. */
 export interface StockReservationRow {
@@ -79,7 +59,7 @@ export interface StockReservationRow {
   quantityReleased: number;
   /** Passed on to the document this one became: the quote's goods, to its invoice. */
   quantityTransferred: number;
-  status: StockReservationStatus;
+  status: StockReservationStatusValue;
   /** Why it closed: consumed, issued, transferred, discarded, rejected. */
   closeReason: string | null;
   createdAt: string;
@@ -88,7 +68,7 @@ export interface StockReservationRow {
 
 export interface StockReservationsQuery {
   /** OPEN by default; ALL for the history. */
-  status?: StockReservationStatus | 'ALL' | null;
+  status?: StockReservationStatusValue | 'ALL' | null;
   productId?: string | null;
   warehouseId?: string | null;
   sourceType?: string | null;
@@ -119,9 +99,6 @@ export interface StockMovementRow {
   lotExpiryDate?: string | null;
 }
 
-/** `low`: at or under its reorder level. `out`: nothing left. What the figure and the alert count. */
-export const STOCK_LEVELS = ['low', 'out'] as const;
-export type StockLevel = (typeof STOCK_LEVELS)[number];
 
 export type StockOnHandPage = Paged<StockOnHandRow> & { products: number; totalValue: number };
 
@@ -148,9 +125,6 @@ export interface StockMovementsQuery {
   sort?: StockMovementSort | null;
   direction?: 'asc' | 'desc' | null;
 }
-
-/** The kardex columns the server orders by; any order keeps each row's balance right. */
-export type StockMovementSort = 'date' | 'product' | 'warehouse' | 'type' | 'reference' | 'quantity' | 'cost';
 
 export interface InventoryAdjustmentLine {
   id?: string;
@@ -199,7 +173,7 @@ export interface InventoryAdjustment {
   warehouseName: string | null;
   reason: string;
   notes: string | null;
-  status: StockDocumentStatus;
+  status: StockDocumentStatusValue;
   valueChange: number | null;
   journalEntryId: string | null;
   postedAt: string | null;
@@ -216,9 +190,6 @@ export interface InventoryAdjustment {
   lineCount?: number;
   lines?: InventoryAdjustmentLine[];
 }
-
-/** What to do when a count's balance moved between counting and posting. */
-export type BalanceChangeDecision = 'apply_count' | 'keep_difference';
 
 /** One line whose balance moved since the count (the body of a 409 on posting). */
 export interface BalanceConflict {
@@ -272,7 +243,7 @@ export interface StockTransfer {
   toWarehouseId: string;
   toWarehouseName: string | null;
   notes: string | null;
-  status: StockDocumentStatus;
+  status: StockDocumentStatusValue;
   postedAt: string | null;
   lineCount?: number;
   lines?: StockTransferLine[];
@@ -288,13 +259,6 @@ export interface SaveStockTransfer {
 
 
 // ── Lots, serial numbers and expiry (V4) ────────────────────────────────────────────────────────
-
-/** How a product is followed through the warehouse: not at all, by lot, or one serial per unit. */
-export { TRACKING_METHODS };
-export type TrackingMethod = TrackingMethodCode;
-
-export type StockLotStatus = 'ACTIVE' | 'QUARANTINE' | 'RECALLED';
-export const STOCK_LOT_STATUSES: readonly StockLotStatus[] = ['ACTIVE', 'QUARANTINE', 'RECALLED'];
 
 /**
  * A lot on a document line, in the line's own unit: an existing lot by id (as the picker returns
@@ -327,7 +291,7 @@ export interface StockLotRow {
   code: string;
   expiryDate: string | null;
   manufacturedOn: string | null;
-  status: StockLotStatus;
+  status: StockLotStatusValue;
   statusReason: string | null;
   quantityOnHand: number;
   daysToExpiry: number | null;
@@ -338,7 +302,7 @@ export interface StockLotRow {
 export interface StockLotsQuery {
   productId?: string | null;
   warehouseId?: string | null;
-  status?: StockLotStatus | null;
+  status?: StockLotStatusValue | null;
   /** `AAAA-MM-DD`: lots that expire before it (the expired ones included). */
   expiringBefore?: string | null;
   search?: string | null;
@@ -349,7 +313,7 @@ export interface StockLotsQuery {
 
 export interface StockDocumentParty {
   number: string | null;
-  partyKind: 'customer' | 'supplier' | null;
+  partyKind: StockPartyKind | null;
   partyId: string | null;
   partyName: string | null;
   partyEmail: string | null;
@@ -370,7 +334,7 @@ export interface StockLotMovementRow {
 }
 
 export interface StockLotPartySummary {
-  partyKind: 'customer' | 'supplier';
+  partyKind: StockPartyKind;
   partyId: string | null;
   partyName: string;
   partyEmail: string | null;
@@ -388,8 +352,6 @@ export interface LinkedLot {
   reference: string;
 }
 
-export type StockLotEventKind = 'QUARANTINED' | 'RELEASED' | 'RECALLED' | 'DATES_CORRECTED';
-
 /** One lot, traced: where it came from, where each unit is, who has it, and its history. */
 export interface StockLotTrace {
   lot: StockLotRow;
@@ -400,9 +362,9 @@ export interface StockLotTrace {
   components: LinkedLot[];
   derived: LinkedLot[];
   events: Array<{
-    kind: StockLotEventKind;
-    statusBefore: StockLotStatus;
-    statusAfter: StockLotStatus;
+    kind: StockLotEventKindValue;
+    statusBefore: StockLotStatusValue;
+    statusAfter: StockLotStatusValue;
     reason: string;
     details: Record<string, unknown> | null;
     actorUserId: string | null;
@@ -485,7 +447,7 @@ export class StockService {
     });
   }
 
-  adjustments(query: { status?: StockDocumentStatus; warehouseId?: string } = {}): Observable<InventoryAdjustment[]> {
+  adjustments(query: { status?: StockDocumentStatusValue; warehouseId?: string } = {}): Observable<InventoryAdjustment[]> {
     return this.http.get<InventoryAdjustment[]>(`${this.url}/adjustments`, { params: toParams(query) });
   }
 
@@ -517,7 +479,7 @@ export class StockService {
     return this.http.post<InventoryAdjustment>(`${this.url}/adjustments/${id}/cancel`, {});
   }
 
-  transfers(query: { status?: StockDocumentStatus; warehouseId?: string } = {}): Observable<StockTransfer[]> {
+  transfers(query: { status?: StockDocumentStatusValue; warehouseId?: string } = {}): Observable<StockTransfer[]> {
     return this.http.get<StockTransfer[]>(`${this.url}/transfers`, { params: toParams(query) });
   }
 

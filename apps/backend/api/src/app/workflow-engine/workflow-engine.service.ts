@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, LessThanOrEqual } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
+import { WorkflowInstanceStatus, WorkflowNodeType, WorkflowTaskStatus, WorkflowTaskNodeType } from '@virtex/shared/types';
 import {
   BadRequestError,
   ConflictError,
@@ -14,15 +15,14 @@ import {
   WorkflowGraph,
   WorkflowGraphEdge,
   WorkflowGraphNode,
-  WorkflowNodeType,
   WorkflowSubject,
   WorkflowToken,
 } from './contracts/workflow-graph';
 import { evaluatePredicate } from './contracts/workflow-predicate';
 import { coerceFields, contextTooLarge, sanitizeContext } from './contracts/workflow-context';
 import { WorkflowDefinition } from './entities/workflow-definition.entity';
-import { WorkflowInstance, WorkflowInstanceStatus } from './entities/workflow-instance.entity';
-import { WorkflowTask, WorkflowTaskStatus } from './entities/workflow-task.entity';
+import { WorkflowInstance } from './entities/workflow-instance.entity';
+import { WorkflowTask } from './entities/workflow-task.entity';
 import { WorkflowTransition, WorkflowTransitionKind } from './entities/workflow-transition.entity';
 import { WorkflowActionRegistry } from './workflow-action.registry';
 import { WorkflowNotifier } from './workflow-notifier.service';
@@ -569,7 +569,7 @@ export class WorkflowEngineService {
 
       case WorkflowNodeType.TASK:
       case WorkflowNodeType.APPROVAL: {
-        await this.createTask(scope, instance, node, token);
+        await this.createTask(scope, instance, node, node.type, token);
         token.state = 'waiting';
         token.waitKind = 'task';
         return;
@@ -593,7 +593,13 @@ export class WorkflowEngineService {
     }
   }
 
-  private async createTask(scope: RunScope, instance: WorkflowInstance, node: WorkflowGraphNode, token: WorkflowToken): Promise<void> {
+  private async createTask(
+    scope: RunScope,
+    instance: WorkflowInstance,
+    node: WorkflowGraphNode,
+    nodeType: WorkflowTaskNodeType,
+    token: WorkflowToken,
+  ): Promise<void> {
     const config = node.config ?? {};
     const outcomes = effectiveOutcomes(node);
     const dueAt = config.dueInHours && config.dueInHours > 0 ? new Date(Date.now() + config.dueInHours * 3600_000) : null;
@@ -606,7 +612,7 @@ export class WorkflowEngineService {
         nodeId: node.id,
         tokenId: token.id,
         name: (node.name?.trim() || node.id).slice(0, 200),
-        nodeType: node.type,
+        nodeType,
         assigneeRoleId: config.assigneeRoleId || null,
         assigneeUserId: config.assigneeUserId || null,
         // A step for one named person has nobody else to pass to: excluding them would end the run there.

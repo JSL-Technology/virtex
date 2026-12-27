@@ -1,5 +1,6 @@
 import { ByteChannel, DeviceError } from './byte-channel';
 import { decodeEscPos } from './escpos';
+import type { ScaleUnit } from './device-settings.service';
 
 /**
  * Devices without hardware, for the tests and for a till demonstrated without a printer or a scale
@@ -40,7 +41,7 @@ export class SimulatedPrinter implements ByteChannel {
 export class SimulatedScale implements ByteChannel {
   /** What is on the plate, in `unit`; null: nothing. */
   weight: number | null = null;
-  unit: 'kg' | 'lb' | 'g' | 'oz' = 'kg';
+  unit: ScaleUnit = 'KG';
   /** How many more requests it answers as still moving. */
   settling = 0;
   capacity = 30;
@@ -69,7 +70,7 @@ export class SimulatedScale implements ByteChannel {
 
   private reply(): string {
     const weight = this.weight ?? 0;
-    const figure = `+${weight.toFixed(3).padStart(7, '0')}${this.unit}`;
+    const figure = `+${weight.toFixed(3).padStart(7, '0')}${this.unit.toLowerCase()}`;
     if (weight > this.capacity) return `OL,GS,${figure}`;
     if (this.settling > 0) {
       this.settling--;

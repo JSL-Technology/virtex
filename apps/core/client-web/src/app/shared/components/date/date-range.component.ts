@@ -30,25 +30,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { FormatService, LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { CalendarRange, LucideAngularModule, X } from 'lucide-angular';
 import { filter, map, merge } from 'rxjs';
-import {
-  CalendarDay,
-  CalendarMonth,
-  TypedOrder,
-  addMonthsToMonth,
-  clampTo,
-  daysBetween,
-  expandCompactDate,
-  firstDayOfMonth,
-  isCalendarMonth,
-  monthOf,
-  monthPartsOf,
-  monthFrom,
-  monthsBetween,
-  ordered,
-  readTypedMonth,
-  splitTypedRange,
-  writeTypedMonth,
-} from './calendar';
+import type { DateOrder } from '@virtex/shared/types';
+import { CalendarDay, CalendarMonth, addMonthsToMonth, clampTo, daysBetween, expandCompactDate, firstDayOfMonth, isCalendarMonth, monthOf, monthPartsOf, monthFrom, monthsBetween, ordered, readTypedMonth, splitTypedRange, writeTypedMonth } from './calendar';
 import { VX_CALENDAR_TODAY } from './calendar-today';
 import { toCalendarDate } from './date-field.component';
 import {
@@ -259,7 +242,7 @@ export class VxDateRangeComponent implements ControlValueAccessor, DoCheck, OnDe
   protected readonly calendarMonths = computed(() => (this.isMonth() || !this.roomForTwoMonths() ? 1 : 2));
   protected readonly weekStart = computed(() => this.firstDayOfWeek() ?? this.localeStore.firstDayOfWeek());
 
-  private readonly order = computed(() => this.format.datePattern().order as TypedOrder);
+  private readonly order = computed(() => this.format.datePattern().order as DateOrder);
   /** Bumps when a catalogue arrives or the language changes, for what is read with `instant`. */
   private readonly translations = toSignal(
     merge(this.translate.onLangChange, this.translate.onTranslationChange, this.translate.onFallbackLangChange),

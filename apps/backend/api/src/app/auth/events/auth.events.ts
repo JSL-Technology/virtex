@@ -3,8 +3,8 @@ import type { AuditedRecord } from '@virtex/shared/types';
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { OnEvent } from '@nestjs/event-emitter';
+import { ActionType } from '@virtex/shared/types';
 import { AuditTrailService } from '../../audit/audit.service';
-import { ActionType } from '../../audit/entities/audit-log.entity';
 
 export enum AuthEvents {
     LOGIN_SUCCESS = 'auth.login.success',

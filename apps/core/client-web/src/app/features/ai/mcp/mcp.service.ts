@@ -1,13 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import { Consent, McpScope } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export interface McpConsentInfo {
   clientName: string;
   redirectHost: string;
-  scopes: Array<'erp:read' | 'erp:draft'>;
+  scopes: Array<McpScope>;
 }
 
 export interface McpGrant {

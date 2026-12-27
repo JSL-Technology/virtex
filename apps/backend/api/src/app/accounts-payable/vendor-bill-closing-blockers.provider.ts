@@ -1,13 +1,14 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, Repository } from 'typeorm';
+import { VendorBillStatus } from '@virtex/shared/types';
 import {
   ClosingBlocker,
   ClosingBlockerProvider,
   ClosingPeriodQuery,
 } from '../contracts/closing-blockers/closing-blocker.contract';
 import { ClosingBlockerRegistry } from '../contracts/closing-blockers/closing-blocker.registry';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
 
 /**
  * Lo que Compras aporta al checklist de cierre de Contabilidad: facturas de proveedor sin aprobar.

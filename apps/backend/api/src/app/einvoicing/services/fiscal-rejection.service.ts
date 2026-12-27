@@ -1,13 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
-import { FiscalRejectionResolution, FiscalSubmissionRejection, UnreceivedCause } from '../entities/fiscal-submission-rejection.entity';
+import { FiscalRejectionResolution, FiscalSubmissionStatus, UnreceivedCause } from '@virtex/shared/types';
+import { FiscalSubmission } from '../entities/fiscal-submission.entity';
+import { FiscalSubmissionRejection } from '../entities/fiscal-submission-rejection.entity';
 import { FiscalAttemptKind } from '../entities/fiscal-submission-attempt.entity';
 import { FiscalRangeService } from './fiscal-range.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { AuthorityMessageView, authorityMessagesOf, fiscalNumberText, knownMarket, sequenceOfFiscalNumber, validateTaxId } from '../../markets';
-
-export { UnreceivedCause };
 
 /** A document's submission, locked, and why the authority holds no valid document for it. */
 export interface LockedUnreceived {

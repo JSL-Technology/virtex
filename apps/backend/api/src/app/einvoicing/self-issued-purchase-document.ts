@@ -1,7 +1,7 @@
 import type { PaymentSettlementKind } from '@virtex/shared/types';
-import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from '../invoices/entities/invoice-line-item.entity';
-import { TaxpayerType } from '../markets';
+import { InvoiceStatus, InvoiceType, TaxpayerType, TaxTreatment } from '@virtex/shared/types';
+import { Invoice } from '../invoices/entities/invoice.entity';
+import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import type { SelfIssuedPurchase } from '../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**

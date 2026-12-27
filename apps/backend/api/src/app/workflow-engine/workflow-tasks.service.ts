@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm';
+import { WorkflowTaskStatus, WorkflowTaskView } from '@virtex/shared/types';
 import { NotFoundError } from '../i18n/localized.exception';
 import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowInstance } from './entities/workflow-instance.entity';
-import { WorkflowTask, WorkflowTaskStatus } from './entities/workflow-task.entity';
+import { WorkflowTask } from './entities/workflow-task.entity';
 import { TaskActor, WorkflowEngineService } from './workflow-engine.service';
 import { WorkflowDirectoryService } from './workflow-directory.service';
 import { CompleteTaskDto } from './dto/workflow.dto';
@@ -52,7 +53,7 @@ export class WorkflowTasksService {
   /**
    * The tasks this person may act on (`open`), or the ones they decided recently (`done`).
    */
-  async inbox(organizationId: string, actor: TaskActor, view: 'open' | 'done' = 'open'): Promise<InboxTask[]> {
+  async inbox(organizationId: string, actor: TaskActor, view: WorkflowTaskView = 'open'): Promise<InboxTask[]> {
     const qb = this.unmanaged(organizationId);
     if (view === 'open') {
       qb.andWhere('t.status = :status', { status: WorkflowTaskStatus.OPEN }).andWhere(

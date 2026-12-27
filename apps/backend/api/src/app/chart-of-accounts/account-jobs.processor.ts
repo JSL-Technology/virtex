@@ -3,11 +3,11 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
+import { ActionType } from '@virtex/shared/types';
 import { Account } from './entities/account.entity';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { EventsGateway } from '../websockets/events.gateway';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { MergeAccountsDto } from './dto/merge-accounts.dto';
 import { LocalizedMessage } from '../i18n/localized-message';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
@@ -40,9 +40,6 @@ export class AccountJobsProcessor extends WorkerHost {
   ) {
     super();
   }
-
-
-
 
 
   async process(job: Job<MergeAccountsJobData>): Promise<LocalizedMessage> {

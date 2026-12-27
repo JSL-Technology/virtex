@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import type { AiInventoryStatus, InventoryInsightSort } from '@virtex/shared/types';
 import { EngineRunsService } from '../engine/engine-runs.service';
-import { AiInventoryStatus } from '../entities/ai-inventory-insight.entity';
 
 export interface InsightQuery {
   branchId?: string;
   warehouseId?: string;
   status?: AiInventoryStatus;
   search?: string;
-  sort?: 'risk' | 'top_sellers';
+  sort?: InventoryInsightSort;
   limit?: number;
   offset?: number;
 }

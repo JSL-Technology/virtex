@@ -1,4 +1,4 @@
-import { FiscalSubmission, FiscalSubmissionStatus } from '../../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmission } from '../../einvoicing/entities/fiscal-submission.entity';
 // The HTML path never launches Chromium, and puppeteer ships as ESM that Jest cannot require.
 jest.mock('puppeteer', () => ({ launch: jest.fn() }));
 
@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as handlebars from 'handlebars';
 import * as path from 'path';
 import { Readable } from 'stream';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { I18nService } from '../../i18n/i18n.service';
 import { StorageService } from '../../storage/storage.service';
 import { Invoice } from '../entities/invoice.entity';

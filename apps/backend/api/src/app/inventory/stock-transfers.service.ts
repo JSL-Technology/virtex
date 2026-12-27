@@ -1,8 +1,9 @@
 import { normaliseDocumentLots } from './contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import { StockTransfer, StockTransferLine, StockTransferStatus } from './entities/stock-transfer.entity';
-import { Product, ProductKind } from './entities/product.entity';
+import { ProductKind, StockDocumentStatus } from '@virtex/shared/types';
+import { StockTransfer, StockTransferLine } from './entities/stock-transfer.entity';
+import { Product } from './entities/product.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { StockLedgerService } from './stock-ledger.service';
 import { SaveStockTransferDto, StockTransferQueryDto } from './dto/stock-transfer.dto';
@@ -66,7 +67,7 @@ export class StockTransfersService {
       order: { lines: { id: 'ASC' } },
     });
     if (!transfer) throw new NotFoundError('inventory.transfer_not_found');
-    const draft = transfer.status === StockTransferStatus.DRAFT;
+    const draft = transfer.status === StockDocumentStatus.DRAFT;
     const lines = [];
     for (const line of transfer.lines) {
       const { product, ...rest } = line;
@@ -104,7 +105,7 @@ export class StockTransfersService {
           fromWarehouseId: dto.fromWarehouseId,
           toWarehouseId: dto.toWarehouseId,
           notes: dto.notes?.trim() || null,
-          status: StockTransferStatus.DRAFT,
+          status: StockDocumentStatus.DRAFT,
           createdByUserId: actorUserId,
           lines: dto.lines.map((line) => ({
             productId: line.productId,
@@ -145,7 +146,7 @@ export class StockTransfersService {
   async cancel(id: string, organizationId: string): Promise<StockTransferView> {
     await this.dataSource.transaction(async (manager) => {
       const transfer = await this.lockDraft(manager, id, organizationId);
-      transfer.status = StockTransferStatus.CANCELLED;
+      transfer.status = StockDocumentStatus.CANCELLED;
       await manager.save(transfer);
     });
     return this.findOne(id, organizationId);
@@ -191,7 +192,7 @@ export class StockTransfersService {
         }
       }
 
-      transfer.status = StockTransferStatus.POSTED;
+      transfer.status = StockDocumentStatus.POSTED;
       transfer.postedAt = new Date();
       transfer.postedByUserId = actorUserId;
       await manager.save(transfer);
@@ -208,7 +209,7 @@ export class StockTransfersService {
       .setLock('pessimistic_write')
       .getOne();
     if (!transfer) throw new NotFoundError('inventory.transfer_not_found');
-    if (transfer.status !== StockTransferStatus.DRAFT) {
+    if (transfer.status !== StockDocumentStatus.DRAFT) {
       throw new ConflictError('inventory.transfer_not_draft', { number: transfer.number });
     }
     return transfer;

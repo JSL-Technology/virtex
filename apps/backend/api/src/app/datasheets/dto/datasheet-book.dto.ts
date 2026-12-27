@@ -13,9 +13,9 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { DatasheetMode } from '@virtex/shared/types';
 import { IsSheetCells, IsSheetSnapshot } from './sheet-cells.validator';
 import { SheetCells, SheetSnapshot } from '../entities/datasheet-sheet.entity';
-import { DatasheetMode } from '../entities/datasheet-book.entity';
 
 /**
  * What a client may write on a datasheet book, and nothing else.

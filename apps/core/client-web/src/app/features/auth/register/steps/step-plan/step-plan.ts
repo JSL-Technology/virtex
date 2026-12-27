@@ -5,12 +5,13 @@ import { TranslateService } from '@ngx-translate/core';
 import { RouterModule } from '@angular/router';
 import { LucideAngularModule, Rocket, Check, AlertCircle, Minus } from 'lucide-angular';
 import { BillingService } from '../../../../../core/services/billing';
-import { annualSavingPercent, formatPlanPrice, type BillingPeriod, type PlanLimit } from '../../../../../core/models/plan.model';
+import { annualSavingPercent, formatPlanPrice, type PlanLimit } from '../../../../../core/models/plan.model';
 import { CountryService } from '../../../../../core/services/country.service';
 import { LanguageService } from '../../../../../core/services/language';
 import { TranslateModule, translateOrLiteral } from '@virtex/shared/ui-i18n';
 import { PlanLimitPipe } from '../../../../../shared/pipes/plan-limit.pipe';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { BillingPeriod } from '@virtex/shared/types';
 
 interface DisplayPlan {
   id: string; // slug

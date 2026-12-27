@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, OfflinePolicyField } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { CountryPackService } from '../../../../core/api/country-pack.service';
 import { AuthService } from '../../../../core/services/auth';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
-import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { VxBadgeComponent, type VxTone } from '../../../../shared/components/badge';
 import { FiscalDocumentTypeView, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
-import { OfflinePolicy, OfflinePolicyField, OfflinePolicyView, OfflineTillsService, SigningDevice, tillNameOf } from '../../data/offline-tills.service';
+import { OfflinePolicy, OfflinePolicyView, OfflineTillsService, SigningDevice, tillNameOf } from '../../data/offline-tills.service';
 import { DeviceAct, OfflineTillDialogComponent } from './offline-till-dialog.component';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
@@ -185,7 +185,7 @@ export class OfflineTillsCardComponent implements OnInit {
     return !!device.leaseExpiresAt && Date.parse(device.leaseExpiresAt) > Date.now();
   }
 
-  protected toneOf(device: SigningDevice): 'ok' | 'warning' | 'danger' | 'neutral' {
+  protected toneOf(device: SigningDevice): VxTone {
     if (device.status === 'AUTHORIZED') return 'ok';
     if (device.status === 'PENDING') return 'warning';
     return this.maySign(device) ? 'danger' : 'neutral';

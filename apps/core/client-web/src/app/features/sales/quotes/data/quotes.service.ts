@@ -1,11 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import { Consent, QuoteStatusValue } from '@virtex/shared/types';
 import { environment } from '../../../../../environments/environment';
 import { InvoicePreview } from '../../../../core/services/invoices';
-
-export type QuoteStatus = 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'INVOICED' | 'CANCELLED';
 
 export interface QuoteLine {
   id?: string;
@@ -27,7 +25,7 @@ export interface QuoteLine {
 export interface Quote {
   id: string;
   quoteNumber: string;
-  status: QuoteStatus;
+  status: QuoteStatusValue;
   /** Draft or sent, past its validity date. */
   expired: boolean;
   customer: { id: string; companyName?: string; name?: string } | null;
@@ -96,7 +94,7 @@ export class QuotesService {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/sales/quotes`;
 
-  list(status?: QuoteStatus, branchId?: string | null): Observable<Quote[]> {
+  list(status?: QuoteStatusValue, branchId?: string | null): Observable<Quote[]> {
     let params = new HttpParams();
     if (status) params = params.set('status', status);
     if (branchId) params = params.set('branchId', branchId);

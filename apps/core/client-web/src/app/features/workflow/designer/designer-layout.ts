@@ -1,14 +1,14 @@
 import { EnvironmentInjector, Type, createEnvironmentInjector } from '@angular/core';
 import { EFLayoutDirection, FLayoutEngine, provideFLayout } from '@foblex/flow';
+import type { WorkflowLayoutDirection } from '@virtex/shared/types';
 import { WorkflowGraphEdge, WorkflowGraphNode, WorkflowPoint } from '../data/workflow.service';
 import { NODE_HEIGHT, NODE_WIDTH } from './designer-store';
 
 export type LayoutEngineName = 'dagre' | 'elk';
-export type LayoutDirection = 'LR' | 'TB';
 
 export interface LayoutRequest {
   engine: LayoutEngineName;
-  direction: LayoutDirection;
+  direction: WorkflowLayoutDirection;
   nodeGap?: number;
   layerGap?: number;
   /** Measured sizes from the canvas; the default card size otherwise. */

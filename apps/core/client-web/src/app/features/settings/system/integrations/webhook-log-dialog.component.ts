@@ -1,16 +1,16 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, WebhookDeliveryStatus, WebhookDeliveryStatusValue } from '@virtex/shared/types';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { Observable } from 'rxjs';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
-import { DeliveryAttempt, DeliveryDetail, DeliveryPage, DeliveryStatus, DeliveryView, IntegrationsService, WebhookView } from '../../data/integrations.service';
+import { DeliveryAttempt, DeliveryDetail, DeliveryPage, DeliveryView, IntegrationsService, WebhookView } from '../../data/integrations.service';
 import { EVENT_LABELS, FAILURE_LABELS } from './integration-labels';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
-const TONES: Record<DeliveryStatus, VxTone> = { PENDING: 'info', DELIVERED: 'ok', FAILED: 'danger' };
+const TONES: Record<WebhookDeliveryStatusValue, VxTone> = { PENDING: 'info', DELIVERED: 'ok', FAILED: 'danger' };
 /** The product sends within five seconds: until what is new has been tried, the list looks again. */
 const LOOK_AGAIN_MS = 3_000;
 
@@ -35,10 +35,10 @@ export class WebhookLogDialogComponent implements OnInit {
   readonly dismissed = output<void>();
 
   protected readonly tones = TONES;
-  protected readonly statuses: DeliveryStatus[] = ['PENDING', 'DELIVERED', 'FAILED'];
+  protected readonly statuses: WebhookDeliveryStatusValue[] = Object.values(WebhookDeliveryStatus);
   protected readonly k = composeKey;
 
-  protected readonly status = signal<DeliveryStatus | null>(null);
+  protected readonly status = signal<WebhookDeliveryStatusValue | null>(null);
   /** Somebody went on to older ones: the newest are not asked again under them. */
   private readonly further = signal(false);
   protected readonly newestRead = refreshable(() => this.page(null), {
@@ -95,7 +95,7 @@ export class WebhookLogDialogComponent implements OnInit {
   }
 
   protected filter(status: string): void {
-    this.status.set((status || null) as DeliveryStatus | null);
+    this.status.set((status || null) as WebhookDeliveryStatusValue | null);
     this.close();
     this.load();
   }

@@ -1,5 +1,6 @@
 import { EntityManager } from 'typeorm';
-import { Invoice, InvoiceType } from './entities/invoice.entity';
+import { InvoiceType } from '@virtex/shared/types';
+import { Invoice } from './entities/invoice.entity';
 import { InvoicesService } from './invoices.service';
 
 /**

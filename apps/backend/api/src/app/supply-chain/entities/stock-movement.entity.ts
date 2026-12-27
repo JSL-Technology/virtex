@@ -1,32 +1,10 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, Index } from 'typeorm';
+import type { StockMovementType } from '@virtex/shared/types';
 import { StockLot } from '../../inventory/entities/stock-lot.entity';
 import { Product } from '../../inventory/entities/product.entity';
 import { Warehouse } from './warehouse.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-export type StockMovementType =
-  /** What the company held when its books were opened, or when a product was created holding it. */
-  | 'OPENING'
-  | 'PURCHASE_RECEIPT'
-  /** Goods back to the supplier, or a purchase undone (a voided vendor bill). */
-  | 'PURCHASE_RETURN'
-  | 'SALE_DISPATCH'
-  /** Goods back from a customer: a credit note that restocks. */
-  | 'SALE_RETURN'
-  | 'ADJUSTMENT'
-  /**
-   * A change in what the goods are worth with no goods moving: a new unit cost set by an
-   * adjustment. Quantity 0; `value` carries the amount, so the kardex explains every change in the
-   * inventory's value and not only in its quantity.
-   */
-  | 'REVALUATION'
-  | 'TRANSFER_OUT'
-  | 'TRANSFER_IN'
-  /** A component consumed by a production report (`source_type = 'production_report'`). */
-  | 'PRODUCTION_ISSUE'
-  /** The finished good a production report brought in, carrying its components' value. */
-  | 'PRODUCTION_RECEIPT';
 
 /**
  * Audit trail of every quantity change for a product — the stock ledger (kardex).
@@ -94,7 +72,7 @@ export class StockMovement {
   @Column({ type: 'decimal', precision: 18, scale: 2, nullable: true, transformer: numericTransformer })
   value: number | null;
 
-  @Column()
+  @Column({ type: 'varchar' })
   type: StockMovementType;
 
   /** The human reference: the order number, the invoice number. */

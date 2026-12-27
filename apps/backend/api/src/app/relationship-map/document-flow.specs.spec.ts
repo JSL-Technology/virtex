@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { DataSource } from 'typeorm';
-import { FLOW_DOCUMENT_TYPES, isFlowDocumentType } from './contracts/document-flow.contracts';
+import { FlowDocumentType } from '@virtex/shared/types';
+import { isFlowDocumentType } from './contracts/document-flow.contracts';
 import { DocumentFlowCatalog } from './document-flow.catalog';
 import { EDGE_SPECS, NODE_SPECS, STATUS_MAPS, statusKindOf } from './document-flow.specs';
 
@@ -30,7 +31,7 @@ describe('relationship map registry', () => {
 
   it('resolves every node and edge spec against the live entities', () => {
     expect(catalog.problems()).toEqual([]);
-    expect(catalog.nodes()).toHaveLength(FLOW_DOCUMENT_TYPES.length);
+    expect(catalog.nodes()).toHaveLength(Object.values(FlowDocumentType).length);
     expect(catalog.edges()).toHaveLength(EDGE_SPECS.length);
   });
 
@@ -41,7 +42,7 @@ describe('relationship map registry', () => {
   });
 
   it('declares one spec per document type, keyed consistently', () => {
-    for (const type of FLOW_DOCUMENT_TYPES) {
+    for (const type of Object.values(FlowDocumentType)) {
       expect(NODE_SPECS[type].type).toBe(type);
       expect(NODE_SPECS[type].typeKey).toBe(`relationship_map.doc.${type.toLowerCase()}`);
     }

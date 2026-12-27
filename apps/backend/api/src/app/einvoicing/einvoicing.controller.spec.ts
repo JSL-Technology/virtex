@@ -1,8 +1,8 @@
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { PERMISSIONS_KEY } from '../security/decorators/permissions.constants';
 import { PERMISSIONS } from '../shared/permissions';
 import { EinvoicingController } from './einvoicing.controller';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from './entities/fiscal-document-event.entity';
-import { FiscalSubmissionStatus } from './entities/fiscal-submission.entity';
 
 /**
  * QA-15: what the screen that voids unused numbers reads — the stretch as the authority writes it,

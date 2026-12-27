@@ -1,11 +1,12 @@
 import * as crypto from 'crypto';
+import { InvoiceType } from '@virtex/shared/types';
 import {
   AfipBuilder,
   AfipBuildInput,
   loginTicketRequest,
   signLoginTicket,
 } from './afip.builder';
-import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
+import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { Customer } from '../../../customers/entities/customer.entity';
 

@@ -1,15 +1,4 @@
-/**
- * A supplier's fiscal classification: the fact that decides what is withheld when we pay them.
- *
- * The same five values the customer record carries, because withholding regimes are written
- * against one set of classifications regardless of which side of the transaction a party is on.
- */
-export type SupplierTaxpayerType =
-  | 'INDIVIDUAL'
-  | 'COMPANY'
-  | 'WITHHOLDING_AGENT'
-  | 'GOVERNMENT'
-  | 'FOREIGN';
+import type { SupplierBankAccountTypeValue, SupplierStatusValue, TaxpayerTypeValue } from '@virtex/shared/types';
 
 export interface Supplier {
   id: string;
@@ -36,14 +25,14 @@ export interface Supplier {
    *
    * Null means unclassified, and nothing is withheld automatically.
    */
-  taxpayerType?: SupplierTaxpayerType | null;
+  taxpayerType?: TaxpayerTypeValue | null;
   /** The tax regime of its own they are under, by a code of the market's; null under the ordinary one. */
   taxRegime?: string | null;
   /** Commercial terms (CMP-17). */
   paymentTermDays?: number | null;
   currencyCode?: string | null;
   defaultExpenseAccountId?: string | null;
-  status?: 'ACTIVE' | 'BLOCKED';
+  status?: SupplierStatusValue;
   blockedReason?: string | null;
   organizationId: string;
   createdAt: Date;
@@ -55,7 +44,7 @@ export interface SupplierBankAccount {
   id: string;
   bankName: string;
   accountHolder: string | null;
-  accountType: 'CHECKING' | 'SAVINGS';
+  accountType: SupplierBankAccountTypeValue;
   accountLast4: string;
   currencyCode: string | null;
   swift: string | null;

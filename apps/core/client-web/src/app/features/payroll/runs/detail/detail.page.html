@@ -238,7 +238,7 @@
                               <tr>
                                 <td>{{ line.conceptName }}</td>
                                 <td class="text-tertiary">
-                                  {{ 'payroll.concepts.type_label.' + line.kind | translate }}
+                                  {{ lineKindKey(line.kind) | translate }}
                                 </td>
                                 <td class="numeric"><vx-amount [value]="line.amount" /></td>
                               </tr>

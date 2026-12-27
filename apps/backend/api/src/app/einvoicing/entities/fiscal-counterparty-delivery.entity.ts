@@ -1,28 +1,7 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { CounterpartyDeliveryStatus } from '@virtex/shared/types';
 import { FiscalDocumentEvent } from './fiscal-document-event.entity';
 import { FiscalSubmission } from './fiscal-submission.entity';
-
-/**
- * Where a delivery to the counterparty's own electronic service stands: a filed document to its
- * buyer (audit 2026-12-12, N-01), or the company's verdict on a received one to its issuer (QA-16).
- *
- * | Status | Meaning |
- * |---|---|
- * | `PENDING` | Due to be sent, now or at `nextAttemptAt` |
- * | `DELIVERED` | The counterparty's service acknowledged it as received |
- * | `NOT_RECEIVED` | The counterparty's service answered that it did not receive it, with a reason code where it gives one |
- * | `NOT_ELECTRONIC` | The counterparty is not in the authority's directory: a buyer gets the printed representation |
- * | `SKIPPED` | Nothing to deliver to in this environment (no directory, no buyer identifier) |
- * | `FAILED` | Every attempt failed; surfaced for a person to look at, and retryable on demand |
- */
-export enum CounterpartyDeliveryStatus {
-  PENDING = 'PENDING',
-  DELIVERED = 'DELIVERED',
-  NOT_RECEIVED = 'NOT_RECEIVED',
-  NOT_ELECTRONIC = 'NOT_ELECTRONIC',
-  SKIPPED = 'SKIPPED',
-  FAILED = 'FAILED',
-}
 
 @Entity({ name: 'fiscal_counterparty_deliveries' })
 @Check(

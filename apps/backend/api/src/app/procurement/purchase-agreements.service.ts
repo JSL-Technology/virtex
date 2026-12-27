@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { PurchaseAgreement, PurchaseAgreementLine, PurchaseAgreementStatus } from './entities/purchase-agreement.entity';
+import { PurchaseAgreementStatus, PurchaseOrderStatus } from '@virtex/shared/types';
+import { PurchaseAgreement, PurchaseAgreementLine } from './entities/purchase-agreement.entity';
 import { assertSuppliersOpen } from '../suppliers/contracts/open-supplier';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { CreateAgreementDto, ReleaseAgreementDto } from './dto/purchase-agreement.dto';
@@ -34,7 +35,7 @@ export type AgreementView = AgreementRow & {
   usage: AgreementLineUsage[];
   usedAmount: number;
   remainingAmount: number | null;
-  releases: Array<{ id: string; number: string; status: string; total: number; orderDate: string }>;
+  releases: Array<{ id: string; number: string; status: PurchaseOrderStatus; total: number; orderDate: string }>;
 };
 
 /**
@@ -269,7 +270,7 @@ export class PurchaseAgreementsService {
   private async view(manager: EntityManager, id: string, organizationId: string): Promise<AgreementView> {
     const agreement = await this.load(manager, id, organizationId);
     const usedAmount = await this.usedAmount(manager, agreement);
-    const releases: Array<{ id: string; number: string; status: string; total: string; order_date: string }> = await manager.query(
+    const releases: Array<{ id: string; number: string; status: PurchaseOrderStatus; total: string; order_date: string }> = await manager.query(
       `SELECT "id", "number", "status", "total", "order_date" FROM "purchase_orders"
         WHERE "agreement_id" = $1 AND "organization_id" = $2 ORDER BY "created_at"`,
       [id, organizationId],

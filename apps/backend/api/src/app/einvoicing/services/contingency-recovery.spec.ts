@@ -1,4 +1,4 @@
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { OwedBacklog, queuedBefore, RECOVERY_PROBES, RecoveryGate, recoveryPerPass } from './contingency-recovery';
 
 /**

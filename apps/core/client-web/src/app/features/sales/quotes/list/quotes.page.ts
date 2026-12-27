@@ -12,18 +12,19 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { CanOpenDirective } from '../../../../core/modules/can-open.directive';
-import { Quote, QuoteStatus, QuotesService } from '../data/quotes.service';
+import { Quote, QuotesService } from '../data/quotes.service';
 import { RowLinkDirective } from '../../../../shared/directives/row-link.directive';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
 import { InboundMailInboxComponent } from '../../../inbound-mail/inbound-mail-inbox.component';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { QuoteStatus, QuoteStatusValue } from '@virtex/shared/types';
 import { rowSections } from '../../../../shared/components/action-bar';
 import { quoteActions } from '../data/quote.actions';
 import { VxEmptyStateComponent } from '../../../../shared/components/feedback';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /** The colour each state carries. Expired overrides the stored state: it is what matters. */
-export const QUOTE_TONE: Record<QuoteStatus, VxTone> = {
+export const QUOTE_TONE: Record<QuoteStatusValue, VxTone> = {
   DRAFT: 'draft',
   SENT: 'info',
   ACCEPTED: 'ok',
@@ -31,8 +32,6 @@ export const QUOTE_TONE: Record<QuoteStatus, VxTone> = {
   INVOICED: 'ok',
   CANCELLED: 'danger',
 };
-
-export const QUOTE_STATUSES: QuoteStatus[] = ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED', 'INVOICED', 'CANCELLED'];
 
 /**
  * Sales quotes (QA M-09: «Nueva cotización» led to «módulo en construcción»; the screens did not
@@ -70,13 +69,13 @@ export class QuotesPage implements OnInit {
   private readonly quotes = inject(QuotesService);
 
   protected readonly PlusCircleIcon = PlusCircle;
-  protected readonly statuses = QUOTE_STATUSES;
+  protected readonly statuses = Object.values(QuoteStatus);
 
   protected readonly rowsRead = refreshable(() => this.quotes.list(this.filter() ?? undefined, this.branchFilter()), {
     failed: 'sales.quotes.load_failed',
   });
   readonly rows = computed<Quote[]>(() => this.rowsRead.value() ?? []);
-  readonly filter = signal<QuoteStatus | null>(null);
+  readonly filter = signal<QuoteStatusValue | null>(null);
   /** Empty: every branch the person may see. */
   readonly branchFilter = signal<string | null>(null);
   protected readonly branches = inject(BranchesService);
@@ -91,7 +90,7 @@ export class QuotesPage implements OnInit {
     this.rowsRead.load();
   }
 
-  setFilter(status: QuoteStatus | null): void {
+  setFilter(status: QuoteStatusValue | null): void {
     this.filter.set(status);
     this.rowsRead.load();
   }

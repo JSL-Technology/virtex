@@ -4,7 +4,6 @@ import {
   FileWindow,
   OBJECT_URL_LIFETIME_MS,
   fileFromResponse,
-  inertType,
   safeFileName,
   saveFile,
   showFile,
@@ -60,27 +59,6 @@ function fakeWindow(options: { tab?: 'opens' | 'blocked' } = {}) {
 }
 
 const file = (type: string, fileName = 'factura.pdf'): DownloadedFile => ({ blob: new Blob(['%PDF-1.7'], { type }), fileName });
-
-describe('inertType', () => {
-  it.each([
-    ['image/png', 'image/png'],
-    ['image/jpeg', 'image/jpeg'],
-    ['image/webp', 'image/webp'],
-    ['image/gif', 'image/gif'],
-    ['image/avif', 'image/avif'],
-    ['application/pdf', 'application/pdf'],
-    ['Application/PDF; name="x"', 'application/pdf'],
-  ])('shows %s as %s', (type, inert) => {
-    expect(inertType(type)).toBe(inert);
-  });
-
-  it.each(['text/html', 'image/svg+xml', 'application/xml', 'text/xml', 'application/xhtml+xml', 'application/octet-stream', 'text/plain', '', null, undefined])(
-    'does not show %p',
-    (type) => {
-      expect(inertType(type)).toBeNull();
-    },
-  );
-});
 
 describe('safeFileName', () => {
   it('keeps the whole name and makes its separators plain', () => {

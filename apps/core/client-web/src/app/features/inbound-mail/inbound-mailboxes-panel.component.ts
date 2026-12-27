@@ -2,14 +2,12 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Copy, RefreshCw } from 'lucide-angular';
 import { Observable } from 'rxjs';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, INBOUND_MAIL_PURPOSES, InboundMailPurpose } from '@virtex/shared/types';
 import { ConsequencesService } from '../../core/consequences/consequences.service';
 import { NotificationService } from '../../core/services/notification';
 import { AuthService } from '../../core/services/auth';
-import { InboundMailbox, InboundMailPurpose, InboundMailService } from './inbound-mail.service';
+import { InboundMailbox, InboundMailService } from './inbound-mail.service';
 import { refreshable } from '../../core/http/reads/refreshable';
-
-const PURPOSES: InboundMailPurpose[] = ['BILLS', 'ORDERS'];
 
 /**
  * The company's mail addresses: one for supplier bills, one for customer orders. Suppliers and
@@ -30,7 +28,7 @@ export class InboundMailboxesPanelComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly auth = inject(AuthService);
 
-  readonly purposes = PURPOSES;
+  readonly purposes = INBOUND_MAIL_PURPOSES;
   private readonly mailboxesRead = refreshable(() => this.api.mailboxes());
   /** The addresses are a secret: only who manages them sees the panel, and only once they were read. */
   readonly canManage = computed(() => this.auth.hasPermissions(['inbound_mail:manage']) && this.mailboxesRead.state() !== 'failed');

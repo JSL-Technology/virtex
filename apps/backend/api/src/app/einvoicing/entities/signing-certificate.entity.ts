@@ -1,4 +1,5 @@
 import { Check, Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, Index, ManyToOne, JoinColumn } from 'typeorm';
+import type { CertificateHolderKind } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
 
 /**
@@ -90,7 +91,7 @@ export class SigningCertificate {
 
   /** `company` (issued to the RNC) or `person` (issued to a cédula). */
   @Column({ name: 'holder_kind', type: 'varchar', length: 16, nullable: true })
-  holderKind?: 'company' | 'person' | null;
+  holderKind?: CertificateHolderKind | null;
 
   @Column({ name: 'issuer_common_name', type: 'varchar', length: 255, nullable: true })
   issuerCommonName?: string | null;

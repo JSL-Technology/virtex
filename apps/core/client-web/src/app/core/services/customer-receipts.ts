@@ -1,10 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent, type PaymentSettlementKind, type ReceiptSettlementKind } from '@virtex/shared/types';
+import { Consent, type PaymentSettlementKind, type ReceiptSettlementKind, CustomerPaymentStatusValue } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
-
-export type CustomerPaymentStatus = 'POSTED' | 'VOID';
 
 export interface CustomerReceiptLine {
   invoiceId: string;
@@ -31,7 +29,7 @@ export interface CustomerReceipt {
   unappliedAmount: number;
   /** Drawn from what the customer had already paid ahead. */
   advanceAppliedAmount: number;
-  status: CustomerPaymentStatus;
+  status: CustomerPaymentStatusValue;
   /** How it settled; `paymentMethodCode` says which of the company's own methods it was, if it said. */
   paymentMethod: ReceiptSettlementKind;
   paymentMethodCode: string | null;

@@ -29,6 +29,8 @@
 /** The order of day, month and year in a date written with numbers. */
 export const DATE_ORDERS = ['DMY', 'MDY', 'YMD'] as const;
 export type DateOrder = (typeof DATE_ORDERS)[number];
+/** One of the three parts an order puts in a row. */
+export type DatePart = 'D' | 'M' | 'Y';
 
 /** What goes between the day, the month and the year. */
 export const DATE_SEPARATORS = ['/', '-', '.'] as const;
@@ -142,7 +144,7 @@ export function writeNumericDate(pieces: { day: string; month: string; year: str
   const byLetter = { D: pieces.day, M: pieces.month, Y: pieces.year };
   return order
     .split('')
-    .map((letter) => byLetter[letter as 'D' | 'M' | 'Y'])
+    .map((letter) => byLetter[letter as DatePart])
     .join(separator);
 }
 

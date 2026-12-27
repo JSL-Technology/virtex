@@ -1,5 +1,4 @@
 import { Organization } from '../../organizations/entities/organization.entity';
-import { TaxpayerType } from '../../markets';
 import {
   Check,
   Column,
@@ -11,13 +10,10 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { SupplierStatus, TaxpayerType } from '@virtex/shared/types';
 
 // One supplier per tax id in an organization (audit 2026-11-07, CMP-03). `tax_id_key` is kept by a
 // trigger from `taxId` (letters and digits, upper case), so a dash or a space cannot make two.
-export enum SupplierStatus {
-  ACTIVE = 'ACTIVE',
-  BLOCKED = 'BLOCKED',
-}
 
 @Index('UQ_suppliers_org_tax_id_key', ['organizationId', 'taxIdKey'], { unique: true, where: '"tax_id_key" IS NOT NULL' })
 @Check('CHK_suppliers_payment_term_days', `"payment_term_days" IS NULL OR ("payment_term_days" >= 0 AND "payment_term_days" <= 365)`)

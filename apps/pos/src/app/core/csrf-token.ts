@@ -3,8 +3,7 @@
  * speaks the same double-submit protocol: production issues `__Host-XSRF-TOKEN`, local plain-HTTP
  * dev falls back to `XSRF-TOKEN`.
  */
-const CSRF_COOKIE_NAMES = ['__Host-XSRF-TOKEN', 'XSRF-TOKEN'] as const;
-
+import { CSRF_COOKIE_NAMES } from '@virtex/shared/types';
 export function readCsrfCookie(): string | null {
   if (typeof document === 'undefined') return null;
   for (const name of CSRF_COOKIE_NAMES) {

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, shareReplay } from 'rxjs';
+import type { IdentityDocumentHolder, IdentityDocumentRequirement, IdentityDocumentUse } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 
 /**
@@ -24,8 +25,8 @@ export interface IdentityDocumentTypeOption {
   labelVerbatim: string | null;
   example: string | null;
   pattern: string;
-  requirement: 'required' | 'optional';
-  appliesTo: 'individual' | 'company' | 'both';
+  requirement: IdentityDocumentRequirement;
+  appliesTo: IdentityDocumentHolder;
   isDefault: boolean;
 }
 
@@ -61,8 +62,8 @@ export class IdentityDocumentsService {
    */
   list(
     filters: {
-      appliesTo?: 'individual' | 'company' | 'both';
-      usedFor?: 'payroll' | 'invoicing' | 'registration';
+      appliesTo?: IdentityDocumentHolder;
+      usedFor?: IdentityDocumentUse;
     } = {},
   ): Observable<IdentityDocumentTypeOption[]> {
     const key = `${filters.appliesTo ?? ''}|${filters.usedFor ?? ''}`;

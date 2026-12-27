@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
+import { FiscalSubmissionStatus, UNSETTLED_SUBMISSION_STATUSES } from '@virtex/shared/types';
 import { ClusterGauges } from '../../shared/observability/cluster-gauges';
 import { processIsEnding } from '../../shared/process/ending';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
@@ -8,9 +9,7 @@ import { forEachTenant } from '../../shared/tenancy/tenant-job';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
 import { externalEffectAllowed, ExternalEffect } from '../../config/external-effects';
 import { DueCursor, FiscalSubmissionService, foundAuthorityUnreachable } from './fiscal-submission.service';
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { OwedBacklog, RECOVERY_PROBES, RecoveryGate } from './contingency-recovery';
-import { UNSETTLED_STATUSES } from './fiscal-metrics';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 /** Documents read per query; a tenant with more due is read again in the same pass. */
@@ -217,7 +216,7 @@ export class FiscalSubmissionReconciler {
          FROM fiscal_submissions
         WHERE organization_id = $1 AND status = ANY($2)
         GROUP BY country_code, status`,
-      [organizationId, [...UNSETTLED_STATUSES]],
+      [organizationId, [...UNSETTLED_SUBMISSION_STATUSES]],
     );
     for (const row of rows) {
       const key = `${row.country_code}|${row.status}`;

@@ -1,4 +1,5 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnSalesRecord } from '../../contracts';
+import { CONSUMER_INVOICES, CREDIT_NOTES, NOTES } from '../documents/comprobante-types';
 import { declaredSales } from './declared-sales';
 import { electronicIssuerDispensation } from './electronic-issuer-dispensation';
 import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
@@ -56,11 +57,6 @@ export const FORMAT_607_BOXES = [
 
 /** Norma General 10-18: from July 2018, a factura de consumo is a 607 line from this amount up. */
 export const CONSUMER_INVOICE_THRESHOLD = 250_000;
-/** Facturas de consumo: the paper B02 and the electronic E32. */
-const CONSUMER_TYPES = new Set(['B02', 'E32']);
-/** Notes, which modify a comprobante: debit B03 / E33, credit B04 / E34. */
-const NOTE_TYPES = new Set(['B03', 'E33', 'B04', 'E34']);
-const CREDIT_NOTE_TYPES = new Set(['B04', 'E34']);
 
 export const sales607: MarketReturnFiling = {
   code: '607',
@@ -117,7 +113,7 @@ export const consumerInvoices607: MarketReturnFiling = {
   dispensation: (facts) => simplifiedRegimeDispensation('607-FC', facts),
   async build(dataset: ReturnDataset) {
     const consumer = declaredSales(await dataset.sales()).declared.filter((sale) =>
-      CONSUMER_TYPES.has(typeOf(sale.fiscalNumber, sale.documentType)),
+      CONSUMER_INVOICES.has(typeOf(sale.fiscalNumber, sale.documentType)),
     );
     const sum = (pick: (sale: ReturnSalesRecord) => number) => money(round2(consumer.reduce((total, sale) => total + pick(sale), 0)));
     const belowThreshold = consumer.filter((sale) => sale.netAmount < CONSUMER_INVOICE_THRESHOLD).length;
@@ -154,7 +150,7 @@ export function typeOf(fiscalNumber: string, recorded: string | null): string {
 
 /** A factura de consumo under the threshold: declared in the summary, not as a line. */
 function isSummarised(sale: ReturnSalesRecord, types: ReadonlyMap<string, string>): boolean {
-  return CONSUMER_TYPES.has(types.get(sale.fiscalNumber) ?? '') && sale.netAmount < CONSUMER_INVOICE_THRESHOLD;
+  return CONSUMER_INVOICES.has(types.get(sale.fiscalNumber) ?? '') && sale.netAmount < CONSUMER_INVOICE_THRESHOLD;
 }
 
 /** The 607 field numbers a line cannot be filed without, as the DGII's tool validates them. */
@@ -163,14 +159,14 @@ function missingFields(sale: ReturnSalesRecord, types: ReadonlyMap<string, strin
   const type = types.get(sale.fiscalNumber) ?? '';
   const modifiedType = sale.modifiedFiscalNumber ? typeOf(sale.modifiedFiscalNumber, null) : '';
   const identificationWaived =
-    NOTE_TYPES.has(type) && CONSUMER_TYPES.has(modifiedType) && sale.netAmount < CONSUMER_INVOICE_THRESHOLD;
+    NOTES.has(type) && CONSUMER_INVOICES.has(modifiedType) && sale.netAmount < CONSUMER_INVOICE_THRESHOLD;
   const taxId = identificationOf(sale).id;
   if (!identificationWaived && (!taxId || taxId === '00000000000')) fields.push(1);
-  if (NOTE_TYPES.has(type) && !sale.modifiedFiscalNumber) fields.push(4);
+  if (NOTES.has(type) && !sale.modifiedFiscalNumber) fields.push(4);
   if (!incomeTypeDigit(sale.fiscalAttributes['tipoIngreso'])) fields.push(5);
   if (round2(sale.netAmount) < round2(sale.taxAmount)) fields.push(8);
   const settled = Object.values(sale.settlement).reduce((total, amount) => total + amount, 0);
-  if (!CREDIT_NOTE_TYPES.has(type) && round2(settled) <= 0) fields.push(17);
+  if (!CREDIT_NOTES.has(type) && round2(settled) <= 0) fields.push(17);
   return fields;
 }
 

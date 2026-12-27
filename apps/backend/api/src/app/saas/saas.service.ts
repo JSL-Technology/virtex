@@ -12,15 +12,14 @@ import { UsageMetric } from './entities/usage-metric.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { ConfigService } from '@nestjs/config';
 import { SaasResource } from './enums/saas-resource.enum';
-import { QuotaPeriod } from './enums/quota-period.enum';
 import { SAAS_FEATURE_KEYS, SAAS_PLANS, minorUnitFactor, saasBaseCurrency, type PlanConfig, type SaasFeatureKey } from './saas.config';
-import type { BillingPeriod } from './enums/billing-period.enum';
 import {
   SaasLimitReachedException,
   SaasFeatureNotEnabledException,
   SaasNoPlanException,
 } from './exceptions/saas-exception';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { BillingPeriod, QuotaPeriod } from '@virtex/shared/types';
 import { UsageMetricRepository } from './repositories/usage-metric.repository';
 import { MetricsService } from '../metrics/metrics.service';
 import { SaasCacheKeyFactory } from './utils/saas-cache-key.factory';
@@ -699,7 +698,7 @@ export class SaasService implements OnModuleInit {
   async quota(organizationId: string, resource: SaasResource): Promise<ResourceQuota | null> {
     const row = (await this.getUsage(organizationId)).find(
       (entry) => entry.resource === resource && entry.type === 'numeric',
-    ) as { used: number; limit: number; isUnlimited: boolean; period: string } | undefined;
+    ) as { used: number; limit: number; isUnlimited: boolean; period: QuotaPeriod } | undefined;
     if (!row) return null;
     return {
       used: Number(row.used ?? 0),

@@ -17,17 +17,14 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Supplier } from '../../../core/models/supplier.model';
-import {
-  AccountsPayableService,
-  VendorDebitNoteRow,
-  VendorDebitNoteStatus,
-} from '../../../core/services/accounts-payable';
+import { AccountsPayableService, VendorDebitNoteRow } from '../../../core/services/accounts-payable';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { VendorDebitNoteStatusValue } from '@virtex/shared/types';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
-export const DEBIT_NOTE_TONE: Record<VendorDebitNoteStatus, VxTone> = { POSTED: 'ok', VOIDED: 'neutral' };
+export const DEBIT_NOTE_TONE: Record<VendorDebitNoteStatusValue, VxTone> = { POSTED: 'ok', VOIDED: 'neutral' };
 
 /**
  * Debit notes to suppliers (audit H-19): goods sent back, a price corrected, a rebate agreed —
@@ -109,7 +106,7 @@ export class VendorDebitNotesPage implements OnInit {
   readonly page = signal(1);
   readonly limit = signal(50);
   readonly supplierFilter = signal<string | null>(null);
-  readonly statusFilter = signal<VendorDebitNoteStatus | ''>('');
+  readonly statusFilter = signal<VendorDebitNoteStatusValue | ''>('');
   readonly branchFilter = signal<string | null>(null);
   readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
 

@@ -1,5 +1,5 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBase64, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
-import { OFFLINE_POLICY_LIMITS } from '../entities/pos-offline-policy.entity';
+import { OFFLINE_POLICY_LIMITS } from '@virtex/shared/types';
 
 const LIMITS = OFFLINE_POLICY_LIMITS;
 

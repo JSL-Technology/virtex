@@ -1,10 +1,10 @@
 import { EntityManager } from 'typeorm';
+import { EmissionKind, TaxpayerType } from '@virtex/shared/types';
 import { roundToCurrency } from '../../common/money';
 import { FiscalRegimeSettings } from '../../einvoicing/entities/fiscal-regime-settings.entity';
 import { DrawnFiscalNumber, FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
 import { BadRequestError, InternalServerError } from '../../i18n/localized.exception';
 import {
-  TaxpayerType,
   fiscalAuthorityOf,
   validateTaxId,
   type DocumentPurpose,
@@ -22,7 +22,6 @@ import { DEFAULT_FISCAL_TIME_ZONE, fiscalDate } from '../../shared/fiscal-clock'
 import { Invoice } from '../entities/invoice.entity';
 import type { Customer } from '../../customers/entities/customer.entity';
 import {
-  EmissionKind,
   FiscalAdapter,
   FiscalAssignmentContext,
   FiscalDocumentTypeOption,
@@ -249,7 +248,9 @@ export class MarketFiscalAdapter implements FiscalAdapter {
    * its receipts. With neither, the pre-printed type is the one whose missing range is named.
    */
   private async preprintedFirst(document: DocumentToNumber, context: FiscalAssignmentContext, today: string): Promise<MarketFiscalDocumentType> {
-    const [preprinted, electronic] = (['TRADITIONAL', 'ELECTRONIC'] as const).map((emissionKind) => this.resolveType({ ...document, emissionKind }, null));
+    const typeIssuedAs = (emissionKind: EmissionKind) => this.resolveType({ ...document, emissionKind }, null);
+    const preprinted = typeIssuedAs('TRADITIONAL');
+    const electronic = typeIssuedAs('ELECTRONIC');
     const live = await this.liveTypes({
       organizationId: context.organizationId,
       codes: [preprinted.code, electronic.code],

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Destination } from '@virtex/shared/types';
+import type { Destination, SearchGroup } from '@virtex/shared/types';
 
 /**
  * What a module contributes to the global search, without the search knowing the module.
@@ -56,8 +56,8 @@ export interface SearchResult {
 }
 
 export interface SearchSource {
-  /** The group's name, as the client keys its heading off: `Invoices`, `Products`, `Customers`. */
-  readonly type: string;
+  /** The group its results are shown in. */
+  readonly type: SearchGroup;
   /** The view permission a principal must hold for this group to be searched at all. */
   readonly viewPermission: string;
   /**

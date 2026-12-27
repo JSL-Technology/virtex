@@ -1,5 +1,6 @@
+import { InvoiceType } from '@virtex/shared/types';
 import { SriBuilder, SriBuildInput } from './sri.builder';
-import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
+import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { Customer } from '../../../customers/entities/customer.entity';
 

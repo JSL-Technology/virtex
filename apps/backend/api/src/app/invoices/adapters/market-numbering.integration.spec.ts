@@ -1,12 +1,13 @@
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
+import { FiscalEnvironment, FiscalRangeSecretKind, InvoiceType } from '@virtex/shared/types';
 import { Customer } from '../../customers/entities/customer.entity';
 import { createTestOrganization, deleteTestOrganizations, describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
-import { Invoice, InvoiceType } from '../entities/invoice.entity';
+import { Invoice } from '../entities/invoice.entity';
 import { CertificateVaultService } from '../../einvoicing/services/certificate-vault.service';
 import { FiscalRangeRegistration, FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
-import { FiscalDocumentRange, FiscalRangeSecretKind } from '../../einvoicing/entities/fiscal-document-range.entity';
-import { FiscalEnvironment, FiscalRegimeSettings } from '../../einvoicing/entities/fiscal-regime-settings.entity';
+import { FiscalDocumentRange } from '../../einvoicing/entities/fiscal-document-range.entity';
+import { FiscalRegimeSettings } from '../../einvoicing/entities/fiscal-regime-settings.entity';
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../issued-fiscal-numbers.source';
 import { PosIssuedFiscalNumbers } from '../../pos/issued-fiscal-numbers.source';

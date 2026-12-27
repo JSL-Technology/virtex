@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
-import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
+import { LEGAL_DOCUMENTS, TaxpayerKindValue, UserStatus } from '@virtex/shared/types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
 import { JwtService } from '@nestjs/jwt';
@@ -15,7 +15,7 @@ import { MfaOrchestratorService } from './mfa-orchestrator.service';
 import { VerificationType } from '../entities/verification-code.entity';
 import { LocalizationService } from '../../localization/services/localization.service';
 import { replaceRolesInOrganization } from '../../users/persistence/identity-writes';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { MailService } from '../../mail/mail.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
@@ -635,7 +635,7 @@ export class RegistrationService {
       // service without the HTTP pipe cannot store arbitrary data either.
       fiscalProfile: normalizeFiscalFields(
         dto.countryCode,
-        dto.taxpayerKind as 'company' | 'individual' | undefined,
+        dto.taxpayerKind as TaxpayerKindValue | undefined,
         dto.fiscalProfile ?? {},
       ),
       fiscalRegionId,
@@ -800,7 +800,7 @@ export class RegistrationService {
       taxpayerKind: dto.taxpayerKind ?? null,
       fiscalProfile: normalizeFiscalFields(
         dto.countryCode,
-        dto.taxpayerKind as 'company' | 'individual' | undefined,
+        dto.taxpayerKind as TaxpayerKindValue | undefined,
         dto.fiscalProfile ?? {},
       ),
       fiscalRegionId,

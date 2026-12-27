@@ -28,16 +28,16 @@ Lo que no se nota y es igual de serio: los flujos cuentan como permiso de esta e
 
 ## Los hallazgos
 
-Con ✔, los corregidos.
+Con ✔, los corregidos. FU-01 va por la mitad (½): las listas cerradas ya tienen un solo dueño, y la forma completa de cada respuesta es la etapa 8.
 
 | Id | Gravedad | Clase | Qué está repetido |
 |---|---|---|---|
-| FU-01 | Alta | Contradicción | Las respuestas del servidor, declaradas otra vez en cada cliente |
+| FU-01 (½) | Alta | Contradicción | Las respuestas del servidor, declaradas otra vez en cada cliente |
 | FU-02 | Alta | Contradicción | Las reglas del compilador |
 | FU-03 | Media | Copia | El tipo de leer, usado para enviar |
 | FU-04 | Media | Contradicción | La forma de una página |
 | FU-05 | Media | Copia | Permisos y eventos como texto suelto |
-| FU-06 | Media | Contradicción | Los estados, en el mapa de relaciones |
+| FU-06 ✔ | Media | Contradicción | Los estados, en el mapa de relaciones |
 | FU-07 ✔ | Alta | Contradicción | «Vencido» y «por cobrar» |
 | FU-08 ✔ | Alta | Contradicción | La regla de la contraseña |
 | FU-09 | Media | Copia | La tasa del ITBIS |
@@ -47,7 +47,7 @@ Con ✔, los corregidos.
 | FU-13 | Media | Copia | La numeración de documentos |
 | FU-14 | Baja | Copia | Funciones idénticas |
 | FU-15 | Media | Copia | La fontanería de la caja |
-| FU-16 | Alta | Contradicción | El total facturado del cliente |
+| FU-16 ✔ | Alta | Contradicción | El total facturado del cliente |
 | FU-17 | Media | Copia | La existencia de un producto |
 | FU-18 | Media | Contradicción | Dirección, contacto y plazo del cliente |
 | FU-19 | Media | Sobrante | Tablas y columnas sin uso |

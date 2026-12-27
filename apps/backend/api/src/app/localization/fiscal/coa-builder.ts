@@ -8,7 +8,7 @@ import {
 } from '../../chart-of-accounts/enums/account-enums';
 import { AccountTemplateDto } from '../entities/coa-template.entity';
 import { SUPPORTED_LANGUAGES, type LanguageCode } from '@virtex/shared/types';
-import { BooksLanguage, PayrollAccountNames, marketFor, splitCoaCode } from '../../markets';
+import { PayrollAccountNames, marketFor, splitCoaCode } from '../../markets';
 
 /**
  * The chart of accounts a new tenant starts with — the same engine for every market.
@@ -64,7 +64,7 @@ interface Leaf {
 }
 
 /** Payroll account names where the market names no institution of its own. */
-const NEUTRAL_PAYROLL: Readonly<Record<BooksLanguage, PayrollAccountNames>> = {
+const NEUTRAL_PAYROLL: Readonly<Record<LanguageCode, PayrollAccountNames>> = {
   es: {
     pension: 'Aportes de Pensión por Pagar',
     health: 'Aportes de Salud por Pagar',
@@ -258,13 +258,13 @@ const EN: typeof ES = {
 };
 
 
-const LABELS: Readonly<Record<BooksLanguage, typeof ES>> = { es: ES, pt: PT, en: EN };
+const LABELS: Readonly<Record<LanguageCode, typeof ES>> = { es: ES, pt: PT, en: EN };
 
 /**
  * The language the market's books are kept in. A market the product is not sold in has no books
  * language; the plan is then written in the product's default language, Spanish.
  */
-function booksLanguageOf(countryCode: string): BooksLanguage {
+function booksLanguageOf(countryCode: string): LanguageCode {
   return marketFor(countryCode).profile?.booksLanguage ?? 'es';
 }
 
@@ -335,8 +335,8 @@ function leaf(
 function withRestatementAccounts(
   code: string,
   accounts: AccountTemplateDto[],
-  language: BooksLanguage,
-  booksLanguage: BooksLanguage,
+  language: LanguageCode,
+  booksLanguage: LanguageCode,
 ): AccountTemplateDto[] {
   const declared = marketFor(code).accounting.inflationAccounting?.restatementAccounts ?? [];
   if (declared.length === 0) return accounts;
@@ -412,13 +412,13 @@ function addTranslations(plan: AccountTemplateDto[], translated: AccountTemplate
  * institutions, its excise, its service charge, its restatement accounts — are its books
  * language's; in any other, the neutral name of what the account is.
  */
-function planIn(code: string, language: BooksLanguage, booksLanguage: BooksLanguage): AccountTemplateDto[] {
+function planIn(code: string, language: LanguageCode, booksLanguage: LanguageCode): AccountTemplateDto[] {
   const market = marketFor(code);
   const own = language === booksLanguage;
   const t = LABELS[language];
   const tax = market.taxes.principalTaxName;
 
-  const TAX_ACCOUNTS: Readonly<Record<BooksLanguage, { receivable: string; payable: string; withheldByCustomers: string; withheldFromVendors: string }>> = {
+  const TAX_ACCOUNTS: Readonly<Record<LanguageCode, { receivable: string; payable: string; withheldByCustomers: string; withheldFromVendors: string }>> = {
     en: {
       receivable: `${tax} Receivable`,
       payable: `${tax} Payable`,

@@ -1,8 +1,7 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsDateString, IsIn, IsNumber, IsObject, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, ValidateNested } from 'class-validator';
-import type { WithholdingKind } from '../../markets';
-import { VendorBillLineNature } from '../entities/vendor-bill-line.entity';
-import type { BillFigureProblem, OpenWithholdingQuestion } from '../vendor-bill-figures.service';
+import { OpenWithholdingQuestion, VendorBillLineNature, WithholdingKind } from '@virtex/shared/types';
+import type { BillFigureProblem } from '../vendor-bill-figures.service';
 
 /** A line as far as it has been typed: a price still to be written is zero, not an error. */
 class QuoteVendorBillLineDto {

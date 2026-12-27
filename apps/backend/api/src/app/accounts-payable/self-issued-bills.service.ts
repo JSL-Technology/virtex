@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { VendorBillLineNature, VendorBillStatus } from '@virtex/shared/types';
 import { AfterCommit } from '../contracts/transactions/after-commit.contract';
 import { FiscalNumberStretch, IssuedFiscalNumbersSource } from '../contracts/fiscal-records/issued-fiscal-numbers.contract';
 import { IssuedFiscalNumbersRegistry } from '../contracts/fiscal-records/issued-fiscal-numbers.registry';
@@ -18,8 +19,7 @@ import { toIsoDate } from '../common/dates';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { electronicEquivalentOf, fiscalAuthorityOf, selfIssuedDocumentFor } from '../markets';
 import { settlementKindOf } from '../treasury/contracts/payment-method.contract';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
-import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
 import { assertSelfIssuedBill, SelfIssuedBillFacts, SelfIssuedBillSupplier, withLineTax, withStatedTax } from './self-issued-bill.rules';
 
 /** The states of a bill that is in the books, and so whose document exists. */

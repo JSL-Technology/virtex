@@ -10,11 +10,11 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import ms from 'ms';
 import * as ipaddr from 'ipaddr.js';
 import * as crypto from 'crypto';
+import { ActionType, UserStatus } from '@virtex/shared/types';
 import { RefreshToken } from '../entities/refresh-token.entity';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
 // AuditTrailService removed from here, used via event
-import { ActionType } from '../../audit/entities/audit-log.entity';
 import { UserCacheService } from '../modules/user-cache.service';
 import { UsersService } from '../../users/users.service';
 import { SecurityAnalysisService } from './security-analysis.service';

@@ -1,4 +1,5 @@
 import { Entity, Column, Index, ManyToOne, JoinColumn, OneToMany, Check } from 'typeorm';
+import type { ContributionBucket } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { PayrollRun } from './payroll-run.entity';
@@ -8,7 +9,7 @@ import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-own
 /** One statutory contribution on a payslip, as the jurisdiction strategy computed it. */
 export interface PayslipContribution {
   code: string;
-  bucket: 'PENSION' | 'HEALTH' | 'OTHER';
+  bucket: ContributionBucket;
   appliedBase: number;
   employeeRate: number;
   employerRate: number;

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, REPLACEMENT_STATES, ReplacementState } from '@virtex/shared/types';
 import { FORMAT_PIPES, FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import { firstValueFrom } from 'rxjs';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
@@ -13,16 +13,15 @@ import { VxPagerComponent } from '../../../../shared/components/pager';
 import { VxTab, VxTabsComponent } from '../../../../shared/components/tabs';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { submissionTone } from '../../../../shared/fiscal/submission-status';
-import { Contingency, FiscalContingencyService, PaperDocument, ReplacementBatch, ReplacementState } from '../../data/fiscal-contingency.service';
+import { Contingency, FiscalContingencyService, PaperDocument, ReplacementBatch } from '../../data/fiscal-contingency.service';
 import { FiscalDocumentTypeView, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
 const PAGE_SIZE = 25;
 /** How many are replaced per request: each is numbered and checked there, so an answer takes seconds. */
 const BATCH = 20;
-const STATES: readonly ReplacementState[] = ['PENDING', 'IN_PROCESS', 'ATTENTION', 'REPLACED'];
 /** Which ones to show first: what someone has to act on. */
-const FIRST: readonly ReplacementState[] = ['ATTENTION', 'PENDING', 'IN_PROCESS', 'REPLACED'];
+const FIRST: readonly ReplacementState[] = ['ATTENTION', ...REPLACEMENT_STATES.filter((state) => state !== 'ATTENTION')];
 
 /** What replacing them all has done so far. */
 interface Run {
@@ -91,7 +90,7 @@ export class ContingencyDocumentsComponent {
   protected readonly working = computed(() => this.busy() !== null || this.run()?.running === true);
 
   protected readonly tabs = computed<VxTab[]>(() =>
-    STATES.map((state) => ({
+    REPLACEMENT_STATES.map((state) => ({
       id: state,
       labelKey: composeKey('settings.fiscal.contingency.state', state),
       badge: this.counts()?.[state] ?? 0,

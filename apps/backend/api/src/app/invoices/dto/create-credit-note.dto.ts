@@ -12,7 +12,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { OmitType } from '@nestjs/mapped-types';
-import { CREDIT_NOTE_REASONS, type CreditNoteReason } from '../../markets';
+import { CREDIT_NOTE_REASONS, CreditNoteReason } from '@virtex/shared/types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 
 export class CreditNoteLineItemDto {

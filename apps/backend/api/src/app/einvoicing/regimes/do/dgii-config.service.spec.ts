@@ -1,5 +1,5 @@
+import { FiscalEnvironment } from '@virtex/shared/types';
 import { DgiiConfigService, dgiiEnvironmentOf } from './dgii-config.service';
-import { FiscalEnvironment } from '../../entities/fiscal-regime-settings.entity';
 import { resolveDgiiEndpoints } from './dgii-endpoints';
 
 /**

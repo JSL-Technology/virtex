@@ -13,11 +13,10 @@ import { NotificationService } from '../../../../core/services/notification';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { RolesService, Role } from '../../data/roles.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { DocumentTypeForApproval, DocumentTypeForApprovalValue } from '@virtex/shared/types';
 import { CanOpenDirective } from '../../../../core/modules/can-open.directive';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
-export const APPROVAL_DOCUMENT_TYPES = ['VENDOR_BILL', 'PAYMENT_BATCH', 'JOURNAL_ENTRY', 'PERIOD_REOPENING', 'AUDIT_ADJUSTMENT'] as const;
-type ApprovalDocumentType = (typeof APPROVAL_DOCUMENT_TYPES)[number];
 
 interface PolicyStep {
   order: number;
@@ -28,14 +27,14 @@ interface PolicyStep {
 interface ApprovalPolicy {
   id: string;
   name: string;
-  documentType: ApprovalDocumentType;
+  documentType: DocumentTypeForApprovalValue;
   steps: PolicyStep[];
 }
 
 interface PolicyDraft {
   id: string | null;
   name: string;
-  documentType: ApprovalDocumentType;
+  documentType: DocumentTypeForApprovalValue;
   steps: PolicyStep[];
 }
 
@@ -67,7 +66,7 @@ export class ApprovalPoliciesPage implements OnInit {
   private readonly consequences = inject(ConsequencesService);
   private readonly translate = inject(TranslateService);
 
-  protected readonly documentTypes = APPROVAL_DOCUMENT_TYPES;
+  protected readonly documentTypes = Object.values(DocumentTypeForApproval);
   /** The rules, and the roles they name: a rule without its roles' names says nobody. */
   protected readonly rulesRead = refreshable(
     () => forkJoin({ policies: this.policiesApi.list<ApprovalPolicy>(), roles: this.roles.getRoles() }),
@@ -85,7 +84,7 @@ export class ApprovalPoliciesPage implements OnInit {
   /** One policy per document type: the types still free, for a new one. */
   readonly freeTypes = computed(() => {
     const used = new Set(this.policies().map((policy) => policy.documentType));
-    return APPROVAL_DOCUMENT_TYPES.filter((type) => !used.has(type));
+    return Object.values(DocumentTypeForApproval).filter((type) => !used.has(type));
   });
 
   ngOnInit(): void {
@@ -94,9 +93,9 @@ export class ApprovalPoliciesPage implements OnInit {
 
   readonly roleLabel = (role: Role): string => roleLabel(this.translate, role.name);
   readonly roleValue = (role: Role): string => role.id;
-  readonly typeLabel = (type: ApprovalDocumentType): string => this.translate.instant(this.typeKey(type));
+  readonly typeLabel = (type: DocumentTypeForApprovalValue): string => this.translate.instant(this.typeKey(type));
 
-  typeKey(type: ApprovalDocumentType): string {
+  typeKey(type: DocumentTypeForApprovalValue): string {
     return `approvals.document_type.${type.toLowerCase()}`;
   }
 

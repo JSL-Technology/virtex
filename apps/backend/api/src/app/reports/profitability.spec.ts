@@ -1,9 +1,10 @@
 import { DataSource } from 'typeorm';
+import { InvoiceStatus, InvoiceType } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { Product } from '../inventory/entities/product.entity';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
+import { CancellationMode, Invoice } from '../invoices/entities/invoice.entity';
 import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import { testSalesFigures } from '../sales-figures.testing';
 import { ProfitabilityService } from './profitability.service';

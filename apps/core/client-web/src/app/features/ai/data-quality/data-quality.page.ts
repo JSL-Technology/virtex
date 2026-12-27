@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, ScanSearch } from 'lucide-angular';
 import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, DUPLICATE_STATUSES, DuplicateDecision, DuplicateEntityType, DuplicateStatus } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import { DataQualityApiService, DuplicateEntityType, DuplicateList, DuplicateStatus, DuplicateSuggestion } from './data-quality.service';
+import { DataQualityApiService, DuplicateList, DuplicateSuggestion } from './data-quality.service';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { refreshable } from '../../../core/http/reads/refreshable';
@@ -34,7 +34,7 @@ export class DataQualityPage implements OnInit {
 
   protected readonly ScanIcon = ScanSearch;
   protected readonly k = composeKey;
-  protected readonly statuses: DuplicateStatus[] = ['OPEN', 'SAME', 'NOT_DUPLICATE', 'STALE'];
+  protected readonly statuses: readonly DuplicateStatus[] = DUPLICATE_STATUSES;
 
   protected readonly dataRead = refreshable(() => this.api.list({ type: this.type(), status: this.status(), limit: 100 }), {
     failed: 'ai.data_quality.load_failed',
@@ -84,7 +84,7 @@ export class DataQualityPage implements OnInit {
     });
   }
 
-  decide(item: DuplicateSuggestion, decision: 'SAME' | 'NOT_DUPLICATE' | 'OPEN'): void {
+  decide(item: DuplicateSuggestion, decision: DuplicateDecision): void {
     this.api.decide(item.id, decision).subscribe({
       next: () => this.dataRead.load(),
       error: (error) => this.notifications.showHttpError(error, 'ai.data_quality.decide_failed'),

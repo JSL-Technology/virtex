@@ -13,7 +13,11 @@ import type { SerialPortHint } from './byte-channel';
 export type PrinterTransport = 'browser' | 'serial' | 'network' | 'simulator';
 export type ScaleTransport = 'none' | 'serial' | 'simulator';
 /** What the till sends to ask a scale for the weight: `W` (most), `P`, or ENQ (0x05). */
-export type ScaleCommand = 'W' | 'P' | 'ENQ';
+export const SCALE_COMMANDS = ['W', 'P', 'ENQ'] as const;
+export type ScaleCommand = (typeof SCALE_COMMANDS)[number];
+/** The units a counter scale weighs in: of the catalogue's, the ones a scale is set to. */
+export const SCALE_UNITS = ['KG', 'LB', 'G', 'OZ'] as const;
+export type ScaleUnit = (typeof SCALE_UNITS)[number];
 
 export interface DeviceSettings {
   printerTransport: PrinterTransport;
@@ -29,7 +33,7 @@ export interface DeviceSettings {
   scaleSerial: SerialPortHint | null;
   scaleBaudRate: number;
   /** The unit the scale weighs in when its reply names none. */
-  scaleUnit: 'KG' | 'LB' | 'G' | 'OZ';
+  scaleUnit: ScaleUnit;
   scaleCommand: ScaleCommand;
   /** A second screen facing the customer shows the ticket as it is rung. */
   customerDisplay: boolean;
@@ -118,8 +122,8 @@ export function sanitize(input: DeviceSettings): DeviceSettings {
     scaleTransport: pick(input.scaleTransport, scales, d.scaleTransport),
     scaleSerial: hint(input.scaleSerial),
     scaleBaudRate: pick(Number(input.scaleBaudRate), [...BAUD_RATES], d.scaleBaudRate),
-    scaleUnit: pick(input.scaleUnit, ['KG', 'LB', 'G', 'OZ'], d.scaleUnit),
-    scaleCommand: pick(input.scaleCommand, ['W', 'P', 'ENQ'], d.scaleCommand),
+    scaleUnit: pick(input.scaleUnit, SCALE_UNITS, d.scaleUnit),
+    scaleCommand: pick(input.scaleCommand, SCALE_COMMANDS, d.scaleCommand),
     customerDisplay: input.customerDisplay === true,
   };
 }

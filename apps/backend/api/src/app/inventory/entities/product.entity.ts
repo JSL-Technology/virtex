@@ -8,32 +8,9 @@ import {
   numericTransformerNotNull,
 } from '../../common/database/numeric.transformer';
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, Index, OneToMany, Check } from 'typeorm';
+import { ProductKind, ProductStatus, TrackingMethod } from '@virtex/shared/types';
 import type { ProductUnitConversion } from './product-unit-conversion.entity';
 
-export enum ProductStatus {
-  ACTIVE = 'Active',
-  INACTIVE = 'Inactive',
-}
-
-
-export enum TrackingMethod {
-  NONE = 'NONE',
-  LOT = 'LOT',
-  SERIAL_NUMBER = 'SERIAL_NUMBER',
-}
-
-/**
- * Whether the item is a good or a service.
- *
- * Every fiscal regime the product targets asks for this per line — the DGII's
- * `IndicadorBienoServicio`, the 606/607 split between "monto facturado en bienes" and "en
- * servicios", Mexico's CFDI `ClaveProdServ`. The catalogue had no such attribute, so every e-CF was
- * transmitted declaring goods, including a consultancy hour.
- */
-export enum ProductKind {
-  GOOD = 'GOOD',
-  SERVICE = 'SERVICE',
-}
 
 @Entity({ name: 'products' })
 @Check('CHK_products_tracks_expiry', `"tracks_expiry" = false OR "trackingMethod" <> 'NONE'`)

@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { StockReservationStatus } from '@virtex/shared/types';
 import { StockLedgerService } from './stock-ledger.service';
-import { StockReservationStatus } from './entities/stock-reservation.entity';
 import {
   StockDemandLine,
   StockDemandPlace,

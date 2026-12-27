@@ -13,6 +13,7 @@ import {
   TimeFormat,
   WEEK_STARTS,
   mergeRegionalFormats,
+  DatePart,
 } from '@virtex/shared/types';
 
 /** The day every example is written with: the 14th, so day and month cannot be mistaken. */
@@ -208,7 +209,7 @@ export class RegionalFormatEditorComponent {
   private sampleDate(order: DateOrder, separator: string): string {
     return order
       .split('')
-      .map((part) => SAMPLE_DAY[part as 'D' | 'M' | 'Y'])
+      .map((part) => SAMPLE_DAY[part as DatePart])
       .join(separator);
   }
 

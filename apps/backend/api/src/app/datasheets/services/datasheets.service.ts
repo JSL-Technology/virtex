@@ -3,7 +3,7 @@ import { CreateDatasheetBookDto, DatasheetSheetInputDto, UpdateDatasheetBookDto 
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { DatasheetBook, DatasheetMode } from '../entities/datasheet-book.entity';
+import { DatasheetBook } from '../entities/datasheet-book.entity';
 import { DatasheetSheet } from '../entities/datasheet-sheet.entity';
 import { DatasheetVersion } from '../entities/datasheet-version.entity';
 import { DatasheetPermission, DatasheetAccessRole } from '../entities/datasheet-permission.entity';

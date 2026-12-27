@@ -1,4 +1,5 @@
-import type { PaymentSettlementKind } from '@virtex/shared/types';
+import type { PaymentSettlementKind, FiscalEnvironment } from '@virtex/shared/types';
+import type { ReceivedAuthorityStatus } from '../../contracts/fiscal-records/received-document-verification.contract';
 import { FiscalDelivery } from '../entities/fiscal-submission-attempt.entity';
 import type { FiscalNotice } from '../entities/fiscal-submission.entity';
 import { EntityManager } from 'typeorm';
@@ -174,6 +175,9 @@ export interface StoredSeal {
   signedAt: string | null;
 }
 
+/** Whether an earlier transmission of the document may have reached the authority. */
+export type PriorDelivery = 'NONE' | 'NOT_DELIVERED' | 'POSSIBLY_DELIVERED';
+
 export interface FiscalRegimeContext {
   invoice: Invoice;
   organizationId: string;
@@ -207,7 +211,7 @@ export interface FiscalRegimeContext {
    * Absent (a regime called outside the outbox), it is derived from `attempt` as before: any attempt
    * after the first is treated as possibly delivered.
    */
-  priorDelivery?: 'NONE' | 'NOT_DELIVERED' | 'POSSIBLY_DELIVERED';
+  priorDelivery?: PriorDelivery;
   /**
    * A person explicitly authorized sending this document again although its fate could not be
    * established (`fiscal_submissions.retransmission_authorized_*`). Only then may a regime that
@@ -255,7 +259,7 @@ export interface ReceivedDocumentQuery {
 
 /** What the authority answered about it. */
 export interface ReceivedDocumentVerdict {
-  status: 'ACCEPTED' | 'CONDITIONAL' | 'REJECTED' | 'NOT_FOUND';
+  status: `${ReceivedAuthorityStatus}`;
   /** The total the authority holds for it, when it says: a document altered after acceptance differs. */
   total: number | null;
   raw: unknown;
@@ -396,7 +400,7 @@ export interface FiscalRegimeAdapter {
    * from the company's setting where the process pins one (development, a simulator). The outbox
    * records this one on the document (audit 2026-12-13, T-02).
    */
-  effectiveEnvironment?(organizationId: string): Promise<string>;
+  effectiveEnvironment?(organizationId: string): Promise<FiscalEnvironment>;
 
   /**
    * A person says the credentials the authority refused were fixed outside the product (F-02): a

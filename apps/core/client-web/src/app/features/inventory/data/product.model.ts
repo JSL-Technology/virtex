@@ -1,3 +1,5 @@
+import type { ProductKindValue, ProductStatusValue, TrackingMethodValue } from '@virtex/shared/types';
+
 export interface Product {
   id: string;
   name: string;
@@ -17,9 +19,9 @@ export interface Product {
   stock: number;
   reorderLevel?: number;
   imageUrl?: string;
-  status: 'Active' | 'Inactive';
+  status: ProductStatusValue;
 
-  kind?: 'GOOD' | 'SERVICE';
+  kind?: ProductKindValue;
   /** The unit stock is counted in. Fixed once anything was counted in it (INV-14). */
   unitOfMeasure?: string;
   /** The unit purchase lines take unless they say otherwise; `null`: the stock unit. */
@@ -32,7 +34,7 @@ export interface Product {
    * How the warehouse follows it (V4): not at all, by lot (the batch printed on the goods), or one
    * serial number per unit (an IMEI). Changes only while nothing is in stock.
    */
-  trackingMethod?: 'NONE' | 'LOT' | 'SERIAL_NUMBER';
+  trackingMethod?: TrackingMethodValue;
   /** Each lot carries the last day it may be sold, and an expired lot is not sold. Needs lots. */
   tracksExpiry?: boolean;
   /** On creation only, with an opening stock of a tracked product: which lots that stock is. */

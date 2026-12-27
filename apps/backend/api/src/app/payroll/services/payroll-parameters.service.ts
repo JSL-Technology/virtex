@@ -1,16 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, Repository } from 'typeorm';
+import { StatutoryReferenceKey } from '@virtex/shared/types';
 import { toIsoDate } from '../../common/dates';
 import { BadRequestError } from '../../i18n/localized.exception';
 import {
   StatutoryContribution,
 } from '../entities/statutory-contribution.entity';
 import { IncomeTaxBracket } from '../entities/income-tax-bracket.entity';
-import {
-  StatutoryReference,
-  StatutoryReferenceKey,
-} from '../entities/statutory-reference.entity';
+import { StatutoryReference } from '../entities/statutory-reference.entity';
 import { ResolvedParameters } from '../../markets/contracts';
 
 /**

@@ -1,43 +1,36 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, shareReplay, tap, throwError } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import {
+  Consent,
+  WorkflowConnectionStyle,
+  WorkflowDefinitionStatusValue,
+  WorkflowInstanceScope,
+  WorkflowInstanceStatusValue,
+  WorkflowIssueSeverity,
+  WorkflowLayoutDirection,
+  WorkflowNodeTypeValue,
+  WorkflowParamType,
+  WorkflowPredicateOp,
+  WorkflowStartMode,
+  WorkflowTaskStatusValue,
+  WorkflowTaskView,
+  WorkflowTokenState,
+  WorkflowVariableType,
+  WorkflowWaitKind,
+  WorkflowTaskNodeType,
+} from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 // ── Graph model (mirrors the backend `workflow-graph` contracts) ───────────────
 
-export type WorkflowNodeType = 'start' | 'end' | 'task' | 'approval' | 'condition' | 'action' | 'timer';
-
-export const PREDICATE_OPS = [
-  'eq',
-  'ne',
-  'gt',
-  'gte',
-  'lt',
-  'lte',
-  'in',
-  'nin',
-  'contains',
-  'not_contains',
-  'starts_with',
-  'ends_with',
-  'exists',
-  'not_exists',
-  'truthy',
-  'falsy',
-] as const;
-export type PredicateOp = (typeof PREDICATE_OPS)[number];
-export const UNARY_OPS: ReadonlySet<PredicateOp> = new Set(['exists', 'not_exists', 'truthy', 'falsy']);
-
 export interface PredicateLeaf {
   var: string;
-  op: PredicateOp;
+  op: WorkflowPredicateOp;
   value?: unknown;
 }
 export type WorkflowPredicate = { all: WorkflowPredicate[] } | { any: WorkflowPredicate[] } | { not: WorkflowPredicate } | PredicateLeaf;
 
-export const VARIABLE_TYPES = ['string', 'text', 'number', 'boolean', 'date', 'select', 'user'] as const;
-export type WorkflowVariableType = (typeof VARIABLE_TYPES)[number];
 
 export interface WorkflowVariable {
   name: string;
@@ -76,7 +69,7 @@ export interface WorkflowPoint {
 
 export interface WorkflowGraphNode {
   id: string;
-  type: WorkflowNodeType;
+  type: WorkflowNodeTypeValue;
   name?: string;
   description?: string;
   position?: WorkflowPoint;
@@ -103,11 +96,9 @@ export interface WorkflowGraphGroup {
   color?: string;
 }
 
-export type ConnectionStyle = 'segment' | 'straight' | 'bezier' | 'adaptive-curve';
-
 export interface WorkflowGraphSettings {
-  connectionType?: ConnectionStyle;
-  layoutDirection?: 'LR' | 'TB';
+  connectionType?: WorkflowConnectionStyle;
+  layoutDirection?: WorkflowLayoutDirection;
 }
 
 export interface WorkflowGraph {
@@ -119,16 +110,13 @@ export interface WorkflowGraph {
 }
 
 export interface WorkflowTrigger {
-  mode: 'manual' | 'event';
+  mode: WorkflowStartMode;
   event?: string;
   filter?: WorkflowPredicate;
 }
 
 // ── Entities ───────────────────────────────────────────────────────────────────
 
-export type WorkflowDefinitionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
-export type WorkflowInstanceStatus = 'RUNNING' | 'COMPLETED' | 'CANCELLED' | 'FAILED';
-export type WorkflowTaskStatus = 'OPEN' | 'COMPLETED' | 'CANCELLED';
 
 export interface WorkflowDefinition {
   id: string;
@@ -136,7 +124,7 @@ export interface WorkflowDefinition {
   name: string;
   description: string | null;
   version: number;
-  status: WorkflowDefinitionStatus;
+  status: WorkflowDefinitionStatusValue;
   graph: WorkflowGraph;
   trigger: WorkflowTrigger;
   createdAt: string;
@@ -148,7 +136,7 @@ export interface WorkflowDefinition {
 export interface WorkflowVersionSummary {
   id: string;
   version: number;
-  status: WorkflowDefinitionStatus;
+  status: WorkflowDefinitionStatusValue;
   updatedAt: string;
   publishedAt: string | null;
   publishedByUserId: string | null;
@@ -169,8 +157,8 @@ export interface WorkflowDefinitionSummary {
 export interface WorkflowToken {
   id: string;
   nodeId: string;
-  state: 'active' | 'waiting' | 'done';
-  waitKind?: 'task' | 'timer';
+  state: WorkflowTokenState;
+  waitKind?: WorkflowWaitKind;
   wakeAt?: string;
 }
 
@@ -185,7 +173,7 @@ export interface WorkflowInstance {
   id: string;
   definitionId: string;
   definitionVersion: number;
-  status: WorkflowInstanceStatus;
+  status: WorkflowInstanceStatusValue;
   context: Record<string, unknown>;
   tokens: WorkflowToken[];
   subject: WorkflowSubject | null;
@@ -202,7 +190,7 @@ export interface WorkflowInstance {
   definitionName?: string | null;
   definitionKey?: string | null;
   currentSteps?: string[];
-  currentNodes?: Array<{ id: string; name: string | null; type: WorkflowNodeType }>;
+  currentNodes?: Array<{ id: string; name: string | null; type: WorkflowNodeTypeValue }>;
   startedByName?: string | null;
   openTaskCount?: number;
   errorParams?: Record<string, unknown> | null;
@@ -219,7 +207,7 @@ export interface WorkflowTask {
   id: string;
   instanceId: string;
   nodeId: string;
-  nodeType: 'task' | 'approval';
+  nodeType: WorkflowTaskNodeType;
   tokenId: string;
   name: string;
   assigneeRoleId: string | null;
@@ -229,7 +217,7 @@ export interface WorkflowTask {
   commentRequiredFor: string[] | null;
   form: WorkflowVariable[] | null;
   instructions: string | null;
-  status: WorkflowTaskStatus;
+  status: WorkflowTaskStatusValue;
   outcome: string | null;
   comment: string | null;
   formData: Record<string, unknown> | null;
@@ -241,7 +229,7 @@ export interface WorkflowTask {
   subject?: WorkflowSubject | null;
   definitionName?: string | null;
   definitionVersion?: number | null;
-  instanceStatus?: WorkflowInstanceStatus | null;
+  instanceStatus?: WorkflowInstanceStatusValue | null;
   startedByName?: string | null;
   assigneeName?: string | null;
   completedByName?: string | null;
@@ -267,13 +255,13 @@ export interface WorkflowInstanceDetail {
   definition: WorkflowDefinition | null;
   people: Record<string, string>;
   roles: Record<string, string>;
-  children: Array<{ id: string; status: WorkflowInstanceStatus; createdAt: string; definitionName: string | null }>;
+  children: Array<{ id: string; status: WorkflowInstanceStatusValue; createdAt: string; definitionName: string | null }>;
 }
 
 export interface WorkflowActionParam {
   name: string;
   labelKey: string;
-  type: 'string' | 'text' | 'number' | 'boolean' | 'url' | 'user' | 'select' | 'json' | 'process' | 'variable';
+  type: WorkflowParamType;
   required?: boolean;
   options?: string[];
   optionLabelKeys?: Record<string, string>;
@@ -314,20 +302,20 @@ export interface AssignableRole {
 
 export interface WorkflowIssue {
   code: string;
-  severity: 'error' | 'warning';
+  severity: WorkflowIssueSeverity;
   nodeId?: string;
   edgeId?: string;
   params?: Record<string, string | number>;
 }
 
 export interface ListInstancesFilter {
-  status?: WorkflowInstanceStatus | '';
+  status?: WorkflowInstanceStatusValue | '';
   definitionId?: string;
   key?: string;
   search?: string;
   from?: string;
   to?: string;
-  scope?: 'all' | 'mine';
+  scope?: WorkflowInstanceScope;
   page?: number;
   pageSize?: number;
 }
@@ -478,7 +466,7 @@ export class WorkflowService {
   }
 
   // Tasks
-  myTasks(view: 'open' | 'done' = 'open'): Observable<WorkflowTask[]> {
+  myTasks(view: WorkflowTaskView = 'open'): Observable<WorkflowTask[]> {
     return this.http.get<WorkflowTask[]>(`${this.apiUrl}/tasks`, { ...this.options, params: new HttpParams().set('view', view) });
   }
 

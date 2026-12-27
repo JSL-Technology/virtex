@@ -1,5 +1,6 @@
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import sharp from 'sharp';
+import type { UploadRefusal } from '@virtex/shared/types';
 import {
   BadRequestError,
   PayloadTooLargeError,
@@ -42,33 +43,6 @@ export interface UploadCandidate {
   readonly originalname: string;
   readonly buffer: Buffer;
 }
-
-/**
- * Why a file was refused, for a caller that reports it instead of failing a request: a mail
- * attachment is skipped and named in the inbox, while the rest of the message is still read.
- */
-export const UPLOAD_REFUSALS = [
-  /** No bytes at all. */
-  'empty',
-  /** Larger than its purpose takes. */
-  'too_large',
-  /** Not one of the kinds its purpose takes: an executable, a page, an archive, a format not listed. */
-  'not_allowed',
-  /** An office document carrying macros or ActiveX controls. */
-  'macros',
-  /** A password-protected office document, which nothing — a malware scan included — can read. */
-  'encrypted',
-  /** An archive that declares more content than any document needs. */
-  'unpacks_too_large',
-  /** An image its purpose rewrites, which does not decode. */
-  'unreadable_image',
-  /** Malware: the scanner recognised a signature in the bytes (`MalwareScanner`). */
-  'infected',
-  /** Too large or complex for the scanner to judge whole: it reached one of its limits first. */
-  'unscannable',
-] as const;
-
-export type UploadRefusal = (typeof UPLOAD_REFUSALS)[number];
 
 /**
  * The code of the 503 that answers a file when the scanner gave no verdict. The reader's

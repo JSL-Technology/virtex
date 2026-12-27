@@ -1,16 +1,8 @@
 import { Entity, Column, Index, ManyToOne, JoinColumn } from 'typeorm';
+import { PayslipLineKind } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-/** What a line represents on the payslip and how it moves the totals. */
-export enum PayslipLineKind {
-  EARNING = 'EARNING',
-  EMPLOYEE_DEDUCTION = 'EMPLOYEE_DEDUCTION',
-  EMPLOYER_CONTRIBUTION = 'EMPLOYER_CONTRIBUTION',
-  /** Shown for transparency but not summed into net (e.g. the taxable base, the TSS base). */
-  INFORMATIONAL = 'INFORMATIONAL',
-}
 
 /**
  * A single detail line of a payslip — the itemisation behind the totals.

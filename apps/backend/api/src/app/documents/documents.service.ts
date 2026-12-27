@@ -1,11 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, ILike, IsNull, Not, Repository } from 'typeorm';
-import {
-  DocumentNode,
-  DocumentNodeKind,
-  DocumentTemplateType,
-} from './entities/document-node.entity';
+import { DocumentNodeKind, DocumentTemplateType } from '@virtex/shared/types';
+import { DocumentNode } from './entities/document-node.entity';
 import {
   CreateFolderDto,
   ListDocumentsDto,

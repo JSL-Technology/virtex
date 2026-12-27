@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, WORKFLOW_VARIABLE_TYPES, WorkflowVariableType } from '@virtex/shared/types';
 import { LucideAngularModule, Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-angular';
-import { VARIABLE_TYPES, WorkflowVariable, WorkflowVariableType } from '../../data/workflow.service';
+import { WorkflowVariable } from '../../data/workflow.service';
 
 /** Same rule the server validates with: an identifier, optionally dotted. */
 export const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,4}$/;
@@ -119,7 +119,7 @@ export class VariablesEditorComponent {
   readonly emptyKey = input('workflow_engine.variables.empty');
   readonly valueChange = output<{ value: WorkflowVariable[]; coalesce?: string }>();
 
-  protected readonly types = VARIABLE_TYPES;
+  protected readonly types = WORKFLOW_VARIABLE_TYPES;
   protected readonly PlusIcon = Plus;
   protected readonly TrashIcon = Trash2;
   protected readonly UpIcon = ChevronUp;

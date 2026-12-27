@@ -1,22 +1,19 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import {
+  Consent,
+  CallOutcome,
+  CollectionAction,
+  CollectionActivityKind,
+  CollectionActivityStatus,
+  CollectionReason,
+  LikelihoodSource,
+  MessageTone,
+  LoggedActivityKind,
+} from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
-export type CollectionAction = 'call' | 'firm_reminder' | 'reminder' | 'courtesy_reminder' | 'await_promise' | 'wait' | 'none';
-export type CollectionReason =
-  | 'large_balance'
-  | 'unlikely_soon'
-  | 'doubtful'
-  | 'long_overdue'
-  | 'broken_promise'
-  | 'promise_in_date'
-  | 'recently_contacted'
-  | 'due_soon';
-export type ReminderTone = 'cordial' | 'formal' | 'firm';
-export type CollectionActivityKind = 'REMINDER' | 'CALL' | 'PROMISE' | 'NOTE';
-export type CallOutcome = 'reached' | 'no_answer' | 'promised' | 'disputed' | 'wrong_contact' | 'paid_already';
 
 export interface CollectionsWorklistItem {
   invoiceId: string;
@@ -36,11 +33,11 @@ export interface CollectionsWorklistItem {
   pBy7: number | null;
   pBy30: number;
   expectedDate: string | null;
-  likelihoodSource: 'projection' | 'age';
+  likelihoodSource: LikelihoodSource;
   doubtful: boolean;
   priority: number;
   action: CollectionAction;
-  suggestedTone: ReminderTone | null;
+  suggestedTone: MessageTone | null;
   reasons: CollectionReason[];
   lastContact: { kind: CollectionActivityKind; occurredAt: string; outcome: string | null } | null;
   openPromise: { date: string; amount: number | null } | null;
@@ -61,7 +58,7 @@ export interface CollectionActivity {
   id: string;
   invoiceId: string | null;
   kind: CollectionActivityKind;
-  status: 'DRAFT' | 'DONE' | 'CANCELLED';
+  status: CollectionActivityStatus;
   occurredAt: string;
   userId: string | null;
   userName: string | null;
@@ -71,14 +68,14 @@ export interface CollectionActivity {
   promisedAmount: number | null;
   recipient: string | null;
   message: string | null;
-  tone: ReminderTone | null;
+  tone: MessageTone | null;
   /** Days from the due date, when the company's schedule sent it; null when a person did. */
   scheduleStep: number | null;
 }
 
 export interface LogActivityInput {
   invoiceId: string;
-  kind: 'CALL' | 'PROMISE' | 'NOTE';
+  kind: LoggedActivityKind;
   outcome?: CallOutcome;
   promisedDate?: string;
   promisedAmount?: number;
@@ -107,17 +104,17 @@ export class CollectionsApiService {
   }
 
   /** The assistant's note, for the person to edit. Sends nothing. */
-  compose(invoiceId: string, tone: ReminderTone): Observable<{ message: string; tone: ReminderTone }> {
-    return this.http.post<{ message: string; tone: ReminderTone }>(`${this.apiUrl}/invoices/${invoiceId}/reminder/compose`, { tone });
+  compose(invoiceId: string, tone: MessageTone): Observable<{ message: string; tone: MessageTone }> {
+    return this.http.post<{ message: string; tone: MessageTone }>(`${this.apiUrl}/invoices/${invoiceId}/reminder/compose`, { tone });
   }
 
-  saveDraft(invoiceId: string, draft: { tone?: ReminderTone; message?: string; to?: string }): Observable<CollectionActivity> {
+  saveDraft(invoiceId: string, draft: { tone?: MessageTone; message?: string; to?: string }): Observable<CollectionActivity> {
     return this.http.post<CollectionActivity>(`${this.apiUrl}/invoices/${invoiceId}/reminder/draft`, draft);
   }
 
   send(
     invoiceId: string,
-    reminder: { tone?: ReminderTone; message?: string; to?: string; draftId?: string },
+    reminder: { tone?: MessageTone; message?: string; to?: string; draftId?: string },
     consent: Consent<'send_payment_reminder'>,
   ): Observable<{ queued: true; to: string; activityId: string }> {
     return this.http.post<{ queued: true; to: string; activityId: string }>(`${this.apiUrl}/invoices/${invoiceId}/reminder/send`, reminder);

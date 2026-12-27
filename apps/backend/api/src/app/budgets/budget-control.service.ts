@@ -2,13 +2,13 @@ import { LEDGER_STATUS_VALUES } from '../contracts/accounting/ledger-statuses.co
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
+import type { BudgetControlMode } from '@virtex/shared/types';
 import { Budget } from './entities/budget.entity';
 import { BudgetLine } from './entities/budget-line.entity';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountType } from '../chart-of-accounts/entities/account.entity';
 import { LocalizedMessage } from '../i18n/localized-message';
-import type { BudgetControlMode } from '../contracts/accounting/budget-control.contract';
 import {
   BudgetControlRegistry,
   budgetLimitsPosting,

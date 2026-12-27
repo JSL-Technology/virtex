@@ -1,4 +1,4 @@
-import type { RecordDestinationType } from '@virtex/shared/types';
+import type { RecordDestinationType, AgentRunStatus, AgentRunTrigger } from '@virtex/shared/types';
 
 /**
  * The log every agent writes to: what it did, what it proposed, and what became of it.
@@ -22,9 +22,9 @@ export interface AgentRunEntry {
   organizationId: string;
   /** e.g. `replenishment`. */
   agent: string;
-  trigger: 'SCHEDULED' | 'MANUAL' | 'WORKFLOW';
+  trigger: AgentRunTrigger;
   userId: string | null;
-  status: 'SUCCEEDED' | 'FAILED' | 'NOTHING_TO_DO';
+  status: AgentRunStatus;
   /** A short machine-readable summary (counts), shown with its own labels. */
   summary: Record<string, number | string | null>;
   proposals: AgentProposal[];

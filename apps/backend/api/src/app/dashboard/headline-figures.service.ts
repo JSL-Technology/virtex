@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { roundAmount } from '../common/money';
 import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { addDaysIso } from '../common/dates';

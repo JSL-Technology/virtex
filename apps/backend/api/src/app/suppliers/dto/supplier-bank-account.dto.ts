@@ -1,6 +1,6 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
-import { SupplierBankAccountType } from '../entities/supplier-bank-account.entity';
+import { SupplierBankAccountType } from '@virtex/shared/types';
 
 /** A bank account a supplier is paid into (audit 2026-11-07, CMP-17). */
 export class CreateSupplierBankAccountDto {

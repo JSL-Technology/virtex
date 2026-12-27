@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import { PurchaseOrderStatus, PurchaseRequisitionStatus } from '@virtex/shared/types';
 import {
   ApprovalSource,
   ApprovalViewer,
@@ -8,8 +9,8 @@ import {
 } from '../contracts/approvals/approval-source.contract';
 import { ApprovalSourceRegistry } from '../contracts/approvals/approval-source.registry';
 import { PERMISSIONS } from '../shared/permissions';
-import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
-import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
+import { PurchaseOrder } from './entities/purchase-order.entity';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { OWN_REQUEST_KEY, isAloneInCompany } from './own-document.rule';
 import { ProcurementService } from './procurement.service';
 import { PurchaseOrdersService } from './purchase-orders.service';

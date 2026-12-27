@@ -4,6 +4,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { createHash } from 'node:crypto';
+import {
+  BILL_DOCUMENT_KINDS,
+  BillDocumentKind,
+  BillLineMatch,
+  BillReadingSource,
+  VendorBillLineNatureValue,
+  ReceivedDocumentKind,
+} from '@virtex/shared/types';
 import { AiAssistContent, AiAssistPort } from '../contracts/ai/ai-assist.contract';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { s } from '../contracts/copilot/copilot-tools.contract';
@@ -32,12 +40,10 @@ import { roundAmount, toCents } from '../common/money';
  */
 export type SupplierDocument = InspectedFile<'vendorBill'>;
 
-const DOCUMENT_KINDS = ['invoice', 'credit_note', 'debit_note', 'receipt', 'not_a_bill'] as const;
-type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 /** What the model read from the document — untrusted until the checks below. */
 export interface ExtractedBill {
-  documentKind: DocumentKind;
+  documentKind: BillDocumentKind;
   supplierName: string | null;
   supplierTaxId: string | null;
   /** How to reach the supplier, where a structured document states it. */
@@ -62,7 +68,7 @@ export interface ExtractedBill {
     quantity: number | null;
     unitPrice: number | null;
     amount: number | null;
-    nature?: 'GOODS' | 'SERVICES' | null;
+    nature?: VendorBillLineNatureValue | null;
     taxRate?: number | null;
   }>;
   /** A discount (negative) or surcharge over the whole document, already in its lines' amounts. */
@@ -85,32 +91,25 @@ export interface CapturedLine {
   unitPrice: number;
   total: number;
   /** As the document states them; null where it does not. */
-  nature: 'GOODS' | 'SERVICES' | null;
+  nature: VendorBillLineNatureValue | null;
   taxRate: number | null;
   productId: string | null;
   expenseAccountId: string | null;
   /** How the product or account was chosen, so the form can say it. */
-  matchedBy: 'history' | 'code' | 'name' | null;
+  matchedBy: BillLineMatch | null;
 }
 
 export type ArithmeticIssue =
   | { kind: 'lines_vs_subtotal'; lines: number; subtotal: number }
   | { kind: 'subtotal_tax_vs_total'; computed: number; total: number };
 
-/**
- * How the document was read: by a model, which may misread and says how sure it is, or field by
- * field from the supplier's electronic document, which states its own figures. The person is told
- * which: «AI · 100 %» on what nobody inferred was not true (QA-17).
- */
-export type BillReadingSource = 'AI_READING' | 'ELECTRONIC_DOCUMENT';
-
 /** A suggested bill. Nothing has been recorded: the person reviews the form and saves it. */
 export interface BillCaptureSuggestion {
   attachment: { id: string; fileName: string; mimeType: string };
   source: BillReadingSource;
-  documentKind: DocumentKind;
+  documentKind: BillDocumentKind;
   /** The market whose rules the document was read and checked by; `generic` when none is modelled. */
-  market: { countryCode: string | null; generic: boolean; documentKind: string };
+  market: { countryCode: string | null; generic: boolean; documentKind: ReceivedDocumentKind };
   supplier: {
     /** The company's own supplier with this identifier, when there is one. */
     match: { id: string; name: string; taxId: string | null } | null;
@@ -216,7 +215,7 @@ export function marketBrief(profile: PurchaseCaptureProfile): string {
 export function captureSchema(profile: PurchaseCaptureProfile) {
   const codes = (values: string[]) => (values.length ? s.nullable(s.enum(values)) : { type: 'null' });
   return s.object({
-    documentKind: s.enum(DOCUMENT_KINDS),
+    documentKind: s.enum(BILL_DOCUMENT_KINDS),
     supplierName: s.nullable(s.string()),
     supplierTaxId: s.nullable(s.string()),
     supplierFiscalNumber: s.nullable(s.string()),
@@ -662,7 +661,7 @@ export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfi
     return t && DATE.test(t) && !Number.isNaN(Date.parse(t)) ? t : null;
   };
   const unit = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(Math.max(x, 0), 1) : 0);
-  const kind = DOCUMENT_KINDS.includes(v['documentKind'] as DocumentKind) ? (v['documentKind'] as DocumentKind) : 'invoice';
+  const kind = BILL_DOCUMENT_KINDS.includes(v['documentKind'] as BillDocumentKind) ? (v['documentKind'] as BillDocumentKind) : 'invoice';
   const currency = text(v['currencyCode'], 10)?.toUpperCase() ?? null;
   // Only the market's own codes survive; a code from another market's list is null, not a guess.
   const form =

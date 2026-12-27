@@ -1,10 +1,11 @@
 import { DataSource } from 'typeorm';
 import { Readable } from 'stream';
+import { DocumentNodeKind } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { StorageService, StoredFileStream } from '../storage/storage.service';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
 import { sampleDocx } from '../common/uploads/testing/sample-files';
-import { DocumentNode, DocumentNodeKind } from './entities/document-node.entity';
+import { DocumentNode } from './entities/document-node.entity';
 import { DocumentsService } from './documents.service';
 import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 

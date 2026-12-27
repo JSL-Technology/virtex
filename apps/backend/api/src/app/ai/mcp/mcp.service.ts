@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { hasPermission } from '@virtex/shared/util-auth';
+import type { McpScope } from '@virtex/shared/types';
 import { CopilotUser } from '../../contracts/copilot/copilot-tools.contract';
 import { AccessAuditPort } from '../../contracts/audit/access-audit.contract';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
@@ -12,7 +13,7 @@ import { isLocalizedError } from '../../i18n/localized.exception';
 import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
 import { CopilotService } from '../copilot/copilot.service';
 import { AiSettingsService } from '../settings/ai-settings.service';
-import { McpOAuthService, McpScope, ResolvedToken } from './mcp-oauth.service';
+import { McpOAuthService, ResolvedToken } from './mcp-oauth.service';
 
 /** A tool result larger than this is cut: an agent's context is not a data export. */
 const MAX_RESULT_CHARS = 100_000;

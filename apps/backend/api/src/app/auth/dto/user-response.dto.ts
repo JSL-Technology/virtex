@@ -13,6 +13,7 @@ import type {
   SaasFeatureKey,
   UserStatusValue,
 } from '@virtex/shared/types';
+import { UserStatus } from '@virtex/shared/types';
 
 export class OrganizationResponseDto implements OrganizationContract {
   @ApiProperty()
@@ -183,7 +184,7 @@ export class UserResponseDto implements AuthUserContract {
   @Expose()
   lastName: string;
 
-  @ApiProperty({ enum: ['PENDING', 'ACTIVE', 'INACTIVE', 'ARCHIVED', 'BLOCKED'] })
+  @ApiProperty({ enum: Object.values(UserStatus) })
   @Expose()
   status: UserStatusValue;
 

@@ -1,10 +1,9 @@
+import { IdentityDocumentHolder, TaxpayerKind } from '@virtex/shared/types';
 import {
   ChecksumAlgorithm,
-  DocumentAppliesTo,
   FiscalFieldOption,
   FiscalFieldSpec,
   IdentityDocumentTypeSpec,
-  TaxpayerKind,
   TaxpayerKindValue,
 } from '../contracts';
 import { SUPRANATIONAL_COUNTRY, SUPRANATIONAL_DOCUMENTS } from '../kit/identity';
@@ -125,7 +124,7 @@ export function registrationDocumentsFor(countryCode: string): Array<{ label: st
 }
 
 /** Whether a document identifies the given taxpayer kind; `both` satisfies either. */
-function documentServesKind(appliesTo: DocumentAppliesTo, kind: TaxpayerKindValue): boolean {
+function documentServesKind(appliesTo: IdentityDocumentHolder, kind: TaxpayerKindValue): boolean {
   return appliesTo === 'both' || appliesTo === kind;
 }
 

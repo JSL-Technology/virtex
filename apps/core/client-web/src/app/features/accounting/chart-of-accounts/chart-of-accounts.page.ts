@@ -1,4 +1,5 @@
 import { DatasetExportService } from '../../../core/export/dataset-export';
+import type { AriaSort } from '../../../shared/components/sort/table-sort';
 // app/features/accounting/chart-of-accounts/chart-of-accounts.page.ts
 import { Component, inject, ChangeDetectionStrategy, OnInit, effect, linkedSignal } from '@angular/core';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -83,7 +84,7 @@ export class ChartOfAccountsPage implements OnInit {
   }
   
   /** What a screen reader announces for the header: the column and its current order. */
-  ariaSort(field: keyof FlattenedAccount): 'ascending' | 'descending' | 'none' {
+  ariaSort(field: keyof FlattenedAccount): AriaSort {
     const sort = this.state.sort();
     if (sort.field !== field) return 'none';
     return sort.direction === 'asc' ? 'ascending' : 'descending';

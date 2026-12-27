@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Employee, EmploymentStatus } from './entities/employee.entity';
+import { EmploymentStatus } from '@virtex/shared/types';
+import { Employee } from './entities/employee.entity';
 import { Department } from './entities/department.entity';
 import { EmployeeCompensation } from './entities/employee-compensation.entity';
 import { CreateEmployeeDto } from './dto/create-employee.dto';

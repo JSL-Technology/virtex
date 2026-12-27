@@ -1,4 +1,4 @@
-import { FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { FiscalTransmissionResult } from '../fiscal-regime.types';
 
 /**

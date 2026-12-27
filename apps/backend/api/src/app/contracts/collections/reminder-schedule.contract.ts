@@ -10,6 +10,8 @@
  * (which acts on it) need the same bounds.
  */
 
+import type { MessageTone } from '@virtex/shared/types';
+
 /** Earliest a reminder may go out: two months before the due date. */
 export const REMINDER_DAY_MIN = -60;
 /** Latest: a year past it. Past that a debt is a person's to chase, not a schedule's. */
@@ -64,7 +66,7 @@ export function reminderStepFor(days: readonly number[], daysOverdue: number): n
 }
 
 /** The tone a scheduled reminder is recorded with: the worklist's thresholds (`rankCollection`). */
-export function reminderToneFor(daysOverdue: number): 'cordial' | 'formal' | 'firm' {
+export function reminderToneFor(daysOverdue: number): MessageTone {
   if (daysOverdue <= 0) return 'cordial';
   return daysOverdue <= 30 ? 'formal' : 'firm';
 }

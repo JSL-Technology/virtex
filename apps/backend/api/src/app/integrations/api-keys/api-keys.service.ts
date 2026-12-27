@@ -1,6 +1,7 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull, MoreThan } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
+import type { ApiKeyStatus, PublicApiScope } from '@virtex/shared/types';
 import { ChangeAuditPort } from '../../contracts/audit/access-audit.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { ApiKeyAuthenticator } from '../../security/ports/api-key-authenticator.port';
@@ -21,16 +22,13 @@ const HOUR_MS = 3_600_000;
 /** `last_used_at` is written when it is older than this. */
 const USE_RECORDED_EVERY_MS = 60_000;
 
-/** `OWNER_WITHOUT_ACCESS`: live, but it stands for someone who no longer works in this company. */
-export type ApiKeyStatus = 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'OWNER_WITHOUT_ACCESS';
-
 export interface ApiKeyView {
   id: string;
   name: string;
   hint: string;
-  scopes: string[];
+  scopes: PublicApiScope[];
   /** Of those, the ones that open nothing today because the person it acts as lost them. */
-  lostScopes: string[];
+  lostScopes: PublicApiScope[];
   status: ApiKeyStatus;
   createdAt: Date;
   createdBy: string | null;

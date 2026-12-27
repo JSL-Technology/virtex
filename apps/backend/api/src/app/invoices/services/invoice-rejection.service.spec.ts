@@ -1,7 +1,7 @@
+import { FiscalSubmissionStatus, InvoiceStatus, InvoiceType, UnreceivedCause } from '@virtex/shared/types';
 import { InvoiceRejectionService } from './invoice-rejection.service';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../../einvoicing/entities/fiscal-submission.entity';
-import { UnreceivedCause } from '../../einvoicing/services/fiscal-rejection.service';
+import { CancellationMode, Invoice } from '../entities/invoice.entity';
+import { FiscalSubmission } from '../../einvoicing/entities/fiscal-submission.entity';
 
 /**
  * QA-05 (QA 2026-12-19): the E440000000001 charged ITBIS, its regime's rules refused to build it

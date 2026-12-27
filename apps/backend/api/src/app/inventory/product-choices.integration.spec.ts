@@ -1,7 +1,8 @@
 import type { DataSource } from 'typeorm';
+import { ProductKind, ProductStatus, TrackingMethod } from '@virtex/shared/types';
 
 import { createTestOrganization, deleteTestOrganizations, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
-import { Product, ProductKind, ProductStatus, TrackingMethod } from './entities/product.entity';
+import { Product } from './entities/product.entity';
 import { ProductChoicesService } from './product-choices.service';
 
 /** The ones that serve, in order, a page of them, saying whether there are more (audit 2026-12-27, FU-47). */

@@ -1,4 +1,5 @@
 import { Expose, Type } from 'class-transformer';
+import type { PluginPublisher, PluginStatus } from '@virtex/shared/types';
 
 /**
  * What the catalogue is allowed to say about a version.
@@ -38,7 +39,7 @@ export class PluginVersionSummaryDto {
 export class PluginSummaryDto {
   @Expose() id: string;
   @Expose() name: string;
-  @Expose() status: string;
+  @Expose() status: PluginStatus;
   @Expose() description: string | null;
   @Expose() author: string | null;
 
@@ -47,7 +48,7 @@ export class PluginSummaryDto {
    * published, `third_party` for anyone else's. The publisher's organization id is deliberately
    * NOT exposed — it would enumerate tenant ids across the platform.
    */
-  @Expose() publisher: 'platform' | 'organization' | 'third_party';
+  @Expose() publisher: PluginPublisher;
 
   @Expose() versionCount: number;
 

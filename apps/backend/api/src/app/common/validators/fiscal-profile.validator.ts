@@ -5,8 +5,8 @@ import {
   ValidatorConstraintInterface,
   registerDecorator,
 } from 'class-validator';
+import { TaxpayerKind } from '@virtex/shared/types';
 import {
-  TaxpayerKind,
   fiscalIdentifierFor,
   knownMarket,
   taxpayerKindAffectsValidation,

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import type { StockPartyKind } from '@virtex/shared/types';
 
 /** A document a stock movement names, as the stock ledger stores it. */
 export interface StockDocumentRef {
@@ -15,7 +16,7 @@ export interface StockDocumentRef {
 export interface StockDocumentParty extends StockDocumentRef {
   /** The document's own number: `FAC-00000012`, `REC-2026-000003`. */
   number: string | null;
-  partyKind: 'customer' | 'supplier' | null;
+  partyKind: StockPartyKind | null;
   partyId: string | null;
   partyName: string | null;
   /** The contact details a recall needs, when the document has them. */

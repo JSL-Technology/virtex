@@ -9,8 +9,9 @@ import {
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { FiscalSubmissionStatus, StoredFiscalNotice } from './fiscal-submission.entity';
+import { StoredFiscalNotice } from './fiscal-submission.entity';
 import { ReceivedFiscalDocument } from './received-fiscal-document.entity';
 
 /**

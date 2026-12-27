@@ -1,14 +1,7 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { StockLot, StockLotStatus } from './stock-lot.entity';
+import type { StockLotEventKind, StockLotStatus } from '@virtex/shared/types';
+import { StockLot } from './stock-lot.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-/** What happened to a lot's standing. */
-export enum StockLotEventKind {
-  QUARANTINED = 'QUARANTINED',
-  RELEASED = 'RELEASED',
-  RECALLED = 'RECALLED',
-  DATES_CORRECTED = 'DATES_CORRECTED',
-}
 
 /**
  * The history of a lot's standing (V4): who held it, released it, recalled it or corrected its

@@ -11,22 +11,19 @@ import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import {
-  PurchaseOrder,
-  PurchaseOrderStatus,
-  PurchasingService,
-} from '../../../core/api/purchasing.service';
+import { PurchaseOrder, PurchasingService } from '../../../core/api/purchasing.service';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { PurchaseOrderStatusValue } from '@virtex/shared/types';
 import { rowSections } from '../../../shared/components/action-bar';
 import { purchaseOrderActions } from '../data/purchase-order.actions';
 
 /** Which badge colour each status carries. Green means the goods are in. */
 /** Lo que significa cada estado de un pedido. El color lo pone `vx-badge`, una vez. */
-const STATUS_TONE: Record<PurchaseOrderStatus, VxTone> = {
+const STATUS_TONE: Record<PurchaseOrderStatusValue, VxTone> = {
   DRAFT: 'draft',
   PENDING_APPROVAL: 'warning',
   APPROVED: 'info',
@@ -96,7 +93,7 @@ export class OrdersPage {
     });
   }
 
-  statusTone(status: PurchaseOrderStatus): VxTone {
+  statusTone(status: PurchaseOrderStatusValue): VxTone {
     return STATUS_TONE[status] ?? 'neutral';
   }
 }

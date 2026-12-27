@@ -4,10 +4,11 @@ import { EMPTY } from 'rxjs';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { TrackingMethodValue } from '@virtex/shared/types';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { ProductTracking, ProductTrackingService } from '../data/product-tracking.service';
-import { DocumentLot, StockLotRow, StockService, TrackingMethod } from '../data/stock.service';
+import { DocumentLot, StockLotRow, StockService } from '../data/stock.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { refreshable } from '../../../core/http/reads/refreshable';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
@@ -80,7 +81,7 @@ export class LotLinesEditorComponent implements ControlValueAccessor {
    * The tracking the host already knows — a product being created has no id to look it up by.
    * Given, it wins over what the server says of `productId`.
    */
-  readonly trackingMethod = input<TrackingMethod | null>(null);
+  readonly trackingMethod = input<TrackingMethodValue | null>(null);
   readonly tracksExpiry = input<boolean | null>(null);
 
   private readonly trackingRead = refreshable(() => this.trackingApi.of(this.productId()));

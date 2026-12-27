@@ -1,11 +1,11 @@
-/** What a cell shows its content as; without one, as it is. */
-export type CellType = 'number' | 'currency' | 'date';
+import type { DatasheetCellType } from '@virtex/shared/types';
+
 export type CellContent = string | number | boolean | null;
 
 export interface SheetCell {
   /** What the person typed: a value or a formula. */
   v: CellContent;
-  t?: CellType;
+  t?: DatasheetCellType;
 }
 
 /** A sheet as it is kept: by address, and only the cells that hold something. */
@@ -13,7 +13,7 @@ export type SheetCells = Record<string, SheetCell>;
 
 export interface SheetRows {
   rows: CellContent[][];
-  types: { row: number; col: number; type: CellType }[];
+  types: { row: number; col: number; type: DatasheetCellType }[];
 }
 
 /** `0 → A`, `25 → Z`, `26 → AA`. */
@@ -32,7 +32,7 @@ export function parseAddress(address: string): { row: number; col: number } | nu
 const isEmpty = (value: unknown): boolean => value === null || value === undefined || value === '';
 
 /** The grid's rows as they are kept. */
-export function toCells(rows: readonly (readonly CellContent[])[], typeAt: (row: number, col: number) => CellType | undefined): SheetCells {
+export function toCells(rows: readonly (readonly CellContent[])[], typeAt: (row: number, col: number) => DatasheetCellType | undefined): SheetCells {
   const cells: SheetCells = {};
   rows.forEach((columns, row) =>
     columns.forEach((v, col) => {

@@ -1,16 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import {
-  InventoryAdjustment,
-  InventoryAdjustmentLine,
-  InventoryAdjustmentStatus,
-} from './entities/inventory-adjustment.entity';
-import { Product, ProductKind, ProductStatus } from './entities/product.entity';
+import { BalanceChangeDecision, ProductKind, ProductStatus, StockDocumentStatus } from '@virtex/shared/types';
+import { InventoryAdjustment, InventoryAdjustmentLine } from './entities/inventory-adjustment.entity';
+import { Product } from './entities/product.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { StockLedgerService } from './stock-ledger.service';
 import { AdjustmentValueKind, InventoryPostingService } from './inventory-posting.service';
 import {
-  BalanceChangeDecision,
   InventoryAdjustmentQueryDto,
   ReverseInventoryAdjustmentDto,
   SaveInventoryAdjustmentDto,
@@ -135,7 +131,7 @@ export class InventoryAdjustmentsService {
       order: { lines: { position: 'ASC', id: 'ASC' } },
     });
     if (!adjustment) throw new NotFoundError('inventory.adjustment_not_found');
-    const draft = adjustment.status === InventoryAdjustmentStatus.DRAFT;
+    const draft = adjustment.status === StockDocumentStatus.DRAFT;
     const lines: InventoryAdjustmentLineView[] = [];
     for (const line of adjustment.lines) {
       const { product, lot, ...rest } = line;
@@ -198,7 +194,7 @@ export class InventoryAdjustmentsService {
           warehouseId: dto.warehouseId,
           reason: dto.reason.trim(),
           notes: dto.notes?.trim() || null,
-          status: InventoryAdjustmentStatus.DRAFT,
+          status: StockDocumentStatus.DRAFT,
           createdByUserId: actorUserId,
           lines: dto.lines.map((line, position) => this.lineFrom(line, position)),
         }),
@@ -230,7 +226,7 @@ export class InventoryAdjustmentsService {
   async cancel(id: string, organizationId: string, actorUserId: string | null = null): Promise<InventoryAdjustmentView> {
     await this.dataSource.transaction(async (manager) => {
       const adjustment = await this.lockDraft(manager, id, organizationId);
-      adjustment.status = InventoryAdjustmentStatus.CANCELLED;
+      adjustment.status = StockDocumentStatus.CANCELLED;
       adjustment.cancelledByUserId = actorUserId;
       adjustment.cancelledAt = new Date();
       await manager.save(adjustment);
@@ -267,7 +263,7 @@ export class InventoryAdjustmentsService {
   ): Promise<InventoryAdjustmentView> {
     const reversalId = await this.dataSource.transaction(async (manager) => {
       const original = await this.lockAdjustment(manager, id, organizationId);
-      if (original.status !== InventoryAdjustmentStatus.POSTED) {
+      if (original.status !== StockDocumentStatus.POSTED) {
         throw new ConflictError('inventory.adjustment_reverse_not_posted', { number: original.number });
       }
       if (original.reversedByAdjustmentId) {
@@ -331,7 +327,7 @@ export class InventoryAdjustmentsService {
           warehouseId: original.warehouseId,
           reason: dto.reason.trim(),
           notes: null,
-          status: InventoryAdjustmentStatus.DRAFT,
+          status: StockDocumentStatus.DRAFT,
           createdByUserId: actorUserId,
           reversesAdjustmentId: original.id,
           lines: lines.map((line) => manager.create(InventoryAdjustmentLine, line)),
@@ -525,7 +521,7 @@ export class InventoryAdjustmentsService {
       { id: adjustment.id, number: adjustment.number, date, reason: adjustment.reason, lines: valued },
       actorUserId,
     );
-    adjustment.status = InventoryAdjustmentStatus.POSTED;
+    adjustment.status = StockDocumentStatus.POSTED;
     adjustment.postedAt = new Date();
     adjustment.postedByUserId = actorUserId;
     await manager.save(adjustment);
@@ -614,7 +610,7 @@ export class InventoryAdjustmentsService {
 
   private async lockDraft(manager: EntityManager, id: string, organizationId: string): Promise<InventoryAdjustment> {
     const adjustment = await this.lockAdjustment(manager, id, organizationId);
-    if (adjustment.status !== InventoryAdjustmentStatus.DRAFT) {
+    if (adjustment.status !== StockDocumentStatus.DRAFT) {
       throw new ConflictError('inventory.adjustment_not_draft', { number: adjustment.number });
     }
     return adjustment;

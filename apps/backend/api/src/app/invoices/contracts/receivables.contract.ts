@@ -1,9 +1,8 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { OWED_INVOICE_STATUSES } from '@virtex/shared/types';
+import { OWED_INVOICE_STATUSES, InvoiceStatus } from '@virtex/shared/types';
 
 import { OwedRegistry } from '../../contracts/owed/owed.contract';
 import { OwedDocuments } from '../../shared/database/owed-documents';
-import type { InvoiceStatus } from '../entities/invoice.entity';
 
 /** Named here so that a status renamed in the entity does not compile until the shared list says it too. */
 const OWED: readonly `${InvoiceStatus}`[] = OWED_INVOICE_STATUSES;

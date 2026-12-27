@@ -1,14 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 
-/** The bounds each setting is held to, here, in the DTO and in the table. */
-export const OFFLINE_POLICY_LIMITS = {
-  leaseHours: { min: 1, max: 168 },
-  consumerReserve: { min: 0, max: 1000 },
-  taxpayerReserve: { min: 0, max: 500 },
-  paperReserve: { min: 0, max: 500 },
-} as const;
-
 /**
  * What the company decided about selling without the server (R-05). A company with no row has the
  * defaults of the columns: its tills keep pre-printed numbers and sign nothing. Migration

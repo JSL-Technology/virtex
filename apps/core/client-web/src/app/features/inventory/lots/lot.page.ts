@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { Ban, CalendarCog, CirclePause, CirclePlay, LucideAngularModule } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { StockLotEventKindValue } from '@virtex/shared/types';
 import { DocumentShellComponent } from '../../../shared/components/gestures';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -10,7 +11,7 @@ import { ConsequencesService } from '../../../core/consequences/consequences.ser
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { StockLotEventKind, StockLotTrace, StockService } from '../data/stock.service';
+import { StockLotTrace, StockService } from '../data/stock.service';
 import { StockSourcePipe } from '../data/stock-source';
 import { LOT_STATUS_TONE } from './lots.page';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
@@ -120,7 +121,7 @@ export class StockLotPage implements OnInit {
     return `inventory.movements.type.${type.toLowerCase()}`;
   }
 
-  protected eventKey(kind: StockLotEventKind): string {
+  protected eventKey(kind: StockLotEventKindValue): string {
     return `inventory.lots.event.${kind.toLowerCase()}`;
   }
 

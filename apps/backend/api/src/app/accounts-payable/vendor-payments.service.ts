@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { PaymentBatchStatus } from '@virtex/shared/types';
+import { PaymentBatch } from './entities/payment-batch.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
 import { VendorPaymentQueryDto } from './dto/vendor-payment-query.dto';
 import { VoidVendorPaymentDto } from './dto/void-vendor-payment.dto';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';

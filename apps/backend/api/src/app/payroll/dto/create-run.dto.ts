@@ -9,7 +9,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { PayrollRunType } from '../entities/payroll-run.entity';
+import { PayrollRunType } from '@virtex/shared/types';
 
 export class CreateRunDto {
   @IsString()

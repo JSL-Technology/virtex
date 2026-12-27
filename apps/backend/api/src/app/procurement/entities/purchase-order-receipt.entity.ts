@@ -1,4 +1,5 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { GoodsReceiptStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { PurchaseOrder } from './purchase-order.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -29,12 +30,6 @@ export interface PurchaseOrderReceiptLine {
    * (V4). Absent for a product without lots.
    */
   lots?: MovedLot[];
-}
-
-export enum GoodsReceiptStatus {
-  POSTED = 'POSTED',
-  /** Undone: the stock went back out and the entry was reversed. The row and its number stay. */
-  VOID = 'VOID',
 }
 
 /**

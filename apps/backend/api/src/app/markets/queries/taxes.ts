@@ -1,4 +1,5 @@
-import type { MarketExcise, MarketTaxScheme, MarketWithholdingRegime, PartyTaxRegime, WithholdingKind, WithholdingPartyType, WithholdingScope } from '../contracts';
+import type { WithholdingKind, WithholdingScope } from '@virtex/shared/types';
+import type { MarketExcise, MarketTaxScheme, MarketWithholdingRegime, PartyTaxRegime, WithholdingPartyType } from '../contracts';
 import { knownMarket, marketFor } from '../registry';
 
 /**

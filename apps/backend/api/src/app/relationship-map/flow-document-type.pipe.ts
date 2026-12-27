@@ -1,6 +1,7 @@
 import { Injectable, PipeTransform } from '@nestjs/common';
+import type { FlowDocumentType } from '@virtex/shared/types';
 import { BadRequestError } from '../i18n/localized.exception';
-import { FlowDocumentType, isFlowDocumentType } from './contracts/document-flow.contracts';
+import { isFlowDocumentType } from './contracts/document-flow.contracts';
 
 /**
  * The `:type` route parameter, refused unless it is exactly one of the known document types.

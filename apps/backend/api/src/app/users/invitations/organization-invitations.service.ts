@@ -3,13 +3,14 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MEMBER_JOINED, MemberJoinedEvent } from '../events/member-joined.event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { UserStatus } from '@virtex/shared/types';
 import {
   OrganizationInvitation,
   OrganizationInvitationStatus,
 } from '../../organizations/entities/organization-invitation.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
-import { User, UserStatus } from '../entities/user.entity/user.entity';
+import { User } from '../entities/user.entity/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { RolesService } from '../../roles/roles.service';
 import { AuthenticatedUser } from '../../security/principal';

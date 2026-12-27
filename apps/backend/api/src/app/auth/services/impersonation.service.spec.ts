@@ -1,9 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { UserStatus } from '@virtex/shared/types';
 import { ImpersonationService } from './impersonation.service';
 import { UserCacheService } from '../modules/user-cache.service';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../../security/principal';
 import { MembershipService } from '../../organizations/services/membership.service';
 

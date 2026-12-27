@@ -1,33 +1,36 @@
 import { BranchesService } from '../tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Consent } from '@virtex/shared/types';
+import {
+  Consent,
+  BillDocumentKind,
+  BillFigureField,
+  BillLineMatch,
+  BillMatchExceptionKind,
+  BillReadingSource,
+  CounterpartyDeliveryStatusValue,
+  FiscalSubmissionStatusValue,
+  OpenWithholdingQuestion,
+  PaymentBatchStatusValue,
+  ReceivedAnswerVerdict,
+  ReceivedDocumentError,
+  ReceivedDocumentStanding,
+  ReceivedDocumentWarning,
+  UnreceivedCauseValue,
+  VendorBillLineNatureValue,
+  VendorBillStatusValue,
+  VendorDebitNoteStatusValue,
+  WithholdingKind,
+  ReceivedDocumentKind,
+} from '@virtex/shared/types';
 import { Observable, catchError, map, tap } from 'rxjs';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import { readBlobError } from '../http/read-blob-error';
-import type { CounterpartyDeliveryStatus, FiscalNoticeView, FiscalSubmissionStatus } from './einvoicing';
+import type { FiscalNoticeView } from './einvoicing';
 import type { FiscalRefusal } from './invoices';
 import { environment } from '../../../environments/environment';
 import { StepUpShown, authorizing } from './step-up-actions';
-
-/**
- * Mirrors `VendorBillStatus` on the server.
- *
- * It used to read `'Draft' | 'Submitted' | 'Approved' | 'Paid' | 'Void'` — five title-case words
- * the server has never sent. The status badge switched on them, so every bill fell through to the
- * default and rendered as a draft whatever it actually was, and the raw value printed beside it
- * was an uppercase enum member no reader was meant to see.
- */
-export type VendorBillStatus =
-  | 'DRAFT'
-  | 'PENDING_APPROVAL'
-  | 'ON_HOLD'
-  | 'OPEN'
-  | 'PARTIALLY_PAID'
-  | 'PAID'
-  | 'VOID'
-  | 'REJECTED';
 
 /**
  * A supplier bill as the server actually returns it.
@@ -56,7 +59,7 @@ export interface VendorBillLine {
   /** The unit `quantity` and `unitPrice` are in: an order line's own (INV-14). */
   unitOfMeasure?: string | null;
   purchaseOrderLineId?: string | null;
-  nature?: 'GOODS' | 'SERVICES' | null;
+  nature?: VendorBillLineNatureValue | null;
   /** The rate its tax was computed with, as a fraction; null on a bill entered as totals. */
   taxRate?: number | null;
 }
@@ -68,7 +71,7 @@ export interface VendorBillLine {
 export interface SelfIssuedStanding {
   documentType: string | null;
   fiscalNumber: string | null;
-  status: FiscalSubmissionStatus;
+  status: FiscalSubmissionStatusValue;
   /** The paper number it replaces, for a purchase documented during a contingency; null otherwise. */
   replaces: string | null;
   trackingId: string | null;
@@ -79,7 +82,7 @@ export interface SelfIssuedStanding {
   /** This application's own notice on where the document stands. */
   notice: FiscalNoticeView | null;
   /** Why the authority holds no valid document for it; null where it may hold one. */
-  cause: 'REJECTED' | 'NEVER_DELIVERED' | null;
+  cause: UnreceivedCauseValue | null;
   /** A reissue would keep the number: the authority did not spend it. */
   numberReusable: boolean;
   attempts: number;
@@ -92,7 +95,7 @@ export interface SelfIssuedStanding {
 /** An attempt the authority rejected or never received, kept as it was. */
 export interface SelfIssuedRejection {
   fiscalNumber: string | null;
-  cause: 'REJECTED' | 'NEVER_DELIVERED';
+  cause: UnreceivedCauseValue;
   messages: string[];
   authorityMessages: AuthorityMessageView[];
   refusal: FiscalRefusal | null;
@@ -110,7 +113,7 @@ export interface VendorBillQuoteRequest {
   date: string;
   vendorId?: string;
   currencyCode?: string;
-  lines: Array<{ quantity: number; unitPrice: number; productId?: string; nature?: 'GOODS' | 'SERVICES'; taxRate?: number }>;
+  lines: Array<{ quantity: number; unitPrice: number; productId?: string; nature?: VendorBillLineNatureValue; taxRate?: number }>;
   supplierFiscalNumber?: string;
   selfIssuedDocumentType?: string;
   fiscalAttributes?: Record<string, string>;
@@ -130,7 +133,7 @@ export interface VendorBillQuoteRequest {
 export interface QuotedWithholdingRegime {
   code: string;
   /** `VAT`: a share of the tax; `INCOME`: a share of the base. */
-  kind: 'VAT' | 'INCOME';
+  kind: WithholdingKind;
   rate: number;
   legalBasis: string;
 }
@@ -156,18 +159,18 @@ export interface VendorBillQuote {
   suggested: { taxWithheld: number; incomeTaxWithheld: number };
   regimes: QuotedWithholdingRegime[];
   /** What the law asks to know before anything can be withheld, when nobody has said it yet. */
-  openQuestion: 'SUPPLIER_NOT_CLASSIFIED' | 'FOREIGN_CONCEPT_NOT_STATED' | null;
+  openQuestion: OpenWithholdingQuestion | null;
   /** What the authority asks of the purchase, with what its withholding settles filled in where nobody said it. */
   fiscalAttributes: Record<string, string>;
   total: number;
   payable: number;
   /** What could not be recorded as stated, by the figure it concerns. */
-  problems: Array<{ field: 'taxRate' | 'taxAmount' | 'taxToCost' | 'withholding' | 'baseSplit'; messageKey: string; params: Record<string, unknown> }>;
+  problems: Array<{ field: BillFigureField; messageKey: string; params: Record<string, unknown> }>;
 }
 
 /** A discrepancy the three-way match found between a bill line and its order line (CMP-01). */
 export interface MatchException {
-  kind: 'QUANTITY' | 'PRICE';
+  kind: BillMatchExceptionKind;
   purchaseOrderLineId: string;
   description: string;
   billed: number;
@@ -203,7 +206,7 @@ export interface VendorBill {
   total: number;
   totalInBaseCurrency: number;
   balance: number;
-  status: VendorBillStatus;
+  status: VendorBillStatusValue;
   matchExceptions?: MatchException[] | null;
   /** Who sent it when the match held it: the one person who cannot release it. */
   matchHeldBy?: string | null;
@@ -262,7 +265,7 @@ export interface CreateVendorBillLineDto {
    * Goods or services. Left out for a catalogue product (the server takes the product's kind);
    * a free expense line states it. The 606 and the ISR withholding follow from it.
    */
-  nature?: 'GOODS' | 'SERVICES';
+  nature?: VendorBillLineNatureValue;
   /** The rate of the consumption tax, as a fraction: 0.18. Zero is exempt; left out, the bill's tax is stated apart. */
   taxRate?: number;
 }
@@ -333,14 +336,14 @@ export type ArithmeticIssue =
 export interface BillCaptureSuggestion {
   attachment: { id: string; fileName: string; mimeType: string };
   /** Read by a model, or field by field from the supplier's electronic document; absent on what was read before it was said. */
-  source?: 'AI_READING' | 'ELECTRONIC_DOCUMENT';
+  source?: BillReadingSource;
   /** The market whose rules read and checked the document; `generic` when none is modelled. */
   market: {
     countryCode: string | null;
     generic: boolean;
-    documentKind: 'NCF' | 'CFDI_UUID' | 'NFE_KEY' | 'CUFE' | 'FISCAL_NUMBER' | 'INVOICE_NUMBER';
+    documentKind: ReceivedDocumentKind;
   };
-  documentKind: 'invoice' | 'credit_note' | 'debit_note' | 'receipt' | 'not_a_bill';
+  documentKind: BillDocumentKind;
   supplier: {
     match: { id: string; name: string; taxId: string | null } | null;
     name: string | null;
@@ -375,18 +378,18 @@ export interface BillCaptureSuggestion {
     total: number;
     /** The line's rate where the document states it (a structured one does); null otherwise. */
     taxRate?: number | null;
-    nature?: 'GOODS' | 'SERVICES' | null;
+    nature?: VendorBillLineNatureValue | null;
     productId: string | null;
     expenseAccountId: string | null;
-    matchedBy: 'history' | 'code' | 'name' | null;
+    matchedBy: BillLineMatch | null;
   }>;
   checks: {
     /** The supplier's document number, checked by the company's market (`unverified` where it has no rule). */
     supplierDocument: {
-      status: 'ok' | 'missing' | 'invalid' | 'unverified';
-      error: 'format' | 'unknown_type' | 'check_digit' | null;
+      status: ReceivedDocumentStanding;
+      error: ReceivedDocumentError | null;
       type: string | null;
-      warnings: Array<'no_tax_credit' | 'credit_note_on_bill' | 'sales_only_type'>;
+      warnings: Array<ReceivedDocumentWarning>;
     };
     arithmetic: ArithmeticIssue[];
     duplicateBillId: string | null;
@@ -422,8 +425,6 @@ export interface PayVendorBillsDto {
   lines: VendorBillPaymentLine[];
 }
 
-export type PaymentBatchStatus = 'PENDING' | 'PROCESSING' | 'PAID' | 'VOID';
-
 /** One payment to suppliers: the run that settled one or more bills from one bank account. */
 export interface PaymentBatch {
   id: string;
@@ -432,7 +433,7 @@ export interface PaymentBatch {
   paymentDate: string;
   bankAccountId: string;
   reference: string | null;
-  status: PaymentBatchStatus;
+  status: PaymentBatchStatusValue;
   branchId?: string | null;
   journalEntryId?: string | null;
   reversalJournalEntryId?: string | null;
@@ -466,7 +467,7 @@ export interface VendorPaymentRow {
   id: string;
   number: string;
   paymentDate: string;
-  status: PaymentBatchStatus;
+  status: PaymentBatchStatusValue;
   reference: string | null;
   branchId: string | null;
   journalEntryId: string | null;
@@ -482,14 +483,12 @@ export interface VendorPaymentQuery {
   supplierId?: string | null;
   bankAccountId?: string | null;
   branchId?: string | null;
-  status?: PaymentBatchStatus | null;
+  status?: PaymentBatchStatusValue | null;
   from?: string | null;
   to?: string | null;
   page?: number;
   limit?: number;
 }
-
-export type VendorDebitNoteStatus = 'POSTED' | 'VOIDED';
 
 export interface VendorDebitNote {
   id: string;
@@ -503,7 +502,7 @@ export interface VendorDebitNote {
   amount: number;
   taxAmount: number;
   expenseAccountId: string | null;
-  status: VendorDebitNoteStatus;
+  status: VendorDebitNoteStatusValue;
   journalEntryId: string | null;
   reversalJournalEntryId: string | null;
   voidReason: string | null;
@@ -511,9 +510,6 @@ export interface VendorDebitNote {
   createdAt?: string;
   vendorBill?: VendorBill;
 }
-
-/** A supplier's electronic document the company's receptor accepted, with the bill entered from it. */
-export type ReceivedAnswerVerdict = 'ACCEPTED' | 'REJECTED';
 
 /** The company's answer to a supplier's document, and where it stands with each addressee (QA-16). */
 export interface ReceivedDocumentAnswer {
@@ -530,7 +526,7 @@ export interface ReceivedDocumentAnswer {
     notice: { messageKey: string; params: Record<string, unknown> } | null;
   };
   /** The answer itself, delivered to the supplier's service. */
-  supplier: { status: CounterpartyDeliveryStatus; error: string | null };
+  supplier: { status: CounterpartyDeliveryStatusValue; error: string | null };
   /** Whether one of the two has yet to receive it, so it can be sent again now. */
   resendable: boolean;
 }
@@ -562,7 +558,7 @@ export interface VendorDebitNoteRow {
   supplierFiscalNumber: string | null;
   amount: number;
   taxAmount: number;
-  status: VendorDebitNoteStatus;
+  status: VendorDebitNoteStatusValue;
   branchId: string | null;
   journalEntryId: string | null;
   vendorBillId: string;
@@ -576,7 +572,7 @@ export interface VendorDebitNoteQuery {
   supplierId?: string | null;
   vendorBillId?: string | null;
   branchId?: string | null;
-  status?: VendorDebitNoteStatus | null;
+  status?: VendorDebitNoteStatusValue | null;
   from?: string | null;
   to?: string | null;
   page?: number;

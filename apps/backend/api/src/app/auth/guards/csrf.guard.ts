@@ -1,5 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { CSRF_HEADER } from '@virtex/shared/types';
 import type { HttpRequest as Request } from '../../common/http/http.types';
 import { CookieService } from '../services/cookie.service';
 import { SKIP_CSRF_KEY } from '../decorators/skip-csrf.decorator';
@@ -103,7 +104,7 @@ export class CsrfGuard implements CanActivate {
       return true;
     }
 
-    const tokenFromHeader = request.headers['x-xsrf-token'] as string | undefined;
+    const tokenFromHeader = request.headers[CSRF_HEADER.toLowerCase()] as string | undefined;
     // Read through CookieService: the name depends on the environment and has a `__Host-` prefix
     // in every deployment, so a literal here is how the two sides drift apart.
     const tokenFromCookie = this.cookieService.readCsrfToken(

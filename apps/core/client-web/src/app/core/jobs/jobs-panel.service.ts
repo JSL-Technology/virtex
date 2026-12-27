@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import type { JobState } from '@virtex/shared/types';
 
 import { environment } from '../../../environments/environment';
 import { refreshable } from '../http/reads/refreshable';
@@ -9,7 +10,7 @@ export interface TenantJob {
   id: string;
   queue: string;
   name: string;
-  state: 'waiting' | 'active' | 'completed' | 'failed' | 'delayed' | 'unknown';
+  state: JobState;
   progress: number | null;
   createdAt: string;
   finishedAt: string | null;

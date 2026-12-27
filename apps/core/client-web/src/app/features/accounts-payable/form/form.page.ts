@@ -49,7 +49,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDateFieldComponent, dateOrder } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
 import { AiService } from '../../ai/data/ai.service';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, VendorBillLineNatureValue } from '@virtex/shared/types';
 import { AuthService } from '../../../core/services/auth';
 import { InboundMailArchive } from '../../inbound-mail/inbound-mail-archive.service';
 import { InboundMailService } from '../../inbound-mail/inbound-mail.service';
@@ -1107,7 +1107,7 @@ interface BillLineSeed {
   purchaseOrderLineId?: string;
   unitOfMeasure?: string;
   taxRate?: number | null;
-  nature?: 'GOODS' | 'SERVICES';
+  nature?: VendorBillLineNatureValue;
 }
 
 /** «Lo emite mi empresa» without saying which document leaves nothing to number. */

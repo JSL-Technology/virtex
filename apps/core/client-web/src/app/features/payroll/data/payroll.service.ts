@@ -2,15 +2,21 @@ import { FormatService } from '@virtex/shared/ui-i18n';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import {
+  Consent,
+  ConceptCalculationValue,
+  ConceptTypeValue,
+  ContributionBaseValue,
+  ContributionBucket,
+  PayrollParameterKind,
+  PayrollParameterSource,
+  PayrollRunStatusValue,
+  PayrollRunTypeValue,
+  StatutoryReferenceKeyValue,
+  PayslipLineKindValue,
+} from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
-
-export type PayrollRunStatus = 'DRAFT' | 'CALCULATED' | 'APPROVED' | 'PAID' | 'CANCELLED';
-export type PayrollRunType = 'REGULAR' | 'CHRISTMAS_BONUS' | 'ADJUSTMENT';
-export type ConceptType = 'EARNING' | 'DEDUCTION' | 'EMPLOYER_CONTRIBUTION';
-export type ConceptCalculation = 'FIXED' | 'PERCENTAGE' | 'HOURLY' | 'STATUTORY';
-export type PayslipLineKind = ConceptType;
 
 export interface PayrollRun {
   id: string;
@@ -21,8 +27,8 @@ export interface PayrollRun {
   periodStart: string;
   periodEnd: string;
   payDate: string;
-  runType: PayrollRunType;
-  status: PayrollRunStatus;
+  runType: PayrollRunTypeValue;
+  status: PayrollRunStatusValue;
   totalGross: number;
   totalEmployeeDeductions: number;
   totalNet: number;
@@ -52,7 +58,7 @@ export interface PayslipLine {
   id: string;
   conceptCode: string;
   conceptName: string;
-  kind: PayslipLineKind;
+  kind: PayslipLineKindValue;
   amount: number;
   employerPortion: number | null;
   base: number | null;
@@ -102,8 +108,8 @@ export interface PayrollConcept {
   id: string;
   code: string;
   name: string;
-  type: ConceptType;
-  calculation: ConceptCalculation;
+  type: ConceptTypeValue;
+  calculation: ConceptCalculationValue;
   rate: number | null;
   taxable: boolean;
   contributesToSocialSecurity: boolean;
@@ -126,7 +132,7 @@ export interface PayrollInput {
 /** One statutory contribution on a payslip. */
 export interface PayslipContribution {
   code: string;
-  bucket: 'PENSION' | 'HEALTH' | 'OTHER';
+  bucket: ContributionBucket;
   appliedBase: number;
   employeeRate: number;
   employerRate: number;
@@ -141,14 +147,8 @@ export interface PayslipContribution {
 export interface ContributionConcept {
   code: string;
   labelKey: string;
-  bucket: 'PENSION' | 'HEALTH' | 'OTHER';
+  bucket: ContributionBucket;
 }
-/** What a rate is applied to: a capped salary, or the whole uncapped payroll. */
-export type ContributionBase = 'SALARY_CAPPED' | 'PAYROLL_UNCAPPED';
-export type StatutoryReferenceKey =
-  | 'MIN_WAGE_COTIZABLE'
-  | 'ISR_ANNUAL_EXEMPT'
-  | 'BONUS_EMPLOYEE_LEVY_RATE';
 
 /**
  * One social-security rate, in force over a date range.
@@ -164,8 +164,6 @@ export interface WithholdingBracket {
   baseAmount: number;
 }
 
-export type CompanyParameterKind = 'CONTRIBUTION' | 'TABLE' | 'AMOUNT';
-
 /**
  * A payroll figure the COMPANY keeps (`/payroll/company-parameters`), in any market: the US FICA,
  * Medicare and FUTA defaults, its state's withholding table, anything it adds. Dated like every
@@ -176,7 +174,7 @@ export interface CompanyPayrollParameter {
   countryCode: string;
   code: string;
   name: string;
-  kind: CompanyParameterKind;
+  kind: PayrollParameterKind;
   /** The state it belongs to (`TX`); '' for a national one. */
   jurisdiction: string;
   employeeRate: number | null;
@@ -189,7 +187,7 @@ export interface CompanyPayrollParameter {
   currencyCode: string;
   effectiveFrom: string;
   effectiveTo: string | null;
-  source: 'STATUTORY_DEFAULT' | 'COMPANY';
+  source: PayrollParameterSource;
   legalBasis: string | null;
   /** Seeded without figures: the company has to enter them. */
   requiresInput: boolean;
@@ -213,7 +211,7 @@ export interface StatutoryContribution {
   /** Fractions, not percentages: 0.0287, never 2.87. */
   employeeRate: number;
   employerRate: number;
-  base: ContributionBase;
+  base: ContributionBaseValue;
   capMinWageMultiplier: number | null;
   floorMinWageMultiplier: number | null;
 }
@@ -221,7 +219,7 @@ export interface StatutoryContribution {
 export interface StatutoryReference {
   id?: string;
   countryCode: string;
-  key: StatutoryReferenceKey;
+  key: StatutoryReferenceKeyValue;
   effectiveFrom: string;
   effectiveTo: string | null;
   value: number;
@@ -294,7 +292,7 @@ export class PayrollService {
     periodYear: number;
     periodMonth: number;
     payDate?: string;
-    runType?: PayrollRunType;
+    runType?: PayrollRunTypeValue;
     correctsRunId?: string;
   }): Observable<PayrollRun> {
     return this.http.post<PayrollRun>(`${this.apiUrl}/runs`, body);

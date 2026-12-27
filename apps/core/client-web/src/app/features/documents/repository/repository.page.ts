@@ -17,14 +17,15 @@ import {
 } from 'lucide-angular';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { DocumentTemplateTypeValue } from '@virtex/shared/types';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DocumentNode, DocumentsService, DocumentTemplateType } from '../data/documents.service';
+import { DocumentNode, DocumentsService } from '../data/documents.service';
 import { saveFile } from '../../../core/files/browser-files';
 import { AuthService } from '../../../core/services/auth';
 
 /** What a file can be marked as. `NONE` means an ordinary file. */
-const TEMPLATE_TYPES: readonly DocumentTemplateType[] = ['INVOICE', 'QUOTE', 'EMAIL', 'CONTRACT', 'OTHER'];
+const TEMPLATE_TYPES: readonly DocumentTemplateTypeValue[] = ['INVOICE', 'QUOTE', 'EMAIL', 'CONTRACT', 'OTHER'];
 
 /** The two ways of reading the repository: by folder, or the files marked as templates. */
 export type RepositoryView = 'files' | 'templates';
@@ -88,9 +89,9 @@ export class RepositoryPage {
   /** By folder, or every file marked as a template wherever it is filed. */
   readonly view = signal<RepositoryView>('files');
   /** In the templates view, narrow to one kind; null shows all of them. */
-  readonly templateFilter = signal<DocumentTemplateType | null>(null);
+  readonly templateFilter = signal<DocumentTemplateTypeValue | null>(null);
   /** What an upload made from the templates view is marked as. */
-  readonly uploadType = signal<DocumentTemplateType>('INVOICE');
+  readonly uploadType = signal<DocumentTemplateTypeValue>('INVOICE');
   readonly inTemplates = computed(() => this.view() === 'templates');
 
   /** Where we are. Null is the root. */
@@ -164,7 +165,7 @@ export class RepositoryPage {
     this.reload();
   }
 
-  filterTemplates(type: DocumentTemplateType | ''): void {
+  filterTemplates(type: DocumentTemplateTypeValue | ''): void {
     this.templateFilter.set(type === '' ? null : type);
     this.reload();
   }
@@ -175,7 +176,7 @@ export class RepositoryPage {
   }
 
   /** Marks a file as a template of some kind, or (`NONE`) as an ordinary file again. */
-  retag(node: DocumentNode, templateType: DocumentTemplateType): void {
+  retag(node: DocumentNode, templateType: DocumentTemplateTypeValue): void {
     if (node.kind !== 'FILE' || node.templateType === templateType) return;
     this.busy.set(true);
     this.documents.update(node.id, { templateType }).subscribe({

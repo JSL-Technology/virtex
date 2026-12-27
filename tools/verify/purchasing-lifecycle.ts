@@ -19,6 +19,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { DataSource, EntityManager } from 'typeorm';
+import { ProductKind, PurchaseOrderStatus, TaxTreatment, VendorBillStatus } from '@virtex/shared/types';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { OrganizationsService } from '../../apps/backend/api/src/app/organizations/organizations.service';
@@ -27,13 +28,10 @@ import { PurchaseOrdersService } from '../../apps/backend/api/src/app/procuremen
 import { AccountsPayableService } from '../../apps/backend/api/src/app/accounts-payable/accounts-payable.service';
 import { InventoryService } from '../../apps/backend/api/src/app/inventory/inventory.service';
 import { AccountingPostingPort } from '../../apps/backend/api/src/app/journal-entries/accounting-posting.port';
-import { Product, ProductKind } from '../../apps/backend/api/src/app/inventory/entities/product.entity';
+import { Product } from '../../apps/backend/api/src/app/inventory/entities/product.entity';
 import { Supplier } from '../../apps/backend/api/src/app/suppliers/entities/supplier.entity';
-import { TaxTreatment } from '../../apps/backend/api/src/app/invoices/entities/invoice-line-item.entity';
-import { VendorBillStatus } from '../../apps/backend/api/src/app/accounts-payable/entities/vendor-bill.entity';
 import { LandedCostsService } from '../../apps/backend/api/src/app/procurement/landed-costs.service';
 import { GoodsReceiptsService } from '../../apps/backend/api/src/app/procurement/goods-receipts.service';
-import { PurchaseOrderStatus } from '../../apps/backend/api/src/app/procurement/entities/purchase-order.entity';
 import { RfqsService } from '../../apps/backend/api/src/app/procurement/rfqs.service';
 import { PurchaseAgreementsService } from '../../apps/backend/api/src/app/procurement/purchase-agreements.service';
 import { grantProbeSubscription } from './support/probe-subscription';

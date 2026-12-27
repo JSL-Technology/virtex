@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { ProductKind } from '@virtex/shared/types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
 import { InventoryService } from './inventory.service';
-import { Product, ProductKind } from './entities/product.entity';
+import { Product } from './entities/product.entity';
 import { ProductImage } from './entities/product-image.entity';
 import { ProductImagesService } from './product-images.service';
 

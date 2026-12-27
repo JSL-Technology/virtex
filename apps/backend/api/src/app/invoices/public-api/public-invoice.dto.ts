@@ -17,14 +17,15 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { InvoiceStatus, InvoiceType, TaxTreatment } from '@virtex/shared/types';
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
 import { BlankToUndefined } from '../../common/transformers/blank-to-undefined.transformer';
 import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
 import { FiscalStanding, PUBLIC_FISCAL_STATUSES, PublicFiscalStatus } from '../../einvoicing/contracts/fiscal-standing.contract';
 import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
 import { CreateInvoiceDto } from '../dto/create-invoice.dto';
-import { InvoiceLineItem, TaxTreatment } from '../entities/invoice-line-item.entity';
-import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
+import { InvoiceLineItem } from '../entities/invoice-line-item.entity';
+import { Invoice } from '../entities/invoice.entity';
 
 const nullableText = { type: String, nullable: true } as const;
 const DATE = { type: String, format: 'date', example: '2027-01-15' } as const;

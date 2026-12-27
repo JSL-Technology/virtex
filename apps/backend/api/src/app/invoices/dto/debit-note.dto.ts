@@ -15,8 +15,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { DEBIT_NOTE_REASONS, type DebitNoteReason } from '../../markets';
-import { TaxTreatment } from '../entities/invoice-line-item.entity';
+import { DEBIT_NOTE_REASONS, DebitNoteReason, TaxTreatment } from '@virtex/shared/types';
 
 /**
  * A charge a debit note adds. Its tax treatment and whether it is a service are stated, never

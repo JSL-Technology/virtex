@@ -4,7 +4,7 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } fr
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { PriceListsService, CreatePriceListDto, UpdatePriceListDto } from '../../../../core/api/price-lists.service';
 import { NotificationService } from '../../../../core/services/notification';
-import { PriceListItem, PriceListStatus } from '../../../../core/models/price-list.model';
+import { PriceListItem } from '../../../../core/models/price-list.model';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
@@ -12,6 +12,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { TranslateModule, LocaleStore, VxCurrencyNamePipe, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
+import { PriceListStatus } from '@virtex/shared/types';
 import { CurrenciesService, Currency } from '../../../../core/api/currencies.service';
 import { EditOnlyDirective } from '../../../../shared/directives/edit-only.directive';
 import { Choices } from '../../../../shared/choices';

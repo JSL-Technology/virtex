@@ -7,8 +7,9 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import * as crypto from 'crypto';
+import { StepUpFactor, UserStatus } from '@virtex/shared/types';
 import { LoginUserDto } from './dto/login-user.dto';
-import { User, UserStatus } from '../users/entities/user.entity/user.entity';
+import { User } from '../users/entities/user.entity/user.entity';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { AuthConfig } from './auth.config';
 import { UsersService } from '../users/users.service';
@@ -38,14 +39,6 @@ import { BadRequestError, ForbiddenError, LockedError, UnauthorizedError } from 
 import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
 
 export type LoginResult = LoginResultDto;
-
-/**
- * Which credential the server will accept to re-authenticate this account.
- *
- * `sso` is the case that used to be reported as `none`: an account with no local password and no
- * TOTP secret is not un-verifiable, it is verifiable somewhere else.
- */
-export type StepUpFactor = 'otp' | 'password' | 'sso' | 'none';
 
 @Injectable()
 export class AuthService extends SessionSwitchPort {

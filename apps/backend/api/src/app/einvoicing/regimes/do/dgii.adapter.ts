@@ -2,11 +2,12 @@ import { ecfStampUrl, tagOf, ECF_PAYMENT_FORMS } from '@virtex/shared/ecf';
 import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { DgiiServiceStatusService } from './dgii-service-status.service';
 import { EntityManager } from 'typeorm';
+import { InvoiceType, TaxTreatment, FiscalEnvironment } from '@virtex/shared/types';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { adjustmentCodeFor, citedAuthorityMessages } from '../../../markets';
-import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
+import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { BuyerIdentity, dgiiBuyerIdentification, dgiiCountryName } from './dgii-buyer';
-import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
+import { InvoiceLineItem } from '../../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
@@ -129,7 +130,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
   }
 
   /** Where this process actually sends the company's documents (audit 2026-12-13, T-02). */
-  async effectiveEnvironment(organizationId: string): Promise<string> {
+  async effectiveEnvironment(organizationId: string): Promise<FiscalEnvironment> {
     return fiscalEnvironmentOf(await this.dgiiConfig.environmentFor(organizationId));
   }
 

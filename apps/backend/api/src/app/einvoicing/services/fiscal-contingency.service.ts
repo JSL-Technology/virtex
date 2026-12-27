@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
-import { FiscalContingency, FiscalContingencyScope } from '../entities/fiscal-contingency.entity';
+import { FiscalContingencyScope } from '@virtex/shared/types';
+import { FiscalContingency } from '../entities/fiscal-contingency.entity';
 import { countPaperDocuments, NO_PAPER_DOCUMENTS } from './contingency-paper-documents';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { fiscalAuthorityOf, knownMarket } from '../../markets';

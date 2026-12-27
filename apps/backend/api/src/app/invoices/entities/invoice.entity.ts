@@ -19,33 +19,9 @@ import { numericTransformer, numericTransformerNotNull, numericTransformerWithDe
 import { roundToCurrency } from '../../common/money';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 import { ADJUSTMENT_REASONS, type AdjustmentReason } from '../../markets';
-import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind } from '@virtex/shared/types';
+import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind, InvoiceConsideration, InvoiceStatus, InvoiceType } from '@virtex/shared/types';
 import { oneOf } from '../../common/database/one-of';
 
-export enum InvoiceStatus {
-  /** Prepared but not issued. Carries NO fiscal number and is not posted to the ledger. */
-  DRAFT = 'Draft',
-  /** Issued: fiscal number assigned, posted, awaiting collection. */
-  PENDING = 'Pending',
-  PAID = 'Paid',
-  PARTIALLY_PAID = 'Partially Paid',
-  /** Annulled by a full credit note, or voided before issuance. */
-  VOID = 'Void',
-  /** The document itself is a credit note. */
-  CREDIT_NOTE = 'Credit Note',
-}
-
-/**
- * What the customer gives for what the document delivers.
- *
- * `GRATUITOUS` is a delivery free of charge — a sample, a gift — that the market's law still treats
- * as a transfer (`MarketDocuments.gratuitousTransfer`): the document states the goods' value and
- * the consumption tax owed on it, the company bears both, and nobody owes it anything. Not a sale
- * at price zero: a zero price states no value, and the tax the law charges on that value would be
- * left undeclared (audit 2026-12-13, F-07).
- */
-export const INVOICE_CONSIDERATIONS = ['ONEROUS', 'GRATUITOUS'] as const;
-export type InvoiceConsideration = (typeof INVOICE_CONSIDERATIONS)[number];
 
 /** How a VOID document came to be void. */
 export enum CancellationMode {
@@ -74,12 +50,6 @@ export const NEVER_FILED_CANCELLATIONS: readonly CancellationMode[] = [Cancellat
 /** Whether a document was annulled because the authority holds no valid document for it. */
 export function neverFiled(mode: CancellationMode | null | undefined): boolean {
   return !!mode && NEVER_FILED_CANCELLATIONS.includes(mode);
-}
-
-export enum InvoiceType {
-  INVOICE = 'INVOICE',
-  CREDIT_NOTE = 'CREDIT_NOTE',
-  DEBIT_NOTE = 'DEBIT_NOTE',
 }
 
 @Index('IDX_invoices_org_branch', ['organizationId', 'branchId'])

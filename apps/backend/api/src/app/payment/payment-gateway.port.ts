@@ -1,4 +1,4 @@
-import type { BillingPeriod } from '../saas/enums/billing-period.enum';
+import type { BillingManager, BillingPeriod } from '@virtex/shared/types';
 
 /** What a person asked for when they chose a plan inside the product. */
 export interface StartPlanChangeRequest {
@@ -82,13 +82,6 @@ export interface BillingPaymentMethod {
   expMonth: number;
   expYear: number;
 }
-
-/**
- * Who manages a subscription: the payment provider; the platform itself (a plan granted, a trial,
- * a subscription recorded before the provider was connected), with no card to change; or the
- * parent company it is billed through, whose billing this company can see but not manage.
- */
-export type BillingManager = 'provider' | 'platform' | 'parent_organization';
 
 export interface BillingSubscription {
   status: string;

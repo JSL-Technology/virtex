@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import { PurchaseRfq, PurchaseRfqLine, PurchaseRfqSupplier, RfqStatus } from './entities/purchase-rfq.entity';
-import { SupplierQuote, SupplierQuoteLine, SupplierQuoteStatus } from './entities/supplier-quote.entity';
-import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
+import { PurchaseRequisitionStatus, RfqStatus, SupplierQuoteStatus } from '@virtex/shared/types';
+import { PurchaseRfq, PurchaseRfqLine, PurchaseRfqSupplier } from './entities/purchase-rfq.entity';
+import { SupplierQuote, SupplierQuoteLine } from './entities/supplier-quote.entity';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { assertSuppliersOpen, isSupplierOpen } from '../suppliers/contracts/open-supplier';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { AwardQuoteDto, CreateRfqDto, RecordQuoteDto } from './dto/rfq.dto';

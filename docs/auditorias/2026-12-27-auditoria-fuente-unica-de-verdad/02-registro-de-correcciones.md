@@ -282,3 +282,85 @@ Es el mismo recorrido con la misma demora: se elige «Cobrada», enseguida «Tod
 **Control.** `verify:single-source` (regla `screen-reads`), con 54 archivos de Contabilidad apuntados como pendientes: falla cuando dejen de hacer falta.
 
 **Para la sesión de Contabilidad.** Son sus pantallas y los cuatro estados financieros. No se tocaron. La lista está en `tools/verify/single-source/screen-reads.mjs`.
+
+## FU-01 · Las listas cerradas
+
+Es la primera mitad del hallazgo: los valores que un campo puede tomar. La otra mitad, la forma completa de cada respuesta, va en la etapa 8.
+
+**Al ir a corregirlo apareció más.** La auditoría contó los nombres repetidos. Al comparar los valores uno a uno salieron 340 sitios con una lista que ya estaba escrita en otro: 175 en el servidor, 157 en el cliente y 8 en la caja. En 101 casos, cliente y servidor no decían lo mismo:
+
+| Dónde | Qué pasaba |
+|---|---|
+| El recibo de nómina | AFP, SFS e ISR salían sin nombre |
+| El asistente | Mientras se creaba un borrador, el panel enseñaba una clave en vez de una frase |
+| Los números de comprobante declarados sin usar | No conocía tres estados del envío a la autoridad |
+| 83 campos | El cliente esperaba una de unas pocas palabras y el servidor declaraba «cualquier texto»: nadie podía comprobarlo |
+
+El servidor también se repetía a sí mismo:
+
+| Dónde | Qué estaba escrito dos veces |
+|---|---|
+| `workflow-graph.validator.ts` y `workflow-definitions.service.ts` | Los once errores que impiden publicar un flujo |
+| `users.service.ts` y su DTO | Las columnas por las que se ordena la lista de personas |
+| Las reglas de compras y los formatos 606, 607, IT-1 y RST de la DGII | Qué comprobante es una nota, una exportación, un gasto menor… en cinco archivos |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Sincronizar las listas con una prueba dejaba 340 copias y una prueba que alguien tendría que acordarse de ampliar. Ahora cada lista está una vez y las demás se importan.
+- *¿Quién es el dueño?* `libs/shared/types/src/lib/contracts`, un archivo por dominio. Lo que solo usa un módulo se queda en él: los tipos de comprobante, en `markets/do/documents/comprobante-types.ts`.
+- *¿Qué impide que vuelva?* Primero, el compilador: un valor nuevo no compila hasta que cada traducción lo contesta. Después, dos controles, uno para la copia y otro para la contradicción.
+- *¿Se puede desplegar sin parar?* Sí. No cambia ningún valor, ni en la base ni en las respuestas.
+
+**Qué cambió**
+- El orden de una lista a veces significa algo: qué comprobante se propone primero, por ejemplo. Donde era así, la lista se quedó en su sitio, tipada por la compartida.
+- El asistente dice «Creando el borrador» mientras lo crea.
+- Los campos que el servidor declaraba como texto libre dicen ahora qué valores admiten.
+- Las dependencias prohibidas entre módulos bajan de 1,023 a 985: muchas eran un módulo que entraba en la entidad de otro solo para leer su lista de estados.
+
+**Prueba**
+
+| Antes | Ahora |
+|---|---|
+| ![AFP, SFS e ISR sin nombre](capturas/fuv-nomina-deduccion-sin-nombre.png) | ![AFP, SFS e ISR dicen «Deducción»](capturas/fuv-nomina-deduccion-con-nombre.png) |
+
+Con las copias puestas otra vez a mano, los dos controles fallan y dicen el archivo, la línea y la lista que hay que usar.
+
+**Lo que queda dicho**
+- Si el servidor se cae mientras crea un borrador del asistente, la propuesta se queda en «creando» y nadie la recoge.
+- 556 diferencias de forma, en 859 respuestas comparadas: campos opcionales que nadie manda, o que pueden venir vacíos y el cliente no lo dice. Es la etapa 8.
+
+**Control**
+- `verify:single-source` (regla `closed-lists`): una lista de tres valores o más que ya tiene dueño, o que está escrita dos veces, en cualquier parte.
+- `verify:wire-contracts`: compara lo que declara cada llamada de la web y de la caja con lo que devuelve el método que la atiende. En una lista cerrada no admite ninguna diferencia; las demás están en `tools/verify/wire-contracts.baseline.json`, que solo se acorta.
+
+**Para la sesión de Contabilidad.** 39 archivos y 10 rutas suyas siguen apuntados como pendientes en esos dos controles. En los asientos, el cliente solo conoce «borrador» y «contabilizado», y el servidor manda cuatro estados más.
+
+## FU-06 · Los estados en el mapa de relaciones
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. La lista escrita a mano en la prueba se borra. Añadirle los cuatro estados que faltaban la habría dejado lista para el siguiente olvido.
+- *¿Quién es el dueño?* La lista de cada documento, ya compartida por FU-01.
+- *¿Qué impide que vuelva?* El compilador, en trece documentos. Los tres de Contabilidad, cuyas listas siguen en su módulo, los comprueba la prueba leyendo la columna de la base.
+- *¿Se puede desplegar sin parar?* Sí. Solo cambia el color y el nombre del estado en el mapa.
+
+**Qué cambió**
+
+| Documento | Estado | Antes | Ahora |
+|---|---|---|---|
+| Factura de proveedor | Retenida porque no cuadra con su orden | Desconocido | Pendiente |
+| Orden de compra | Cerrada sin recibirlo todo | Desconocido | Cerrada |
+| Envío fiscal | Sin saber si llegó a la autoridad | Desconocido | Pendiente |
+| Envío fiscal | Retirado antes de llegar | Desconocido | Anulado |
+
+**Control.** El compilador y `document-flow.specs.spec.ts`.
+
+## FU-16 · «Total facturado» lo escribía quien quisiera
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Calcular la cifra y guardarla habría dejado un número que se desactualiza con cada factura. Ninguna pantalla lo enseñaba, así que no se calcula nada.
+- *¿Quién es el dueño?* Las facturas.
+- *¿Qué impide que vuelva?* El campo ya no existe en la petición, y una prueba comprueba que mandarlo se rechaza.
+- *¿Se puede desplegar sin parar?* Sí, en dos versiones. La anterior todavía nombra la columna al leer un cliente: se queda hasta la siguiente, anotada en `tools/db/awaiting-removal.json`.
+
+**Qué cambió.** `totalBilled` sale de la petición, de la entidad y del cliente web. Mandarlo da un 400. Era también el hallazgo TES-11 de la auditoría del 7 de noviembre, en su parte de clientes.
+
+**Control.** `create-customer.dto.spec.ts` y `check:schema-drift`, que avisa si la columna sobrevive a la versión siguiente.

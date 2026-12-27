@@ -1,8 +1,9 @@
 import { DataSource } from 'typeorm';
+import { InvoiceStatus, InvoiceType, ProductKind, ProductStatus } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Customer } from '../customers/entities/customer.entity';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
-import { Product, ProductKind, ProductStatus } from '../inventory/entities/product.entity';
+import { CancellationMode, Invoice } from '../invoices/entities/invoice.entity';
+import { Product } from '../inventory/entities/product.entity';
 import {
   AccountingPeriod,
   PeriodStatus,

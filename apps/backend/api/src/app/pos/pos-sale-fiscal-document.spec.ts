@@ -1,9 +1,10 @@
 import { EntityManager } from 'typeorm';
+import { PosSaleStatus } from '@virtex/shared/types';
 import { DgiiRegimeAdapter } from '../einvoicing/regimes/do/dgii.adapter';
 import { EcfXmlBuilderService } from '../einvoicing/regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from '../einvoicing/regimes/do/ecf-validator.service';
 import { DgiiSchemaValidatorService } from '../einvoicing/regimes/do/dgii-schema-validator.service';
-import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
+import { PosSale } from './entities/pos-sale.entity';
 import { posReturnAsInvoice, posSaleAsInvoice, settlementOf } from './pos-sale-fiscal-document';
 import type { PosSaleReturn } from './entities/pos-sale-return.entity';
 

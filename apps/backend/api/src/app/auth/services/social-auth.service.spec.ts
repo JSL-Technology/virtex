@@ -1,6 +1,6 @@
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { UserStatus } from '@virtex/shared/types';
 import { SocialAuthService } from './social-auth.service';
-import { UserStatus } from '../../users/entities/user.entity/user.entity';
 
 /**
  * Linking a federated identity to an existing account.

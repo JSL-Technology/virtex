@@ -1,6 +1,6 @@
 import { In } from 'typeorm';
+import { PayrollRunStatus, PayrollRunType } from '@virtex/shared/types';
 import { PayrollRunService } from './services/payroll-run.service';
-import { PayrollRunStatus, PayrollRunType } from './entities/payroll-run.entity';
 
 /** QA B-02: an employee's own payslips say which period they pay. */
 describe('My payslips', () => {

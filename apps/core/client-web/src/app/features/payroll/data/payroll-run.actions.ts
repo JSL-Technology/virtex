@@ -1,6 +1,7 @@
 import { Banknote, Calculator, CheckCircle, XCircle } from 'lucide-angular';
+import type { PayrollRunStatusValue } from '@virtex/shared/types';
 import { MenuBlock, MenuItem, onlyInStatus } from '../../../shared/components/context-menu';
-import type { PayrollRun, PayrollRunStatus } from './payroll.service';
+import type { PayrollRun } from './payroll.service';
 
 export type PayrollRunAction = 'calculate' | 'approve' | 'pay' | 'cancel';
 
@@ -13,7 +14,7 @@ export function payrollRunActions(
   viewerId: string | null,
   run: (action: PayrollRunAction) => void,
 ): MenuItem[] {
-  const only = (...statuses: PayrollRunStatus[]): MenuBlock | null =>
+  const only = (...statuses: PayrollRunStatusValue[]): MenuBlock | null =>
     onlyInStatus(payroll.status, statuses, 'payroll.runs.status_label.');
   // The server refuses whoever calculated it: known before pressing, and before a password (QA R3-M06).
   const calculatedByViewer = (): MenuBlock | null =>

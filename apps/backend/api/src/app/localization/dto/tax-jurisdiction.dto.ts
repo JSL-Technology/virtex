@@ -10,10 +10,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import {
-  JurisdictionLevel,
-  SourcingRule,
-} from '../fiscal/entities/tax-jurisdiction.entity';
+import { JurisdictionLevel, SourcingRule } from '@virtex/shared/types';
 
 /**
  * A rate the tenant is registered to collect, in one jurisdiction, over one period.

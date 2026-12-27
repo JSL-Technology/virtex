@@ -16,9 +16,8 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { WORKFLOW_INSTANCE_SCOPES, WorkflowDefinitionStatus, WorkflowInstanceScope, WorkflowInstanceStatus } from '@virtex/shared/types';
 import { WorkflowGraph, WorkflowTrigger } from '../contracts/workflow-graph';
-import { WorkflowDefinitionStatus } from '../entities/workflow-definition.entity';
-import { WorkflowInstanceStatus } from '../entities/workflow-instance.entity';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -232,9 +231,9 @@ export class ListInstancesQueryDto {
   to?: string;
 
   /** `mine`: only runs this person started or has a task in. */
-  @IsIn(['all', 'mine'])
+  @IsIn(WORKFLOW_INSTANCE_SCOPES)
   @IsOptional()
-  scope?: 'all' | 'mine';
+  scope?: WorkflowInstanceScope;
 
   @Type(() => Number)
   @IsInt()

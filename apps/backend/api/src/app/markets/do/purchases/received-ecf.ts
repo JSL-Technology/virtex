@@ -1,3 +1,4 @@
+import type { VendorBillLineNatureValue } from '@virtex/shared/types';
 import type { ReceivedDocumentLine, ReceivedDocumentReading } from '../../contracts';
 import { allocate, roundAmount, roundUnitPrice } from '../../kit/money';
 
@@ -138,7 +139,7 @@ export function readReceivedEcf(
 const PROPINA_LEGAL = '001';
 
 /** `IndicadorBienoServicio`: 1 bien, 2 servicio. */
-const NATURE: Readonly<Record<string, 'GOODS' | 'SERVICES'>> = {
+const NATURE: Readonly<Record<string, VendorBillLineNatureValue>> = {
   '1': 'GOODS',
   '2': 'SERVICES',
 };

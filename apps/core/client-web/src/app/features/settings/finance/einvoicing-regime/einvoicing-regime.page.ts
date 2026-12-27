@@ -23,7 +23,6 @@ import {
 import { InvoicesService, InvoicingContext } from '../../../../core/services/invoices';
 import {
   EmissionModeCardComponent,
-  FiscalRangeSecretKind,
   FiscalRangesCardComponent,
   SigningCertificateCardComponent,
   AuthorityConductCardComponent,
@@ -33,6 +32,7 @@ import { NotificationService } from '../../../../core/services/notification';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { RouterLink } from '@angular/router';
+import type { CredentialScheme, FiscalRangeSecretKindValue } from '@virtex/shared/types';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { refreshable } from '../../../../core/http/reads/refreshable';
@@ -123,8 +123,8 @@ export class EinvoicingRegimePage implements OnInit {
   readonly fields = computed<readonly string[]>(() => this.regime()?.settingsFields ?? []);
 
   /** Whether this market's ranges carry authority-issued material. */
-  readonly secretKind = computed<FiscalRangeSecretKind | null>(
-    () => (this.regime()?.rangeSecret as FiscalRangeSecretKind | null) ?? null,
+  readonly secretKind = computed<FiscalRangeSecretKindValue | null>(
+    () => (this.regime()?.rangeSecret as FiscalRangeSecretKindValue | null) ?? null,
   );
 
   /** Whether the market has a regime whose channel this screen configures at all. */
@@ -170,7 +170,7 @@ export class EinvoicingRegimePage implements OnInit {
     transmissionEndpoint: ['', [Validators.pattern(/^https:\/\/\S+$/), Validators.maxLength(512)]],
     statusEndpoint: ['', [Validators.pattern(/^https:\/\/\S+$/), Validators.maxLength(512)]],
     soapAction: ['', Validators.maxLength(256)],
-    credentialScheme: ['BEARER' as 'BEARER' | 'BASIC'],
+    credentialScheme: ['BEARER' as CredentialScheme],
     credential: ['', Validators.maxLength(4096)],
   });
 

@@ -1,4 +1,5 @@
 import { Injectable, NgZone, OnDestroy, inject } from '@angular/core';
+import type { SignOutReason } from './auth';
 
 /** Where the moment of the last activity is kept, so it survives a reload and is shared by tabs. */
 export const LAST_ACTIVITY_STORAGE_KEY = 'vx-last-activity';
@@ -9,7 +10,7 @@ export const SESSION_CHANNEL_NAME = 'vx-session';
 /** What one tab tells the others. */
 export type SessionBroadcast =
   | { type: 'activity'; at: number }
-  | { type: 'signed-out'; reason?: 'expired' | 'idle' | 'unverified' };
+  | { type: 'signed-out'; reason?: SignOutReason };
 
 /**
  * When the person last did something, across every tab of the application.

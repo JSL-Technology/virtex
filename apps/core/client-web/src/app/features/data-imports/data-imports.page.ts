@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Download, File, LucideAngularModule, ShieldCheck, UploadCloud } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES, translateOrLiteral } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
+import type { DataTransferMode } from '@virtex/shared/types';
 import {
   ColumnMappingProposal,
   DataTransferDataset,
@@ -81,7 +82,7 @@ export class DataImportsPage implements OnInit {
   readonly history = computed<DataTransferRun[]>(() => this.historyRead.value() ?? []);
   readonly selectedDatasetId = signal<string | null>(null);
   readonly selectedFile = signal<File | null>(null);
-  readonly busy = signal<'validate' | 'commit' | null>(null);
+  readonly busy = signal<DataTransferMode | null>(null);
   readonly report = signal<ImportReport | null>(null);
   readonly proposal = signal<ColumnMappingProposal | null>(null);
   /** The header → key choice, as the person leaves it. */
@@ -201,7 +202,7 @@ export class DataImportsPage implements OnInit {
       });
   }
 
-  run(mode: 'validate' | 'commit'): void {
+  run(mode: DataTransferMode): void {
     const dataset = this.selectedDataset();
     const file = this.selectedFile();
     if (!dataset || !file || this.busy()) return;

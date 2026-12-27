@@ -13,7 +13,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { DocumentTypeForApproval } from '../entities/approval-policy.entity';
+import { DocumentTypeForApproval } from '@virtex/shared/types';
 
 class ApprovalPolicyStepDto {
   /** Integer, because the chain is traversed in this order and a fraction has no successor. */

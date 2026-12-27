@@ -2,15 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
-import {
-  DuplicateEntityType,
-  DuplicateRecord,
-  DuplicateSourceRegistry,
-} from '../../contracts/data-quality/duplicate-sources.contract';
+import { DuplicateRecord, DuplicateSourceRegistry } from '../../contracts/data-quality/duplicate-sources.contract';
 import { ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
-import { AiDuplicateSuggestion, DuplicateStatus } from '../entities/ai-duplicate-suggestion.entity';
+import { AiDuplicateSuggestion } from '../entities/ai-duplicate-suggestion.entity';
 import { findDuplicates } from './duplicate-matching';
-import { asDestination, type Destination } from '@virtex/shared/types';
+import { asDestination, type Destination, DuplicateDecision, DuplicateEntityType, DuplicateStatus } from '@virtex/shared/types';
 
 /** Records read per type in one scan; a book larger than this is scanned in its first part. */
 const MAX_RECORDS = 50_000;
@@ -154,7 +150,7 @@ export class DataQualityService {
     return asDestination(this.sources.get(type)?.destination, id);
   }
 
-  async decide(organizationId: string, user: DataQualityUser, id: string, decision: 'SAME' | 'NOT_DUPLICATE' | 'OPEN') {
+  async decide(organizationId: string, user: DataQualityUser, id: string, decision: DuplicateDecision) {
     const row = await this.suggestions.findOne({ where: { id, organizationId } });
     if (!row) throw new NotFoundError('ai.data_quality.not_found');
     const source = this.sources.get(row.entityType);

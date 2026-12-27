@@ -1,5 +1,6 @@
+import { TaxpayerKind, TaxpayerType } from '@virtex/shared/types';
 import { Customer } from '../../customers/entities/customer.entity';
-import { TaxpayerKind, TaxpayerType, regimeDocumentCode } from '../../markets';
+import { regimeDocumentCode } from '../../markets';
 
 /**
  * The buyer's document type as an e-invoicing regime names it, read from the catalogue.

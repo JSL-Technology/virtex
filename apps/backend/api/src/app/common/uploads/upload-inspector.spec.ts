@@ -1,7 +1,8 @@
 import sharp from 'sharp';
 import { crc32, deflateSync } from 'node:zlib';
 import { HttpException } from '@nestjs/common';
-import { MALWARE_SCAN_UNAVAILABLE, UPLOAD_REFUSALS, UploadInspector, UploadRefusal, refusalError } from './upload-inspector';
+import { UploadRefusal, UPLOAD_REFUSALS } from '@virtex/shared/types';
+import { MALWARE_SCAN_UNAVAILABLE, UploadInspector, refusalError } from './upload-inspector';
 import { CONTENT_KINDS, RASTER_IMAGE_KINDS } from './content-detection';
 import { LARGEST_UPLOAD_BYTES, UPLOAD_POLICIES, UPLOAD_PURPOSES, UploadPurpose } from './upload-policy';
 import { isLocalizedError } from '../../i18n/localized.exception';

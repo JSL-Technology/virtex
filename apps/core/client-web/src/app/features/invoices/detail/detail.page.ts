@@ -1,4 +1,16 @@
-import { Consent, TransitionPreview, type PaymentSettlementKind, isOwedInvoice } from '@virtex/shared/types';
+import {
+  Consent,
+  TransitionPreview,
+  type PaymentSettlementKind,
+  isOwedInvoice,
+  CREDIT_NOTE_REASONS,
+  CreditNoteReason,
+  DEBIT_NOTE_REASONS,
+  DebitNoteReason,
+  isOneOf,
+  UNSETTLED_SUBMISSION_STATUSES,
+} from '@virtex/shared/types';
+import type { InvoiceSection } from '../data/invoice-section';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { CountryService } from '../../../core/services/country.service';
 import { CountryPackService } from '../../../core/api/country-pack.service';
@@ -17,7 +29,7 @@ import { VxDueDateComponent } from '../../../shared/components/date';
 // Se importa ActivatedRoute para acceder a los parámetros de la URL.
 import { Router, ActivatedRoute } from '@angular/router';
 import { FileSpreadsheet, HelpCircle, LucideAngularModule, Search, Settings } from 'lucide-angular';
-import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService } from '../../../core/services/invoices';
+import { AdjustmentReason, CancellationOptions, CreditNoteRequest, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService } from '../../../core/services/invoices';
 import { CounterpartyDeliveryView, CustomerAnswerView, EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -51,9 +63,6 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { RevealDirective } from '../../../shared/directives/reveal.directive';
 import { Destinations } from '../../../core/navigation/destinations.service';
 import { refreshable } from '../../../core/http/reads/refreshable';
-
-/** The statuses the outbox can stop at and hand to a person (`reviewRequiredAt`); the others are final. */
-const STOPPABLE: readonly FiscalSubmissionView['status'][] = ['PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ERROR', 'UNKNOWN'];
 
 @Component({
   selector: 'app-invoice-detail-page',
@@ -267,7 +276,7 @@ export class InvoiceDetailPage implements OnInit {
   readonly submission = computed<FiscalSubmissionView | null>(() => this.submissionRead.value() ?? null);
   /** An action on the document is in flight (issue, transmit, credit, debit, cancel): its buttons wait. */
   documentBusy = signal(false);
-  activeTab = signal<'content' | 'logistics' | 'finance'>('content');
+  activeTab = signal<InvoiceSection>('content');
 
   /** Las secciones del documento, como datos: `vx-tabs` las dibuja. */
   protected readonly TABS: VxTab[] = [
@@ -460,7 +469,7 @@ export class InvoiceDetailPage implements OnInit {
   submissionHint(submission: FiscalSubmissionView): { key: string; params: Record<string, unknown> } {
     const params: Record<string, unknown> = { authority: this.fiscalAuthority() };
     if (this.refusedByRules(submission)) return { key: 'invoices.detail.regime.hint.refused', params };
-    if (submission.reviewRequiredAt && STOPPABLE.includes(submission.status)) return { key: 'invoices.detail.regime.hint.review', params };
+    if (submission.reviewRequiredAt && isOneOf(UNSETTLED_SUBMISSION_STATUSES, submission.status)) return { key: 'invoices.detail.regime.hint.review', params };
     if (submission.status === 'ERROR' && submission.nextAttemptAt) {
       return { key: 'invoices.detail.regime.hint.error', params: { ...params, when: this.format.date(submission.nextAttemptAt, 'dateTime') } };
     }

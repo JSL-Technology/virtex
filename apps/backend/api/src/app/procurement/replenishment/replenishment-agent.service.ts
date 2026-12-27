@@ -3,6 +3,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import type { AgentRunStatus, AgentRunTrigger } from '@virtex/shared/types';
 import { AgentProposal, AgentRunLogPort } from '../../contracts/ai/agent-runs.contract';
 import { ReorderSuggestionRegistry } from '../../contracts/ai/reorder-suggestions.contract';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
@@ -88,7 +89,7 @@ export class ReplenishmentAgentService {
     });
   }
 
-  async run(organizationId: string, userId: string | null, trigger: 'SCHEDULED' | 'MANUAL' | 'WORKFLOW'): Promise<ReplenishmentRunResult> {
+  async run(organizationId: string, userId: string | null, trigger: AgentRunTrigger): Promise<ReplenishmentRunResult> {
     const startedAt = new Date();
     const settings = await this.settings(organizationId);
     const proposals: AgentProposal[] = [];
@@ -163,9 +164,9 @@ export class ReplenishmentAgentService {
   private async record(
     organizationId: string,
     userId: string | null,
-    trigger: 'SCHEDULED' | 'MANUAL' | 'WORKFLOW',
+    trigger: AgentRunTrigger,
     startedAt: Date,
-    status: 'SUCCEEDED' | 'FAILED' | 'NOTHING_TO_DO',
+    status: AgentRunStatus,
     summary: Record<string, number>,
     proposals: AgentProposal[],
     notes: Array<{ key: string; params?: Record<string, unknown> }>,

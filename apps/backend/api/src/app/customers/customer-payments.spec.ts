@@ -30,13 +30,10 @@ import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.t
 import { CustomerPaymentsService } from './customer-payments.service';
 import { CustomerStatementService } from './customer-statement.service';
 import { randomUUID } from 'crypto';
-import {
-  CustomerPayment,
-  CustomerPaymentStatus,
-} from './entities/customer-payment.entity';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
+import { CustomerPaymentStatus, InvoiceStatus, InvoiceType, UnreceivedCause } from '@virtex/shared/types';
+import { CustomerPayment } from './entities/customer-payment.entity';
+import { CancellationMode, Invoice } from '../invoices/entities/invoice.entity';
 import { InvoiceRejectionService } from '../invoices/services/invoice-rejection.service';
-import { UnreceivedCause } from '../einvoicing/services/fiscal-rejection.service';
 import {
   BankAccount,
   BankAccountType,

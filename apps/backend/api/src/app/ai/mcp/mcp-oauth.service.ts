@@ -2,12 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { In, IsNull, MoreThan, Repository } from 'typeorm';
+import { MCP_SCOPES, McpScope } from '@virtex/shared/types';
 import { McpOAuthClient } from './entities/mcp-oauth-client.entity';
 import { McpOAuthCode } from './entities/mcp-oauth-code.entity';
 import { McpOAuthToken } from './entities/mcp-oauth-token.entity';
 
-export const MCP_SCOPES = ['erp:read', 'erp:draft'] as const;
-export type McpScope = (typeof MCP_SCOPES)[number];
 
 const CODE_TTL_MS = 60_000;
 export const ACCESS_TTL_SECONDS = 3600;

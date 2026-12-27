@@ -1,8 +1,8 @@
 import { netTenders } from '@virtex/shared/money';
-import { TENDER_METHODS, TENDER_SETTLEMENT, type PaymentSettlementKind, type TenderMethod } from '@virtex/shared/types';
+import { TENDER_METHODS, TENDER_SETTLEMENT, type PaymentSettlementKind, type TenderMethod, InvoiceStatus, InvoiceType, TaxTreatment } from '@virtex/shared/types';
 import { internalNumberOf } from '@virtex/shared/offline-signing';
-import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from '../invoices/entities/invoice-line-item.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
+import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import { fiscalDate } from '../shared/fiscal-clock';
 import type { PosSale } from './entities/pos-sale.entity';
 import type { PosSaleReturn } from './entities/pos-sale-return.entity';

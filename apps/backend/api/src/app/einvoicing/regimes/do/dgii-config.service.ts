@@ -2,8 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { FiscalEnvironment } from '@virtex/shared/types';
 import { DgiiEndpoints, DgiiEnvironment, resolveDgiiEndpoints } from './dgii-endpoints';
-import { FiscalEnvironment, FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
+import { FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
 import { isDevLikeEnvironment } from '../../../config/environment';
 import { assertExternalEffectAllowed, ExternalEffect } from '../../../config/external-effects';
 

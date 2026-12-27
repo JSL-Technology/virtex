@@ -13,9 +13,8 @@ import {
   MaxLength,
   Length,
 } from 'class-validator';
+import { SupplierStatus, TaxpayerType } from '@virtex/shared/types';
 import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
-import { TaxpayerType } from '../../markets';
-import { SupplierStatus } from '../entities/supplier.entity';
 
 export class CreateSupplierDto {
   @BlankToUndefined()

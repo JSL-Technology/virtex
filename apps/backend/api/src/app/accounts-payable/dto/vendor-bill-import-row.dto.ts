@@ -9,7 +9,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { VendorBillStatus } from '../entities/vendor-bill.entity';
+import { VendorBillStatus } from '@virtex/shared/types';
 
 /**
  * One supplier bill as a row of a file: who it is from, which comprobante, when, and what it

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import type { StockReservationStatusValue } from '@virtex/shared/types';
 
 /** The document that holds a reservation: the pair its stock movements carry, and its number. */
 export interface StockDemandRef {
@@ -47,7 +48,7 @@ export interface StockReservationView {
   quantityConsumed: number;
   quantityReleased: number;
   quantityTransferred: number;
-  status: 'OPEN' | 'FULFILLED' | 'RELEASED' | 'TRANSFERRED';
+  status: StockReservationStatusValue;
   closeReason: string | null;
 }
 

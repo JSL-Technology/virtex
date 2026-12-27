@@ -1,6 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { ConceptCalculation, ConceptType } from '../entities/payroll-concept.entity';
+import { ConceptCalculation, ConceptType } from '@virtex/shared/types';
 import { CreateConceptDto } from './create-concept.dto';
 
 /** QA M-04: a «Tasa» of 5000 overflowed the column and answered 500. */

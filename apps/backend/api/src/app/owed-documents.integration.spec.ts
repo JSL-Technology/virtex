@@ -1,7 +1,8 @@
 // The invoice renderer pulls in Puppeteer, which ships ESM that this Jest config does not transform.
 jest.mock('puppeteer', () => ({}));
 import { DataSource } from 'typeorm';
-import { VendorBill, VendorBillStatus } from './accounts-payable/entities/vendor-bill.entity';
+import { InvoiceStatus, InvoiceType, VendorBillStatus } from '@virtex/shared/types';
+import { VendorBill } from './accounts-payable/entities/vendor-bill.entity';
 import { AccountsPayableService } from './accounts-payable/accounts-payable.service';
 import { PayablesInboxProvider } from './accounts-payable/inbox/payables-inbox.provider';
 import { CollectionsService } from './collections/collections.service';
@@ -13,7 +14,7 @@ import { CustomerPaymentsService } from './customers/customer-payments.service';
 import { DashboardChartsService } from './dashboard/dashboard-charts.service';
 import { HeadlineFiguresService } from './dashboard/headline-figures.service';
 import { DatasheetVariablesService } from './datasheets/services/datasheet-variables.service';
-import { Invoice, InvoiceStatus, InvoiceType } from './invoices/entities/invoice.entity';
+import { Invoice } from './invoices/entities/invoice.entity';
 import { SalesInboxProvider } from './invoices/inbox/sales-inbox.provider';
 import type { MemberNotice } from './notifications/contracts/member-notices.contract';
 import { organizationToday } from './organizations/contracts/fiscal-today.contract';

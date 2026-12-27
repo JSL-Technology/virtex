@@ -11,9 +11,10 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
-import { StockTransfer, StockDocumentStatus, StockService } from '../data/stock.service';
+import { StockTransfer, StockService } from '../data/stock.service';
 import { STOCK_DOCUMENT_TONE } from '../adjustments/adjustment-form.page';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { StockDocumentStatusValue } from '@virtex/shared/types';
 import { rowSections } from '../../../shared/components/action-bar';
 import { stockTransferActions } from '../data/stock-transfer.actions';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
@@ -52,7 +53,7 @@ export class StockTransfersPage implements OnInit {
     failed: 'inventory.transfers.load_failed',
   });
   readonly rows = computed<StockTransfer[]>(() => this.rowsRead.value() ?? []);
-  readonly statusFilter = signal<StockDocumentStatus | ''>('');
+  readonly statusFilter = signal<StockDocumentStatusValue | ''>('');
   readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
 
   ngOnInit(): void {

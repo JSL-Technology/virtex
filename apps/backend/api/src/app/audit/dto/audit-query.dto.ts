@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
-import { ActionType } from '../entities/audit-log.entity';
+import { ActionType } from '@virtex/shared/types';
 
 /**
  * Filters for the audit trail.

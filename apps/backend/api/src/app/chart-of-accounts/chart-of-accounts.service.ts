@@ -22,7 +22,6 @@ import { AccountNature, AccountType } from './enums/account-enums';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { AccountSegment } from './entities/account-segment.entity';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { AccountHistory } from './entities/account-history.entity';
 import { AccountSegmentDefinition } from './entities/account-segment-definition.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -44,6 +43,7 @@ import {
   summaryAccountFxSettingsFit,
   type FxTreatment,
   type RestatableAccountFacts,
+  ActionType,
 } from '@virtex/shared/types';
 import { findCurrency } from '../currencies/currency-catalogue';
 import { defaultFxTreatment } from '../contracts/accounting/fx-treatment.contract';
@@ -848,8 +848,6 @@ export class ChartOfAccountsService {
       messageParams: { source: preview.source.code, destination: preview.destination.code },
     };
   }
-
-
 
 
   async blockForPosting(

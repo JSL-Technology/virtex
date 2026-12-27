@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
+import type { WorkflowNodeTypeValue } from '@virtex/shared/types';
 import {
   WorkflowActionCatalogueItem,
   WorkflowGraph,
@@ -6,7 +7,6 @@ import {
   WorkflowGraphGroup,
   WorkflowGraphNode,
   WorkflowGraphSettings,
-  WorkflowNodeType,
   WorkflowPoint,
   WorkflowTrigger,
   WorkflowVariable,
@@ -254,7 +254,7 @@ export class DesignerStore {
 
   // ── Nodes ──────────────────────────────────────────────────────────────────
 
-  addNode(type: WorkflowNodeType, position: WorkflowPoint, preset: Partial<WorkflowGraphNode> = {}): WorkflowGraphNode {
+  addNode(type: WorkflowNodeTypeValue, position: WorkflowPoint, preset: Partial<WorkflowGraphNode> = {}): WorkflowGraphNode {
     const node: WorkflowGraphNode = {
       id: newId(),
       type,
@@ -271,7 +271,7 @@ export class DesignerStore {
    * Insert a node on an existing connection: `a → b` becomes `a → new → b`, keeping the original
    * connection's routing (outcome, condition, default) on the first half.
    */
-  insertOnEdge(edgeId: string, type: WorkflowNodeType, preset: Partial<WorkflowGraphNode> = {}): WorkflowGraphNode | null {
+  insertOnEdge(edgeId: string, type: WorkflowNodeTypeValue, preset: Partial<WorkflowGraphNode> = {}): WorkflowGraphNode | null {
     const edge = this.edges().find((e) => e.id === edgeId);
     if (!edge) return null;
     const from = this.nodeById().get(edge.from);
@@ -554,7 +554,7 @@ export class DesignerStore {
 
 // ── Helpers ─────────────────────────────────────────────────────────────────────
 
-export function defaultConfig(type: WorkflowNodeType): NonNullable<WorkflowGraphNode['config']> {
+export function defaultConfig(type: WorkflowNodeTypeValue): NonNullable<WorkflowGraphNode['config']> {
   switch (type) {
     case 'approval':
       return { outcomes: ['approve', 'reject'], commentRequiredFor: ['reject'], dueInHours: 48 };

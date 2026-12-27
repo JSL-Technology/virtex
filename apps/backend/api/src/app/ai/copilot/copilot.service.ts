@@ -25,8 +25,7 @@ import { organizationMarket } from '../../organizations/contracts/market.contrac
 import { countryToday } from '../../shared/fiscal-clock';
 import { AiSettingsService } from '../settings/ai-settings.service';
 import { historyForModel, maskIdentifiers, toolsInContext } from './copilot-history';
-import type { AiMessageVerdict } from '../entities/ai-message-feedback.entity';
-import { asDestination } from '@virtex/shared/types';
+import { asDestination, CopilotRole, CopilotSourceUnavailable, CopilotVerdict } from '@virtex/shared/types';
 
 /** Tools whose purpose is finding a party by its identifier: their results are not masked. */
 const IDENTIFIER_SEARCH_TOOLS = new Set(['search_customers', 'search_suppliers']);
@@ -76,7 +75,7 @@ export interface PublicChart {
   data: AiChartData | null;
   pinned: boolean;
   /** Why a pinned chart could not be drawn now: the tool is no longer the viewer's, or it failed. */
-  unavailable?: 'not_allowed' | 'failed';
+  unavailable?: CopilotSourceUnavailable;
   createdAt: Date;
 }
 
@@ -94,7 +93,7 @@ export interface CopilotTurnResult {
 /** A conversation as the panel shows it: what was said, which tools answered, what was proposed. */
 export interface CopilotTranscriptEntry {
   seq: number;
-  role: 'user' | 'assistant';
+  role: CopilotRole;
   text: string;
   toolsUsed: string[];
   /** Ids of the proposals made while writing this answer (assistant entries only). */
@@ -104,7 +103,7 @@ export interface CopilotTranscriptEntry {
   /** The records the answer rests on (assistant entries only). */
   sources: CopilotRecordRef[];
   /** What this person said about the answer, if anything (assistant entries only). */
-  feedback?: AiMessageVerdict | null;
+  feedback?: CopilotVerdict | null;
 }
 
 /**
@@ -202,7 +201,7 @@ export class CopilotService {
       where: { conversationId: conversation.id, organizationId: user.organizationId, userId: user.id },
       order: { createdAt: 'ASC' },
     });
-    const verdicts: Array<{ seq: number; verdict: AiMessageVerdict }> = await this.dataSource.manager.query(
+    const verdicts: Array<{ seq: number; verdict: CopilotVerdict }> = await this.dataSource.manager.query(
       `SELECT m."seq", f."verdict" FROM "ai_message_feedback" f JOIN "ai_messages" m ON m."id" = f."message_id"
         WHERE f."organization_id" = $1 AND f."user_id" = $2 AND m."conversation_id" = $3`,
       [user.organizationId, user.id, conversation.id],
@@ -440,7 +439,7 @@ export class CopilotService {
         organizationId: user.organizationId,
         conversationId: conversation.id,
         seq: ++seq,
-        role: turn.role as 'user' | 'assistant',
+        role: turn.role as CopilotRole,
         content: turn.content,
         toolsUsed: turn.role === 'assistant' ? toolNames(turn.content) : [],
       }),
@@ -622,7 +621,7 @@ export class CopilotService {
    * What the person thinks of an answer: useful, not useful, or something to report (wrong figures,
    * an unsafe suggestion). One verdict per person and answer; a new one replaces the old.
    */
-  async feedback(user: CopilotUser, conversationId: string, seq: number, verdict: AiMessageVerdict, comment: string | null) {
+  async feedback(user: CopilotUser, conversationId: string, seq: number, verdict: CopilotVerdict, comment: string | null) {
     return this.scoped(user, async () => {
       const conversation = await this.owned(user, conversationId);
       const message = await this.messages.findOne({
@@ -747,7 +746,7 @@ function toolNames(content: unknown): string[] {
 }
 
 /** What a person reads of a stored turn: text only, without the context prefix the server added. */
-function visibleText(content: unknown, role: 'user' | 'assistant'): string {
+function visibleText(content: unknown, role: CopilotRole): string {
   const blocks = typeof content === 'string' ? [{ type: 'text', text: content }] : Array.isArray(content) ? content : [];
   const text = blocks
     .filter((block) => block?.type === 'text' && typeof block.text === 'string')

@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { MESSAGE_TONES, MessageTone } from '@virtex/shared/types';
 import {
   interpolate,
   WorkflowAction,
@@ -6,7 +7,6 @@ import {
   WorkflowActionRegistry,
   WorkflowActionResult,
 } from '../workflow-engine/contracts/workflow-actions';
-import { MESSAGE_TONES, MessageTone } from '../invoices/dto/compose-invoice-message.dto';
 import { CollectionsService } from './collections.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

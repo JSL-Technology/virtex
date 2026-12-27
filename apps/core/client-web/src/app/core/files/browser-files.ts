@@ -1,4 +1,5 @@
 import { HttpResponse } from '@angular/common/http';
+import { inertType } from '@virtex/shared/types';
 import { fileNameFromContentDisposition } from './content-disposition';
 
 /**
@@ -25,13 +26,6 @@ export type FileWindow = Pick<Window, 'document' | 'open' | 'setTimeout'> & {
 };
 
 /**
- * The types a tab shows without running anything in the file: the raster images, and PDF, which
- * the browser draws in a viewer of its own. This is the same list the API previews.
- * SVG is left out because it is a document that can carry script.
- */
-const INERT_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'application/pdf']);
-
-/**
  * How long an object URL outlives the click that used it. A download starts asynchronously, and
  * Firefox drops one whose URL is revoked under it; a tab loads its file after it has opened.
  */
@@ -39,12 +33,6 @@ export const OBJECT_URL_LIFETIME_MS = 60_000;
 
 /** A file name longer than this is cut. */
 const MAX_FILE_NAME_LENGTH = 255;
-
-/** `type` without its parameters when a tab shows it without running it; `null` otherwise. */
-export function inertType(type: string | null | undefined): string | null {
-  const essence = (type ?? '').split(';')[0].trim().toLowerCase();
-  return INERT_TYPES.has(essence) ? essence : null;
-}
 
 /**
  * A name the browser can save a file under. It is the whole name, with:

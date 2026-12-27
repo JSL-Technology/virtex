@@ -1,4 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import type { ReceivedDocumentWarning } from '@virtex/shared/types';
+import { CONSUMER_INVOICES, EXPORTS, NO_SUPPLIER_NAMED } from './documents/comprobante-types';
 import type { FiscalFieldSpec, MarketPurchases, MarketReceivedDocument, ReceivedDocumentCheck } from '../contracts';
 import { receivedDocumentResult } from '../kit/purchases';
 import { DOCUMENT_TYPES } from './documents';
@@ -30,10 +32,8 @@ export interface ReceivedNcf {
   selfIssued: boolean;
   /** True when the 606 needs the supplier's RNC or cédula for this purchase. */
   requiresSupplierTaxId: boolean;
-  warnings: ReceivedNcfWarning[];
+  warnings: ReceivedDocumentWarning[];
 }
-
-export type ReceivedNcfWarning = 'no_tax_credit' | 'credit_note_on_bill' | 'sales_only_type';
 
 export type ReceivedNcfError = 'format' | 'unknown_type';
 
@@ -41,15 +41,6 @@ export type ReceivedNcfCheck = { ok: true; ncf: ReceivedNcf } | { ok: false; err
 
 const SHAPE = /^(?:B(\d{2})\d{8}|E(\d{2})\d{10})$/;
 
-/** Types a supplier issues to the buyer that give the buyer no ITBIS credit. */
-const NO_CREDIT = new Set(['B02', 'E32']);
-/** Self-issued types for purchases where the counterparty has no Dominican tax id. */
-const NO_SUPPLIER_TAX_ID = new Set(['B13', 'E43', 'B17', 'E47']);
-/**
- * Types that are not a purchase document: a seller's export or a government invoice issued BY the
- * company. Received from a supplier they are almost certainly misread.
- */
-const NOT_RECEIVED = new Set(['B16', 'E46']);
 
 export function normalizeNcf(raw: string): string {
   return (raw ?? '').toUpperCase().replace(/[\s-]/g, '');
@@ -63,10 +54,12 @@ export function checkReceivedNcf(raw: string): ReceivedNcfCheck {
   const spec = DOCUMENT_TYPES.find((entry) => entry.code === type);
   if (!spec) return { ok: false, error: 'unknown_type', normalized };
 
-  const warnings: ReceivedNcfWarning[] = [];
-  if (NO_CREDIT.has(type)) warnings.push('no_tax_credit');
+  const warnings: ReceivedDocumentWarning[] = [];
+  // A consumer invoice gives the buyer no ITBIS credit.
+  if (CONSUMER_INVOICES.has(type)) warnings.push('no_tax_credit');
   if (spec.purpose === 'CREDIT_NOTE') warnings.push('credit_note_on_bill');
-  if (NOT_RECEIVED.has(type)) warnings.push('sales_only_type');
+  // An export is a sale abroad: received from a supplier, it is almost certainly misread.
+  if (EXPORTS.has(type)) warnings.push('sales_only_type');
 
   const selfIssued = spec.side === 'purchase';
   return {
@@ -76,7 +69,7 @@ export function checkReceivedNcf(raw: string): ReceivedNcfCheck {
       type,
       electronic: spec.isElectronic,
       selfIssued,
-      requiresSupplierTaxId: !NO_SUPPLIER_TAX_ID.has(type),
+      requiresSupplierTaxId: !NO_SUPPLIER_NAMED.has(type),
       warnings,
     },
   };

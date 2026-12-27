@@ -1,66 +1,13 @@
-/**
- * The shape of a business workflow — SAP Business Workflow / Camunda-style process, modelled as a
- * directed graph the designer draws and the engine executes.
- *
- * A definition's `graph` is one of these, stored as JSON. It is deliberately data, not code: the
- * engine interprets it, the designer edits it, and a condition is a {@link WorkflowPredicate} tree
- * rather than a string of code — safe to store, safe to evaluate, and buildable in a form. That is
- * the choice that lets a non-developer author a process without opening a door to arbitrary
- * execution on the server.
- *
- * Everything the designer needs to round-trip the author's drawing (positions, waypoints, lanes,
- * the chosen connection style) lives here too, so a process reopens exactly as it was left. The
- * engine ignores those presentation fields.
- */
-
-export enum WorkflowNodeType {
-  /** The single entry point. Exactly one per graph. */
-  START = 'start',
-  /** A terminal. A token that reaches one is consumed; when the last is, the instance completes. */
-  END = 'end',
-  /** Human work: a task assigned to a role or user, waiting on an outcome. */
-  TASK = 'task',
-  /** A human decision, modelled as a task whose outcomes approve or reject. */
-  APPROVAL = 'approval',
-  /** An exclusive gateway: the first outgoing edge whose predicate holds is taken. */
-  CONDITION = 'condition',
-  /** Automatic work: a registered action runs, then the flow continues. */
-  ACTION = 'action',
-  /** A wait: the token parks until a duration elapses or a dated variable is reached. */
-  TIMER = 'timer',
-}
-
-export const WORKFLOW_NODE_TYPES: readonly WorkflowNodeType[] = Object.values(WorkflowNodeType);
-
-/** Comparison operators a condition leaf may use. */
-export const WORKFLOW_PREDICATE_OPS = [
-  'eq',
-  'ne',
-  'gt',
-  'gte',
-  'lt',
-  'lte',
-  'in',
-  'nin',
-  'contains',
-  'not_contains',
-  'starts_with',
-  'ends_with',
-  'exists',
-  'not_exists',
-  'truthy',
-  'falsy',
-] as const;
-
-export type WorkflowPredicateOp = (typeof WORKFLOW_PREDICATE_OPS)[number];
-
-/** Operators that take no right-hand operand. */
-export const UNARY_PREDICATE_OPS: ReadonlySet<WorkflowPredicateOp> = new Set([
-  'exists',
-  'not_exists',
-  'truthy',
-  'falsy',
-]);
+import {
+  WorkflowConnectionStyle,
+  WorkflowLayoutDirection,
+  WorkflowNodeType,
+  WorkflowPredicateOp,
+  WorkflowStartMode,
+  WorkflowTokenState,
+  WorkflowVariableType,
+  WorkflowWaitKind,
+} from '@virtex/shared/types';
 
 /** A leaf comparison or a boolean combination — the whole of a condition, with no code in it. */
 export type WorkflowPredicate =
@@ -75,9 +22,6 @@ export type WorkflowPredicate =
       value?: unknown;
     };
 
-/** The data types a process variable (or a task form field) can hold. */
-export const WORKFLOW_VARIABLE_TYPES = ['string', 'text', 'number', 'boolean', 'date', 'select', 'user'] as const;
-export type WorkflowVariableType = (typeof WORKFLOW_VARIABLE_TYPES)[number];
 
 /**
  * A named piece of process data — SAP's «workflow container» element.
@@ -187,8 +131,8 @@ export interface WorkflowGraphGroup {
 
 /** Designer preferences saved with the drawing. */
 export interface WorkflowGraphSettings {
-  connectionType?: 'segment' | 'straight' | 'bezier' | 'adaptive-curve';
-  layoutDirection?: 'LR' | 'TB';
+  connectionType?: WorkflowConnectionStyle;
+  layoutDirection?: WorkflowLayoutDirection;
 }
 
 export interface WorkflowGraph {
@@ -202,14 +146,12 @@ export interface WorkflowGraph {
 
 /** How a definition is started. */
 export interface WorkflowTrigger {
-  mode: 'manual' | 'event';
+  mode: WorkflowStartMode;
   /** For `event`: the business event name that starts an instance, e.g. `invoice.issued`. */
   event?: string;
   /** For `event`: an optional predicate over the event's context that must hold to start. */
   filter?: WorkflowPredicate;
 }
-
-export type WorkflowTokenState = 'active' | 'waiting' | 'done';
 
 /**
  * A point of execution inside a running instance.
@@ -223,7 +165,7 @@ export interface WorkflowToken {
   nodeId: string;
   state: WorkflowTokenState;
   /** Why a `waiting` token is parked. */
-  waitKind?: 'task' | 'timer';
+  waitKind?: WorkflowWaitKind;
   /** For a parked timer token: when it should resume (ISO). */
   wakeAt?: string;
 }

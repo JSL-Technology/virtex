@@ -5,20 +5,26 @@ import { AiAssistPort } from '../contracts/ai/ai-assist.contract';
 import { PaymentLikelihoodRegistry } from '../contracts/ai/payment-likelihood.contract';
 import { EntitlementsPort, featureNotInPlan } from '../saas/contracts/entitlements.contract';
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from '../i18n/localized.exception';
-import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
 import { InvoicesService } from '../invoices/invoices.service';
 import { InvoiceRendererService } from '../invoices/services/invoice-renderer.service';
-import { MessageTone } from '../invoices/dto/compose-invoice-message.dto';
 import { MailService } from '../mail/mail.service';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { convert, roundAmount, toCents } from '../common/money';
-import { CollectionAction, CollectionReason, rankCollection, TONE_FOR_ACTION } from './collection-priority';
+import { rankCollection, TONE_FOR_ACTION } from './collection-priority';
 import { CollectionActivity } from './entities/collection-activity.entity';
 import { CollectionsWorklistQueryDto, LogCollectionActivityDto } from './dto/collections.dto';
 import { REMINDER_SYSTEM, REMINDER_TONES } from './reminder-prompt';
-import { isOwedInvoice } from '@virtex/shared/types';
+import {
+  isOwedInvoice,
+  CollectionAction,
+  CollectionReason,
+  LikelihoodSource,
+  MessageTone,
+  CollectionActivityKind,
+} from '@virtex/shared/types';
 import { daysBetween, toIsoDate } from '../common/dates';
 import { RECEIVABLES } from '../invoices/contracts/receivables.contract';
 import { balanceInBooks } from '../shared/database/owed-documents';
@@ -42,13 +48,13 @@ export interface CollectionsWorklistItem {
   pBy7: number | null;
   pBy30: number;
   expectedDate: string | null;
-  likelihoodSource: 'projection' | 'age';
+  likelihoodSource: LikelihoodSource;
   doubtful: boolean;
   priority: number;
   action: CollectionAction;
   suggestedTone: MessageTone | null;
   reasons: CollectionReason[];
-  lastContact: { kind: string; occurredAt: Date; outcome: string | null } | null;
+  lastContact: { kind: CollectionActivityKind; occurredAt: Date; outcome: string | null } | null;
   openPromise: { date: string; amount: number | null } | null;
   brokenPromises: number;
   draftReminderId: string | null;
@@ -551,7 +557,7 @@ export class CollectionsService {
 }
 
 export interface InvoiceHistory {
-  lastContact: { kind: string; occurredAt: Date; outcome: string | null } | null;
+  lastContact: { kind: CollectionActivityKind; occurredAt: Date; outcome: string | null } | null;
   openPromise: { date: string; amount: number | null } | null;
   brokenPromises: number;
   draftReminderId: string | null;

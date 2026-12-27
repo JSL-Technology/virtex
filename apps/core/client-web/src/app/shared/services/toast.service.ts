@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
+import type { MessageKind } from '@virtex/shared/types';
 import { ViewportService } from '../../core/services/viewport.service';
-import { Toast, ToastAction, ToastType } from '../interfaces/toast.interface';
+import { Toast, ToastAction } from '../interfaces/toast.interface';
 
 /**
  * How long each kind of message stays on screen.
@@ -23,7 +24,7 @@ import { Toast, ToastAction, ToastType } from '../interfaces/toast.interface';
  * A success is the opposite of an instruction: the work is done, the toast is a receipt, and
  * leaving it on screen makes the reader dismiss something they have already acted on.
  */
-const DURATION: Record<ToastType, number> = {
+const DURATION: Record<MessageKind, number> = {
   success: 4_000,
   info: 6_000,
   // Long enough to read twice; a warning is usually about something the reader may want to note.
@@ -84,7 +85,7 @@ export class ToastService {
    */
   public show(
     message: string,
-    type: ToastType = 'info',
+    type: MessageKind = 'info',
     duration?: number,
     action?: ToastAction,
     translation?: Toast['translation'],
@@ -178,7 +179,7 @@ export class ToastService {
   /** Time banked on toasts the reader is currently engaged with. */
   private readonly paused = new Map<string, number>();
 
-  private resolveDuration(type: ToastType, duration: number | undefined, action?: ToastAction): number {
+  private resolveDuration(type: MessageKind, duration: number | undefined, action?: ToastAction): number {
     // An explicit duration always wins — including `0`, the caller's way of pinning a toast.
     if (duration !== undefined) return duration;
     const base = DURATION[type];

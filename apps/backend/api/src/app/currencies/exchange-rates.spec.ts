@@ -1,11 +1,11 @@
 import { DataSource } from 'typeorm';
-import { ExchangeRate, ExchangeRateType } from './entities/exchange-rate.entity';
+import { RateScope, ExchangeRateType } from '@virtex/shared/types';
+import { ExchangeRate } from './entities/exchange-rate.entity';
 import { ExchangeRateResolver } from './exchange-rate-resolver.service';
 import { testExchangeRateResolver } from './exchange-rate-resolver.testing';
 import { XeRatesProvider } from './xe-rates.provider';
 import { Currency } from './entities/currency.entity';
 import { ExchangeRatesService } from './exchange-rates.service';
-import { RateScope } from './dto/exchange-rate.dto';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { TenantExchangeRate } from './entities/tenant-exchange-rate.entity';
 import { runInTenantContext } from '../shared/tenancy/tenant-context';

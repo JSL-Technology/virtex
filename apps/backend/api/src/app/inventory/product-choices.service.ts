@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { ChoicePage, ProductChoice, ProductPurpose, TaxTreatmentCode } from '@virtex/shared/types';
+import type { ChoicePage, ProductChoice, ProductPurpose } from '@virtex/shared/types';
 import { Repository } from 'typeorm';
+import { ProductKind, ProductStatus, TaxTreatmentValue } from '@virtex/shared/types';
 
 import { choicePage } from '../common/database/choices';
 import { effectiveProductTaxRate, standardSalesTaxRate } from './contracts/sellable-product.contract';
 import type { ProductChoicesQueryDto } from './dto/product-choices.dto';
-import { Product, ProductKind, ProductStatus } from './entities/product.entity';
+import { Product } from './entities/product.entity';
 import { PRODUCT_MATCHES } from './product-matches';
 
 /** For each purpose, the condition a product meets. */
@@ -40,7 +41,7 @@ export class ProductChoicesService {
         kind: product.kind,
         price: Number(product.price),
         cost: Number(product.cost),
-        taxTreatment: (product.taxTreatment ?? 'TAXED') as TaxTreatmentCode,
+        taxTreatment: (product.taxTreatment ?? 'TAXED') as TaxTreatmentValue,
         taxRate: effectiveProductTaxRate(product, standardRate),
         stock: product.kind === ProductKind.SERVICE ? 0 : Number(product.stock ?? 0),
         unitOfMeasure: product.unitOfMeasure,

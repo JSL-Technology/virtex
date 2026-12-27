@@ -3,6 +3,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, LessThanOrEqual, Repository } from 'typeorm';
+import { EmploymentStatus, PayFrequency, PayrollRunStatus, PayrollRunType } from '@virtex/shared/types';
 import { endOfMonthIso, monthBounds, monthsBetween, toIsoDate } from '../../common/dates';
 import { roundAmount, sumAmounts } from '../../common/money';
 import {
@@ -12,12 +13,9 @@ import {
   NotFoundError,
 } from '../../i18n/localized.exception';
 import { Page, resolvePaging, toPage } from '../../common/pagination';
-import { Employee, EmploymentStatus } from '../../hcm/entities/employee.entity';
-import {
-  EmployeeCompensation,
-  PayFrequency,
-} from '../../hcm/entities/employee-compensation.entity';
-import { PayrollRun, PayrollRunStatus, PayrollRunType, PayrollRunWarning } from '../entities/payroll-run.entity';
+import { Employee } from '../../hcm/entities/employee.entity';
+import { EmployeeCompensation } from '../../hcm/entities/employee-compensation.entity';
+import { PayrollRun, PayrollRunWarning } from '../entities/payroll-run.entity';
 import { Payslip } from '../entities/payslip.entity';
 import { PayslipLine } from '../entities/payslip-line.entity';
 import { PayrollConcept } from '../entities/payroll-concept.entity';

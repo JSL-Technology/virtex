@@ -14,6 +14,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { PAYROLL_PARAMETER_KINDS, PayrollParameterKind } from '@virtex/shared/types';
 
 export class WithholdingBracketDto {
   @IsNumber({ maxDecimalPlaces: 2 })
@@ -52,8 +53,8 @@ export class RecordCompanyParameterDto {
   @MaxLength(160, { message: 'validation.constraints.max_length|{"max":160}' })
   name: string;
 
-  @IsIn(['CONTRIBUTION', 'TABLE', 'AMOUNT'])
-  kind: 'CONTRIBUTION' | 'TABLE' | 'AMOUNT';
+  @IsIn(PAYROLL_PARAMETER_KINDS)
+  kind: PayrollParameterKind;
 
   @IsString()
   @IsOptional()

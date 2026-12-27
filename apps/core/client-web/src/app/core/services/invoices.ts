@@ -1,4 +1,21 @@
-import type { Consent, LocalizedName, TransitionPreview, PaymentSettlementKind } from '@virtex/shared/types';
+import type {
+  Consent,
+  LocalizedName,
+  TransitionPreview,
+  PaymentSettlementKind,
+  CreditNoteReason,
+  DebitNoteReason,
+  EmissionKind,
+  FiscalEmissionMode,
+  FiscalRejectionResolutionValue,
+  InvoiceConsideration,
+  InvoiceFiscalValidityValue,
+  InvoiceStatusValue,
+  InvoiceTypeValue,
+  MessageTone,
+  TaxTreatmentValue,
+  UnreceivedCauseValue,
+} from '@virtex/shared/types';
 import type { FiscalFieldSpec } from './country.service';
 import type { DocumentLot } from '../../features/inventory/data/stock.service';
 import { inject, Injectable } from '@angular/core';
@@ -9,16 +26,6 @@ import { environment } from '../../../environments/environment';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
-export type TaxTreatment = 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
-
-export type InvoiceStatus =
-  | 'Draft'
-  | 'Pending'
-  | 'Paid'
-  | 'Partially Paid'
-  | 'Void'
-  | 'Credit Note';
-
 /**
  * A fiscal document type the tenant's market lets them issue.
  *
@@ -28,8 +35,6 @@ export type InvoiceStatus =
  * market's adapter owns, and the label travels as a translation key so the client carries no
  * country's vocabulary of its own.
  */
-/** What the customer gives for what the document delivers: a sale, or nothing at all. */
-export type InvoiceConsideration = 'ONEROUS' | 'GRATUITOUS';
 
 export interface FiscalDocumentTypeOption {
   /** The authority's own code, written verbatim into the document. */
@@ -65,7 +70,7 @@ export interface InvoiceLineItem {
   lineSubtotal: number;
   taxRate: number;
   taxAmount: number;
-  taxTreatment: TaxTreatment;
+  taxTreatment: TaxTreatmentValue;
   isService: boolean;
   creditedQuantity: number;
 }
@@ -112,8 +117,8 @@ export interface Invoice {
   balance: number;
   creditedTotal: number;
   currencyCode: string;
-  status: InvoiceStatus;
-  type: 'INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE';
+  status: InvoiceStatusValue;
+  type: InvoiceTypeValue;
   paymentMethod: PaymentSettlementKind;
   /** Which of the company's payment methods (`ZELLE`), where it named one. */
   paymentMethodCode?: string | null;
@@ -138,7 +143,7 @@ export interface Invoice {
    * null where it may hold one. The register's rows carry it (QA-20); a single document reads its
    * `rejection` instead.
    */
-  fiscalCause?: UnreceivedCause | null;
+  fiscalCause?: UnreceivedCauseValue | null;
 }
 
 /** The server derives every amount; the request carries intent, never totals. */
@@ -148,7 +153,7 @@ export interface CreateInvoiceLine {
   quantity: number;
   unitPrice?: number;
   discountRate?: number;
-  taxTreatment?: TaxTreatment;
+  taxTreatment?: TaxTreatmentValue;
   taxRate?: number;
   unitOfMeasure?: string;
   isService?: boolean;
@@ -228,14 +233,6 @@ export interface CreateInvoiceDto {
  */
 export type UpdateInvoiceDraftDto = Omit<CreateInvoiceDto, 'issue'>;
 
-/**
- * Why a note modifies the document it names, in the product's own terms. No authority code travels
- * from here — each market writes its own for the reason — so the screen is the same everywhere.
- */
-export const CREDIT_NOTE_REASONS = ['ANNULMENT', 'GOODS_RETURN', 'PRICE_REDUCTION', 'DETAIL_CORRECTION', 'OTHER'] as const;
-export const DEBIT_NOTE_REASONS = ['LATE_PAYMENT_INTEREST', 'ADDITIONAL_CHARGES', 'PRICE_INCREASE', 'PENALTY', 'OTHER'] as const;
-export type CreditNoteReason = (typeof CREDIT_NOTE_REASONS)[number];
-export type DebitNoteReason = (typeof DEBIT_NOTE_REASONS)[number];
 export type AdjustmentReason = CreditNoteReason | DebitNoteReason;
 
 export interface CreditNoteRequest {
@@ -253,7 +250,7 @@ export interface DebitNoteRequest {
     description: string;
     quantity: number;
     unitPrice: number;
-    taxTreatment: 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
+    taxTreatment: TaxTreatmentValue;
     taxRate?: number;
     isService: boolean;
   }>;
@@ -274,7 +271,7 @@ export interface CancellationOptions {
  */
 export interface FiscalRejectionRecord {
   id: string;
-  cause?: UnreceivedCause;
+  cause?: UnreceivedCauseValue;
   refusal?: FiscalRefusal | null;
   fiscalNumber: string | null;
   documentType: string | null;
@@ -284,17 +281,11 @@ export interface FiscalRejectionRecord {
   authorityMessages?: AuthorityMessageView[];
   sequenceConsumed: boolean | null;
   rejectedAt: string;
-  resolution: 'REISSUED' | 'ANNULLED' | null;
+  resolution: FiscalRejectionResolutionValue | null;
   resolvedAt: string | null;
   resolvedFiscalNumber: string | null;
   resolutionReason: string | null;
 }
-
-/**
- * Why the authority holds no valid document under the number: it rejected it, or never received
- * it — its rules refused it before it was sent, or it was held back for a person (QA-05).
- */
-export type UnreceivedCause = 'REJECTED' | 'NEVER_DELIVERED';
 
 /** One reason the authority's rules refuse a document, as the server names it: a key and its data. */
 export interface FiscalRefusalIssue {
@@ -313,7 +304,7 @@ export interface FiscalRefusal {
 /** Where a document the authority rejected or never received stands, and what may be done with it. */
 export interface InvoiceRejectionState {
   /** Null where the authority may hold a valid document: there is nothing to reissue or annul. */
-  cause: UnreceivedCause | null;
+  cause: UnreceivedCauseValue | null;
   numberReusable: boolean;
   annulBlockedBy: string | null;
   reissueBlockedBy: string | null;
@@ -336,12 +327,12 @@ export interface ReissueRejectedRequest {
 export interface InvoiceQuery {
   page?: number;
   limit?: number;
-  status?: InvoiceStatus;
+  status?: InvoiceStatusValue;
   /**
    * `none`: only the live documents the authority holds nothing valid for. `valid`: every other
    * one — what a filter on a stored status asks for, so its rows read what was asked for (QA-20).
    */
-  fiscalValidity?: 'none' | 'valid';
+  fiscalValidity?: InvoiceFiscalValidityValue;
   customerId?: string;
   from?: string;
   to?: string;
@@ -360,12 +351,6 @@ export interface PaginatedInvoices {
   limit: number;
   pages: number;
 }
-
-/** See `OrganizationSettings.fiscalEmissionMode` on the server. */
-export type FiscalEmissionMode = 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL';
-
-/** Signed and transmitted to the authority, or numbered from an authorised range and printed. */
-export type EmissionKind = 'ELECTRONIC' | 'TRADITIONAL';
 
 /**
  * What the invoicing screen needs before it can present a correct form.
@@ -435,9 +420,6 @@ export interface InvoicingContext {
   /** Today in the tenant's time zone (`YYYY-MM-DD`): what a new document is dated. */
   today: string;
 }
-
-/** How a drafted note to a customer sounds. */
-export type MessageTone = 'cordial' | 'formal' | 'firm';
 
 @Injectable({ providedIn: 'root' })
 export class InvoicesService {

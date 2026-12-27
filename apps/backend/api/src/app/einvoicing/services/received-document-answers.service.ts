@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
+import { CounterpartyDeliveryStatus, FiscalSubmissionStatus } from '@virtex/shared/types';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 import { authorityMessagesOf } from '../../markets';
 import {
@@ -11,9 +12,8 @@ import {
   type ReceivedDocumentAnswers,
   type ReceivedAnswerRequest,
 } from '../../contracts/fiscal-records/received-document-answer.contract';
-import { CounterpartyDeliveryStatus, FiscalCounterpartyDelivery } from '../entities/fiscal-counterparty-delivery.entity';
+import { FiscalCounterpartyDelivery } from '../entities/fiscal-counterparty-delivery.entity';
 import { CounterpartyVerdict, FiscalDocumentEvent, FiscalDocumentEventKind } from '../entities/fiscal-document-event.entity';
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { ReceivedFiscalDocument, ReceivedFiscalDocumentKind, ReceivedFiscalDocumentStatus } from '../entities/received-fiscal-document.entity';
 import { ReceivedAuthorityStatus } from '../../contracts/fiscal-records/received-document-verification.contract';
 import { ReceivedDocumentVerificationService } from './received-document-verification.service';

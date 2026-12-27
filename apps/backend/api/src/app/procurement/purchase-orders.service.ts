@@ -3,7 +3,7 @@ import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
+import { PurchaseOrder } from './entities/purchase-order.entity';
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { assertSuppliersOpen } from '../suppliers/contracts/open-supplier';
@@ -16,7 +16,7 @@ import {
   UpdatePurchaseOrderDto,
 } from './dto/purchase-order.dto';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
-import { GoodsReceiptStatus, PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
+import { PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { Page, resolvePaging, toPage } from '../common/pagination';
@@ -25,7 +25,7 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 import { ProcurementService } from './procurement.service';
 import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
-import { canTransition } from '@virtex/shared/types';
+import { canTransition, GoodsReceiptStatus, PurchaseOrderStatus } from '@virtex/shared/types';
 import { PURCHASE_ORDER_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';

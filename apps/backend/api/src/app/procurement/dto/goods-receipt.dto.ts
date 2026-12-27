@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
-import { GoodsReceiptStatus } from '../entities/purchase-order-receipt.entity';
+import { GoodsReceiptStatus } from '@virtex/shared/types';
 import { ReceivePurchaseOrderDto } from './purchase-order.dto';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 

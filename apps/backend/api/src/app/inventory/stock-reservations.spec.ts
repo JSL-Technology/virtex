@@ -1,8 +1,9 @@
 import { DataSource, EntityManager } from 'typeorm';
-import { Product, ProductKind } from './entities/product.entity';
+import { ProductKind, StockReservationStatus } from '@virtex/shared/types';
+import { Product } from './entities/product.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { StockLevel } from '../supply-chain/entities/stock-level.entity';
-import { StockReservation, StockReservationStatus } from './entities/stock-reservation.entity';
+import { StockReservation } from './entities/stock-reservation.entity';
 import { StockLedgerService, StockMove } from './stock-ledger.service';
 import { StockReservationsService } from './stock-reservations.service';
 

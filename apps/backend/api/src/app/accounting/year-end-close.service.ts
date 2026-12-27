@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, Between, In, LessThan, MoreThan } from 'typeorm';
+import { ActionType } from '@virtex/shared/types';
 import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import {
   JournalEntry,
@@ -15,7 +16,6 @@ import {
   PeriodStatus,
 } from './entities/accounting-period.entity';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { addMonthsIso, monthsBetween, nextDay, previousDay, toIsoDate } from '../common/dates';
 import { allowPostingsThrough } from './period-status';

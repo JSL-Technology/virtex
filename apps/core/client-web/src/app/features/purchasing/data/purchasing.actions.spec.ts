@@ -1,17 +1,18 @@
+import type { PurchaseOrderStatusValue, PurchaseRequisitionStatusValue } from '@virtex/shared/types';
 import { offerOf, reasonOf } from '../../../../testing/document-actions';
-import type { PurchaseOrder, PurchaseOrderStatus, PurchaseRequisitionStatus } from '../../../core/api/purchasing.service';
+import type { PurchaseOrder } from '../../../core/api/purchasing.service';
 import { purchaseOrderActions } from './purchase-order.actions';
 import { purchaseRequisitionActions } from './purchase-requisition.actions';
 
 const line = (quantity: number, billedQuantity: number) => ({ quantity, billedQuantity }) as unknown as PurchaseOrder['lines'][number];
-const order = (status: PurchaseOrderStatus, over: Partial<PurchaseOrder> = {}) =>
+const order = (status: PurchaseOrderStatusValue, over: Partial<PurchaseOrder> = {}) =>
   purchaseOrderActions({ status, lines: [line(10, 0)], approvalBlockedKey: null, ...over } as PurchaseOrder, () => undefined);
-const requisition = (status: PurchaseRequisitionStatus, approvalBlockedKey: string | null = null) =>
+const requisition = (status: PurchaseRequisitionStatusValue, approvalBlockedKey: string | null = null) =>
   purchaseRequisitionActions({ status, approvalBlockedKey }, () => undefined);
 
 /** What can be done with a purchase order in each status: the bar and the list read this one table. */
 describe('purchase order actions', () => {
-  it.each<[PurchaseOrderStatus, string[]]>([
+  it.each<[PurchaseOrderStatusValue, string[]]>([
     ['DRAFT', ['submit', 'cancel']],
     ['PENDING_APPROVAL', ['approve', 'withdraw', 'reject', 'cancel']],
     ['APPROVED', ['send', 'cancel']],
@@ -46,7 +47,7 @@ describe('purchase order actions', () => {
 });
 
 describe('requisition actions', () => {
-  it.each<[PurchaseRequisitionStatus, string[]]>([
+  it.each<[PurchaseRequisitionStatusValue, string[]]>([
     ['DRAFT', ['submit']],
     ['PENDING_APPROVAL', ['approve', 'reopen', 'reject']],
     ['APPROVED', ['convert']],

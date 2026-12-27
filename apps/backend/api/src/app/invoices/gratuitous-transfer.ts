@@ -1,9 +1,9 @@
+import type { InvoiceConsideration } from '@virtex/shared/types';
 import type { MarketGratuitousTransfer } from '../markets';
 import { gratuitousTransferOf } from '../markets';
 import { BadRequestError } from '../i18n/localized.exception';
 import { roundToCurrency, toMinorUnits } from '../common/money';
 import type { CreateInvoiceDto } from './dto/create-invoice.dto';
-import type { InvoiceConsideration } from './entities/invoice.entity';
 import type { ResolvedWithholding } from './services/withholding-resolver.service';
 
 /**

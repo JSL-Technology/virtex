@@ -18,6 +18,7 @@
  */
 
 /** `YYYY-MM-DD`. */
+import type { DateOrder } from '@virtex/shared/types';
 export type CalendarDay = string;
 /** `YYYY-MM`. */
 export type CalendarMonth = string;
@@ -260,15 +261,12 @@ export function yearMonths(year: number): CalendarMonth[][] {
 // Typing
 // ---------------------------------------------------------------------------
 
-/** Date order as the regional format names it: day–month–year, month–day–year, year–month–day. */
-export type TypedOrder = 'DMY' | 'MDY' | 'YMD';
-
 /**
  * A month as a field shows it, in the order and with the separator in force: «09/2026» to a reader
  * of day-first or month-first dates, «2026-09» to one of year-first dates. A month has no day, so
  * the two orders that differ only in where the day goes write it the same way.
  */
-export function writeTypedMonth(month: CalendarMonth | null | undefined, order: TypedOrder, separator: string): string {
+export function writeTypedMonth(month: CalendarMonth | null | undefined, order: DateOrder, separator: string): string {
   if (!month || !isCalendarMonth(month)) return '';
   const [year, number] = month.split('-');
   return order === 'YMD' ? `${year}${separator}${number}` : `${number}${separator}${year}`;
@@ -279,7 +277,7 @@ export function writeTypedMonth(month: CalendarMonth | null | undefined, order: 
  * between the parts; a four-digit part is the year wherever it is, because «2026/09» cannot be
  * misread; a two-digit year is this century.
  */
-export function readTypedMonth(text: string | null | undefined, order: TypedOrder): CalendarMonth | null {
+export function readTypedMonth(text: string | null | undefined, order: DateOrder): CalendarMonth | null {
   const value = expandCompact(String(text ?? '').trim(), order === 'YMD' ? 'YM' : 'MY');
   if (!value) return null;
   const parts = value.split(/[/\-.\s]+/);
@@ -299,7 +297,7 @@ export function readTypedMonth(text: string | null | undefined, order: TypedOrde
  * force, so a phone's numeric keypad, which has no «/», can still type one. Anything else is
  * returned as it came.
  */
-export function expandCompactDate(text: string, order: TypedOrder): string {
+export function expandCompactDate(text: string, order: DateOrder): string {
   return expandCompact(text, order);
 }
 
@@ -316,7 +314,7 @@ export function splitTypedRange(text: string): [string, string] | null {
   return start && end ? [start, end] : null;
 }
 
-function expandCompact(text: string, order: TypedOrder | 'MY' | 'YM'): string {
+function expandCompact(text: string, order: DateOrder | 'MY' | 'YM'): string {
   if (!/^\d+$/.test(text)) return text;
   const year = text.length === 8 || (text.length === 6 && (order === 'MY' || order === 'YM')) ? 4 : 2;
   const lengths: Record<string, number> = { D: 2, M: 2, Y: year };

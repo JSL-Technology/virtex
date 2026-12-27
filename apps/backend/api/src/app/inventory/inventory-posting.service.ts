@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { Product, ProductKind } from './entities/product.entity';
+import { ProductKind } from '@virtex/shared/types';
+import { Product } from './entities/product.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';

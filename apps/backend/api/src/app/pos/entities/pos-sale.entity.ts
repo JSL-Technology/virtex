@@ -10,15 +10,11 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { PosSaleStatus } from '@virtex/shared/types';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 import { PosSigningLease } from './pos-signing-lease.entity';
-
-export enum PosSaleStatus {
-  PAID = 'PAID',
-  CANCELLED = 'CANCELLED',
-}
 
 /**
  * One line as the SERVER priced it. Name, price and tax come from the catalogue at the moment of

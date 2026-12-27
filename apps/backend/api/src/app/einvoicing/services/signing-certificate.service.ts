@@ -5,12 +5,13 @@ import { loadTrustAnchors, verifyCertificateChain } from './certificate-trust';
 import { isDevLikeEnvironment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { CertificateHolderKind, TaxpayerKind } from '@virtex/shared/types';
 import { SigningCertificate } from '../entities/signing-certificate.entity';
 import { CertificateVaultService } from './certificate-vault.service';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { assessCertificate } from './certificate-inspector';
 import { certificatePolicyFor, certificatePolicyForRegime } from '../contracts/certificate-policy';
-import { TaxpayerKind, identityDocumentLabel } from '../../markets';
+import { identityDocumentLabel } from '../../markets';
 import { organizationFiscalIdentity } from '../../organizations/contracts/fiscal-identity.contract';
 
 /** Certificate view without any encrypted material — safe to return over the API. */
@@ -25,7 +26,7 @@ export interface SigningCertificateView {
   regime: string;
   /** The identifier the certificate was issued to: the company's, or its representative's. */
   holderTaxId?: string | null;
-  holderKind?: 'company' | 'person' | null;
+  holderKind?: CertificateHolderKind | null;
   /** The name of that identifier in the regime's market: `RNC`, `Cédula`, `RFC`, `NIT`… */
   holderIdLabel?: string | null;
   /** The tax authority the certificate signs for: `DGII`, `SAT`, `DIAN`… */

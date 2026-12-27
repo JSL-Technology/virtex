@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { InvoiceStatus } from '@virtex/shared/types';
 import {
   CopilotToolContext,
   CopilotToolRegistry,
@@ -11,7 +12,6 @@ import {
 import { PERMISSIONS } from '../shared/permissions';
 import { InvoicesService } from './invoices.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
-import { InvoiceStatus } from './entities/invoice.entity';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 const LINE = s.object({

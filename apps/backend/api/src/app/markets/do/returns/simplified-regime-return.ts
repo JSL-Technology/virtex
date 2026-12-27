@@ -1,4 +1,5 @@
 import { parseReturnAmount, parseReturnPercent } from '../../kit/returns';
+import { CREDIT_NOTES, EXPORTS } from '../documents/comprobante-types';
 import type {
   MarketReturnFiling,
   MarketReturnOption,
@@ -678,8 +679,6 @@ async function yearFacts(dataset: ReturnDataset): Promise<YearFacts> {
   };
 }
 
-const CREDIT_NOTES = new Set(['B04', 'E34']);
-const EXPORTS = new Set(['B16', 'E46']);
 /** «Tipo de ingreso» of the 607, as its digit. */
 const OPERATIONS = '1';
 const RENTAL = '4';

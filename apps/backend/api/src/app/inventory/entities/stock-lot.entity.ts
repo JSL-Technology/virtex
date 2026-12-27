@@ -1,22 +1,8 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { StockLotStatus } from '@virtex/shared/types';
 import { Product } from './product.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { StockLotLevel } from './stock-lot-level.entity';
-
-/**
- * Whether a lot may leave for a customer.
- *
- * - `ACTIVE`: it may, unless it has expired.
- * - `QUARANTINE`: held — awaiting inspection, or a doubt about it (V12 releases it). Counts,
- *   write-offs, returns to the supplier and a transfer that names it (to a quarantine area) may
- *   still move it; a sale or a production issue may not, and no document takes it by FEFO.
- * - `RECALLED`: withdrawn from sale for good. Its goods can only be written off or sent back.
- */
-export enum StockLotStatus {
-  ACTIVE = 'ACTIVE',
-  QUARANTINE = 'QUARANTINE',
-  RECALLED = 'RECALLED',
-}
 
 /**
  * One lot — or one serial number — of one product (V4, lots, serials and expiry).

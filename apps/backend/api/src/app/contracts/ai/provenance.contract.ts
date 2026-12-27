@@ -1,20 +1,5 @@
 import { EntityManager } from 'typeorm';
-
-/**
- * Where a record came from, when the AI had a hand in it (H-M7).
- *
- * An auditor looking at an invoice, a purchase order or a supplier bill can tell whether a person
- * typed it, the assistant drafted it, an agent raised it or it was read from a document — and, for
- * a read document, which fields were kept as the AI read them and which a person corrected. That
- * last list is also the honest measure of how well the reading works.
- *
- * Any module that creates a record with the AI's help writes here; the AI module owns the table
- * (`ai_record_provenance`) and serves it. A plain function over the caller's `EntityManager`, so the
- * row commits with the record it describes or rolls back with it.
- */
-export type AiProvenanceSource = 'AI_COPILOT' | 'AI_CAPTURE' | 'AI_AGENT' | 'AI_RECONCILIATION' | 'AI_MAIL' | 'AI_MCP';
-
-export const AI_PROVENANCE_SOURCES: readonly AiProvenanceSource[] = ['AI_COPILOT', 'AI_CAPTURE', 'AI_AGENT', 'AI_RECONCILIATION', 'AI_MAIL', 'AI_MCP'];
+import type { AiProvenanceSource } from '@virtex/shared/types';
 
 export interface AiProvenanceFields {
   /** Saved exactly as the AI read or proposed them. */

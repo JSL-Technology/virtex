@@ -27,11 +27,11 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
+import { TaxpayerKind } from '@virtex/shared/types';
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { Organization } from '../../apps/backend/api/src/app/organizations/entities/organization.entity';
 import { FiscalRegion } from '../../apps/backend/api/src/app/localization/entities/fiscal-region.entity';
 import {
-  TaxpayerKind,
   canonicalizeTaxId,
   validateFiscalFields,
   validateTaxId,

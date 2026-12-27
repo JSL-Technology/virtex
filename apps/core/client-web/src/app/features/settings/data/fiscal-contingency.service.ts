@@ -1,12 +1,10 @@
-import { Consent } from '@virtex/shared/types';
+import { Consent, FiscalContingencyScopeValue, FiscalSubmissionStatusValue, PaperDocumentKind, ReplacementState, UnreceivedCauseValue } from '@virtex/shared/types';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import type { FiscalNoticeView, FiscalSubmissionStatus } from '../../../core/services/einvoicing';
-
-export type ContingencyScope = 'TOTAL' | 'PARTIAL';
+import type { FiscalNoticeView } from '../../../core/services/einvoicing';
 
 export interface ContingencyBranch {
   id: string;
@@ -17,7 +15,7 @@ export interface ContingencyBranch {
 /** A contingency of electronic invoicing the company declared to its authority (R-03). */
 export interface Contingency {
   id: string;
-  scope: ContingencyScope;
+  scope: FiscalContingencyScopeValue;
   /** The branches a partial one covers; empty for the whole company. */
   branches: ContingencyBranch[];
   reason: string;
@@ -51,12 +49,10 @@ export interface ContingencyOverview {
   contingencies: Contingency[];
 }
 
-export type ReplacementState = 'PENDING' | 'IN_PROCESS' | 'ATTENTION' | 'REPLACED';
-
 /** A document issued on paper under a contingency, and the electronic one that replaces it. */
 export interface PaperDocument {
   contingencyId: string;
-  kind: 'INVOICE' | 'POS_SALE' | 'POS_RETURN' | 'PURCHASE';
+  kind: PaperDocumentKind;
   invoiceId: string | null;
   posSaleId: string | null;
   posSaleReturnId: string | null;
@@ -74,9 +70,9 @@ export interface PaperDocument {
   replacement: {
     submissionId: string;
     fiscalNumber: string | null;
-    status: FiscalSubmissionStatus;
+    status: FiscalSubmissionStatusValue;
     /** Why the authority holds nothing valid under it; null where it may hold something. */
-    cause: 'REJECTED' | 'NEVER_DELIVERED' | null;
+    cause: UnreceivedCauseValue | null;
     authorityMessages: AuthorityMessageView[];
     notice: FiscalNoticeView | null;
     /** Why its market's rules refused it before it was sent. */
@@ -110,7 +106,7 @@ export class FiscalContingencyService {
     return this.http.get<ContingencyOverview>(this.base);
   }
 
-  declare(input: { scope: ContingencyScope; branchIds?: string[]; reason: string; authorityReference?: string; startedAt: string }): Observable<Contingency> {
+  declare(input: { scope: FiscalContingencyScopeValue; branchIds?: string[]; reason: string; authorityReference?: string; startedAt: string }): Observable<Contingency> {
     return this.http.post<Contingency>(this.base, input);
   }
 

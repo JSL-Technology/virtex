@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
-import { Product, ProductKind, TrackingMethod } from './entities/product.entity';
+import { ProductKind, TrackingMethod } from '@virtex/shared/types';
+import { Product } from './entities/product.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { StockLedgerService, StockMove } from './stock-ledger.service';
 import { lotsInStockUnits, normaliseDocumentLots } from './contracts/stock-lots.contract';
