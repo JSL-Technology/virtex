@@ -1,5 +1,6 @@
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 
 export interface OfficialDocument {
@@ -22,6 +23,9 @@ export interface OfficialSourceRequest {
 /** A page an authority publishes, or a file: past this it is not one of the documents read here. */
 const MAX_BYTES = 40_000_000;
 
+/** Who says it asks when the deployment does not name itself: nothing about it or its customers goes to a third party. */
+const AGENT = 'virtex-official-sources/1.0';
+
 /**
  * The one way the platform reads what an authority publishes: a GET that says who asks, waits so
  * long and reads so much.
@@ -33,14 +37,20 @@ const MAX_BYTES = 40_000_000;
  */
 @Injectable()
 export class OfficialSourceClient {
-  constructor(private readonly http: HttpService) {}
+  private readonly agent: string;
+
+  constructor(
+    private readonly http: HttpService,
+    config: ConfigService,
+  ) {
+    this.agent = config.get<string>('OFFICIAL_SOURCES_USER_AGENT') || AGENT;
+  }
 
   async get(url: string, request: OfficialSourceRequest = {}): Promise<OfficialDocument> {
     const response = await firstValueFrom(
       this.http.get<ArrayBuffer>(url, {
-        // A generic agent name: nothing about the deployment or its customers goes to a third party.
         headers: {
-          'User-Agent': 'virtex-official-sources/1.0',
+          'User-Agent': this.agent,
           Accept: '*/*',
           ...(request.etag ? { 'If-None-Match': request.etag } : {}),
           ...(request.lastModified ? { 'If-Modified-Since': request.lastModified } : {}),

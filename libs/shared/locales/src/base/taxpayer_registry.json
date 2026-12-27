@@ -1184,5 +1184,20 @@
     "es": "Ahora no detiene nada: tu empresa todavía no envía documentos electrónicos reales. Si lo hace, quedarán guardados hasta que esto se resuelva.",
     "en": "It stops nothing now: your company does not send real electronic documents yet. Once it does, they will be kept until this is settled.",
     "pt": "Agora não interrompe nada: sua empresa ainda não envia documentos eletrônicos reais. Quando enviar, eles ficarão guardados até isso ser resolvido."
+  },
+  "taxpayer_registry.collection_not_allowed": {
+    "es": "Este proceso no consulta fuentes externas: descarga el archivo y súbelo tú.",
+    "en": "This process does not query external sources: download the file and upload it yourself.",
+    "pt": "Este processo não consulta fontes externas: baixe o arquivo e envie-o você mesmo."
+  },
+  "taxpayer_registry.no_such_source": {
+    "es": "Este padrón no se publica en un archivo «{{source}}».",
+    "en": "This registry is not published in a file «{{source}}».",
+    "pt": "Este cadastro não é publicado em um arquivo «{{source}}»."
+  },
+  "taxpayer_registry.operator.collected": {
+    "es": "{{file}}, descargado por la plataforma el {{date}}",
+    "en": "{{file}}, downloaded by the platform on {{date}}",
+    "pt": "{{file}}, baixado pela plataforma em {{date}}"
   }
 }

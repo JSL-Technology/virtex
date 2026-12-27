@@ -35,8 +35,9 @@ const BATCH_ROWS = 5_000;
 /**
  * How a file becomes the registry in force (ADR-0034).
  *
- *  1. **Received.** An operator sends the authority's own file. What it is —one text, the published
- *     header, a known encoding— is settled before keeping it, so a wrong file is answered at once.
+ *  1. **Received.** The authority's own file, collected by the platform or sent by an operator. What
+ *     it is —one of the published files, a known encoding— is settled before keeping it, so a wrong
+ *     one is answered at once.
  *     The file is stored as it came, with its fingerprint, and the version is recorded.
  *  2. **Read.** A worker reads every row into staging and has the database compare them with what is
  *     in force. The same worker does it again from the stored file if it dies half way.
@@ -65,7 +66,8 @@ export class RegistryLoadingService {
 
   // ── What an operator does ───────────────────────────────────────────────────────────────────────
 
-  async receive(countryCode: string, file: InspectedFile<'taxpayerRegistry'>, publishedOn: string | undefined, actorUserId: string): Promise<number> {
+  /** Take a file in. `actorUserId` is null when nobody sent it: the platform collected it. */
+  async receive(countryCode: string, file: InspectedFile<'taxpayerRegistry'>, publishedOn: string | undefined, actorUserId: string | null): Promise<number> {
     const { country, registry } = this.requireRegistry(countryCode);
     const description = await describeRegistryFile(file.buffer, registry).catch((error) => {
       throw error instanceof TaxpayerRegistryFormatError ? refusalAsAnswer(error) : error;
@@ -79,7 +81,7 @@ export class RegistryLoadingService {
       const versionId = await this.dataSource.transaction(async (manager) => {
         const id = await this.store.receive(manager, {
           countryCode: country,
-          sourceCode: registry.code,
+          sourceCode: description.file.code,
           publishedOn: day,
           fileName: file.fileName,
           sha256: fingerprint(file.buffer),
@@ -162,7 +164,9 @@ export class RegistryLoadingService {
     try {
       const archive = await this.storedFile(version);
       await this.store.clearStaging(versionId);
-      const reading = await readRegistryFile(archive, registry, BATCH_ROWS, (batch) => this.store.stage(versionId, batch));
+      const { file } = await describeRegistryFile(archive, registry);
+      const cut = file.activityWidth === null ? null : { countryCode: version.countryCode, width: file.activityWidth };
+      const reading = await readRegistryFile(archive, registry, BATCH_ROWS, (batch) => this.store.stage(versionId, batch, cut));
       const settled = await this.store.settle(versionId, reading);
       this.logger.log({ event: 'taxpayer_registry_settled', country: version.countryCode, version: versionId, settled, rows: reading.rowCount, ms: Date.now() - startedAt });
       await this.afterSettling(version, settled);
@@ -198,7 +202,8 @@ export class RegistryLoadingService {
     if (settled === 'QUARANTINED') this.announce(version, 'review');
     if (settled === 'REJECTED') this.announce(version, 'rejected');
     if (settled !== 'ACTIVE') return;
-    this.announce(version, 'activated');
+    // Whoever sent it is waiting to know. One the platform collects takes force most days: that is no news.
+    if (version.uploadedBy) this.announce(version, 'activated');
     // The other replicas notice within a minute; this one need not wait.
     await this.listed.refresh();
     await this.enqueue('tell', version.id);
@@ -234,7 +239,7 @@ export class RegistryLoadingService {
     if (!(await this.versions.existsBy({ id: versionId, countryCode: country }))) throw new NotFoundError('taxpayer_registry.not_found');
   }
 
-  private audit(manager: EntityManager, userId: string, versionId: number, action: 'CREATE' | 'UPDATE', after: object): Promise<void> {
+  private audit(manager: EntityManager, userId: string | null, versionId: number, action: 'CREATE' | 'UPDATE', after: object): Promise<void> {
     return this.auditTrail.recordChangesWithin(manager, [
       { userId, organizationId: null, entity: 'taxpayer_registry_versions', entityId: String(versionId), action, before: null, after },
     ]);

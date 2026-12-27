@@ -43,7 +43,8 @@ La propuesta inicial pedía subir el archivo ya corregido a mano. Eso rompía la
 ## Consecuencias
 
 - Ninguna consulta de un número sale de VIRTEX.
-- El dato es tan reciente como el último archivo subido. La subida es manual: `dgii.gov.do` rechaza las descargas automáticas, y no se elude ese bloqueo. Si la DGII ofrece un canal automático, entra por el mismo recorrido.
+- El dato es tan reciente como el último archivo. La plataforma lo busca cada día donde la DGII lo publica (`RNC_CONTRIBUYENTES.zip` y, solo si ese no se puede leer, `DGII_RNC.zip`) y entra por el mismo recorrido que uno enviado por una persona, con los mismos límites.
+- `dgii.gov.do` rechaza hoy a los lectores automáticos que no se presentan como un navegador. No se elude: la plataforma se identifica como lo que es (`OFFICIAL_SOURCES_USER_AGENT`), anota el rechazo, avisa una vez al equipo y una persona descarga el archivo y lo envía. Pedirle a la DGII que admita ese nombre es la forma de quitar la tarea del todo.
 - Hacen falta dos operadores de la plataforma para poner en uso la primera versión y las que se salgan de lo normal.
 - Los archivos originales se guardan 400 días en el almacén privado, cifrados con el cifrado por defecto de S3; el producto no fija una clave propia.
 - Quedan fuera los «RNC registrados», el nombre comercial y saber si alguien es emisor electrónico: el listado no los trae.

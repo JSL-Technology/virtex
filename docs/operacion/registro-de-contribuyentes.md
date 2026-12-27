@@ -6,7 +6,7 @@ Para los operadores de la plataforma. Decisión y motivos: [ADR-0034](../arquite
 
 | Permiso | Permite |
 |---|---|
-| `platform:reference_data:manage` | Enviar archivos, ver diferencias, descartar, buscar un número, proponer nombres y aprobar los de otra persona |
+| `platform:reference_data:manage` | Enviar archivos, pedir que se busque ahora, encender o apagar la descarga, ver diferencias, descartar, buscar un número, proponer nombres y aprobar los de otra persona |
 | `platform:reference_data:approve` | Además, aprobar un archivo retenido, volver a uno anterior y cambiar los ajustes. Pide verificación reforzada |
 
 El rol *Platform Operations* trae los dos. Hacen falta **dos personas**: nadie aprueba lo que envió, y la base de datos lo impide aunque se llame a la API directamente.
@@ -21,7 +21,19 @@ El rol *Platform Operations* trae los dos. Hacen falta **dos personas**: nadie a
 
 ## 3. Cada día
 
-1. Descarga el archivo y envíalo.
+La plataforma busca sola el archivo del día donde la DGII lo publica, y la pantalla dice cómo terminó el último intento.
+
+| Lo que dice | Qué hacer |
+|---|---|
+| Llegó un archivo nuevo, o no hay uno más nuevo | Nada |
+| El sitio lo rechazó (403) | Descárgalo con tu navegador y envíalo. La DGII rechaza a los lectores automáticos: para que admita a la plataforma, pídele que permita el nombre configurado en `OFFICIAL_SOURCES_USER_AGENT` |
+| Falló | Se repite solo a las cinco horas. Al tercer fallo seguido avisa |
+
+Hay dos archivos. El preferido es `RNC_CONTRIBUYENTES.zip`. `DGII_RNC.zip` solo se lee si el otro no se puede: corta la actividad económica a 30 letras (se completa con la que ya se conocía) y no protege los nombres que llevan una barra, que quedan marcados para que una persona los revise. Para enviar uno a mano vale cualquiera de los dos.
+
+Cuando llega un archivo:
+
+1. Si nadie lo descargó, envíalo tú.
 2. Si no pasa de los límites, entra en uso solo en menos de un minuto.
 3. Si pasa, queda retenido y avisa a quienes pueden aprobar. Las empresas siguen con el anterior.
 

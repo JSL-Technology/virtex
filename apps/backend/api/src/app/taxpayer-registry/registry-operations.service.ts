@@ -13,6 +13,7 @@ import { NameCorrectionStatus, TaxpayerRegistryCorrection } from './entities/tax
 import { TaxpayerRegistryEntry } from './entities/taxpayer-registry-entry.entity';
 import { TaxpayerRegistryHistory } from './entities/taxpayer-registry-history.entity';
 import { TaxpayerRegistrySettings } from './entities/taxpayer-registry-settings.entity';
+import { TaxpayerRegistrySource } from './entities/taxpayer-registry-source.entity';
 import { TaxpayerRegistryVersion } from './entities/taxpayer-registry-version.entity';
 import { ListedNumbersService } from './listed-numbers.service';
 import { RegistrySettingsChange, RegistryStore } from './registry-store';
@@ -44,11 +45,20 @@ export interface RegisteredTaxpayerRecord {
   history: Array<RegistryEntryView & { until: string; removed: boolean }>;
 }
 
+/** One file the authority publishes the registry in, and how the last look at it ended. */
+export interface RegistrySourceView extends Pick<TaxpayerRegistrySource, 'enabled' | 'outcome' | 'httpStatus' | 'detail' | 'failures' | 'checkedAt' | 'receivedVersionId'> {
+  code: string;
+  title: string;
+  url: string;
+}
+
 export interface RegistryView {
   countryCode: string;
   authority: string;
   publication: string;
   publishedAt: string;
+  /** The files it is collected from, the preferred one first. */
+  sources: RegistrySourceView[];
   settings: TaxpayerRegistrySettings;
   inForce: RegistryVersionView | null;
   /** Days since the authority wrote the version in force. */
@@ -87,6 +97,7 @@ export class RegistryOperationsService {
   constructor(
     @InjectRepository(TaxpayerRegistrySettings) private readonly settings: Repository<TaxpayerRegistrySettings>,
     @InjectRepository(TaxpayerRegistryVersion) private readonly versions: Repository<TaxpayerRegistryVersion>,
+    @InjectRepository(TaxpayerRegistrySource) private readonly sources: Repository<TaxpayerRegistrySource>,
     @InjectRepository(TaxpayerRegistryEntry) private readonly entries: Repository<TaxpayerRegistryEntry>,
     @InjectRepository(TaxpayerRegistryHistory) private readonly past: Repository<TaxpayerRegistryHistory>,
     @InjectRepository(TaxpayerRegistryCorrection) private readonly corrections: Repository<TaxpayerRegistryCorrection>,
@@ -210,13 +221,14 @@ export class RegistryOperationsService {
 
   private async viewOf(country: string, registry: MarketTaxpayerRegistry): Promise<RegistryView> {
     // tenant-scope-guard-allow: the registry's tables are global, the market's and not a company's.
-    const [settings, rows, openCorrections] = await Promise.all([
+    const [settings, rows, openCorrections, looks] = await Promise.all([
       this.settings.findOneBy({ countryCode: country }),
       this.versions.find({
         where: { countryCode: country, status: In(['ACTIVE', 'RECEIVED', 'READING', 'RELEASED', 'QUARANTINED']) },
         order: { id: 'DESC' },
       }),
       this.corrections.countBy({ countryCode: country, status: 'PROPOSED' }),
+      this.sources.findBy({ countryCode: country }),
     ]);
     const known = settings ?? { countryCode: country, ...UNTOUCHED };
     const versions = await this.named(rows);
@@ -227,6 +239,19 @@ export class RegistryOperationsService {
       authority: registry.authority,
       publication: registry.publication,
       publishedAt: registry.publishedAt,
+      sources: registry.files.map(({ code, title, url }) => {
+        const look = looks.find((row) => row.sourceCode === code);
+        return {
+          code, title, url,
+          enabled: look?.enabled ?? true,
+          outcome: look?.outcome ?? null,
+          httpStatus: look?.httpStatus ?? null,
+          detail: look?.detail ?? null,
+          failures: look?.failures ?? 0,
+          checkedAt: look?.checkedAt ?? null,
+          receivedVersionId: look?.receivedVersionId ?? null,
+        };
+      }),
       settings: known,
       inForce,
       ageDays,
@@ -242,7 +267,7 @@ export class RegistryOperationsService {
     return rows.map(({ objectKey, ...row }) => ({
       ...row,
       fileKept: objectKey !== null,
-      uploadedByName: names.get(row.uploadedBy) ?? null,
+      uploadedByName: row.uploadedBy ? names.get(row.uploadedBy) ?? null : null,
       reviewedByName: row.reviewedBy ? names.get(row.reviewedBy) ?? null : null,
     }));
   }

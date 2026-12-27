@@ -15,7 +15,7 @@ import { CounterpartReviewService } from './counterpart-review.service';
 import { IssuerStandingService } from './issuer-standing.service';
 import { OfflineTaxpayersService } from './offline-taxpayers.service';
 import { TaxpayerChecksService } from './taxpayer-checks.service';
-import { QaTaxpayer, qaCedula, qaCompanyRnc, qaPopulation, withWrongDigit } from './testing/qa-registry';
+import { QaTaxpayer, qaCedula, qaCompanyRnc, qaPopulation, qaRegistryFile, qaTextFile, withWrongDigit } from './testing/qa-registry';
 import { RegistryDesk } from './testing/registry-desk';
 
 const WHY = 'Revisada contra la publicación';
@@ -44,6 +44,124 @@ describeWithDb('Taxpayer registry', () => {
     await desk?.clear();
     await deleteTestOrganizations(dataSource, organizationId);
     await dataSource?.destroy();
+  });
+
+  describe('collecting it from where the authority publishes it', () => {
+    const CSV = 'https://dgii.gov.do/app/WebApps/Consultas/RNC/RNC_CONTRIBUYENTES.zip';
+    const TXT = 'https://dgii.gov.do/app/WebApps/Consultas/RNC/DGII_RNC.zip';
+    const asked: Array<{ url: string; etag: string | null | undefined }> = [];
+    /** The site, by address: a file, or the status it answers with. */
+    const publish = (answers: Record<string, Buffer | number>, etag = 'v1') => {
+      desk.site = async (url, request) => {
+        asked.push({ url, etag: request?.etag });
+        const answer = answers[url] ?? 404;
+        const found = typeof answer !== 'number';
+        if (found && request?.etag === etag) return { status: 304, bytes: Buffer.alloc(0), contentType: '', etag, lastModified: null };
+        return { status: found ? 200 : answer, bytes: found ? answer : Buffer.from('<html>Acceso denegado</html>'), contentType: '', etag: found ? etag : null, lastModified: null };
+      };
+    };
+    const sources = async () => (await desk.operations.one('DO')).sources;
+    /** The next day, as the clock on the wall would bring it. */
+    const nextDay = () => dataSource.query(`UPDATE taxpayer_registry_sources SET checked_at = checked_at - interval '21 hours' WHERE country_code = 'DO'`);
+    const previousEffects = process.env['EXTERNAL_EFFECTS'];
+
+    beforeEach(() => {
+      asked.length = 0;
+      process.env['EXTERNAL_EFFECTS'] = 'reference_data';
+    });
+    afterAll(() => {
+      if (previousEffects === undefined) delete process.env['EXTERNAL_EFFECTS'];
+      else process.env['EXTERNAL_EFFECTS'] = previousEffects;
+    });
+
+    it('takes a new publication by the same road as one a person sends, and one unchanged only once', async () => {
+      await desk.putInForce(base, '2026-12-01');
+      desk.attention.length = 0;
+      publish({ [CSV]: qaRegistryFile(changed(1, (t) => ({ ...t, status: 'ANULADO' })), '2026-12-02') });
+      await desk.collector.hourly();
+      await desk.work();
+      const { inForce } = await desk.operations.one('DO');
+      expect(inForce).toMatchObject({ publishedOn: '2026-12-02', uploadedBy: null, uploadedByName: null, statusChanged: 1, sourceCode: 'DGII_RNC' });
+      expect((await sources())[0]).toMatchObject({ code: 'DGII_RNC', enabled: true, outcome: 'RECEIVED', failures: 0, receivedVersionId: inForce?.id });
+      // Everyday news is no news.
+      expect(desk.attention).toEqual([]);
+
+      await desk.collector.hourly(); // an hour later: not due
+      await nextDay();
+      await desk.collector.hourly();
+      expect(asked).toEqual([{ url: CSV, etag: null }, { url: CSV, etag: 'v1' }].map((look, n) => (n === 0 ? { ...look, etag: undefined } : look)));
+      expect((await sources())[0]).toMatchObject({ outcome: 'UNCHANGED', httpStatus: 304, receivedVersionId: inForce?.id });
+    });
+
+    it('holds the first one it brings, which any one person may then release', async () => {
+      publish({ [CSV]: qaRegistryFile(base, '2026-12-02') });
+      await desk.collector.collectNow('do');
+      await desk.work();
+      const [waiting] = (await desk.operations.one('DO')).waiting;
+      expect(desk.attention).toMatchObject([{ matter: 'review', versionId: waiting.id }]);
+      await desk.loading.release('DO', waiting.id, WHY, desk.sender);
+      await desk.work();
+      expect(await desk.status(waiting.id)).toBe('ACTIVE');
+    });
+
+    it('is refused by the site: says so once, and reads the other file only if it is newer', async () => {
+      await desk.putInForce(base, '2026-12-05');
+      desk.attention.length = 0;
+      publish({ [CSV]: 403, [TXT]: qaTextFile(base, '2026-12-05') });
+      await desk.collector.hourly();
+      await nextDay();
+      await desk.collector.hourly();
+      expect(await sources()).toMatchObject([{ outcome: 'REFUSED', httpStatus: 403, failures: 2 }, { outcome: 'UNCHANGED', failures: 0 }]);
+      expect(desk.attention).toMatchObject([{ matter: 'not_collected', source: 'RNC_CONTRIBUYENTES.zip' }]);
+      expect(desk.jobs).toEqual([]);
+
+      await nextDay();
+      publish({ [CSV]: 403, [TXT]: qaTextFile(changed(1, (t) => ({ ...t, status: 'ANULADO' })), '2026-12-06') }, 'v2');
+      await desk.collector.hourly();
+      await desk.work();
+      expect((await desk.operations.one('DO')).inForce).toMatchObject({ publishedOn: '2026-12-06', sourceCode: 'DGII_RNC_TXT', changed: 1, statusChanged: 1 });
+    });
+
+    it('says a file that is not the registry, or a site that is down, the third time in a row', async () => {
+      publish({ [CSV]: Buffer.from('<html>En mantenimiento</html>'), [TXT]: 503 });
+      for (let day = 0; day < 4; day++) {
+        await desk.collector.hourly();
+        await nextDay();
+      }
+      expect(await sources()).toMatchObject([
+        { outcome: 'FAILED', httpStatus: 200, detail: 'taxpayer_registry.refusal.not_an_archive', failures: 4 },
+        { outcome: 'FAILED', httpStatus: 503, detail: null, failures: 4 },
+      ]);
+      expect(desk.attention.map(({ matter, source }) => [matter, source])).toEqual([['not_collected', 'RNC_CONTRIBUYENTES.zip'], ['not_collected', 'DGII_RNC.zip']]);
+    });
+
+    it('asks for nothing that was turned off, nor from a process that may not reach the outside', async () => {
+      publish({});
+      await desk.collector.configure('DO', 'DGII_RNC', false, desk.sender);
+      await desk.collector.collectNow('DO');
+      expect(asked.map(({ url }) => url)).toEqual([TXT]);
+      await expectLocalizedError(desk.collector.configure('DO', 'OTRO', false, desk.sender), 'taxpayer_registry.no_such_source');
+
+      process.env['EXTERNAL_EFFECTS'] = 'none';
+      await nextDay();
+      await desk.collector.hourly();
+      expect(asked).toHaveLength(1);
+      await expectLocalizedError(desk.collector.collectNow('DO'), 'taxpayer_registry.collection_not_allowed');
+    });
+
+    it('makes whole the activities the text file cuts, and leaves the one it cannot tell as published', async () => {
+      const LONG = 'QA-VENTA AL POR MAYOR DE PRODUCTOS';
+      const people = (activity: (n: number) => string): QaTaxpayer[] => [0, 1, 2, 3].map((n) => ({ taxId: qaCompanyRnc(n), name: `QA-${n}`, activity: activity(n) }));
+      const whole = [`${LONG} LACTEOS`, `${LONG} CARNICOS`, 'QA-FABRICACION DE MUEBLES DE MADERA', 'QA-CORTA'];
+      await desk.putInForce(people((n) => whole[n]), '2026-12-01');
+      publish({ [CSV]: 403, [TXT]: qaTextFile([...people((n) => whole[n]), { taxId: qaCompanyRnc(9), name: 'QA-NUEVA', activity: whole[2] }, { taxId: qaCompanyRnc(10), name: 'QA-OTRA', activity: whole[0] }], '2026-12-02') });
+      await dataSource.query(`UPDATE taxpayer_registry_settings SET max_added_bp = 10000 WHERE country_code = 'DO'`);
+      await desk.collector.hourly();
+      await desk.work();
+      expect((await desk.operations.one('DO')).inForce).toMatchObject({ sourceCode: 'DGII_RNC_TXT', added: 2, changed: 0 });
+      const activityOf = async (n: number) => (await desk.operations.taxpayer('DO', qaCompanyRnc(n), desk.sender)).entry?.activity;
+      expect([await activityOf(0), await activityOf(1), await activityOf(9), await activityOf(10)]).toEqual([whole[0], whole[1], whole[2], LONG.slice(0, 30)]);
+    });
   });
 
   describe('taking force', () => {

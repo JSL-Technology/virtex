@@ -185,6 +185,10 @@ export const envValidation = Joi.object({
   // The same for the Banco Central de Chile's statistics database (BDE, `SieteRestWS`), which Chile's
   // «dólar observado» is read from (markets/cl/accounting/official-rates.ts). Free, on registration.
   BCCH_BDE_TOKEN: Joi.string().allow('').optional(),
+  // How the platform names itself to the authorities whose publications it reads
+  // (shared/official-sources), so one that was asked to admit it can tell it apart. A browser's name
+  // is refused: a site that admits people only is not read by passing for one.
+  OFFICIAL_SOURCES_USER_AGENT: Joi.string().allow('').max(200).pattern(/mozilla|webkit|chrome|safari|firefox/i, { invert: true }).optional(),
 
   /**
    * The AI platform. Every key is optional: without `ANTHROPIC_API_KEY` the features that need a

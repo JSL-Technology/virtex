@@ -11,12 +11,14 @@ export const REGISTRY_NEEDS_ATTENTION = 'taxpayer-registry.needs-attention';
 export interface RegistryNeedsAttentionEvent {
   readonly countryCode: string;
   readonly authority: string;
-  readonly matter: 'review' | 'review_overdue' | 'rejected' | 'failed' | 'stale' | 'activated' | 'correction';
+  readonly matter: 'review' | 'review_overdue' | 'rejected' | 'failed' | 'stale' | 'activated' | 'correction' | 'not_collected';
   readonly versionId: number | null;
   /** Never told what they themselves did. */
   readonly actorUserId: string | null;
   /** Days since the authority wrote the version in force, for `stale`. */
   readonly ageDays?: number;
+  /** The file that could not be brought, for `not_collected`. */
+  readonly source?: string;
 }
 
 /** A state that changed among a company's own records when a version took force. */

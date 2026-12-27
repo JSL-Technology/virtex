@@ -185,6 +185,7 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
   { table: 'published_data_rollouts', why: 'Hasta cuántas empresas ha llegado cada versión de un dato legal. Es de la plataforma; lo que recibió cada empresa está en `published_data_deliveries`, con política.' },
   { table: 'published_data_watch', why: 'Qué páginas oficiales se vigilan, cuándo se leyeron y si cambiaron. Son de un país, de ninguna empresa.' },
   { table: 'taxpayer_registry_versions', why: 'Cada archivo del padrón recibido: quién lo subió, qué cambia, quién lo revisó y cuándo rigió. Solo lectura para la aplicación.' },
+  { table: 'taxpayer_registry_sources', why: 'Archivos en que la autoridad publica el padrón: si se descargan solos y cómo terminó el último intento.' },
   { table: 'taxpayer_registry_history', why: 'Lo que el padrón decía antes de cada número. Solo lectura para la aplicación.' },
   { table: 'taxpayer_registry_activities', why: 'Actividades económicas tal como las redacta la autoridad. Solo lectura para la aplicación.' },
   { table: 'taxpayer_registry_corrections', why: 'Nombres del padrón corregidos por una persona y aprobados por otra, de la plataforma. Solo lectura para la aplicación.' },

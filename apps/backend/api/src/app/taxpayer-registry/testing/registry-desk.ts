@@ -5,9 +5,11 @@ import { DataSource } from 'typeorm';
 import { AccessAuditAdapter, ChangeAuditAdapter } from '../../audit/access-audit.adapter';
 import { AuditTrailService } from '../../audit/audit.service';
 import { AuditLog } from '../../audit/entities/audit-log.entity';
+import { UploadInspector } from '../../common/uploads/upload-inspector';
 import { inspectedFile } from '../../common/uploads/testing/inspected-file';
 import { TaxpayerSubjectRegistry } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { COUNTERPARTS_CHANGED, CounterpartsChangedEvent, REGISTRY_NEEDS_ATTENTION, RegistryNeedsAttentionEvent } from '../../contracts/taxpayer-registry/taxpayer-registry.events';
+import type { OfficialSourceClient } from '../../shared/official-sources/official-source.client';
 import { ClusterGauges } from '../../shared/observability/cluster-gauges';
 import { StorageReclaimer } from '../../storage/storage-reclaimer.service';
 import { StorageService, StoredFileStream } from '../../storage/storage.service';
@@ -16,8 +18,10 @@ import { TaxpayerRegistryCorrection } from '../entities/taxpayer-registry-correc
 import { TaxpayerRegistryEntry } from '../entities/taxpayer-registry-entry.entity';
 import { TaxpayerRegistryHistory } from '../entities/taxpayer-registry-history.entity';
 import { TaxpayerRegistrySettings } from '../entities/taxpayer-registry-settings.entity';
+import { TaxpayerRegistrySource } from '../entities/taxpayer-registry-source.entity';
 import { TaxpayerRegistryVersion } from '../entities/taxpayer-registry-version.entity';
 import { ListedNumbersService } from '../listed-numbers.service';
+import { RegistryCollectorService } from '../registry-collector.service';
 import { RegistryJob, RegistryLoadingService } from '../registry-loading.service';
 import { RegistryOperationsService } from '../registry-operations.service';
 import { RegistryStore } from '../registry-store';
@@ -59,6 +63,12 @@ export class RegistryDesk {
   readonly loading: RegistryLoadingService;
   readonly operations: RegistryOperationsService;
   readonly upkeep: RegistryUpkeepService;
+  readonly collector: RegistryCollectorService;
+
+  /** What the authority's site answers; a test says it. */
+  site: OfficialSourceClient['get'] = async () => {
+    throw new Error('Nobody asked the site for anything');
+  };
 
   /** Whoever sends files, and whoever decides. */
   readonly sender = randomUUID();
@@ -83,12 +93,16 @@ export class RegistryDesk {
       new CounterpartWatchService(dataSource, this.subjects, events), events,
     );
     this.operations = new RegistryOperationsService(
-      settings, versions, dataSource.getRepository(TaxpayerRegistryEntry), dataSource.getRepository(TaxpayerRegistryHistory),
+      settings, versions, dataSource.getRepository(TaxpayerRegistrySource), dataSource.getRepository(TaxpayerRegistryEntry), dataSource.getRepository(TaxpayerRegistryHistory),
       dataSource.getRepository(TaxpayerRegistryCorrection), dataSource, store, this.listed, changes, new AccessAuditAdapter(trail), events,
     );
     this.upkeep = new RegistryUpkeepService(versions, settings, this.loading, store, reclaimer, {
       publish: async (_topic: string, readings: Record<string, unknown>) => this.published.push(readings),
     } as unknown as ClusterGauges, events);
+    this.collector = new RegistryCollectorService(
+      dataSource.getRepository(TaxpayerRegistrySource), versions, dataSource,
+      { get: (url: string, request: object) => this.site(url, request) } as OfficialSourceClient, new UploadInspector(), this.loading, changes, events,
+    );
   }
 
   /** Send a file and leave it in line. */
@@ -122,7 +136,7 @@ export class RegistryDesk {
   /** No registry at all, for this market. The tests connect as the owner: the application could not. */
   async clear(): Promise<void> {
     await this.dataSource.query(`DELETE FROM taxpayer_checks WHERE country_code = 'DO'`);
-    for (const table of ['corrections', 'history', 'entries', 'activities', 'versions', 'settings']) {
+    for (const table of ['corrections', 'history', 'entries', 'activities', 'sources', 'versions', 'settings']) {
       await this.dataSource.query(`DELETE FROM taxpayer_registry_${table} WHERE country_code = 'DO'`);
     }
     await this.dataSource.query(`DELETE FROM taxpayer_registry_staging`);

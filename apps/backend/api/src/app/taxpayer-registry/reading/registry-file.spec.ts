@@ -1,6 +1,6 @@
 import { zipOf } from '../../common/archives/testing/zip-of';
 import { PublishedTaxpayer, TaxpayerRegistryFormatError, taxpayerRegistryOf } from '../../markets';
-import { QA_HEADER, qaCedula, qaCompanyRnc, qaLine, qaPopulation, qaRegistryFile, withWrongDigit } from '../testing/qa-registry';
+import { QA_HEADER, qaCedula, qaCompanyRnc, qaLine, qaPopulation, qaRegistryFile, qaTextFile, withWrongDigit } from '../testing/qa-registry';
 import { describeRegistryFile, readRegistryFile, splitQuoted } from './registry-file';
 
 const registry = taxpayerRegistryOf('DO')!;
@@ -61,7 +61,7 @@ describe('the published registry, read strictly', () => {
   it('settles the encoding by the header, so a file saved again as UTF-8 reads the same', async () => {
     const taxpayers = [{ taxId: qaCompanyRnc(1), name: 'QA-PEÑA E HIJOS' }];
     const [latin, utf8] = [qaRegistryFile(taxpayers), qaRegistryFile(taxpayers, '2026-12-19', 'utf8')];
-    await expect(describeRegistryFile(latin, registry)).resolves.toEqual({ entryName: 'QA_Contribuyentes.csv', encoding: 'iso-8859-1', writtenOn: '2026-12-19' });
+    await expect(describeRegistryFile(latin, registry)).resolves.toMatchObject({ file: { code: 'DGII_RNC' }, entryName: 'QA_Contribuyentes.csv', encoding: 'iso-8859-1', writtenOn: '2026-12-19' });
     await expect(describeRegistryFile(utf8, registry)).resolves.toMatchObject({ encoding: 'utf-8' });
     expect(await read(utf8)).toEqual(await read(latin));
   });
@@ -98,5 +98,36 @@ describe('the published registry, read strictly', () => {
 
   it('reads a quote written twice as one, and an empty field as empty', () => {
     expect(splitQuoted('"a ""b"" c","",""""', 1)).toEqual(['a "b" c', '', '"']);
+  });
+});
+
+describe('the registry in the text between bars', () => {
+  const textOf = (...lines: string[]) => zipOf({ name: 'TMP/DGII_RNC.TXT', bytes: Buffer.from(lines.join('\r\n'), 'latin1'), writtenOn: '2026-12-20' });
+  const line = (taxId: string, name: string, over: { status?: string; regime?: string } = {}) =>
+    `${taxId}|${name}|QA-COMERCIAL|QA-SERVICIOS| | | | |15/03/2019|${over.status ?? 'ACTIVO'}|${over.regime ?? 'NORMAL'}`;
+
+  it('is told by its first row, and says what the other file says', async () => {
+    const population = qaPopulation(30, 10);
+    const archive = qaTextFile(population);
+    expect(await describeRegistryFile(archive, registry)).toMatchObject({ file: { code: 'DGII_RNC_TXT' }, entryName: 'TMP/DGII_RNC.TXT', encoding: 'iso-8859-1', writtenOn: '2026-12-19' });
+    expect(await read(archive)).toEqual(await read(qaRegistryFile(population)));
+  });
+
+  it('takes a run of spaces for the one space the other file has', async () => {
+    const [row] = await read(textOf(line(qaCompanyRnc(1), 'QA-EMPRESA   DE  PRUEBA  '), line(qaCompanyRnc(2), 'QA-DOS')));
+    expect(row).toMatchObject({ legalName: 'QA-EMPRESA DE PRUEBA', sourceName: null, nameInDoubt: false });
+  });
+
+  it('marks a name with a bar inside for a person instead of refusing eight hundred thousand rows for it', async () => {
+    const rows = await read(textOf(line(qaCompanyRnc(1), 'QA-UNO'), line(qaCompanyRnc(2), 'QA-DOS|TRES')));
+    expect(rows[1]).toMatchObject({ taxId: qaCompanyRnc(2), legalName: 'QA-DOS', sourceName: 'QA-DOS|TRES|QA-COMERCIAL|QA-SERVICIOS', nameInDoubt: true, activity: null, status: 'ACTIVE' });
+  });
+
+  it('refuses a row cut short, a state it does not know and a file that is neither', async () => {
+    const good = line(qaCompanyRnc(1), 'QA-UNO');
+    expect(await refusal(textOf(good, good.slice(0, -3)))).toEqual({ reason: 'unknown_regime', line: 2, column: 11 });
+    expect(await refusal(textOf(good, line(qaCompanyRnc(2), 'QA-DOS', { status: 'EN DUDA' })))).toEqual({ reason: 'unknown_status', line: 2, column: 10 });
+    expect(await refusal(textOf(good, `${qaCompanyRnc(2)}|QA-DOS|ACTIVO`))).toEqual({ reason: 'wrong_column_count', line: 2, column: 3 });
+    expect(await refusal(textOf('RNC|NOMBRE', good))).toEqual({ reason: 'unknown_header', line: 1 });
   });
 });

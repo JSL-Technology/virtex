@@ -15,6 +15,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
 import { InModule } from '../shared/product-scope/product-scope';
 import {
+  ConfigureRegistrySourceDto,
   ConfigureTaxpayerRegistryDto,
   CorrectionsQueryDto,
   DecideNameDto,
@@ -22,6 +23,7 @@ import {
   ReceiveTaxpayerRegistryDto,
   RegistryDecisionDto,
 } from './dto/taxpayer-registry.dto';
+import { RegistryCollectorService } from './registry-collector.service';
 import { RegistryLoadingService } from './registry-loading.service';
 import { RegistryOperationsService } from './registry-operations.service';
 
@@ -49,6 +51,7 @@ export class TaxpayerRegistriesController {
   constructor(
     private readonly operations: RegistryOperationsService,
     private readonly loading: RegistryLoadingService,
+    private readonly collector: RegistryCollectorService,
   ) {}
 
   @Get()
@@ -73,6 +76,26 @@ export class TaxpayerRegistriesController {
   @ApiOperation({ summary: 'Pone el padrón a responder a las empresas, o en observación, y ajusta sus límites y plazos.' })
   configure(@Param('country') country: string, @Body() dto: ConfigureTaxpayerRegistryDto, @CurrentUser() user: AuthenticatedUser) {
     return this.operations.configure(country, dto, user.id);
+  }
+
+  @Put(':country/sources/:source')
+  @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
+  @RequiresPlatformPermission(PLATFORM_PERMISSIONS.REFERENCE_DATA_MANAGE)
+  @ApiOperation({ summary: 'Enciende o apaga la descarga automática de uno de los archivos que publica la autoridad.' })
+  async configureSource(@Param('country') country: string, @Param('source') source: string, @Body() dto: ConfigureRegistrySourceDto, @CurrentUser() user: AuthenticatedUser) {
+    await this.collector.configure(country, source, dto.enabled, user.id);
+    return this.operations.one(country);
+  }
+
+  @Post(':country/collection')
+  @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
+  @RequiresPlatformPermission(PLATFORM_PERMISSIONS.REFERENCE_DATA_MANAGE)
+  @Throttle({ default: { limit: 6, ttl: 3_600_000 } })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Busca ahora el archivo donde lo publica la autoridad.' })
+  async collect(@Param('country') country: string) {
+    await this.collector.collectNow(country);
+    return this.operations.one(country);
   }
 
   @Get(':country/versions')

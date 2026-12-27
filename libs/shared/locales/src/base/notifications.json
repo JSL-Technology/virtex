@@ -623,5 +623,15 @@
     "es": "Al leer «{{publication}}», de {{publisher}}, aparecieron {{count}} diferencias por revisar. Decide si se corrige alguna cifra.",
     "en": "Reading «{{publication}}», from {{publisher}}, left {{count}} differences to review. Decide whether any figure has to be corrected.",
     "pt": "Ao ler «{{publication}}», de {{publisher}}, apareceram {{count}} diferenças para revisar. Decida se algum valor precisa ser corrigido."
+  },
+  "notifications.taxpayer_registry.not_collected.title": {
+    "es": "No se pudo descargar el padrón",
+    "en": "The taxpayer registry could not be downloaded",
+    "pt": "Não foi possível baixar o cadastro"
+  },
+  "notifications.taxpayer_registry.not_collected.body": {
+    "es": "El sitio de {{authority}} no entregó «{{source}}». Descárgalo con tu navegador y súbelo.",
+    "en": "The {{authority}} site did not hand over «{{source}}». Download it with your browser and upload it.",
+    "pt": "O site da {{authority}} não entregou «{{source}}». Baixe-o com o seu navegador e envie-o."
   }
 }

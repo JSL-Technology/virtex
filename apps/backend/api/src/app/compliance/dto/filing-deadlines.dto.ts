@@ -1,15 +1,12 @@
-import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsISO8601, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
 import { LONGEST_REMINDER_DAYS, MOST_REMINDERS } from '../entities/filing-calendar-settings.entity';
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 export class FilingDeadlinesQueryDto {
-  @IsISO8601({ strict: true })
-  @Matches(ISO_DATE)
+  @IsIsoDate()
   from: string;
 
-  @IsISO8601({ strict: true })
-  @Matches(ISO_DATE)
+  @IsIsoDate()
   to: string;
 }
 
@@ -30,8 +27,7 @@ export class FilingRemindersDto {
 }
 
 export class MarkFiledDto {
-  @IsISO8601({ strict: true })
-  @Matches(ISO_DATE)
+  @IsIsoDate()
   filedOn: string;
 
   /** The authority's acknowledgement, where it gives one. */

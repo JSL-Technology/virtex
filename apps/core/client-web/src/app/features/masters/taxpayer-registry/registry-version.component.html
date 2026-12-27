@@ -82,7 +82,11 @@
   </details>
 }
 <p class="rv__file">
-  {{ 'taxpayer_registry.operator.sent_by' | translate: { file: v.fileName, name: (v.uploadedByName ?? '—'), date: (v.uploadedAt | vxDate: 'dateTime') } }}
+  @if (v.uploadedBy) {
+    {{ 'taxpayer_registry.operator.sent_by' | translate: { file: v.fileName, name: (v.uploadedByName ?? '—'), date: (v.uploadedAt | vxDate: 'dateTime') } }}
+  } @else {
+    {{ 'taxpayer_registry.operator.collected' | translate: { file: v.fileName, date: (v.uploadedAt | vxDate: 'dateTime') } }}
+  }
   @if (v.reviewedAt) {
     <br />{{ 'taxpayer_registry.operator.reviewed_by' | translate: { name: (v.reviewedByName ?? '—'), date: (v.reviewedAt | vxDate: 'dateTime'), reason: v.reviewReason } }}
   }

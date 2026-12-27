@@ -44,7 +44,8 @@ export interface RegistryVersion {
   warnings: Array<{ code: RegistryWarningCode; count?: number; limit?: number; version?: number }>;
   rejection: { reason: string; line?: number; column?: number } | null;
   restoresId: number | null;
-  uploadedBy: string;
+  /** Null when the platform collected it. */
+  uploadedBy: string | null;
   uploadedByName: string | null;
   uploadedAt: string;
   reviewedByName: string | null;

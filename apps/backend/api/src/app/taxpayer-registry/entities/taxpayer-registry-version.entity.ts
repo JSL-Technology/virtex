@@ -90,7 +90,7 @@ export class TaxpayerRegistryVersion {
   @Column({ type: 'varchar', length: 12 })
   status: RegistryVersionStatus;
 
-  /** The market's code for the publication (`MarketTaxpayerRegistry.code`). */
+  /** The market's code for the file (`RegistryPublication.code`). */
   @Column({ name: 'source_code', type: 'varchar', length: 40 })
   sourceCode: string;
 
@@ -182,8 +182,9 @@ export class TaxpayerRegistryVersion {
   @JoinColumn({ name: 'restores_id', foreignKeyConstraintName: 'FK_taxpayer_registry_versions_restores' })
   restores?: TaxpayerRegistryVersion | null;
 
-  @Column({ name: 'uploaded_by', type: 'uuid' })
-  uploadedBy: string;
+  /** Null when nobody sent it: it was collected from where the authority publishes it. */
+  @Column({ name: 'uploaded_by', type: 'uuid', nullable: true })
+  uploadedBy: string | null;
 
   @Column({ name: 'uploaded_at', type: 'timestamptz', default: () => 'now()' })
   uploadedAt: Date;

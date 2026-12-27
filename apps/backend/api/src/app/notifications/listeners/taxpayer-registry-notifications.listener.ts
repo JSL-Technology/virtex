@@ -24,6 +24,7 @@ const MATTER_KEYS: Record<Matter, { titleKey: string; bodyKey: string }> = {
   failed: { titleKey: 'notifications.taxpayer_registry.failed.title', bodyKey: 'notifications.taxpayer_registry.failed.body' },
   stale: { titleKey: 'notifications.taxpayer_registry.stale.title', bodyKey: 'notifications.taxpayer_registry.stale.body' },
   activated: { titleKey: 'notifications.taxpayer_registry.activated.title', bodyKey: 'notifications.taxpayer_registry.activated.body' },
+  not_collected: { titleKey: 'notifications.taxpayer_registry.not_collected.title', bodyKey: 'notifications.taxpayer_registry.not_collected.body' },
   correction: { titleKey: 'notifications.taxpayer_registry.correction.title', bodyKey: 'notifications.taxpayer_registry.correction.body' },
 };
 
@@ -73,7 +74,7 @@ export class TaxpayerRegistryNotificationsListener {
       for (const operator of await platformOperatorsWith(this.dataSource, permission, event.actorUserId)) {
         await this.notifications.createLocalizedNotification(operator.id, matchLanguage(operator.language) ?? 'es', {
           ...MATTER_KEYS[event.matter],
-          params: { authority: event.authority, version: event.versionId, days: event.ageDays },
+          params: { authority: event.authority, version: event.versionId, days: event.ageDays, source: event.source },
           link: '/masters/taxpayer-registry',
           // About the platform, not about the company they happen to be working in.
           organizationId: null,

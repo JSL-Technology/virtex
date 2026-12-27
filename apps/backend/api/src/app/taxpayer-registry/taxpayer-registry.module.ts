@@ -2,6 +2,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
+import { UploadsModule } from '../common/uploads/uploads.module';
 import { IssuerStandingPort, OfflineTaxpayersPort, TaxpayerChecks, TaxpayerRegistry } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { CounterpartReviewService } from './counterpart-review.service';
 import { CounterpartWatchService } from './counterpart-watch.service';
@@ -11,10 +12,12 @@ import { TaxpayerRegistryCorrection } from './entities/taxpayer-registry-correct
 import { TaxpayerRegistryEntry } from './entities/taxpayer-registry-entry.entity';
 import { TaxpayerRegistryHistory } from './entities/taxpayer-registry-history.entity';
 import { TaxpayerRegistrySettings } from './entities/taxpayer-registry-settings.entity';
+import { TaxpayerRegistrySource } from './entities/taxpayer-registry-source.entity';
 import { TaxpayerRegistryVersion } from './entities/taxpayer-registry-version.entity';
 import { IssuerStandingService } from './issuer-standing.service';
 import { ListedNumbersService } from './listed-numbers.service';
 import { OfflineTaxpayersService } from './offline-taxpayers.service';
+import { RegistryCollectorService } from './registry-collector.service';
 import { RegistryLoadingService, TAXPAYER_REGISTRY_QUEUE } from './registry-loading.service';
 import { RegistryOperationsService } from './registry-operations.service';
 import { RegistryStore } from './registry-store';
@@ -39,9 +42,12 @@ import { IssuerStandingController, TaxpayersController } from './taxpayers.contr
   imports: [
     // `RequireStepUp` applies a guard that needs the `JwtService` `AuthModule` exports.
     AuthModule,
+    // The collector judges what it downloads as a person's upload is judged.
+    UploadsModule,
     TypeOrmModule.forFeature([
       TaxpayerRegistrySettings,
       TaxpayerRegistryVersion,
+      TaxpayerRegistrySource,
       TaxpayerRegistryActivity,
       TaxpayerRegistryEntry,
       TaxpayerRegistryHistory,
@@ -63,6 +69,7 @@ import { IssuerStandingController, TaxpayersController } from './taxpayers.contr
     RegistryLoadingService,
     RegistryOperationsService,
     RegistryUpkeepService,
+    RegistryCollectorService,
     ListedNumbersService,
     CounterpartWatchService,
     CounterpartReviewService,

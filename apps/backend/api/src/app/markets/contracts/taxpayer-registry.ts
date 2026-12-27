@@ -73,24 +73,39 @@ export class TaxpayerRegistryFormatError extends Error {
   }
 }
 
-export interface MarketTaxpayerRegistry {
-  /** Identifies the publication in the log: `DGII_RNC`. */
+/** How the lines of a file are written. One with no header is told by its first row. */
+export type RegistryLayout =
+  | { readonly kind: 'quoted'; /** The header, exactly as published. It also settles the encoding: it has to match in one of them. */ readonly header: readonly string[] }
+  | { readonly kind: 'separated'; readonly separator: string };
+
+/** One file an authority publishes its registry in: an authority may publish the same one in two. */
+export interface RegistryPublication {
+  /** Identifies the file in the log: `DGII_RNC`. */
   readonly code: string;
+  readonly title: string;
+  /** The file itself, for the collector and for whoever downloads it. */
+  readonly url: string;
+  readonly layout: RegistryLayout;
+  readonly encodings: readonly RegistryEncoding[];
+  /** The letters of an activity's name this file keeps, when it cuts them; null when it states them whole. */
+  readonly activityWidth: number | null;
+  /** One row's fields, in the file's order. Throws a `TaxpayerRegistryFormatError` naming the column. */
+  read(fields: readonly string[]): PublishedTaxpayer;
+}
+
+export interface MarketTaxpayerRegistry {
   readonly authority: string;
   readonly publication: string;
-  /** Where the authority publishes it, for whoever downloads it. */
+  /** The page the authority publishes it on, for whoever downloads it. */
   readonly publishedAt: string;
+  /** The files it comes in, the preferred one first: the next is read only where that one cannot be. */
+  readonly files: readonly RegistryPublication[];
   /** Raised when what a row is read as changes, so a version says which reader produced it. */
   readonly readerVersion: number;
   /** Raised when the mechanical correction changes. */
   readonly rulesVersion: number;
   /** The documents of the market's catalogue whose numbers the registry lists, by their codes. */
   readonly documentTypes: readonly string[];
-  /** The header, exactly as published. It also settles the encoding: it has to match in one of them. */
-  readonly columns: readonly string[];
-  readonly encodings: readonly RegistryEncoding[];
   /** The payment regimes the authority publishes, by its own codes, each with its message. */
   readonly regimes: Readonly<Record<string, string>>;
-  /** One row's fields, in the order of `columns`. Throws a `TaxpayerRegistryFormatError` naming the column. */
-  read(fields: readonly string[]): PublishedTaxpayer;
 }

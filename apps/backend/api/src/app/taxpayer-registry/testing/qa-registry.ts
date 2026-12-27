@@ -60,6 +60,14 @@ export function qaRegistryFile(taxpayers: readonly QaTaxpayer[], writtenOn = '20
   return zipOf({ name: 'QA_Contribuyentes.csv', bytes: Buffer.from(qaRegistryText(taxpayers), encoding), writtenOn });
 }
 
+/** The same registry in the authority's other file: eleven fields between bars, no header, the activity cut at thirty letters. */
+export function qaTextFile(taxpayers: readonly QaTaxpayer[], writtenOn = '2026-12-19'): Buffer {
+  const lines = taxpayers.map(({ taxId, name, activity = 'QA-SERVICIOS DE PRUEBA', startedOn = '15/03/2019', status = 'ACTIVO', regime = 'NORMAL' }) =>
+    [taxId, name, `QA-COMERCIAL ${taxId}`, activity.slice(0, 30), ' ', ' ', ' ', ' ', startedOn, status, regime].join('|'),
+  );
+  return zipOf({ name: 'TMP/DGII_RNC.TXT', bytes: Buffer.from(`${lines.join('\r\n')}\r\n`, 'latin1'), writtenOn });
+}
+
 /** `companies` and `people`, the same ones every time: every seventh is suspended and every twentieth in the simplified regime. */
 export function qaPopulation(companies: number, people = 0): QaTaxpayer[] {
   const status = (n: number) => (n % 7 === 0 ? 'SUSPENDIDO' : n % 11 === 0 ? 'DADO DE BAJA' : 'ACTIVO');

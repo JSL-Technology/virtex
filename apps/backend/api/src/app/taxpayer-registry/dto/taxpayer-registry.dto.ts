@@ -87,6 +87,12 @@ export class ConfigureTaxpayerRegistryDto {
   sourceFileDays?: number;
 }
 
+export class ConfigureRegistrySourceDto {
+  /** Whether the platform brings this file on its own. */
+  @IsBoolean()
+  enabled: boolean;
+}
+
 export class CorrectionsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(NAME_CORRECTION_STATUSES)

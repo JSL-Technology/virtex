@@ -17,7 +17,14 @@ export interface ReceivedRegistryFile {
   encoding: string;
   readerVersion: number;
   rulesVersion: number;
-  actorUserId: string;
+  /** Null for a file the platform collected itself. */
+  actorUserId: string | null;
+}
+
+/** An activity cut by the file that states it, and the market whose known ones make it whole again. */
+export interface CutActivities {
+  readonly countryCode: string;
+  readonly width: number;
 }
 
 /** What an operator may change of a registry's behaviour; what is absent stays as it is. */
@@ -119,15 +126,31 @@ export class RegistryStore {
     return this.call(this.dataSource.manager, 'taxpayer_registry_refresh_statistics()', []);
   }
 
-  /** The rows of a file as they are read: one statement a batch, its columns as arrays. */
-  async stage(versionId: number, batch: RegistryBatch): Promise<void> {
+  /**
+   * The rows of a file as they are read: one statement a batch, its columns as arrays.
+   *
+   * A file that cuts the activities would rename them all: each is made whole with the one the
+   * taxpayer already has, or with the only one known that starts that way. One that several start
+   * with stays as published.
+   */
+  async stage(versionId: number, batch: RegistryBatch, cut: CutActivities | null = null): Promise<void> {
     const { rows } = batch;
     await this.dataSource.query(
-      `INSERT INTO taxpayer_registry_staging
+      `WITH known AS (
+         SELECT btrim(left(a.name, $15)) AS cut, min(a.name) AS name
+           FROM taxpayer_registry_activities a
+          WHERE a.country_code = $14 AND length(a.name) > $15
+          GROUP BY 1 HAVING count(*) = 1)
+       INSERT INTO taxpayer_registry_staging
          (version_id, line_no, tax_id, kind, check_digit_valid, name_in_doubt, legal_name, source_name, activity, started_on,
           started_raw, status, regime)
        SELECT $1, $2 + (r.n - 1)::integer, r.tax_id, r.kind, r.check_digit_valid, r.name_in_doubt, r.legal_name, r.source_name,
-              r.activity, r.started_on, r.started_raw, r.status, r.regime
+              CASE WHEN $15::integer IS NULL THEN r.activity ELSE coalesce(
+                (SELECT a.name FROM taxpayer_registry_entries e JOIN taxpayer_registry_activities a ON a.id = e.activity_id
+                  WHERE e.country_code = $14 AND e.tax_id = r.tax_id AND btrim(left(a.name, $15)) = r.activity),
+                (SELECT k.name FROM known k WHERE k.cut = r.activity),
+                r.activity) END,
+              r.started_on, r.started_raw, r.status, r.regime
          FROM unnest($3::varchar[], $4::varchar[], $5::boolean[], $6::boolean[], $7::varchar[], $8::varchar[], $9::varchar[],
                      $10::date[], $11::varchar[], $12::varchar[], $13::varchar[])
               WITH ORDINALITY AS r(tax_id, kind, check_digit_valid, name_in_doubt, legal_name, source_name, activity, started_on,
@@ -146,6 +169,8 @@ export class RegistryStore {
         rows.map((row) => row.startedRaw),
         rows.map((row) => row.status),
         rows.map((row) => row.regime),
+        cut?.countryCode ?? null,
+        cut?.width ?? null,
       ],
     );
   }
