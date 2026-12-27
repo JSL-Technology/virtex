@@ -30,6 +30,7 @@ import { resolvePaging } from '../common/pagination';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -113,7 +114,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
     if (!db?.admin.isInitialized) return;
     // One statement per company: its books and their months leave together, which the months'
     // key — no deleting a book from under them — allows.
-    for (const id of companies) await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [id]);
+    await deleteTestOrganizations(db?.admin, ...companies);
     await db?.close();
   });
 

@@ -4,7 +4,14 @@ import { OrganizationsService } from './organizations.service';
 import { organizationsServiceWith } from './testing/organizations-service';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
-import { AppRoleHarness, describeWithDb, newId, openAppRoleHarness } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  newId,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
@@ -33,7 +40,7 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
   };
 
   const organization = async (label: string) => {
-    const id = (await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `QA ${label} ${Date.now()}-${Math.random().toString(36).slice(2, 6)}` } as Organization)).id;
+    const id = await createTestOrganization(db.admin, `QA ${label}`);
     orgs.push(id);
     return id;
   };
@@ -98,7 +105,7 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
     await db.admin.query(`DELETE FROM user_roles WHERE user_id = ANY($1::uuid[])`, [users]);
     await db.admin.query(`DELETE FROM user_organizations WHERE user_id = ANY($1::uuid[])`, [users]);
     await db.admin.query(`DELETE FROM roles WHERE organization_id = ANY($1::uuid[])`, [orgs]);
-    await db.admin.query(`DELETE FROM organizations WHERE id = ANY($1::uuid[])`, [orgs]);
+    await deleteTestOrganizations(db?.admin, ...orgs);
     await db.admin.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [users]);
     await db?.close();
   });

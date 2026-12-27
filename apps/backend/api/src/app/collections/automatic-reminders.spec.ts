@@ -13,6 +13,8 @@ import { AutomaticRemindersScheduler } from './automatic-reminders.scheduler';
 import { grantTestSubscription } from '../common/database/testing/subscriptions';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -54,21 +56,21 @@ describeWithDb('automatic payment reminders', () => {
     db = await openAppRoleHarness();
   });
 
+  // Every company the suite created, deleted before the data source closes: none was ever deleted,
+  // and each run left 8 behind (F-31).
+  const created: string[] = [];
   afterAll(async () => {
+    await deleteTestOrganizations(db?.admin, ...created);
     await db?.close();
   });
 
   const organization = async (): Promise<string> => {
-    const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const [row]: Array<{ id: string }> = await db.admin.query(
-      `INSERT INTO "organizations" ("legal_name", "slug", "country", "timezone")
-       VALUES ($1, $2, 'DO', 'America/Santo_Domingo') RETURNING "id"`,
-      [`QA-RECORDATORIOS ${tag}`, `qa-rec-${tag}`],
-    );
+    const id = await createTestOrganization(db.admin, 'QA-RECORDATORIOS');
+    created.push(id);
     // In service: a subscription in force, where the product keeps it.
-    await grantTestSubscription(db.admin, row.id, { status: 'active' });
-    await setCompanySettings(db.admin, row.id, { baseCurrency: 'USD' });
-    return row.id;
+    await grantTestSubscription(db.admin, id, { status: 'active' });
+    await setCompanySettings(db.admin, id, { baseCurrency: 'USD' });
+    return id;
   };
 
   const schedule = (days: number[] | null) =>

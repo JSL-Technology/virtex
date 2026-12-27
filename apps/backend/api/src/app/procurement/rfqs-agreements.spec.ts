@@ -1,6 +1,5 @@
 import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
-import { Organization } from '../organizations/entities/organization.entity';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
 import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
 import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
@@ -13,6 +12,8 @@ import { SupplierQuoteStatus } from './entities/supplier-quote.entity';
 import { PurchaseAgreementStatus } from './entities/purchase-agreement.entity';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -63,10 +64,7 @@ describeWithDb('quotations and agreements', () => {
 
   // A Dominican company: a quote's 18 % is checked against the rates in force there (ARQ-05).
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({ legalName: `CQ ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timezone: 'America/Santo_Domingo', country: 'DO' }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'CQ');
     await stateTestBooksCurrency(db.uow, organizationId, 'USD');
     const make = async (name: string) =>
       (await db.admin.getRepository(Supplier).save(db.uow.getRepository(Supplier).create({ organizationId, name }))).id;
@@ -76,7 +74,7 @@ describeWithDb('quotations and agreements', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   const approvedRequisition = async () => {

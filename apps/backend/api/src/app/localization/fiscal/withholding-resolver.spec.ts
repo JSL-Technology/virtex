@@ -5,7 +5,13 @@ import { OrganizationSettings } from '../../organizations/entities/organization-
 import { TenantWithholdingRegime } from './entities/tenant-withholding-regime.entity';
 import { TaxpayerType } from '../../markets';
 import { WithholdingResolverService } from './withholding-resolver.service';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * Who withholds what, decided by the server.
@@ -50,15 +56,12 @@ describeWithDb('withholding resolution', () => {
    * it at rates that do not apply between companies. Left unstated, a tenant is treated as a
    * company.
    */
+  /** Every company a test created: one that calls `tenantIn` again replaces `organizationId`. */
+  let created: string[] = [];
   const tenantIn = async (country: string, sellerType?: TaxpayerType) => {
-    const org = await admin.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
-        legalName: `Retenciones ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-        country,
-      }),
-    );
+    const org = { id: await createTestOrganization(db.admin, 'Retenciones', { country, timezone: 'America/Santo_Domingo' }) };
     organizationId = org.id;
+    created.push(org.id);
     if (sellerType) {
       await admin.getRepository(OrganizationSettings).save(
         dataSource.getRepository(OrganizationSettings).create({
@@ -77,10 +80,11 @@ describeWithDb('withholding resolution', () => {
       'id' | 'taxpayerType' | 'country'
     >;
 
+  // Each company the test created: deleting only the last one left the first behind whenever a
+  // test called `tenantIn` again (2 «Retenciones» a run, F-31).
   afterEach(async () => {
-    if (organizationId) {
-      await admin.getRepository(Organization).delete({ id: organizationId });
-    }
+    await deleteTestOrganizations(admin, ...created);
+    created = [];
   });
 
   const resolve = (

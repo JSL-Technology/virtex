@@ -2,7 +2,6 @@ import { setCompanySettings } from '../common/database/testing/company-settings'
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
@@ -31,6 +30,8 @@ import { BUDGET_EXCEEDED, type BudgetExceededEvent } from '../contracts/business
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -113,14 +114,7 @@ describeWithDb('budget control', () => {
   beforeEach(async () => {
     approvalRequired = false;
     announced.length = 0;
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Presupuesto ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Presupuesto');
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({
@@ -182,7 +176,7 @@ describeWithDb('budget control', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   /** The company's budget control, as its settings screen would leave it. */

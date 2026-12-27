@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { createTestOrganization, deleteTestOrganizations } from '../common/database/testing/integration-db';
 
 /**
  * Foreign keys between tenant tables cannot cross tenants (migration SameTenantReferences).
@@ -16,6 +17,9 @@ const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 describeWithDb('same-tenant references', () => {
   jest.setTimeout(120_000);
   let ds: DataSource;
+  // The two companies the second test creates, deleted before the data source closes: none was ever
+  // deleted, and each run left both behind (F-31).
+  const created: string[] = [];
 
   beforeAll(async () => {
     ds = new DataSource({
@@ -32,6 +36,7 @@ describeWithDb('same-tenant references', () => {
   });
 
   afterAll(async () => {
+    await deleteTestOrganizations(ds, ...created);
     await ds?.destroy();
   });
 
@@ -59,14 +64,9 @@ describeWithDb('same-tenant references', () => {
 
   it('refuses a cross-tenant reference at commit and accepts a same-tenant one', async () => {
     const stamp = Date.now();
-    const [{ id: orgA }] = await ds.query(
-      `INSERT INTO organizations (legal_name, slug, country) VALUES ($1, $2, 'DO') RETURNING id`,
-      [`QA-STR-A ${stamp}`, `qa-str-a-${stamp}`],
-    );
-    const [{ id: orgB }] = await ds.query(
-      `INSERT INTO organizations (legal_name, slug, country) VALUES ($1, $2, 'DO') RETURNING id`,
-      [`QA-STR-B ${stamp}`, `qa-str-b-${stamp}`],
-    );
+    const orgA = await createTestOrganization(ds, 'QA-STR-A');
+    const orgB = await createTestOrganization(ds, 'QA-STR-B');
+    created.push(orgA, orgB);
     const [{ id: groupB }] = await ds.query(
       `INSERT INTO customer_groups (organization_id, name) VALUES ($1, 'QA grupo B ' || $2) RETURNING id`,
       [orgB, String(stamp)],

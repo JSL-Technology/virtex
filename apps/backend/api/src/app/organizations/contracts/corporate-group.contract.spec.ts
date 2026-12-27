@@ -1,7 +1,12 @@
-import { Organization } from '../entities/organization.entity';
 import { OrganizationSubsidiary } from '../entities/organization-subsidiary.entity';
 import { inSameCorporateGroup } from './corporate-group.contract';
-import { AppRoleHarness, createTestOrganization, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * Intercompany authorised itself against a table nothing wrote, so a subsidiary created from
@@ -23,7 +28,7 @@ describeWithDb('inSameCorporateGroup', () => {
   });
 
   afterAll(async () => {
-    if (created.length) await db.admin.getRepository(Organization).delete(created);
+    await deleteTestOrganizations(db?.admin, ...created);
     await db?.close();
   });
 
@@ -34,15 +39,7 @@ describeWithDb('inSameCorporateGroup', () => {
   const company = async (name: string, inTenantOf?: string): Promise<string> => {
     const id = inTenantOf
       ? await createTestOrganization(db.admin, name, { inTenantOf })
-      : (
-          await db.admin.getRepository(Organization).save(
-            db.admin.getRepository(Organization).create({
-              country: 'DO',
-              legalName: `${name} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-              timezone: 'America/Santo_Domingo',
-            }),
-          )
-        ).id;
+      : await createTestOrganization(db.admin, `${name}`);
     created.push(id);
     return id;
   };

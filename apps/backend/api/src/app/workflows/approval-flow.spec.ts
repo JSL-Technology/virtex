@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { WorkflowsService, ApprovalActor } from './workflows.service';
@@ -16,7 +17,13 @@ import { AuditLog } from '../audit/entities/audit-log.entity';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 import { WorkflowActionRegistry } from '../workflow-engine/workflow-action.registry';
 import { WorkflowDefinitionsService } from '../workflow-engine/workflow-definitions.service';
 import { WorkflowEngineService } from '../workflow-engine/workflow-engine.service';
@@ -48,21 +55,23 @@ import { WorkflowTransition } from '../workflow-engine/entities/workflow-transit
  * back as the administrator.
  */
 
-const ORG = '9b000000-0000-4000-8000-000000000001';
-const LEDGER = '9b000000-0000-4000-8000-000000000002';
-const JOURNAL = '9b000000-0000-4000-8000-000000000003';
-const CASH = '9b000000-0000-4000-8000-000000000004';
-const REVENUE = '9b000000-0000-4000-8000-000000000005';
-const POLICY = '9b000000-0000-4000-8000-000000000006';
-const ROLE_ACCOUNTANT = '9b000000-0000-4000-8000-000000000007';
-const ROLE_CFO = '9b000000-0000-4000-8000-000000000008';
-const PERIOD = '9b000000-0000-4000-8000-000000000009';
-
-const SUBMITTER = '9b000000-0000-4000-8000-00000000000a';
-const ACCOUNTANT = '9b000000-0000-4000-8000-00000000000b';
-const CFO = '9b000000-0000-4000-8000-00000000000c';
-const OUTSIDER = '9b000000-0000-4000-8000-00000000000d';
-const OTHER_ORG = '9b000000-0000-4000-8000-00000000000e';
+// Every id is drawn for the run (F-31). They were fixed: each run began by deleting the company an
+// earlier or a concurrent run had under the same id, and two runs on one database deleted each
+// other's books in the middle of a test.
+let ORG: string;
+let OTHER_ORG: string;
+let LEDGER: string;
+let JOURNAL: string;
+let CASH: string;
+let REVENUE: string;
+let POLICY: string;
+let ROLE_ACCOUNTANT: string;
+let ROLE_CFO: string;
+let PERIOD: string;
+let SUBMITTER: string;
+let ACCOUNTANT: string;
+let CFO: string;
+let OUTSIDER: string;
 
 describeWithDb('approval flow', () => {
   jest.setTimeout(120_000);
@@ -121,13 +130,20 @@ describeWithDb('approval flow', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    for (const org of [ORG, OTHER_ORG]) {
-      await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [org]);
-    }
-    await db.admin.query(
-      `INSERT INTO organizations (id, legal_name, country) VALUES ($1, 'Aprobaciones S.R.L.', 'DO'), ($2, 'Ajena S.A.', 'DO')`,
-      [ORG, OTHER_ORG],
-    );
+    ORG = await createTestOrganization(db.admin, 'Aprobaciones');
+    OTHER_ORG = await createTestOrganization(db.admin, 'Ajena');
+    LEDGER = randomUUID();
+    JOURNAL = randomUUID();
+    CASH = randomUUID();
+    REVENUE = randomUUID();
+    POLICY = randomUUID();
+    ROLE_ACCOUNTANT = randomUUID();
+    ROLE_CFO = randomUUID();
+    PERIOD = randomUUID();
+    SUBMITTER = randomUUID();
+    ACCOUNTANT = randomUUID();
+    CFO = randomUUID();
+    OUTSIDER = randomUUID();
     await db.admin.query(
       `INSERT INTO ledgers (id, organization_id, name, currency, is_default)
        VALUES ($1, $2, 'Principal', 'USD', true)`,
@@ -203,11 +219,7 @@ describeWithDb('approval flow', () => {
   });
 
   afterAll(async () => {
-    if (db?.admin.isInitialized) {
-      for (const org of [ORG, OTHER_ORG]) {
-        await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [org]);
-      }
-    }
+    await deleteTestOrganizations(db?.admin, ORG, OTHER_ORG);
     await db?.close();
   });
 
@@ -697,11 +709,11 @@ describeWithDb('approval flow', () => {
   });
 
   describe('writing policies', () => {
-    const FOREIGN_ROLE = '9b000000-0000-4000-8000-0000000000f1';
-    const OWN_ROLE = '9b000000-0000-4000-8000-0000000000f2';
+    let FOREIGN_ROLE: string;
+    let OWN_ROLE: string;
 
     beforeAll(async () => {
-      await db.admin.query(`DELETE FROM roles WHERE id = ANY($1::uuid[])`, [[FOREIGN_ROLE, OWN_ROLE]]);
+      [FOREIGN_ROLE, OWN_ROLE] = [randomUUID(), randomUUID()];
       await db.admin.query(
         `INSERT INTO roles (id, name, permissions, organization_id)
          VALUES ($1, 'Ajeno', '', $3), ($2, 'Tesorero', '', $4)`,

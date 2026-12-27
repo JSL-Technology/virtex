@@ -4,6 +4,7 @@ import { AuditTrailService } from './audit.service';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -47,7 +48,7 @@ describeWithDb('the audit trail under row-level security', () => {
   });
 
   afterAll(async () => {
-    if (companyA) await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [companyA]);
+    await deleteTestOrganizations(db?.admin, companyA);
     await dropTestOrganization(db?.admin, companyB);
     await db?.close();
   });

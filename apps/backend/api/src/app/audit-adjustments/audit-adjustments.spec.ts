@@ -3,7 +3,6 @@ import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
-import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
@@ -36,6 +35,8 @@ import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.e
 import { toIsoDate } from '../common/dates';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -102,14 +103,7 @@ describeWithDb('proposing an audit adjustment', () => {
   beforeEach(async () => {
     workflows.startApprovalProcess.mockResolvedValue(null);
 
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Propuesta ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Propuesta');
 
     proposer = await db.admin.getRepository(User).save(
       db.uow.getRepository(User).create({
@@ -190,7 +184,7 @@ describeWithDb('proposing an audit adjustment', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   const propose = () =>

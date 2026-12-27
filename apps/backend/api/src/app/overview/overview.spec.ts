@@ -1,5 +1,4 @@
 import { Repository } from 'typeorm';
-import { Organization } from '../organizations/entities/organization.entity';
 import { AuditLog, ActionType } from '../audit/entities/audit-log.entity';
 import { User } from '../users/entities/user.entity/user.entity';
 import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
@@ -14,6 +13,8 @@ import { PERMISSIONS } from '../shared/permissions';
 import { OverviewService } from './overview.service';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -56,15 +57,11 @@ describeWithDb('overview', () => {
     await db?.close();
   });
 
+  // One company per test, deleted after it: none was ever deleted, and every run left them behind (F-31).
+  afterEach(() => deleteTestOrganizations(db?.admin, organizationId));
+
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `OV ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'OV');
 
     const actor = await db.admin.getRepository(User).save(
       db.uow.getRepository(User).create({

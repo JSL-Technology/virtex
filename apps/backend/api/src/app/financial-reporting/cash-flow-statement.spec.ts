@@ -5,7 +5,6 @@ import { OrganizationSettings } from '../organizations/entities/organization-set
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
-import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
@@ -34,6 +33,8 @@ import { FinancialReportingService } from './financial-reporting.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -99,14 +100,7 @@ describeWithDb('the statement of cash flows', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Flujo ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Flujo');
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({
@@ -171,7 +165,7 @@ describeWithDb('the statement of cash flows', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   const post = (

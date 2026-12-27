@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { createTestOrganization } from '../common/database/testing/integration-db';
 import { APPLICATION_SCHEMAS } from '../shared/tenancy/tenant-table-classification';
 
 /**
@@ -58,17 +59,14 @@ describeWithDb('tenant deletion', () => {
    */
   async function seedTenant(query: (sql: string, params?: unknown[]) => Promise<unknown>) {
     const ids = await dataSource.query<{ id: string }[]>(
-      `SELECT gen_random_uuid() AS id FROM generate_series(1, 16)`,
+      `SELECT gen_random_uuid() AS id FROM generate_series(1, 15)`,
     );
     const [
-      org, customer, product, invoice, creditNote, line, creditLine,
+      customer, product, invoice, creditNote, line, creditLine,
       glAccount, bankA, bankB, transfer, payment, batch, fiscalYear, adjustment, journal,
     ] = ids.map((row) => row.id);
 
-    await query(
-      `INSERT INTO organizations (id, legal_name, country, timezone) VALUES ($1, $2, 'DO', 'America/Santo_Domingo')`,
-      [org, `Inquilino borrable ${Date.now()}`],
-    );
+    const org = await createTestOrganization({ query }, 'Inquilino borrable');
     await query(
       `INSERT INTO customers (id, organization_id, "companyName", email) VALUES ($1, $2, 'Cliente', $3)`,
       [customer, org, `cliente-${customer}@ejemplo.test`],

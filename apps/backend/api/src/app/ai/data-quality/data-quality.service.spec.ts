@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 import { DuplicateRecord, DuplicateSourceRegistry } from '../../contracts/data-quality/duplicate-sources.contract';
 import { AiDuplicateSuggestion } from '../entities/ai-duplicate-suggestion.entity';
 import { DataQualityService } from './data-quality.service';
@@ -28,17 +34,10 @@ describeWithDb('data quality', () => {
   afterAll(async () => db?.close());
 
   // Each test's company goes with it.
-  afterEach(async () => {
-    if (organizationId) await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [organizationId]);
-  });
+  afterEach(() => deleteTestOrganizations(db?.admin, organizationId));
 
   beforeEach(async () => {
-    const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const [org]: Array<{ id: string }> = await db.admin.query(
-      `INSERT INTO "organizations" ("legal_name", "slug", "country") VALUES ($1, $2, 'DO') RETURNING "id"`,
-      [`DQ ${tag}`, `dq-${tag}`],
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'DQ');
     customers = [
       { id: ids[0], name: 'Distribuidora Peña, S.R.L.', email: 'compras@pena.do' },
       { id: ids[1], name: 'DISTRIBUIDORA PENA SRL', email: 'compras@pena.do' },

@@ -3,6 +3,7 @@ import { TemporalValidityGuard } from '../financial-reporting/guards/temporal-va
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -42,7 +43,7 @@ describeWithDb('an account is valid from the start of the open fiscal year', () 
 
   afterAll(async () => {
     if (db?.admin.isInitialized && otherOrganizationId) {
-      await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [otherOrganizationId]);
+      await deleteTestOrganizations(db?.admin, otherOrganizationId);
     }
     await dropTestOrganization(db.admin, organizationId);
   });
@@ -77,7 +78,7 @@ describeWithDb('an account is valid from the start of the open fiscal year', () 
       try {
         await expect(ChartOfAccountsService.defaultEffectiveFrom(db.manager(), fresh)).resolves.toMatch(/^\d{4}-01-01$/);
       } finally {
-        await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [fresh]);
+        await deleteTestOrganizations(db?.admin, fresh);
       }
     }));
 

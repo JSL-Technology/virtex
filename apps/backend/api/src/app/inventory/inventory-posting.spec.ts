@@ -39,6 +39,8 @@ import { ProductCategoriesService } from './product-categories.service';
 import { ProductCategory } from './entities/product-category.entity';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -135,15 +137,11 @@ describeWithDb('inventory posting', () => {
     await db?.close();
   });
 
+  // One company per test, deleted after it: none was ever deleted, and every run left them behind (F-31).
+  afterEach(() => deleteTestOrganizations(db?.admin, organizationId));
+
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `INV ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'INV');
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({

@@ -1,6 +1,5 @@
 import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
-import { Organization } from '../../organizations/entities/organization.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
@@ -9,7 +8,13 @@ import { KeyManagementService } from './key-management.service';
 import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { AuthConfig } from '../auth.config';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * "Remember me", and what happens when a session is left alone — against Postgres, because both
@@ -34,7 +39,7 @@ describeWithDb('remembered and ordinary sessions', () => {
   let tokens: TokenService;
   let sessions: SessionService;
   let keys: KeyManagementService;
-  let org: Organization;
+  let org: { id: string };
   let operator: User;
   let target: User;
 
@@ -50,7 +55,7 @@ describeWithDb('remembered and ordinary sessions', () => {
     keys = new KeyManagementService({ get: () => undefined } as never);
     keys.onModuleInit();
 
-    org = await ds.getRepository(Organization).save({ country: 'DO', legalName: `KIND ${unique()}` } as Organization);
+    org = { id: await createTestOrganization(db.admin, 'KIND') };
     const role = await db.asTenant(org.id, (m) =>
       m.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:view'], organizationId: org.id } as Role),
     );
@@ -113,6 +118,8 @@ describeWithDb('remembered and ordinary sessions', () => {
   });
 
   afterAll(async () => {
+    // Every company the suite created, then the data source once: none was ever deleted (F-31).
+    await deleteTestOrganizations(db?.admin, org?.id);
     await db?.close();
   });
 

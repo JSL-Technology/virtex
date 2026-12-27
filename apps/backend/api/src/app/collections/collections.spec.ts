@@ -8,6 +8,8 @@ import { CollectionsService } from './collections.service';
 import { CollectionActivity } from './entities/collection-activity.entity';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -55,19 +57,19 @@ describeWithDb('collections', () => {
     db = await openAppRoleHarness();
   });
 
+  // Every company the suite created, deleted before the data source closes: none was ever deleted,
+  // and each run left 26 behind (F-31).
+  const created: string[] = [];
   afterAll(async () => {
+    await deleteTestOrganizations(db?.admin, ...created);
     await db?.close();
   });
 
-  // Written directly: a tenant is identity's to create, and this spec only needs one to exist.
   const organization = async (): Promise<string> => {
-    const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const [row]: Array<{ id: string }> = await db.admin.query(
-      `INSERT INTO "organizations" ("legal_name", "slug", "country", "timezone") VALUES ($1, $2, 'DO', 'America/Santo_Domingo') RETURNING "id"`,
-      [`COB ${tag}`, `cob-${tag}`],
-    );
-    await stateTestBooksCurrency(db.uow, row.id, 'USD');
-    return row.id;
+    const id = await createTestOrganization(db.admin, 'COB');
+    created.push(id);
+    await stateTestBooksCurrency(db.uow, id, 'USD');
+    return id;
   };
 
   const customer = async (orgId: string, name = 'Distribuidora Nacional') =>

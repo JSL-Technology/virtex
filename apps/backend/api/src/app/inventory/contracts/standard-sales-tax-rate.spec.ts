@@ -1,6 +1,7 @@
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -27,7 +28,7 @@ describeWithDb('standardSalesTaxRate', () => {
     }
   });
   afterAll(async () => {
-    await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [doOrg]);
+    await deleteTestOrganizations(db?.admin, doOrg);
     await dropTestOrganization(db.admin, usOrg);
   });
 

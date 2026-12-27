@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AiRunNotifierService } from './ai-run-notifier.service';
 import { AI_RUN_FINDINGS, AiRunFindingsEvent } from '../../contracts/ai-insights/ai-run-findings.contract';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * The AI announcing what a run found — exactly once, and only when it is news.
@@ -41,8 +47,7 @@ describeWithDb('AiRunNotifierService', () => {
     const lock = { runOnce: async (_: string, __: string, work: () => Promise<void>) => (await work(), true) };
     notifier = new AiRunNotifierService(db.uow, events, lock as never);
 
-    org = randomUUID();
-    await db.admin.query(`INSERT INTO organizations (id, legal_name, slug, country) VALUES ($1, 'AI notices', $2, 'DO')`, [org, `ai-notices-${org.slice(0, 8)}`]);
+    org = await createTestOrganization(db.admin, 'AI notices');
     warehouse = randomUUID();
     await db.admin.query(`INSERT INTO warehouses (id, organization_id, name) VALUES ($1, $2, 'Central')`, [warehouse, org]);
     products = [randomUUID(), randomUUID(), randomUUID()];
@@ -52,7 +57,8 @@ describeWithDb('AiRunNotifierService', () => {
   });
 
   afterAll(async () => {
-    await db?.admin.query(`DELETE FROM organizations WHERE id = $1`, [org]).catch(() => undefined);
+    // Deleted, or the run says why: the failure used to be swallowed, and the company stayed (F-31).
+    await deleteTestOrganizations(db?.admin, org);
     await db?.close();
   });
 

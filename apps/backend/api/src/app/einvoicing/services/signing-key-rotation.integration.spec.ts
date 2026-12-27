@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
@@ -63,6 +64,7 @@ describeWithDb('SigningKeyRotationService, against PostgreSQL', () => {
   });
 
   afterAll(async () => {
+    await deleteTestOrganizations(db?.admin, organizationId);
     await db?.close();
   });
 

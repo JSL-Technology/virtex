@@ -32,6 +32,8 @@ import { ReturnDatasetFactory } from './return-dataset';
 import { ReturnsService } from './returns.service';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
@@ -102,14 +104,7 @@ describeWithDb('Mexican electronic accounting', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        legalName: `SAT ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Mexico_City',
-        country: 'MX',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'SAT', { country: 'MX' });
     RFC = await assignTestTaxId(db.admin, organizationId, { country: 'MX' });
 
     await db.admin.getRepository(Ledger).save(
@@ -173,7 +168,7 @@ describeWithDb('Mexican electronic accounting', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   const post = (

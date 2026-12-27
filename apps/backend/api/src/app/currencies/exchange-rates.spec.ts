@@ -7,7 +7,13 @@ import { ExchangeRatesService } from './exchange-rates.service';
 import { RateScope } from './dto/exchange-rate.dto';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { TenantExchangeRate } from './entities/tenant-exchange-rate.entity';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { collectNotices, RequestNotice } from '../i18n/request-notices';
 
@@ -38,8 +44,8 @@ describeWithDb('exchange rates', () => {
 
   const ACTOR = '44444444-4444-4444-8444-444444444444';
   const DAY = '2026-03-15';
-  // Tenants are created through the entity's registered name: this module holds tenant ids, it
-  // does not depend on Identity's classes.
+  // Companies come from the suites' one factory, which knows what a company must have (a market,
+  // since L-9): written here by hand, without a country, they stopped this suite at its start.
   let tenantA: { id: string };
   let tenantB: { id: string };
 
@@ -50,8 +56,8 @@ describeWithDb('exchange rates', () => {
     db = await openAppRoleHarness();
 
     resolver = testExchangeRateResolver(db.uow);
-    tenantA = { id: (await db.admin.getRepository('Organization').save({ legalName: `FX A ${Date.now()}` })).id };
-    tenantB = { id: (await db.admin.getRepository('Organization').save({ legalName: `FX B ${Date.now()}` })).id };
+    tenantA = { id: await createTestOrganization(db.admin, 'FX A') };
+    tenantB = { id: await createTestOrganization(db.admin, 'FX B') };
 
     const rates = new ExchangeRatesService(
       db.uow.getRepository(ExchangeRate),
@@ -84,6 +90,7 @@ describeWithDb('exchange rates', () => {
       );
       await db.admin.query(`DELETE FROM exchange_rate WHERE "fromCurrency" IN ('PYG','BOB','UYU') OR "toCurrency" IN ('PYG','BOB','UYU')`);
     }
+    await deleteTestOrganizations(db?.admin, tenantA?.id, tenantB?.id);
     await db?.close();
   });
 

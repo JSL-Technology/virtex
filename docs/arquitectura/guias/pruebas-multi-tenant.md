@@ -64,6 +64,19 @@ arnés lo cierre.
    usuario.
 8. **No se debilita una aserción para que pase.** Si falla como `virtex_app`, primero se mira el
    código del producto. Los tres fallos reales de la Fase 2 salieron así.
+9. **Toda empresa que la suite crea, la suite la borra (F-31).** Se crea con
+   `createTestOrganization(db.admin, 'Etiqueta', { country, inTenantOf, … })`, la única forma, y se
+   borra con `deleteTestOrganizations(db.admin, …ids)` **antes** de `db.close()`. Con la conexión
+   cerrada, `deleteTestOrganizations` lanza en vez de no borrar nada. Los ids se sortean por
+   ejecución (`randomUUID()`), nunca fijos en el archivo: un id fijo choca con el que dejó la
+   ejecución anterior. Al terminar, `jest.global-teardown.cts` compara las empresas de la base con
+   las que había al empezar y falla la ejecución si queda alguna, agrupadas por etiqueta.
+
+   ```ts
+   let org: string;
+   beforeAll(async () => { db = await openAppRoleHarness(); org = await createTestOrganization(db.admin, 'Cobros'); });
+   afterAll(async () => { await deleteTestOrganizations(db?.admin, org); await db?.close(); });
+   ```
 
 ## Suites de administrador por diseño
 
@@ -87,7 +100,15 @@ El verificador lista las suites declaradas en cada ejecución, para que se revis
 - una suite de base de datos no usa el arnés y no está declarada;
 - una entrada de `tools/verify/app-role-suites.baseline.json` ya no existe, ya está migrada o está
   declarada (la lista solo disminuye; hoy está **vacía**);
-- una suite abre el arnés sin cerrarlo.
+- una suite abre el arnés sin cerrarlo;
+- una suite crea una empresa por su cuenta (`INSERT INTO organizations`, `save`/`insert`/`create`
+  de la entidad `Organization`) en vez de con `createTestOrganization`. Si el `INSERT` es lo que se
+  prueba (el trigger que coloca una empresa en su inquilino, por ejemplo), la suite lo declara y el
+  verificador la lista en cada ejecución:
+
+  ```ts
+  // F-31: inserts companies itself — <motivo>
+  ```
 
 ## Ejecutar
 

@@ -2,7 +2,6 @@ import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from './entities/journal.entity';
@@ -31,6 +30,8 @@ import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -91,14 +92,7 @@ describeWithDb('journal entry import', () => {
     FILE = await inspectedFile('journalImport', 'diario.csv', 'Fecha,Concepto\n');
     db = await openAppRoleHarness();
 
-    const organization = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Importación ${Date.now()}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = organization.id;
+    organizationId = await createTestOrganization(db.admin, 'Importación');
 
     await db.admin.getRepository(OrganizationSettings).save({ organizationId, baseCurrency: 'DOP' });
 
@@ -186,7 +180,7 @@ describeWithDb('journal entry import', () => {
   });
 
   afterAll(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
     await db?.close();
   });
 
@@ -432,13 +426,7 @@ describeWithDb('journal entry import', () => {
     it('cannot be confirmed by another tenant', () =>
       db.asTenant(organizationId, async () => {
         const result = await preview(balancedRows());
-        const other = await db.admin.getRepository(Organization).save(
-          db.uow.getRepository(Organization).create({
-            country: 'DO',
-            legalName: `Otro ${Date.now()}`,
-            timezone: 'America/Santo_Domingo',
-          }),
-        );
+        const other = { id: await createTestOrganization(db.admin, 'Otro') };
 
         await expect(
           importer.confirm({ batchId: result.batchId }, other.id, ACTOR),
@@ -446,7 +434,7 @@ describeWithDb('journal entry import', () => {
           messageKey: 'journal_entries.import_batch_not_found_has_expired',
         });
 
-        await db.admin.getRepository(Organization).delete({ id: other.id });
+        await deleteTestOrganizations(db?.admin, other.id);
       }));
 
     it('refuses a batch whose window has passed', () =>

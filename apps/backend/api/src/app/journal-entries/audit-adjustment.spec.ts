@@ -3,7 +3,6 @@ import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
-import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from './entities/journal.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
@@ -31,6 +30,8 @@ import { CreateAuditAdjustmentDto } from './dto/audit-adjustment.dto';
 import { toIsoDate } from '../common/dates';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -87,14 +88,7 @@ describeWithDb('audit adjustments to a closed year', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Ajuste ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Ajuste');
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({
@@ -164,7 +158,7 @@ describeWithDb('audit adjustments to a closed year', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   const propose = (

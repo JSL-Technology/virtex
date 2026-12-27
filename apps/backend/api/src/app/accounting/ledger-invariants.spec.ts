@@ -1,4 +1,6 @@
+import { randomUUID } from 'crypto';
 import { DataSource, QueryFailedError } from 'typeorm';
+import { createTestOrganization, deleteTestOrganizations } from '../common/database/testing/integration-db';
 
 /**
  * The ledger's invariants, asserted against the database rather than against the service.
@@ -21,12 +23,15 @@ import { DataSource, QueryFailedError } from 'typeorm';
 const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
 const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
-const ORG = '9a000000-0000-4000-8000-000000000001';
-const LEDGER = '9a000000-0000-4000-8000-000000000002';
-const LEDGER_IFRS = '9a000000-0000-4000-8000-000000000003';
-const JOURNAL = '9a000000-0000-4000-8000-000000000004';
-const CASH = '9a000000-0000-4000-8000-000000000005';
-const REVENUE = '9a000000-0000-4000-8000-000000000006';
+// Every id is drawn for the run (F-31). They were fixed: each run began by deleting the company an
+// earlier or a concurrent run had under the same id, and two runs on one database deleted each
+// other's books in the middle of a test.
+let ORG: string;
+const LEDGER = randomUUID();
+const LEDGER_IFRS = randomUUID();
+const JOURNAL = randomUUID();
+const CASH = randomUUID();
+const REVENUE = randomUUID();
 
 describeWithDb('ledger invariants (enforced by the database)', () => {
   jest.setTimeout(120_000);
@@ -88,11 +93,7 @@ describeWithDb('ledger invariants (enforced by the database)', () => {
     });
     await dataSource.initialize();
 
-    await dataSource.query(`DELETE FROM organizations WHERE id = $1`, [ORG]);
-    await dataSource.query(
-      `INSERT INTO organizations (id, legal_name, country) VALUES ($1, 'Invariantes S.R.L.', 'DO')`,
-      [ORG],
-    );
+    ORG = await createTestOrganization(dataSource, 'Invariantes');
     await dataSource.query(
       `INSERT INTO ledgers (id, organization_id, name, currency, is_default)
        VALUES ($1, $3, 'Principal', 'USD', true), ($2, $3, 'IFRS', 'USD', false)`,
@@ -114,10 +115,8 @@ describeWithDb('ledger invariants (enforced by the database)', () => {
   });
 
   afterAll(async () => {
-    if (dataSource?.isInitialized) {
-      await dataSource.query(`DELETE FROM organizations WHERE id = $1`, [ORG]);
-      await dataSource.destroy();
-    }
+    await deleteTestOrganizations(dataSource, ORG);
+    if (dataSource?.isInitialized) await dataSource.destroy();
   });
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -478,19 +477,8 @@ describeWithDb('ledger invariants (enforced by the database)', () => {
      * so the cascade reaches the ledger with the organization already gone.
      */
     it('still cascades through a posted ledger', async () => {
-      const doomed = '9a000000-0000-4000-8000-00000000000f';
-      await dataSource.query(`DELETE FROM organizations WHERE id = $1`, [doomed]);
-      await dataSource.query(
-        `INSERT INTO organizations (id, legal_name, country) VALUES ($1, 'Para borrar', 'DO')`,
-        [doomed],
-      );
-      const ledger = '9a000000-0000-4000-8000-00000000001f';
-      const journal = '9a000000-0000-4000-8000-00000000002f';
-      const account = '9a000000-0000-4000-8000-00000000003f';
-      const account2 = '9a000000-0000-4000-8000-00000000004f';
-      const entry = '9a000000-0000-4000-8000-00000000005f';
-      const lineA = '9a000000-0000-4000-8000-00000000006f';
-      const lineB = '9a000000-0000-4000-8000-00000000007f';
+      const doomed = await createTestOrganization(dataSource, 'Para borrar');
+      const [ledger, journal, account, account2, entry, lineA, lineB] = Array.from({ length: 7 }, () => randomUUID());
 
       await dataSource.transaction(async (manager) => {
         await manager.query(

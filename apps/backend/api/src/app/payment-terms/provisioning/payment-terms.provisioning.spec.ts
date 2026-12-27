@@ -114,10 +114,7 @@ describeWithDb('the standard payment terms of a new company', () => {
     await runner.startTransaction();
     let id = '';
     try {
-      [{ id }] = await runner.query(
-        `INSERT INTO organizations (id, legal_name, country, timezone) VALUES (gen_random_uuid(), $1, 'DO', 'America/Santo_Domingo') RETURNING id`,
-        [`QA-arq11-provision-uncommitted ${Date.now()}`],
-      );
+      id = await createTestOrganization(runner, 'QA-arq11-provision-uncommitted');
       await runner.query(`SELECT set_config('app.current_organization', $1, true)`, [id]);
       await registry.provision(TenantProvisioningPhase.FISCAL_PACKAGE, { id, countryCode: 'DO' }, runner.manager);
       const [{ count }] = await runner.query(`SELECT count(*)::int AS count FROM payment_terms WHERE organization_id = $1`, [id]);

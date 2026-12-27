@@ -6,7 +6,7 @@ import {
   AppRoleHarness,
   createTestOrganization,
   describeWithDb,
-  dropTestOrganization,
+  deleteTestOrganizations,
   newId,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -32,8 +32,10 @@ describeWithDb('warehouse lifecycle', () => {
   });
 
   afterAll(async () => {
+    // Every company first, then the data source once: closed first, it deleted nothing, and the
+    // company stayed in the database run after run (F-31).
+    await deleteTestOrganizations(db?.admin, organizationId);
     await db?.close();
-    await dropTestOrganization(db?.admin, organizationId);
   });
 
   it('a warehouse with locations is deactivated, not deleted', async () => {

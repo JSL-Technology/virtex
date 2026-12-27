@@ -4,6 +4,7 @@ import { PLATFORM_MODULES } from '../../shared/product-scope/product-scope';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
@@ -54,7 +55,7 @@ describeWithDb('what each company may use, from the control plane', () => {
 
   afterAll(async () => {
     if (!ds?.isInitialized) return;
-    await admin.query(`DELETE FROM "organizations" WHERE "id" = $1`, [companyId]);
+    await deleteTestOrganizations(admin, companyId);
     await db?.close();
   });
 

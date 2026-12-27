@@ -2,7 +2,13 @@ import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { OrganizationsService } from './organizations.service';
 import { organizationsServiceWith } from './testing/organizations-service';
-import { AppRoleHarness, createTestOrganization, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * A subsidiary's acquisition date, cost, investment account and end of control could not be set
@@ -36,7 +42,7 @@ describeWithDb('OrganizationsService.updateSubsidiary', () => {
 
   beforeEach(async () => {
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    parentId = (await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `Matriz ${stamp}` } as Organization)).id;
+    parentId = await createTestOrganization(db.admin, 'Matriz');
     // In the parent's tenant, as a subsidiary always is (`createSubsidiary`, `linkSubsidiary`): the
     // structure is visible only within the tenant of its companies (AUDIT-008).
     childId = await createTestOrganization(db.admin, `Filial ${stamp}`, { inTenantOf: parentId });
@@ -48,7 +54,7 @@ describeWithDb('OrganizationsService.updateSubsidiary', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete([parentId, childId]);
+    await deleteTestOrganizations(db?.admin, parentId, childId);
   });
 
   const account = async (organizationId: string, isPostable: boolean): Promise<string> => {

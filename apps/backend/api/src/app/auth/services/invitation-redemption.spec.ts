@@ -1,11 +1,16 @@
 import { DataSource } from 'typeorm';
-import { Organization } from '../../organizations/entities/organization.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { PasswordRecoveryService } from './password-recovery.service';
 import { CredentialStore } from '../../users/persistence/credential-store';
 import { PeopleDirectory } from '../../users/persistence/people-directory';
 import { createHash } from 'node:crypto';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * Redeeming an invitation, against a real Postgres: what was wrong lived in what TypeORM writes.
@@ -26,13 +31,13 @@ describeWithDb('invitation redemption', () => {
   // created as signup creates it, and the invited person as the company that invites them.
   let db: AppRoleHarness;
   let ds: DataSource;
-  let org: Organization;
+  let org: { id: string };
   let service: PasswordRecoveryService;
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
     ({ app: ds } = db);
-    org = await ds.getRepository(Organization).save({ country: 'DO', legalName: `INV ${Date.now()}` } as Organization);
+    org = { id: await createTestOrganization(db.admin, 'INV') };
 
     const passwordService = {
       assertNotBreached: jest.fn().mockResolvedValue(undefined),
@@ -54,6 +59,8 @@ describeWithDb('invitation redemption', () => {
   });
 
   afterAll(async () => {
+    // Every company the suite created, then the data source once: none was ever deleted (F-31).
+    await deleteTestOrganizations(db?.admin, org?.id);
     await db?.close();
   });
 

@@ -3,6 +3,7 @@ import { CustomerPortalController } from './customer-portal.controller';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   newId,
@@ -60,7 +61,7 @@ describeWithDb('customer portal identity', () => {
     await db.admin.query(`DELETE FROM user_organizations WHERE user_id IN ($1, $2)`, [portalUser, outsider]);
     await db.admin.query(`DELETE FROM users WHERE id IN ($1, $2)`, [portalUser, outsider]);
     // `dropTestOrganization` also closes the connection, so the second tenant goes first.
-    await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [otherOrganizationId]);
+    await deleteTestOrganizations(db?.admin, otherOrganizationId);
     await dropTestOrganization(db.admin, organizationId);
   });
 

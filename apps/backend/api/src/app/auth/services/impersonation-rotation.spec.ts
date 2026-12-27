@@ -1,7 +1,6 @@
 import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as jwt from 'jsonwebtoken';
-import { Organization } from '../../organizations/entities/organization.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
@@ -10,7 +9,13 @@ import { KeyManagementService } from './key-management.service';
 import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * S-4: an impersonated session used to stop being one at its first rotation. The refresh path
@@ -33,7 +38,7 @@ describeWithDb('impersonation survives token rotation', () => {
   let tokens: TokenService;
   let sessions: SessionService;
   let keys: KeyManagementService;
-  let org: Organization;
+  let org: { id: string };
   let operator: User;
   let target: User;
 
@@ -49,7 +54,7 @@ describeWithDb('impersonation survives token rotation', () => {
     keys = new KeyManagementService({ get: () => undefined } as never);
     keys.onModuleInit();
 
-    org = await ds.getRepository(Organization).save({ country: 'DO', legalName: `ROT ${unique()}` } as Organization);
+    org = { id: await createTestOrganization(db.admin, 'ROT') };
     const role = await db.asTenant(org.id, (m) =>
       m.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:view'], organizationId: org.id } as Role),
     );
@@ -112,6 +117,8 @@ describeWithDb('impersonation survives token rotation', () => {
   });
 
   afterAll(async () => {
+    // Every company the suite created, then the data source once: none was ever deleted (F-31).
+    await deleteTestOrganizations(db?.admin, org?.id);
     await db?.close();
   });
 

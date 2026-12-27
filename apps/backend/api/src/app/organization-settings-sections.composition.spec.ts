@@ -4,6 +4,7 @@ import { accountDeterminationFor, ledgerPostingFor } from './journal-entries/con
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   newId,
@@ -98,7 +99,7 @@ describeWithDb('organization settings sections', () => {
   });
 
   afterAll(async () => {
-    await db.admin.query('DELETE FROM organizations WHERE id = $1', [otherOrganizationId]);
+    await deleteTestOrganizations(db?.admin, otherOrganizationId);
     await dropTestOrganization(db.admin, organizationId);
   });
 

@@ -1,6 +1,8 @@
 import { DataSource, EntityManager } from 'typeorm';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   newId,
   openAppRoleHarness,
@@ -50,17 +52,7 @@ describeWithDb('subscriptions in the control plane', () => {
     });
 
   async function company(label: string, inTenantOf?: string): Promise<string> {
-    const id = await newId(admin);
-    const name = `QA suscripciones ${label} ${id.slice(0, 8)}`;
-    if (inTenantOf) {
-      await admin.query(
-        `INSERT INTO "organizations" ("id", "legal_name", "country", "timezone", "tenant_id")
-         SELECT $1, $2, 'DO', 'America/Santo_Domingo', "tenant_id" FROM "organizations" WHERE "id" = $3`,
-        [id, name, inTenantOf],
-      );
-    } else {
-      await admin.query(`INSERT INTO "organizations" ("id", "legal_name", "country", "timezone") VALUES ($1, $2, 'DO', 'America/Santo_Domingo')`, [id, name]);
-    }
+    const id = await createTestOrganization(admin, `QA suscripciones ${label}`, { inTenantOf });
     companies.push(id);
     return id;
   }
@@ -130,7 +122,7 @@ describeWithDb('subscriptions in the control plane', () => {
   afterAll(async () => {
     if (!ds?.isInitialized) return;
     await admin.query(`DELETE FROM "organization_subsidiaries" WHERE "parent_organization_id" = ANY($1::uuid[]) OR "subsidiary_organization_id" = ANY($1::uuid[])`, [companies]);
-    await admin.query(`DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])`, [companies]);
+    await deleteTestOrganizations(admin, ...companies);
     await admin.query(`DELETE FROM "users" WHERE "id" = ANY($1::uuid[])`, [users]);
     await admin.query(`DELETE FROM "saas_plans" WHERE "id" = ANY($1::uuid[])`, [[starter?.id, pro?.id, retailPlan?.id].filter(Boolean)]);
     await db?.close();

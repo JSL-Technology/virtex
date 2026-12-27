@@ -1,10 +1,11 @@
-import { Organization } from '../entities/organization.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { BranchesService } from './branches.service';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../contracts/branch.contract';
 import { UserBranchAccess } from '../entities/user-branch-access.entity';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
@@ -32,8 +33,7 @@ describeWithDb('BranchesService', () => {
 
   beforeEach(async () => {
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const org = await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `Sucursales ${stamp}` } as Organization);
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Sucursales');
     const user = await db.admin.getRepository(User).save({
       firstName: 'Ana',
       lastName: 'Pérez',
@@ -46,7 +46,7 @@ describeWithDb('BranchesService', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
     await db.admin.getRepository(User).delete({ id: userId });
   });
 

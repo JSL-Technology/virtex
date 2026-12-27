@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import {
   APPLICATION_ROLE,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   newId,
@@ -158,7 +159,7 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
         inRequest(() => uow.getRepository(DIMENSIONS).insert({ name: 'foreign', organizationId: other })),
       ).rejects.toThrow(/row-level security/);
     } finally {
-      await admin.query(`DELETE FROM organizations WHERE id = $1`, [other]);
+      await deleteTestOrganizations(admin, other);
     }
   });
 

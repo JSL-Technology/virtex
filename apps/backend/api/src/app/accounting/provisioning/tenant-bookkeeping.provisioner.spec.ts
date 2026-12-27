@@ -7,7 +7,13 @@ import { I18nService } from '../../i18n/i18n.service';
 import { FiscalYear } from '../entities/fiscal-year.entity';
 import { AccountingPeriod } from '../entities/accounting-period.entity';
 import { SYSTEM_JOURNALS } from '../../contracts/ledger-posting/system-journals';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * What a tenant's own books are named in.
@@ -36,22 +42,34 @@ describeWithDb('tenant bookkeeping provisioning', () => {
     provisioner = new TenantBookkeepingProvisioner(new I18nService(), numberSeriesFor(db.uow));
   });
 
+  // Every company the suite created, deleted before the data source closes: none was ever deleted,
+  // and each run left 13 behind (F-31).
+  const created: string[] = [];
   afterAll(async () => {
+    await deleteTestOrganizations(db?.admin, ...created);
     await db?.close();
   });
+
+  /** A company the suite owns, from the suites' one factory. */
+  const company = async (label: string, options: Parameters<typeof createTestOrganization>[2]) => {
+    const id = await createTestOrganization(db.admin, label, options);
+    created.push(id);
+    return { id };
+  };
+
+  /** Provisions it as the product does: handed its row, read in the transaction that provisions it. */
+  const provisionIn = (organizationId: string, baseCurrency: string) =>
+    db.asTenant(organizationId, (unit) =>
+      unit.transaction(async (manager) =>
+        provisioner.provision(await manager.findOneByOrFail(Organization, { id: organizationId }), baseCurrency, manager),
+      ),
+    );
 
   // Dominican unless a test names the market: books kept in English or Portuguese in a Spanish-speaking
   // market show that the books' language, not the country's, names the ledger and the journals.
   const provision = async (booksLanguage: 'es' | 'en' | 'pt', country = 'DO') => {
-    const organization = await db.admin.getRepository(Organization).save(
-      db.admin.getRepository(Organization).create({
-        legalName: `PROV ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-        booksLanguage,
-        country,
-      }),
-    );
-    await db.asTenant(organization.id, (unit) => unit.transaction((manager) => provisioner.provision(organization, 'DOP', manager)));
+    const organization = await company('PROV', { country, timezone: 'America/Santo_Domingo', booksLanguage });
+    await provisionIn(organization.id, 'DOP');
     const [ledger, journals] = await Promise.all([
       db.admin
         .getRepository(Ledger)
@@ -149,16 +167,9 @@ describeWithDb('tenant bookkeeping provisioning', () => {
           [organizationId],
         )
       )[0];
-    const organization = await db.admin.getRepository(Organization).save(
-      db.admin.getRepository(Organization).create({
-        legalName: `PROV AR ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Argentina/Buenos_Aires',
-        booksLanguage: 'es',
-        country: 'AR',
-      }),
-    );
+    const organization = await company('PROV AR', { country: 'AR', timezone: 'America/Argentina/Buenos_Aires', booksLanguage: 'es' });
     const provisionIt = () =>
-      db.asTenant(organization.id, (unit) => unit.transaction((manager) => provisioner.provision(organization, 'ARS', manager)));
+      provisionIn(organization.id, 'ARS');
     await provisionIt();
     expect(await policyOf(organization.id)).toEqual({ ledger: 'YEAR_END', series: 'AR-FACPCE' });
 
@@ -194,7 +205,7 @@ describeWithDb('tenant bookkeeping provisioning', () => {
     });
     // Re-provisioning adds none, and keeps a name the company gave one.
     await db.admin.query(`UPDATE "fixed_asset_categories" SET "name" = 'Vehículos y equipo' WHERE "organization_id" = $1 AND "code" = 'DO-2'`, [dominican.organizationId]);
-    await db.asTenant(dominican.organization.id, (unit) => unit.transaction((manager) => provisioner.provision(dominican.organization, 'DOP', manager)));
+    await provisionIn(dominican.organization.id, 'DOP');
     const again = await categoriesOf(dominican.organizationId);
     expect(again).toHaveLength(3);
     expect(again[1].name).toBe('Vehículos y equipo');
@@ -232,25 +243,18 @@ describeWithDb('tenant bookkeeping provisioning', () => {
     expect(concepts.filter((c: { is_system: boolean }) => c.is_system).map((c: { code: string }) => c.code)).toEqual(['AFP', 'SFS', 'ISR']);
 
     // Re-provisioning (Settings › Reprovision, a retried signup) adds nothing.
-    await db.asTenant(organization.id, (unit) => unit.transaction((manager) => provisioner.provision(organization, 'DOP', manager)));
+    await provisionIn(organization.id, 'DOP');
     expect(await countOf(`SELECT count(*) FROM "customers" WHERE "organization_id" = $1`, organizationId)).toBe(1);
     expect(await countOf(`SELECT count(*) FROM "payroll_concepts" WHERE "organization_id" = $1`, organizationId)).toBe(10);
   });
 
   it('adopts a «Consumidor final» the company already created instead of adding a second', async () => {
-    const organization = await db.admin.getRepository(Organization).save(
-      db.admin.getRepository(Organization).create({
-        legalName: `PROV ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-        booksLanguage: 'es',
-        country: 'DO',
-      }),
-    );
+    const organization = await company('PROV', { booksLanguage: 'es' });
     await db.admin.query(
       `INSERT INTO "customers" ("organization_id", "companyName", "status") VALUES ($1, 'consumidor final', 'ACTIVE')`,
       [organization.id],
     );
-    await db.asTenant(organization.id, (unit) => unit.transaction((manager) => provisioner.provision(organization, 'DOP', manager)));
+    await provisionIn(organization.id, 'DOP');
     const rows = await db.admin.query(
       `SELECT "is_final_consumer" FROM "customers" WHERE "organization_id" = $1`,
       [organization.id],

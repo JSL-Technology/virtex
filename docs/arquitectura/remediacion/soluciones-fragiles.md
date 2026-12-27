@@ -1768,6 +1768,93 @@ o por la entidad (`getRepository(Organization).save/create/update/insert({ taxId
 
 Estado: I · P · PG. Pendiente: CI.
 
+## F-31 · Las suites dejaban sus empresas en la base, y nada lo veía
+
+**Evidencia** (en `c01b7ea9`):
+
+- virtex_test tenía **2472** empresas que ninguna suite borró.
+- Una ejecución de las 208 suites de base de datos, con el detector de abajo y las suites tal como
+  estaban, dejó **152** empresas más. Por etiqueta:
+  - «PU» ×35, «COB» ×26, «INV» ×24, «OV» ×12, «PROV» ×12, «DC» ×11, «QA-RECORDATORIOS» ×8;
+  - y de una a tres en cada una de otras 21 etiquetas.
+- `common/database/testing/integration-db.ts:124` y `:139`: `dropTestOrganization` y
+  `deleteTestOrganizations` empezaban con `if (!dataSource?.isInitialized) return;`. Una suite que
+  cerraba la conexión antes de borrar no borraba nada, y no se enteraba:
+  - `manufacturing/production-order-lifecycle.spec.ts:34-35`: `await db?.close();` y después
+    `await dropTestOrganization(db?.admin, organizationId);`.
+  - Igual en `payroll-concept-lifecycle`, `projects-lifecycle`, `warehouse-lifecycle`,
+    `analytical-ledger-facts` y `tenant-unit-of-work.integration`.
+- `procurement/procurement.spec.ts:73-79`: crea una empresa en cada `beforeEach`, y su `afterAll`
+  solo cierra la conexión. Lo mismo pasaba en `dashboard-charts`, `overview`, `inventory-posting`,
+  `collections`, `tenant-bookkeeping.provisioner` y `automatic-reminders`. Las otras 21 etiquetas
+  dejaron de una a tres empresas cada una.
+- `workflows/approval-flow.spec.ts:51-54` y `accounting/ledger-invariants.spec.ts:24`: la empresa
+  tiene un id fijo en el archivo, y la suite empieza borrando ese id (`:125`, `:91`) por si la
+  ejecución anterior lo dejó. Ese borrado al empezar escondía la fuga. Además, dos ejecuciones a la
+  vez se borraban la empresa la una a la otra.
+- `ai/engine/ai-run-notifier.spec.ts:55`: `DELETE FROM organizations … .catch(() => undefined)`. Si
+  el borrado fallaba, nadie lo sabía.
+- Cada suite creaba la empresa a su manera: `INSERT` en SQL, `getRepository(Organization).save`, o
+  `create` con columnas distintas. **Seis suites fallaban desde L-9 (`fadb7d01`)** porque creaban
+  empresas sin país: `exchange-rates`, `number-series.service`, `documents`, `fiscal-calendar`,
+  `stock-ledger` y `pos-branch-scope`. La batería de L-9 no las corrió; lo dije entonces como
+  verificado y no lo estaba.
+- Una de esas empresas abandonadas descubrió F-32: no se podía borrar.
+
+**Corrección de raíz.**
+
+- `createTestOrganization(db.admin, etiqueta, { country, inTenantOf, taxId, booksLanguage,
+  timezone, address, industry })` es la única forma de crear una empresa en una suite. Escribe la
+  fila en una sola sentencia `INSERT`, con el huso del país si no se da otro.
+- `deleteTestOrganizations` y `dropTestOrganization` lanzan cuando la conexión está cerrada:
+  «The data source is closed, so N company (ids) would be left behind: delete every company first
+  (deleteTestOrganizations), then close it once.»
+- `jest.global-setup.cts` guarda los ids de las empresas que hay al empezar (`jest.test-database.cts`,
+  en el global que Jest comparte entre `globalSetup` y `globalTeardown`).
+  `jest.global-teardown.cts` compara al terminar y falla la ejecución si queda alguna empresa
+  nueva, agrupada por etiqueta. Compara ids y no fechas, porque hay suites que fechan sus empresas
+  un año atrás.
+- Las 90 suites afectadas:
+  - crean con la fábrica;
+  - borran todo lo que crean (en `afterEach` si crean en `beforeEach`), antes de cerrar y una sola
+    vez;
+  - sortean sus ids por ejecución (`randomUUID()`), incluidas `approval-flow` y `ledger-invariants`.
+  - `ai-run-notifier` ya no calla el error del borrado.
+- `docs/arquitectura/guias/pruebas-multi-tenant.md`, regla 9.
+
+**Guarda.**
+
+- El detector del final de la ejecución.
+- `verify:app-role-suites` rechaza una suite que crea una empresa por su cuenta:
+  - `INSERT INTO organizations (`;
+  - `save`, `insert` o `create` de la entidad `Organization`;
+  - `.into(Organization)`.
+- Si el `INSERT` es lo que se prueba, la suite lo declara (`// F-31: inserts companies itself —
+  <motivo>`), y el verificador la lista en cada ejecución. Hoy solo `control-plane.spec.ts`, que
+  prueba el trigger que coloca a cada empresa en su inquilino.
+- Contra la versión de `c01b7ea9` de `procurement.spec.ts`, el verificador sale con 1.
+
+**Pruebas.**
+
+- Las 208 suites de base de datos, con `-w 3`: **208/208, 1891/1891**. El detector no encontró
+  ninguna empresa nueva y virtex_test terminó con 0 empresas. Antes de esta ejecución se borraron
+  las 2482 que quedaban (`DELETE 2482`, con la autorización de retención fiscal). Ese borrado solo
+  fue posible después de F-32.
+- La misma ejecución con las suites de `c01b7ea9` y el detector y el rechazo ya puestos:
+  - fallan 12 suites y 76 pruebas: las seis de L-9 y las seis que cerraban antes de borrar, ahora
+    rechazadas;
+  - quedan 152 empresas.
+- Las 13 suites corregidas primero (las seis de L-9 y las siete de cierre o doble borrado): 13/13,
+  116/116, detector en silencio.
+- `verify:app-role-suites`: pasa; con `procurement.spec.ts` de `c01b7ea9` sale con 1.
+- `verify:boundaries` baja de 697 a 674. Los specs ya no importan la entidad privada `Organization`
+  de otro módulo para crear su empresa, y el baseline queda fijado en 674.
+- Pasan `tsc` de la aplicación y de los specs, `architecture-docs`, `cited-paths`, `tenant-scope`,
+  `data-access`, `identity-writes`, `function-bodies`, `role-assignment`, `governance`,
+  `typescript-prose` y `security`.
+
+Estado: I · P · PG. Pendiente: CI.
+
 ## F-32 · No se podía borrar una empresa que hubiera contabilizado un ajuste de inventario
 
 **Evidencia** (en `c01b7ea9`, sobre virtex_test migrada):

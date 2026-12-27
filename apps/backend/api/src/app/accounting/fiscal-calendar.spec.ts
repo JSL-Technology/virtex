@@ -1,8 +1,13 @@
 import { Repository } from 'typeorm';
-import { Organization } from '../organizations/entities/organization.entity';
 import { FiscalYear } from './entities/fiscal-year.entity';
 import { FiscalCalendarService } from './fiscal-calendar.service';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * What "today" and "this year" mean for a tenant.
@@ -37,7 +42,6 @@ describeWithDb('fiscal calendar', () => {
 
   let db: AppRoleHarness;
   let calendar: Pick<FiscalCalendarService, 'today' | 'fiscalYearContaining' | 'defaultPeriod' | 'resolvePeriod'>;
-  let organizations: Repository<Organization>;
   let fiscalYears: Repository<FiscalYear>;
 
   const created: string[] = [];
@@ -45,7 +49,6 @@ describeWithDb('fiscal calendar', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    organizations = db.admin.getRepository(Organization);
     fiscalYears = db.admin.getRepository(FiscalYear);
     // Firma actual: el servicio dejó de recibir el repositorio de empresas cuando la separación
     // modular de septiembre lo movió aquí desde `shared/` — lee el inquilino por el DataSource.
@@ -62,30 +65,23 @@ describeWithDb('fiscal calendar', () => {
   });
 
   afterAll(async () => {
-    if (created.length) {
-      await db.admin
-        .createQueryBuilder()
-        .delete()
-        .from(Organization)
-        .whereInIds(created)
-        .execute();
-    }
+    await deleteTestOrganizations(db?.admin, ...created);
     await db?.close();
   });
 
-  /** A tenant in a named zone, with an optional fiscal year. */
+  /**
+   * A tenant in a named zone, with an optional fiscal year: a Dominican company unless the test
+   * names another market, from the suites' one factory. Written here by hand with no country, it
+   * stopped every test once the country became required (L-9).
+   */
   async function tenant(options: {
     timezone?: string;
     country?: string;
     year?: { startDate: string; endDate: string };
   }): Promise<string> {
-    const organization = await organizations.save(
-      organizations.create({
-        legalName: `Calendario ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: options.timezone ?? 'UTC',
-        country: options.country ?? null,
-      } as Partial<Organization>),
-    );
+    const organization = {
+      id: await createTestOrganization(db.admin, 'Calendario', { country: options.country ?? 'DO', timezone: options.timezone ?? 'UTC' }),
+    };
     created.push(organization.id);
 
     if (options.year) {

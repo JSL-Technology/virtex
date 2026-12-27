@@ -1,9 +1,14 @@
 import { DataSource, EntityManager } from 'typeorm';
-import { Organization } from '../../organizations/entities/organization.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { User, UserStatus } from '../entities/user.entity/user.entity';
 import { replaceRolesInOrganization, saveIdentity } from './identity-writes';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 /**
  * Against a real Postgres, because the defect lived in how TypeORM synchronises a `ManyToMany`,
@@ -20,8 +25,10 @@ describeWithDb('identity writes', () => {
   // signup and administration write them; organizations and identities are global.
   let db: AppRoleHarness;
   let ds: DataSource;
-  let orgA: Organization;
-  let orgB: Organization;
+  let orgA: { id: string };
+  let orgB: { id: string };
+  /** Every company the suite created: none was ever deleted (F-31). */
+  const created: string[] = [];
   let roleA: Role;
   let roleB: Role;
   let roleB2: Role;
@@ -50,8 +57,9 @@ describeWithDb('identity writes', () => {
     ({ app: ds } = db);
 
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    orgA = await ds.getRepository(Organization).save({ country: 'DO', legalName: `IW A ${stamp}` } as Organization);
-    orgB = await ds.getRepository(Organization).save({ country: 'DO', legalName: `IW B ${stamp}` } as Organization);
+    orgA = { id: await createTestOrganization(db.admin, 'IW A') };
+    orgB = { id: await createTestOrganization(db.admin, 'IW B') };
+    created.push(orgA.id, orgB.id);
     roleA = await db.asTenant(orgA.id, (m) =>
       m.getRepository(Role).save({ name: `Admin A ${stamp}`, permissions: ['*'], organizationId: orgA.id } as Role),
     );
@@ -64,6 +72,7 @@ describeWithDb('identity writes', () => {
   });
 
   afterAll(async () => {
+    await deleteTestOrganizations(db?.admin, ...created);
     await db?.close();
   });
 
@@ -155,7 +164,8 @@ describeWithDb('identity writes', () => {
 
     const stranger = await db.admin.manager.findOneByOrFail(User, { id: person.id });
     stranger.firstName = 'Changed';
-    const other = await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `IW C ${Date.now()}` } as Organization);
+    const other = { id: await createTestOrganization(db.admin, 'IW C') };
+    created.push(other.id);
     await expect(db.asTenant(other.id, (m) => saveIdentity(m, stranger))).rejects.toThrow(/is not one this unit of work reads/);
     expect((await db.admin.query(`SELECT "firstName" FROM users WHERE id = $1`, [person.id]))[0].firstName).toBe('Ana');
   });

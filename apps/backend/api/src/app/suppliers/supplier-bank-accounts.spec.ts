@@ -1,6 +1,7 @@
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -26,7 +27,7 @@ describeWithDb('SupplierBankAccountsService', () => {
     [{ id: supplierId }] = await db.admin.query(`INSERT INTO suppliers (organization_id, name) VALUES ($1, 'QA Banco') RETURNING id`, [org]);
   });
   afterAll(async () => {
-    await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [other]);
+    await deleteTestOrganizations(db?.admin, other);
     await dropTestOrganization(db.admin, org);
     await db?.close();
   });

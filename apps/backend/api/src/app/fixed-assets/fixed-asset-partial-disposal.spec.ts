@@ -35,6 +35,7 @@ import { resolvePaging } from '../common/pagination';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -145,7 +146,7 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
 
   afterAll(async () => {
     if (!db?.admin.isInitialized) return;
-    await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [organizationId]);
+    await deleteTestOrganizations(db?.admin, organizationId);
     await db?.close();
   });
 

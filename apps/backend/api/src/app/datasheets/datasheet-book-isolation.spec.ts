@@ -8,6 +8,7 @@ import { CreateDatasheetBookDto, UpdateDatasheetBookDto } from './dto/datasheet-
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   newId,
   openAppRoleHarness,
@@ -72,7 +73,7 @@ describeWithDb('datasheet books across tenants', () => {
   afterAll(async () => {
     await db.admin.query(`DELETE FROM datasheet_books WHERE organization_id IN ($1, $2)`, [orgA, orgB]);
     await db.admin.query(`DELETE FROM user_organizations WHERE user_id IN ($1, $2)`, [userA.id, userB.id]);
-    await db.admin.query(`DELETE FROM organizations WHERE id IN ($1, $2)`, [orgA, orgB]);
+    await deleteTestOrganizations(db?.admin, orgA, orgB);
     await db.admin.query(`DELETE FROM users WHERE id IN ($1, $2)`, [userA.id, userB.id]);
     await db?.close();
   });

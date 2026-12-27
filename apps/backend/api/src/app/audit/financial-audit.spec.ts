@@ -1,4 +1,3 @@
-import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { BankAccount } from '../treasury/entities/bank-account.entity';
 import { Budget } from '../budgets/entities/budget.entity';
@@ -11,6 +10,8 @@ import { SecurityPolicyService } from '../auth/security-policy/security-policy.s
 import { setCompanySettings } from '../common/database/testing/company-settings';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -51,19 +52,12 @@ describeWithDb('the financial audit trail', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Auditoría ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Auditoría');
   });
 
   afterEach(async () => {
     if (organizationId) {
-      await db.admin.getRepository(Organization).delete({ id: organizationId });
+      await deleteTestOrganizations(db?.admin, organizationId);
     }
   });
 

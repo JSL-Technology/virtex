@@ -1,4 +1,3 @@
-import { Organization } from '../organizations/entities/organization.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { Product, ProductKind, ProductStatus } from '../inventory/entities/product.entity';
@@ -9,6 +8,8 @@ import {
 import { DashboardChartsService } from './dashboard-charts.service';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -40,15 +41,11 @@ describeWithDb('dashboard charts', () => {
     await db?.close();
   });
 
+  // One company per test, deleted after it: none was ever deleted, and every run left them behind (F-31).
+  afterEach(() => deleteTestOrganizations(db?.admin, organizationId));
+
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `DC ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'DC');
 
     const customer = await db.admin.getRepository(Customer).save(
       db.uow.getRepository(Customer).create({

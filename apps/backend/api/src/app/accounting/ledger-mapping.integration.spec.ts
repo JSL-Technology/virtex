@@ -7,6 +7,7 @@ import { CreateOrUpdateLedgerMapDto } from './dto/ledger-mapping.dto';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -56,7 +57,7 @@ describeWithDb('ledger mapping rules (FIN-AC-05)', () => {
   });
 
   afterAll(async () => {
-    if (db?.admin.isInitialized && otherOrganizationId) await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [otherOrganizationId]);
+    await deleteTestOrganizations(db?.admin, otherOrganizationId);
     await dropTestOrganization(db.admin, organizationId);
   });
 

@@ -1,6 +1,7 @@
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -56,7 +57,7 @@ describeWithDb('PaymentTermsService', () => {
     });
   });
   afterAll(async () => {
-    await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [other]);
+    await deleteTestOrganizations(db?.admin, other);
     await dropTestOrganization(db.admin, org);
   });
 

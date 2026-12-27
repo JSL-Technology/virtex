@@ -2,7 +2,6 @@ import { setCompanySettings } from '../common/database/testing/company-settings'
 import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { ConflictException } from '@nestjs/common';
-import { Organization } from '../organizations/entities/organization.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
 import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
@@ -12,6 +11,8 @@ import { GoodsReceiptsService } from './goods-receipts.service';
 import { GoodsReceiptStatus } from './entities/purchase-order-receipt.entity';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -74,17 +75,13 @@ describeWithDb('purchasing', () => {
     await db?.close();
   });
 
+  // One company per test, deleted after it: none was ever deleted, and every run left them behind (F-31).
+  afterEach(() => deleteTestOrganizations(db?.admin, organizationId));
+
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        legalName: `PU ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-        // A company in a country: a purchase is priced at the rates in force there (ARQ-05), and
-        // the 18 % these orders carry is the Dominican standard rate.
-        country: 'DO',
-      }),
-    );
-    organizationId = org.id;
+    // A company in a country: a purchase is priced at the rates in force there (ARQ-05), and
+    // the 18 % these orders carry is the Dominican standard rate.
+    organizationId = await createTestOrganization(db.admin, 'PU');
     await stateTestBooksCurrency(db.uow, organizationId, 'USD');
 
     const supplier = await db.admin.getRepository(Supplier).save(

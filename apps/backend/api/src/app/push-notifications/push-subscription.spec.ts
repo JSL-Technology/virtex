@@ -7,6 +7,7 @@ import { PushSubscription } from './entities/push-subscription.entity';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -109,7 +110,7 @@ describeWithDb('push subscriptions in the database', () => {
 
   afterAll(async () => {
     if (users.length) await admin.query(`DELETE FROM users WHERE id = ANY($1)`, [users]);
-    if (otherCompany) await admin.query(`DELETE FROM organizations WHERE id = $1`, [otherCompany]);
+    await deleteTestOrganizations(admin, otherCompany);
     await dropTestOrganization(admin, company);
     await db?.close();
   });

@@ -4,6 +4,7 @@ import { AccountDeterminationRegistry } from '../../contracts/accounting/account
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -59,7 +60,7 @@ describeWithDb('account determination: the settings column, else the chart role'
 
   afterAll(async () => {
     if (db?.admin.isInitialized && otherOrganizationId) {
-      await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [otherOrganizationId]);
+      await deleteTestOrganizations(db?.admin, otherOrganizationId);
     }
     await dropTestOrganization(db.admin, organizationId);
   });

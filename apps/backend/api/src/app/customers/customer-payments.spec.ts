@@ -2,7 +2,6 @@ import { setCompanySettings } from '../common/database/testing/company-settings'
 import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
@@ -43,6 +42,7 @@ import {
 } from '../treasury/entities/bank-account.entity';
 import {
   AppRoleHarness,
+  createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
@@ -121,14 +121,7 @@ describeWithDb('customer collections', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `AR ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'AR');
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({

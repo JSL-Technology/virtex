@@ -37,6 +37,7 @@ import { ReconciliationRule, RuleAction, RuleConditionField, RuleConditionOperat
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
 import {
   AppRoleHarness,
+  createTestOrganization,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -105,14 +106,7 @@ describeWithDb('bank reconciliation', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `REC ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'REC');
     await stateTestBooksCurrency(db.uow, organizationId, 'DOP');
 
     const ledger = await db.admin.getRepository(Ledger).save(
@@ -307,13 +301,7 @@ describeWithDb('bank reconciliation', () => {
 
     it('refuses a bank account belonging to another tenant', () =>
       db.asTenant(organizationId, async () => {
-        const other = await db.admin.getRepository(Organization).save(
-          db.uow.getRepository(Organization).create({
-            country: 'DO',
-            legalName: `REC other ${Date.now()}`,
-            timezone: 'America/Santo_Domingo',
-          }),
-        );
+        const other = { id: await createTestOrganization(db.admin, 'REC other') };
         await stateTestBooksCurrency(db.uow, other.id, 'DOP');
         await expect(
           reconciliation.importStatement(
@@ -497,13 +485,7 @@ describeWithDb('bank reconciliation', () => {
 
     it('refuses a target account from another tenant', () =>
       db.asTenant(organizationId, async () => {
-        const other = await db.admin.getRepository(Organization).save(
-          db.uow.getRepository(Organization).create({
-            country: 'DO',
-            legalName: `REC other ${Date.now()}`,
-            timezone: 'America/Santo_Domingo',
-          }),
-        );
+        const other = { id: await createTestOrganization(db.admin, 'REC other') };
         await stateTestBooksCurrency(db.uow, other.id, 'DOP');
         const foreign = await db.admin.getRepository(Account).save(
           db.uow.getRepository(Account).create({
@@ -598,13 +580,7 @@ describeWithDb('bank reconciliation', () => {
 
     it("refuses to touch another tenant's ledger line", () =>
       db.asTenant(organizationId, async () => {
-        const other = await db.admin.getRepository(Organization).save(
-          db.uow.getRepository(Organization).create({
-            country: 'DO',
-            legalName: `REC other ${Date.now()}`,
-            timezone: 'America/Santo_Domingo',
-          }),
-        );
+        const other = { id: await createTestOrganization(db.admin, 'REC other') };
         await stateTestBooksCurrency(db.uow, other.id, 'DOP');
         const otherLedger = await db.admin.getRepository(Ledger).save(
           db.uow.getRepository(Ledger).create({

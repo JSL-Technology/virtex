@@ -30,6 +30,7 @@ import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -151,7 +152,7 @@ describeWithDb('fixed-asset transaction currency', () => {
 
   afterAll(async () => {
     if (!db?.admin.isInitialized) return;
-    await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [organizationId]);
+    await deleteTestOrganizations(db?.admin, organizationId);
     await db.admin.query(`DELETE FROM exchange_rate WHERE "fromCurrency" IN ('QQD', 'QQE')`);
     await db?.close();
   });

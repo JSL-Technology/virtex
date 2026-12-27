@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -67,7 +68,7 @@ describeWithDb('notification row-level security', () => {
     if (db) {
       await db.admin.query(`DELETE FROM notification WHERE "userId" = ANY($1)`, [[alice, bob].filter(Boolean)]);
       await db.admin.query(`DELETE FROM users WHERE id = ANY($1)`, [[alice, bob].filter(Boolean)]);
-      await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [companyB]);
+      await deleteTestOrganizations(db?.admin, companyB);
       await dropTestOrganization(db.admin, companyA);
       await db.close();
     }

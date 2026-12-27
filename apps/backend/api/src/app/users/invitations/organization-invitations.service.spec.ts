@@ -10,7 +10,13 @@ import { RolesService } from '../../roles/roles.service';
 import { User, UserStatus } from '../entities/user.entity/user.entity';
 import { OrganizationInvitationsService } from './organization-invitations.service';
 import { expectLocalizedError } from '../../i18n/testing/expect-localized-error';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 import { AddressedPerson, PeopleDirectory } from '../persistence/people-directory';
 
 /**
@@ -29,8 +35,8 @@ describeWithDb('OrganizationInvitationsService', () => {
   let db: AppRoleHarness;
   let service: Pick<OrganizationInvitationsService, 'invite' | 'revoke' | 'listReceived' | 'accept' | 'decline'>;
   let mail: { sendOrganizationInvitationEmail: jest.Mock };
-  let orgA: Organization;
-  let orgB: Organization;
+  let orgA: { id: string };
+  let orgB: { id: string };
   let adminRoleB: Role;
   let viewerRoleB: Role;
   let inviter: User;
@@ -74,8 +80,8 @@ describeWithDb('OrganizationInvitationsService', () => {
       decline: (id, userId) => asAddressee(userId, () => invitations.decline(id, userId)),
     };
 
-    orgA = await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `INV A ${unique()}` } as Organization);
-    orgB = await db.admin.getRepository(Organization).save({ country: 'DO', legalName: `INV B ${unique()}` } as Organization);
+    orgA = { id: await createTestOrganization(db.admin, 'INV A') };
+    orgB = { id: await createTestOrganization(db.admin, 'INV B') };
     adminRoleB = await db.admin.getRepository(Role).save({ name: `Admin ${unique()}`, permissions: ['*'], organizationId: orgB.id } as Role);
     viewerRoleB = await db.admin.getRepository(Role).save({ name: `Viewer ${unique()}`, permissions: ['invoices:read'], organizationId: orgB.id } as Role);
 
@@ -87,6 +93,8 @@ describeWithDb('OrganizationInvitationsService', () => {
   });
 
   afterAll(async () => {
+    // Every company the suite created, then the data source once: none was ever deleted (F-31).
+    await deleteTestOrganizations(db?.admin, orgA?.id, orgB?.id);
     await db?.close();
   });
 

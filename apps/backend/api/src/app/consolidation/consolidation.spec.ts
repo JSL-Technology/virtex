@@ -36,7 +36,13 @@ import { I18nService } from '../i18n/i18n.service';
 import { UnauthorizedException } from '@nestjs/common';
 import { GroupScope } from '../shared/tenancy/group-scope';
 import type { AuthenticatedUser } from '../security/principal';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 import { assignTestTaxId } from '../common/database/testing/test-taxpayer';
 
 /**
@@ -158,17 +164,7 @@ describeWithDb('group consolidation', () => {
     /** A company of that one's group: created in its tenant, as `createSubsidiary` does. */
     groupOf?: string,
   ): Promise<string> {
-    const [placement] = groupOf
-      ? await db.admin.query<Array<{ tenant_id: string }>>(`SELECT "tenant_id" FROM "organizations" WHERE "id" = $1`, [groupOf])
-      : [];
-    const org = await db.admin.getRepository(Organization).save(
-      db.admin.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `${name} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-        ...(placement ? { tenantId: placement.tenant_id } : {}),
-      }),
-    );
+    const org = { id: await createTestOrganization(db.admin, name, { inTenantOf: groupOf }) };
 
     await db.admin.getRepository(Ledger).save(
       db.admin.getRepository(Ledger).create({
@@ -739,13 +735,7 @@ describeWithDb('group consolidation', () => {
    * refuses a member list naming another customer's company (`group-scope.spec.ts`).
    */
   it('never reaches a subsidiary that lives under another customer, with a person or without one', async () => {
-    const stranger = await db.admin.getRepository(Organization).save(
-      db.admin.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Ajena ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
+    const stranger = { id: await createTestOrganization(db.admin, 'Ajena') };
     try {
       await db.admin.getRepository(OrganizationSubsidiary).save({
         parentOrganizationId: parentId,
@@ -767,7 +757,7 @@ describeWithDb('group consolidation', () => {
         expect(result.entities.map((entity) => entity.organizationId)).toContain(subsidiaryId);
       }
     } finally {
-      await db.admin.getRepository(Organization).delete({ id: stranger.id });
+      await deleteTestOrganizations(db?.admin, stranger.id);
     }
   });
 });

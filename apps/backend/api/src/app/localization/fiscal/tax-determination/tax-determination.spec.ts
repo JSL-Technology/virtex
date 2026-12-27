@@ -1,4 +1,3 @@
-import { Organization } from '../../../organizations/entities/organization.entity';
 import {
   JurisdictionLevel,
   SourcingRule,
@@ -8,6 +7,8 @@ import { TenantJurisdictionProvider } from './tenant-jurisdiction.provider';
 import { TaxDeterminationService } from './tax-determination.service';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../../../common/database/testing/integration-db';
@@ -38,18 +39,11 @@ describeWithDb('sales tax determination', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        legalName: `Nexo ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/New_York',
-        country: 'US',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Nexo', { country: 'US', timezone: 'America/New_York' });
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   const register = (row: Partial<TaxJurisdiction>) =>

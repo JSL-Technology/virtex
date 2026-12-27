@@ -36,6 +36,8 @@ import { BankAccount, BankAccountType } from './entities/bank-account.entity';
 import { CreateBankTransferDto } from './dto/create-bank-transfer.dto';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -118,14 +120,7 @@ describeWithDb('treasury', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `TR ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'TR');
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({
@@ -287,14 +282,12 @@ describeWithDb('treasury', () => {
     it('keeps each tenant\'s import to itself', () =>
       db.asTenant(organizationId, async () => {
         await setCountry('DO');
-        const other = await db.admin.getRepository(Organization).save(
-          db.uow.getRepository(Organization).create({ legalName: `TR other ${Date.now()}`, timezone: 'America/Santo_Domingo', country: 'DO' }),
-        );
+        const other = { id: await createTestOrganization(db.admin, 'TR other') };
         // The other company imports in its own unit of work, as its own request would.
         await db.asTenant(other.id, () => banks.importReference(other.id));
         await expect(banks.referenceStatus(organizationId)).resolves.toMatchObject({ missing: 43 });
         await db.admin.getRepository(Bank).delete({ organizationId: other.id });
-        await db.admin.getRepository(Organization).delete({ id: other.id });
+        await deleteTestOrganizations(db?.admin, other.id);
       }));
 
     it('refuses a retired BIC on create and on change, naming the successor when there is one', () =>
@@ -323,13 +316,7 @@ describeWithDb('treasury', () => {
   describe('bank accounts', () => {
     it('refuses a control account that belongs to another tenant', () =>
       db.asTenant(organizationId, async () => {
-        const other = await db.admin.getRepository(Organization).save(
-          db.uow.getRepository(Organization).create({
-            country: 'DO',
-            legalName: `TR other ${Date.now()}`,
-            timezone: 'America/Santo_Domingo',
-          }),
-        );
+        const other = { id: await createTestOrganization(db.admin, 'TR other') };
         const foreign = await db.admin.getRepository(Account).save(
           db.uow.getRepository(Account).create({
             organizationId: other.id,
@@ -345,7 +332,7 @@ describeWithDb('treasury', () => {
 
         await expect(openAccount({ glAccountId: foreign.id } as never)).rejects.toThrow();
 
-        await db.admin.getRepository(Organization).delete({ id: other.id });
+        await deleteTestOrganizations(db?.admin, other.id);
       }));
 
     it('refuses a grouping account, which cannot take movements', () =>
@@ -459,17 +446,11 @@ describeWithDb('treasury', () => {
     it('does not find another tenant\'s bank account', () =>
       db.asTenant(organizationId, async () => {
         const saved = await openAccount();
-        const other = await db.admin.getRepository(Organization).save(
-          db.uow.getRepository(Organization).create({
-            country: 'DO',
-            legalName: `TR other ${Date.now()}`,
-            timezone: 'America/Santo_Domingo',
-          }),
-        );
+        const other = { id: await createTestOrganization(db.admin, 'TR other') };
 
         await expect(treasury.findBankAccount(saved.id, other.id)).rejects.toThrow();
 
-        await db.admin.getRepository(Organization).delete({ id: other.id });
+        await deleteTestOrganizations(db?.admin, other.id);
       }));
   });
 
@@ -1180,13 +1161,7 @@ describeWithDb('treasury', () => {
           ACTOR,
         );
 
-        const other = await db.admin.getRepository(Organization).save(
-          db.uow.getRepository(Organization).create({
-            country: 'DO',
-            legalName: `TR other ${Date.now()}`,
-            timezone: 'America/Santo_Domingo',
-          }),
-        );
+        const other = { id: await createTestOrganization(db.admin, 'TR other') };
 
         const mine = await treasury.findAllTransfers(organizationId);
         expect(mine.rows).toHaveLength(1);
@@ -1196,7 +1171,7 @@ describeWithDb('treasury', () => {
         expect(theirs.rows).toHaveLength(0);
         expect(theirs.total).toBe(0);
 
-        await db.admin.getRepository(Organization).delete({ id: other.id });
+        await deleteTestOrganizations(db?.admin, other.id);
       }));
 
     /**

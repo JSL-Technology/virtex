@@ -1,4 +1,3 @@
-import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { Product } from '../inventory/entities/product.entity';
@@ -7,9 +6,10 @@ import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import { ProfitabilityService } from './profitability.service';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
-  deleteTestOrganizations,
 } from '../common/database/testing/integration-db';
 import { stateTestBooksCurrency } from '../organizations/contracts/organization-settings.testing';
 
@@ -45,14 +45,7 @@ describeWithDb('profitability', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Margen ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Margen');
 
     await db.admin.getRepository(OrganizationSettings).save(
       db.uow.getRepository(OrganizationSettings).create({ organizationId, baseCurrency: 'DOP' }),
@@ -89,7 +82,7 @@ describeWithDb('profitability', () => {
     // A plain tenant delete. It used to fail here — `invoice_line_item.productId` was `RESTRICT`,
     // so a tenant that had invoiced a stocked product could not be removed at all. See
     // `database/tenant-deletion.spec.ts`.
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   let invoiceCounter = 0;
@@ -361,13 +354,7 @@ describeWithDb('profitability', () => {
     await issue({ issueDate: '2026-03-10', quantity: 10, lineSubtotal: 10_000, unitCost: 600 });
 
     // The other company is a fixture: the application neither creates nor deletes one here.
-    const other = await db.admin.getRepository(Organization).save(
-      db.admin.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Otra ${Date.now()}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
+    const other = { id: await createTestOrganization(db.admin, 'Otra') };
     await stateTestBooksCurrency(db.uow, other.id, 'DOP');
     try {
       // In the other company's own unit of work: none of this company's documents.

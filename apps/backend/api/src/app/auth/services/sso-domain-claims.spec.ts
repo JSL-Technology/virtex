@@ -3,7 +3,6 @@ import { promises as dns } from 'dns';
 import { ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
-import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationDomain } from '../../organizations/entities/organization-domain.entity';
 import { IdentityProvider } from '../entities/identity-provider.entity';
 import { SsoAdminService, PENDING_DOMAIN_CLAIM_TTL_MS } from './sso-admin.service';
@@ -11,7 +10,13 @@ import {
   DOMAIN_REVERIFY_FAILURE_THRESHOLD,
   SsoDomainReverificationService,
 } from './sso-domain-reverification.service';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
@@ -35,8 +40,10 @@ describeWithDb('SSO domain claims', () => {
   let owner: DataSource;
   let admin: SsoAdminService;
   let reverify: SsoDomainReverificationService;
-  let orgA: Organization;
-  let orgB: Organization;
+  let orgA: { id: string };
+  let orgB: { id: string };
+  /** Every company the suite created: none was ever deleted (F-31). */
+  const created: string[] = [];
   const txt = jest.spyOn(dns, 'resolveTxt');
 
   const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -48,8 +55,9 @@ describeWithDb('SSO domain claims', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     ({ app: ds, admin: owner } = db);
-    orgA = await owner.getRepository(Organization).save({ country: 'DO', legalName: `DOM A ${unique()}` } as Organization);
-    orgB = await owner.getRepository(Organization).save({ country: 'DO', legalName: `DOM B ${unique()}` } as Organization);
+    orgA = { id: await createTestOrganization(db.admin, 'DOM A') };
+    orgB = { id: await createTestOrganization(db.admin, 'DOM B') };
+    created.push(orgA.id, orgB.id);
 
     const uow = new TenantUnitOfWork(ds);
     admin = new SsoAdminService(
@@ -69,6 +77,7 @@ describeWithDb('SSO domain claims', () => {
 
   afterAll(async () => {
     txt.mockRestore();
+    await deleteTestOrganizations(db?.admin, ...created);
     await db?.close();
   });
 
@@ -124,7 +133,8 @@ describeWithDb('SSO domain claims', () => {
   describe('daily re-verification', () => {
     async function verifiedClaimWithIdp() {
       const domain = aDomain();
-      const org = await owner.getRepository(Organization).save({ country: 'DO', legalName: `DOM R ${unique()}` } as Organization);
+      const org = { id: await createTestOrganization(db.admin, 'DOM R') };
+      created.push(org.id);
       const claim = await db.asTenant(org.id, () => admin.addDomain(org.id, domain));
       publish(claim.dnsRecord.value);
       await db.asTenant(org.id, () => admin.verifyDomain(org.id, claim.id));

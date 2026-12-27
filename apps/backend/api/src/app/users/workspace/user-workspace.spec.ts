@@ -4,6 +4,8 @@ import { UserWorkspace } from './user-workspace.entity';
 import { UserWorkspaceService, WorkspaceConflict, WorkspaceRead } from './user-workspace.service';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
@@ -49,22 +51,18 @@ describeWithDb('el espacio de trabajo guardado en el servidor', () => {
     // en la base tampoco — una base recién migrada, o una suite que corre antes que ninguna otra
     // haya sembrado datos, no tiene ninguna, y el INSERT fallaba con user_id en null.
     const suffix = randomUUID();
-    const [org] = await db.admin.query(
-      `INSERT INTO organizations (legal_name, slug, country) VALUES ($1, $2, 'DO') RETURNING id`,
-      [`Workspace Test Org ${suffix}`, `workspace-test-${suffix}`],
-    );
     const [user] = await db.admin.query(
       `INSERT INTO users ("firstName", "lastName", email) VALUES ($1, $2, $3) RETURNING id`,
       ['Workspace', 'Test', `workspace-test-${suffix}@example.invalid`],
     );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Workspace Test Org');
     userId = user.id;
   });
 
   afterAll(async () => {
     if (userId && organizationId) await db.asTenant(organizationId, () => service.forget(userId, organizationId));
     if (userId) await db.admin.query(`DELETE FROM users WHERE id = $1`, [userId]);
-    if (organizationId) await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [organizationId]);
+    await deleteTestOrganizations(db?.admin, organizationId);
     await db?.close();
   });
 

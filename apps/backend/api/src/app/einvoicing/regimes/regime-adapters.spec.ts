@@ -22,6 +22,7 @@ import { AfipRegimeAdapter } from './ar/afip.adapter';
 import { FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types';
 import {
   AppRoleHarness,
+  createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
@@ -92,17 +93,12 @@ describeWithDb('the six regime adapters', () => {
   afterEach(() => deleteTestOrganizations(db?.admin, organizationId));
 
   beforeEach(async () => {
-    const organization = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        // A Colombian issuer, as its NIT and its clock say; each adapter is handed the market it serves.
-        country: 'CO',
-        legalName: `Emisor ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        address: 'Av. Siempre Viva 742',
-        timezone: 'America/Bogota',
-        industry: 'Comercio',
-      }),
-    );
-    organizationId = organization.id;
+    // A Colombian issuer, as its NIT and its clock say; each adapter is handed the market it serves.
+    organizationId = await createTestOrganization(db.admin, 'Emisor', {
+      country: 'CO',
+      address: 'Av. Siempre Viva 742',
+      industry: 'Comercio',
+    });
     // A NIT of its own, drawn for this test: a fixed one collides with any other company holding it.
     await assignTestTaxId(db.admin, organizationId, { country: 'CO' });
 

@@ -3,7 +3,6 @@ import { JournalQueryService } from '../journal-entries/services/journal-query.s
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from './entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
@@ -29,6 +28,7 @@ import { LedgersService } from './ledgers.service';
 import { JournalReportDto } from '../journal-entries/dto/journal-report.dto';
 import {
   AppRoleHarness,
+  createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
@@ -106,14 +106,7 @@ describeWithDb('general ledger and daybook', () => {
 
   beforeEach(async () => {
     approvalRequired = false;
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Mayor ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Mayor');
 
     const saved = await db.admin.getRepository(Ledger).save([
       {
@@ -182,7 +175,7 @@ describeWithDb('general ledger and daybook', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   const post = (
@@ -388,13 +381,7 @@ describeWithDb('general ledger and daybook', () => {
   it('refuses an account belonging to another tenant', () =>
     db.asTenant(organizationId, async () => {
       // Another company is made and dropped as provisioning does, not by the application role.
-      const other = await db.admin.getRepository(Organization).save(
-        db.admin.getRepository(Organization).create({
-          country: 'DO',
-          legalName: `Otra ${Date.now()}`,
-          timezone: 'America/Santo_Domingo',
-        }),
-      );
+      const other = { id: await createTestOrganization(db.admin, 'Otra') };
       try {
         await expect(
           ledgers.getGeneralLedger(other.id, {

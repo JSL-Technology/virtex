@@ -11,6 +11,7 @@ import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
  * Raw SQL for the invariants, deliberately: the question is what the schema permits whoever writes,
  * not what a service happens to check before it writes.
  */
+// F-31: inserts companies itself — the placement trigger fires on the INSERT, and what it does with one that names a tenant, one that repeats an id and one the application role writes is the subject.
 describeWithDb('control plane', () => {
   jest.setTimeout(120_000);
 

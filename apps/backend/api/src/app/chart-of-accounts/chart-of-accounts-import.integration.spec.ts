@@ -13,6 +13,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -194,7 +195,7 @@ describeWithDb('importing a chart of accounts', () => {
           { key: 'chart_of_accounts.account_segment_structure_has_not_configured' },
         ]);
       } finally {
-        await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [other]);
+        await deleteTestOrganizations(db?.admin, other);
       }
     }));
 

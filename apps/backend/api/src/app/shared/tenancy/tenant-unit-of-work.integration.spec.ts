@@ -6,7 +6,7 @@ import {
   AppRoleHarness,
   createTestOrganization,
   describeWithDb,
-  dropTestOrganization,
+  deleteTestOrganizations,
   openAppRoleHarness,
   openTestDataSource,
 } from '../../common/database/testing/integration-db';
@@ -44,12 +44,12 @@ describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
     ledgers = uow.getRepository(LEDGERS);
   });
 
+  // Both in one call, then the data source once: the first of two `dropTestOrganization` calls
+  // closed it, so the second deleted nothing and that company stayed, run after run (F-31).
   afterAll(async () => {
-    await dropTestOrganization(db.admin, orgA);
-    await dropTestOrganization(db.admin, orgB);
+    await deleteTestOrganizations(db?.admin, orgA, orgB);
+    await db?.close();
   });
-
-  afterAll(() => db?.close());
 
   it('runs with TypeORM untouched', () => {
     expect(Object.getOwnPropertyDescriptor(Repository.prototype, 'manager')).toBeUndefined();

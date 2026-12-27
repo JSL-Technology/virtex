@@ -1,5 +1,4 @@
 import { Readable } from 'stream';
-import { Organization } from '../organizations/entities/organization.entity';
 import { StorageService, StoredFileStream } from '../storage/storage.service';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
 import { sampleDocx } from '../common/uploads/testing/sample-files';
@@ -7,6 +6,8 @@ import { DocumentNode, DocumentNodeKind } from './entities/document-node.entity'
 import { DocumentsService } from './documents.service';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -71,21 +72,16 @@ describeWithDb('document repository', () => {
     await db?.close();
   });
 
+  // Two companies per test, from the suites' one factory, and deleted after it: written here by
+  // hand, without a market, they stopped every test once the country became required (L-9), and
+  // before that none was ever deleted (84 «DOC» and 84 «OTHER» in virtex_test, F-31).
   beforeEach(async () => {
-    const repo = db.uow.getRepository(Organization);
-    const make = async (prefix: string) =>
-      (
-        await repo.save(
-          repo.create({
-            legalName: `${prefix} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-            timezone: 'America/Santo_Domingo',
-          }),
-        )
-      ).id;
-    organizationId = await make('DOC');
-    otherOrganizationId = await make('OTHER');
+    organizationId = await createTestOrganization(db.admin, 'DOC');
+    otherOrganizationId = await createTestOrganization(db.admin, 'OTHER');
     storage.objects.clear();
   });
+
+  afterEach(() => deleteTestOrganizations(db?.admin, organizationId, otherOrganizationId));
 
   it('stores a file and records it where it was filed', () =>
     db.asTenant(organizationId, async () => {

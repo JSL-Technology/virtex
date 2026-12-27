@@ -6,12 +6,16 @@ import { StockTransfersService } from './stock-transfers.service';
 import { StockQueriesService } from './stock-queries.service';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 
 /**
- * Identity rows are created by entity NAME: inventory does not import the organizations module.
+ * Companies come from the suites' one factory (`createTestOrganization`), which knows what a
+ * company must have: written here by entity name without a market, they stopped every test once
+ * the country became required (L-9). Inventory still does not import the organizations module.
  *
  * Stock by warehouse. `products.stock` was one number for the company, changed by editing the
  * product, and sales never wrote the stock ledger — so there was no answer to «how many are in
@@ -40,7 +44,7 @@ describeWithDb('Stock by warehouse', () => {
 
   beforeEach(async () => {
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    organizationId = (await db.admin.getRepository('Organization').save({ legalName: `Almacenes ${stamp}` })).id;
+    organizationId = await createTestOrganization(db.admin, 'Almacenes');
     const warehouses = db.admin.getRepository(Warehouse);
     capital = (await warehouses.save({ organizationId, name: 'Capital', isActive: true, isDefault: true } as Warehouse)).id;
     santiago = (await warehouses.save({ organizationId, name: 'Santiago', isActive: true, isDefault: false } as Warehouse)).id;
@@ -62,7 +66,7 @@ describeWithDb('Stock by warehouse', () => {
     await db.admin.query(`DELETE FROM "stock_movements" WHERE "organization_id" = $1`, [organizationId]);
     await db.admin.query(`DELETE FROM "stock_levels" WHERE "organization_id" = $1`, [organizationId]);
     await db.admin.query(`DELETE FROM "stock_transfers" WHERE "organization_id" = $1`, [organizationId]);
-    await db.admin.getRepository('Organization').delete({ id: organizationId });
+    await deleteTestOrganizations(db.admin, organizationId);
   });
 
   const move = (warehouseId: string, quantity: number, type: 'PURCHASE_RECEIPT' | 'SALE_DISPATCH' = 'PURCHASE_RECEIPT') =>
@@ -177,7 +181,7 @@ describeWithDb('Stock by warehouse', () => {
     ).toBe(capital);
 
     // A company with no warehouse: its own unit of work creates it, as its first document would.
-    const bare = (await db.admin.getRepository('Organization').save({ legalName: `Sin almacenes ${Date.now()}` })).id;
+    const bare = await createTestOrganization(db.admin, 'Sin almacenes');
     const inBare = () => db.asTenant(bare, (manager) => manager.transaction((tx) => ledger.defaultWarehouse(tx, bare)));
     try {
       const created = await inBare();
@@ -186,7 +190,7 @@ describeWithDb('Stock by warehouse', () => {
       expect(again.id).toBe(created.id);
     } finally {
       await db.admin.getRepository(Warehouse).delete({ organizationId: bare });
-      await db.admin.getRepository('Organization').delete({ id: bare });
+      await deleteTestOrganizations(db.admin, bare);
     }
   });
 });

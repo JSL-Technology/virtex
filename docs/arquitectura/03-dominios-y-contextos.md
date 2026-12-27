@@ -98,13 +98,13 @@ La tabla se genera desde `module-boundaries.baseline.json` y las metas desde
 `--update` la regenera al fijar un avance y `--write-doc` la reescribe sin tocar el baseline.
 
 <!-- verify:boundaries:estado — generado por tools/verify/module-boundaries.mjs --write-doc; no editar a mano -->
-Baseline de `verify:boundaries`: 697 violaciones en total, 437 en código de producción. Metas en `tools/verify/module-boundaries.goals.json`.
+Baseline de `verify:boundaries`: 674 violaciones en total, 437 en código de producción. Metas en `tools/verify/module-boundaries.goals.json`.
 
 | Regla | Hoy (producción) | Fin de fase 1 — Fundación de la plataforma (exigible: sin fecha) | Fin de fase 3 — primer vertical (exigible: sin fecha) |
 |---|---|---|---|
-| `forbidden-dependency` | 79 (+82 en pruebas) | 60 | 0 |
+| `forbidden-dependency` | 79 (+80 en pruebas) | 60 | 0 |
 | `module-cycle` | 0 | 0 | 0 |
-| `private-import` | 263 (+175 en pruebas) | 200 | 0 |
+| `private-import` | 263 (+154 en pruebas) | 200 | 0 |
 | `foreign-entity-registration` | 27 | 0 | 0 |
 | `cross-module-transaction` | 31 | 40 | 0 |
 | `forward-ref` | 5 | 0 | 0 |

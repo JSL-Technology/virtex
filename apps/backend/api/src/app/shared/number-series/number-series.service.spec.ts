@@ -1,10 +1,11 @@
-import { Organization } from '../../organizations/entities/organization.entity';
 import { NumberSeries } from './entities/number-series.entity';
 import { NumberSeriesCounter } from './entities/number-series-counter.entity';
 import { NumberSeriesService } from './number-series.service';
 import { numberSeriesFor } from './number-series.testing';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
@@ -23,16 +24,14 @@ describeWithDb('NumberSeriesService', () => {
   let series: NumberSeriesService;
   let organizationId: string;
 
+  // Every company the suite creates, deleted before it closes: it created one or more per test and
+  // deleted none (147 «Numbering» in virtex_test, F-31). From the suites' one factory: written here
+  // by hand, without a market, they stopped every test once the country became required (L-9).
+  const created: string[] = [];
   const newOrganization = async (booksLanguage: 'es' | 'en' | 'pt' = 'es'): Promise<string> => {
-    const repo = db.admin.getRepository(Organization);
-    const org = await repo.save(
-      repo.create({
-        legalName: `Numbering ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-        booksLanguage,
-      } as Partial<Organization>),
-    );
-    return org.id;
+    const id = await createTestOrganization(db.admin, 'Numbering', { booksLanguage });
+    created.push(id);
+    return id;
   };
 
   // Each number is taken in a unit of work of the company it belongs to — a connection of its own,
@@ -46,6 +45,7 @@ describeWithDb('NumberSeriesService', () => {
   });
 
   afterAll(async () => {
+    await deleteTestOrganizations(db?.admin, ...created);
     await db?.close();
   });
 

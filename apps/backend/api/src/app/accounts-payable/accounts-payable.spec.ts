@@ -6,7 +6,6 @@ import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
@@ -48,6 +47,7 @@ import { SupplierStatementService } from './supplier-statement.service';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
 import {
   AppRoleHarness,
+  createTestOrganization,
   deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
@@ -184,17 +184,8 @@ describeWithDb('accounts payable', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        legalName: `AP ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-        // The tenant's country is what selects the withholding scheme. Without it the product
-        // applies nothing, which is correct behaviour and makes this a suite about a tenant in no
-        // country at all.
-        country: 'DO',
-      }),
-    );
-    organizationId = org.id;
+    // A Dominican company: its market is what selects the withholding scheme these bills carry.
+    organizationId = await createTestOrganization(db.admin, 'AP');
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({

@@ -1,3 +1,9 @@
+const { testDatabaseClient, testRunState } =
+  require('./jest.test-database.cts') as {
+    testDatabaseClient: () => import('pg').Client;
+    testRunState: () => { virtexCompaniesBeforeRun?: string[] };
+  };
+
 /**
  * Runs once before the whole backend test run.
  *
@@ -14,7 +20,12 @@
  */
 module.exports = async function globalSetup(): Promise<void> {
   const dbAvailable = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-  if (dbAvailable) return;
+  if (dbAvailable) {
+    // Every company there before the first suite, for `jest.global-teardown.cts`: one there at the
+    // end and not before was left behind by the run (F-31).
+    testRunState().virtexCompaniesBeforeRun = await companiesNow();
+    return;
+  }
 
   const banner = [
     '',
@@ -35,3 +46,16 @@ module.exports = async function globalSetup(): Promise<void> {
   // eslint-disable-next-line no-console
   console.warn(banner);
 };
+
+async function companiesNow(): Promise<string[]> {
+  const client = testDatabaseClient();
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ id: string }>(
+      `SELECT id FROM organizations`,
+    );
+    return rows.map((row) => row.id);
+  } finally {
+    await client.end();
+  }
+}

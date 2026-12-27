@@ -39,6 +39,7 @@ import { toCents } from '../common/money';
 import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import {
   AppRoleHarness,
+  createTestOrganization,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -135,14 +136,7 @@ describeWithDb('the accounting core', () => {
   beforeEach(async () => {
     // A fresh tenant per test. Cascades from `organizations` clear everything below it, so no test
     // can see another's postings and the assertions are about this book alone.
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Prueba ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Prueba');
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({

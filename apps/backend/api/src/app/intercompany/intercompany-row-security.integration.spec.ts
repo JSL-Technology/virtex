@@ -1,6 +1,7 @@
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -36,7 +37,7 @@ describeWithDb('intercompany_transactions row-level security', () => {
   });
 
   afterAll(async () => {
-    for (const id of [sender, receiver, outsider]) await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [id]);
+    await deleteTestOrganizations(db?.admin, sender, receiver, outsider);
     await dropTestOrganization(db.admin, parent);
     await db?.close();
   });

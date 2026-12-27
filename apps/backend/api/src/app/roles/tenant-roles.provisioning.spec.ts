@@ -1,11 +1,16 @@
 import { DataSource } from 'typeorm';
-import { Organization } from '../organizations/entities/organization.entity';
 import { User, UserStatus } from '../users/entities/user.entity/user.entity';
 import { Role } from './entities/role.entity';
 import { RoleEnum } from './enums/role.enum';
 import { DEFAULT_ROLES } from './roles.config';
 import { provisionTenantRoles } from './tenant-roles.provisioning';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * A subsidiary used to be created with no roles, so its creator could switch into it and do
@@ -26,7 +31,7 @@ describeWithDb('provisionTenantRoles', () => {
   });
 
   afterAll(async () => {
-    if (orgs.length) await ds.getRepository(Organization).delete(orgs);
+    await deleteTestOrganizations(db?.admin, ...orgs);
     await db?.close();
   });
 
@@ -44,8 +49,8 @@ describeWithDb('provisionTenantRoles', () => {
 
   it('creates the default roles in the new tenant and makes its creator administrator there only', async () => {
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const home = await ds.getRepository(Organization).save({ country: 'DO', legalName: `Matriz ${stamp}` } as Organization);
-    const created = await ds.getRepository(Organization).save({ country: 'DO', legalName: `Filial ${stamp}` } as Organization);
+    const home = { id: await createTestOrganization(db.admin, 'Matriz') };
+    const created = { id: await createTestOrganization(db.admin, 'Filial') };
     orgs.push(home.id, created.id);
     const homeRole = await ds
       .getRepository(Role)

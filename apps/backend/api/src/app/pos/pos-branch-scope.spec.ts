@@ -6,6 +6,8 @@ import { PosController } from './pos.controller';
 import { BranchScopeInterceptor } from '../organizations/contracts/branch-scope.interceptor';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -16,8 +18,10 @@ import {
  * store could close another store's till by pasting its id. `@BranchScoped` closes that on the
  * route; closing a shift is the case exercised here, through the real controller's metadata.
  *
- * Identity rows are created through the data source by entity NAME: this module may not import
- * the organizations module's entities, and the test should not either.
+ * The company comes from the suites' one factory (`createTestOrganization`), which knows what a
+ * company must have: written here by entity name without a market, it stopped every test once the
+ * country became required (L-9). Other identity rows are created by entity NAME: this module may
+ * not import the organizations module's entities, and the test should not either.
  */
 describeWithDb('Branch scope on actions over one document', () => {
   jest.setTimeout(60_000);
@@ -39,7 +43,7 @@ describeWithDb('Branch scope on actions over one document', () => {
 
   beforeEach(async () => {
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    organizationId = (await db.admin.getRepository('Organization').save({ legalName: `Alcance ${stamp}` })).id;
+    organizationId = await createTestOrganization(db.admin, 'Alcance');
     userId = (
       await db.admin.getRepository('User').save({
         firstName: 'Caja',
@@ -56,7 +60,7 @@ describeWithDb('Branch scope on actions over one document', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository('Organization').delete({ id: organizationId });
+    await deleteTestOrganizations(db.admin, organizationId);
     await db.admin.getRepository('User').delete({ id: userId });
   });
 

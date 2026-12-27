@@ -1,5 +1,11 @@
 import { randomUUID } from 'crypto';
-import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 
 import { UserNavigationFavorite } from './user-navigation-favorite.entity';
 import { MAX_FAVORITES, UserNavigationFavoritesService } from './user-navigation-favorites.service';
@@ -36,14 +42,8 @@ describeWithDb('los favoritos del menú guardados en el servidor', () => {
     };
 
     const suffix = randomUUID();
-    const orgs = await Promise.all(
-      ['a', 'b'].map((tag) =>
-        db.admin.query(`INSERT INTO organizations (legal_name, slug, country) VALUES ($1, $2, 'DO') RETURNING id`, [
-          `Favorites Test Org ${tag} ${suffix}`,
-          `favorites-test-${tag}-${suffix}`,
-        ]),
-      ),
-    );
+    organizationId = await createTestOrganization(db.admin, 'Favorites Test Org a');
+    otherOrganizationId = await createTestOrganization(db.admin, 'Favorites Test Org b');
     const users = await Promise.all(
       ['a', 'b'].map((tag) =>
         db.admin.query(`INSERT INTO users ("firstName", "lastName", email) VALUES ($1, $2, $3) RETURNING id`, [
@@ -53,7 +53,6 @@ describeWithDb('los favoritos del menú guardados en el servidor', () => {
         ]),
       ),
     );
-    [organizationId, otherOrganizationId] = orgs.map(([row]) => row.id);
     [userId, otherUserId] = users.map(([row]) => row.id);
   });
 
@@ -61,9 +60,7 @@ describeWithDb('los favoritos del menú guardados en el servidor', () => {
     for (const id of [userId, otherUserId].filter(Boolean)) {
       await db?.admin.query(`DELETE FROM users WHERE id = $1`, [id]);
     }
-    for (const id of [organizationId, otherOrganizationId].filter(Boolean)) {
-      await db?.admin.query(`DELETE FROM organizations WHERE id = $1`, [id]);
-    }
+    await deleteTestOrganizations(db?.admin, organizationId, otherOrganizationId);
     await db?.close();
   });
 

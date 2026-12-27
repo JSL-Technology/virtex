@@ -2,7 +2,6 @@ import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { ExchangeRate } from '../currencies/entities/exchange-rate.entity';
-import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from './entities/journal.entity';
@@ -19,6 +18,8 @@ import { AuditLog } from '../audit/entities/audit-log.entity';
 import { CreateJournalEntryDto, CreateJournalEntryLineDto } from './dto/create-journal-entry.dto';
 import {
   AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -80,14 +81,7 @@ describeWithDb('journal entry lines in their own currency', () => {
   });
 
   beforeEach(async () => {
-    const org = await db.admin.getRepository(Organization).save(
-      db.uow.getRepository(Organization).create({
-        country: 'DO',
-        legalName: `Divisa ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
+    organizationId = await createTestOrganization(db.admin, 'Divisa');
     await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({ organizationId, name: 'Principal', currency: 'DOP', isDefault: true, isActive: true }),
     );
@@ -118,7 +112,7 @@ describeWithDb('journal entry lines in their own currency', () => {
   });
 
   afterEach(async () => {
-    await db.admin.getRepository(Organization).delete({ id: organizationId });
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   /** A transfer from the peso account into the dollar one: the dollar line states its currency. */

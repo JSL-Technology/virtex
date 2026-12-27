@@ -25,6 +25,7 @@ import { InflationAdjustmentRun, InflationAdjustmentRunStatus } from './entities
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
@@ -181,7 +182,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
   });
 
   afterEach(async () => {
-    await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [organizationId]);
+    await deleteTestOrganizations(db?.admin, organizationId);
   });
 
   function post(

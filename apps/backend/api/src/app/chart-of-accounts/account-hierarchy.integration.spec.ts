@@ -10,6 +10,7 @@ import { JournalQueryService } from '../journal-entries/services/journal-query.s
 import {
   AppRoleHarness,
   createTestOrganization,
+  deleteTestOrganizations,
   describeWithDb,
   dropTestOrganization,
   openAppRoleHarness,
@@ -114,7 +115,7 @@ describeWithDb('the chart of accounts as one tree (FIN-COA-04, FIN-COA-05)', () 
   });
 
   afterAll(async () => {
-    if (db?.admin.isInitialized && organizationId) await db.admin.query(`DELETE FROM organizations WHERE id = $1`, [organizationId]);
+    await deleteTestOrganizations(db?.admin, organizationId);
     if (db?.admin.isInitialized && userId) await db.admin.query(`DELETE FROM users WHERE id = $1`, [userId]);
     await dropTestOrganization(db.admin, undefined);
   });

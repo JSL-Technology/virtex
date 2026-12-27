@@ -76,24 +76,42 @@ function roleStartupOption(role: string): string {
   return `-c role=${role}`;
 }
 
-export async function newId(dataSource: DataSource): Promise<string> {
-  return (await dataSource.query<{ id: string }[]>(`SELECT gen_random_uuid() AS id`))[0].id;
+/**
+ * Whatever runs a statement: a data source, or the manager or query runner of a transaction a test
+ * holds open — a company created inside it is seen by that transaction alone, and goes with it.
+ */
+export interface SqlRunner {
+  query(sql: string, parameters?: unknown[]): Promise<unknown>;
+}
+
+export async function newId(dataSource: SqlRunner): Promise<string> {
+  return ((await dataSource.query(`SELECT gen_random_uuid() AS id`)) as Array<{ id: string }>)[0].id;
 }
 
 /**
- * A fresh company; delete it in `afterAll` with {@link dropTestOrganization}.
+ * A fresh company: the one way a suite creates one (F-31), so that every company has what the
+ * schema requires of it and a suite cannot forget a fact the product added since. Delete each one
+ * the suite created with {@link deleteTestOrganizations} before the data source closes; the run
+ * fails if any is left (`jest.global-teardown.cts`).
  *
  * On its own it is a customer of its own, in a tenant of its own. With `inTenantOf`, it is created in
  * that company's tenant, under the same customer — a company of its group, as a subsidiary is.
  */
 export async function createTestOrganization(
-  dataSource: DataSource,
+  dataSource: SqlRunner,
   label: string,
   options: {
     inTenantOf?: string;
     country?: string;
     /** Its identifier: one drawn for the suite (`common/database/testing/test-taxpayer.ts`), never a fixed one. */
     taxId?: string;
+    /** The language its books are kept in, for a suite whose subject depends on it. */
+    booksLanguage?: string;
+    /** A zone of its own, for a suite about the company's clock; by default its market's. */
+    timezone?: string;
+    /** Where it is registered and what it does, for a suite whose documents print them as the issuer. */
+    address?: string;
+    industry?: string;
   } = {},
 ): Promise<string> {
   const id = await newId(dataSource);
@@ -101,17 +119,27 @@ export async function createTestOrganization(
   // Every company is in a market the catalogue registers (`CompanyCountryIsOneFact1790203700000`):
   // the Dominican Republic unless the suite names another, in that market's clock.
   const country = (options.country ?? 'DO').toUpperCase();
-  const timezone = organizationTimeZone({ country, timezone: null });
+  const timezone = options.timezone ?? organizationTimeZone({ country, timezone: null });
   if (options.inTenantOf) {
-    const [group] = await dataSource.query<Array<{ id: string }>>(`SELECT id FROM organizations WHERE id = $1`, [options.inTenantOf]);
+    const [group] = (await dataSource.query(`SELECT id FROM organizations WHERE id = $1`, [options.inTenantOf])) as Array<{ id: string }>;
     if (!group) throw new Error(`createTestOrganization: no company ${options.inTenantOf} to place «${label}» in the tenant of`);
   }
   // With no tenant named, `tenant_id` is NULL and `control_plane.place_new_legal_entity` gives the
   // company a tenant of its own, under a customer of its own.
   await dataSource.query(
-    `INSERT INTO organizations (id, legal_name, country, timezone, tax_id, tenant_id)
-     VALUES ($1, $2, $3, $4, $5, (SELECT "tenant_id" FROM organizations WHERE id = $6))`,
-    [id, name, country, timezone, options.taxId ?? null, options.inTenantOf ?? null],
+    `INSERT INTO organizations (id, legal_name, country, timezone, tax_id, books_language, address, industry, tenant_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, (SELECT "tenant_id" FROM organizations WHERE id = $9))`,
+    [
+      id,
+      name,
+      country,
+      timezone,
+      options.taxId ?? null,
+      options.booksLanguage ?? null,
+      options.address ?? null,
+      options.industry ?? null,
+      options.inTenantOf ?? null,
+    ],
   );
   return id;
 }
@@ -121,7 +149,7 @@ export async function createTestOrganization(
  * Call it once, last, in `afterAll`; a suite with several tenants deletes the others first.
  */
 export async function dropTestOrganization(dataSource: DataSource | undefined, id: string | undefined): Promise<void> {
-  if (!dataSource?.isInitialized) return;
+  if (!dataSource?.isInitialized) return refuseToLeaveBehind(id ? [id] : []);
   if (id) await deleteTestOrganizations(dataSource, id);
   await dataSource.destroy();
 }
@@ -136,10 +164,27 @@ export async function dropTestOrganization(dataSource: DataSource | undefined, i
  */
 export async function deleteTestOrganizations(dataSource: DataSource | undefined, ...ids: Array<string | undefined>): Promise<void> {
   const created = ids.filter((id): id is string => Boolean(id));
-  if (!dataSource?.isInitialized || created.length === 0) return;
+  if (created.length === 0) return;
+  if (!dataSource?.isInitialized) return refuseToLeaveBehind(created);
   await purgeFiscalRecords(
     dataSource,
     created.map((id) => [`DELETE FROM organizations WHERE id = $1`, [id]]),
+  );
+}
+
+/**
+ * A company to delete and no open data source to delete it with: it would stay in the database.
+ *
+ * Both used to return in silence here (F-31). A suite that called `dropTestOrganization` once per
+ * company closed the data source on the first call, and every later company stayed behind, run
+ * after run, with nothing failing. With no company to delete, there is nothing to say: the suite's
+ * setup failed before it created one.
+ */
+function refuseToLeaveBehind(ids: string[]): void {
+  if (ids.length === 0) return;
+  throw new Error(
+    `The data source is closed, so ${ids.length} compan${ids.length === 1 ? 'y' : 'ies'} (${ids.join(', ')}) would be left behind: ` +
+      'delete every company first (deleteTestOrganizations), then close it once.',
   );
 }
 
