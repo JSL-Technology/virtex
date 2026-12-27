@@ -16,6 +16,7 @@ import { roundAmount, roundToCurrency } from '../../common/money';
 import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dto';
 import { CustomersService } from '../../customers/customers.service';
 import { AuthorityMessageView, authorityMessagesOf } from '../../markets';
+import { restateInvoiceBalance } from '../contracts/invoice-balance.contract';
 
 /** What the screen offers for a document the authority holds no valid document for. */
 export interface InvoiceRejectionState {
@@ -198,8 +199,6 @@ export class InvoiceRejectionService {
       const entries = await this.posting.postCancellation(invoice, today, manager);
       if (invoice.type === InvoiceType.INVOICE) {
         await this.invoices.returnGoods(invoice, 'invoice_rejection_annulment', manager);
-      } else if (invoice.type === InvoiceType.CREDIT_NOTE) {
-        await this.undoCredit(invoice, organizationId, manager);
       }
 
       invoice.status = InvoiceStatus.VOID;
@@ -209,8 +208,9 @@ export class InvoiceRejectionService {
       invoice.cancellationReasonCode = null;
       invoice.cancellationJournalEntryId = entries.revenueEntryId;
       invoice.cancellationCostJournalEntryId = entries.costEntryId;
-      invoice.balance = 0;
+      await restateInvoiceBalance(manager, invoice);
       const saved = await manager.save(invoice);
+      if (saved.type === InvoiceType.CREDIT_NOTE) await this.undoCredit(saved, organizationId, manager);
       const { released } = await this.rejections.annul(manager, locked, rejection, {
         actorUserId,
         release,
@@ -266,33 +266,14 @@ export class InvoiceRejectionService {
     const currency = original.currencyCode;
     original.creditedTotal = roundToCurrency(Math.max(0, Number(original.creditedTotal) - Number(note.total)), currency);
 
-    // What the customer owes is what the invoice asked for, less what was collected and what the
-    // notes still standing credit: recomputed from those facts, not by adding back a figure the
-    // note may have capped at zero.
-    const [facts] = await manager.query(
-      `SELECT
-         COALESCE((SELECT sum(l."amount" + l."tax_withheld" + l."income_tax_withheld" + l."discount")
-                     FROM "customer_payment_lines" l JOIN "customer_payments" p ON p."id" = l."payment_id"
-                    WHERE l."invoice_id" = $1 AND p."status" <> 'VOID'), 0) AS collected,
-         COALESCE((SELECT sum(n."net_receivable") FROM "invoices" n
-                    WHERE n."original_invoice_id" = $1 AND n."organization_id" = $2 AND n."type" = $3
-                      AND n."status" <> 'Void' AND n."id" <> $4), 0) AS credited`,
-      [original.id, organizationId, InvoiceType.CREDIT_NOTE, note.id],
-    );
-    const owed = roundToCurrency(
-      Math.max(0, Number(original.netReceivable) - Number(facts.collected) - Number(facts.credited)),
-      currency,
-    );
-    original.balance = owed;
+    // One the note had annulled stands again; one voided any other way stays voided.
     if (original.status === InvoiceStatus.VOID && original.cancellationMode === CancellationMode.CREDIT_NOTE) {
       original.voidedAt = null;
       original.voidReason = null;
       original.cancellationMode = null;
+      original.status = InvoiceStatus.PENDING;
     }
-    // An invoice voided any other way stays voided; one the note had annulled or settled stands again.
-    if (original.status !== InvoiceStatus.VOID || original.cancellationMode === null) {
-      original.status = owed <= 0.005 ? InvoiceStatus.PAID : Number(facts.collected) > 0 ? InvoiceStatus.PARTIALLY_PAID : InvoiceStatus.PENDING;
-    }
+    await restateInvoiceBalance(manager, original);
     await manager.save(Invoice, original);
 
     // The goods the note brought back leave again, exactly as many as it brought.

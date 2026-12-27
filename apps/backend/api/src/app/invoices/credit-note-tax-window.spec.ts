@@ -48,6 +48,7 @@ describe('credit note: the tax-refund window of the market', () => {
       incomeTaxWithheld: 0,
       total: 2000 * (1 + rate),
       creditedTotal: 0,
+      netReceivable: 2000 * (1 + rate),
       balance: 2000 * (1 + rate),
       branchId: null,
       customerId: 'c-1',
@@ -59,6 +60,7 @@ describe('credit note: the tax-refund window of the market', () => {
   const serviceFor = ({ original, country }: ReturnType<typeof invoiceOn>, today: string) => {
     const saved: unknown[] = [];
     const taken: string[] = [];
+    let credited = 0;
     const manager = {
       getRepository: (entity: { name?: string }) =>
         entity === Invoice
@@ -72,8 +74,9 @@ describe('credit note: the tax-refund window of the market', () => {
           : { findOne: async () => ({ id: 'org-1', country }) },
       // The books' currency (`organizationBaseCurrency`); no electronic submission behind the invoice.
       findOne: async (entity: unknown) => (entity === FiscalSubmission ? null : { organizationId: 'org-1', baseCurrency: 'DOP' }),
-      // No program of the company listens for its events (`publishIntegrationEvent`).
-      query: async () => [],
+      // What settles the invoice (`restateInvoiceBalance`): nothing collected, and the notes issued
+      // here. No program of the company listens for its events (`publishIntegrationEvent`).
+      query: async (sql: string) => (sql.includes('customer_payment_lines') ? [{ collected: '0', credited: String(credited) }] : []),
       create: (_entity: unknown, values: object) => ({ ...values }),
       save: async (value: unknown) => {
         saved.push(value);
@@ -88,6 +91,7 @@ describe('credit note: the tax-refund window of the market', () => {
       fiscalToday: async () => today,
       issueWithin: async (note: Invoice) => {
         taken.push('number');
+        credited += Number(note.netReceivable);
         return { ...note, id: 'note-1', fiscalNumber: 'E340000000001' };
       },
       goods: {

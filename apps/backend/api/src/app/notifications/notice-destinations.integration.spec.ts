@@ -1,7 +1,7 @@
 import type { DataSource, Repository } from 'typeorm';
 import { randomUUID } from 'node:crypto';
 import type { Destination } from '@virtex/shared/types';
-import { describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
+import { createTestMember, createTestOrganization, deleteTestPeople, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
 import { nameNoticeDestinations } from '../database/migrations/support/notice-destinations-1790240000000';
 import { Notification } from './entities/notification.entity';
 import { NotificationsService } from './notifications.service';
@@ -18,7 +18,8 @@ describeWithDb('what a notice is about', () => {
   beforeAll(async () => {
     dataSource = await openTestDataSource();
     notices = dataSource.getRepository(Notification);
-    [{ userId, organizationId }] = await dataSource.query(`SELECT m.user_id AS "userId", m.organization_id AS "organizationId" FROM user_organizations m LIMIT 1`);
+    organizationId = await createTestOrganization(dataSource, 'QA Destinos de avisos');
+    userId = await createTestMember(dataSource, organizationId);
     service = new NotificationsService(
       notices,
       { find: async () => [] } as never,
@@ -33,7 +34,10 @@ describeWithDb('what a notice is about', () => {
   afterEach(async () => {
     if (written.length) await notices.delete(written.splice(0));
   });
-  afterAll(async () => dataSource?.destroy());
+  afterAll(async () => {
+    await deleteTestPeople(dataSource, userId);
+    await dropTestOrganization(dataSource, organizationId);
+  });
 
   const notify = async (destination?: Destination) => {
     const notice = await service.createLocalizedNotification(userId, 'es', { titleKey: 'qa.title', bodyKey: 'qa.body', destination, organizationId });

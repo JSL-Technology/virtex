@@ -7,7 +7,7 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, isOwedBill } from '@virtex/shared/types';
 import { AccountsPayableService, SelfIssuedStanding, VendorBill } from '../../../core/services/accounts-payable';
 import { NotificationService } from '../../../core/services/notification';
 import { TranslateService } from '@ngx-translate/core';
@@ -26,15 +26,17 @@ import { AuthService } from '../../../core/services/auth';
 import { rowSections } from '../../../shared/components/action-bar';
 import { VendorBillAction, vendorBillActions } from '../data/vendor-bill.actions';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { VxDueDateComponent } from '../../../shared/components/date';
 
 @Component({
   selector: 'app-vendor-bills-list-page',
   standalone: true,
-  imports: [VxEmptyStateComponent, HasPermissionDirective, ...VX_CONTEXT_MENU, InboundMailInboxComponent, RowLinkDirective, ...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
+  imports: [VxEmptyStateComponent, HasPermissionDirective, ...VX_CONTEXT_MENU, InboundMailInboxComponent, RowLinkDirective, ...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent, VxDueDateComponent],
   templateUrl: './list.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorBillsListPage implements OnInit {
+  protected readonly isOwedBill = isOwedBill;
   private readonly menuIntents = inject(DocumentIntentService);
   private readonly menuAuth = inject(AuthService);
   private readonly menuNavigation = inject(NavigationActionsService);

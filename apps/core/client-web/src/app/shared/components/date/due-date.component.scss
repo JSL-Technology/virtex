@@ -1,0 +1,15 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+:host(.vx-due-date--late) {
+  color: var(--error-text);
+  font-weight: var(--font-semibold);
+}
+
+.vx-due-date__late {
+  display: inline-flex;
+}

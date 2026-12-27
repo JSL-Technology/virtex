@@ -1,7 +1,7 @@
 import { EntityManager } from 'typeorm';
 import { LanguageCode } from '@virtex/shared/types';
-import { findOrganizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
-import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
+import { findOrganizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
+import { organizationFiscalIdentity } from '../../organizations/contracts/fiscal-identity.contract';
 
 /** Formats an amount for one reader of one company's notice. */
 export type AmountFormatter = (amount: number, language: LanguageCode, currencyCode?: string | null) => string;

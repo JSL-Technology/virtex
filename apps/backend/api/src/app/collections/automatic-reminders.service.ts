@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
+import { daysBetween } from '../common/dates';
+import { RECEIVABLES } from '../invoices/contracts/receivables.contract';
 import {
   REMINDER_STEP_GRACE_DAYS,
   reminderStepFor,
@@ -9,7 +10,7 @@ import {
 } from '../contracts/collections/reminder-schedule.contract';
 import { RECENT_CONTACT_DAYS } from './collection-priority';
 import { CollectionActivity } from './entities/collection-activity.entity';
-import { CollectionsService, customerAddresses, daysBetween, emptyHistory, toIsoDate } from './collections.service';
+import { CollectionsService, customerAddresses, emptyHistory } from './collections.service';
 
 /** What one run of the schedule did for one company. */
 export interface AutomaticRemindersRun {
@@ -78,25 +79,16 @@ export class AutomaticRemindersService {
     // and past the last step's grace nothing more goes out on its own.
     const earliest = Math.min(...days);
     const latest = Math.max(...days) + REMINDER_STEP_GRACE_DAYS - 1;
-    const candidates: Array<{ id: string; due: string | Date }> = await this.dataSource.query(
-      `SELECT i.id, COALESCE(i."dueDate", i."issueDate") AS due
+    const candidates: Array<{ id: string; dueDate: string | Date }> = await this.dataSource.query(
+      `SELECT i.id, i."dueDate"
          FROM invoices i
          JOIN customers c ON c.id = i.customer_id
         WHERE i.organization_id = $1
-          AND i.status::text = ANY($2::text[])
-          AND i.type::text = ANY($3::text[])
-          AND i.balance > 0
+          AND ${RECEIVABLES.owed('i')}
           AND c.automatic_reminders = true
-          AND ($4::date - COALESCE(i."dueDate", i."issueDate")) BETWEEN $5 AND $6
-        ORDER BY COALESCE(i."dueDate", i."issueDate") ASC, i.id ASC`,
-      [
-        organizationId,
-        [InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID],
-        [InvoiceType.INVOICE, InvoiceType.DEBIT_NOTE],
-        today,
-        earliest,
-        latest,
-      ],
+          AND ($2::date - i."dueDate") BETWEEN $3 AND $4
+        ORDER BY i."dueDate" ASC, i.id ASC`,
+      [organizationId, today, earliest, latest],
     );
     if (candidates.length === 0) return result;
 
@@ -108,7 +100,7 @@ export class AutomaticRemindersService {
 
     for (const candidate of candidates) {
       if (result.sent >= MAX_REMINDERS_PER_RUN) break;
-      const daysOverdue = daysBetween(toIsoDate(candidate.due), today);
+      const daysOverdue = daysBetween(candidate.dueDate, today);
       const step = reminderStepFor(days, daysOverdue);
       if (step === null) continue;
 
@@ -118,7 +110,7 @@ export class AutomaticRemindersService {
         result.skipped += 1;
         continue;
       }
-      const sinceContact = past.lastPersonContactAt ? daysBetween(toIsoDate(past.lastPersonContactAt), today) : null;
+      const sinceContact = past.lastPersonContactAt ? daysBetween(past.lastPersonContactAt, today) : null;
       if (past.openPromise || (sinceContact !== null && sinceContact < RECENT_CONTACT_DAYS)) {
         result.postponed += 1;
         continue;

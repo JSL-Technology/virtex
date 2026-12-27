@@ -23,7 +23,7 @@ export class AccountsPayableCopilotTools implements OnModuleInit {
       permissions: [PERMISSIONS.ACCOUNTS_PAYABLE_VIEW],
       inputSchema: s.object({ as_of: s.nullable(s.string('YYYY-MM-DD; today when null')) }),
       run: async (ctx, input) =>
-        agingForModel(await this.payables.aging(ctx.organizationId, opt<string>(input, 'as_of') ?? new Date(), { actorUserId: ctx.user.id })),
+        agingForModel(await this.payables.aging(ctx.organizationId, opt<string>(input, 'as_of'), { actorUserId: ctx.user.id })),
     });
   }
 }

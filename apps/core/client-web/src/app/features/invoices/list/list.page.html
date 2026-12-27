@@ -80,9 +80,7 @@
             <td>{{ invoice.customerName }}</td>
             <td>{{ invoice.issueDate | vxDate: 'date' }}</td>
             <td>
-              <span [class.text-danger]="invoice.status === 'Pending' && invoice.dueDate < today">
-                {{ invoice.dueDate | vxDate: 'date' }}
-              </span>
+              <vx-due-date [date]="invoice.dueDate" [owed]="canCollect(invoice)" />
             </td>
             <td class="text-right font-semibold">
               {{ invoice.total | vxMoney: invoice.currencyCode }}

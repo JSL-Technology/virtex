@@ -10,12 +10,13 @@ import { Notification } from './entities/notification.entity';
 import { PushNotificationsService } from '../push-notifications/push-notifications.service';
 import { EventsGateway } from '../websockets/events.gateway';
 import { PushSubscription } from '../push-notifications/entities/push-subscription.entity';
+import type { MemberNotice, MemberNotices } from './contracts/member-notices.contract';
 
 /** How many notices the bell receives: the latest, not the whole history. */
 const NOTIFICATION_PAGE = 100;
 
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements MemberNotices {
   constructor(
     @InjectRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
@@ -59,6 +60,15 @@ export class NotificationsService {
     return { notified: administrators.length };
   }
 
+  async lastSentAt(organizationId: string, titleKey: string): Promise<Date | null> {
+    const last = await this.notificationRepository.findOne({
+      where: { organizationId, titleKey },
+      order: { createdAt: 'DESC' },
+      select: ['id', 'createdAt'],
+    });
+    return last?.createdAt ?? null;
+  }
+
   /**
    * Create a notification from catalogue keys.
    *
@@ -73,15 +83,7 @@ export class NotificationsService {
   async createLocalizedNotification(
     userId: string,
     language: LanguageCode,
-    message: {
-      titleKey: string;
-      bodyKey: string;
-      params?: Record<string, unknown>;
-      /** What the notice is about, for the client to open. */
-      destination?: Destination | null;
-      /** The company it is about, so a person in two companies sees each one's in its place. */
-      organizationId?: string | null;
-    },
+    message: MemberNotice,
   ): Promise<NoticeView> {
     const params = message.params ?? {};
     const destination = message.destination ?? null;

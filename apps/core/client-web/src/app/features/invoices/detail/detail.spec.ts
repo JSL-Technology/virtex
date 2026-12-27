@@ -66,7 +66,7 @@ describe('InvoiceDetailPage', () => {
     [{ fiscalNumber: 'E320000000123', electronic: true }, 'invoices.detail.fiscal_number_electronic'],
     [{ fiscalNumber: null }, 'invoices.detail.fiscal_number'],
   ])('names the fiscal number by the type of its document: %p', (over, key) => {
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', type: 'INVOICE', status: 'Pending', total: 1, balance: 1, creditedTotal: 0, lineItems: [], ...over } as never);
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', type: 'INVOICE', status: 'Pending', total: 1, balance: 1, creditedTotal: 0, lineItems: [], ...over } as never);
     fixture.detectChanges();
     const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll('dt')].map((label) => label.textContent?.trim());
     expect(labels).toContain(key);
@@ -74,14 +74,14 @@ describe('InvoiceDetailPage', () => {
 
   // FAC-INV-05: the screen offers a debit note only where the server would issue one.
   it('offers a debit note only in a market whose regime issues them', () => {
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
     expect(component.debitNotesSupported()).toBe(false);
     expect(offerOf(actions()).absent).toContain('debit-note');
   });
 
   // QA-03: a credit note was issued from this screen against the rejected E310000000004.
   it('offers no note on a document the authority rejected, and offers them again once reissued', () => {
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
     const collect = () => actions().find((action) => action.id === 'collect');
     expect(offerOf(actions()).free).toContain('credit-note');
     expect(collect()?.primary).toBe(true);
@@ -97,7 +97,7 @@ describe('InvoiceDetailPage', () => {
 
   // QA-05: an E44 with ITBIS, refused by the rules before it was sent, sat in error with no way out.
   it('a document the authority never received takes no note, and says why its rules refused it', () => {
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
     component.rejection.set({
       cause: 'NEVER_DELIVERED',
       numberReusable: true,
@@ -163,7 +163,7 @@ describe('InvoiceDetailPage', () => {
       expect(component.submissionNotice(submission({ notice: { ...notice, occurrences: 1 } }))?.repeated).toBeNull();
       expect(component.submissionNotice(submission({ status: 'ACCEPTED', notice: null }))).toBeNull();
 
-      component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+      component.invoice.set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
       component.submission.set(submission({ status: 'CONTINGENCY', notice, messages: [] }));
       fixture.detectChanges();
       const panel = fixture.nativeElement.querySelector('[data-testid="product-notice"]') as HTMLElement;
@@ -184,7 +184,7 @@ describe('InvoiceDetailPage', () => {
     locale.setLanguage('en');
     translate.use('en');
     try {
-      component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+      component.invoice.set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
       component.submission.set({ id: 's1', status: 'REJECTED', messages: [said.text], authorityMessages: [said], lastError: null, reviewRequiredAt: null, nextAttemptAt: null } as never);
       component.rejection.set({
         cause: 'REJECTED', numberReusable: true, annulBlockedBy: null, reissueBlockedBy: null, messages: [said.text], refusal: null,
@@ -205,7 +205,7 @@ describe('InvoiceDetailPage', () => {
   it('states what the system that created it calls it, and nothing where no system did', () => {
     const meta = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="invoice-facts"]')?.textContent ?? '';
     expect(meta()).not.toContain('invoices.detail.external_reference');
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [], externalReference: 'pedido-1042' } as never);
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Pending', total: 118, balance: 118, lineItems: [], externalReference: 'pedido-1042' } as never);
     fixture.detectChanges();
     expect(meta()).toContain('invoices.detail.external_reference');
     expect(meta()).toContain('pedido-1042');
@@ -218,7 +218,7 @@ describe('InvoiceDetailPage', () => {
    */
   it('heads a document without fiscal validity as such, not as owed, and says why', () => {
     const header = () => (fixture.nativeElement as HTMLElement).querySelector('.ds__status') as HTMLElement;
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
     fixture.detectChanges();
     expect(header().textContent?.trim()).toBe('invoices.status.pending');
 
@@ -233,7 +233,7 @@ describe('InvoiceDetailPage', () => {
     expect(component.standing().reasonKey).toBe('invoices.status.no_fiscal_validity_never_delivered');
 
     // Annulled, it is what its status says.
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Void', total: 118, balance: 0, lineItems: [] } as never);
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Void', total: 118, balance: 0, lineItems: [] } as never);
     component.rejection.set({ cause: 'REJECTED', numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
     fixture.detectChanges();
     expect(header().textContent?.trim()).toBe('invoices.status.void');
@@ -333,7 +333,7 @@ describe('InvoiceDetailPage', () => {
     const einvoicing = TestBed.inject(EinvoicingService);
     const refused: CustomerAnswerView = { verdict: 'REJECTED', reason: 'Mercancía no recibida', customerTaxId: '131246753', verified: false, receivedAt: '2026-12-20T14:00:00Z' };
     jest.spyOn(einvoicing, 'getCustomerAnswer').mockReturnValue(of(refused));
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
     component.submission.set({ id: 's1', status: 'ACCEPTED', messages: [], lastError: null, reviewRequiredAt: null, nextAttemptAt: null } as never);
 
     component.loadCustomerAnswer();

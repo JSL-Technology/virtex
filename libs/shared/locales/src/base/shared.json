@@ -39,6 +39,11 @@
     "en": "Code {{authority}} sent with the message; it does not publish what it means.",
     "pt": "Código que {{authority}} enviou com a mensagem; não publica seu significado."
   },
+  "shared.due_date.overdue": {
+    "es": "Vencida",
+    "en": "Overdue",
+    "pt": "Vencida"
+  },
   "shared.geo_mismatch_modal.but_you_trying_reach_version": {
     "es": ",\n        pero estás intentando acceder a la versión de",
     "en": ",\n        but you are trying to reach the version for",

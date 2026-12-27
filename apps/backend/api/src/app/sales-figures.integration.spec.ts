@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, stateTestBooksCurrency } from './common/database/testing/integration-db';
 import { addDaysIso } from './common/dates';
+import { testOwed } from './owed.testing';
 import { testSalesFigures } from './sales-figures.testing';
 import { DashboardChartsService } from './dashboard/dashboard-charts.service';
 import { HeadlineFiguresService } from './dashboard/headline-figures.service';
@@ -199,17 +200,18 @@ describeWithDb('what was sold, by everybody who says it', () => {
   });
 
   it('is the same figure wherever it is read', async () => {
-    const headline = new HeadlineFiguresService(ds, sold);
+    const headline = new HeadlineFiguresService(ds, sold, testOwed());
     const charts = new DashboardChartsService(ds, headline, sold);
     const profitability = new ProfitabilityService(ds, sold);
     const nothing = undefined as never;
     const variables = new DatasheetVariablesService(
       { get: async () => undefined, set: async () => undefined } as never,
-      nothing, nothing, nothing, nothing, nothing, nothing, nothing,
+      nothing, nothing, nothing, nothing, nothing, nothing,
       { manager: ds.manager } as never,
       nothing, nothing, nothing,
       { today: async () => today } as never,
       sold,
+      nothing,
     );
     const reader = { organizationId: org, permissions: ['*'] } as unknown as AuthenticatedUser;
     const cell = (name: string) => variables.resolveVariable(name, [], reader);

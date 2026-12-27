@@ -6,6 +6,9 @@ import { organizationTimeZoneOf, organizationToday } from '../organizations/cont
 import { addDaysIso } from '../common/dates';
 import { SalesFigures } from '../sales-figures/contracts/sales-figures';
 import { LOW_STOCK_SQL, OUT_OF_STOCK_SQL } from '../shared/database/stock-level';
+import { OwedRegistry } from '../contracts/owed/owed.contract';
+import type { OwedQuestion, OwedTotal } from '../shared/database/owed-documents';
+import { findOrganizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /** The branches a figure covers: the ones named, or the whole company when null. */
 export type FigureBranches = readonly string[] | null;
@@ -22,6 +25,7 @@ export class HeadlineFiguresService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly sold: SalesFigures,
+    private readonly debts: OwedRegistry,
   ) {}
 
   /** What was sold today, invoiced or rung at the till, net of what was given back, and the change against yesterday. */
@@ -36,16 +40,25 @@ export class HeadlineFiguresService {
   }
 
   /** What customers still owe on issued documents, and on how many. */
-  async receivables(organizationId: string, branches: FigureBranches = null): Promise<{ count: number; amount: number }> {
-    const [row]: { count: string; amount: string }[] = await this.dataSource.query(
-      `SELECT COUNT(*) AS count, COALESCE(SUM(i."balance" * i."exchange_rate"), 0) AS amount
-         FROM "invoices" i
-        WHERE i."organization_id" = $1
-          AND i."status" IN ($3, $4)
-          AND ($2::uuid[] IS NULL OR i."branch_id" = ANY($2::uuid[]))`,
-      [organizationId, branches, InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID],
-    );
-    return { count: Number(row?.count ?? 0), amount: roundAmount(Number(row?.amount ?? 0)) };
+  async receivables(organizationId: string, branches: FigureBranches = null): Promise<OwedTotal> {
+    return this.debts.receivables.total(this.dataSource.manager, await this.owed(organizationId, { branches }));
+  }
+
+  /** What of it should already have been paid. */
+  async overdue(organizationId: string): Promise<OwedTotal> {
+    const overdueOn = await organizationToday(this.dataSource.manager, organizationId);
+    return this.debts.receivables.total(this.dataSource.manager, await this.owed(organizationId, { overdueOn }));
+  }
+
+  /** What customers owe by how late it is: not due yet, and each rung of the ageing ladder. */
+  async receivablesByAge(organizationId: string): Promise<number[]> {
+    const today = await organizationToday(this.dataSource.manager, organizationId);
+    return this.debts.receivables.byAge(this.dataSource.manager, await this.owed(organizationId), today);
+  }
+
+  /** In the books' currency, or in none while the company has not chosen it: its home page opens too. */
+  private async owed(organizationId: string, rest: Partial<OwedQuestion> = {}): Promise<OwedQuestion> {
+    return { organizationId, currency: await findOrganizationBaseCurrency(this.dataSource.manager, organizationId), ...rest };
   }
 
   /** How many items are at or under their reorder level, and how many of them have run out. */

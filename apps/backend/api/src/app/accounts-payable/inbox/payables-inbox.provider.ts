@@ -15,6 +15,7 @@ import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { VendorBill, VendorBillStatus } from '../entities/vendor-bill.entity';
 import { vendorBillNumber } from '../vendor-bill-name';
+import { PAYABLES } from '../contracts/payables.contract';
 
 /**
  * Lo que tiene bloqueado Compras.
@@ -62,8 +63,7 @@ export class PayablesInboxProvider extends ModuleInboxPort implements OnModuleIn
       where: {
         organizationId: viewer.organizationId,
         ...withinBranches(viewer),
-        status: In([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID]),
-        dueDate: LessThan(today),
+        ...PAYABLES.whereOverdue(today),
       },
       order: { dueDate: 'ASC', id: 'ASC' },
       take: INBOX_ITEM_LIMIT,

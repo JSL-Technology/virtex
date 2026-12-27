@@ -531,3 +531,24 @@ Faltan «Inventarios», «Gastos Pagados por Anticipado», «Servicios Públicos
 **Daño.** Es la copia que alguien encuentra y vuelve a usar.
 
 **Corrección.** Se borra; lo que solo usan las pruebas, a su carpeta. **Control.** `verify:unused-exports`, con techo que solo baja.
+
+## Hallado al corregir
+
+### FU-54 · Alta · Contradicción — El saldo de un documento lo calcula cada operación a su manera
+
+**Dónde.** `api/customers/customer-payments.service.ts:338` y `:648`, `api/invoices/invoices.service.ts:2076`, `:2088` y `:2334`, `api/invoices/services/invoice-rejection.service.ts:212` y `:286`, `api/accounts-payable/accounts-payable.service.ts:1184`, `:1722` y `:2202`, `vendor-payments.service.ts:167`, `vendor-debit-notes.service.ts:384`.
+
+**Qué hacen.** Nadie calcula el saldo: cada operación suma o resta su parte al que encuentra. Al deshacer una, el resultado depende de lo que hubiera pasado en medio.
+
+| Lo que pasa | Saldo que quedaba | Saldo correcto |
+|---|---|---|
+| Factura de 1,000 cobrada; se acredita con una nota de 300; el cheque rebota | **1,000** | 700 |
+| Factura anulada; después se anula su recibo | **vuelve a deberse** | 0 |
+| Factura con 100 de retención; la DGII rechaza su nota de crédito | **400** | 500 |
+| Factura de proveedor con una nota de débito, sin ningún pago | «Pagada en parte» | «Abierta» |
+
+**Daño.** Se le reclama al cliente dinero que no debe, o se deja de reclamar el que sí. El mayor queda bien, así que el auxiliar y el mayor dejan de cuadrar.
+
+**Única fuente.** Una función por lado que calcule el saldo desde los hechos: lo que se pidió, menos los recibos vigentes, menos las notas vigentes.
+
+**Control.** Nadie más puede asignar un saldo (`verify:single-source`).

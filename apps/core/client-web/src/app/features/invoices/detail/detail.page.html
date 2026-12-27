@@ -73,7 +73,7 @@
       </div>
       <div>
         <dt>{{ 'invoices.detail.due' | translate }}</dt>
-        <dd>{{ inv.dueDate | vxDate: 'date' }}</dd>
+        <dd><vx-due-date [date]="inv.dueDate" [owed]="isOwedInvoice(inv)" /></dd>
       </div>
       <div>
         <dt>{{ fiscalNumberLabel(inv) | translate }}</dt>
@@ -147,7 +147,7 @@
         <dt>{{ 'invoices.detail.grand_total_label' | translate }}</dt>
         <dd><vx-amount [value]="inv.total" [currency]="inv.currencyCode" /></dd>
       </div>
-      @if (inv.balance > 0 && inv.balance < inv.total) {
+      @if (isOwedInvoice(inv) && inv.balance < inv.total) {
         <div class="totals__line is-outstanding">
           <dt>{{ 'invoices.detail.outstanding_balance' | translate }}</dt>
           <dd><vx-amount [value]="inv.balance" [currency]="inv.currencyCode" /></dd>

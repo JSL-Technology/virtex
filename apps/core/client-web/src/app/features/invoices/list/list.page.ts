@@ -33,6 +33,8 @@ import { TableSort, VX_SORT } from '../../../shared/components/sort';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { rowSections } from '../../../shared/components/action-bar';
 import { invoiceActions } from '../data/invoice.actions';
+import { isOwedInvoice } from '@virtex/shared/types';
+import { VxDueDateComponent } from '../../../shared/components/date';
 
 type InvoiceSortKey = 'number' | 'fiscalNumber' | 'customer' | 'issueDate' | 'dueDate' | 'total' | 'status';
 
@@ -53,7 +55,7 @@ type InvoiceSortKey = 'number' | 'fiscalNumber' | 'customer' | 'issueDate' | 'du
 @Component({
   selector: 'app-invoices-list-page',
   standalone: true,
-  imports: [HasPermissionDirective, ...VX_SORT, ...VX_CONTEXT_MENU, RowLinkDirective, CanOpenDirective, RouterLink, LucideAngularModule, FormsModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, ...VX_FORM_A11Y, VxBadgeComponent, VxPagerComponent, VxBranchPickerComponent, VxBranchLabelComponent],
+  imports: [HasPermissionDirective, ...VX_SORT, ...VX_CONTEXT_MENU, RowLinkDirective, CanOpenDirective, RouterLink, LucideAngularModule, FormsModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, ...VX_FORM_A11Y, VxBadgeComponent, VxPagerComponent, VxBranchPickerComponent, VxBranchLabelComponent, VxDueDateComponent],
   templateUrl: './list.page.html',
   styleUrls: ['./list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -370,6 +372,6 @@ export class InvoicesListPage implements OnInit {
 
   /** «Registrar cobro» from the row: an issued invoice that still has something owed. */
   canCollect(invoice: Invoice): boolean {
-    return ['Pending', 'Partially Paid'].includes(invoice.status) && Number(invoice.balance ?? 0) > 0;
+    return isOwedInvoice(invoice);
   }
 }

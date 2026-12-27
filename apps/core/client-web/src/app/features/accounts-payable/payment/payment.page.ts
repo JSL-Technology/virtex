@@ -20,6 +20,7 @@ import { VX_SELECT } from '../../../shared/components/select';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { StepUpShown } from '../../../core/services/step-up-actions';
 import { roundTyped } from '@virtex/shared/money';
+import { isOwedBill } from '@virtex/shared/types';
 
 /**
  * Paying supplier invoices.
@@ -102,8 +103,7 @@ export class VendorPaymentPage implements OnInit {
     const base = this.baseCurrency();
     return this.bills().filter(
       (bill) =>
-        (bill.status === 'OPEN' || bill.status === 'PARTIALLY_PAID') &&
-        bill.balance > 0 &&
+        isOwedBill(bill) &&
         (bill.currencyCode === account.currencyCode || account.currencyCode === base),
     );
   });
@@ -284,7 +284,7 @@ export class VendorPaymentPage implements OnInit {
     const billId = this.billId();
     if (this.preselected || !billId || this.bankAccounts().length === 0 || this.bills().length === 0) return;
     const bill = this.bills().find((candidate) => candidate.id === billId);
-    if (!bill || bill.balance <= 0 || (bill.status !== 'OPEN' && bill.status !== 'PARTIALLY_PAID')) return;
+    if (!bill || !isOwedBill(bill)) return;
     const active = this.activeBankAccounts();
     const account =
       active.find((candidate) => candidate.currencyCode === bill.currencyCode) ??

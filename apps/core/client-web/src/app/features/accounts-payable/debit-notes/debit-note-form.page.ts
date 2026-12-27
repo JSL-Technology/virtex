@@ -19,6 +19,7 @@ import { Account } from '../../../core/models/account.model';
 import { AccountsPayableService, VendorBill } from '../../../core/services/accounts-payable';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { roundTyped } from '@virtex/shared/money';
+import { isOwedBill } from '@virtex/shared/types';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -121,7 +122,7 @@ export class VendorDebitNoteFormPage implements OnInit {
     });
     this.payables.getVendorBills().subscribe({
       next: (bills) => {
-        this.bills.set(bills.filter((bill) => (bill.status === 'OPEN' || bill.status === 'PARTIALLY_PAID') && bill.balance > 0));
+        this.bills.set(bills.filter(isOwedBill));
         const preset = this.billId();
         if (preset) this.form.patchValue({ vendorBillId: preset });
       },

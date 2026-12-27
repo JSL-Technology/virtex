@@ -1,4 +1,4 @@
-import type { LedgerEffect, LedgerEffectLine, LocalizedName, Precondition, TransitionEffect, TransitionPreview, PaymentSettlementKind, PaymentStatement } from '@virtex/shared/types';
+import { type LedgerEffect, type LedgerEffectLine, type LocalizedName, type Precondition, type TransitionEffect, type TransitionPreview, type PaymentSettlementKind, type PaymentStatement, isOwedInvoice, isPastDue } from '@virtex/shared/types';
 import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
@@ -72,6 +72,8 @@ import { EmissionKind, FiscalDocumentTypeOption, FiscalNumberAssignment } from '
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
 import type { FiscalEmissionMode } from '../organizations/contracts/fiscal-emission-mode.contract';
 import { statedPayment } from '../treasury/contracts/payment-method.contract';
+import { restateInvoiceBalance } from './contracts/invoice-balance.contract';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /** One type the invoice form may offer, with what stands in its way (see `issuableTypes`). */
 /** How each line of a previewed document was priced, in the order of its lines. */
@@ -2073,10 +2075,6 @@ export class InvoicesService {
         original.creditedTotal + computed.total,
         original.currencyCode,
       );
-      original.balance = roundToCurrency(
-        Math.max(0, original.balance - issuedNote.netReceivable),
-        original.currencyCode,
-      );
       // A late note credits the price only: the invoice keeps the tax it bore and is not annulled,
       // and whatever the customer still owes of it stays on the balance.
       if (isFullCredit && refundsTax) {
@@ -2085,11 +2083,8 @@ export class InvoicesService {
         original.voidReason = dto.reason ?? 'Anulada por nota de crédito total';
         // Reversed by the note, not annulled: a fiscal return still counts it as the sale it was.
         original.cancellationMode = CancellationMode.CREDIT_NOTE;
-        original.balance = 0;
-      } else if (original.balance <= 0.005) {
-        original.status = InvoiceStatus.PAID;
-        original.balance = 0;
       }
+      await restateInvoiceBalance(manager, original);
       await manager.save(original);
       if (original.status === InvoiceStatus.VOID) await publishInvoiceEvent(manager, 'invoice.voided', original);
 
@@ -2331,7 +2326,7 @@ export class InvoicesService {
       invoice.cancellationReasonCode = code;
       invoice.cancellationJournalEntryId = entries.revenueEntryId;
       invoice.cancellationCostJournalEntryId = entries.costEntryId;
-      invoice.balance = 0;
+      await restateInvoiceBalance(manager, invoice);
       const saved = await manager.save(invoice);
       await publishInvoiceEvent(manager, 'invoice.voided', saved);
       this.eventEmitter.emit('invoice.cancelled', { invoice: saved, actorUserId });
@@ -2610,15 +2605,20 @@ export class InvoicesService {
     });
   }
 
-  /**
-   * Everything the printed representation needs: the document, the issuer, and the e-CF submission
-   * that carries the security code and QR the norm requires on the page.
-   */
   /** How the company appears on the invoices it e-mails: sender name, reply address, copy. */
   async senderIdentity(organizationId: string) {
     return this.orgSettings.mailIdentity(organizationId);
   }
 
+  /** Whether the customer is late with it, on the company's own calendar. */
+  async isOverdue(invoice: Invoice): Promise<boolean> {
+    return isOwedInvoice(invoice) && isPastDue(invoice.dueDate, await organizationToday(this.dataSource.manager, invoice.organizationId));
+  }
+
+  /**
+   * Everything the printed representation needs: the document, the issuer, and the e-CF submission
+   * that carries the security code and QR the norm requires on the page.
+   */
   async renderContext(
     invoiceId: string,
     organizationId: string,

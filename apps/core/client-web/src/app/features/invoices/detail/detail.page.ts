@@ -1,4 +1,4 @@
-import { Consent, TransitionPreview, type PaymentSettlementKind } from '@virtex/shared/types';
+import { Consent, TransitionPreview, type PaymentSettlementKind, isOwedInvoice } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { CountryService } from '../../../core/services/country.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
@@ -12,6 +12,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { invoiceStanding } from '../../../core/services/invoice-status';
 import { FormsModule } from '@angular/forms';
+import { VxDueDateComponent } from '../../../shared/components/date';
 // Se importa ActivatedRoute para acceder a los parámetros de la URL.
 import { Router, ActivatedRoute } from '@angular/router';
 import { FileSpreadsheet, HelpCircle, LucideAngularModule, Search, Settings } from 'lucide-angular';
@@ -60,12 +61,13 @@ const STOPPABLE: readonly FiscalSubmissionView['status'][] = ['PENDING', 'NOT_CO
   imports: [RevealDirective, ConsentDirective, HasPermissionDirective, ActionBarComponent, VxDialogComponent, AiProvenanceBadgeComponent, TransitionPreviewComponent, CommonModule, LucideAngularModule, DocumentArrowsComponent, FormsModule, // The QR is the element the norm requires on the printed representation; the page used to show
     // a text link instead, while `angularx-qrcode` was already a dependency of the project.
     QRCodeComponent, TranslateModule, ...FORMAT_PIPES, DocumentShellComponent,
-    ...VX_FORM_A11Y, VxAuthorityMessageComponent, VxBadgeComponent, VxAmountComponent, VxTabsComponent, InvoiceEmailDialogComponent],
+    ...VX_FORM_A11Y, VxAuthorityMessageComponent, VxBadgeComponent, VxAmountComponent, VxTabsComponent, InvoiceEmailDialogComponent, VxDueDateComponent],
   templateUrl: './detail.page.html',
   styleUrls: ['./detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InvoiceDetailPage implements OnInit {
+  protected readonly isOwedInvoice = isOwedInvoice;
   private readonly translate = inject(TranslateService);
 
   /**

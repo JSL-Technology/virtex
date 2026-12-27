@@ -69,6 +69,11 @@ import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type Agi
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { isOwedBill } from '@virtex/shared/types';
+import { billPayable, restateBillBalance } from './vendor-bill-balance';
+import { PAYABLES } from './contracts/payables.contract';
+import { balanceInBooks } from '../shared/database/owed-documents';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /** A bill as a list shows it: with where the document the company issued for it stands, if it issued one. */
 export type ListedVendorBill = VendorBill & { selfIssuedStanding: SelfIssuedStanding | null };
@@ -1119,7 +1124,7 @@ export class AccountsPayableService {
     }
 
     // What the supplier is actually owed: the document total less anything withheld from them.
-    const payable = roundAmount(bill.total - totalWithheld);
+    const payable = billPayable(bill);
     credit(settings.defaultAccountsPayableId, payable, words.payable);
 
     const entry = await this.journalEntriesService.createWithManager(
@@ -1180,8 +1185,7 @@ export class AccountsPayableService {
       bill.receiptWarehouseId = receipt.warehouseId;
     }
 
-    bill.status = VendorBillStatus.OPEN;
-    bill.balance = payable;
+    await restateBillBalance(manager, bill);
     bill.journalEntryId = entry.id;
     const saved = await manager.save(bill);
 
@@ -1655,10 +1659,7 @@ export class AccountsPayableService {
             id: line.vendorBillId,
           });
         }
-        if (
-          bill.status !== VendorBillStatus.OPEN &&
-          bill.status !== VendorBillStatus.PARTIALLY_PAID
-        ) {
+        if (!isOwedBill(bill)) {
           throw new BadRequestError('accounts_payable.bill_id_status_cannot_take_payment', {
             id: bill.id,
             status: bill.status,
@@ -1719,16 +1720,6 @@ export class AccountsPayableService {
         discountBase = roundAmount(discountBase + discountAtPaymentRate);
         exchangeDifferenceBase = roundAmount(exchangeDifferenceBase + difference);
 
-        bill.balance = roundAmount(bill.balance - settled);
-        bill.status =
-          toCents(bill.balance) === 0
-            ? VendorBillStatus.PAID
-            : VendorBillStatus.PARTIALLY_PAID;
-        if (bill.status === VendorBillStatus.PAID) {
-          bill.paidAt = toIsoDate(dto.paymentDate);
-        }
-        await manager.save(bill);
-
         await manager.save(
           manager.create(VendorPayment, {
             paymentBatchId: batch.id,
@@ -1745,6 +1736,9 @@ export class AccountsPayableService {
             exchangeRate: paymentRate,
           }),
         );
+        await restateBillBalance(manager, bill);
+        if (bill.status === VendorBillStatus.PAID) bill.paidAt = toIsoDate(dto.paymentDate);
+        await manager.save(bill);
       }
 
       const push = (accountId: string, debitAmount: number, creditAmount: number, description: LedgerText | string) => {
@@ -1924,10 +1918,10 @@ export class AccountsPayableService {
    */
   async aging(
     organizationId: string,
-    asOf: Date | string = new Date(),
+    asOf?: Date | string | null,
     options: { branchId?: string; actorUserId?: string } = {},
   ): Promise<AgingReport> {
-    const asOfDate = toIsoDate(asOf);
+    const asOfDate = asOf ? toIsoDate(asOf) : await organizationToday(this.dataSource.manager, organizationId);
     // A slice by branch is a view of the same report; the whole-company figure is still the one
     // that ties to the control account. A person limited to some branches only ever sees theirs.
     const branchFilter = await this.agingBranchFilter(organizationId, options);
@@ -1937,7 +1931,7 @@ export class AccountsPayableService {
     const bills = await this.vendorBillRepository.find({
       where: {
         organizationId,
-        status: In([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID]),
+        ...PAYABLES.whereOwed(),
         ...branchFilter,
       },
       relations: ['vendor'],
@@ -1977,13 +1971,12 @@ export class AccountsPayableService {
     const byVendor = new Map<string, AgingRow>();
 
     for (const bill of bills) {
-      if (toCents(bill.balance) === 0) continue;
       const daysOverdue = daysPastDue(toIsoDate(bill.dueDate), asOfDate);
 
       const currency = (bill.currencyCode ?? baseCurrency).toUpperCase();
       const closingRate = currency === baseCurrency ? 1 : closingRates.get(currency);
       if (currency !== baseCurrency && closingRate === undefined) unconvertedDocuments += 1;
-      const amount = convert(bill.balance, closingRate ?? (Number(bill.exchangeRate) || 1));
+      const amount = balanceInBooks({ balance: bill.balance, exchangeRate: closingRate ?? bill.exchangeRate }, baseCurrency);
 
       const row = byVendor.get(bill.vendorId) ?? emptyAgingRow(bill.vendorId, bill.vendor?.name ?? bill.vendorId);
       addToAgingRow(row, daysOverdue, amount);
@@ -2115,9 +2108,7 @@ export class AccountsPayableService {
 
       // Only a bill that reached the ledger has anything to reverse or to return. A draft or a
       // rejected bill never posted and never received goods.
-      const wasPosted =
-        bill.status === VendorBillStatus.OPEN ||
-        bill.status === VendorBillStatus.PARTIALLY_PAID;
+      const wasPosted = isOwedBill(bill);
 
       // What the bill itself received goes back out, in this transaction and at the cost it came
       // in at, from the warehouse it entered (AP-05). The part matched against a purchase-order
@@ -2199,7 +2190,7 @@ export class AccountsPayableService {
       }
 
       bill.status = VendorBillStatus.VOID;
-      bill.balance = 0;
+      await restateBillBalance(manager, bill);
       bill.voidReason = reason;
       bill.voidedAt = new Date();
       bill.voidedByUserId = actorUserId;

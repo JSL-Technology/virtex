@@ -76,7 +76,7 @@ export class CustomerPaymentsController {
   @HasPermission(PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW)
   @ApiOperation({ summary: 'Antigüedad de saldos por cliente.' })
   aging(@CurrentUser() user: AuthenticatedUser, @Query() query: AgingQueryDto) {
-    return this.customerPaymentsService.aging(user.organizationId, query.asOfDate ?? new Date(), {
+    return this.customerPaymentsService.aging(user.organizationId, query.asOfDate, {
       branchId: query.branchId,
       actorUserId: user.id,
     });

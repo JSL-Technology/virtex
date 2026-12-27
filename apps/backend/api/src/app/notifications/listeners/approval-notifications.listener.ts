@@ -12,7 +12,7 @@ import { approvalDocument } from '../../contracts/approvals/approval-documents';
 import { NotificationsService } from '../notifications.service';
 import { CompanyMember, loadMembers, membersWithPermission, membersWithRole } from '../../roles/contracts/member-access.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { amountFormatterFor } from '../amount-format';
+import { amountFormatterFor } from '../contracts/amount-format';
 
 /**
  * Approvals in the bell (QA B-02: «la campana no muestra ninguna notificación pese a los eventos»).

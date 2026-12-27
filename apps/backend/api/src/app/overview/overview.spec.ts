@@ -7,6 +7,7 @@ import {
   purgeFiscalRecords,
   stateTestBooksCurrency,
 } from '../common/database/testing/integration-db';
+import { testOwed } from '../owed.testing';
 import { testSalesFigures } from '../sales-figures.testing';
 import { HeadlineFiguresService } from '../dashboard/headline-figures.service';
 import { PERMISSIONS } from '../shared/permissions';
@@ -52,8 +53,8 @@ describeWithDb('the home page', () => {
   beforeAll(async () => {
     dataSource = await openTestDataSource();
     activity = new RecentActivityService(dataSource);
-    events = new UpcomingEventsService(dataSource);
-    figures = new OverviewFiguresService(new HeadlineFiguresService(dataSource, testSalesFigures()), dataSource);
+    events = new UpcomingEventsService(dataSource, testOwed());
+    figures = new OverviewFiguresService(new HeadlineFiguresService(dataSource, testSalesFigures(), testOwed()), dataSource);
   });
 
   beforeEach(async () => {

@@ -34,7 +34,9 @@ import {
   CustomerPayment,
   CustomerPaymentStatus,
 } from './entities/customer-payment.entity';
-import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
+import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
+import { InvoiceRejectionService } from '../invoices/services/invoice-rejection.service';
+import { UnreceivedCause } from '../einvoicing/services/fiscal-rejection.service';
 import {
   BankAccount,
   BankAccountType,
@@ -618,6 +620,82 @@ describeWithDb('customer collections', () => {
     // The ledger is back where it started, through a reversing entry rather than a deletion.
     expect(await signedBalance('bank')).toBe(0);
     expect(await signedBalance('receivable')).toBe(0);
+  });
+
+  /**
+   * What an invoice still owes is one sum: what it asked for, less what was collected and less what
+   * its notes credited. Three services kept it by adding and subtracting (audit 2026-12-27, FU-54).
+   */
+  describe('what an invoice owes after one of its documents is undone', () => {
+    const credit = async (original: Invoice, amount: number): Promise<Invoice> =>
+      dataSource.getRepository(Invoice).save(
+        dataSource.getRepository(Invoice).create({
+          ...original,
+          id: undefined,
+          invoiceNumber: `NC-${Math.random().toString(36).slice(2, 8)}`,
+          type: InvoiceType.CREDIT_NOTE,
+          status: InvoiceStatus.CREDIT_NOTE,
+          originalInvoiceId: original.id,
+          subtotal: amount,
+          total: amount,
+          netReceivable: amount,
+          balance: 0,
+          totalInBaseCurrency: amount,
+        } as never) as unknown as Invoice,
+      );
+    const collect = (invoice: Invoice, amount: number, incomeTaxWithheld = 0) =>
+      receipts.create(
+        { customerId, paymentDate: '2026-05-15', bankAccountId, amountReceived: amount, lines: [{ invoiceId: invoice.id, amount, incomeTaxWithheld }] },
+        organizationId,
+        ACTOR,
+      );
+    const bounce = (receipt: CustomerPayment) =>
+      receipts.voidPayment(receipt.id, { reason: 'Cheque devuelto', reversalDate: '2026-05-25' }, organizationId, ACTOR);
+    const now = (invoice: Invoice) => dataSource.getRepository(Invoice).findOneByOrFail({ id: invoice.id });
+
+    it('a bounced cheque does not bring back what a note had credited', async () => {
+      const invoice = await openInvoice(1_000);
+      const receipt = await collect(invoice, 1_000);
+      await credit(invoice, 300);
+
+      await bounce(receipt);
+      expect(await now(invoice)).toMatchObject({ balance: 700, status: InvoiceStatus.PENDING });
+    });
+
+    it('nor an invoice that a note annulled', async () => {
+      const invoice = await openInvoice(1_000);
+      const receipt = await collect(invoice, 1_000);
+      await credit(invoice, 1_000);
+      await dataSource.getRepository(Invoice).update(invoice.id, { status: InvoiceStatus.VOID, cancellationMode: CancellationMode.CREDIT_NOTE, balance: 0 });
+
+      await bounce(receipt);
+      expect(await now(invoice)).toMatchObject({ balance: 0, status: InvoiceStatus.VOID });
+    });
+
+    it('a rejected note gives back its own amount, and what the customer withheld counts once', async () => {
+      const invoice = await openInvoice(1_000);
+      await collect(invoice, 400, 100);
+      const note = await credit(invoice, 200);
+      await dataSource.getRepository(Invoice).update(invoice.id, { balance: 300, creditedTotal: 200 });
+
+      const rejections = new InvoiceRejectionService(
+        dataSource,
+        { holdGoods: jest.fn(), returnGoods: jest.fn() } as never,
+        {
+          lockUnreceived: async () => ({ submission: {}, cause: UnreceivedCause.REJECTED }),
+          archive: async () => ({}),
+          mayReuseNumber: () => false,
+          annul: async () => ({ released: false }),
+        } as never,
+        {} as never,
+        { postCancellation: async () => ({ revenueEntryId: null, costEntryId: null }) } as never,
+        { emit: jest.fn() } as never,
+        {} as never,
+      );
+      await rejections.annul(note.id, { reason: 'Rechazada' } as never, organizationId, ACTOR);
+      // 1,000 less the 500 that came off with the receipt: 400 in the bank and 100 withheld.
+      expect(await now(invoice)).toMatchObject({ balance: 500, status: InvoiceStatus.PARTIALLY_PAID });
+    });
   });
 
   /**

@@ -14,6 +14,7 @@ import { type Viewer, withinBranches } from '../../shared/viewer';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { Invoice, InvoiceStatus } from '../entities/invoice.entity';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
+import { RECEIVABLES } from '../contracts/receivables.contract';
 
 /**
  * Lo que tiene bloqueado Ventas.
@@ -62,8 +63,7 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
       where: {
         organizationId: viewer.organizationId,
         ...withinBranches(viewer),
-        status: In([InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID]),
-        dueDate: LessThan(today),
+        ...RECEIVABLES.whereOverdue(today),
       },
       order: { dueDate: 'ASC', id: 'ASC' },
       take: INBOX_ITEM_LIMIT,

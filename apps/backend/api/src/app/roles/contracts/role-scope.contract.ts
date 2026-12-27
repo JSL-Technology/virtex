@@ -9,7 +9,7 @@
  * to be written at each of the fifteen places that needed it, and at one of them it was missing —
  * the workflow engine took somebody's role in company B for a permission in company A (FU-31).
  *
- * `verify:role-scope` refuses the rule, and the `user_roles` table, anywhere else.
+ * `verify:single-source` refuses the rule, and the `user_roles` table, anywhere else.
  */
 export interface ScopedRole {
   /** `null` for a platform role. Never leave it out: a role read without it cannot be placed. */

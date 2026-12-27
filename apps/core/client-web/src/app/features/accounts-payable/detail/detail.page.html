@@ -55,7 +55,7 @@
           </div>
           <div>
             <dt>{{ 'accounts_payable.detail.due_date' | translate }}</dt>
-            <dd>{{ billData.dueDate | vxDate: 'date' }}</dd>
+            <dd><vx-due-date [date]="billData.dueDate" [owed]="isOwedBill(billData)" /></dd>
           </div>
           <div>
             <dt>{{ 'accounts_payable.detail.currency' | translate }}</dt>

@@ -1413,6 +1413,25 @@ describeWithDb('accounts payable', () => {
         expect(settled.status).toBe(VendorBillStatus.PAID);
       });
 
+      it('a bounced payment leaves the bill as its note left it, and paid in part by nobody', async () => {
+        const bill = await openBill();
+        const batch = await payables.payBills(
+          { bankAccountId, paymentDate: '2026-04-20', lines: [{ vendorBillId: bill.id, amount: 5_000 }] } as never,
+          organizationId,
+          ACTOR,
+        );
+        await debitNotes.create(
+          { vendorBillId: bill.id, reason: 'Ajuste de precio', amount: 1_800, expenseAccountId: account['expense'] },
+          organizationId,
+        );
+        const now = () => dataSource.getRepository(VendorBill).findOneByOrFail({ id: bill.id });
+        expect(await now()).toMatchObject({ balance: 5_000, status: VendorBillStatus.PARTIALLY_PAID });
+
+        await vendorPayments.voidPayment(batch.id, { reason: 'Cheque devuelto' }, organizationId, ACTOR);
+        // It used to say «partially paid» with no payment behind it, because it owed less than its total.
+        expect(await now()).toMatchObject({ balance: 10_000, status: VendorBillStatus.OPEN });
+      });
+
       it('is neither edited nor deleted once posted, and is voided only once', async () => {
         const bill = await openBill();
         const note = await debitNotes.create(

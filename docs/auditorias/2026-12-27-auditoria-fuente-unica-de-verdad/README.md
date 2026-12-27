@@ -10,7 +10,7 @@ Para cada hecho, regla, forma o valor del producto: **¿hay un solo sitio que lo
 
 ## La respuesta
 
-En buena parte, sí: los mercados, las tasas de nómina, el libro de existencias, el motor de dinero y las funciones del plan tienen un solo dueño (ver «Lo que está bien»). Fuera de ahí hay **53 hallazgos: 12 Altas, 31 Medias y 10 Bajas**, y en 33 las copias **ya se contradicen**.
+En buena parte, sí: los mercados, las tasas de nómina, el libro de existencias, el motor de dinero y las funciones del plan tienen un solo dueño (ver «Lo que está bien»). Fuera de ahí hay **54 hallazgos: 13 Altas, 31 Medias y 10 Bajas**, y en 34 las copias **ya se contradicen**. El último apareció al corregir.
 
 Lo que una persona nota hoy:
 
@@ -38,7 +38,7 @@ Con ✔, los corregidos.
 | FU-04 | Media | Contradicción | La forma de una página |
 | FU-05 | Media | Copia | Permisos y eventos como texto suelto |
 | FU-06 | Media | Contradicción | Los estados, en el mapa de relaciones |
-| FU-07 | Alta | Contradicción | «Vencido» y «por cobrar» |
+| FU-07 ✔ | Alta | Contradicción | «Vencido» y «por cobrar» |
 | FU-08 ✔ | Alta | Contradicción | La regla de la contraseña |
 | FU-09 | Media | Copia | La tasa del ITBIS |
 | FU-10 | Media | Copia | Formatos: fecha, correo, moneda, IBAN… |
@@ -87,6 +87,8 @@ Con ✔, los corregidos.
 | FU-51 | Baja | Contradicción | De porcentaje a fracción |
 | FU-52 | Baja | Copia | «Hoy», almacenamiento y búsqueda |
 | FU-53 | Baja | Sobrante | Código que no llama nadie |
+| | | | **Hallado al corregir** |
+| FU-54 ✔ | Alta | Contradicción | El saldo de un documento |
 
 El detalle, con archivo y línea de cada copia, está en [01-hallazgos.md](01-hallazgos.md). Lo corregido, con su prueba, en [02-registro-de-correcciones.md](02-registro-de-correcciones.md).
 
@@ -107,7 +109,7 @@ Las etapas van junto con los bloques que quedaban de la auditoría de responsabi
 
 | Etapa | Hallazgos | Por qué ahí |
 |---|---|---|
-| 1. Lo que hoy da un dato falso o abre una puerta | FU-08, FU-31, FU-34, FU-32, FU-33, FU-07, FU-47, FU-48, FU-01 (listas cerradas), FU-06, FU-16 | Lo sufre la persona; primero, lo de seguridad |
+| 1. Lo que hoy da un dato falso o abre una puerta | FU-08, FU-31, FU-34, FU-32, FU-33, FU-07 y FU-54, FU-47, FU-48, FU-01 (listas cerradas), FU-06, FU-16 | Lo sufre la persona; primero, lo de seguridad |
 | 2. El compilador vigila | FU-02, FU-05 | Todo lo que sigue se apoya en él |
 | 3. Configuración | FU-24, FU-25, FU-26, FU-27 | Independiente, y la primera es de seguridad |
 | 4. Reglas y formatos compartidos | FU-10, FU-09, FU-12, FU-11, FU-44, FU-35, FU-36, FU-37, FU-38, FU-39, FU-40, FU-45, FU-46, FU-51, FU-15, FU-14, FU-30 | Son bibliotecas; las usan las etapas siguientes |

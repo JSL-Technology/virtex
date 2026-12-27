@@ -73,7 +73,7 @@
               }
             </td>
             <td>{{ bill.date | vxDate: 'date' }}</td>
-            <td>{{ bill.dueDate | vxDate: 'date' }}</td>
+            <td><vx-due-date [date]="bill.dueDate" [owed]="isOwedBill(bill)" /></td>
             <td class="text-right"><vx-amount [value]="bill.total" /></td>
             <td class="text-right"><vx-amount [value]="bill.balance" /></td>
             <td class="text-center">

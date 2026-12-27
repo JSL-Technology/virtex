@@ -23,7 +23,7 @@ import { VX_SELECT } from '../../../shared/components/select';
 import { Observable } from 'rxjs';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { roundTyped } from '@virtex/shared/money';
-import { RECEIPT_SETTLEMENT_KINDS, type PaymentStatement } from '@virtex/shared/types';
+import { RECEIPT_SETTLEMENT_KINDS, type PaymentStatement, isOwedInvoice } from '@virtex/shared/types';
 
 /**
  * Recording a collection from a customer.
@@ -247,7 +247,7 @@ export class CustomerReceiptFormPage implements OnInit {
         // A draft is not a receivable. Offering one led to a receipt the server refuses, with the
         // user left staring at an invoice the page had just shown them as collectible.
         const open = page.items
-          .filter((invoice) => invoice.balance > 0 && COLLECTIBLE.includes(invoice.status))
+          .filter(isOwedInvoice)
           .sort((a, b) => (a.dueDate || a.issueDate).localeCompare(b.dueDate || b.issueDate));
         this.receivableInvoices.set(open);
 
@@ -462,9 +462,6 @@ export class CustomerReceiptFormPage implements OnInit {
       });
   }
 }
-
-/** The statuses a receipt may actually be applied to; the server accepts no others. */
-const COLLECTIBLE = ['Pending', 'Partially Paid'];
 
 function todayIso(): string {
   // The company's today, not the browser's or UTC (QA R3-M02).

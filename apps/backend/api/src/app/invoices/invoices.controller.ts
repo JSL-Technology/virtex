@@ -45,6 +45,7 @@ import { Throttle } from '@nestjs/throttler';
 import { BadRequestError } from '../i18n/localized.exception';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../shared/rate-limit/tenant-rate-limit.guard';
 import { InModule } from '../shared/product-scope/product-scope';
+import { isOwedInvoice, isPastDue } from '@virtex/shared/types';
 /**
  * Sales documents.
  *
@@ -381,8 +382,7 @@ export class InvoicesController {
       throw new BadRequestError('invoices.draft_cannot_be_sent');
     }
     const summary = this.renderer.emailSummary(context);
-    const balance = Number(invoice.balance ?? 0);
-    const overdue = !!invoice.dueDate && balance > 0 && new Date(invoice.dueDate).getTime() < Date.now();
+    const overdue = await this.invoicesService.isOverdue(invoice);
     const { value } = await this.ai.compose({
       feature: 'compose',
       promptId: 'invoices.cover_note',

@@ -41,6 +41,8 @@ import { AuthService } from '../../../core/services/auth';
 import { VendorBillAction, vendorBillActions } from '../data/vendor-bill.actions';
 import { SelfIssuedDocumentComponent } from './self-issued-document.component';
 import { roundTyped } from '@virtex/shared/money';
+import { isOwedBill } from '@virtex/shared/types';
+import { VxDueDateComponent } from '../../../shared/components/date';
 
 /** The number typed is of a document the company issues, electronic or on paper: only the person knows where it came from. */
 const OWN_DOCUMENT_REFUSALS: ReadonlySet<string> = new Set(['accounts_payable.self_issued_document_typed', 'accounts_payable.self_issued_document_on_paper']);
@@ -62,11 +64,12 @@ const OWN_DOCUMENT_REFUSALS: ReadonlySet<string> = new Set(['accounts_payable.se
 @Component({
   selector: 'app-vendor-bill-detail-page',
   standalone: true,
-  imports: [ActionBarComponent, SelfIssuedDocumentComponent, NonePipe, AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective, VxOptionCodePipe],
+  imports: [ActionBarComponent, SelfIssuedDocumentComponent, NonePipe, AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective, VxOptionCodePipe, VxDueDateComponent],
   templateUrl: './detail.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorBillDetailPage implements OnInit {
+  protected readonly isOwedBill = isOwedBill;
   /**
    * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
    * run, once it has loaded, and only while its own rules still allow them.

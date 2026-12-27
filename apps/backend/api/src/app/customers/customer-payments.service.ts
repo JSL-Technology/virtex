@@ -46,8 +46,12 @@ import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type Agi
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
-import { bringsMoney } from '@virtex/shared/types';
+import { bringsMoney, isOwedInvoice } from '@virtex/shared/types';
 import { statedPayment } from '../treasury/contracts/payment-method.contract';
+import { restateInvoiceBalance } from '../invoices/contracts/invoice-balance.contract';
+import { RECEIVABLES } from '../invoices/contracts/receivables.contract';
+import { balanceInBooks } from '../shared/database/owed-documents';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * Collections from customers.
@@ -271,10 +275,7 @@ export class CustomerPaymentsService {
         if (!invoice) {
           throw new BadRequestError('customers.one_more_invoices_invalid_do_not');
         }
-        if (
-          invoice.status !== InvoiceStatus.PENDING &&
-          invoice.status !== InvoiceStatus.PARTIALLY_PAID
-        ) {
+        if (!isOwedInvoice(invoice)) {
           throw new BadRequestError('customers.invoice_invoice_number_status_cannot_take', {
             invoiceNumber: invoice.invoiceNumber,
             status: invoice.status,
@@ -335,13 +336,6 @@ export class CustomerPaymentsService {
         exchangeDifferenceBase = roundAmount(exchangeDifferenceBase + difference);
         appliedInReceiptCurrency = roundAmount(appliedInReceiptCurrency + line.amount);
 
-        invoice.balance = roundAmount(invoice.balance - relieved);
-        invoice.status =
-          toCents(invoice.balance) === 0
-            ? InvoiceStatus.PAID
-            : InvoiceStatus.PARTIALLY_PAID;
-        await manager.save(invoice);
-
         await manager.save(
           manager.create(CustomerPaymentLine, {
             paymentId: payment.id,
@@ -353,6 +347,8 @@ export class CustomerPaymentsService {
             exchangeDifference: difference,
           }),
         );
+        await restateInvoiceBalance(manager, invoice);
+        await manager.save(invoice);
       }
 
       // Drawing on an advance only makes sense against the currency it was received in: the money
@@ -629,36 +625,12 @@ export class CustomerPaymentsService {
         }
       }
 
-      for (const line of payment.lines) {
-        const invoice = await manager.findOneBy(Invoice, {
-          id: line.invoiceId,
-          organizationId,
-        });
-        if (!invoice) continue;
-        const restored = roundAmount(invoice.balance + line.amount);
-        // Giving an amount back can never leave an invoice owing more than it was issued for. If it
-        // would, the applications are already inconsistent and writing the sum would compound it
-        // (FLOW-05 reproduced 10 197,55 owing 17 481,51): refuse and let it be investigated.
-        const ceiling = invoice.netReceivable ?? invoice.total;
-        if (ceiling !== null && ceiling !== undefined && toCents(restored) > toCents(Number(ceiling))) {
-          throw new ConflictError('customers.receipt_void_exceeds_invoice_total', {
-            invoice: invoice.fiscalNumber ?? invoice.invoiceNumber ?? invoice.id,
-          });
-        }
-        invoice.balance = restored;
-        invoice.status =
-          toCents(invoice.balance) >= toCents(invoice.netReceivable ?? invoice.balance)
-            ? InvoiceStatus.PENDING
-            : InvoiceStatus.PARTIALLY_PAID;
-        await manager.save(invoice);
-      }
-
       if (payment.journalEntryId) {
         const reversal = await this.posting.createSystemReversal(
           payment.journalEntryId,
           organizationId,
           {
-            reversalDate: toIsoDate(dto.reversalDate ?? new Date()),
+            reversalDate: toIsoDate(dto.reversalDate ?? (await organizationToday(manager, organizationId))),
             reason: `Anulación de cobro: ${dto.reason}`,
           },
           manager,
@@ -671,6 +643,17 @@ export class CustomerPaymentsService {
       payment.voidReason = dto.reason;
       payment.voidedAt = new Date();
       const saved = await manager.save(payment);
+
+      // Once it no longer counts, each invoice owes what the rest of its documents leave.
+      for (const line of payment.lines) {
+        const invoice = await manager.findOneBy(Invoice, {
+          id: line.invoiceId,
+          organizationId,
+        });
+        if (!invoice) continue;
+        await restateInvoiceBalance(manager, invoice);
+        await manager.save(invoice);
+      }
       await publishPaymentEvent(manager, 'customer_payment.voided', saved);
 
       this.logger.log(`Cobro ${payment.receiptNumber} anulado: ${dto.reason}`);
@@ -728,10 +711,10 @@ export class CustomerPaymentsService {
   /** What customers owe, by customer and by how overdue it is. */
   async aging(
     organizationId: string,
-    asOf: Date | string = new Date(),
+    asOf?: Date | string | null,
     options: { branchId?: string; actorUserId?: string } = {},
   ): Promise<AgingReport> {
-    const asOfDate = toIsoDate(asOf);
+    const asOfDate = asOf ? toIsoDate(asOf) : await organizationToday(this.dataSource.manager, organizationId);
     // A slice by branch is a view of the same report; the whole-company figure is still the one
     // that ties to the control account. A person limited to some branches only ever sees theirs.
     const branchFilter = await this.agingBranchFilter(organizationId, options);
@@ -742,7 +725,7 @@ export class CustomerPaymentsService {
     const invoices = await this.dataSource.getRepository(Invoice).find({
       where: {
         organizationId,
-        status: In([InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID]),
+        ...RECEIVABLES.whereOwed(),
         ...branchFilter,
       },
       relations: ['customer'],
@@ -778,13 +761,12 @@ export class CustomerPaymentsService {
     const byCustomer = new Map<string, AgingRow>();
 
     for (const invoice of invoices) {
-      if (toCents(invoice.balance) === 0) continue;
-      const daysOverdue = daysPastDue(toIsoDate(invoice.dueDate ?? invoice.issueDate), asOfDate);
+      const daysOverdue = daysPastDue(toIsoDate(invoice.dueDate), asOfDate);
 
       const currency = (invoice.currencyCode ?? baseCurrency).toUpperCase();
       const closingRate = currency === baseCurrency ? 1 : closingRates.get(currency);
       if (currency !== baseCurrency && closingRate === undefined) unconvertedDocuments += 1;
-      const amount = convert(invoice.balance, closingRate ?? (Number(invoice.exchangeRate) || 1));
+      const amount = balanceInBooks({ balance: invoice.balance, exchangeRate: closingRate ?? invoice.exchangeRate }, baseCurrency);
 
       const row =
         byCustomer.get(invoice.customerId) ??

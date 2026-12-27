@@ -12,7 +12,7 @@ import {
 import { MEMBER_JOINED, MemberJoinedEvent } from '../../users/events/member-joined.event';
 import { NotificationsService } from '../notifications.service';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { amountFormatterFor } from '../amount-format';
+import { amountFormatterFor } from '../contracts/amount-format';
 import { CompanyMember, loadMembers, membersWithPermission } from '../../roles/contracts/member-access.contract';
 
 /**

@@ -46,7 +46,7 @@ La invitación, con la API en marcha y un token inventado:
 **Antes de corregir**
 - *¿Desaparece la copia?* Añadir el filtro que faltaba en dos consultas habría sido un parche: seguían siendo quince sitios. Ahora la regla está una vez, en sus tres formas (SQL, consulta del ORM y en memoria).
 - *¿Quién es el dueño?* `roles/contracts`: `role-scope.contract.ts` dice qué rol cuenta y `member-access.contract.ts`, quién trabaja en la empresa, qué puede hacer y quién la administra.
-- *¿Qué impide que vuelva?* `verify:role-scope`. Sobre el código anterior señala 38 líneas; ahora, ninguna.
+- *¿Qué impide que vuelva?* `verify:single-source` (regla `role-scope`). Sobre el código anterior señala 38 líneas; ahora, ninguna.
 - *¿Se puede desplegar sin parar?* Sí: son lecturas.
 
 **Qué cambió**
@@ -58,7 +58,7 @@ La invitación, con la API en marcha y un token inventado:
 
 **Prueba.** `member-access.contract.spec.ts` y `workflow-directory.service.spec.ts`, contra la base, con cinco personas: quien vende en A y administra B no decide nada en A; quien está suspendido o bloqueado no cuenta; quien suma los dos permisos con dos roles es administrador; el motor de flujos da la misma respuesta. `subsidiary-link.spec.ts`: un rol llamado ADMINISTRATOR que solo mira facturas ya no puede entregar la empresa.
 
-**Control.** `verify:role-scope`, dentro de `verify:security`.
+**Control.** `verify:single-source` (regla `role-scope`), dentro de `verify:security`.
 
 ## FU-34 · La forma de pago de un recibo
 
@@ -115,7 +115,7 @@ Van juntos: son la misma pregunta, contestada en cinco sitios.
 **Antes de corregir**
 - *¿Desaparece la copia?* Usar en las hojas la regla del panel arreglaba FU-32 y dejaba la caja fuera de todas. Ahora hay un lector, `SalesFigures`, y los cinco le preguntan a él.
 - *¿Quién es el dueño?* Cada módulo que vende dice cuáles de sus documentos son ventas, con qué signo y en qué moneda: `invoices/contracts/invoice-sales.source.ts` y `pos/contracts/till-sales.source.ts`. Se registran en `contracts/sales`, así que el lector no los conoce y un vertical nuevo entra sin tocar los reportes.
-- *¿Qué impide que vuelva?* `verify:sales-figures`. Con el código anterior encuentra 14 sitios.
+- *¿Qué impide que vuelva?* `verify:single-source` (regla `sales-figures`). Con el código anterior encuentra 14 sitios.
 - *¿Se puede desplegar sin parar?* Sí. La migración solo añade un índice.
 
 **Qué cambió**
@@ -135,6 +135,44 @@ Van juntos: son la misma pregunta, contestada en cinco sitios.
 
 **De paso.** Al vender, la actividad reciente decía que el producto se había «añadido al catálogo hace 1 segundo»: juntaba su creación, de días antes, con el último cambio de existencias (`overview/recent-activity.service.ts`). Ahora solo es una creación si ocurrió en el mismo acto.
 
-**Control.** `verify:sales-figures` y esa prueba.
+**Control.** `verify:single-source` (regla `sales-figures`) y esa prueba.
 
 **Para la sesión de Contabilidad.** `consolidation/consolidation.service.ts:1062` elimina las ventas entre empresas del grupo con la regla vieja: deja fuera la factura acreditada por completo y aun así resta su nota, y el ingreso consolidado queda inflado por ese importe. No se tocó. El verificador lo tiene apuntado como pendiente y falla cuando deje de hacer falta.
+
+## FU-07 y FU-54 · Lo que se debe
+
+Van juntos: FU-07 es quién lee el saldo y FU-54, quién lo escribe. Unificar la lectura de un saldo mal calculado no servía.
+
+**Al ir a corregirlo apareció más**
+
+| Dónde | Qué hacía |
+|---|---|
+| La vista `ai_src_posted_bills` | Contaba como pagos próximos las facturas de proveedor retenidas o sin aprobar: deducía «se debe» del saldo. La proyección de caja restaba dinero que nadie había autorizado a pagar |
+| `notifications/overdue-invoices.notifier.ts` | Decía el total de la empresa a quien solo ve una sucursal |
+| `features/invoices/list/list.page.html:83` | Marcaba en rojo solo la factura sin ningún cobro. Una vencida y cobrada en parte salía como si estuviera al día. Y era solo color |
+| El detalle de la factura, y la lista y el detalle de Compras | No marcaban nada |
+| Los informes de antigüedad y las anulaciones de recibos y notas | Tomaban por «hoy» el reloj del servidor (parte de FU-37) |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. En el servidor, `OwedDocuments` contesta qué se debe, qué está vencido y cuánto vale en los libros. En el cliente, tres funciones de `@virtex/shared/types`. Las dos leen la misma lista de estados. Las vistas del motor de IA, que lee de la base, dan la respuesta en una columna `owed`.
+- *¿Quién es el dueño?* El módulo del documento: `invoices/contracts/receivables.contract.ts` y `accounts-payable/contracts/payables.contract.ts`. El aviso diario se mudó de `notifications` a `collections`: quien sabe de deudas pregunta y quien sabe de avisos envía.
+- *¿Qué impide que vuelva?* El compilador, si cambia un estado. Para lo demás, `verify:single-source`: sobre el código anterior señala 57 sitios; ahora, los 4 de Consolidación, que son de la sesión de Contabilidad.
+- *¿Se puede desplegar sin parar?* Sí. La migración añade dos índices y una columna al final de dos vistas. La versión anterior lee lo mismo que leía.
+
+**Qué cambió**
+- El panel, sus gráficos y sus alertas, el aviso, la cobranza, los recordatorios, las bandejas, la agenda, las hojas, el correo de la factura y la proyección de caja dan la misma cifra.
+- El informe de antigüedad sigue valorando a la tasa de cierre, porque cuadra con el mayor. Los documentos que cuenta son los mismos.
+- El saldo de un documento emitido solo lo escriben `restateInvoiceBalance` y `restateBillBalance`, desde los recibos y las notas vigentes.
+- El vencimiento se enseña con una sola pieza, `vx-due-date`, en las dos listas y los dos detalles: rojo, con un icono y la palabra «Vencida» para quien no ve el color.
+
+**Prueba**
+
+![La lista de facturas, con una vencida y cobrada en parte](capturas/fuv-factura-vencida-en-parte.png)
+
+`owed-documents.integration.spec.ts` crea un juego de documentos (al día, vencidos, cobrados en parte, en dólares, nota de débito, nota de crédito, anulados, borrador, retenido y sin aprobar) y pide la cifra a todos los que la dan. `customer-payments.spec.ts` y `accounts-payable.spec.ts` recorren los cuatro casos de FU-54, que antes fallaban.
+
+De los datos de prueba, 663 documentos tenían un saldo distinto del que dan sus hechos. Se miraron todos: los insertó una prueba sin asiento contable. Ninguno lo emitió el producto, así que la migración no recalcula nada.
+
+**Control.** `verify:single-source` (regla `owed-documents`) y esa prueba. Los controles de FU-31, FU-32 y FU-33 son ahora reglas del mismo verificador: una pregunta con dueño, un archivo en `tools/verify/single-source/`.
+
+**Para la sesión de Contabilidad.** `consolidation/consolidation.service.ts:1064` y `:1077` calculan por su cuenta lo que se deben entre sí las empresas de un grupo, y cuentan lo que todavía no está aprobado. No se tocó.

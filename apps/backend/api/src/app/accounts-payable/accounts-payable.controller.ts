@@ -93,7 +93,7 @@ export class AccountsPayableController {
   @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_VIEW)
   @ApiOperation({ summary: 'Antigüedad de saldos por proveedor.' })
   aging(@CurrentUser() user: AuthenticatedUser, @Query() query: AgingQueryDto) {
-    return this.accountsPayableService.aging(user.organizationId, query.asOfDate ?? new Date(), {
+    return this.accountsPayableService.aging(user.organizationId, query.asOfDate, {
       branchId: query.branchId,
       actorUserId: user.id,
     });

@@ -10,6 +10,7 @@ import {
 import { runWithLanguage } from '../i18n/request-locale';
 import { addDaysIso } from '../common/dates';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { testOwed } from '../owed.testing';
 import { testSalesFigures } from '../sales-figures.testing';
 import { DashboardChartsService } from './dashboard-charts.service';
 import { HeadlineFiguresService } from './headline-figures.service';
@@ -49,7 +50,7 @@ describeWithDb('dashboard charts', () => {
     });
     await dataSource.initialize();
     const sold = testSalesFigures();
-    charts = new DashboardChartsService(dataSource, new HeadlineFiguresService(dataSource, sold), sold);
+    charts = new DashboardChartsService(dataSource, new HeadlineFiguresService(dataSource, sold, testOwed()), sold);
   });
 
   afterAll(async () => {

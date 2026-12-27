@@ -10,7 +10,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount, toCents } from '../common/money';
-import { billPayable } from './vendor-bill-balance';
+import { restateBillBalance } from './vendor-bill-balance';
 import type { Paged } from './vendor-debit-notes.service';
 
 /** A payment as the list shows it: what left which account, for how many bills, to whom. */
@@ -162,13 +162,6 @@ export class VendorPaymentsService {
           payment.vendorBillId,
           organizationId,
         ]);
-        const bill = await manager.findOne(VendorBill, { where: { id: payment.vendorBillId, organizationId } });
-        if (!bill) continue;
-        bill.balance = roundAmount(Number(bill.balance) + Number(payment.amount));
-        bill.status =
-          toCents(bill.balance) >= toCents(billPayable(bill)) ? VendorBillStatus.OPEN : VendorBillStatus.PARTIALLY_PAID;
-        bill.paidAt = null;
-        await manager.save(bill);
       }
 
       if (batch.journalEntryId) {
@@ -190,6 +183,14 @@ export class VendorPaymentsService {
       batch.voidedAt = new Date();
       batch.voidedByUserId = actorUserId;
       const saved = await manager.save(PaymentBatch, batch);
+
+      // Once it no longer counts, each bill owes what the rest of its documents leave.
+      for (const payment of batch.payments) {
+        const bill = await manager.findOne(VendorBill, { where: { id: payment.vendorBillId, organizationId } });
+        if (!bill) continue;
+        await restateBillBalance(manager, bill);
+        await manager.save(bill);
+      }
       this.logger.log(`Pago ${batch.number} anulado: ${reason}.`);
       return saved;
     });

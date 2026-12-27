@@ -5,6 +5,7 @@ import { AccountsPayableCopilotTools } from './accounts-payable.copilot-tools';
 import { BillCaptureController } from './bill-capture.controller';
 import { BillCaptureService } from './bill-capture.service';
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
+import { PayablesSource } from './contracts/payables.contract';
 // Bills read from a photo find their supplier by RNC, and ask the registry about an unknown one.
 import { SuppliersModule } from '../suppliers/suppliers.module';
 import { LocalizationProvisioningModule } from '../localization/localization-provisioning.module';
@@ -82,6 +83,7 @@ import { ReceivedBillsService } from './received-bills.service';
   providers: [
     // Who its stock documents were with, for the lot trace (V4).
     AccountsPayableStockDocuments,AccountsPayableCopilotTools,
+    PayablesSource,
     BillCaptureService,
     // A supplier's e-CF the receptor accepted, read into a suggested bill.
     ReceivedBillsService,

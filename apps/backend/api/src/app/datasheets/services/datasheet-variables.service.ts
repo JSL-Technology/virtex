@@ -5,7 +5,6 @@ import { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, LessThanOrEqual, Not, Repository } from 'typeorm';
 import { ERPVariable, VARIABLE_REGISTRY } from './variable-registry';
-import { Invoice, InvoiceStatus } from '../../invoices/entities/invoice.entity';
 import { Product, ProductStatus } from '../../inventory/entities/product.entity';
 import {
   VendorBill,
@@ -27,15 +26,14 @@ import { addDaysIso, addMonthsIso, endOfMonthIso, startOfMonthIso } from '../../
 import { SalesFigures } from '../../sales-figures/contracts/sales-figures';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
+import { OwedRegistry } from '../../contracts/owed/owed.contract';
+import type { OwedDocuments, OwedQuestion } from '../../shared/database/owed-documents';
 
 /** How long a resolved value is reused. Long enough to serve one recalculation of a large sheet. */
 const CACHE_TTL_MS = 60_000;
 
 /** Default horizon for the cash projection, in days. */
 const DEFAULT_PROJECTION_DAYS = 30;
-
-/** Documents with a balance still to collect. */
-const OPEN_STATUSES = [InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID];
 
 /** One answer of the batch: the value, or why there is none. */
 export type ResolvedVariable =
@@ -81,7 +79,6 @@ export class DatasheetVariablesService {
 
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
-    @InjectRepository(Invoice) private readonly invoices: Repository<Invoice>,
     @InjectRepository(Product) private readonly products: Repository<Product>,
     @InjectRepository(VendorBill) private readonly bills: Repository<VendorBill>,
     @InjectRepository(Employee) private readonly employees: Repository<Employee>,
@@ -95,6 +92,7 @@ export class DatasheetVariablesService {
     private readonly exchangeRates: ExchangeRates,
     private readonly calendar: FiscalCalendarService,
     private readonly sold: SalesFigures,
+    private readonly debts: OwedRegistry,
   ) {}
 
   getRegistry(): ERPVariable[] {
@@ -287,25 +285,25 @@ export class DatasheetVariablesService {
 
       // ── Receivables ───────────────────────────────────────────────────────
       case 'ACCOUNTS_RECEIVABLE':
-        return this.receivableBalance(org, null);
+        return this.owed(this.debts.receivables, org);
       case 'OVERDUE_AR':
-        return this.receivableBalance(org, today);
+        return this.owed(this.debts.receivables, org, { overdueOn: today });
       case 'DELINQUENCY_INDEX': {
         const [outstanding, overdue] = await Promise.all([
-          this.receivableBalance(org, null),
-          this.receivableBalance(org, today),
+          this.owed(this.debts.receivables, org),
+          this.owed(this.debts.receivables, org, { overdueOn: today }),
         ]);
         return outstanding === 0 ? 0 : roundAmount((overdue / outstanding) * 100);
       }
       case 'CUSTOMER_DEBT': {
         const customerId = String(params[0] ?? '').trim();
         if (!customerId) throw new BadRequestError('datasheets.param_parameter_required', { param: 'id' });
-        return this.receivableBalance(org, null, customerId);
+        return this.owed(this.debts.receivables, org, { partyId: customerId });
       }
 
       // ── Payables ──────────────────────────────────────────────────────────
       case 'ACCOUNTS_PAYABLE':
-        return this.payableBalance(org);
+        return this.owed(this.debts.payables, org);
       case 'MONTH_PURCHASES': {
         const rows = await this.bills.find({
           where: {
@@ -331,8 +329,8 @@ export class DatasheetVariablesService {
         const horizon = addDaysIso(today, Math.trunc(days));
         const [position, collections, payments] = await Promise.all([
           this.treasury.cashPosition(org, today),
-          this.receivableDueBy(org, horizon),
-          this.payableDueBy(org, horizon),
+          this.owed(this.debts.receivables, org, { dueThrough: horizon }),
+          this.owed(this.debts.payables, org, { dueThrough: horizon }),
         ]);
         return roundAmount(position.total + collections - payments);
       }
@@ -409,57 +407,11 @@ export class DatasheetVariablesService {
   // Real figures, from the tenant's own records
   // ───────────────────────────────────────────────────────────────────────────
 
-  /** Outstanding receivable, optionally only what is already overdue, or for one customer. */
-  private async receivableBalance(
-    organizationId: string,
-    overdueOn: string | null,
-    customerId?: string,
-  ): Promise<number> {
-    const query = this.invoices
-      .createQueryBuilder('invoice')
-      // The balance is in document currency; the rate the document was booked at converts it.
-      .select('COALESCE(SUM(invoice.balance * COALESCE(invoice.exchange_rate, 1)), 0)', 'total')
-      .where('invoice.organizationId = :organizationId', { organizationId })
-      .andWhere('invoice.status IN (:...statuses)', { statuses: OPEN_STATUSES });
-    if (overdueOn) query.andWhere('invoice.dueDate < :overdueOn', { overdueOn });
-    if (customerId) query.andWhere('invoice.customer_id = :customerId', { customerId });
-    return roundAmount(Number((await query.getRawOne<{ total: string }>())?.total ?? 0));
-  }
-
-  /** Receivable falling due on or before `horizon`, including what is already overdue. */
-  private async receivableDueBy(organizationId: string, horizon: string): Promise<number> {
-    const rows = await this.invoices.find({
-      where: {
-        organizationId,
-        status: In(OPEN_STATUSES),
-        dueDate: LessThanOrEqual(horizon),
-      },
-      select: ['balance', 'exchangeRate'],
-    });
-    return sumAmounts(rows.map((row) => Number(row.balance) * (Number(row.exchangeRate) || 1)));
-  }
-
-  private async payableBalance(organizationId: string): Promise<number> {
-    const rows = await this.bills.find({
-      where: {
-        organizationId,
-        status: In([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID]),
-      },
-      select: ['balance', 'exchangeRate'],
-    });
-    return sumAmounts(rows.map((row) => Number(row.balance) * (Number(row.exchangeRate) || 1)));
-  }
-
-  private async payableDueBy(organizationId: string, horizon: string): Promise<number> {
-    const rows = await this.bills.find({
-      where: {
-        organizationId,
-        status: In([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID]),
-        dueDate: LessThanOrEqual(horizon),
-      },
-      select: ['balance', 'exchangeRate'],
-    });
-    return sumAmounts(rows.map((row) => Number(row.balance) * (Number(row.exchangeRate) || 1)));
+  /** What is owed on one side, in the books' currency: to the company, or by it to its suppliers. */
+  private async owed(side: OwedDocuments, organizationId: string, which: Partial<OwedQuestion> = {}): Promise<number> {
+    const manager = this.settings.manager;
+    const currency = await organizationBaseCurrency(manager, organizationId);
+    return (await side.total(manager, { organizationId, currency, ...which })).amount;
   }
 
   /**

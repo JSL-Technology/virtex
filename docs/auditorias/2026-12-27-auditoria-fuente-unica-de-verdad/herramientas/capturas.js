@@ -1,10 +1,11 @@
 /**
  * Capturas en vivo de las contradicciones entre dos copias de un mismo hecho. Navegador real y datos QA-.
- *   AUDITORIA_DIR=… QA_PASSWORD=… node capturas.js [nomina contrasena carrera cuentas cobro caja]
+ *   AUDITORIA_DIR=… QA_PASSWORD=… node capturas.js [nomina contrasena carrera cuentas cobro caja vencida]
  *
  * `nomina` crea un empleado y una nómina QA- y los deja: una nómina calculada es un documento de la empresa de prueba.
  * `cobro` registra un cobro QA- de 100 con cheque y lo deja, por lo mismo.
  * `caja` abre un turno QA-, vende dos unidades en caja y las deja, por lo mismo.
+ * `vencida` emite una factura QA- que venció hace una semana, cobra una parte y las deja, por lo mismo.
  */
 const { chromium } = require('playwright');
 const path = require('path');
@@ -51,6 +52,15 @@ function syntheticCedula(stamp) {
     return total + (value > 9 ? value - 9 : value);
   }, 0);
   return `${body}${(10 - (sum % 10)) % 10}`;
+}
+
+/**
+ * Sin RNC no se emite. Este es inventado: la serie 999 no se asigna. `probe-cleanup.ts` se lo quita a las
+ * empresas de prueba entre una pasada y otra.
+ */
+async function ensureTaxId(context) {
+  const profile = await call(context, 'GET', '/organizations/profile');
+  if (!profile.taxId) await call(context, 'PATCH', '/organizations/profile', { taxId: '999999992' });
 }
 
 const shot = async (page, name) => {
@@ -219,9 +229,7 @@ const shot = async (page, name) => {
   await step('caja', async () => {
     const { page, context } = session;
     const terminalId = 'QA-CAJA-1';
-    // Sin RNC no hay caja. Este es inventado: la serie 999 no se asigna.
-    const profile = await call(context, 'GET', '/organizations/profile');
-    if (!profile.taxId) await call(context, 'PATCH', '/organizations/profile', { taxId: '999999992' });
+    await ensureTaxId(context);
     const summary = async () => (await call(context, 'GET', '/dashboard/summary')).salesToday;
     const before = await summary();
     const open = await call(context, 'GET', `/pos/shifts/active?terminalId=${terminalId}`).catch(() => null);
@@ -248,6 +256,39 @@ const shot = async (page, name) => {
     await shot(page, 'fuv-rentabilidad-con-caja');
     const rows = (await page.locator('table.data-table tbody tr').allInnerTexts()).map((row) => row.replace(/\s+/g, ' '));
     return { before, sale: { fiscalNumber: sale.fiscalNumber, total: sale.total }, after, rows };
+  });
+
+  // Vencida y cobrada en parte: la lista solo marcaba la que nadie había empezado a pagar.
+  await step('vencida', async () => {
+    const { page, context } = session;
+    await ensureTaxId(context);
+    const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const [customer] = list(await call(context, 'GET', '/customers')).filter((one) => one.companyName.startsWith('QA-33 Colmado'));
+    const [account] = list(await call(context, 'GET', '/treasury/bank-accounts')).filter((one) => one.name === 'Caja general');
+    let [invoice] = list(await call(context, 'GET', '/invoices?limit=50')).filter((one) => one.status === 'Partially Paid' && one.dueDate.slice(0, 10) < daysAgo(1));
+    if (!invoice) {
+      invoice = await call(context, 'POST', '/invoices', {
+        customerId: customer.id,
+        issueDate: daysAgo(14),
+        dueDate: daysAgo(7),
+        issue: true,
+        lineItems: [{ description: 'QA-33 Asesoría de noviembre', quantity: 1, unitPrice: 500, taxRate: 0.18, isService: true }],
+      });
+      await call(context, 'POST', '/customer-payments', {
+        customerId: customer.id,
+        bankAccountId: account.id,
+        paymentDate: daysAgo(2),
+        amountReceived: 200,
+        paymentMethodCode: '01',
+        lines: [{ invoiceId: invoice.id, amount: 200 }],
+      });
+    }
+    await go(session, '/invoices');
+    const row = page.locator('table tbody tr', { hasText: invoice.invoiceNumber });
+    await row.waitFor({ timeout: 15000 });
+    await mark(row.locator('vx-due-date'), 'Vencida, aunque esté cobrada en parte: en rojo, con icono y dicho en palabras', '#027a48', 'abajo');
+    await shot(page, 'fuv-factura-vencida-en-parte');
+    return { invoice: invoice.invoiceNumber, said: (await row.innerText()).replace(/\s+/g, ' '), summary: await call(context, 'GET', '/dashboard/summary') };
   });
 
   await browser.close();

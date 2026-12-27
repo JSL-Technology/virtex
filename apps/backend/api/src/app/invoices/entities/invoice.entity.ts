@@ -119,6 +119,7 @@ export enum InvoiceType {
 @Index('IDX_invoices_org_external_reference', ['organizationId', 'externalReference'], { where: '"external_reference" IS NOT NULL' })
 @Index('IDX_invoices_org_status', ['organizationId', 'status'])
 @Index('IDX_invoices_org_customer', ['organizationId', 'customerId'])
+@Index('IDX_invoices_org_original', ['organizationId', 'originalInvoiceId'], { where: '"original_invoice_id" IS NOT NULL' })
 // One fiscal number per tenant, enforced by the database rather than by hope. Re-provisioning a
 // range used to reset the counter and silently reissue numbers already on customers' invoices; the
 // overlap check in FiscalRangeService.register prevents it, and this index is what makes the

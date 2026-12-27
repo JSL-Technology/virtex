@@ -123,21 +123,8 @@ export class DashboardChartsService {
    * those of the receivables figure on the same page, so the rungs add up to it.
    */
   async receivablesAgeing(organizationId: string): Promise<ReceivablesAgeingRung[]> {
-    const today = await this.today(organizationId);
-    const rows: { rung: string; amount: string }[] = await this.dataSource.query(
-      `SELECT ${RUNG_SQL(`($2::date - i."dueDate"::date)`)} AS rung,
-              SUM(i."balance" * i."exchange_rate") AS amount
-         FROM "invoices" i
-        WHERE i."organization_id" = $1
-          AND i."status" IN ($3, $4)
-        GROUP BY 1`,
-      [organizationId, today, InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID],
-    );
-    const amounts = new Map(rows.map((row) => [Number(row.rung), roundAmount(Number(row.amount))]));
-    return [
-      { from: null, to: null, amount: amounts.get(0) ?? 0 },
-      ...AGING_BUCKETS.map(({ from, to }, index) => ({ from, to, amount: amounts.get(index + 1) ?? 0 })),
-    ];
+    const [current, ...late] = await this.headline.receivablesByAge(organizationId);
+    return [{ from: null, to: null, amount: current }, ...AGING_BUCKETS.map(({ from, to }, index) => ({ from, to, amount: late[index] }))];
   }
 
   /** What sold most before tax, net of what was given back, over the window. */
@@ -273,19 +260,12 @@ export class DashboardChartsService {
     const alerts: DashboardAlert[] = [];
     const today = await this.today(organizationId);
 
-    const [overdue]: { count: string; amount: string }[] = await this.dataSource.query(
-      `SELECT COUNT(*) AS count, COALESCE(SUM(i."balance" * i."exchange_rate"), 0) AS amount
-         FROM "invoices" i
-        WHERE i."organization_id" = $1
-          AND i."status" IN ($2, $3)
-          AND i."dueDate" < $4::date`,
-      [organizationId, InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID, today],
-    );
-    if (Number(overdue?.count ?? 0) > 0) {
+    const overdue = await this.headline.overdue(organizationId);
+    if (overdue.count > 0) {
       alerts.push({
         id: 'receivables-overdue',
         severity: 'critical',
-        params: { count: Number(overdue.count), amount: roundAmount(Number(overdue.amount)) },
+        params: { count: overdue.count, amount: overdue.amount },
       });
     }
 
@@ -337,10 +317,6 @@ const windowStart = (today: string, months: number): string => startOfMonthIso(a
 /** The same, inside a statement. */
 const WINDOW_START_SQL = (today: string, monthsBack: string): string =>
   `date_trunc('month', ${today}::date) - (${monthsBack} || ' months')::interval`;
-
-/** Which rung of the ageing ladder a number of days overdue falls in; 0 while it is not yet due. */
-const RUNG_SQL = (days: string): string =>
-  `CASE ${AGING_BUCKETS.map((bucket, index) => `WHEN ${days} >= ${bucket.from}${bucket.to === null ? '' : ` AND ${days} <= ${bucket.to}`} THEN ${index + 1}`).join(' ')} ELSE 0 END`;
 
 /**
  * A month with no trade is a zero, not a gap.

@@ -2,6 +2,7 @@ import { Ban, Copy, FileDown, FileMinus, FilePen, FilePlus2, FileUp, HandCoins, 
 import { MenuBlock, MenuItem } from '../../../shared/components/context-menu';
 import type { Invoice, InvoiceStatus } from '../../../core/services/invoices';
 import { invoiceStatusKey } from '../../../core/services/invoice-status';
+import { OWED_INVOICE_STATUSES, isOwedInvoice } from '@virtex/shared/types';
 
 export type InvoiceAction =
   | 'issue'
@@ -18,7 +19,7 @@ export type InvoiceAction =
   | 'delete-draft';
 
 /** An issued document that still stands. */
-const ISSUED: readonly InvoiceStatus[] = ['Pending', 'Partially Paid', 'Paid'];
+const ISSUED: readonly InvoiceStatus[] = [...OWED_INVOICE_STATUSES, 'Paid'];
 
 /**
  * What can be done with an invoice or a credit note: who may, and in which status. Read by the
@@ -51,8 +52,8 @@ export function invoiceActions(
   const citable = (): MenuBlock | null => (invoice.fiscalCause ? { key: 'invoices.detail.correct_it_first' } : null);
   const owes = (): MenuBlock | null =>
     issued() ??
-    only('Pending', 'Partially Paid') ??
-    (Number(invoice.balance ?? 0) > 0 ? null : { key: 'invoices.detail.nothing_owed' });
+    only(...OWED_INVOICE_STATUSES) ??
+    (isOwedInvoice(invoice) ? null : { key: 'invoices.detail.nothing_owed' });
   return [
     { id: 'issue', label: 'invoices.detail.issue_document', icon: Send, permission: 'invoices:create', primary: true, visible: () => draft, run: () => run('issue') },
     { id: 'edit-draft', label: 'invoices.detail.edit_draft', icon: FilePen, permission: 'invoices:edit', visible: () => draft, run: () => run('edit-draft') },

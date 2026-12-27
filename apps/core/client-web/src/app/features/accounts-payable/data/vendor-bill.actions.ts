@@ -1,6 +1,7 @@
 import { Ban, FileCheck, FileMinus, HandCoins, LockOpen, Pencil, Send } from 'lucide-angular';
 import { MenuBlock, MenuItem, onlyInStatus } from '../../../shared/components/context-menu';
 import type { VendorBill, VendorBillStatus } from '../../../core/services/accounts-payable';
+import { OWED_BILL_STATUSES, isOwedBill } from '@virtex/shared/types';
 
 export type VendorBillAction =
   | 'edit'
@@ -30,7 +31,7 @@ export function vendorBillActions(
   const only = (...statuses: VendorBillStatus[]): MenuBlock | null =>
     onlyInStatus(bill.status, statuses, 'accounts_payable.status.');
   const owes = (): MenuBlock | null =>
-    only('OPEN', 'PARTIALLY_PAID') ?? (Number(bill.balance) > 0 ? null : { key: 'accounts_payable.detail.nothing_owed' });
+    only(...OWED_BILL_STATUSES) ?? (isOwedBill(bill) ? null : { key: 'accounts_payable.detail.nothing_owed' });
   const paid = viewer.hasPayments ?? (bill.status === 'PAID' || bill.status === 'PARTIALLY_PAID');
   return [
     { id: 'edit', label: 'accounts_payable.detail.edit', icon: Pencil, permission: 'accounts_payable:edit', blocked: () => only('DRAFT'), run: () => run('edit') },

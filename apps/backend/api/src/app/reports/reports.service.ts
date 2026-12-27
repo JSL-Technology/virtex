@@ -38,7 +38,7 @@ export class ReportsService {
    * the right number; this is the report builder's entry point to it.
    */
   receivablesAging(organizationId: string, options: AgingReportDto, actorUserId: string): Promise<AgingReport> {
-    return this.customerPayments.aging(organizationId, options.asOfDate ?? new Date(), {
+    return this.customerPayments.aging(organizationId, options.asOfDate, {
       branchId: options.branchId,
       actorUserId,
     });
