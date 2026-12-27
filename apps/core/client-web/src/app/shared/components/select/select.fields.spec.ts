@@ -16,7 +16,7 @@ function filesUnder(folder: string): string[] {
 const FIELD = /<vx-select\b(?:[^>"']|"[^"]*"|'[^']*')*>/g;
 
 const fields = filesUnder(APP).flatMap((path) =>
-  [...readFileSync(path, 'utf8').replace(/<!--[\s\S]*?-->/g, '').matchAll(FIELD)].map(([tag]) => ({ path: relative(APP, path), tag })),
+  [...readFileSync(path, 'utf8').replace(/<!--[\s\S]*?-->/g, ' ').matchAll(FIELD)].map(([tag]) => ({ path: relative(APP, path), tag })),
 );
 
 /**
