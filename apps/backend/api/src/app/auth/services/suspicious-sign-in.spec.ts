@@ -46,7 +46,7 @@ describe('a sign-in from a place nobody can have travelled to', () => {
     const analysis = new SecurityAnalysisService(geo as never, {} as never, { query: async () => [] } as never, repository as never, events, {} as never);
     const tokens = new TokenService(
       { sign: () => 'jwt' } as never,
-      { getOrThrow: () => 'secret', get: () => undefined } as never,
+      environmentWith(),
       repository as never,
       geo as never,
       keys,

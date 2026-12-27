@@ -11,6 +11,7 @@ import { TenantExchangeRate } from './entities/tenant-exchange-rate.entity';
 import { runInTenantContext } from '../shared/tenancy/tenant-context';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { collectNotices, RequestNotice } from '../i18n/request-notices';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * Exchange rates: direction, triangulation, type and staleness.
@@ -73,7 +74,7 @@ describeWithDb('exchange rates', () => {
       // exercise: calling a metered third party from a test suite is not a test, and XE's own
       // contract is pinned in `xe-rates.provider.spec.ts`. What is under test here is resolution,
       // triangulation, staleness and manual recording, all of which read the database.
-      new XeRatesProvider({ get: () => undefined } as never, { get: () => undefined } as never),
+      new XeRatesProvider({ get: () => undefined } as never, environmentWith()),
       trailPort,
     );
   });

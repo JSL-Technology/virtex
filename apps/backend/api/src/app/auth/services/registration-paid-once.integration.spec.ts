@@ -6,6 +6,7 @@ import { PendingRegistration, PendingRegistrationStatus } from '../entities/pend
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Plan } from '../../saas/entities/plan.entity';
 import { deleteTestOrganizations, describeWithDb, newId, openTestDataSource } from '../../common/database/testing/integration-db';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * A paid signup becomes an account once, however many are told about the payment.
@@ -81,7 +82,7 @@ describeWithDb('a paid signup is materialised once', () => {
       ds.getRepository(PendingRegistration),
       nothing,
       { grant: jest.fn(async () => undefined) } as never,
-      nothing,
+      environmentWith(),
       payment as never,
       nothing,
       { recordFounder: jest.fn(async () => undefined) } as never,

@@ -15,7 +15,7 @@
  *  - `id`, which is also the exemption: a line with another reason carries `<id>-allow` and that
  *    reason, within the three lines above it;
  *  - `owner`, what to use instead;
- *  - `roots`, the folders it reads, and `outside`, the owner's own files;
+ *  - `roots`, the folders it reads, `tests` when it also reads the tests, and `outside`, the owner's own files;
  *  - `find(file)`, yielding `{ at, what }` for each place, or `patterns`, where a pattern is enough;
  *  - `across(files)`, for what only the whole set can tell, yielding also the `file` of the place;
  *  - `pending`, known places that somebody else is correcting. One that no longer fails must go.
@@ -52,7 +52,7 @@ for (const name of readdirSync(RULES).filter((entry) => entry.endsWith('.mjs')).
   };
   const read = [];
   let files = 0;
-  for (const file of sourceFiles(ROOT, rule.roots, rule.extensions)) {
+  for (const file of sourceFiles(ROOT, rule.roots, rule.extensions, { tests: rule.tests })) {
     if (rule.outside.some((outside) => outside.test(file.path))) continue;
     files += 1;
     if (rule.across) read.push(file);

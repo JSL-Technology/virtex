@@ -1,6 +1,7 @@
 import { of, throwError } from 'rxjs';
 import type { AxiosResponse } from 'axios';
 import { XeRatesProvider } from './xe-rates.provider';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * The XE contract, pinned.
@@ -16,9 +17,6 @@ import { XeRatesProvider } from './xe-rates.provider';
  * These tests are the part that must hold without a network.
  */
 describe('XeRatesProvider', () => {
-  const config = (values: Record<string, string | undefined>) =>
-    ({ get: (key: string) => values[key] }) as never;
-
   const http = (payload: unknown) => {
     const get = jest.fn().mockReturnValue(of({ data: payload } as AxiosResponse));
     return { service: { get } as never, get };
@@ -32,7 +30,7 @@ describe('XeRatesProvider', () => {
   describe('the request', () => {
     it('calls historic_rate.json — the endpoint XE actually publishes', async () => {
       const { service, get } = http({ to: [] });
-      const provider = new XeRatesProvider(service, config(credentials));
+      const provider = new XeRatesProvider(service, environmentWith(credentials));
 
       await provider.fetchMidRates('USD', ['DOP'], '2026-09-05');
 
@@ -43,7 +41,7 @@ describe('XeRatesProvider', () => {
 
     it('asks for amount=1, so `mid` is the rate and not a converted amount', async () => {
       const { service, get } = http({ to: [] });
-      const provider = new XeRatesProvider(service, config(credentials));
+      const provider = new XeRatesProvider(service, environmentWith(credentials));
 
       await provider.fetchMidRates('USD', ['DOP'], '2026-09-05');
 
@@ -54,7 +52,7 @@ describe('XeRatesProvider', () => {
 
     it('authenticates with the API id as the user and the key as the password', async () => {
       const { service, get } = http({ to: [] });
-      const provider = new XeRatesProvider(service, config(credentials));
+      const provider = new XeRatesProvider(service, environmentWith(credentials));
 
       await provider.fetchMidRates('USD', ['DOP'], '2026-09-05');
 
@@ -66,7 +64,7 @@ describe('XeRatesProvider', () => {
     /** XE caps the `to` list; a whole currency catalogue in one request is silently truncated. */
     it('chunks a long currency list across requests', async () => {
       const { service, get } = http({ to: [] });
-      const provider = new XeRatesProvider(service, config(credentials));
+      const provider = new XeRatesProvider(service, environmentWith(credentials));
       const many = Array.from({ length: 120 }, (_, i) => `C${String(i).padStart(2, '0')}`);
 
       await provider.fetchMidRates('USD', many, '2026-09-05');
@@ -76,7 +74,7 @@ describe('XeRatesProvider', () => {
 
     it('refuses to call at all without credentials', async () => {
       const { service } = http({ to: [] });
-      const provider = new XeRatesProvider(service, config({}));
+      const provider = new XeRatesProvider(service, environmentWith());
 
       await expect(provider.fetchMidRates('USD', ['DOP'], '2026-09-05')).rejects.toThrow();
       expect(provider.isConfigured()).toBe(false);
@@ -92,7 +90,7 @@ describe('XeRatesProvider', () => {
           { quotecurrency: 'EUR', mid: 0.921 },
         ],
       });
-      const provider = new XeRatesProvider(service, config(credentials));
+      const provider = new XeRatesProvider(service, environmentWith(credentials));
 
       await expect(provider.fetchMidRates('USD', ['DOP', 'EUR'], '2026-09-05')).resolves.toEqual([
         { currency: 'DOP', rate: 60.512345 },
@@ -103,7 +101,7 @@ describe('XeRatesProvider', () => {
     /** Tolerated, because degrading to a log line beats degrading to an empty ledger. */
     it('also reads a map shape', async () => {
       const { service } = http({ to: { DOP: 60.5, EUR: 0.92 } });
-      const provider = new XeRatesProvider(service, config(credentials));
+      const provider = new XeRatesProvider(service, environmentWith(credentials));
 
       await expect(provider.fetchMidRates('USD', ['DOP', 'EUR'], '2026-09-05')).resolves.toEqual([
         { currency: 'DOP', rate: 60.5 },
@@ -125,7 +123,7 @@ describe('XeRatesProvider', () => {
           { quotecurrency: 'ARS', mid: 'n/a' },
         ],
       });
-      const provider = new XeRatesProvider(service, config(credentials));
+      const provider = new XeRatesProvider(service, environmentWith(credentials));
 
       await expect(provider.fetchMidRates('USD', ['DOP'], '2026-09-05')).resolves.toEqual([
         { currency: 'DOP', rate: 60.5 },
@@ -134,7 +132,7 @@ describe('XeRatesProvider', () => {
 
     it('returns nothing rather than throwing when `to` is absent', async () => {
       const { service } = http({ from: 'USD' });
-      const provider = new XeRatesProvider(service, config(credentials));
+      const provider = new XeRatesProvider(service, environmentWith(credentials));
 
       await expect(provider.fetchMidRates('USD', ['DOP'], '2026-09-05')).resolves.toEqual([]);
     });
@@ -147,7 +145,7 @@ describe('XeRatesProvider', () => {
      */
     it('reports the free trial as serving mock rates', async () => {
       const { service } = http({ package: 'Freetrial Daily', package_limit_remaining: 4999 });
-      const provider = new XeRatesProvider(service, config(credentials));
+      const provider = new XeRatesProvider(service, environmentWith(credentials));
 
       await expect(provider.accountInfo()).resolves.toEqual({
         package: 'Freetrial Daily',
@@ -158,7 +156,7 @@ describe('XeRatesProvider', () => {
 
     it('reports a paid plan as serving real rates', async () => {
       const { service } = http({ package: 'Prime', package_limit_remaining: 100000 });
-      const provider = new XeRatesProvider(service, config(credentials));
+      const provider = new XeRatesProvider(service, environmentWith(credentials));
 
       await expect(provider.accountInfo()).resolves.toMatchObject({ servesMockRates: false });
     });
@@ -172,7 +170,7 @@ describe('XeRatesProvider', () => {
           response: { status: 401, data: { message: 'Unauthorized' } },
         })),
       );
-      const provider = new XeRatesProvider({ get } as never, config(credentials));
+      const provider = new XeRatesProvider({ get } as never, environmentWith(credentials));
 
       await expect(
         provider.fetchMidRates('USD', ['DOP'], '2026-09-05'),

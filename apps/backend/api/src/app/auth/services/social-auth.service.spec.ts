@@ -1,6 +1,7 @@
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { UserStatus } from '@virtex/shared/types';
 import { SocialAuthService } from './social-auth.service';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * Linking a federated identity to an existing account.
@@ -22,7 +23,7 @@ describe('SocialAuthService — linking a federated identity', () => {
     const service = new SocialAuthService(
       usersService as never,
       {} as never,
-      {} as never,
+      environmentWith(),
       { record: jest.fn() } as never,
       tokenService as never,
     );

@@ -78,11 +78,11 @@ describeWithDb('remembered and ordinary sessions', () => {
     };
     const refreshRepo = ds.getRepository(RefreshToken);
     const jwtService = new JwtService({});
-    const config = { getOrThrow: () => REFRESH_SECRET, get: () => undefined };
+    const environment = environmentWith({ JWT_REFRESH_SECRET: REFRESH_SECRET });
 
     tokens = new TokenService(
       jwtService,
-      config as never,
+      environment,
       refreshRepo,
       { getLocation: () => null } as never,
       keys,
@@ -95,7 +95,7 @@ describeWithDb('remembered and ordinary sessions', () => {
       refreshRepo,
       ds.getRepository(UserSecurity),
       jwtService,
-      config as never,
+      environment,
       { clearUserSession: jest.fn() } as never,
       securityAnalysis as never,
       tokens,

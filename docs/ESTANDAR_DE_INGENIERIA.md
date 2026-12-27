@@ -51,6 +51,7 @@ transporte dominicano devolvía plantillas con el detalle HTTP del fallo dentro.
 |---|---|
 | **Toda** variable de entorno se declara una vez, en `config/variables/`: su forma, para qué sirve, su valor por omisión y lo que se rechaza fuera de desarrollo. Nadie repite el valor por omisión al leerla, y `.env.example` sale de ahí (`npm run docs:environment`). | El compilador (un nombre que no está declarado no compila) y `verify:env-schema` |
 | El entorno se lee una sola vez, en `config/environment.ts`. Lo demás pide `Environment`, que entrega cada valor ya convertido: una duración en milisegundos, una lista como lista, un sí o no como booleano. | `verify:env-schema` |
+| Una prueba usa la configuración de verdad (`environmentWith({...})`), con lo que cambia escrito en ella. No se inventa otra con `as never`. | `verify:single-source` (regla `test-settings`) |
 | Una variable que se retira se quita en dos versiones, si la anterior no arranca sin ella: se anota en `tools/db/awaiting-removal.json`. | `tools/ci/release-check.mjs`, `verify:infrastructure-environment` |
 | La versión de cada servicio está en un solo sitio (`.nvmrc`, `deploy/versions.json`, el `Dockerfile` del motor de IA): se prueba con la que corre en producción. | `verify:toolchain-versions` |
 | Una decisión de seguridad no se toma comparando `NODE_ENV` con un literal: se toma con la lista permitida (`Environment.devLike`). | `verify:env-gating` |

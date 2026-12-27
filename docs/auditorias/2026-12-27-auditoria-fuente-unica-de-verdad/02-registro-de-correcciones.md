@@ -507,6 +507,8 @@ Además, el correo de alta anunciaba un plazo (cinco minutos) y su enlace duraba
 
 **Control.** `verify:env-schema`: nadie lee `process.env` por su cuenta, ninguna variable declarada queda sin leer, `.env.example` dice lo mismo que las declaraciones, y ni el despliegue, ni el CI, ni las guías nombran una variable retirada o mal escrita.
 
+Las pruebas tampoco se fabrican ya la suya. Doce archivos daban a la clase que probaban una configuración inventada, `{ get: () => undefined } as never`, que el compilador acepta siempre: diez pruebas se rompieron al cambiar la de verdad y otras pasaban por casualidad, con valores que ningún servidor puede tener. Ahora usan `environmentWith({...})`, que pasa por las mismas declaraciones, y la regla `test-settings` de `verify:single-source` impide volver a inventarla.
+
 Al compilar también las herramientas, que nadie comprobaba, salió una rota: el protocolo de certificación ante la DGII pedía un servicio que ya no existe y creaba la empresa sin sus libros en la misma operación. Las dos cosas están corregidas, y `verify:verifier-types` compila ahora todo `tools/`.
 
 ## FU-27 · Las versiones de los servicios

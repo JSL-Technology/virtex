@@ -1,5 +1,5 @@
 /**
- * Source files as the text verifiers read them: without tests, and with their comments blanked, so
+ * Source files as the text verifiers read them: without tests unless they are asked for, and with their comments blanked, so
  * that a sentence about a table is not taken for a query of it.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -11,19 +11,22 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '.
 /** How far above a line its exemption may be written. */
 const ALLOW_WITHIN = 3;
 
-function* walk(place, extensions) {
+const DECLARATIONS = /\.d\.ts$/;
+const TESTS = /\.(spec|e2e-spec)\.ts$/;
+
+function* walk(place, extensions, tests) {
   if (statSync(place).isFile()) return yield place;
   for (const entry of readdirSync(place)) {
     const full = join(place, entry);
-    if (statSync(full).isDirectory()) yield* walk(full, extensions);
-    else if (extensions.some((extension) => entry.endsWith(extension)) && !/\.(d|spec|e2e-spec)\.ts$/.test(entry)) yield full;
+    if (statSync(full).isDirectory()) yield* walk(full, extensions, tests);
+    else if (extensions.some((extension) => entry.endsWith(extension)) && !DECLARATIONS.test(entry) && (tests || !TESTS.test(entry))) yield full;
   }
 }
 
 /** The files under `roots` —folders, or files by name—, each `{ path, text, code, lineAt, allows }`; `path` is from the repository's root. */
-export function* sourceFiles(root, roots, extensions = ['.ts']) {
+export function* sourceFiles(root, roots, extensions = ['.ts'], { tests = false } = {}) {
   for (const folder of roots) {
-    for (const full of walk(join(root, folder), extensions)) {
+    for (const full of walk(join(root, folder), extensions, tests)) {
       const text = readFileSync(full, 'utf8');
       const code = full.endsWith('.html') ? blankAll(text, /<!--[\s\S]*?-->/g) : withoutComments(text);
       const lines = text.split('\n');

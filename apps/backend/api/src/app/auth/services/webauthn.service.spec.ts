@@ -8,6 +8,7 @@ jest.mock('@simplewebauthn/server', () => ({
 import { generateRegistrationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import { UserStatus } from '@virtex/shared/types';
 import { WebAuthnService } from './webauthn.service';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * A passkey sign-in must build the SAME principal as the password sign-in — tenant (`organization`)
@@ -43,7 +44,6 @@ describe('WebAuthnService.verifyAuthentication', () => {
       set: jest.fn(),
       del: jest.fn().mockResolvedValue(undefined),
     };
-    const configService = { get: jest.fn().mockReturnValue(undefined) };
 
     (verifyAuthenticationResponse as jest.Mock).mockResolvedValue({
       verified: true,
@@ -53,7 +53,7 @@ describe('WebAuthnService.verifyAuthentication', () => {
     const service = new WebAuthnService(
       passkeyRepository as never,
       usersService as never,
-      configService as never,
+      environmentWith(),
       cacheManager as never,
     );
 
@@ -74,7 +74,7 @@ describe('WebAuthnService.generateRegistrationOptions', () => {
     const service = new WebAuthnService(
       { find } as never,
       {} as never,
-      { get: jest.fn().mockReturnValue(undefined) } as never,
+      environmentWith(),
       { set: jest.fn() } as never,
     );
 
@@ -92,7 +92,7 @@ describe('WebAuthnService · credential management', () => {
     new WebAuthnService(
       passkeyRepository as never,
       {} as never,
-      { get: jest.fn().mockReturnValue(undefined) } as never,
+      environmentWith(),
       {} as never,
     );
 
