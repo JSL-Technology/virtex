@@ -5,7 +5,8 @@ import { InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { roundAmount } from '../common/money';
 import { periodCloseDueSql } from '../shared/database/period-close-due';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
-import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationCalendar, organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { addMonthsIso, startOfMonthIso } from '../common/dates';
 
 /** The headline figures of the dashboard, each against a comparable previous period. */
 export interface DashboardSummaryDto {
@@ -86,6 +87,7 @@ export class DashboardChartsService {
    * a note on one, is excluded from every sales figure on this page: nothing was sold (F-07).
    */
   async salesTrend(organizationId: string, months = 12): Promise<TrendPointDto[]> {
+    const window = await this.window(organizationId, months);
     const rows: { month: string; amount: string }[] = await this.db.query(
       `SELECT to_char(date_trunc('month', i."issueDate"), 'YYYY-MM-DD') AS month,
               COALESCE(SUM(
@@ -96,13 +98,13 @@ export class DashboardChartsService {
         WHERE i."organization_id" = $1
           AND i."consideration" = 'ONEROUS'
           AND i."status" <> $4
-          AND i."issueDate" >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
+          AND i."issueDate" >= $2::date
         GROUP BY 1
         ORDER BY 1`,
-      [organizationId, months - 1, InvoiceStatus.CREDIT_NOTE, InvoiceStatus.DRAFT],
+      [organizationId, window.from, InvoiceStatus.CREDIT_NOTE, InvoiceStatus.DRAFT],
     );
 
-    return this.fillMonths(rows, months);
+    return fillMonths(rows, window);
   }
 
   /**
@@ -112,6 +114,7 @@ export class DashboardChartsService {
    * taxonomy the tenant chose, and it is the one their accountant will reconcile against.
    */
   async expenseBreakdown(organizationId: string, months = 12, limit = 8): Promise<BreakdownSliceDto[]> {
+    const window = await this.window(organizationId, months);
     const rows: { label: unknown; amount: string }[] = await this.db.query(
       `SELECT a."name" AS label,
               COALESCE(SUM(l."debit" - l."credit"), 0) AS amount
@@ -121,12 +124,12 @@ export class DashboardChartsService {
         WHERE e."organization_id" = $1
           AND e."status" IN ${LEDGER_STATUSES_SQL}
           AND a."type" = $3
-          AND e."date" >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
+          AND e."date" >= $2::date
         GROUP BY a."id", a."name"
        HAVING COALESCE(SUM(l."debit" - l."credit"), 0) > 0
         ORDER BY 2 DESC
         LIMIT $4`,
-      [organizationId, months - 1, AccountType.EXPENSE, limit],
+      [organizationId, window.from, AccountType.EXPENSE, limit],
     );
 
     return rows.map((row) => ({
@@ -158,6 +161,7 @@ export class DashboardChartsService {
 
   /** What sold most, by billed value, over the window. */
   async topProducts(organizationId: string, months = 12, limit = 5): Promise<BreakdownSliceDto[]> {
+    const window = await this.window(organizationId, months);
     const rows: { label: string; amount: string }[] = await this.db.query(
       `SELECT COALESCE(p."name", li."description") AS label,
               COALESCE(SUM(li."line_subtotal" * i."exchange_rate"), 0) AS amount
@@ -167,11 +171,11 @@ export class DashboardChartsService {
         WHERE i."organization_id" = $1
           AND i."consideration" = 'ONEROUS'
           AND i."status" NOT IN ($3, $4)
-          AND i."issueDate" >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
+          AND i."issueDate" >= $2::date
         GROUP BY 1
         ORDER BY 2 DESC
         LIMIT $5`,
-      [organizationId, months - 1, InvoiceStatus.DRAFT, InvoiceStatus.VOID, limit],
+      [organizationId, window.from, InvoiceStatus.DRAFT, InvoiceStatus.VOID, limit],
     );
 
     return rows.map((row) => ({ label: row.label, amount: roundAmount(Number(row.amount)) }));
@@ -186,9 +190,9 @@ export class DashboardChartsService {
    */
   async summary(organizationId: string): Promise<DashboardSummaryDto> {
     // The company's day, by the one rule that answers it (`organizationToday`). The query used to
-    // work it out itself from `organizations.timezone`, falling back to UTC — and `'UTC'` is what
-    // that column holds for a company that never chose a zone (307 Dominican companies in the test
-    // database): for them «today» still started at 8 p.m. the day before.
+    // work it out itself from `organizations.timezone`, which then held `'UTC'` for a company that
+    // never chose a zone (307 Dominican companies in the test database): for them «today» still
+    // started at 8 p.m. the day before. The zone is a fact of every company now (L-9c).
     const today = await organizationToday(this.db.manager, organizationId);
     const [row]: {
       sales_today: string;
@@ -260,15 +264,16 @@ export class DashboardChartsService {
     organizationId: string,
     months = 12,
   ): Promise<{ month: string; budgeted: number; actual: number }[]> {
+    const window = await this.window(organizationId, months);
     const budgeted: { month: string; amount: string }[] = await this.db.query(
       `SELECT b."period" || '-01' AS month, COALESCE(SUM(bl."amount"), 0) AS amount
          FROM "budgets" b
          JOIN "budget_lines" bl ON bl."budget_id" = b."id"
         WHERE b."organization_id" = $1
-          AND (b."period" || '-01')::date >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
+          AND (b."period" || '-01')::date >= $2::date
         GROUP BY 1
         ORDER BY 1`,
-      [organizationId, months - 1],
+      [organizationId, window.from],
     );
 
     // Actuals on the very accounts the budget names, so the two sides measure the same thing. A
@@ -280,7 +285,7 @@ export class DashboardChartsService {
          JOIN "journal_entries" e ON e."id" = l."journal_entry_id"
         WHERE e."organization_id" = $1
           AND e."status" IN ${LEDGER_STATUSES_SQL}
-          AND e."date" >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
+          AND e."date" >= $2::date
           AND l."account_id" IN (
             SELECT DISTINCT bl."account_id"
               FROM "budget_lines" bl
@@ -289,13 +294,13 @@ export class DashboardChartsService {
           )
         GROUP BY 1
         ORDER BY 1`,
-      [organizationId, months - 1],
+      [organizationId, window.from],
     );
 
     const budgetByMonth = new Map(budgeted.map((row) => [row.month, roundAmount(Number(row.amount))]));
     const actualByMonth = new Map(actual.map((row) => [row.month, roundAmount(Number(row.amount))]));
 
-    return this.fillMonths([], months).map((point) => ({
+    return fillMonths([], window).map((point) => ({
       month: point.month,
       budgeted: budgetByMonth.get(point.month) ?? 0,
       actual: actualByMonth.get(point.month) ?? 0,
@@ -348,14 +353,16 @@ export class DashboardChartsService {
    */
   async alerts(organizationId: string): Promise<DashboardAlertDto[]> {
     const alerts: DashboardAlertDto[] = [];
+    // Overdue and still open are judged on the company's calendar (L-9c).
+    const calendar = await organizationCalendar(this.db.manager, organizationId);
 
     const [overdue]: { count: string; amount: string }[] = await this.db.query(
       `SELECT COUNT(*) AS count, COALESCE(SUM(i."balance" * i."exchange_rate"), 0) AS amount
          FROM "invoices" i
         WHERE i."organization_id" = $1
           AND i."status" IN ($2, $3)
-          AND i."dueDate" < CURRENT_DATE`,
-      [organizationId, InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID],
+          AND i."dueDate" < $4::date`,
+      [organizationId, InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID, calendar.today],
     );
     if (Number(overdue?.count ?? 0) > 0) {
       alerts.push({
@@ -387,16 +394,17 @@ export class DashboardChartsService {
       });
     }
 
+    // Past its last day on the company's calendar, and the company's to close.
     const [stalePeriod]: { name: string }[] = await this.db.query(
       `SELECT p."name"
          FROM "accounting_periods" p
         WHERE p."organization_id" = $1
           AND p."status" = 'OPEN'
-          AND p."end_date" < CURRENT_DATE
-          AND ${periodCloseDueSql('p', '$1')}
+          AND p."end_date" < $2::date
+          AND ${periodCloseDueSql('p', '$1', '$3')}
         ORDER BY p."end_date" ASC
         LIMIT 1`,
-      [organizationId],
+      [organizationId, calendar.today, calendar.booksOpenedOn],
     );
     if (stalePeriod) {
       alerts.push({
@@ -419,20 +427,32 @@ export class DashboardChartsService {
    * Highcharts draws a line straight from May to August if June and July are missing, which reads
    * as a gentle decline where the truth is two months of nothing.
    */
-  private fillMonths(rows: { month: string; amount: string }[], months: number): TrendPointDto[] {
-    const byMonth = new Map(rows.map((row) => [row.month, roundAmount(Number(row.amount))]));
-    const out: TrendPointDto[] = [];
-    const cursor = new Date();
-    cursor.setDate(1);
-    cursor.setMonth(cursor.getMonth() - (months - 1));
-
-    for (let index = 0; index < months; index += 1) {
-      const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-01`;
-      out.push({ month: key, amount: byMonth.get(key) ?? 0 });
-      cursor.setMonth(cursor.getMonth() + 1);
-    }
-    return out;
+  /**
+   * The months a chart covers: the last `months`, ending with the company's current one.
+   *
+   * On the company's calendar (L-9c). The window was `date_trunc('month', CURRENT_DATE)` in SQL
+   * and the server's `new Date()` for the axis: on the evening of the last day of a month, west of
+   * Greenwich, both had already moved to the next one.
+   */
+  private async window(organizationId: string, months: number): Promise<MonthWindow> {
+    const { today } = await organizationCalendar(this.db.manager, organizationId);
+    return { from: startOfMonthIso(addMonthsIso(today, -(months - 1))), months };
   }
+}
+
+/** The first day of the earliest month of a chart, and how many months it shows. */
+interface MonthWindow {
+  from: string;
+  months: number;
+}
+
+/** One point per month of the window, zero where nothing happened. */
+function fillMonths(rows: { month: string; amount: string }[], window: MonthWindow): TrendPointDto[] {
+  const byMonth = new Map(rows.map((row) => [row.month, roundAmount(Number(row.amount))]));
+  return Array.from({ length: window.months }, (_, index) => {
+    const month = addMonthsIso(window.from, index);
+    return { month, amount: byMonth.get(month) ?? 0 };
+  });
 }
 
 /** Account names are stored per language: `{ "es": "Costo de Ventas" }`. */

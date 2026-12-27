@@ -80,7 +80,7 @@ describeWithDb('fiscal calendar', () => {
     year?: { startDate: string; endDate: string };
   }): Promise<string> {
     const organization = {
-      id: await createTestOrganization(db.admin, 'Calendario', { country: options.country ?? 'DO', timezone: options.timezone ?? 'UTC' }),
+      id: await createTestOrganization(db.admin, 'Calendario', { country: options.country ?? 'DO', timezone: options.timezone }),
     };
     created.push(organization.id);
 
@@ -119,11 +119,17 @@ describeWithDb('fiscal calendar', () => {
       expect(await calendar.today(japanese, { at: AT_2100_IN_SANTO_DOMINGO })).toBe('2026-02-01');
     });
 
-    it('falls back to the country’s zone when the tenant has not set one', async () => {
-      // `organizations.timezone` defaults to 'UTC' and nothing ever set it, so the country is what
-      // actually decides for the overwhelming majority of tenants.
-      const bogota = await tenant({ timezone: 'UTC', country: 'CO' });
+    it('is its market’s day for a company created without a zone of its own', async () => {
+      // The zone is given at creation (L-9c): Bogotá's for a Colombian company.
+      const bogota = await tenant({ country: 'CO' });
       expect(await calendar.today(bogota, { at: AT_2100_IN_SANTO_DOMINGO })).toBe('2026-01-31');
+    });
+
+    it('is the UTC day for a company that keeps its books in UTC', async () => {
+      // `'UTC'` used to mean «not set» and read as the country's zone, so this company could not
+      // exist. It is a zone like any other now.
+      const utc = await tenant({ timezone: 'UTC', country: 'CO' });
+      expect(await calendar.today(utc, { at: AT_2100_IN_SANTO_DOMINGO })).toBe('2026-02-01');
     });
   });
 

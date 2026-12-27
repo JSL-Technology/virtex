@@ -2,7 +2,7 @@ import * as forge from 'node-forge';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { TaxpayerKind, fiscalIdentifierLabel, validateTaxId } from '../../markets';
 import { CertificatePolicy } from '../contracts/certificate-policy';
-import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
+import { fiscalDate } from '../../shared/fiscal-clock';
 
 /**
  * What a signing certificate says about itself, read once when it is uploaded.
@@ -55,10 +55,11 @@ export interface CertificateOwner {
   /** The company's identifier as recorded, or null when it has none yet. */
   taxId: string | null | undefined;
   /**
-   * The company's fiscal time zone. A date a message names is a day of the company's calendar; when
-   * the caller does not know the zone, the country's is used, never the server's UTC.
+   * The zone the certificate's dates are stated in: the company's own (`organizations.timezone`),
+   * or, for a counterparty that is not a company of this product, its market's (`marketTimeZone`).
+   * A date a message names is a day of that calendar, never of the server's.
    */
-  timeZone?: string | null;
+  timeZone: string;
 }
 
 /**
@@ -69,7 +70,7 @@ export interface CertificateOwner {
  * 19/12/2026» — a day the company had not reached yet (QA-26).
  */
 export function certificateDay(at: Date, owner: Pick<CertificateOwner, 'country' | 'timeZone'>): string {
-  return fiscalDate(organizationTimeZone({ country: owner.country, timezone: owner.timeZone }), at);
+  return fiscalDate(owner.timeZone, at);
 }
 
 /** The refusal of an expired certificate, dated in the company's calendar. */

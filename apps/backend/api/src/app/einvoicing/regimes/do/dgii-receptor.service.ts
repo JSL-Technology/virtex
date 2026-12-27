@@ -15,7 +15,7 @@ import { FiscalSubmission } from '../../entities/fiscal-submission.entity';
 import { certificatePolicyFor, certificateRegimeFor } from '../../contracts/certificate-policy';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { withTenant } from '../../../shared/tenancy/tenant-job';
-import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
+import { dayFirstTimestamp } from '../../../shared/fiscal-clock';
 import { BadRequestError, NotFoundError, TooManyRequestsError } from '../../../i18n/localized.exception';
 import { EcfSignerService } from './ecf-signer.service';
 import { DgiiReceptorAuthService } from './dgii-receptor-auth.service';
@@ -387,7 +387,7 @@ export class DgiiReceptorService {
       return {
         organizationId: candidate.id,
         rnc,
-        timeZone: organizationTimeZone(candidate),
+        timeZone: candidate.timezone,
         certificate: () => this.vault.load(stored),
       };
     }

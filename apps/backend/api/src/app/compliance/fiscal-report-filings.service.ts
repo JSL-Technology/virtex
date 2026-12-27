@@ -1,4 +1,4 @@
-import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationCalendar } from '../organizations/contracts/fiscal-today.contract';
 import { createHash } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { Repository } from 'typeorm';
@@ -86,8 +86,9 @@ export class FiscalReportFilingsService {
 
   /** Every tracked report of the year, generated or filed, in calendar order. */
   /**
-   * The first day the company has anything to report: the earlier of the day it was created and
-   * the date of its oldest posted record (journal entry, sales invoice, supplier bill).
+   * The first day the company has anything to report: the earlier of the day its books opened here
+   * (`booksOpenedOn`, on its own calendar) and the date of its oldest posted record (journal entry,
+   * sales invoice, supplier bill).
    *
    * The calendar used to start every January, so a company created in September was shown eight
    * months of every return as «Overdue» — thirty-two red chips for months in which it did not exist
@@ -96,17 +97,21 @@ export class FiscalReportFilingsService {
    * previous system — move the start back, because those months do have something to report.
    */
   async activeSince(organizationId: string): Promise<string> {
+    // The day the books opened is the company's own (L-9c): it was `created_at::date`, the day on
+    // the server's clock, read here from the company's row. LEAST ignores the NULLs of a company
+    // with no records, and the opening day is never NULL, so there is always an answer.
+    const { booksOpenedOn } = await organizationCalendar(this.filings.manager, organizationId);
     // As text, so no driver turns the date into a midnight in some other time zone.
-    const [row]: Array<{ since: string | null }> = await this.filings.query(
+    const [row]: Array<{ since: string }> = await this.filings.query(
       `SELECT to_char(LEAST(
-                (SELECT o."created_at"::date FROM "organizations" o WHERE o."id" = $1),
+                $2::date,
                 (SELECT MIN(j."date")::date FROM "journal_entries" j WHERE j."organization_id" = $1),
                 (SELECT MIN(i."issueDate")::date FROM "invoices" i WHERE i."organization_id" = $1),
                 (SELECT MIN(b."date")::date FROM "vendor_bills" b WHERE b."organization_id" = $1)
               ), 'YYYY-MM-DD') AS since`,
-      [organizationId],
+      [organizationId, booksOpenedOn],
     );
-    return row?.since ?? (await organizationToday(this.filings.manager, organizationId));
+    return row.since;
   }
 
   async list(organizationId: string, year: number): Promise<FiscalReportFilingView[]> {

@@ -31,7 +31,7 @@ import {
   nextFreeSlug,
   slugifyOrganizationName,
 } from '../shared/tenancy/organization-slug';
-import { organizationTimeZone } from '../shared/fiscal-clock';
+import { isIanaTimeZone, marketTimeZone } from '../shared/fiscal-clock';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
 import { PlanChangeReason } from '../saas/plan-change';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
@@ -423,7 +423,8 @@ export class OrganizationsService {
           taxId,
           country,
           taxIdVerifiedAt: new Date(),
-          timezone: parent.timezone,
+          // Its own market's zone, not its parent's: a Colombian subsidiary of a Dominican group
+          // dates its documents on Bogotá's clock.
           tenantId,
         },
         manager,
@@ -471,20 +472,18 @@ export class OrganizationsService {
    * country rather than from a fixed default no template could satisfy.
    */
   async create(
-    createOrganizationDto: Partial<Organization>,
+    createOrganizationDto: Partial<Organization> & Pick<Organization, 'country'>,
     manager?: EntityManager,
   ): Promise<Organization> {
-    // The column defaulted to 'UTC' and nothing ever wrote it, so every tenant in every market
-    // looked like it kept books in UTC — and every fiscal timestamp was produced accordingly. Santo
-    // Domingo is four hours behind it: a sale made at 20:30 was dated the following day. The zone
-    // is part of creating the tenant, not something an operator has to remember to set.
-    const attributes: Partial<Organization> = {
-      ...createOrganizationDto,
-      timezone:
-        createOrganizationDto.timezone && createOrganizationDto.timezone !== 'UTC'
-          ? createOrganizationDto.timezone
-          : organizationTimeZone({ country: createOrganizationDto.country ?? null }),
-    };
+    // The zone is part of creating the company: its market's unless another is chosen, and kept
+    // as chosen — `'UTC'` included, which used to stand for «not set» (L-9c). Santo Domingo is four
+    // hours behind UTC: a company left on it dated a sale made at 20:30 on the following day.
+    // PostgreSQL refuses a zone it does not know as well (`virtex_organizations_calendar_facts`).
+    const timezone = createOrganizationDto.timezone ?? marketTimeZone(createOrganizationDto.country);
+    if (!isIanaTimeZone(timezone)) {
+      throw new BadRequestError('organizations.time_zone_unknown', { timeZone: timezone });
+    }
+    const attributes: Partial<Organization> = { ...createOrganizationDto, timezone };
 
     const save = async (m: EntityManager): Promise<Organization> => {
       // El identificador de la URL se asigna AQUÍ, que es el único sitio que crea empresas. La

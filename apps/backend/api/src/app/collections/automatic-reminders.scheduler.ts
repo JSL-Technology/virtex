@@ -3,7 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
-import { fiscalDate, localHour, organizationTimeZone } from '../shared/fiscal-clock';
+import { fiscalDate, localHour } from '../shared/fiscal-clock';
 import { inService } from '../saas/contracts/entitlements.contract';
 import { AutomaticRemindersService } from './automatic-reminders.service';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
@@ -84,7 +84,7 @@ export class AutomaticRemindersScheduler {
         inService({ subscriptionStatus: organization.subscription_status, gracePeriodEnd: organization.grace_period_end }, at),
       )
       .map((organization) => {
-        const zone = organizationTimeZone(organization);
+        const zone = organization.timezone;
         return { organizationId: organization.id, today: fiscalDate(zone, at), hour: localHour(zone, at) };
       })
       .filter((company) => company.hour >= REMINDER_SEND_HOUR);

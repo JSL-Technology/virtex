@@ -8,6 +8,7 @@ import { OrganizationMemberRole } from './entities/organization-member.entity';
 import { TenantStatus } from './entities/tenant.entity';
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /** Where a legal entity is: its tenant, that tenant's state and cell, and the customer it belongs to. */
 export interface LegalEntityPlacement {
@@ -142,7 +143,8 @@ export class ControlPlaneService implements TenantDirectoryPort {
     // visible only inside the tenant of the company asking (AUDIT-008), so read from the parent's
     // context the companies below it would not be found and would stay behind in the old tenant,
     // splitting the group. The person administers it (`linkSubsidiary` checked that first).
-    const moving: Array<{ id: string }> = await actAsTenantWithin(manager, subsidiaryId, () =>
+    // «Today» is the moving company's (L-9c): a control that ends today ended on its calendar.
+    const moving: Array<{ id: string }> = await actAsTenantWithin(manager, subsidiaryId, async () =>
       manager.query(
         `WITH RECURSIVE "below" ("id") AS (
            SELECT $1::uuid
@@ -150,10 +152,10 @@ export class ControlPlaneService implements TenantDirectoryPort {
            SELECT s."subsidiary_organization_id"
              FROM "organization_subsidiaries" s
              JOIN "below" b ON s."parent_organization_id" = b."id"
-            WHERE s."control_ended_on" IS NULL OR s."control_ended_on" > CURRENT_DATE
+            WHERE s."control_ended_on" IS NULL OR s."control_ended_on" > $3::date
          )
          SELECT o."id" FROM "below" b JOIN "organizations" o ON o."id" = b."id" WHERE o."tenant_id" = $2`,
-        [subsidiaryId, subsidiary.tenantId],
+        [subsidiaryId, subsidiary.tenantId, await organizationToday(manager, subsidiaryId)],
       ),
     );
     const movingIds = moving.map((row) => row.id);

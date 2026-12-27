@@ -27,7 +27,6 @@ import { LEDGER_STATUS_VALUES } from '../../contracts/accounting/ledger-statuses
 import { PurchaseFiscalRecordsRegistry } from '../../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { PayrollFiscalRecordsRegistry } from '../../contracts/fiscal-records/payroll-fiscal-records.registry';
 import type { PurchaseFiscalDocument } from '../../contracts/fiscal-records/purchase-fiscal-records.contract';
-import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { convert, roundAmount } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
@@ -225,7 +224,7 @@ export class ReturnDatasetFactory {
    * point-of-sale module's entities.
    */
   private async tillSales(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnSalesRecord[]> {
-    const timeZone = organizationTimeZone(scope.organization);
+    const timeZone = scope.organization.timezone;
     const rows: Array<{
       fiscal_number: string;
       fiscal_document_type: string | null;
@@ -320,7 +319,7 @@ export class ReturnDatasetFactory {
    * positive, as a note's are; a late return's carries no ITBIS (Reglamento 293-11, art. 8).
    */
   private async tillReturns(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnSalesRecord[]> {
-    const timeZone = organizationTimeZone(scope.organization);
+    const timeZone = scope.organization.timezone;
     const rows: Array<{
       fiscal_number: string;
       fiscal_document_type: string | null;

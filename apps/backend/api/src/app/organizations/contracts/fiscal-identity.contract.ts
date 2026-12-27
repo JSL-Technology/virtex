@@ -1,5 +1,4 @@
 import { EntityManager } from 'typeorm';
-import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { fiscalAuthorityOf, resolveDocumentFiscalAttributes } from '../../markets';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { existingCompanyOf } from './company.contract';
@@ -39,7 +38,7 @@ export async function organizationFiscalIdentity(manager: EntityManager, organiz
     taxpayerKind: organization.taxpayerKind ?? null,
     legalName: organization.legalName,
     fiscalProfile: organization.fiscalProfile ?? {},
-    timeZone: organizationTimeZone(organization),
+    timeZone: organization.timezone,
   };
 }
 
@@ -57,7 +56,8 @@ export interface OrganizationIssuerParticulars {
   email?: string | null;
   website?: string | null;
   fiscalProfile?: Readonly<Record<string, string>> | null;
-  timezone?: string | null;
+  /** The IANA zone the company's documents are dated in (`organizations.timezone`, NOT NULL). */
+  timezone: string;
 }
 
 /**

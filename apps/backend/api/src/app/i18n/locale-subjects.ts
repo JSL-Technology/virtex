@@ -15,7 +15,8 @@ export interface LocaleTenant {
   readonly id: string;
   readonly countryCode?: string | null;
   readonly currency?: string | null;
-  readonly timezone?: string | null;
+  /** The IANA zone its books are dated in (`organizations.timezone`, NOT NULL). */
+  readonly timezone: string;
   readonly booksLanguage?: LanguageCode | null;
 }
 

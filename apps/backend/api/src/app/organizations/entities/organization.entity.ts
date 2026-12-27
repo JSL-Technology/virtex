@@ -196,14 +196,29 @@ export class Organization {
   readonly gracePeriodEnd: Date | null;
 
   /**
-   * IANA timezone the tenant's accounting dates are rendered in.
+   * The IANA zone the company's books are dated in: what «today», a fiscal stamp and a period's
+   * last day mean for it.
    *
-   * Defaulted to 'UTC' and was never written, so every tenant claimed a zone that is nobody's
-   * civil time in these markets and is four to six hours off all of them. Provisioning now sets
-   * it from the country, and `LocalizedNotifications1788500000000` backfilled the existing rows.
+   * A fact of the company, never a default (`CompanyCalendarFacts1790203730000`, L-9c). It had
+   * defaulted to `'UTC'`, and every reader took `'UTC'` to mean «not set» and used the country's
+   * zone instead — so a company that did keep its books in UTC could not say so, and one stored
+   * with a zone nobody checked was dated in UTC without a word. `OrganizationsService.create` gives
+   * the market's zone (`marketTimeZone`) unless another is chosen, and PostgreSQL refuses a zone it
+   * does not know (`organizations_calendar_facts`).
    */
-  @Column({ default: 'UTC' })
+  @Column({ type: 'varchar' })
   timezone: string;
+
+  /**
+   * The day the company started keeping its books here, on its own calendar.
+   *
+   * Set by PostgreSQL when the company is created — today in its zone — and never changed after
+   * (`organizations_calendar_facts`). Before it, «the books started» was `created_at::date`: the day
+   * in the server's clock, so a company created at 21:00 in Santo Domingo on 30 September started
+   * on 1 October, and September was not its to close. Read through `organizationCalendar`.
+   */
+  @Column({ name: 'books_opened_on', type: 'date', insert: false, update: false })
+  readonly booksOpenedOn: string;
 
   /**
    * The statutory language of this tenant's books — see `LanguageAxis.Books`.

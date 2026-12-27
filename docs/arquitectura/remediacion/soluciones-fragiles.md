@@ -1922,3 +1922,114 @@ empezó a borrarlas, 10 de sus 23 pruebas fallaron con ese error.
   revierte).
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-33 · El huso de una empresa valía `'UTC'` cuando no lo había elegido, y su primer día era el del servidor
+
+**Evidencia** (en `b694b67a`):
+
+```
+organizations/entities/organization.entity.ts:205   @Column({ default: 'UTC' })
+shared/fiscal-clock.ts:76      if (org?.timezone && org.timezone !== 'UTC') return org.timezone;
+shared/fiscal-clock.ts:77      return knownMarket(org?.country)?.profile.timeZone ?? DEFAULT_FISCAL_TIME_ZONE;
+organizations/organizations.service.ts:484   createOrganizationDto.timezone && createOrganizationDto.timezone !== 'UTC'
+libs/shared/types/…/zoned-date.ts:56   const formatter = formatterOf(timeZone) ?? (formatterOf(FALLBACK_TIME_ZONE) …);
+shared/database/period-close-due.ts:21   >= (SELECT o."created_at"::date FROM "organizations" o WHERE …)
+compliance/fiscal-report-filings.service.ts:102   (SELECT o."created_at"::date FROM "organizations" o WHERE o."id" = $1),
+```
+
+- **Un valor con dos significados.** La columna tomaba `'UTC'` por defecto y nada la escribía.
+  `organizationTimeZone` (16 llamadas) leía `'UTC'` como «no lo eligió» y devolvía la zona del país, y
+  el alta sustituía un `'UTC'` explícito por esa misma zona. Una empresa que de verdad lleva sus
+  libros en UTC no podía decirlo.
+- **Un país desconocido o una zona inválida se fechaban en UTC sin avisar.** `DEFAULT_FISCAL_TIME_ZONE`
+  y `FALLBACK_TIME_ZONE` daban UTC en silencio. Un e-CF firmado a las 20:30 en Santo Domingo queda
+  fechado al día siguiente.
+- **Lectores que no pasaban por la regla:**
+  - `sales/services/quotes.service.ts:452`:
+    `fiscalDate(this.zones.get(quote.organizationId) ?? 'UTC')`. Un mapa en memoria se llenaba solo al
+    crear una cotización, así que listar o abrir cotizaciones en un proceso que no había creado
+    ninguna juzgaba su vencimiento en UTC.
+  - `i18n/request-locale.ts:101`: `tenant?.timezone || 'UTC'`.
+  - `overview/overview.service.ts:195`: `startOfDay(new Date())`, la medianoche del proceso.
+- **El día del servidor en el SQL.** Once consultas comparaban con `CURRENT_DATE`:
+  - `accounting/inbox/accounting-inbox.provider.ts:57`
+  - `ai/forecasting/forecasting.service.ts:204`
+  - `control-plane/control-plane.service.ts:153`
+  - `dashboard/dashboard-charts.service.ts:99, 124, 170, 268, 283, 357, 395`
+  - `invoices/invoices.service.ts:2870-2871`
+- **El primer día de la empresa era el del servidor.** Qué cierres debe y desde cuándo vencen sus
+  declaraciones se calculaba con `created_at::date`. `created_at` es una hora de pared en la zona del
+  servidor (UTC). Una empresa creada el 30 de septiembre a las 21:00 en Santo Domingo empezaba el 1 de
+  octubre, así que septiembre no le tocaba cerrarlo.
+
+**Corrección de raíz.**
+
+- `CompanyCalendarFacts1790203730000`:
+  - Una empresa guardada con `'UTC'` recibe la zona de su mercado, la misma con la que ya la leía cada
+    lector, así que ninguna fecha cambia. Las 19 zonas están escritas en la migración (F-27).
+  - Una empresa en un mercado sin zona en la lista, o con una zona que no lo sea, detiene la migración
+    y se nombra.
+  - La columna pierde el valor por defecto.
+  - `books_opened_on` (date, NOT NULL) es el día en que la empresa empezó, en su zona. Las existentes
+    reciben el día de `created_at` en su propio calendario.
+  - El disparador `virtex_organizations_calendar_facts` rechaza con 23514 una zona que no sea `UTC` o
+    una zona IANA con área (`America/Santo_Domingo`, `Etc/GMT+4`) que PostgreSQL conozca. Al insertar
+    sin día de apertura, pone hoy en la zona de la empresa.
+  - `down` quita el disparador, la función y la columna y devuelve el valor por defecto; las zonas que
+    escribió se quedan.
+- **Una sola regla de zona** (`isIanaTimeZone` en la aplicación y en el disparador). Al probar apareció
+  que `pg_timezone_names` incluye `localtime` (el reloj del servidor, justo lo que el huso existe para
+  dejar fuera), `Factory` y `posixrules`, y que Node no puede leer `Factory`. `pg_timezone_names` por sí
+  solo no bastaba.
+- **Sin respaldo silencioso:**
+  - `zonedDateTime` lanza `UnknownTimeZoneError`.
+  - `marketTimeZone(country)` y `countryToday` rechazan un mercado desconocido
+    (`organizations.country_country_not_available_yet`).
+  - Se retiran `organizationTimeZone`, `DEFAULT_FISCAL_TIME_ZONE`, `TimeZoneBearingOrganization` y
+    `FALLBACK_TIME_ZONE`.
+- **Alta de empresa:**
+  - Toma la zona elegida o la de su mercado, y rechaza una inválida (`organizations.time_zone_unknown`).
+  - Una filial toma la zona de su propio mercado, como ya ocurría en la práctica: la de su matriz era
+    `'UTC'` y se leía como la del país de la filial.
+- **El calendario de la empresa es un contrato** (`organizationCalendar`: zona, hoy y día de
+  apertura):
+  - `periodCloseDueSql` y `activeSince` reciben el día de apertura como parámetro, y las dos entradas
+    L-9c salen de `company-facts.baseline.json` (14 → 12 archivos, 17 → 15 lecturas).
+  - Las once consultas reciben el día de la empresa.
+  - `QuotesService.view(quote, today)` recibe el día de quien la llama; ya no hay mapa en memoria.
+  - El contexto de idioma y `UserResponse.timezone` declaran la zona como siempre presente.
+  - `CertificateOwner.timeZone` es obligatorio, y `signer-identity` usa `marketTimeZone`.
+
+**Guardas.**
+
+- `company-calendar-facts.migration.spec.ts` (base propia migrada hasta justo antes):
+  - la migración se detiene ante `localtime` y ante un mercado sin zona, sin cambiar nada;
+  - `'UTC'` pasa a ser la zona del mercado y una zona elegida se conserva;
+  - una empresa creada el 1-10 a las 01:00 del servidor abrió sus libros el **30-09** en Santo Domingo,
+    y una de Tokio creada el 30-09 a las 16:00 los abrió el **1-10**;
+  - `UTC` explícito se conserva, y sin zona la inserción falla con 23502;
+  - siete zonas inválidas fallan con 23514, al insertar y al actualizar;
+  - el día de apertura por defecto es hoy en la zona de la empresa;
+  - `down` y otra vez `up`.
+- `fiscal-clock.spec`: `isIanaTimeZone` acepta y rechaza lo de arriba; un mercado y una zona
+  desconocidos se rechazan.
+- `fiscal-calendar.spec`: el día de una empresa colombiana sin zona propia es el de Bogotá, y el de una
+  que eligió UTC es el día UTC.
+- `dashboard-charts.spec`: «reports the month in whose last day the company opened its books, on its
+  own calendar». Una empresa creada el 1-10-2025 a las 01:00 UTC (el 30-09 a las 21:00 en Santo
+  Domingo) debe el cierre de septiembre. Con el día del servidor (`'2025-10-01 01:00'::timestamp::date`,
+  lo que hacía `created_at::date`) la misma prueba falla: «Expected: true, Received: false».
+
+**Pruebas.**
+
+- La migración se aplicó a virtex_test (`migration:run`), se revirtió y se volvió a aplicar.
+  - A mano: `localtime` se rechaza; una empresa de Tokio abre sus libros hoy en Tokio; sin zona, 23502
+    en `timezone`.
+- Tipos: `tsc` de la aplicación y de los specs, salida 0.
+- Las 609 suites del backend: **606 pasan, 7362 de 7371 pruebas**, y quedan 0 empresas en virtex_test.
+  Los 9 fallos están en tres suites que ya fallaban en `b694b67a` (comprobado en un worktree de ese
+  commit): `product-vision.service.spec` (5), `order-mail.handler.spec` (3) y `ai-evaluation/harness.spec`
+  (1). Pasan en `1b947dea` y fallan desde L-9 (`fadb7d01`): sus dobles de base de datos no tienen
+  empresa. Se corrigen en F-34.
+
+Estado: I · P · PG. Pendiente: CI.

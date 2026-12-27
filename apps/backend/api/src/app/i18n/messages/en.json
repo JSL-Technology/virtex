@@ -7283,6 +7283,7 @@
   "organizations.subsidiary_would_create_cycle": "That company is already above this one in the group: linking it would create a cycle.",
   "organizations.tax_configuration_country_not_available_right": "The tax configuration for that country is not available right now.",
   "organizations.tenant_not_accepting_companies": "The data space of {{company}} is not taking companies right now: it is suspended, being moved or closed.",
+  "organizations.time_zone_unknown": "“{{timeZone}}” is not a recognised time zone. Choose one from the list (for example, America/Santo_Domingo).",
   "organizations.unavailable.cell_closed": "This location of the service no longer serves companies. Open yours again from the start page.",
   "organizations.unavailable.organization_closed": "The organization this company belongs to is closed, and its companies can no longer be worked in.",
   "organizations.unavailable.organization_suspended": "The organization this company belongs to is suspended, and no one can work in its companies while it is. If you think this is a mistake, contact support.",

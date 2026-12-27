@@ -232,7 +232,7 @@ describeWithDb('overview', () => {
     it('marks a period still open after its last day as an overdue close', () =>
       db.asTenant(organizationId, async () => {
         // A period the company owes: it was keeping its books here before the period began.
-        await db.admin.query(`UPDATE organizations SET created_at = now() - interval '1 year' WHERE id = $1`, [organizationId]);
+        await db.admin.query(`UPDATE organizations SET books_opened_on = books_opened_on - 365 WHERE id = $1`, [organizationId]);
         await db.admin.getRepository(AccountingPeriod).save({
           organizationId,
           name: 'Mes vencido',
@@ -248,7 +248,8 @@ describeWithDb('overview', () => {
     // QA U24: the months before signup are not closes the company owes.
     it('leaves out a period that ended before the company started, with nothing posted in it', () =>
       db.asTenant(organizationId, async () => {
-        await db.admin.query(`UPDATE organizations SET created_at = now() WHERE id = $1`, [organizationId]);
+        // The books opened today, on the company's calendar.
+        await db.admin.query(`UPDATE organizations SET books_opened_on = (now() AT TIME ZONE timezone)::date WHERE id = $1`, [organizationId]);
         await db.admin.getRepository(AccountingPeriod).save({
           organizationId,
           name: 'Antes del alta',

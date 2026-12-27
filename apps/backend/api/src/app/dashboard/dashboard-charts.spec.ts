@@ -201,7 +201,7 @@ describeWithDb('dashboard charts', () => {
     it('reports a period that ended and was never closed', () =>
       db.asTenant(organizationId, async () => {
         // A period the company owes: it was keeping its books here before the period began.
-        await db.admin.query(`UPDATE organizations SET created_at = now() - interval '1 year' WHERE id = $1`, [organizationId]);
+        await db.admin.query(`UPDATE organizations SET books_opened_on = books_opened_on - 365 WHERE id = $1`, [organizationId]);
         const ended = new Date();
         ended.setMonth(ended.getMonth() - 1);
         await db.admin.getRepository(AccountingPeriod).save({
@@ -219,7 +219,8 @@ describeWithDb('dashboard charts', () => {
     // QA U24: a company created this month was told every earlier month of the year was overdue.
     it('does not report the months before the company started keeping its books here', () =>
       db.asTenant(organizationId, async () => {
-        await db.admin.query(`UPDATE organizations SET created_at = now() WHERE id = $1`, [organizationId]);
+        // The books opened today, on the company's calendar: the months before are not its to close.
+        await db.admin.query(`UPDATE organizations SET books_opened_on = (now() AT TIME ZONE timezone)::date WHERE id = $1`, [organizationId]);
         const ended = new Date();
         ended.setMonth(ended.getMonth() - 1);
         await db.admin.getRepository(AccountingPeriod).save({
@@ -233,16 +234,34 @@ describeWithDb('dashboard charts', () => {
         const alerts = await charts.alerts(organizationId);
         expect(alerts.some((alert) => alert.id === 'period-unclosed')).toBe(false);
       }));
+
+    // L-9c: the first day was `created_at::date`, the server's. A company created at 21:00 in Santo
+    // Domingo on 30 September 2025 was created on 1 October there, and September was not its to close.
+    it('reports the month in whose last day the company opened its books, on its own calendar', () =>
+      db.asTenant(organizationId, async () => {
+        await db.admin.query(
+          `UPDATE organizations SET books_opened_on = ('2025-10-01 01:00:00+00'::timestamptz AT TIME ZONE timezone)::date WHERE id = $1`,
+          [organizationId],
+        );
+        await db.admin.getRepository(AccountingPeriod).save({
+          organizationId,
+          name: 'Septiembre 2025',
+          startDate: '2025-09-01' as unknown as Date,
+          endDate: '2025-09-30' as unknown as Date,
+          status: PeriodStatus.OPEN,
+        });
+
+        const alerts = await charts.alerts(organizationId);
+        expect(alerts.some((alert) => alert.id === 'period-unclosed')).toBe(true);
+      }));
   });
 
   describe('summary', () => {
-    // «Today» is the company's day by the one rule that answers it. A company that never chose a
-    // zone holds `'UTC'` in `organizations.timezone`, and its day is its market's; the query read
-    // the column itself and took the UTC day. Only the application's clock is moved (to 22:00 of
-    // 14 June 2020 in Santo Domingo, already the 15th in UTC); the server's stays today's, which
-    // the query also used to read.
-    it("counts today's sales on the company's own day, for a company that never chose a zone", async () => {
-      await db.admin.query(`UPDATE organizations SET timezone = 'UTC' WHERE id = $1`, [organizationId]);
+    // «Today» is the company's day by the one rule that answers it. The query read
+    // `organizations.timezone` itself, which held `'UTC'` for a company that never chose a zone, and
+    // took the UTC day. Only the application's clock is moved (to 22:00 of 14 June 2020 in Santo
+    // Domingo, already the 15th in UTC); the server's stays today's, which the query also used to read.
+    it("counts today's sales on the company's own day, not the server's", async () => {
       await db.asTenant(organizationId, () => invoice(2_500, '2020-06-14'));
       jest.useFakeTimers({
         now: new Date('2020-06-15T02:00:00Z'),

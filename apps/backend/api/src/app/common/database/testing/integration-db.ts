@@ -1,6 +1,6 @@
 import { DataSource, DataSourceOptions, EntityManager } from 'typeorm';
 import type { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
-import { organizationTimeZone } from '../../../shared/fiscal-clock';
+import { marketTimeZone } from '../../../shared/fiscal-clock';
 
 /**
  * What every database-backed suite needs, in one place.
@@ -109,6 +109,11 @@ export async function createTestOrganization(
     booksLanguage?: string;
     /** A zone of its own, for a suite about the company's clock; by default its market's. */
     timezone?: string;
+    /**
+     * `YYYY-MM-DD`: the day its books opened, for a suite about the months a company owes; by
+     * default today in its zone, as PostgreSQL sets it (`virtex_organizations_calendar_facts`).
+     */
+    booksOpenedOn?: string;
     /** Where it is registered and what it does, for a suite whose documents print them as the issuer. */
     address?: string;
     industry?: string;
@@ -119,27 +124,31 @@ export async function createTestOrganization(
   // Every company is in a market the catalogue registers (`CompanyCountryIsOneFact1790203700000`):
   // the Dominican Republic unless the suite names another, in that market's clock.
   const country = (options.country ?? 'DO').toUpperCase();
-  const timezone = options.timezone ?? organizationTimeZone({ country, timezone: null });
+  const timezone = options.timezone ?? marketTimeZone(country);
   if (options.inTenantOf) {
     const [group] = (await dataSource.query(`SELECT id FROM organizations WHERE id = $1`, [options.inTenantOf])) as Array<{ id: string }>;
     if (!group) throw new Error(`createTestOrganization: no company ${options.inTenantOf} to place «${label}» in the tenant of`);
   }
   // With no tenant named, `tenant_id` is NULL and `control_plane.place_new_legal_entity` gives the
   // company a tenant of its own, under a customer of its own.
+  // The opening day only when the suite names one: by default it is PostgreSQL's to set, and a
+  // migration's suite creates companies on a schema older than the column.
+  const columns: Record<string, unknown> = {
+    id,
+    legal_name: name,
+    country,
+    timezone,
+    tax_id: options.taxId ?? null,
+    books_language: options.booksLanguage ?? null,
+    address: options.address ?? null,
+    industry: options.industry ?? null,
+    ...(options.booksOpenedOn === undefined ? {} : { books_opened_on: options.booksOpenedOn }),
+  };
+  const names = Object.keys(columns);
   await dataSource.query(
-    `INSERT INTO organizations (id, legal_name, country, timezone, tax_id, books_language, address, industry, tenant_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, (SELECT "tenant_id" FROM organizations WHERE id = $9))`,
-    [
-      id,
-      name,
-      country,
-      timezone,
-      options.taxId ?? null,
-      options.booksLanguage ?? null,
-      options.address ?? null,
-      options.industry ?? null,
-      options.inTenantOf ?? null,
-    ],
+    `INSERT INTO organizations (${names.join(', ')}, tenant_id)
+     VALUES (${names.map((_, index) => `$${index + 1}`).join(', ')}, (SELECT "tenant_id" FROM organizations WHERE id = $${names.length + 1}))`,
+    [...Object.values(columns), options.inTenantOf ?? null],
   );
   return id;
 }

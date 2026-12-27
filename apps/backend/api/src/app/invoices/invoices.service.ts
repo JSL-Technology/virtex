@@ -111,7 +111,6 @@ export interface IssuableTypes {
   /** The market's electronic documents are signed with a certificate the company uploads. */
   certificateRequired: boolean;
 }
-import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { Tax, TaxType } from '../taxes/entities/tax.entity';
 import { TaxDeterminationService } from '../localization/fiscal/tax-determination/tax-determination.service';
@@ -141,6 +140,7 @@ import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocum
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { companyCountryOf } from '../organizations/contracts/company.contract';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * Whether the authority holds a valid document for an invoice, as the list filters on it (QA-20).
@@ -2755,13 +2755,14 @@ export class InvoicesService {
     }));
     const market = marketFor(countryCode);
     // The rates a new document may carry are the ones in force today in the tenant's time zone.
-    const ratesToday = await this.taxRatesOn(organizationId, await this.fiscalToday(organizationId), this.db.manager);
+    const today = await this.fiscalToday(organizationId);
+    const ratesToday = await this.taxRatesOn(organizationId, today, this.db.manager);
     const tenantRates = [...new Set(ratesToday.tenantTaxRates)].sort(
       (a, b) => b - a,
     );
     const jurisdictions =
       market.taxes.model === 'BY_JURISDICTION'
-        ? await this.registeredJurisdictions(organizationId)
+        ? await this.registeredJurisdictions(organizationId, today)
         : [];
 
     /**
@@ -2777,7 +2778,6 @@ export class InvoicesService {
      * types, and a tenant there is not waiting on a range that does not exist.
      */
     const gaps = [...missing];
-    const today = await this.fiscalToday(organizationId);
     const issuable = await this.issuableTypes(organizationId, countryCode, today);
     if (issuable.options.length > 0 && !issuable.options.some((option) => option.issuable)) {
       // Nothing can be issued. Say what is missing for the kind the company issues — a range, or
@@ -2862,16 +2862,17 @@ export class InvoicesService {
    */
   private async registeredJurisdictions(
     organizationId: string,
+    today: string,
   ): Promise<Array<{ stateCode: string; rate: number }>> {
     const rows: Array<{ state_code: string; rate: string }> = await this.db.query(
       `SELECT "state_code", SUM("rate") AS rate
          FROM "tax_jurisdictions"
         WHERE "organization_id" = $1 AND "is_registered"
-          AND "effective_from" <= CURRENT_DATE
-          AND ("effective_to" IS NULL OR "effective_to" >= CURRENT_DATE)
+          AND "effective_from" <= $2::date
+          AND ("effective_to" IS NULL OR "effective_to" >= $2::date)
         GROUP BY "state_code"
         ORDER BY "state_code"`,
-      [organizationId],
+      [organizationId, today],
     );
     return rows.map((row) => ({ stateCode: row.state_code, rate: Number(row.rate) }));
   }
@@ -2913,14 +2914,7 @@ export class InvoicesService {
   }
 
   private async fiscalToday(organizationId: string, manager?: EntityManager): Promise<string> {
-    const repo = manager
-      ? manager.getRepository(Organization)
-      : this.db.getRepository(Organization);
-    const org = await repo.findOne({
-      where: { id: organizationId },
-      select: ['id', 'country', 'timezone'],
-    });
-    return fiscalDate(organizationTimeZone(org));
+    return organizationToday(manager ?? this.db.manager, organizationId);
   }
 
   // ── e-CF ───────────────────────────────────────────────────────────────────

@@ -14,8 +14,7 @@ import type { PreviewedDocument } from '../../invoices/invoices.service';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
 import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
-import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
-import { fiscalDate } from '../../shared/fiscal-clock';
+import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../../organizations/contracts/branch.contract';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
@@ -156,7 +155,8 @@ export class QuotesService {
       applyBranchScope(query, 'quote', scope, filters.branchId);
     }
     const quotes = await query.orderBy('quote.issueDate', 'DESC').addOrderBy('quote.quoteNumber', 'DESC').getMany();
-    return quotes.map((quote) => this.view(quote));
+    const today = await this.todayFor(organizationId);
+    return quotes.map((quote) => this.view(quote, today));
   }
 
   async findOne(id: string, organizationId: string, actorUserId?: string): Promise<QuoteView> {
@@ -164,7 +164,7 @@ export class QuotesService {
     if (actorUserId) {
       assertDocumentInScope(await loadBranchScope(this.db.manager, organizationId, actorUserId), quote.branchId);
     }
-    return this.view(quote);
+    return this.view(quote, await this.todayFor(organizationId));
   }
 
   /** The customer has it. Nothing is e-mailed from here; this records that it went out. */
@@ -428,7 +428,7 @@ export class QuotesService {
         rejectedAt: header.rejectedAt,
         rejectionReason: header.rejectionReason,
       });
-      return this.view({ ...quote, lines } as Quote);
+      return this.view({ ...quote, lines } as Quote, await organizationToday(manager, organizationId));
     });
   }
 
@@ -438,18 +438,20 @@ export class QuotesService {
 
   /**
    * Today in the company's fiscal timezone (QA R3-M02): a quote converted at 21:00 in Santo Domingo
-   * was dated tomorrow, from the server's UTC clock. The zone is remembered per company so the
-   * synchronous `view` reads the same calendar.
+   * was dated tomorrow, from the server's UTC clock.
    */
-  private readonly zones = new Map<string, string>();
-  private async todayFor(organizationId: string): Promise<string> {
-    const zone = await organizationTimeZoneOf(this.db.manager, organizationId);
-    this.zones.set(organizationId, zone);
-    return fiscalDate(zone);
+  private todayFor(organizationId: string): Promise<string> {
+    return organizationToday(this.db.manager, organizationId);
   }
 
-  private view(quote: Quote): QuoteView {
-    const today = fiscalDate(this.zones.get(quote.organizationId) ?? 'UTC');
+  /**
+   * A quote as the screens show it, «expired» judged on the company's `today`.
+   *
+   * `today` is the caller's to give (L-9c). It was read from a map of zones the service filled when
+   * it created a quote, and `'UTC'` when it had not: listing or opening a quote in a process that had
+   * created none judged it on the server's calendar, and the map was never told of a zone that changed.
+   */
+  private view(quote: Quote, today: string): QuoteView {
     const expired = [QuoteStatus.DRAFT, QuoteStatus.SENT].includes(quote.status) && isoDate(quote.expiryDate) < today;
     return Object.assign(quote, { lines: this.sortedLines(quote), expired });
   }

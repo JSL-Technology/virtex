@@ -15,6 +15,8 @@ import {
   OverviewEventDto,
 } from './dto/overview.dto';
 import { periodCloseDueSql } from '../shared/database/period-close-due';
+import { organizationCalendar } from '../organizations/contracts/fiscal-today.contract';
+import { addDaysIso } from '../common/dates';
 import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 import { fullNameOf, namesOfCompanyPeople } from '../shared/tenancy/company-people';
 
@@ -192,13 +194,15 @@ export class OverviewService {
     days = 30,
     limit = 10,
   ): Promise<OverviewEventDto[]> {
-    const today = startOfDay(new Date());
-    const horizon = new Date(today);
-    horizon.setDate(horizon.getDate() + days);
+    // The company's calendar (L-9c): «due today», «overdue» and «the books started» are days of
+    // the company's clock, not of the server's, which is a day ahead every evening west of Greenwich.
+    const calendar = await organizationCalendar(this.periods.manager, organizationId);
+    const today = calendar.today;
+    const horizon = addDaysIso(today, days);
 
     const events: OverviewEventDto[] = [];
-    const windowFrom = isoDate(addDays(today, -365));
-    const windowTo = isoDate(horizon);
+    const windowFrom = addDaysIso(today, -365);
+    const windowTo = horizon;
     const inWindow = (date: string) => date >= windowFrom && date <= windowTo;
 
     // The same permission the invoice list takes, not the collections one: "this invoice falls due"
@@ -212,8 +216,8 @@ export class OverviewService {
         where: {
           organizationId,
           status: In([InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID]),
-          dueDate: MoreThanOrEqual(isoDate(addDays(today, -365))) as never,
-          issueDate: LessThanOrEqual(isoDate(horizon)) as never,
+          dueDate: MoreThanOrEqual(windowFrom) as never,
+          issueDate: LessThanOrEqual(horizon) as never,
         },
         order: { dueDate: 'ASC' },
       });
@@ -223,7 +227,7 @@ export class OverviewService {
           if (!inWindow(part.dueDate)) return;
           events.push({
             id: parts.length > 1 ? `invoice:${invoice.id}:${index}` : `invoice:${invoice.id}`,
-            kind: part.dueDate < isoDate(today) ? 'RECEIVABLE_OVERDUE' : 'RECEIVABLE_DUE',
+            kind: part.dueDate < today ? 'RECEIVABLE_OVERDUE' : 'RECEIVABLE_DUE',
             date: part.dueDate,
             reference: invoice.invoiceNumber ?? null,
             counterparty: invoice.customerName ?? null,
@@ -241,8 +245,8 @@ export class OverviewService {
         where: {
           organizationId,
           status: In([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID]),
-          dueDate: MoreThanOrEqual(isoDate(addDays(today, -365))) as never,
-          date: LessThanOrEqual(isoDate(horizon)) as never,
+          dueDate: MoreThanOrEqual(windowFrom) as never,
+          date: LessThanOrEqual(horizon) as never,
         },
         order: { dueDate: 'ASC' },
       });
@@ -252,7 +256,7 @@ export class OverviewService {
           if (!inWindow(part.dueDate)) return;
           events.push({
             id: parts.length > 1 ? `bill:${bill.id}:${index}` : `bill:${bill.id}`,
-            kind: part.dueDate < isoDate(today) ? 'PAYABLE_OVERDUE' : 'PAYABLE_DUE',
+            kind: part.dueDate < today ? 'PAYABLE_OVERDUE' : 'PAYABLE_DUE',
             date: part.dueDate,
             reference: bill.supplierFiscalNumber ?? null,
             counterparty: null,
@@ -271,8 +275,8 @@ export class OverviewService {
         .createQueryBuilder('p')
         .where('p.organizationId = :organizationId', { organizationId })
         .andWhere('p.status = :open', { open: PeriodStatus.OPEN })
-        .andWhere('p.endDate BETWEEN :from AND :to', { from: isoDate(addDays(today, -31)), to: isoDate(horizon) })
-        .andWhere(periodCloseDueSql('p', ':organizationId'))
+        .andWhere('p.endDate BETWEEN :from AND :to', { from: addDaysIso(today, -31), to: horizon })
+        .andWhere(periodCloseDueSql('p', ':organizationId', ':booksOpenedOn'), { booksOpenedOn: calendar.booksOpenedOn })
         .orderBy('p.endDate', 'ASC')
         .take(limit)
         .getMany();
@@ -280,7 +284,7 @@ export class OverviewService {
         events.push({
           id: `period:${period.id}`,
           // Still open after its last day: the close is late, and is shown like any overdue item.
-          kind: isoDate(period.endDate) < isoDate(today) ? 'PERIOD_CLOSE_OVERDUE' : 'PERIOD_CLOSE',
+          kind: isoDate(period.endDate) < today ? 'PERIOD_CLOSE_OVERDUE' : 'PERIOD_CLOSE',
           date: isoDate(period.endDate),
           reference: period.name,
           counterparty: null,
@@ -322,18 +326,6 @@ function pickNumber(payload: Record<string, unknown>, keys: string[]): number | 
     if (typeof parsed === 'number' && Number.isFinite(parsed)) return parsed;
   }
   return null;
-}
-
-function startOfDay(date: Date): Date {
-  const copy = new Date(date);
-  copy.setHours(0, 0, 0, 0);
-  return copy;
-}
-
-function addDays(date: Date, days: number): Date {
-  const copy = new Date(date);
-  copy.setDate(copy.getDate() + days);
-  return copy;
 }
 
 /** `date` columns come back as strings or Dates depending on the driver's mood; normalise both. */

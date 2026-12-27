@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EngineRunsService } from '../engine/engine-runs.service';
 import { AiInventoryStatus } from '../entities/ai-inventory-insight.entity';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 
 export interface InsightQuery {
   branchId?: string;
@@ -196,14 +197,16 @@ export class ForecastingService {
       );
       if (!warehouse) return { history: [], forecast: [] };
     }
+    // The history ends on the company's today, not the server's (L-9c).
+    const today = await organizationToday(this.db.manager, organizationId);
     const [history, forecast] = await Promise.all([
       this.db.query(
         `SELECT to_char("day", 'YYYY-MM-DD') AS "date", ("qty_sold" - "qty_returned")::float AS "quantity"
            FROM "ai_src_daily_demand"
           WHERE "organization_id" = $1 AND "product_id" = $2 AND "warehouse_id" = $3
-            AND "day" >= CURRENT_DATE - $4::int
+            AND "day" >= $5::date - $4::int
           ORDER BY "day"`,
-        [organizationId, productId, warehouseId, days],
+        [organizationId, productId, warehouseId, days, today],
       ),
       this.db.query(
         `SELECT to_char(f."forecast_date", 'YYYY-MM-DD') AS "date",

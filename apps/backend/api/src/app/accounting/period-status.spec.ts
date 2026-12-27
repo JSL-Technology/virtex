@@ -4,7 +4,7 @@ import { AccountingPeriod, PeriodStatus } from './entities/accounting-period.ent
 import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import { LedgerSettings } from './settings/ledger-settings.entity';
 import * as fiscalCalendar from './provisioning/fiscal-calendar';
-import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
+import { countryToday } from '../shared/fiscal-clock';
 
 /**
  * Which period a posting date lands in, and when a fiscal year opens for it. These run with a mocked
@@ -20,8 +20,8 @@ jest.mock('./provisioning/fiscal-calendar');
 
 const ensureMock = fiscalCalendar.ensureFiscalYearWithPeriods as jest.Mock;
 const ORG = 'org-1';
-/** The company's today, on the clock the function reads (no country, no zone: the default). */
-const today = fiscalDate(organizationTimeZone({ country: 'DO', timezone: null }));
+/** The company's today, on the clock the function reads: a Dominican company's, in its market's zone. */
+const today = countryToday('DO');
 const addDays = (iso: string, days: number) => {
   const date = new Date(`${iso}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
@@ -67,7 +67,7 @@ function managerFor(options: {
       if (where.startDate.value === today && options.current !== undefined) return options.current;
       return periods.length ? periods.shift() : null;
     }
-    if (entity.name === 'Organization') return { country: 'DO', timezone: null };
+    if (entity.name === 'Organization') return { country: 'DO', timezone: 'America/Santo_Domingo' };
     return null;
   });
   const manager = {

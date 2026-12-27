@@ -35,7 +35,7 @@ import { declaredIncomeType, paymentFormCode, unitOfMeasureCode } from './dgii-c
 import { ecfIssuerOf } from './dgii-issuer';
 import { DgiiOfflineIssuingService } from './dgii-offline-issuing.service';
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
-import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
+import { dayFirstTimestamp } from '../../../shared/fiscal-clock';
 import { certificateExpiredError } from '../../services/certificate-inspector';
 import { organizationTimeZoneOf } from '../../../organizations/contracts/fiscal-today.contract';
 import { BadRequestError } from '../../../i18n/localized.exception';
@@ -829,7 +829,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       // `FechaHoraFirma` in the ISSUER's time zone rather than the server's: Santo Domingo is four
       // hours behind UTC, so a sale made after 20:00 was signed with tomorrow's date — a signing
       // timestamp later than the comprobante's own `FechaEmision`, which the DGII rejects.
-      fechaHoraFirma: dayFirstTimestamp(organizationTimeZone(org)),
+      fechaHoraFirma: dayFirstTimestamp(org.timezone),
       emisor: { ...ecfIssuerOf(org), numeroFacturaInterna: invoice.invoiceNumber },
       comprador: {
         // `RNCComprador` for a Dominican RNC or cédula, `IdentificadorExtranjero` for anything else,

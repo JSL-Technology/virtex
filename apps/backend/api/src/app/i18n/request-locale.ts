@@ -79,7 +79,7 @@ export function buildLocaleContext(
   tenant: {
     countryCode?: string | null;
     currency?: string | null;
-    timezone?: string | null;
+    timezone: string;
     booksLanguage?: LanguageCode | null;
   } | null,
   formats: { company?: RegionalFormat | null; personal?: RegionalFormat | null } = {},
@@ -96,9 +96,10 @@ export function buildLocaleContext(
     direction: LANGUAGE_DIRECTION[language],
     countryCode,
     currency: tenant?.currency ? tenant.currency.toUpperCase() : null,
-    // 'UTC' rather than the server's own zone: a server that happens to run in Frankfurt must
-    // not decide what day a Dominican invoice was issued on.
-    timezone: tenant?.timezone || 'UTC',
+    // The company's zone, which every company has (L-9c). With no company there is no company's
+    // calendar to read: UTC, rather than the server's own zone — a server that happens to run in
+    // Frankfurt must not decide what day anything was issued on.
+    timezone: tenant ? tenant.timezone : 'UTC',
     booksLanguage: tenant?.booksLanguage ?? language,
     // The person's choice, then the company's, then Sunday — which is right across every market
     // in the launch set; a market that starts on Monday is a data change, not a code change.

@@ -16,10 +16,6 @@
       "reads": 1,
       "waitsFor": "5e-10: a job that lists every company needs a bounded function once organizations has row-level security."
     },
-    "compliance/fiscal-report-filings.service.ts": {
-      "reads": 1,
-      "waitsFor": "L-9c: the day the company started keeping its books here, inside a larger query; the company's calendar facts get one reader with the time zone."
-    },
     "consolidation/consolidation.service.ts": {
       "reads": 1,
       "waitsFor": "5e-10 and L-8: the identifiers of the companies of a group, read across tenants and compared by their kind."
@@ -47,10 +43,6 @@
     "journal-entries/opening-balances-data-transfer.provider.ts": {
       "reads": 1,
       "waitsFor": "L-9d: the books language as one required fact, read through provisionedBooksLanguage."
-    },
-    "shared/database/period-close-due.ts": {
-      "reads": 1,
-      "waitsFor": "L-9c: the day the company started keeping its books here, as a fragment of the queries that judge a period overdue."
     },
     "shared/tenancy/placement.ts": {
       "reads": 1,

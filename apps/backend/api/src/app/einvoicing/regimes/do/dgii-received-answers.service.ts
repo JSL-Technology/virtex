@@ -17,7 +17,7 @@ import {
 } from '../../../contracts/fiscal-records/received-document-answer.contract';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { runAsTenantJob } from '../../../shared/tenancy/tenant-job';
-import { dayFirstTimestamp, isoToDayFirstDate, organizationTimeZone } from '../../../shared/fiscal-clock';
+import { dayFirstTimestamp, isoToDayFirstDate } from '../../../shared/fiscal-clock';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../i18n/localized.exception';
 import type { ReceivedAnswersPort } from '../fiscal-document-events.port';
 import { DgiiCounterpartyDeliveryService, DELIVERABLE_TYPES } from './dgii-counterparty-delivery.service';
@@ -204,7 +204,7 @@ export class DgiiReceivedAnswersService implements ReceivedAnswersPort {
       montoTotal: Number(document.total),
       estado,
       detalleMotivoRechazo: answer.reason ?? undefined,
-      fechaHoraAprobacion: answer.givenAt ?? dayFirstTimestamp(organizationTimeZone(org)),
+      fechaHoraAprobacion: answer.givenAt ?? dayFirstTimestamp(org.timezone),
     });
     await this.schema.assertValidUnsigned(xml, 'ACECF v.1.0.xsd', 'ACECF');
     return this.signer.sign(xml, certificate, 'ACECF');

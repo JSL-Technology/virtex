@@ -18,7 +18,7 @@ import {
 } from './dgii-event-transmission';
 import { AuthorityServiceNotOfferedError } from '../fiscal-regime.types';
 import type { NumberRangeVoidsPort, SequenceVoidRequest } from '../fiscal-document-events.port';
-import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
+import { dayFirstTimestamp } from '../../../shared/fiscal-clock';
 import { BadRequestError, ConflictError, NotFoundError, UnprocessableEntityError } from '../../../i18n/localized.exception';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
@@ -200,7 +200,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
       const certificate = await this.transmission.certificateOf(org);
       const xml = this.builder.buildSequenceVoid({
         rnc: digitsOf(org.taxId),
-        fechaHoraAnulacion: dayFirstTimestamp(organizationTimeZone(org)),
+        fechaHoraAnulacion: dayFirstTimestamp(org.timezone),
         ranges: [stretch],
       });
 

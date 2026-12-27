@@ -75,9 +75,10 @@ export class OrganizationResponseDto implements OrganizationContract, ShowsStore
   @Expose()
   currency: string | null;
 
-  @ApiPropertyOptional()
+  /** The IANA zone the company's books are dated in: always one (`organizations.timezone`, NOT NULL). */
+  @ApiProperty()
   @Expose()
-  timezone: string | null;
+  timezone: string;
 
   @ApiPropertyOptional()
   @Expose()

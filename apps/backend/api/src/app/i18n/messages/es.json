@@ -7283,6 +7283,7 @@
   "organizations.subsidiary_would_create_cycle": "Esa empresa ya está por encima de esta en el grupo: vincularla crearía un ciclo.",
   "organizations.tax_configuration_country_not_available_right": "La configuración fiscal de ese país no está disponible en este momento.",
   "organizations.tenant_not_accepting_companies": "El espacio de datos de {{company}} no admite empresas en este momento: está suspendido, en mudanza o cerrado.",
+  "organizations.time_zone_unknown": "«{{timeZone}}» no es una zona horaria reconocida. Elige una de la lista (por ejemplo, America/Santo_Domingo).",
   "organizations.unavailable.cell_closed": "Esta ubicación del servicio ya no atiende empresas. Vuelve a abrir la tuya desde el inicio.",
   "organizations.unavailable.organization_closed": "La organización a la que pertenece esta empresa está cerrada, y ya no se puede trabajar en sus empresas.",
   "organizations.unavailable.organization_suspended": "La organización a la que pertenece esta empresa está suspendida. Mientras lo esté, nadie puede trabajar en sus empresas. Si crees que es un error, comunícate con soporte.",
