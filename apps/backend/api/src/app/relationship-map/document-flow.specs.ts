@@ -12,7 +12,25 @@
  * `document-flow.specs.spec.ts` checks every name here against the real entities.
  */
 
-import { FlowDocumentType, FlowModule, FlowRelationCategory, FlowStatusKind } from '@virtex/shared/types';
+import {
+  FlowDocumentType,
+  type CustomerPaymentStatusValue,
+  type FiscalSubmissionStatusValue,
+  type FlowModule,
+  type FlowRelationCategory,
+  type FlowStatusKind,
+  type GoodsReceiptStatusValue,
+  type InvoiceStatusValue,
+  type PaymentBatchStatusValue,
+  type PayrollRunStatusValue,
+  type PosSaleStatusValue,
+  type PurchaseOrderStatusValue,
+  type PurchaseRequisitionStatusValue,
+  type QuoteStatusValue,
+  type StockDocumentStatusValue,
+  type VendorBillStatusValue,
+  type VendorDebitNoteStatusValue,
+} from '@virtex/shared/types';
 
 /** A value read from a joined row: `via` is the FK property on the document, `prop` is on `entity`. */
 export interface LookupJoin {
@@ -141,14 +159,17 @@ const P = {
   ASSETS: 'fixed_assets:view',
 } as const;
 
-// ── Status maps, one per enum. Exhaustive: see document-flow.specs.spec.ts ─────────────────────
+// ── Status maps, one per enum ──────────────────────────────────────────────────────────────────
+
+/** What each status of a document means on the map. Typed by the document's own list: one missing does not compile. */
+const kinds = <S extends string>(map: Readonly<Record<S, FlowStatusKind>>) => map;
 
 export const STATUS_MAPS = {
-  quote: { DRAFT: 'draft', SENT: 'open', ACCEPTED: 'open', REJECTED: 'cancelled', INVOICED: 'closed', CANCELLED: 'cancelled' },
-  invoice: { Draft: 'draft', Pending: 'open', 'Partially Paid': 'open', Paid: 'closed', Void: 'cancelled', 'Credit Note': 'closed' },
-  customerPayment: { POSTED: 'closed', VOID: 'cancelled' },
-  posSale: { PAID: 'closed', CANCELLED: 'cancelled' },
-  fiscalSubmission: {
+  quote: kinds<QuoteStatusValue>({ DRAFT: 'draft', SENT: 'open', ACCEPTED: 'open', REJECTED: 'cancelled', INVOICED: 'closed', CANCELLED: 'cancelled' }),
+  invoice: kinds<InvoiceStatusValue>({ Draft: 'draft', Pending: 'open', 'Partially Paid': 'open', Paid: 'closed', Void: 'cancelled', 'Credit Note': 'closed' }),
+  customerPayment: kinds<CustomerPaymentStatusValue>({ POSTED: 'closed', VOID: 'cancelled' }),
+  posSale: kinds<PosSaleStatusValue>({ PAID: 'closed', CANCELLED: 'cancelled' }),
+  fiscalSubmission: kinds<FiscalSubmissionStatusValue>({
     PENDING: 'pending',
     NOT_CONFIGURED: 'pending',
     SENT: 'pending',
@@ -157,9 +178,13 @@ export const STATUS_MAPS = {
     ACCEPTED_WITH_OBSERVATIONS: 'closed',
     REJECTED: 'cancelled',
     ERROR: 'pending',
-  },
-  requisition: { DRAFT: 'draft', PENDING_APPROVAL: 'pending', APPROVED: 'open', REJECTED: 'cancelled', CONVERTED_TO_PO: 'closed' },
-  purchaseOrder: {
+    // It may have reached the authority and nobody knows yet: somebody still has to find out.
+    UNKNOWN: 'pending',
+    // The sale was undone before the authority received it, and its number went back to the range.
+    WITHDRAWN: 'cancelled',
+  }),
+  requisition: kinds<PurchaseRequisitionStatusValue>({ DRAFT: 'draft', PENDING_APPROVAL: 'pending', APPROVED: 'open', REJECTED: 'cancelled', CONVERTED_TO_PO: 'closed' }),
+  purchaseOrder: kinds<PurchaseOrderStatusValue>({
     DRAFT: 'draft',
     PENDING_APPROVAL: 'pending',
     APPROVED: 'open',
@@ -167,9 +192,11 @@ export const STATUS_MAPS = {
     PARTIALLY_RECEIVED: 'open',
     RECEIVED: 'closed',
     CANCELLED: 'cancelled',
-  },
-  goodsReceipt: { POSTED: 'closed', VOID: 'cancelled' },
-  vendorBill: {
+    // No more of it is expected, though not all of it arrived.
+    CLOSED: 'closed',
+  }),
+  goodsReceipt: kinds<GoodsReceiptStatusValue>({ POSTED: 'closed', VOID: 'cancelled' }),
+  vendorBill: kinds<VendorBillStatusValue>({
     DRAFT: 'draft',
     PENDING_APPROVAL: 'pending',
     OPEN: 'open',
@@ -177,13 +204,16 @@ export const STATUS_MAPS = {
     PAID: 'closed',
     VOID: 'cancelled',
     REJECTED: 'cancelled',
-  },
-  vendorDebitNote: { POSTED: 'closed', VOIDED: 'cancelled' },
-  paymentBatch: { PENDING: 'pending', PROCESSING: 'pending', PAID: 'closed', VOID: 'cancelled' },
+    // It does not match its order or its receipt: it waits for a person to release it.
+    ON_HOLD: 'pending',
+  }),
+  vendorDebitNote: kinds<VendorDebitNoteStatusValue>({ POSTED: 'closed', VOIDED: 'cancelled' }),
+  paymentBatch: kinds<PaymentBatchStatusValue>({ PENDING: 'pending', PROCESSING: 'pending', PAID: 'closed', VOID: 'cancelled' }),
+  // The three of accounting keep their lists in their entities; the spec holds these to them.
   // `Modified`: superseded by the entry that corrected it — no longer the effective record.
   journalEntry: { Draft: 'draft', 'Pending Approval': 'pending', Posted: 'closed', Modified: 'cancelled', Void: 'cancelled', Rejected: 'cancelled' },
-  inventoryAdjustment: { DRAFT: 'draft', POSTED: 'closed', CANCELLED: 'cancelled' },
-  payrollRun: { DRAFT: 'draft', CALCULATED: 'pending', APPROVED: 'open', PAID: 'closed', CANCELLED: 'cancelled' },
+  inventoryAdjustment: kinds<StockDocumentStatusValue>({ DRAFT: 'draft', POSTED: 'closed', CANCELLED: 'cancelled' }),
+  payrollRun: kinds<PayrollRunStatusValue>({ DRAFT: 'draft', CALCULATED: 'pending', APPROVED: 'open', PAID: 'closed', CANCELLED: 'cancelled' }),
   intercompany: { PENDING: 'pending', PROCESSING: 'pending', COMPLETED: 'closed', FAILED: 'cancelled' },
   fixedAsset: { IN_USE: 'open', DISPOSED: 'closed', SOLD: 'closed' },
   // Free-text pipeline stage: only the two terminal ones are known; anything else is still open.

@@ -34,6 +34,7 @@ export enum GoodsReceiptStatus {
   /** Undone: the stock went back out and the entry was reversed. The row and its number stay. */
   VOID = 'VOID',
 }
+export type GoodsReceiptStatusValue = `${GoodsReceiptStatus}`;
 
 /** Whether an agreement with a supplier is being written, in force, or over. */
 export enum PurchaseAgreementStatus {
