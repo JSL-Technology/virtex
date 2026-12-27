@@ -47,11 +47,6 @@
     "en": "DRAFT",
     "pt": "RASCUNHO"
   },
-  "invoice.pdf.due_date": {
-    "es": "Fecha de vencimiento:",
-    "en": "Due date:",
-    "pt": "Data de vencimento:"
-  },
   "invoice.pdf.due_date_due_date": {
     "es": "Fecha de vencimiento: {{dueDate}}",
     "en": "Due date: {{dueDate}}",
@@ -97,9 +92,6 @@
     "en": "Fiscal document numbered from a range authorized by the tax authority ({{authority}}). Valid until the date shown above, if any.",
     "pt": "Documento fiscal numerado de uma faixa autorizada pela autoridade fiscal ({{authority}}). Válido até a data indicada acima, se houver."
   },
-  "invoice.pdf.line_total": {
-    "literal": "Total"
-  },
   "invoice.pdf.net_payable": {
     "es": "Neto a pagar",
     "en": "Net payable",
@@ -115,11 +107,6 @@
     "en": "Notes:",
     "pt": "Observações:"
   },
-  "invoice.pdf.number": {
-    "es": "Factura n.º:",
-    "en": "Invoice no.:",
-    "pt": "Fatura n.º:"
-  },
   "invoice.pdf.price": {
     "es": "Precio",
     "en": "Price",
@@ -134,11 +121,6 @@
     "es": "Cant.",
     "en": "Qty",
     "pt": "Qtd."
-  },
-  "invoice.pdf.quantity": {
-    "es": "Cantidad",
-    "en": "Quantity",
-    "pt": "Quantidade"
   },
   "invoice.pdf.security_code": {
     "es": "Código de seguridad",
@@ -163,11 +145,6 @@
     "en": "Tax",
     "pt": "Imposto"
   },
-  "invoice.pdf.tax_withheld": {
-    "es": "Impuesto retenido",
-    "en": "Tax withheld",
-    "pt": "Imposto retido"
-  },
   "invoice.pdf.taxed_amount": {
     "es": "Monto gravado",
     "en": "Taxed amount",
@@ -175,14 +152,6 @@
   },
   "invoice.pdf.tel_phone": {
     "literal": "Tel.: {{phone}}"
-  },
-  "invoice.pdf.title": {
-    "es": "Factura {{number}}",
-    "en": "Invoice {{number}}",
-    "pt": "Fatura {{number}}"
-  },
-  "invoice.pdf.total": {
-    "literal": "Total"
   },
   "invoice.pdf.total_currencycode": {
     "literal": "Total {{currencyCode}}"
@@ -206,11 +175,6 @@
     "es": "U/M",
     "en": "UoM",
     "pt": "U/M"
-  },
-  "invoice.pdf.unit_price": {
-    "es": "Precio unitario",
-    "en": "Unit price",
-    "pt": "Preço unitário"
   },
   "invoice.pdf.valid_until": {
     "es": "Válido hasta: {{date}}",

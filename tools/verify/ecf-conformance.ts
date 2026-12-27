@@ -33,10 +33,9 @@ import { CertificateVaultService } from '../../apps/backend/api/src/app/einvoici
 import {
   municipalityCode,
   provinceCode,
-  paymentFormCode,
   unitOfMeasureCode,
 } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-catalogues';
-import { PaymentMethod } from '../../apps/backend/api/src/app/invoices/entities/invoice.entity';
+import { ECF_PAYMENT_FORMS } from '@virtex/shared/ecf';
 import { DgiiEventXmlBuilder } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-event-xml.builder';
 import { DgiiSchemaValidatorService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-schema-validator.service';
 import { dayFirstTimestamp, fiscalDate, organizationTimeZone } from '../../apps/backend/api/src/app/shared/fiscal-clock';
@@ -55,7 +54,7 @@ function baseContext(): EcfBuildContext {
     fechaVencimientoSecuencia: '31-12-2027',
     tipoIngresos: '01',
     tipoPago: '1',
-    formasPago: [{ forma: paymentFormCode(PaymentMethod.CASH), monto: 3540 }],
+    formasPago: [{ forma: ECF_PAYMENT_FORMS.CASH, monto: 3540 }],
     fechaEmision: '31-08-2026',
     fechaHoraFirma: '31-08-2026 10:15:00',
     emisor: {

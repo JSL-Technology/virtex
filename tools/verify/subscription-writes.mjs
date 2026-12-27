@@ -40,8 +40,9 @@
  * - SQL that inserts, updates or deletes rows of those three tables.
  * - SQL that sets one of the derived columns on `organizations`.
  *
- * Test support under `common/database/testing/` sets up its scenarios by writing these rows
- * directly. It is skipped only because no runtime file imports it, which this check also checks.
+ * Test support, which lives in `testing/` folders and stays out of the build, sets up its scenarios
+ * by writing these rows directly. It is skipped only because no runtime file imports it, which this
+ * check also checks.
  * Annotate a genuine exception with `subscription-writes-allow` and say why.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -53,7 +54,7 @@ const SCAN_DIR = join(ROOT, 'apps', 'backend', 'api', 'src', 'app');
 const ALLOW = 'subscription-writes-allow';
 const WRITER = join('control-plane', 'subscriptions', 'subscriptions.service.ts');
 const MIGRATIONS = join('database', 'migrations') + sep;
-const TEST_SUPPORT = join('common', 'database', 'testing') + sep;
+const TEST_SUPPORT = `${sep}testing${sep}`;
 
 const ENTITIES = 'Subscription|ProductEnablement|OrganizationSubscriptionHistory';
 const TABLES = String.raw`"?control_plane"?\s*\.\s*"?(?:subscriptions|product_enablements)"?|"?organization_subscription_history"?`;
@@ -90,7 +91,7 @@ const PATTERNS = [
 ];
 
 /** A runtime file that imports test support would ship the scenario writers above. */
-const IMPORTS_TEST_SUPPORT = /from\s+['"][^'"]*\/database\/testing(?:\/[^'"]*)?['"]/;
+const IMPORTS_TEST_SUPPORT = /from\s+['"][^'"]*\/testing(?:\/[^'"]*)?['"]/;
 
 function collect(dir) {
   const out = [];

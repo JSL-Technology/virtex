@@ -26,7 +26,6 @@
   "hcm.employees.form.proportional_bonus": "Regalía proporcional",
   "hcm.employees.form.severance_help": "Lo que costaría la desvinculación, antes de decidirla. Preaviso (Art. 76), cesantía (Art. 80), vacaciones (Art. 177) y regalía proporcional.",
   "hcm.employees.form.social_security_number": "NSS (TSS)",
-  "invoice.pdf.tax_withheld": "ITBIS retenido",
   "invoices.detail.fiscal_number_electronic": "e-NCF",
   "invoices.detail.fiscal_number_printed": "NCF",
   "invoices.gaps.fiscal_sequence": "un rango de comprobantes vigente, tradicional (serie B) o electrónico (serie E) (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",

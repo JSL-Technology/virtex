@@ -42,6 +42,7 @@ let nextId = 0;
   `,
   styleUrls: ['./payment-method.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'vx-control' },
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => VxPaymentMethodComponent), multi: true }],
 })
 export class VxPaymentMethodComponent implements ControlValueAccessor {
