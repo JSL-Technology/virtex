@@ -171,8 +171,11 @@ export interface AxeViolation {
  * cuenta como fallo. Dockview deja encima de las ventanas una capa vacía y transparente para los paneles
  * flotantes; con ella axe contestaba «no se puede saber» de todo lo que hay dentro de una ventana, y como
  * eso no es una falta, las mediciones en verde no habían mirado el contraste de ninguna (V-15).
+ *
+ * Si algo se va de la pantalla a mitad de la medición —un aviso que se cierra solo—, lo medido ya no es lo
+ * que se ve, y se mide otra vez lo que quedó. Una pantalla que no se está quieta tras `tries` intentos es un fallo.
  */
-export async function axeViolations(page: Page, rules?: string[]): Promise<AxeViolation[]> {
+export async function axeViolations(page: Page, rules?: string[], tries = 3): Promise<AxeViolation[]> {
   if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ path: AXE });
   const { violations, unknown } = await page.evaluate(
     async (runOnly, thirdParty) => {
@@ -213,6 +216,11 @@ export async function axeViolations(page: Page, rules?: string[]): Promise<AxeVi
   for (const { selector, why } of unknown) {
     const seen = await seenContrast(page, selector);
     if (seen === 'covered') continue;
+    if (seen === 'gone' && tries > 1) return axeViolations(page, rules, tries - 1);
+    if (seen === 'gone') {
+      faint.push(`${selector}  la pantalla cambia mientras se mide`);
+      continue;
+    }
     if (!seen) faint.push(`${selector}  ${why}`);
     else if (seen.ratio < seen.wanted) faint.push(`${selector}  contrast of ${seen.ratio}, visto en pantalla (${seen.colours}); hace falta ${seen.wanted}`);
   }

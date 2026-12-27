@@ -26,12 +26,15 @@ const WITHOUT_TEXT = `[${MARK}],[${MARK}] *{color:transparent!important;-webkit-
 text[${MARK}],[${MARK}] text{fill:transparent!important}
 *,*::before,*::after{box-shadow:none!important;transition:none!important}`;
 
-/** `null` si el elemento ya no está o no ocupa sitio en la ventana; `covered` si lo tapa otra capa. */
-export async function seenContrast(page: Page, selector: string): Promise<SeenContrast | 'covered' | null> {
+/**
+ * `gone` si el elemento se fue de la pantalla mientras se miraba, como un aviso que se cierra solo;
+ * `covered` si lo tapa otra capa; `null` si está y no ocupa sitio en la ventana.
+ */
+export async function seenContrast(page: Page, selector: string): Promise<SeenContrast | 'covered' | 'gone' | null> {
   const text = await page.evaluate(
     (wanted, mark, css) => {
       const element = document.querySelector(wanted);
-      if (!element) return null;
+      if (!element) return 'gone' as const;
       //  Al instante: con el desplazamiento suave de la hoja, la foto sale de donde la letra ya no está.
       element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       const style = getComputedStyle(element);
@@ -80,12 +83,15 @@ export async function seenContrast(page: Page, selector: string): Promise<SeenCo
     MARK,
     WITHOUT_TEXT,
   );
-  if (!text || text === 'covered') return text;
+  if (!text || typeof text === 'string') return text;
   const photo = await page.screenshot({ clip: text.clip, encoding: 'base64', captureBeyondViewport: false });
   return page.evaluate(
     async (png, { colour, opacity, wanted }, mark, share) => {
       document.getElementById(mark)?.remove();
-      document.querySelector(`[${mark}]`)?.removeAttribute(mark);
+      const measured = document.querySelector(`[${mark}]`);
+      //  Se fue antes de la foto, o durante: lo que salió en ella es lo que tenía detrás.
+      if (!measured) return 'gone' as const;
+      measured.removeAttribute(mark);
       const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
       const canvas = new OffscreenCanvas(picture.width, picture.height);
       const pen = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
