@@ -1,11 +1,12 @@
 /**
  * Capturas en vivo de las contradicciones entre dos copias de un mismo hecho. Navegador real y datos QA-.
- *   AUDITORIA_DIR=… QA_PASSWORD=… node capturas.js [nomina contrasena]
+ *   AUDITORIA_DIR=… QA_PASSWORD=… node capturas.js [nomina contrasena carrera cuentas]
  *
  * `nomina` crea un empleado y una nómina QA- y los deja: una nómina calculada es un documento de la empresa de prueba.
  */
 const { chromium } = require('playwright');
 const path = require('path');
+const { readFileSync } = require('fs');
 const { randomUUID } = require('crypto');
 
 const VISUAL = path.join(__dirname, '../../2026-12-21-auditoria-responsabilidades-modulos/herramientas/visual');
@@ -109,9 +110,75 @@ const shot = async (page, name) => {
     await page.waitForTimeout(700);
     const invalid = await field.evaluate((input) => input.classList.contains('ng-invalid'));
     const said = (await form.innerText()).replace(/\s+/g, ' ');
-    await mark(form.locator('app-password-strength'), 'El medidor: «Fuerte», todo cumplido. El validador, con la regla del servidor, no la deja pasar', '#d92d20', 'abajo');
-    await shot(page, 'fuv-contrasena-medidor-y-regla');
+    if (invalid) {
+      await mark(form.locator('app-password-strength'), 'El medidor: «Fuerte», todo cumplido. El validador, con la regla del servidor, no la deja pasar', '#d92d20', 'abajo');
+      await shot(page, 'fuv-contrasena-medidor-y-regla');
+    } else {
+      await mark(form.locator('app-password-strength'), 'La misma contraseña: el medidor y el formulario dicen lo mismo, porque leen la misma lista', '#067647', 'abajo');
+      await shot(page, 'fuv-contrasena-corregida');
+    }
     return { requirements, invalid, said };
+  });
+
+  // La respuesta vieja llega después de la nueva: gana la vieja, bajo el filtro nuevo.
+  await step('carrera', async () => {
+    const { page } = session;
+    let slow = true;
+    await page.route(/\/api\/v1\/invoices\?/, async (route) => {
+      if (slow && /status=Paid/.test(route.request().url())) {
+        slow = false;
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+      }
+      await route.continue().catch(() => undefined);
+    });
+    await go(session, '/invoices');
+    const filter = page.locator('#estado');
+    await filter.waitFor({ timeout: 15000 });
+    const rows = () => page.locator('table tbody tr').count();
+    await page.waitForTimeout(1200);
+    const before = await rows();
+    await filter.selectOption('Paid');
+    await page.waitForTimeout(200);
+    await filter.selectOption('All');
+    await page.waitForTimeout(1200);
+    const answered = await rows();
+    await page.waitForTimeout(2500);
+    const after = await rows();
+    const said = (await page.locator('main, [role=main]').last().innerText()).replace(/\s+/g, ' ').slice(0, 400);
+    await mark(filter, 'El filtro dice «Todos», y hay una factura: la lista enseña la respuesta de «Cobrada», que llegó tarde', '#d92d20', 'abajo');
+    await shot(page, 'fuv-carrera-respuesta-vieja');
+    await page.unroute(/\/api\/v1\/invoices\?/);
+    return { filter: await filter.inputValue(), before, answered, after, said };
+  });
+
+  // El campo pide N cuentas y descarta después las que no se pueden usar: las que faltan no se dicen.
+  await step('cuentas', async () => {
+    const { page } = session;
+    // Las mismas reglas del campo, leídas de su archivo: `chargeableExpenseAccounts`.
+    const source = readFileSync(path.join(__dirname, '../../../../apps/core/client-web/src/app/core/services/account-selection.ts'), 'utf8');
+    const control = new Set(source.match(/CONTROL_ACCOUNT_ROLES[^[]*\[([\s\S]*?)\]\)/)[1].match(/'[A-Z_]+'/g).map((word) => word.slice(1, -1)));
+    const usable = (account) =>
+      account.isPostable && !account.isBlockedForPosting && account.isActive && !control.has(account.systemRole ?? '') && ['EXPENSE', 'ASSET'].includes(account.type);
+    const all = list(await call(context, 'GET', '/chart-of-accounts')).filter(usable);
+    const asked = {};
+    for (const limit of [10, 20, 50]) asked[limit] = list(await call(context, 'GET', `/chart-of-accounts?limit=${limit}`)).filter(usable).length;
+    await go(session, '/accounts-payable/new');
+    const field = page.locator('vx-select[formcontrolname=expenseAccountId]').first();
+    await field.scrollIntoViewIfNeeded({ timeout: 15000 });
+    await field.locator('input, button').first().click();
+    await page.waitForTimeout(1500);
+    // La lista solo dibuja lo que se ve: se recorre entera para contarla.
+    const seen = new Set();
+    for (let turn = 0; turn < 12; turn++) {
+      for (const text of await page.locator('[role=option]').allInnerTexts()) seen.add(text.trim());
+      await page.locator('cdk-virtual-scroll-viewport').last().evaluate((box) => box.scrollBy(0, 120));
+      await page.waitForTimeout(120);
+    }
+    await page.locator('cdk-virtual-scroll-viewport').last().evaluate((box) => box.scrollTo(0, 0));
+    const missing = all.filter((account) => ![...seen].some((text) => text.startsWith(`${account.code} `))).map((account) => account.code);
+    await mark(field, `El plan tiene ${all.length} cuentas que sirven aquí; el campo ofrece ${seen.size} y no dice que falten`, '#d92d20', 'arriba');
+    await shot(page, 'fuv-cuentas-que-faltan');
+    return { usable: all.length, asked, shown: seen.size, missing };
   });
 
   await browser.close();
