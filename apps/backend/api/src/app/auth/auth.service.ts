@@ -10,7 +10,8 @@ import * as crypto from 'crypto';
 import { LoginUserDto } from './dto/login-user.dto';
 import { User, UserStatus } from '../users/entities/user.entity/user.entity';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
-import { AuthConfig } from './auth.config';
+import { AuthConfig, parseDuration } from './auth.config';
+import { wholeSeconds } from '../common/dates';
 import { UsersService } from '../users/users.service';
 import { SessionService } from './services/session.service';
 import { SecurityAnalysisService } from './services/security-analysis.service';
@@ -711,7 +712,8 @@ export class AuthService extends SessionSwitchPort {
           },
           {
               secret: AuthConfig.JWT_STEP_UP_SECRET,
-              expiresIn: AuthConfig.JWT_STEP_UP_EXPIRATION as `${number}m`,
+              // The lifetime `STEP_UP_TOKEN_TTL` gives its cookie, by the same parser, in seconds.
+              expiresIn: wholeSeconds(parseDuration(AuthConfig.JWT_STEP_UP_EXPIRATION)),
               // A distinct audience prevents a step-up token from ever being accepted by the
               // access-token path (and vice versa) even if the secrets were misconfigured.
               issuer: 'virtex-api',

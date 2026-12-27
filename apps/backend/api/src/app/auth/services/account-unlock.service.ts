@@ -6,6 +6,7 @@ import { MailService, type MailRecipient } from '../../mail/mail.service';
 import { CredentialStore } from '../../users/persistence/credential-store';
 import { UserCacheService } from '../modules/user-cache.service';
 import { UnauthorizedError } from '../../i18n/localized.exception';
+import { wholeSeconds } from '../../common/dates';
 
 /** How long an unlock link stays usable. Longer than the lockout: it is read when it is read. */
 const UNLOCK_LINK_TTL_MS = 24 * 60 * 60 * 1000;
@@ -78,7 +79,7 @@ export class AccountUnlockService {
 
       const rawToken = crypto.randomBytes(32).toString('base64url');
       // Written only while the account is locked; the lockout's end is the database's.
-      const lockedUntil = await this.credentials.issueUnlockLink(person.id, hashToken(rawToken), Math.round(UNLOCK_LINK_TTL_MS / 1000));
+      const lockedUntil = await this.credentials.issueUnlockLink(person.id, hashToken(rawToken), wholeSeconds(UNLOCK_LINK_TTL_MS));
       if (!lockedUntil) return;
 
       await this.mailService.sendAccountLockedEmail(

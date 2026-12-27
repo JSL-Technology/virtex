@@ -72,6 +72,8 @@ import { StepUpGuard } from './guards/step-up.guard';
 import { IsOrganizationOwnerPolicy } from './policies/is-organization-owner.policy';
 import { KeyManagementModule } from './services/key-management.module';
 import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
+import { parseDuration } from './auth.config';
+import { wholeSeconds } from '../common/dates';
 
 @Module({
   imports: [
@@ -103,11 +105,11 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
       useFactory: (config: ConfigService): JwtModuleOptions => ({
         secret: config.getOrThrow<string>('JWT_SECRET'),
         signOptions: {
-          // Cast because `jsonwebtoken` types `expiresIn` as the template-literal `StringValue`
-          // ('1h', '30m', …) rather than plain `string`, and a config value is always a string.
-          // `getOrThrow` is deliberate: a JWT module signing with `undefined` as its secret is a
-          // failure that must stop the boot, not one that surfaces on the first login.
-          expiresIn: config.get<string>('JWT_EXPIRATION_TIME', '1h') as `${number}h`,
+          // In seconds, by the configuration's one parser (`parseDuration`), which refuses at boot
+          // what it cannot read; `jsonwebtoken` would read the string with its own. `getOrThrow` above
+          // is deliberate: a JWT module signing with `undefined` as its secret is a failure that
+          // must stop the boot, not one that surfaces on the first login.
+          expiresIn: wholeSeconds(parseDuration(config.get<string>('JWT_EXPIRATION_TIME', '1h'))),
         },
       }),
     }),

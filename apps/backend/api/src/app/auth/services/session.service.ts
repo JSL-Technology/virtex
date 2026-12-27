@@ -6,7 +6,6 @@ import { Repository, MoreThan, In } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import ms from 'ms';
 import * as ipaddr from 'ipaddr.js';
 import * as crypto from 'crypto';
 import { RefreshToken } from '../entities/refresh-token.entity';
@@ -23,7 +22,7 @@ import { AuthEvents, AuthAuditActionEvent } from '../events/auth.events';
 import { AuthError } from '../enums/auth-error.enum';
 import { GeoService } from '../../geo/geo.service';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
-import { AuthConfig } from '../auth.config';
+import { AuthConfig, parseDuration } from '../auth.config';
 import { SessionRegistryService } from './session-registry.service';
 import { KeyManagementService } from './key-management.service';
 import { SessionRevocationService } from './session-revocation.service';
@@ -408,7 +407,7 @@ export class SessionService {
     //  - any other session for a working day, and not past half an hour without a refresh — which
     //    is what ends the session of a tab that was closed or a laptop that went to sleep.
     const absoluteMax = current.impersonatorId
-      ? ms(AuthConfig.IMPERSONATION_SESSION_DURATION as ms.StringValue)
+      ? parseDuration(AuthConfig.IMPERSONATION_SESSION_DURATION)
       : current.rememberMe
         ? AuthConfig.SESSION_ABSOLUTE_MAX
         : AuthConfig.SESSION_ABSOLUTE_MAX_STANDARD;

@@ -103,6 +103,9 @@ async function insertTenant(ds: DataSource): Promise<void> {
   // them (it let a write to a column renamed later pass unnoticed). And CompanyCountryIsOneFact1790203700000
   // refuses a company that names no market.
   if (columns.some((c) => c.column_name === 'country')) values.country = 'DO';
+  // And on that market's clock: from CompanyCalendarFacts1790203730000 the zone has no default and a
+  // made-up string is refused, as any zone that is not one is.
+  if (columns.some((c) => c.column_name === 'timezone')) values.timezone = 'America/Santo_Domingo';
 
   const names = Object.keys(values);
   await ds.query(

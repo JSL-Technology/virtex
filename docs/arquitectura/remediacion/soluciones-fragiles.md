@@ -2099,3 +2099,96 @@ sustituir. El verificador lo detectaba, pero no lo corrí al cerrar L-9.
 - `verify:localized-errors` y las suites de `i18n` (68/68).
 
 Estado: I · P. Pendiente: CI.
+
+## F-36 · Herramientas sin huso tras L-9c, y duraciones que el token y su cookie leían distinto
+
+Al cerrar L-9c, F-34 y F-35 corrí los verificadores de las áreas que tocaba, no todos. Al correr los 77
+`verify:*` sobre `4098354c` fallaron seis. Cuatro eran míos o anteriores al código, uno era del
+ejecutor y uno es de infraestructura.
+
+**1. Herramientas que L-9c rompió (`1e5b4725`).** `verify:ecf` todavía llamaba a la función que L-9c
+retiró:
+
+```
+TypeError: (0 , fiscal_clock_1.organizationTimeZone) is not a function
+```
+
+`verify:fiscal-identity` creaba la empresa sin huso, y desde `CompanyCalendarFacts1790203730000` la
+columna no tiene valor por defecto:
+
+```
+QueryFailedError: null value in column "timezone" of relation "organizations" violates not-null constraint
+```
+
+`verify:rls`, `verify:upgrade-path` y `verify:cross-tenant-membership` insertaban empresas de la misma
+forma. Las cinco herramientas dan ahora el huso que la aplicación da al crear una empresa:
+`marketTimeZone(country)`, o el huso dominicano donde la herramienta escribe SQL. `upgrade-path` solo
+lo da cuando la columna existe, porque recorre esquemas anteriores.
+
+**2. Duraciones redondeadas a segundos (anterior, `b694b67a`).** `verify:money-rounding`:
+
+```
+account-unlock.service.ts:81       Math.round(UNLOCK_LINK_TTL_MS / 1000)
+password-recovery.service.ts:90    Math.round(this.convertToMs(expirationTime) / 1000)
+pending-registration-store.ts:85   Math.round(ttlMs / 1000)
+```
+
+No son importes, pero el verificador acierta en que algo está mal: el redondeo oculta una duración que
+no es un número entero de segundos. Debajo había un defecto mayor. Las duraciones de la configuración
+se leían con dos analizadores. La cookie usaba `parseDuration`, que acepta `s, m, h, d, w` y formas
+compuestas, y rechaza al arrancar lo que no entiende. El JWT, el inicio de sesión suplantado y el
+enlace de recuperación usaban `ms`, directamente o a través de `jsonwebtoken`. Los dos discrepan:
+
+```
+ms('1h30m')  → undefined     parseDuration('1h30m') → 5 400 000
+ms('3600')   → 3600 (3,6 s)  parseDuration('3600')  → Error
+```
+
+Con `JWT_ACCESS_EXPIRATION=1h30m`, la cookie duraba hora y media y el token no se podía firmar. Con
+`3600`, el token caducaba a los 3,6 segundos.
+
+**Corrección de raíz.** Hay un solo analizador, `parseDuration`. Lo usan `TokenService` (firma RS256 y
+HS256, ventana de suplantación, caducidad del refresco), `SessionService`, `PasswordRecoveryService`,
+el paso de step-up de `AuthService` y las `signOptions` del `JwtModule`. Ninguno pasa ya una cadena a
+`jsonwebtoken`. La conversión a segundos es `wholeSeconds` (`common/dates`): no redondea, y lanza
+`RangeError` si la duración no es un número entero y no negativo de segundos. Las tres llamadas
+anteriores la usan. Se retiran el `convertToMs` privado y los tres `import ms`. La dependencia `ms`
+queda en `package.json`, porque cambiar dependencias no es parte de este hallazgo.
+
+**3. Marca de obligatorio en un campo que no se pide (anterior, `fadb7d01`).**
+`verify:required-markers`:
+
+```
+company-profile.page.html: "country" is marked required and is not
+```
+
+Desde L-9 el país del perfil se muestra bloqueado (control deshabilitado, sin validador) y no viaja en
+la edición. El asterisco invitaba a rellenar un campo que no se puede editar, así que se retira.
+
+**4. Ejecutor, no código.** `verify:rls-runtime` se negó a correr: «Este script debe correr como
+virtex_app». Mi ejecución lanzó los 77 como `postgres`. CI corre como `virtex_app` los doce que lo
+piden, y aquí se repiten de esa forma.
+
+**5. Infraestructura.** `verify:infrastructure-environment` lee la salida de
+`terraform test -json -verbose`, y este contenedor no tiene `terraform`. Queda pendiente de
+infraestructura; CI lo corre.
+
+**Pruebas.**
+
+- `auth/services/token-lifetime.spec` (nueva, 3/3). Construye `TokenService` con su constructor y
+  comprueba lo siguiente:
+  - firma un token de acceso que vive lo que dura su cookie, también con `1h30m` y `7d`;
+  - el token HS256 vive 5400 s con `1h30m`;
+  - `'3600'` se rechaza con «Invalid duration "3600"» en vez de leerse como milisegundos.
+  - Sobre `b694b67a` la primera falla: `ms('1h30m')` no da una duración.
+- `common/dates.spec` › `wholeSeconds`: 86 400 s en un día. Se rechazan 1500 ms, 999, -1000, NaN e
+  infinito.
+- Suites de `auth` y `control-plane/onboarding`: 54/54 suites, 540/540 pruebas.
+- `verify:money-rounding` ✓, `verify:required-markers` ✓ (152 controles), `typecheck:tools` 0.
+- Los seis verificadores repetidos, y los doce del rol de aplicación como `virtex_app`: véase el
+  commit.
+
+**Lección.** Un hallazgo no está cerrado hasta que pasan todos los `verify:*`, la ejecución completa
+de jest y `typecheck:tools`, no solo los de su área.
+
+Estado: I · P · PG. Pendiente: CI; `infrastructure-environment` pendiente de infraestructura.

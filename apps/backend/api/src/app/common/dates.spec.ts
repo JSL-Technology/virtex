@@ -1,4 +1,4 @@
-import { DateFormatError, endOfLastEndedMonth, endOfMonthIso, nextDay, periodHasEnded, toIsoMonth } from './dates';
+import { DateFormatError, endOfLastEndedMonth, endOfMonthIso, nextDay, periodHasEnded, toIsoMonth, wholeSeconds } from './dates';
 
 /**
  * When a period is over. The month's depreciation and the period close both ask here; the
@@ -49,5 +49,19 @@ describe('endOfLastEndedMonth', () => {
       days++;
     }
     expect(days).toBe(366 + 365);
+  });
+});
+
+describe('wholeSeconds', () => {
+  it('states a configured duration in the seconds PostgreSQL and a JWT take', () => {
+    expect(wholeSeconds(24 * 60 * 60 * 1000)).toBe(86_400);
+    expect(wholeSeconds(0)).toBe(0);
+  });
+
+  // `Math.round(ms / 1000)` turned 1500 ms into 2 s without a word.
+  it('refuses what is not a whole number of seconds instead of rounding it', () => {
+    for (const value of [1500, 999, -1000, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => wholeSeconds(value)).toThrow(RangeError);
+    }
   });
 });

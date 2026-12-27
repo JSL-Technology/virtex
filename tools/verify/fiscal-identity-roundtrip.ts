@@ -37,6 +37,7 @@ import {
   validateTaxId,
 } from '../../apps/backend/api/src/app/markets';
 import { purgeProbeAccounts } from './probe-cleanup';
+import { marketTimeZone } from '../../apps/backend/api/src/app/shared/fiscal-clock';
 
 const GREEN = '\u001b[32m';
 const RED = '\u001b[31m';
@@ -99,6 +100,8 @@ async function main() {
           legalName: `Roundtrip ${country} ${Date.now()}`,
           taxId: canonical,
           country,
+          // Every company keeps its books on a clock (L-9c): its market's, as the signup gives it.
+          timezone: marketTimeZone(country),
           taxpayerKind: TaxpayerKind.COMPANY,
           taxIdVerifiedAt: new Date(),
         }),
@@ -136,6 +139,7 @@ async function main() {
               legalName: `Collision ${country} ${value} ${stamp}`,
               taxId: canonicalizeTaxId(country, value),
               country,
+              timezone: marketTimeZone(country),
               taxpayerKind: TaxpayerKind.COMPANY,
               taxIdVerifiedAt: new Date(),
             }),

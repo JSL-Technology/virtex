@@ -3,7 +3,6 @@ import { Injectable, Inject, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
-import ms from 'ms';
 import * as crypto from 'crypto';
 import * as ipaddr from 'ipaddr.js';
 import * as jwt from 'jsonwebtoken';
@@ -13,7 +12,8 @@ import { KeyManagementService } from './key-management.service';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
-import { AuthConfig } from '../auth.config';
+import { AuthConfig, parseDuration } from '../auth.config';
+import { wholeSeconds } from '../../common/dates';
 import { UserCacheService } from '../modules/user-cache.service';
 import { UsersService } from '../../users/users.service';
 import { AuthenticatedUser } from '../../security/principal';
@@ -196,12 +196,12 @@ export class TokenService {
         ? AuthConfig.JWT_REFRESH_REMEMBER_ME_EXPIRATION
         : AuthConfig.JWT_REFRESH_EXPIRATION);
 
-    let expirationDate = new Date(Date.now() + ms(refreshExpiration as ms.StringValue));
+    let expirationDate = new Date(Date.now() + parseDuration(refreshExpiration));
 
     // An impersonation lives for a fixed window counted from when it BEGAN, not from the last
     // rotation: rotating every fifteen minutes must not keep extending it.
     if (facts.impersonatorId) {
-      const windowMs = ms(AuthConfig.IMPERSONATION_SESSION_DURATION as ms.StringValue);
+      const windowMs = parseDuration(AuthConfig.IMPERSONATION_SESSION_DURATION);
       expirationDate = new Date(facts.openedAt.getTime() + windowMs);
       const remainingMs = Math.max(expirationDate.getTime() - Date.now(), 1000);
       refreshExpiration = `${Math.ceil(remainingMs / 1000)}s`;
@@ -315,9 +315,9 @@ export class TokenService {
     if (secret) {
       return this.jwtService.sign(payload, {
         secret,
-        // `jsonwebtoken` types this as its `StringValue` template literal rather than `string`;
-        // the value is always a duration string like '15m'.
-        expiresIn: (expiresIn || AuthConfig.JWT_ACCESS_EXPIRATION) as `${number}m`,
+        // In seconds, read by the one parser of the configuration: a string here was read by
+        // `jsonwebtoken`'s own (`ms`), which takes `'3600'` for 3.6 seconds and `'1h30m'` for nothing.
+        expiresIn: wholeSeconds(parseDuration(expiresIn || AuthConfig.JWT_ACCESS_EXPIRATION)),
         algorithm: 'HS256',
         issuer: 'virtex-api',
         audience: 'virtex-web',
@@ -327,8 +327,9 @@ export class TokenService {
     // Use jsonwebtoken directly to avoid @nestjs/jwt picking the module-level
     // `secret` (HS256) over the `privateKey` we pass (RS256).
     const { kid, privateKey } = this.keyManagementService.getActiveKey();
-    // Cast required: ms() types expect StringValue (template literal), not string
-    const expSeconds = Math.floor((ms as (v: string) => number)(expiresIn || AuthConfig.JWT_ACCESS_EXPIRATION) / 1000);
+    // The parser the cookie's max-age reads it with (`COOKIE_ACCESS_MAX_AGE`): with two, the token and
+    // the cookie carrying it could be given two lifetimes from one setting.
+    const expSeconds = wholeSeconds(parseDuration(expiresIn || AuthConfig.JWT_ACCESS_EXPIRATION));
     return jwt.sign(payload as object, privateKey, {
       expiresIn: expSeconds,
       algorithm: 'RS256',

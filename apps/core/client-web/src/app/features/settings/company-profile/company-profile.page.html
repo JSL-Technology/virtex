@@ -83,10 +83,11 @@
             <div class="form-card__body">
                 <div class="form-grid">
 
-                    <!-- Country first: it decides the labels and examples of the rest of the card. -->
+                    <!-- Country first: it decides the labels and examples of the rest of the card. Shown, not
+                         asked (the control is disabled), so it carries no required marker. -->
                     <div class="form-field form-field--full">
                         <label for="country" class="form-label">
-                            {{ 'settings.company_profile.country' | translate }} <span class="required">*</span></label>
+                            {{ 'settings.company_profile.country' | translate }}</label>
                         <div class="country-select">
                             <app-country-flag [country]="selectedCountry()"></app-country-flag>
                             <select id="country" formControlName="country" aria-describedby="country-hint">

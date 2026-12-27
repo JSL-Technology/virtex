@@ -1,14 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
-import ms from 'ms';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { MailService } from '../../mail/mail.service';
 import { UserCacheService } from '../modules/user-cache.service';
 import { ForgotPasswordDto } from '../dto/forgot-password.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
 import { SetPasswordFromInvitationDto } from '../dto/set-password-from-invitation.dto';
-import { AuthConfig } from '../auth.config';
+import { AuthConfig, parseDuration } from '../auth.config';
+import { wholeSeconds } from '../../common/dates';
 import { PasswordService } from './password.service';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
@@ -87,7 +87,7 @@ export class PasswordRecoveryService {
     const issued = await this.credentials.issuePasswordReset(
       user.id,
       hashOpaqueToken(rawToken),
-      Math.round(this.convertToMs(expirationTime) / 1000),
+      wholeSeconds(parseDuration(expirationTime)),
     );
     if (!issued) throw new Error(`No credentials row for ${user.id}: every person has one (users_open_credential).`);
 
@@ -241,13 +241,5 @@ export class PasswordRecoveryService {
 
   private async simulateDelay() {
     return new Promise((resolve) => setTimeout(resolve, AuthConfig.SIMULATED_DELAY_MS));
-  }
-
-  private convertToMs(time: string): number {
-    const value = ms(time as ms.StringValue);
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-      throw new Error(`Invalid duration: ${time}`);
-    }
-    return value;
   }
 }

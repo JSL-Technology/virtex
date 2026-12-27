@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
+import { wholeSeconds } from '../../../common/dates';
 import { PendingRegistrationStatus } from '../entities/pending-registration.entity';
 
 /** What a signup gives, kept until its payment confirms it. */
@@ -82,7 +83,7 @@ export class PendingRegistrationStore {
   async open(applicant: PendingApplicant, ttlMs: number): Promise<OpenedRegistration> {
     const [opened] = (await this.db.query(`SELECT * FROM public.pending_registration_open($1::jsonb, $2)`, [
       JSON.stringify(applicant),
-      Math.round(ttlMs / 1000),
+      wholeSeconds(ttlMs),
     ])) as Array<{ id: string; expires_at: Date }>;
     return { id: opened.id, expiresAt: new Date(opened.expires_at) };
   }

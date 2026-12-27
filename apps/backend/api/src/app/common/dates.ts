@@ -207,6 +207,22 @@ export function todayIso(): IsoDate {
   return toIsoDate(new Date());
 }
 
+/**
+ * A duration in milliseconds as the whole seconds PostgreSQL and a JWT take.
+ *
+ * Not rounded: every duration the configuration states (`parseDuration`: s, m, h, d, w) is a whole
+ * number of seconds, so one that is not is a fault to report. Rounding the quotient hid it, and read
+ * like the hand-rolled rounding of an amount (`verify:money-rounding`).
+ *
+ * @throws RangeError when `milliseconds` is not a whole, non-negative number of seconds.
+ */
+export function wholeSeconds(milliseconds: number): number {
+  if (!Number.isInteger(milliseconds) || milliseconds < 0 || milliseconds % 1000 !== 0) {
+    throw new RangeError(`A duration of ${milliseconds} ms is not a whole number of seconds.`);
+  }
+  return milliseconds / 1000;
+}
+
 /** @param month 0-based, matching `Date.getUTCMonth`. */
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();

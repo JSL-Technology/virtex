@@ -65,8 +65,8 @@ async function main() {
   // nothing anybody can re-check.
   await owner.query(`DELETE FROM customers WHERE organization_id IN ($1, $2)`, [ORG_A, ORG_B]);
   await owner.query(`
-    INSERT INTO organizations (id, legal_name, slug, country)
-    VALUES ($1,'Empresa A','empresa-a-rls','DO'), ($2,'Empresa B','empresa-b-rls','DO')
+    INSERT INTO organizations (id, legal_name, slug, country, timezone)
+    VALUES ($1,'Empresa A','empresa-a-rls','DO','America/Santo_Domingo'), ($2,'Empresa B','empresa-b-rls','DO','America/Santo_Domingo')
     ON CONFLICT (id) DO NOTHING`, [ORG_A, ORG_B]);
   // The application can delete no notice (no DELETE policy), so the previous run's go here.
   await owner.query(`DELETE FROM notification WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
