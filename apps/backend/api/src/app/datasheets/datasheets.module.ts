@@ -10,7 +10,6 @@ import { DatasheetsController } from './controllers/datasheets.controller';
 import { DatasheetVariablesService } from './services/datasheet-variables.service';
 import { DatasheetImportService } from './services/datasheet-import.service';
 import { Invoice } from '../invoices/entities/invoice.entity';
-import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import { Product } from '../inventory/entities/product.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { VendorBill } from '../accounts-payable/entities/vendor-bill.entity';
@@ -24,6 +23,7 @@ import { TreasuryModule } from '../treasury/treasury.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { SharedModule } from '../shared/shared.module';
 import { AccountingModule } from '../accounting/accounting.module';
+import { SalesFiguresModule } from '../sales-figures/sales-figures.module';
 
 /**
  * The variables and datasets a spreadsheet may read.
@@ -41,7 +41,6 @@ import { AccountingModule } from '../accounting/accounting.module';
       DatasheetVersion,
       DatasheetPermission,
       Invoice,
-      InvoiceLineItem,
       Product,
       Customer,
       VendorBill,
@@ -55,6 +54,7 @@ import { AccountingModule } from '../accounting/accounting.module';
     forwardRef(() => TreasuryModule),
     forwardRef(() => CurrenciesModule),
     SharedModule,
+    SalesFiguresModule,
     forwardRef(() => AccountingModule),
     CacheModule.register(),
   ],

@@ -96,3 +96,45 @@ Registrado así en vivo, el recibo queda guardado como `CHECK`.
 `dgii-reports.integration.spec.ts`: una retención del Estado cobrada con cheque sale en el 623, con «Cheque» en su columna. `customer-payments.spec.ts`, contra la base: el método de la empresa manda sobre lo que diga la petición; el desconocido, el retirado y el que no trae dinero se rechazan; `CHEQUE` y `CARD`, escritos como lo hacía la versión anterior, quedan traducidos.
 
 **Control.** Los `Record` del compilador y `payment-method.integration.spec.ts`, que compara la lista con las tres que guarda la base (el catálogo, los recibos y las facturas).
+
+## FU-32 y FU-33 · Lo que vende la empresa
+
+Van juntos: son la misma pregunta, contestada en cinco sitios.
+
+**Al ir a corregirlo apareció más**
+
+| Dónde | Qué hacía |
+|---|---|
+| `reports/profitability.service.ts:171` | Multiplicaba el costo por la tasa de la factura. El costo ya está en la moneda de los libros (`inventory/`, `invoice-posting.service.ts:347`): en una factura en dólares salía sesenta veces mayor. La prueba que había lo daba por bueno |
+| `reports/profitability.service.ts:170`, los más vendidos del panel | Sumaban `line_subtotal`, que es anterior al descuento del documento |
+| `TOP_SELLING_PRODUCT` en las hojas | Sumaba dólares con pesos y no restaba las notas |
+| `GOAL_FULFILLMENT` en las hojas | Comparaba ventas con ITBIS contra un presupuesto de ingresos, que va sin él |
+| `invoices.service.ts:1187`, `:1734`, `:1979` | Redondeaban el costo a la moneda de la factura: en una en pesos chilenos, que no tienen centavos, los perdía |
+| La rentabilidad, con una nota sin devolución de mercancía | Le quitaba a la venta un costo que el mayor no devuelve |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Usar en las hojas la regla del panel arreglaba FU-32 y dejaba la caja fuera de todas. Ahora hay un lector, `SalesFigures`, y los cinco le preguntan a él.
+- *¿Quién es el dueño?* Cada módulo que vende dice cuáles de sus documentos son ventas, con qué signo y en qué moneda: `invoices/contracts/invoice-sales.source.ts` y `pos/contracts/till-sales.source.ts`. Se registran en `contracts/sales`, así que el lector no los conoce y un vertical nuevo entra sin tocar los reportes.
+- *¿Qué impide que vuelva?* `verify:sales-figures`. Con el código anterior encuentra 14 sitios.
+- *¿Se puede desplegar sin parar?* Sí. La migración solo añade un índice.
+
+**Qué cambió**
+- «Ventas de hoy», la tendencia, los más vendidos, la rentabilidad y las hojas suman facturas, notas, tickets y devoluciones de caja.
+- El costo de un ticket se lee del kardex. No se copia al ticket, porque quien cobra no tiene por qué verlo.
+- Un ticket con RNC cuenta en su cliente. Sin RNC, en el «Consumidor final» de la empresa.
+- Un ticket pertenece al día de la empresa y no al de UTC: lo vendido a las diez y media de la noche es de esa noche.
+- El ticket promedio divide entre facturas y tickets, no entre notas.
+
+**Prueba**
+
+![La portada, con lo que vende la caja](capturas/fuv-portada-con-caja.png)
+
+![La rentabilidad, con la venta de caja en el consumidor final](capturas/fuv-rentabilidad-con-caja.png)
+
+`sales-figures.integration.spec.ts` crea un juego de documentos (factura con descuento, en dólares, acreditada con y sin devolución, nota de débito, anulada, borrador, entrega gratuita, ticket, ticket anulado, devolución y ticket de anoche) y pide la cifra a todos los que la dan. En una empresa con 100,000 tickets, la cifra de hoy tarda 16 ms, la tendencia 89 ms y la rentabilidad de todo el año 3.7 s.
+
+**De paso.** Al vender, la actividad reciente decía que el producto se había «añadido al catálogo hace 1 segundo»: juntaba su creación, de días antes, con el último cambio de existencias (`overview/recent-activity.service.ts`). Ahora solo es una creación si ocurrió en el mismo acto.
+
+**Control.** `verify:sales-figures` y esa prueba.
+
+**Para la sesión de Contabilidad.** `consolidation/consolidation.service.ts:1062` elimina las ventas entre empresas del grupo con la regla vieja: deja fuera la factura acreditada por completo y aun así resta su nota, y el ingreso consolidado queda inflado por ese importe. No se tocó. El verificador lo tiene apuntado como pendiente y falla cuando deje de hacer falta.

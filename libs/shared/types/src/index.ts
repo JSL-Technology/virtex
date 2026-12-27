@@ -24,6 +24,7 @@ export * from './lib/contracts/overview.contract';
 export * from './lib/contracts/payment-methods.contract';
 export * from './lib/contracts/plan-features.contract';
 export * from './lib/contracts/product-catalog.contract';
+export * from './lib/contracts/profitability.contract';
 export * from './lib/contracts/remedy.contract';
 export * from './lib/contracts/request-notices.contract';
 export * from './lib/contracts/sign-in-refusal.contract';

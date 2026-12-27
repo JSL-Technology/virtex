@@ -148,18 +148,19 @@ export function applyBranchScope<T extends ObjectLiteral>(
   scope: BranchScope,
   requestedBranchId?: string | null,
 ): SelectQueryBuilder<T> {
-  if (requestedBranchId) {
-    // It arrives from a query string: a malformed id is a bad request, not a database error.
-    if (!UUID.test(requestedBranchId)) throw new BadRequestError('organizations.branches.not_found');
-    if (scope.allowed && !scope.allowed.includes(requestedBranchId)) {
-      throw new ForbiddenError('organizations.branches.outside_your_scope');
-    }
-    return query.andWhere(`${alias}.branchId = :scopeBranchId`, { scopeBranchId: requestedBranchId });
+  const branches = branchesInScope(scope, requestedBranchId);
+  return branches ? query.andWhere(`${alias}.branchId IN (:...scopeAllowedBranches)`, { scopeAllowedBranches: branches }) : query;
+}
+
+/** The branches a reader sees — the one they asked for, or all of theirs — or null for the whole company. */
+export function branchesInScope(scope: BranchScope, requestedBranchId?: string | null): string[] | null {
+  if (!requestedBranchId) return scope.allowed;
+  // It arrives from a query string: a malformed id is a bad request, not a database error.
+  if (!UUID.test(requestedBranchId)) throw new BadRequestError('organizations.branches.not_found');
+  if (scope.allowed && !scope.allowed.includes(requestedBranchId)) {
+    throw new ForbiddenError('organizations.branches.outside_your_scope');
   }
-  if (scope.allowed) {
-    return query.andWhere(`${alias}.branchId IN (:...scopeAllowedBranches)`, { scopeAllowedBranches: scope.allowed });
-  }
-  return query;
+  return [requestedBranchId];
 }
 
 /**

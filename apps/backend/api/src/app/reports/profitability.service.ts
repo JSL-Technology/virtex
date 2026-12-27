@@ -1,86 +1,29 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
-import { Invoice } from '../invoices/entities/invoice.entity';
+import { DataSource } from 'typeorm';
+import type { ProfitabilityReport, ProfitabilityRow } from '@virtex/shared/types';
 import { BadRequestError } from '../i18n/localized.exception';
-import { daysBetween, IsoDate, toIsoDate } from '../common/dates';
+import { daysBetween, toIsoDate } from '../common/dates';
 import { roundAmount, sumAmounts } from '../common/money';
-import { applyBranchScope, loadBranchScope } from '../organizations/contracts/branch.contract';
+import { branchesInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
-import { countsAsSaleSql, saleSignSql } from '../shared/database/sales-documents';
-
-/** One product or one customer, with what it sold and what it cost. */
-export interface ProfitabilityRow {
-  id: string;
-  /** SKU for a product, tax id or code for a customer. Absent for an ad-hoc line. */
-  code: string | null;
-  name: string;
-  unitsSold: number;
-  totalRevenue: number;
-  totalCost: number;
-  grossProfit: number;
-  /** Percentage of revenue, or null when nothing was sold. */
-  grossMargin: number | null;
-}
-
-export interface ProfitabilityReport {
-  period: { startDate: IsoDate; endDate: IsoDate };
-  currency: string;
-  rows: ProfitabilityRow[];
-  totals: {
-    unitsSold: number;
-    totalRevenue: number;
-    totalCost: number;
-    grossProfit: number;
-    grossMargin: number | null;
-  };
-  /**
-   * Lines that earned revenue at no recorded cost, so their margin overstates the truth.
-   *
-   * Counted rather than hidden: a product sold before its cost was set shows a 100 % margin, and a
-   * reader who is not told will act on it.
-   */
-  linesWithoutCost: number;
-}
+import { SalesFigures } from '../sales-figures/contracts/sales-figures';
 
 /** A profitability report may not span more than this. Roughly three fiscal years. */
 const MAX_PROFITABILITY_DAYS = 1_150;
 
 /**
- * Gross margin by product and by customer, from the documents that were actually issued.
+ * Gross margin by product and by customer, before tax and in the books' currency.
  *
- * ## What these two reports were
- *
- * Three hardcoded rows each, written into the Angular component as a signal: a `Laptop Pro 15"`
- * that sold 120 units for 191,998.80, an ergonomic wireless mouse, an ultrawide monitor. No HTTP
- * request, no service, no server-side counterpart at all. A tenant opening either screen saw an
- * imaginary company's figures presented as its own, with nothing on the page to suggest otherwise —
- * and margin is the number a business acts on.
- *
- * The data was there the whole time: `invoice_line_items` carries `productId`, `quantity`,
- * `lineSubtotal` and `unitCost`, the last being the cost recorded at the moment of sale, which is
- * exactly what cost of goods sold was posted at.
- *
- * ## Which documents count
- *
- * Issued ones. A draft is a proposal and a void invoice is a document that was withdrawn; counting
- * either inflates revenue with sales that never happened. Credit notes count **negatively**,
- * because a return reverses both the revenue and the cost of the original sale — a report that
- * ignores them shows a margin the business did not earn.
- *
- * ## Which currency
- *
- * The books'. Every figure is taken from the base-currency columns, because a report that adds a
- * peso invoice to a dollar invoice produces a number in no currency at all.
+ * Which documents count, with what sign, and what each line cost is `SalesFigures`'s answer: this
+ * report takes the margin. It had a rule of its own, which knew nothing of the till, left the
+ * document's discount in the revenue and multiplied the cost of a dollar invoice — already in the
+ * books' currency — by the exchange rate (audit 2026-12-27, FU-33).
  */
 @Injectable()
 export class ProfitabilityService {
   constructor(
-    @InjectRepository(InvoiceLineItem)
-    private readonly lineRepository: Repository<InvoiceLineItem>,
-    @InjectRepository(Invoice)
-    private readonly invoiceRepository: Repository<Invoice>,
+    private readonly dataSource: DataSource,
+    private readonly sold: SalesFigures,
   ) {}
 
   byProduct(
@@ -117,93 +60,25 @@ export class ProfitabilityService {
       });
     }
 
-    const query = this.lineRepository
-      .createQueryBuilder('line')
-      .innerJoin('line.invoice', 'invoice')
-      .where('invoice.organizationId = :organizationId', { organizationId })
-      .andWhere('invoice.issueDate BETWEEN :startDate AND :endDate', { startDate, endDate })
-      // Sales only, by the product's one rule. A delivery free of charge earned nothing, and its cost
-      // is the giveaway expense, not a margin on what was sold (F-07); an invoice credited in full
-      // stays, because its note subtracts it: this report left it out AND subtracted the note.
-      .andWhere(countsAsSaleSql('invoice'));
-    if (actorUserId || range.branchId) {
-      const scope = await loadBranchScope(this.lineRepository.manager, organizationId, actorUserId ?? null);
-      applyBranchScope(query, 'invoice', scope, range.branchId);
-    }
-
-    if (dimension === 'product') {
-      query
-        .leftJoin('line.product', 'product')
-        .select([
-          // `line."productId"`, quoted. The column is camelCase, and inside a raw expression
-          // TypeORM does not rewrite the property, so PostgreSQL folded it to `productid` and the
-          // query failed outright.
-          `COALESCE(line."productId"::text, 'sin-producto') AS "id"`,
-          'MAX(product.sku) AS "code"',
-          'MAX(COALESCE(product.name, line.description)) AS "name"',
-        ])
-        .groupBy(`COALESCE(line."productId"::text, 'sin-producto')`);
-    } else {
-      query
-        .select([
-          // Quoted, for the same reason as `productId` above: a raw expression is passed through
-          // verbatim, and PostgreSQL folds an unquoted identifier to lower case.
-          `invoice."customer_id"::text AS "id"`,
-          // The customer's tax id as its code, as printed on the invoice. This selected the name
-          // twice, so every row read «Cliente — Cliente» (QA B-02).
-          `MAX(invoice.customer_tax_id) AS "code"`,
-          `MAX(invoice."customerName") AS "name"`,
-        ])
-        .groupBy(`invoice."customer_id"`);
-    }
-
-    // The sign follows the document type: a credit note reverses the sale it corrects, in both
-    // revenue and cost, so it subtracts from both rather than being excluded or added.
-    const sign = saleSignSql('invoice');
-    // Base currency throughout. `line_subtotal` and `unit_cost` are in the document's currency;
-    // multiplying by the document's rate is what makes a peso invoice and a dollar invoice
-    // addable.
-    const inBase = `${sign} * invoice.exchange_rate`;
-
-    const rows = await query
-      .addSelect(`SUM(${sign} * line.quantity)`, 'unitsSold')
-      .addSelect(`SUM(line.line_subtotal * (${inBase}))`, 'totalRevenue')
-      .addSelect(`SUM(COALESCE(line.unit_cost, 0) * line.quantity * (${inBase}))`, 'totalCost')
-      // Null **or zero**, on a line that actually earned revenue. `unit_cost` carries a database
-      // default of 0 and a not-null transformer, so a line whose cost was never recorded reaches
-      // the table as 0 rather than as null — indistinguishable, in the figures, from an item that
-      // genuinely cost nothing. Both produce a 100 % margin, and both are the reader's business.
-      .addSelect(
-        `SUM(CASE WHEN COALESCE(line.unit_cost, 0) = 0 AND line.line_subtotal <> 0 THEN 1 ELSE 0 END)`,
-        'linesWithoutCost',
-      )
-      .getRawMany<{
-        id: string;
-        code: string | null;
-        name: string | null;
-        unitsSold: string;
-        totalRevenue: string;
-        totalCost: string;
-        linesWithoutCost: string;
-      }>();
-
-    const currency = await this.baseCurrencyOf(organizationId);
+    const scope = await loadBranchScope(this.dataSource.manager, organizationId, actorUserId ?? null);
+    const asked = { organizationId, from: startDate, to: endDate, branches: branchesInScope(scope, range.branchId) };
+    const [rows, currency] = await Promise.all([
+      dimension === 'product' ? this.sold.byProduct(this.dataSource.manager, asked) : this.sold.byCustomer(this.dataSource.manager, asked),
+      organizationBaseCurrency(this.dataSource.manager, organizationId),
+    ]);
 
     const mapped: ProfitabilityRow[] = rows
-      .map((row) => {
-        const totalRevenue = roundAmount(Number(row.totalRevenue ?? 0));
-        const totalCost = roundAmount(Number(row.totalCost ?? 0));
-        const grossProfit = roundAmount(totalRevenue - totalCost);
+      .map(({ id, code, name, units, revenue, cost }) => {
+        const grossProfit = roundAmount(revenue - cost);
         return {
-          id: row.id,
-          code: row.code,
-          name: row.name ?? row.id,
-          unitsSold: roundAmount(Number(row.unitsSold ?? 0), 6),
-          totalRevenue,
-          totalCost,
+          id,
+          code,
+          name,
+          unitsSold: units,
+          totalRevenue: revenue,
+          totalCost: cost,
           grossProfit,
-          grossMargin:
-            totalRevenue === 0 ? null : roundAmount((grossProfit / totalRevenue) * 100, 2),
+          grossMargin: revenue === 0 ? null : roundAmount((grossProfit / revenue) * 100, 2),
         };
       })
       // Most profitable first, which is the order the question is asked in.
@@ -226,12 +101,7 @@ export class ProfitabilityService {
       },
       // Reported rather than hidden. A line sold before the product had a cost produces a 100 %
       // margin, and a reader who is not told will act on it.
-      linesWithoutCost: rows.reduce((sum, row) => sum + Number(row.linesWithoutCost ?? 0), 0),
+      linesWithoutCost: rows.reduce((sum, row) => sum + row.linesWithoutCost, 0),
     };
-  }
-
-  /** The currency every figure in the report is stated in. */
-  private async baseCurrencyOf(organizationId: string): Promise<string> {
-    return organizationBaseCurrency(this.invoiceRepository.manager, organizationId);
   }
 }

@@ -1,3 +1,4 @@
+import { InvoiceSales } from './contracts/invoice-sales.source';
 import { InvoicesStockDocuments } from './invoices.stock-documents';
 import { ExciseCatalogueWatchService } from './excise-catalogue-watch.service';
 import { InvoicesCopilotTools } from './invoices.copilot-tools';
@@ -68,6 +69,8 @@ import { InvoicesSearchSource } from './invoices-search.source';
   ],
   controllers: [InvoicesController, InvoicesPublicController],
   providers: [
+    // What it sold, for every figure that adds up sales (contracts/sales).
+    InvoiceSales,
     // Who its stock documents were with, for the lot trace (V4).
     InvoicesStockDocuments,
     // Makes this module searchable without the search knowing it (contracts/search).

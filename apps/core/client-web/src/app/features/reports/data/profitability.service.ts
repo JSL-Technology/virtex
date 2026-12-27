@@ -1,37 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { ProfitabilityReport } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
-/** One product or one customer, with what it sold and what it cost. */
-export interface ProfitabilityRow {
-  id: string;
-  /** SKU for a product, the recorded name for a customer. Absent for an ad-hoc line. */
-  code: string | null;
-  name: string;
-  unitsSold: number;
-  totalRevenue: number;
-  totalCost: number;
-  grossProfit: number;
-  /** Percentage of revenue, or null when nothing was sold. */
-  grossMargin: number | null;
-}
-
-export interface ProfitabilityReport {
-  period: { startDate: string; endDate: string };
-  /** The books' currency. Every figure is stated in it. */
-  currency: string;
-  rows: ProfitabilityRow[];
-  totals: {
-    unitsSold: number;
-    totalRevenue: number;
-    totalCost: number;
-    grossProfit: number;
-    grossMargin: number | null;
-  };
-  /** Lines that earned revenue at no recorded cost, so their margin overstates the truth. */
-  linesWithoutCost: number;
-}
+export type { ProfitabilityReport, ProfitabilityRow } from '@virtex/shared/types';
 
 /**
  * Gross margin by product and by customer.

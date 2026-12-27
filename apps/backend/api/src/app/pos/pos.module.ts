@@ -1,3 +1,4 @@
+import { TillSales } from './contracts/till-sales.source';
 import { PosStockDocuments } from './pos.stock-documents';
 import { PosRejectionService } from './pos-rejection.service';
 import { EinvoicingModule } from '../einvoicing/einvoicing.module';
@@ -42,6 +43,8 @@ import { PosOfflineDocumentsService } from './pos-offline-documents.service';
   // The sales history's export (QA A-13).
   // The receipts already drawn, for the ranges registered after them.
   providers: [
+    // What it sold, for every figure that adds up sales (contracts/sales).
+    TillSales,
     // Who its stock documents were with, for the lot trace (V4).
     PosStockDocuments, PosService, PosReturnsService, GoodsOfSaleService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers, PosOfflineNumbersService, PosOfflinePolicyService, PosSigningDevicesService, PosOfflineDocumentsService, PosRejectionService],
   exports: [PosService],

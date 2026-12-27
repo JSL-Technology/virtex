@@ -36,6 +36,7 @@ export class CustomerStatementService {
              CASE type WHEN 'CREDIT_NOTE' THEN 'credit_note' WHEN 'DEBIT_NOTE' THEN 'debit_note' ELSE 'invoice' END AS kind,
              id AS document_id,
              COALESCE(fiscal_number, "invoiceNumber") AS reference,
+             -- sales-figures-allow: its sign on what the customer owes, not on what was sold.
              CASE type WHEN 'CREDIT_NOTE' THEN -1 ELSE 1 END * COALESCE(net_receivable, total) AS amount,
              currency_code
         FROM invoices

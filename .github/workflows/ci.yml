@@ -280,6 +280,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:money-rounding
 
+      # What the company sold is added up in one place (`sales-figures`), over the documents each
+      # module says are its sales. The home page, the charts, the margin reports and the spreadsheets
+      # each had a rule, and none of them knew the till (audit 2026-12-27, FU-32 and FU-33).
+      - name: npm run verify:sales-figures
+        if: ${{ !cancelled() }}
+        run: npm run verify:sales-figures
+
       # A query condition with an OR carries its own parentheses. TypeORM joins conditions with AND as
       # they are written, so a bare OR ends every filter above it — the date, the status and the
       # company: the dollar position of a bank account included what was posted after the date asked.

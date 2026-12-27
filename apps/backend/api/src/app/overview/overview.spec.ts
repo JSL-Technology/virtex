@@ -7,6 +7,7 @@ import {
   purgeFiscalRecords,
   stateTestBooksCurrency,
 } from '../common/database/testing/integration-db';
+import { testSalesFigures } from '../sales-figures.testing';
 import { HeadlineFiguresService } from '../dashboard/headline-figures.service';
 import { PERMISSIONS } from '../shared/permissions';
 import type { Viewer } from '../shared/viewer';
@@ -52,7 +53,7 @@ describeWithDb('the home page', () => {
     dataSource = await openTestDataSource();
     activity = new RecentActivityService(dataSource);
     events = new UpcomingEventsService(dataSource);
-    figures = new OverviewFiguresService(new HeadlineFiguresService(dataSource), dataSource);
+    figures = new OverviewFiguresService(new HeadlineFiguresService(dataSource, testSalesFigures()), dataSource);
   });
 
   beforeEach(async () => {
@@ -103,10 +104,10 @@ describeWithDb('the home page', () => {
        VALUES ($1, $2, $3, $4, $5, $6, $6, $6, 'USD', 1, 'OPEN', $7)`,
       [organizationId, supplierId, number, await inDays(-10), due, total, branch],
     );
-  const audited = async (entity: string, action: string, payload: object, entityId = '00000000-0000-4000-8000-000000000001'): Promise<void> => {
+  const audited = async (entity: string, action: string, payload: object, entityId = '00000000-0000-4000-8000-000000000001', ago = '0 seconds'): Promise<void> => {
     await dataSource.query(
-      `INSERT INTO audit_logs (organization_id, user_id, entity, entity_id, "actionType", new_value, created_at) VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())`,
-      [organizationId, actorId, entity, entityId, action, JSON.stringify(payload)],
+      `INSERT INTO audit_logs (organization_id, user_id, entity, entity_id, "actionType", new_value, created_at) VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp() - $7::interval)`,
+      [organizationId, actorId, entity, entityId, action, JSON.stringify(payload), ago],
     );
   };
   const period = async (name: string, start: string, end: string): Promise<string> =>
@@ -164,6 +165,14 @@ describeWithDb('the home page', () => {
 
       // The latest state, told as the creation it was.
       expect(await activity.list(admin())).toEqual([expect.objectContaining({ action: 'CREATE', reference: 'FAC-7', amount: 7 })]);
+    });
+
+    it('does not say that something was created now because it changed now', async () => {
+      await audited('products', 'CREATE', { name: 'QA-Café' }, undefined, '3 days');
+      // Selling it moves its stock.
+      await audited('products', 'UPDATE', { name: 'QA-Café' });
+
+      expect(await activity.list(admin())).toEqual([expect.objectContaining({ action: 'UPDATE', reference: 'QA-Café' })]);
     });
 
     it('leaves out the provisioning noise and whoever merely looked', async () => {

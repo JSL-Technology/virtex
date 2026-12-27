@@ -5,8 +5,7 @@ import { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, LessThanOrEqual, Not, Repository } from 'typeorm';
 import { ERPVariable, VARIABLE_REGISTRY } from './variable-registry';
-import { Invoice, InvoiceStatus, InvoiceType } from '../../invoices/entities/invoice.entity';
-import { InvoiceLineItem } from '../../invoices/entities/invoice-line-item.entity';
+import { Invoice, InvoiceStatus } from '../../invoices/entities/invoice.entity';
 import { Product, ProductStatus } from '../../inventory/entities/product.entity';
 import {
   VendorBill,
@@ -24,7 +23,8 @@ import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.con
 import { FiscalCalendarService } from '../../accounting/fiscal-calendar.service';
 import { taxSchemeFor } from '../../markets';
 import { roundAmount, sumAmounts } from '../../common/money';
-import { addDaysIso, toIsoDate } from '../../common/dates';
+import { addDaysIso, addMonthsIso, endOfMonthIso, startOfMonthIso } from '../../common/dates';
+import { SalesFigures } from '../../sales-figures/contracts/sales-figures';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
 
@@ -33,13 +33,6 @@ const CACHE_TTL_MS = 60_000;
 
 /** Default horizon for the cash projection, in days. */
 const DEFAULT_PROJECTION_DAYS = 30;
-
-/** Sales documents that count as invoiced: issued, whatever their collection state. */
-const INVOICED_STATUSES = [
-  InvoiceStatus.PENDING,
-  InvoiceStatus.PARTIALLY_PAID,
-  InvoiceStatus.PAID,
-];
 
 /** Documents with a balance still to collect. */
 const OPEN_STATUSES = [InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID];
@@ -89,8 +82,6 @@ export class DatasheetVariablesService {
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     @InjectRepository(Invoice) private readonly invoices: Repository<Invoice>,
-    @InjectRepository(InvoiceLineItem)
-    private readonly invoiceLines: Repository<InvoiceLineItem>,
     @InjectRepository(Product) private readonly products: Repository<Product>,
     @InjectRepository(VendorBill) private readonly bills: Repository<VendorBill>,
     @InjectRepository(Employee) private readonly employees: Repository<Employee>,
@@ -103,6 +94,7 @@ export class DatasheetVariablesService {
     private readonly treasury: TreasuryService,
     private readonly exchangeRates: ExchangeRates,
     private readonly calendar: FiscalCalendarService,
+    private readonly sold: SalesFigures,
   ) {}
 
   getRegistry(): ERPVariable[] {
@@ -197,30 +189,26 @@ export class DatasheetVariablesService {
   ): Promise<string | number> {
     const org = user.organizationId;
     const today = await this.calendar.today(org);
+    const { manager } = this.settings;
 
     switch (variable.nameEn) {
       // ── Sales ─────────────────────────────────────────────────────────────
       case 'TOTAL_SALES':
-        return this.invoicedBetween(org, null, null);
+        return (await this.sold.total(manager, { organizationId: org })).amount;
       case 'TODAY_SALES':
-        return this.invoicedBetween(org, today, today);
+        return (await this.sold.total(manager, { organizationId: org, from: today, to: today })).amount;
       case 'MONTH_SALES':
-        return this.invoicedBetween(org, monthStart(today), monthEnd(today));
+        return (await this.sold.total(manager, { organizationId: org, ...monthOfDay(today) })).amount;
       case 'PREVIOUS_MONTH_SALES': {
-        const previous = previousMonth(today);
-        return this.invoicedBetween(org, monthStart(previous), monthEnd(previous));
+        const previous = monthOfDay(addMonthsIso(today, -1));
+        return (await this.sold.total(manager, { organizationId: org, ...previous })).amount;
       }
       case 'YEAR_SALES':
-        return this.invoicedBetween(org, `${today.slice(0, 4)}-01-01`, `${today.slice(0, 4)}-12-31`);
+        return (await this.sold.total(manager, { organizationId: org, from: `${today.slice(0, 4)}-01-01`, to: `${today.slice(0, 4)}-12-31` })).amount;
 
       case 'AVERAGE_TICKET': {
-        const [total, count] = await Promise.all([
-          this.invoicedBetween(org, null, null),
-          this.invoices.count({
-            where: { organizationId: org, type: InvoiceType.INVOICE, status: In(INVOICED_STATUSES), consideration: 'ONEROUS' },
-          }),
-        ]);
-        return count === 0 ? 0 : roundAmount(total / count);
+        const { amount, sales } = await this.sold.total(manager, { organizationId: org });
+        return sales === 0 ? 0 : roundAmount(amount / sales);
       }
 
       case 'GOAL_FULFILLMENT': {
@@ -231,7 +219,8 @@ export class DatasheetVariablesService {
             period: today.slice(0, 7),
           });
         }
-        const achieved = await this.invoicedBetween(org, monthStart(today), monthEnd(today));
+        // Before tax, as the budget of a revenue account is: with it, the goal looked met by the ITBIS.
+        const achieved = await this.sold.revenue(manager, { organizationId: org, ...monthOfDay(today) });
         return roundAmount((achieved / budgeted) * 100);
       }
 
@@ -322,7 +311,7 @@ export class DatasheetVariablesService {
           where: {
             organizationId: org,
             status: Not(In([VendorBillStatus.VOID, VendorBillStatus.REJECTED])),
-            date: Between(monthStart(today), monthEnd(today)),
+            date: Between(startOfMonthIso(today), endOfMonthIso(today)),
           },
           select: ['totalInBaseCurrency'],
         });
@@ -380,25 +369,9 @@ export class DatasheetVariablesService {
 
       // ── Sales detail ──────────────────────────────────────────────────────
       case 'TOP_SELLING_PRODUCT': {
-        const row = await this.invoiceLines
-          .createQueryBuilder('line')
-          .innerJoin(Invoice, 'invoice', 'invoice.id = line."invoiceId"')
-          .select('line.description', 'description')
-          .addSelect('SUM(line.taxable_base)', 'total')
-          .where('invoice.organizationId = :org', { org })
-          .andWhere('invoice.type = :type', { type: InvoiceType.INVOICE })
-          .andWhere('invoice.status IN (:...statuses)', { statuses: INVOICED_STATUSES })
-          .andWhere("invoice.consideration = 'ONEROUS'")
-          .andWhere('invoice.issueDate BETWEEN :from AND :to', {
-            from: monthStart(today),
-            to: monthEnd(today),
-          })
-          .groupBy('line.description')
-          .orderBy('SUM(line.taxable_base)', 'DESC')
-          .limit(1)
-          .getRawOne<{ description: string }>();
-        if (!row) throw new NotFoundError('datasheets.no_invoiced_sales_period');
-        return row.description;
+        const [best] = await this.sold.bestSellers(manager, { organizationId: org, ...monthOfDay(today) }, 1);
+        if (!best) throw new NotFoundError('datasheets.no_invoiced_sales_period');
+        return best.name;
       }
 
       // ── System ────────────────────────────────────────────────────────────
@@ -435,46 +408,6 @@ export class DatasheetVariablesService {
   // ───────────────────────────────────────────────────────────────────────────
   // Real figures, from the tenant's own records
   // ───────────────────────────────────────────────────────────────────────────
-
-  /**
-   * Sales invoiced in a date range, in the books' currency, net of credit notes.
-   *
-   * `totalInBaseCurrency`, not `total`: a tenant that invoices in more than one currency was
-   * previously having its dollars added to its pesos. Issued documents, not collected ones —
-   * revenue is recognised when the document is issued, not when the customer pays. Credit notes
-   * subtract, because a sale that was credited back is not a sale.
-   */
-  private async invoicedBetween(
-    organizationId: string,
-    from: string | null,
-    to: string | null,
-  ): Promise<number> {
-    const query = this.invoices
-      .createQueryBuilder('invoice')
-      .select('COALESCE(SUM(invoice.total_in_base_currency), 0)', 'total')
-      .where('invoice.organizationId = :organizationId', { organizationId })
-      .andWhere('invoice.type = :type', { type: InvoiceType.INVOICE })
-      .andWhere('invoice.status IN (:...statuses)', { statuses: INVOICED_STATUSES })
-      // Sales: a delivery free of charge sold nothing (F-07).
-      .andWhere("invoice.consideration = 'ONEROUS'");
-    if (from && to) {
-      query.andWhere('invoice.issueDate BETWEEN :from AND :to', { from, to });
-    }
-    const sales = Number((await query.getRawOne<{ total: string }>())?.total ?? 0);
-
-    const creditQuery = this.invoices
-      .createQueryBuilder('invoice')
-      .select('COALESCE(SUM(invoice.total_in_base_currency), 0)', 'total')
-      .where('invoice.organizationId = :organizationId', { organizationId })
-      .andWhere('invoice.type = :type', { type: InvoiceType.CREDIT_NOTE })
-      .andWhere('invoice.status <> :draft', { draft: InvoiceStatus.DRAFT });
-    if (from && to) {
-      creditQuery.andWhere('invoice.issueDate BETWEEN :from AND :to', { from, to });
-    }
-    const credits = Number((await creditQuery.getRawOne<{ total: string }>())?.total ?? 0);
-
-    return roundAmount(sales - credits);
-  }
 
   /** Outstanding receivable, optionally only what is already overdue, or for one customer. */
   private async receivableBalance(
@@ -585,16 +518,7 @@ export class DatasheetVariablesService {
   }
 }
 
-function monthStart(isoDate: string): string {
-  return `${isoDate.slice(0, 7)}-01`;
-}
-
-function monthEnd(isoDate: string): string {
-  const [year, month] = isoDate.split('-').map(Number);
-  return toIsoDate(new Date(Date.UTC(year, month, 0)));
-}
-
-function previousMonth(isoDate: string): string {
-  const [year, month] = isoDate.split('-').map(Number);
-  return toIsoDate(new Date(Date.UTC(year, month - 2, 1)));
+/** The calendar month a day falls in, as a range. */
+function monthOfDay(day: string): { from: string; to: string } {
+  return { from: startOfMonthIso(day), to: endOfMonthIso(day) };
 }

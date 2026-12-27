@@ -1,3 +1,5 @@
+import type { EntityManager } from 'typeorm';
+import { InvoicesService } from '../invoices.service';
 import { InvoicePostingService } from './invoice-posting.service';
 
 /**
@@ -37,5 +39,24 @@ describe('InvoicePostingService — cost of sale', () => {
       { ...invoice, costOfSale: 0 }, { baseCurrency: 'DOP' }, {}, {}, false,
     );
     await expect(none).resolves.toBeNull();
+  });
+});
+
+/**
+ * What the goods cost is in the books' currency, whatever the invoice is in. It was rounded to the
+ * invoice's: a company that keeps pesos and cents and invoices in Chilean pesos, which have none,
+ * posted 37.00 for goods that left the stock ledger at 37.05 (audit 2026-12-27, FU-33).
+ */
+describe('InvoicesService — what the goods sold cost', () => {
+  it('is rounded to the books’ currency, not to the invoice’s', async () => {
+    const service = Object.assign(Object.create(InvoicesService.prototype), {
+      goods: { decreaseStock: async () => ({ unitCost: 12.35 }) },
+    }) as { moveStockForIssue(invoice: unknown, manager: EntityManager): Promise<void> };
+    const manager = { findOne: async () => ({ baseCurrency: 'DOP' }) } as unknown as EntityManager;
+    const invoice = { organizationId: 'org-1', currencyCode: 'CLP', costOfSale: 0, lineItems: [{ productId: 'p-1', isService: false, quantity: 3 }] };
+
+    await service.moveStockForIssue(invoice, manager);
+
+    expect(invoice.costOfSale).toBe(37.05);
   });
 });

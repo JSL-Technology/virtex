@@ -64,8 +64,8 @@ Con ✔, los corregidos.
 | FU-30 | Baja | Copia | Las herramientas de verificación |
 | | | | **Servidor contra servidor** |
 | FU-31 ✔ | Alta | Contradicción | Quién tiene un permiso |
-| FU-32 | Alta | Contradicción | Qué cuenta como venta |
-| FU-33 | Alta | Contradicción | Las ventas, sin las de la caja |
+| FU-32 ✔ | Alta | Contradicción | Qué cuenta como venta |
+| FU-33 ✔ | Alta | Contradicción | Las ventas, sin las de la caja |
 | FU-34 ✔ | Alta | Contradicción | La forma de pago de un recibo |
 | FU-35 | Media | Contradicción | Cómo se escribe un importe o una fecha |
 | FU-36 | Media | Contradicción | Qué monedas no tienen decimales |

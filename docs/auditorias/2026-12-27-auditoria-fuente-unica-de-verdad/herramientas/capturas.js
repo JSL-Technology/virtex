@@ -1,9 +1,10 @@
 /**
  * Capturas en vivo de las contradicciones entre dos copias de un mismo hecho. Navegador real y datos QA-.
- *   AUDITORIA_DIR=… QA_PASSWORD=… node capturas.js [nomina contrasena carrera cuentas cobro]
+ *   AUDITORIA_DIR=… QA_PASSWORD=… node capturas.js [nomina contrasena carrera cuentas cobro caja]
  *
  * `nomina` crea un empleado y una nómina QA- y los deja: una nómina calculada es un documento de la empresa de prueba.
  * `cobro` registra un cobro QA- de 100 con cheque y lo deja, por lo mismo.
+ * `caja` abre un turno QA-, vende dos unidades en caja y las deja, por lo mismo.
  */
 const { chromium } = require('playwright');
 const path = require('path');
@@ -212,6 +213,41 @@ const shot = async (page, name) => {
     ]);
     const saved = await answer.json();
     return { invoice, receipt, status: answer.status(), receiptNumber: saved.receiptNumber, paymentMethod: saved.paymentMethod, paymentMethodCode: saved.paymentMethodCode };
+  });
+
+  // La portada, el informe de rentabilidad y la hoja de cálculo dicen lo mismo, con lo que vende la caja dentro.
+  await step('caja', async () => {
+    const { page, context } = session;
+    const terminalId = 'QA-CAJA-1';
+    // Sin RNC no hay caja. Este es inventado: la serie 999 no se asigna.
+    const profile = await call(context, 'GET', '/organizations/profile');
+    if (!profile.taxId) await call(context, 'PATCH', '/organizations/profile', { taxId: '999999992' });
+    const summary = async () => (await call(context, 'GET', '/dashboard/summary')).salesToday;
+    const before = await summary();
+    const open = await call(context, 'GET', `/pos/shifts/active?terminalId=${terminalId}`).catch(() => null);
+    if (!open?.id) await call(context, 'POST', '/pos/shifts', { terminalId, openingBalance: 0 });
+    const [item] = list(await call(context, 'GET', `/pos/catalog?terminalId=${terminalId}`));
+    const rate = Number(item.taxRate);
+    const subtotal = Math.round(Number(item.price) * 200) / 100;
+    const tax = Math.round(subtotal * rate * 100) / 100;
+    const total = Math.round((subtotal + tax) * 100) / 100;
+    const sale = await call(context, 'POST', '/pos/sales', {
+      terminalId,
+      items: [{ productId: item.id, productName: item.name, price: Number(item.price), quantity: 2, taxRate: rate }],
+      subtotal,
+      tax,
+      total,
+      payments: [{ method: 'cash', amount: total }],
+    });
+    const after = await summary();
+    await go(session, '/dashboard');
+    await page.waitForTimeout(1500);
+    await shot(page, 'fuv-portada-con-caja');
+    await go(session, '/reports/profitability-by-customer');
+    await page.locator('table.data-table tbody tr').first().waitFor({ timeout: 15000 });
+    await shot(page, 'fuv-rentabilidad-con-caja');
+    const rows = (await page.locator('table.data-table tbody tr').allInnerTexts()).map((row) => row.replace(/\s+/g, ' '));
+    return { before, sale: { fiscalNumber: sale.fiscalNumber, total: sale.total }, after, rows };
   });
 
   await browser.close();

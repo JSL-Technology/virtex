@@ -11,6 +11,7 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { FinancialReportingModule } from '../financial-reporting/financial-reporting.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
+import { SalesFiguresModule } from '../sales-figures/sales-figures.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { Organization } from '../organizations/entities/organization.entity';
     AuthModule,
     ChartOfAccountsModule,
     FinancialReportingModule,
+    SalesFiguresModule,
     TypeOrmModule.forFeature([Organization]),
   ],
 

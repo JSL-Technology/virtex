@@ -85,6 +85,9 @@ const SOURCES: Record<ActivityEntity, ActivitySource> = {
 /** How many audit rows are read per line shown: issuing one invoice writes several. */
 const ROWS_PER_LINE = 6;
 
+/** What a creation and the updates it brings about take, with room for a slow one. */
+const ONE_ACT_MS = 60_000;
+
 interface AuditRow {
   id: string;
   entity: ActivityEntity;
@@ -202,8 +205,9 @@ export class RecentActivityService {
  * The latest state of each document, told as what the person did to it.
  *
  * Issuing an invoice writes its creation and several updates in one second, and the feed was ten
- * lines about the same invoice. The newest row stands for the document, and when its creation is
- * among the ones read, creating it is what happened.
+ * lines about the same invoice. The newest row stands for the document, and creating it is what
+ * happened when its creation is part of the same act. One from days ago is not: a sale moved the
+ * stock of a product and the feed said it had been added to the catalogue a second before.
  */
 function oneLinePerDocument(rows: readonly AuditRow[]): AuditRow[] {
   const lines = new Map<string, AuditRow>();
@@ -211,7 +215,7 @@ function oneLinePerDocument(rows: readonly AuditRow[]): AuditRow[] {
     const key = `${row.entity}:${row.entity_id}`;
     const latest = lines.get(key);
     if (!latest) lines.set(key, { ...row });
-    else if (row.action === 'CREATE' && latest.action === 'UPDATE') latest.action = 'CREATE';
+    else if (row.action === 'CREATE' && latest.action === 'UPDATE' && latest.at.getTime() - row.at.getTime() <= ONE_ACT_MS) latest.action = 'CREATE';
   }
   return [...lines.values()];
 }

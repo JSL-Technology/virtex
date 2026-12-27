@@ -1189,7 +1189,7 @@ export class InvoicesService {
         (sum, line) => (line.movesStock ? sum + line.quantity * line.unitCost : sum),
         0,
       ),
-      currencyCode,
+      baseCurrency,
     );
 
     // A delivery free of charge is paid by no method: its form of payment, wherever a market states
@@ -1731,7 +1731,7 @@ export class InvoicesService {
       costOfSale += line.quantity * relieved.unitCost;
     }
     if (movedAny) {
-      invoice.costOfSale = roundToCurrency(costOfSale, invoice.currencyCode);
+      invoice.costOfSale = roundToCurrency(costOfSale, await organizationBaseCurrency(manager, invoice.organizationId));
     }
   }
 
@@ -1982,7 +1982,7 @@ export class InvoicesService {
               (sum, s) => (s.line.productId && !s.line.isService ? sum + s.quantity * s.line.unitCost : sum),
               0,
             ),
-            original.currencyCode,
+            baseCurrency,
           )
         : 0;
 

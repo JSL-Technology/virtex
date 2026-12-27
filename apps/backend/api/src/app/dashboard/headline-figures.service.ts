@@ -3,7 +3,8 @@ import { DataSource } from 'typeorm';
 import { InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { roundAmount } from '../common/money';
 import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { countsAsSaleSql, saleSignSql } from '../shared/database/sales-documents';
+import { addDaysIso } from '../common/dates';
+import { SalesFigures } from '../sales-figures/contracts/sales-figures';
 import { LOW_STOCK_SQL, OUT_OF_STOCK_SQL } from '../shared/database/stock-level';
 
 /** The branches a figure covers: the ones named, or the whole company when null. */
@@ -18,25 +19,20 @@ export type FigureBranches = readonly string[] | null;
  */
 @Injectable()
 export class HeadlineFiguresService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly sold: SalesFigures,
+  ) {}
 
-  /** What was sold today, net of credit notes, and the change against yesterday. */
+  /** What was sold today, invoiced or rung at the till, net of what was given back, and the change against yesterday. */
   async sales(organizationId: string, branches: FigureBranches = null): Promise<{ today: number; change: number | null }> {
     // «Today» is the company's, not the server's: in Santo Domingo it started at 8 p.m. the day
     // before (audit 2026-11-07, IA-B03).
     const date = await organizationToday(this.dataSource.manager, organizationId);
-    const [row]: { today: string; yesterday: string }[] = await this.dataSource.query(
-      `SELECT COALESCE(SUM(${saleSignSql('i')} * i."total_in_base_currency") FILTER (WHERE i."issueDate" = $3::date), 0) AS today,
-              COALESCE(SUM(${saleSignSql('i')} * i."total_in_base_currency") FILTER (WHERE i."issueDate" = $3::date - 1), 0) AS yesterday
-         FROM "invoices" i
-        WHERE i."organization_id" = $1
-          AND i."issueDate" BETWEEN $3::date - 1 AND $3::date
-          AND ${countsAsSaleSql('i')}
-          AND ($2::uuid[] IS NULL OR i."branch_id" = ANY($2::uuid[]))`,
-      [organizationId, branches, date],
-    );
-    const today = roundAmount(Number(row?.today ?? 0));
-    return { today, change: changeBetween(today, Number(row?.yesterday ?? 0)) };
+    const yesterday = addDaysIso(date, -1);
+    const sold = await this.sold.byPeriod(this.dataSource.manager, { organizationId, from: yesterday, to: date, branches }, 'day');
+    const today = sold.get(date) ?? 0;
+    return { today, change: changeBetween(today, sold.get(yesterday) ?? 0) };
   }
 
   /** What customers still owe on issued documents, and on how many. */

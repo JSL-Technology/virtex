@@ -102,6 +102,9 @@ export const MODULE_OF_FOLDER = {
   dashboard: 'reportes',
   overview: 'reportes',
   datasheets: 'reportes',
+  // What the company sold. Owns no tables and imports no domain: each module that sells registers
+  // its documents through `contracts/sales`.
+  'sales-figures': 'reportes',
   'my-work': 'reportes',
   // SAP's «Mapa de relaciones»: a cross-module read of the document chain. Owns no tables and
   // imports no domain — reaches document links through the global DataSource and TypeORM metadata.

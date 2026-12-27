@@ -43,6 +43,7 @@ export type StockMovementType =
 @Index('IDX_stock_movements_product_date', ['productId', 'date'])
 @Index('IDX_stock_movements_org_warehouse_date', ['organizationId', 'warehouseId', 'date'])
 @Index('IDX_stock_movements_lot', ['organizationId', 'lotId'])
+@Index('IDX_stock_movements_source', ['organizationId', 'sourceType', 'sourceId'])
 @Index('IDX_stock_movements_reverses', ['organizationId', 'reversesSourceType', 'reversesSourceId'])
 export class StockMovement {
   @PrimaryGeneratedColumn('uuid')

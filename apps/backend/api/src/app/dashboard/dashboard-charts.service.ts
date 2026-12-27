@@ -6,7 +6,8 @@ import { AccountType } from '../chart-of-accounts/enums/account-enums';
 import { InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { roundAmount } from '../common/money';
 import { periodCloseDueSql } from '../shared/database/period-close-due';
-import { countsAsSaleSql, saleSignSql } from '../shared/database/sales-documents';
+import { addMonthsIso, startOfMonthIso } from '../common/dates';
+import { SalesFigures } from '../sales-figures/contracts/sales-figures';
 import type {
   BreakdownSlice,
   BudgetVsActualPoint,
@@ -47,31 +48,17 @@ export class DashboardChartsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly headline: HeadlineFiguresService,
+    private readonly sold: SalesFigures,
   ) {}
 
   /**
-   * Revenue per month, from issued documents, net of credit notes.
-   *
-   * Drafts are excluded — they are not revenue — and a credit note subtracts, because a month in
-   * which everything was credited back did not earn what it billed. A delivery free of charge, and
-   * a note on one, is excluded from every sales figure on this page: nothing was sold (F-07). The
-   * whole rule is `countsAsSaleSql`: this series used to add up annulled invoices too.
+   * Sales per month: the headline figure's own, over a year. A month in which everything was
+   * credited back did not earn what it billed.
    */
   async salesTrend(organizationId: string, months = 12): Promise<TrendPoint[]> {
     const today = await this.today(organizationId);
-    const rows: { month: string; amount: string }[] = await this.dataSource.query(
-      `SELECT to_char(date_trunc('month', i."issueDate"), 'YYYY-MM-DD') AS month,
-              COALESCE(SUM(${saleSignSql('i')} * i."total_in_base_currency"), 0) AS amount
-         FROM "invoices" i
-        WHERE i."organization_id" = $1
-          AND ${countsAsSaleSql('i')}
-          AND i."issueDate" >= ${WINDOW_START_SQL('$3', '$2')}
-        GROUP BY 1
-        ORDER BY 1`,
-      [organizationId, months - 1, today],
-    );
-
-    return fillMonths(rows, months, today);
+    const from = windowStart(today, months);
+    return fillMonths(await this.sold.byPeriod(this.dataSource.manager, { organizationId, from }, 'month'), months, today);
   }
 
   /**
@@ -109,6 +96,7 @@ export class DashboardChartsService {
   /** How the receivable book splits by document status — issued, part-paid, settled, annulled. */
   async invoiceStatusMix(organizationId: string): Promise<InvoiceStatusSlice[]> {
     const rows: { status: string; count: string; amount: string }[] = await this.dataSource.query(
+      // sales-figures-allow: the documents by status, void and draft included, not what was sold.
       `SELECT i."status" AS status,
               COUNT(*) AS count,
               COALESCE(SUM(i."total_in_base_currency"), 0) AS amount
@@ -152,26 +140,11 @@ export class DashboardChartsService {
     ];
   }
 
-  /** What sold most, by billed value net of what was credited back, over the window. */
+  /** What sold most before tax, net of what was given back, over the window. */
   async topProducts(organizationId: string, months = 12, limit = 5): Promise<BreakdownSlice[]> {
-    const today = await this.today(organizationId);
-    const rows: { label: string; amount: string }[] = await this.dataSource.query(
-      `SELECT COALESCE(p."name", li."description") AS label,
-              COALESCE(SUM(${saleSignSql('i')} * li."line_subtotal" * i."exchange_rate"), 0) AS amount
-         FROM "invoice_line_item" li
-         JOIN "invoices" i ON i."id" = li."invoiceId"
-         LEFT JOIN "products" p ON p."id" = li."productId"
-        WHERE i."organization_id" = $1
-          AND ${countsAsSaleSql('i')}
-          AND i."issueDate" >= ${WINDOW_START_SQL('$4', '$2')}
-        GROUP BY 1
-       HAVING SUM(${saleSignSql('i')} * li."line_subtotal" * i."exchange_rate") > 0
-        ORDER BY 2 DESC
-        LIMIT $3`,
-      [organizationId, months - 1, limit, today],
-    );
-
-    return rows.map((row) => ({ label: row.label, amount: roundAmount(Number(row.amount)) }));
+    const from = windowStart(await this.today(organizationId), months);
+    const best = await this.sold.bestSellers(this.dataSource.manager, { organizationId, from }, limit);
+    return best.map(({ name, revenue }) => ({ label: name, amount: revenue }));
   }
 
   /**
@@ -251,7 +224,7 @@ export class DashboardChartsService {
     const budgetByMonth = new Map(budgeted.map((row) => [row.month, roundAmount(Number(row.amount))]));
     const actualByMonth = new Map(actual.map((row) => [row.month, roundAmount(Number(row.amount))]));
 
-    return fillMonths([], months, today).map((point) => ({
+    return fillMonths(new Map(), months, today).map((point) => ({
       month: point.month,
       budgeted: budgetByMonth.get(point.month) ?? 0,
       actual: actualByMonth.get(point.month) ?? 0,
@@ -359,6 +332,9 @@ export class DashboardChartsService {
 }
 
 /** The first day of a window of whole months that ends on the month of `today`. */
+const windowStart = (today: string, months: number): string => startOfMonthIso(addMonthsIso(today, 1 - months));
+
+/** The same, inside a statement. */
 const WINDOW_START_SQL = (today: string, monthsBack: string): string =>
   `date_trunc('month', ${today}::date) - (${monthsBack} || ' months')::interval`;
 
@@ -372,8 +348,7 @@ const RUNG_SQL = (days: string): string =>
  * Highcharts draws a line straight from May to August if June and July are missing, which reads
  * as a gentle decline where the truth is two months of nothing.
  */
-function fillMonths(rows: { month: string; amount: string }[], months: number, today: string): TrendPoint[] {
-  const byMonth = new Map(rows.map((row) => [row.month, roundAmount(Number(row.amount))]));
+function fillMonths(byMonth: ReadonlyMap<string, number>, months: number, today: string): TrendPoint[] {
   const [year, month] = today.split('-').map(Number);
   return Array.from({ length: months }, (_, index) => {
     const key = new Date(Date.UTC(year, month - months + index, 1)).toISOString().slice(0, 10);
