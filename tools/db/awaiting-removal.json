@@ -16,6 +16,12 @@
       "what": "the trigger tg_customer_payments_common_payment_words with its function virtex_receipt_in_common_payment_words()",
       "leftUnusedBy": "1790280000000-ReceiptsInTheCommonPaymentWords",
       "why": "The previous version records a receipt as CHEQUE or CARD: without the translation, the check refuses it."
+    },
+    {
+      "match": "ALTER TABLE \"customers\" DROP COLUMN \"totalBilled\"",
+      "what": "customers.\"totalBilled\"",
+      "leftUnusedBy": "1790300000000-OwedDocuments",
+      "why": "The previous version names it in every read of a customer. Nothing ever computed it: it held whatever the request said."
     }
   ]
 }

@@ -6,7 +6,6 @@ import {
   IsInt,
   IsISO31661Alpha2,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -133,11 +132,6 @@ export class CreateCustomerDto {
   @IsString()
   @IsNotEmpty()
   country: string;
-
-  @IsNumber()
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @IsOptional()
-  totalBilled?: number;
 
   /** The terms as they are printed on the document: "Neto 30", "Contado". */
   @BlankToUndefined()

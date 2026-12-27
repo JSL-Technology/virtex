@@ -50,7 +50,6 @@ export interface Customer {
   priceListId?: string | null;
   /** Whether the company's automatic payment reminders go to this customer. */
   automaticReminders?: boolean;
-  totalBilled: number;
   createdAt: Date;
   updatedAt: Date;
   organizationId: string;

@@ -7,7 +7,7 @@ import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { Customer } from '../../../core/models/customer.model';
 
-export type CreateCustomerDto = Omit<Customer, 'id' | 'organizationId' | 'createdAt' | 'updatedAt' | 'totalBilled'>;
+export type CreateCustomerDto = Omit<Customer, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>;
 export type UpdateCustomerDto = Partial<CreateCustomerDto>;
 
 @Injectable({ providedIn: 'root' })

@@ -17,10 +17,7 @@ import type { CustomerGroup } from './customer-group.entity';
 import { User } from '../../users/entities/user.entity/user.entity';
 import type { LanguageCode } from '@virtex/shared/types';
 import { CustomerStatus, TaxpayerType } from '@virtex/shared/types';
-import {
-  numericTransformer,
-  numericTransformerNotNull,
-} from '../../common/database/numeric.transformer';
+import { numericTransformer } from '../../common/database/numeric.transformer';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
 
 /**
@@ -191,15 +188,6 @@ export class Customer {
     nullable: true,
   })
   preferredLanguage?: LanguageCode | null;
-
-  @Column({
-    type: 'decimal',
-    precision: 12,
-    scale: 2,
-    default: 0.0,
-    transformer: numericTransformerNotNull,
-  })
-  totalBilled: number;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
