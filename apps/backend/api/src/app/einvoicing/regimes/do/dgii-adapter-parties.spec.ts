@@ -1,5 +1,5 @@
 import { EntityManager } from 'typeorm';
-import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
+import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
 import { buyerContact, DgiiRegimeAdapter } from './dgii.adapter';
 import { EcfXmlBuilderService } from './ecf-xml-builder.service';
@@ -69,7 +69,7 @@ describe('the parties an e-CF names', () => {
       customer,
       issueDate: '2026-12-13',
       dueDate: '2026-12-13',
-      paymentMethod: PaymentMethod.CASH,
+      paymentMethod: 'CASH',
       currencyCode: 'DOP',
       exchangeRate: 1,
       tax: 180,

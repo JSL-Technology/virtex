@@ -1,7 +1,8 @@
-import { zonedDate, zonedDayFirstTimestamp } from '@virtex/shared/types';
+import { TENDER_SETTLEMENT, zonedDate, zonedDayFirstTimestamp, type TenderMethod } from '@virtex/shared/types';
 import { isValidDominicanTaxId } from './dominican-tax-id';
 import { EcfBuilder } from './ecf-builder';
 import { EcfBuildContext, EcfBuildError, EcfEmisor } from './ecf-context';
+import { ECF_PAYMENT_FORMS } from './ecf-payment-forms';
 import { EcfSchemaName, EcfType, SchemaChild, SchemaLayout } from './ecf-schema';
 import { EcfSigningKey, securityCodeOf, signEcfXml } from './ecf-signature';
 import { EcfStampEndpoints, ecfStampUrl } from './ecf-stamp';
@@ -43,11 +44,6 @@ export interface EcfOfflineProfile {
   itbisRates: readonly number[];
 }
 
-export type TillTender = 'cash' | 'card' | 'transfer' | 'other';
-
-/** `FormaPago` of each way a till takes money (*Formato e-CF*, Tabla de formas de pago). */
-const FORMA_PAGO: Readonly<Record<TillTender, string>> = { cash: '01', card: '03', transfer: '02', other: '08' };
-
 export interface EcfTillLine {
   name: string;
   quantity: number;
@@ -73,7 +69,7 @@ export interface EcfTillSale {
   buyerName: string | null;
   lines: readonly EcfTillLine[];
   /** What each way of paying contributed, net of change. */
-  settlement: ReadonlyArray<{ method: TillTender; amount: number }>;
+  settlement: ReadonlyArray<{ method: TenderMethod; amount: number }>;
 }
 
 /** The sale as the builder takes it. */
@@ -87,7 +83,7 @@ export function ecfOfTillSale(profile: EcfOfflineProfile, sale: EcfTillSale): Ec
     tipoIngresos: profile.tipoIngresos,
     // A till sale is paid on the spot: it has no term and no delivery free of charge.
     tipoPago: '1',
-    formasPago: sale.settlement.map((part) => ({ forma: FORMA_PAGO[part.method], monto: part.amount })),
+    formasPago: sale.settlement.map((part) => ({ forma: ECF_PAYMENT_FORMS[TENDER_SETTLEMENT[part.method]], monto: part.amount })),
     fechaEmision: dayFirst(zonedDate(profile.timeZone, sale.issuedAt)),
     fechaHoraFirma: zonedDayFirstTimestamp(profile.timeZone, sale.issuedAt),
     emisor: { ...profile.emisor, numeroFacturaInterna: sale.internalNumber },

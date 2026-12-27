@@ -1,3 +1,4 @@
+import { TENDER_METHODS, type TenderMethod } from '@virtex/shared/types';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -78,8 +79,8 @@ export class PosSaleItemDto {
 
 /** One tender: how part (or all) of the sale was paid. */
 export class PosPaymentDto {
-  @IsIn(['cash', 'card', 'transfer', 'other'], { message: 'validation.constraints.is_in' })
-  method: 'cash' | 'card' | 'transfer' | 'other';
+  @IsIn(TENDER_METHODS, { message: 'validation.constraints.is_in' })
+  method: TenderMethod;
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })

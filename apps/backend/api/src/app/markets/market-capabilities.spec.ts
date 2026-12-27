@@ -1,7 +1,7 @@
+import { PAYMENT_SETTLEMENT_KINDS } from '@virtex/shared/types';
 import esCatalogue from '../i18n/messages/es.json';
 import enCatalogue from '../i18n/messages/en.json';
 import ptCatalogue from '../i18n/messages/pt.json';
-import { PAYMENT_SETTLEMENT_KINDS } from './contracts';
 import { DEFAULT_CUSTOMER_NAME_KEYS } from './queries/profile';
 import { coverageFor } from './queries/coverage';
 import { allMarkets, knownMarket, marketCodes, marketFor } from './registry';

@@ -1,3 +1,4 @@
+import type { TenderMethod } from '@virtex/shared/types';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -6,7 +7,7 @@ import { environment } from '../../../../environments/environment';
 
 /** One tender of a till sale. */
 export interface PosPayment {
-  method: 'cash' | 'card' | 'transfer' | 'other';
+  method: TenderMethod;
   amount: number;
   reference?: string | null;
 }

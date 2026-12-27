@@ -1,10 +1,10 @@
-import { ecfStampUrl, tagOf } from '@virtex/shared/ecf';
+import { ecfStampUrl, tagOf, ECF_PAYMENT_FORMS } from '@virtex/shared/ecf';
 import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { DgiiServiceStatusService } from './dgii-service-status.service';
 import { EntityManager } from 'typeorm';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { adjustmentCodeFor, citedAuthorityMessages } from '../../../markets';
-import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
+import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { BuyerIdentity, dgiiBuyerIdentification, dgiiCountryName } from './dgii-buyer';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
@@ -31,7 +31,7 @@ import {
 } from './ecf-xml-builder.service';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { ecfSchemaName, isEcfType } from './dgii-xsd';
-import { declaredIncomeType, paymentFormCode, unitOfMeasureCode } from './dgii-catalogues';
+import { declaredIncomeType, unitOfMeasureCode } from './dgii-catalogues';
 import { ecfIssuerOf } from './dgii-issuer';
 import { DgiiOfflineIssuingService } from './dgii-offline-issuing.service';
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
@@ -808,7 +808,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     // A delivery free of charge is TipoPago 3 (Formato e-CF v1.0): no form of payment, no term —
     // nobody pays it (F-07). A note on one carries the same, like the delivery it corrects.
     const isGratuitous = invoice.consideration === 'GRATUITOUS';
-    const isCredit = !isGratuitous && invoice.paymentMethod === PaymentMethod.CREDIT;
+    const isCredit = !isGratuitous && invoice.paymentMethod === 'CREDIT';
     const baseCurrency = await organizationBaseCurrency(manager, invoice.organizationId);
 
     const ctx: EcfBuildContext = {
@@ -822,7 +822,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       formasPago: isCredit || isGratuitous
         ? undefined
         : context.settlement?.length
-          ? context.settlement.map((part) => ({ forma: paymentFormCode(part.method), monto: part.amount }))
+          ? context.settlement.map((part) => ({ forma: ECF_PAYMENT_FORMS[part.method], monto: part.amount }))
           : formasPago(invoice),
       fechaLimitePago: isCredit ? toDgiiDate(invoice.dueDate) : undefined,
       fechaEmision: toDgiiDate(invoice.issueDate),
@@ -1019,7 +1019,7 @@ export function assertDeclaresTheSale(declared: EcfDeclaredAmounts, invoice: Pic
 
 /** How the document was settled, as the DGII's `TablaFormasPago` expects it. */
 function formasPago(invoice: Invoice): EcfFormaPago[] {
-  return [{ forma: paymentFormCode(invoice.paymentMethod), monto: Number(invoice.total) || 0 }];
+  return [{ forma: ECF_PAYMENT_FORMS[invoice.paymentMethod], monto: Number(invoice.total) || 0 }];
 }
 
 /**

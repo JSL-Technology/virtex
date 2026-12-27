@@ -16,7 +16,8 @@ import {
 import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
-import { electronicEquivalentOf, fiscalAuthorityOf, selfIssuedDocumentFor, type PaymentSettlementKind } from '../markets';
+import { electronicEquivalentOf, fiscalAuthorityOf, selfIssuedDocumentFor } from '../markets';
+import { settlementKindOf } from '../treasury/contracts/payment-method.contract';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
 import { assertSelfIssuedBill, SelfIssuedBillFacts, SelfIssuedBillSupplier, withLineTax, withStatedTax } from './self-issued-bill.rules';
@@ -178,7 +179,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
       dueDate: toIsoDate(bill.dueDate),
       currencyCode: bill.currencyCode,
       exchangeRate: Number(bill.exchangeRate) > 0 ? Number(bill.exchangeRate) : 1,
-      paymentKind: await paymentKindOf(manager, organizationId, bill.paymentMethodCode),
+      paymentKind: await settlementKindOf(manager, organizationId, bill.paymentMethodCode),
       counterparty: {
         name: supplier.name,
         taxId: supplier.taxId ?? null,
@@ -298,17 +299,4 @@ function stamp(bill: VendorBill, issued: SelfIssuedNumber): void {
 async function countryOf(manager: EntityManager, organizationId: string): Promise<string | null> {
   const [organization]: Array<{ country: string | null }> = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
   return (organization?.country ?? '').toUpperCase() || null;
-}
-
-/**
- * How the method the bill names settles (`payment_methods.kind`), or null where it names none. By
- * SQL, scoped to the tenant: the catalogue is Treasury's table (see `PurchaseFiscalRecordsProvider`).
- */
-async function paymentKindOf(manager: EntityManager, organizationId: string, code: string | null | undefined): Promise<PaymentSettlementKind | null> {
-  if (!code) return null;
-  const [method]: Array<{ kind: PaymentSettlementKind }> = await manager.query(
-    `SELECT "kind" FROM "payment_methods" WHERE "organization_id" = $1 AND "code" = $2`,
-    [organizationId, code],
-  );
-  return method?.kind ?? null;
 }

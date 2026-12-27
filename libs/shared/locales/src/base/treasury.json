@@ -360,6 +360,11 @@
     "en": "The payment method does not exist.",
     "pt": "A forma de pagamento não existe."
   },
+  "treasury.payment_method_unknown": {
+    "es": "La forma de pago {{code}} no existe o está retirada.",
+    "en": "Payment method {{code}} does not exist or has been retired.",
+    "pt": "A forma de pagamento {{code}} não existe ou foi desativada."
+  },
   "treasury.payment_methods_fixed_in_market": {
     "es": "En tu país las formas de pago las fija la {{authority}}: no se añaden ni se modifican.",
     "en": "In your country the {{authority}} sets the payment methods: they cannot be added or changed.",
@@ -374,6 +379,51 @@
     "es": "Enviado",
     "en": "Sent",
     "pt": "Enviado"
+  },
+  "treasury.settlement_kind.bank_transfer": {
+    "es": "Transferencia bancaria",
+    "en": "Bank transfer",
+    "pt": "Transferência bancária"
+  },
+  "treasury.settlement_kind.cash": {
+    "es": "Efectivo",
+    "en": "Cash",
+    "pt": "Dinheiro"
+  },
+  "treasury.settlement_kind.check": {
+    "es": "Cheque",
+    "en": "Check",
+    "pt": "Cheque"
+  },
+  "treasury.settlement_kind.credit": {
+    "es": "A crédito",
+    "en": "On credit",
+    "pt": "A prazo"
+  },
+  "treasury.settlement_kind.credit_card": {
+    "es": "Tarjeta de crédito",
+    "en": "Credit card",
+    "pt": "Cartão de crédito"
+  },
+  "treasury.settlement_kind.debit_card": {
+    "es": "Tarjeta de débito",
+    "en": "Debit card",
+    "pt": "Cartão de débito"
+  },
+  "treasury.settlement_kind.gift_card": {
+    "es": "Bono o certificado de regalo",
+    "en": "Voucher or gift certificate",
+    "pt": "Vale ou cartão-presente"
+  },
+  "treasury.settlement_kind.other": {
+    "es": "Otra forma de pago",
+    "en": "Other method",
+    "pt": "Outra forma de pagamento"
+  },
+  "treasury.settlement_kind.swap": {
+    "es": "Permuta",
+    "en": "Barter",
+    "pt": "Permuta"
   },
   "treasury.several_bank_accounts_share_ledger_account": {
     "es": "Varias cuentas bancarias comparten esta cuenta contable; el total la considera una sola vez.",

@@ -117,7 +117,7 @@ const CLOSING: Readonly<Record<number, string>> = { 3: '3103', 6: '3006', 9: '30
 
 /** What the tool calls each way of being paid; it offers no other. */
 const REFERENCE_TYPE: Readonly<Partial<Record<ReturnWithholdingSuffered['method'], string>>> = {
-  TRANSFER: 'Transferencia',
+  BANK_TRANSFER: 'Transferencia',
   CHECK: 'Cheque',
 };
 

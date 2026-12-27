@@ -1,4 +1,4 @@
-import type { Consent, LocalizedName, TransitionPreview } from '@virtex/shared/types';
+import type { Consent, LocalizedName, TransitionPreview, PaymentSettlementKind } from '@virtex/shared/types';
 import type { FiscalFieldSpec } from './country.service';
 import type { DocumentLot } from '../../features/inventory/data/stock.service';
 import { inject, Injectable } from '@angular/core';
@@ -10,17 +10,6 @@ import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
 export type TaxTreatment = 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
-
-export type PaymentMethod =
-  | 'CASH'
-  | 'CHECK'
-  | 'CREDIT_CARD'
-  | 'DEBIT_CARD'
-  | 'CREDIT'
-  | 'BANK_TRANSFER'
-  | 'GIFT_CARD'
-  | 'SWAP'
-  | 'OTHER';
 
 export type InvoiceStatus =
   | 'Draft'
@@ -125,7 +114,7 @@ export interface Invoice {
   currencyCode: string;
   status: InvoiceStatus;
   type: 'INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE';
-  paymentMethod: PaymentMethod;
+  paymentMethod: PaymentSettlementKind;
   /** Which of the company's payment methods (`ZELLE`), where it named one. */
   paymentMethodCode?: string | null;
   /** `GRATUITOUS`: a delivery free of charge — its value and tax stated, nothing owed. */
@@ -222,7 +211,7 @@ export interface CreateInvoiceDto {
   incomeTaxWithholdingRate?: number;
   /** Required by the server when the stated withholding rates differ from the buyer's regime. */
   withholdingOverrideReason?: string;
-  paymentMethod?: PaymentMethod;
+  paymentMethod?: PaymentSettlementKind;
   /** One of the company's payment methods by code (`ACH`), where the market lets it keep its own. */
   paymentMethodCode?: string;
   /** A delivery free of charge, where the market offers one (`InvoicingContext.gratuitousTransfer`). */

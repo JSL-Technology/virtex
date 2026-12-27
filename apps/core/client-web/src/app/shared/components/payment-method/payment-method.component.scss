@@ -1,0 +1,9 @@
+@use 'assets/styles/design-system' as ds;
+
+:host {
+  display: block;
+}
+
+.vx-payment-method__select {
+  @include ds.input-base;
+}

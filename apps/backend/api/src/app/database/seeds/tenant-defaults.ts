@@ -1,3 +1,4 @@
+import type { Queryable } from '../../common/database/queryable';
 import { marketFor, type Market } from '../../markets';
 
 /**
@@ -14,9 +15,7 @@ import { marketFor, type Market } from '../../markets';
  * two copies of a seed are two seeds that drift. Every statement is idempotent: re-running it on a
  * tenant that already has the row (or that renamed it) changes nothing.
  */
-export interface SqlRunner {
-  query(sql: string, params?: unknown[]): Promise<unknown>;
-}
+export type SqlRunner = Queryable;
 
 /** The translations a seed needs, so this module does not depend on the i18n service's wiring. */
 export type Translate = (key: string, language: SeedLanguage) => string;

@@ -1,3 +1,4 @@
+import type { TenderMethod } from '@virtex/shared/types';
 import type { MovedLot } from '../../inventory/contracts/stock-lots.contract';
 import {
   Check,
@@ -47,7 +48,7 @@ export interface PosSaleItem {
 
 /** One tender of a till sale. */
 export interface PosPayment {
-  method: 'cash' | 'card' | 'transfer' | 'other';
+  method: TenderMethod;
   amount: number;
   /** Card or transfer reference, when the cashier keyed one in. */
   reference?: string | null;

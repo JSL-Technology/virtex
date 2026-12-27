@@ -26,7 +26,8 @@ import { LucideAngularModule, Plus, Trash2, FileText, Sparkles, Paperclip } from
 import { Observable, of, map } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { CountryPackService } from '../../../core/api/country-pack.service';
-import { PaymentMethodsService, type PaymentMethodRow } from '../../../core/api/payment-methods.service';
+import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
+import type { PaymentMethodRow } from '@virtex/shared/types';
 
 import {
   AccountsPayableService,

@@ -141,7 +141,7 @@ describe('NewInvoicePage, editing a draft', () => {
       issueDate: '2026-09-01',
       dueDate: '2026-10-15',
       currencyCode: 'USD',
-      paymentMethod: 'CREDIT',
+      payment: { kind: 'CREDIT', code: null },
       documentDiscountRate: 0.1,
       serviceChargeRate: 0.1,
       notes: 'Entrega en obra',

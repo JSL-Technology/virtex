@@ -1,3 +1,4 @@
+import { TENDER_METHODS, type TenderMethod } from '@virtex/shared/types';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -56,8 +57,8 @@ export class ReturnSaleDto {
   @Type(() => ReturnSaleLineDto)
   lines: ReturnSaleLineDto[];
 
-  @IsIn(['cash', 'card', 'transfer', 'other'], { message: 'validation.constraints.is_in' })
-  refundMethod: 'cash' | 'card' | 'transfer' | 'other';
+  @IsIn(TENDER_METHODS, { message: 'validation.constraints.is_in' })
+  refundMethod: TenderMethod;
 
   /** Kept on the return and stated on its credit note (`RazonModificacion`). */
   @IsString()

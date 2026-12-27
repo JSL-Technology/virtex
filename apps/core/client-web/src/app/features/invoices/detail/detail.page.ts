@@ -1,4 +1,4 @@
-import { Consent, TransitionPreview } from '@virtex/shared/types';
+import { Consent, TransitionPreview, type PaymentSettlementKind } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { CountryService } from '../../../core/services/country.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
@@ -15,7 +15,7 @@ import { FormsModule } from '@angular/forms';
 // Se importa ActivatedRoute para acceder a los parámetros de la URL.
 import { Router, ActivatedRoute } from '@angular/router';
 import { FileSpreadsheet, HelpCircle, LucideAngularModule, Search, Settings } from 'lucide-angular';
-import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService, PaymentMethod } from '../../../core/services/invoices';
+import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService } from '../../../core/services/invoices';
 import { CounterpartyDeliveryView, CustomerAnswerView, EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -211,8 +211,8 @@ export class InvoiceDetailPage implements OnInit {
     return this.creditDays(invoice) > 0 ? 'invoices.detail.terms_credit_days' : 'invoices.detail.terms_on_receipt';
   }
 
-  paymentMethodKey(method: PaymentMethod | null | undefined): string {
-    return method ? `invoices.payment_method.${method}` : 'common.not_recorded';
+  paymentMethodKey(method: PaymentSettlementKind | null | undefined): string {
+    return method ? `treasury.settlement_kind.${method}` : 'common.not_recorded';
   }
 
   /**

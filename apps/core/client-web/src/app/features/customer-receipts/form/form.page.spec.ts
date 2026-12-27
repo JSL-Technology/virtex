@@ -229,6 +229,22 @@ describe('CustomerReceiptFormPage', () => {
     httpMock.verify();
   });
 
+  // FU-34: the form said CHEQUE, a word no other document uses, and the State's withholding could not be declared.
+  it('says how it was paid in the words every other document uses', () => {
+    pickCustomer();
+    component.form.patchValue({ customerId: 'c1', amountReceived: 500 });
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('vx-payment-method select');
+    select.selectedIndex = [...select.options].findIndex((option) => option.textContent?.includes('CHECK'));
+    select.dispatchEvent(new Event('change'));
+
+    component.save();
+    const request = httpMock.expectOne((c) => c.url === `${API}/customer-payments`);
+    expect(request.request.body).toMatchObject({ paymentMethod: 'CHECK' });
+    expect(request.request.body.paymentMethodCode).toBeUndefined();
+    request.flush({ id: 'r3' });
+    httpMock.verify();
+  });
+
   it('carries an overpayment as unapplied rather than refusing it', () => {
     pickCustomer();
     component.addInvoice(component.openInvoices()[0]);

@@ -10,15 +10,10 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { CountryPackService } from '../../../core/api/country-pack.service';
-import {
-  PaymentMethodRow,
-  PaymentMethodsService,
-  SETTLEMENT_KINDS,
-} from '../../../core/api/payment-methods.service';
-import type { PaymentMethod as SettlementKind } from '../../../core/services/invoices';
+import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxNameTranslationsComponent } from '../../../shared/components/name-translations';
-import type { LocalizedName } from '@virtex/shared/types';
+import { PAYMENT_SETTLEMENT_KINDS, type LocalizedName, type PaymentMethodRow, type PaymentSettlementKind } from '@virtex/shared/types';
 
 /**
  * The company's payment methods.
@@ -61,7 +56,7 @@ export class PaymentMethodsPage implements OnInit {
   private readonly fb = inject(FormBuilder);
 
   protected readonly PlusCircleIcon = PlusCircle;
-  protected readonly kinds = SETTLEMENT_KINDS;
+  protected readonly kinds = PAYMENT_SETTLEMENT_KINDS;
 
   readonly methods = signal<PaymentMethodRow[]>([]);
   readonly loading = signal(true);
@@ -85,7 +80,7 @@ export class PaymentMethodsPage implements OnInit {
   readonly form = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.maxLength(20), Validators.pattern(/^[A-Za-z0-9_-]+$/)]],
     name: ['', [Validators.required, Validators.maxLength(120)]],
-    kind: ['BANK_TRANSFER' as SettlementKind, Validators.required],
+    kind: ['BANK_TRANSFER' as PaymentSettlementKind, Validators.required],
     fiscalCode: ['', Validators.maxLength(10)],
     nameTranslations: [{} as LocalizedName],
   });
@@ -116,8 +111,8 @@ export class PaymentMethodsPage implements OnInit {
     });
   }
 
-  kindLabel(kind: SettlementKind): string {
-    return this.kinds.find((entry) => entry.value === kind)?.labelKey ?? kind;
+  kindLabel(kind: PaymentSettlementKind): string {
+    return `treasury.settlement_kind.${kind}`;
   }
 
   startNew(): void {

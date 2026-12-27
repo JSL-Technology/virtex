@@ -45,8 +45,8 @@
         <label class="field">
           <span>{{ 'masters.payment_methods.kind' | translate }} *</span>
           <select formControlName="kind">
-            @for (kind of kinds; track kind.value) {
-              <option [value]="kind.value">{{ kind.labelKey | translate }}</option>
+            @for (kind of kinds; track kind) {
+              <option [value]="kind">{{ kindLabel(kind) | translate }}</option>
             }
           </select>
           <small class="field-hint">{{ 'masters.payment_methods.kind_help' | translate }}</small>

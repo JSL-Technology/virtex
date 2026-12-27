@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { InternalServerError } from '../../i18n/localized.exception';
-import type { AuthorityMessageView, PaymentSettlementKind } from '../../markets';
+import type { PaymentSettlementKind } from '@virtex/shared/types';
+import type { AuthorityMessageView } from '../../markets';
 
 /**
  * The documents a company issues ITSELF to back a purchase, where its authority has them — the

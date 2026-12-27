@@ -1,5 +1,4 @@
 import { EntityManager } from 'typeorm';
-import { PaymentMethod } from '../invoices/entities/invoice.entity';
 import { DgiiRegimeAdapter } from '../einvoicing/regimes/do/dgii.adapter';
 import { EcfXmlBuilderService } from '../einvoicing/regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from '../einvoicing/regimes/do/ecf-validator.service';
@@ -49,8 +48,8 @@ describe('a till sale as its e-CF', () => {
 
   it('settles each tender net of change, and dates the sale in the tenant’s zone', () => {
     expect(settlementOf(sale())).toEqual([
-      { method: PaymentMethod.CASH, amount: 498 },
-      { method: PaymentMethod.CREDIT_CARD, amount: 300 },
+      { method: 'CASH', amount: 498 },
+      { method: 'CREDIT_CARD', amount: 300 },
     ]);
     const invoice = posSaleAsInvoice(sale(), 'America/Santo_Domingo');
     expect(invoice.issueDate).toBe('2026-12-10');

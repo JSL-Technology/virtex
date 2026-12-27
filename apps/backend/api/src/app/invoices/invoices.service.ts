@@ -1,11 +1,4 @@
-import type {
-  LedgerEffect,
-  LedgerEffectLine,
-  LocalizedName,
-  Precondition,
-  TransitionEffect,
-  TransitionPreview,
-} from '@virtex/shared/types';
+import type { LedgerEffect, LedgerEffectLine, LocalizedName, Precondition, TransitionEffect, TransitionPreview, PaymentSettlementKind, PaymentStatement } from '@virtex/shared/types';
 import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
@@ -14,13 +7,7 @@ import { standardSalesTaxRate } from '../inventory/contracts/sellable-product.co
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import {
-  Invoice,
-  InvoiceStatus,
-  InvoiceType,
-  CancellationMode,
-  PaymentMethod,
-} from './entities/invoice.entity';
+import { Invoice, InvoiceStatus, InvoiceType, CancellationMode } from './entities/invoice.entity';
 import { InvoiceLineItem, LineExciseDetails, TaxTreatment } from './entities/invoice-line-item.entity';
 import { CreateInvoiceDto, InvoiceLineDto, UpdateInvoiceDraftDto } from './dto/create-invoice.dto';
 import { CreateCreditNoteDto } from './dto/create-credit-note.dto';
@@ -84,6 +71,7 @@ import { InvoiceRenderContext, PrintedReference } from './services/invoice-rende
 import { EmissionKind, FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/fiscal-adapter.interface';
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
 import type { FiscalEmissionMode } from '../organizations/contracts/fiscal-emission-mode.contract';
+import { statedPayment } from '../treasury/contracts/payment-method.contract';
 
 /** One type the invoice form may offer, with what stands in its way (see `issuableTypes`). */
 /** How each line of a previewed document was priced, in the order of its lines. */
@@ -1206,9 +1194,9 @@ export class InvoicesService {
 
     // A delivery free of charge is paid by no method: its form of payment, wherever a market states
     // one, is the consideration itself (`Invoice.consideration`), never a method nobody used.
-    const payment = gratuitous
-      ? { kind: PaymentMethod.OTHER, code: null }
-      : await this.resolvePaymentMethod(dto, organizationId, manager);
+    const payment: PaymentStatement = gratuitous
+      ? { kind: 'OTHER', code: null }
+      : await statedPayment(manager, organizationId, dto, this.kindItsDatesImply(dto));
     // Owed by nobody: the database refuses a gratuitous document with a receivable at all.
     const netReceivable = gratuitous ? 0 : computed.netReceivable;
 
@@ -1274,32 +1262,6 @@ export class InvoicesService {
       totalInBaseCurrency: convertToCurrency(computed.total, exchangeRate, baseCurrency),
       costOfSale,
     });
-  }
-
-  /**
-   * How the document is paid: the company's own method when the request names one, else the
-   * settlement kind it states or the one its dates imply.
-   *
-   * A company outside the Dominican Republic keeps its own payment methods (ACH, Zelle — QA C-06),
-   * and the invoice records which one by its code. The settlement KIND is still what every
-   * e-invoicing adapter maps to its authority's code, so it is taken from the method itself rather
-   * than from the request: a request saying «ZELLE, paid in cash» is answered «ZELLE, a transfer».
-   * A retired or unknown code is refused, not silently replaced.
-   */
-  private async resolvePaymentMethod(
-    dto: CreateInvoiceDto,
-    organizationId: string,
-    manager: EntityManager,
-  ): Promise<{ kind: PaymentMethod; code: string | null }> {
-    const code = dto.paymentMethodCode?.trim().toUpperCase();
-    if (!code) return { kind: dto.paymentMethod ?? this.inferPaymentMethod(dto), code: null };
-
-    const [method]: Array<{ kind: PaymentMethod }> = await manager.query(
-      `SELECT "kind" FROM "payment_methods" WHERE "organization_id" = $1 AND "code" = $2 AND "is_active"`,
-      [organizationId, code],
-    );
-    if (!method) throw new BadRequestError('invoices.payment_method_code_unknown', { code });
-    return { kind: method.kind, code };
   }
 
   // ── Line resolution ────────────────────────────────────────────────────────
@@ -1635,8 +1597,8 @@ export class InvoicesService {
   }
 
   /** A document due after its issue date is sold on credit; same-day is a cash sale. */
-  private inferPaymentMethod(dto: CreateInvoiceDto): PaymentMethod {
-    return dto.dueDate > dto.issueDate ? PaymentMethod.CREDIT : PaymentMethod.CASH;
+  private kindItsDatesImply(dto: CreateInvoiceDto): PaymentSettlementKind {
+    return dto.dueDate > dto.issueDate ? 'CREDIT' : 'CASH';
   }
 
   // ── Currency ───────────────────────────────────────────────────────────────

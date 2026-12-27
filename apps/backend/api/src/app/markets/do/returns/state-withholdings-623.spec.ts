@@ -20,7 +20,7 @@ describe('DGII 623 — Retenciones del Estado', () => {
     withheldOn: '2026-03-15',
     incomeTaxWithheld: 500,
     taxWithheld: 0,
-    method: 'TRANSFER',
+    method: 'BANK_TRANSFER',
     reference: 'trf-12345',
     bankName: 'Banco de Reservas',
     ...overrides,

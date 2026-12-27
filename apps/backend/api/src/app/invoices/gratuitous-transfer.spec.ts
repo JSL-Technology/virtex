@@ -6,7 +6,6 @@ import {
   NO_WITHHOLDING,
 } from './gratuitous-transfer';
 import type { CreateInvoiceDto } from './dto/create-invoice.dto';
-import { PaymentMethod } from './entities/invoice.entity';
 
 /** The rules of a delivery free of charge (audit 2026-12-13, F-07). */
 describe('gratuitous transfer rules', () => {
@@ -61,7 +60,7 @@ describe('gratuitous transfer rules', () => {
     });
 
     it('refuses a payment method, by enum or by code', () => {
-      refuses({ paymentMethod: PaymentMethod.CASH }, 'invoices.gratuitous.carries_payment_method');
+      refuses({ paymentMethod: 'CASH' }, 'invoices.gratuitous.carries_payment_method');
       refuses({ paymentMethodCode: '01' }, 'invoices.gratuitous.carries_payment_method');
     });
   });

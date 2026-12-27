@@ -1,14 +1,12 @@
 import { netTenders } from '@virtex/shared/money';
+import { TENDER_METHODS, TENDER_SETTLEMENT, type PaymentSettlementKind, type TenderMethod } from '@virtex/shared/types';
 import { internalNumberOf } from '@virtex/shared/offline-signing';
-import { Invoice, InvoiceStatus, InvoiceType, PaymentMethod } from '../invoices/entities/invoice.entity';
+import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../invoices/entities/invoice-line-item.entity';
 import { fiscalDate } from '../shared/fiscal-clock';
 import type { PosSale } from './entities/pos-sale.entity';
 import type { PosSaleReturn } from './entities/pos-sale-return.entity';
 
-/** The methods a till records a tender under. */
-export const TENDER_METHODS = ['cash', 'card', 'transfer', 'other'] as const;
-export type TenderMethod = (typeof TENDER_METHODS)[number];
 /** What a sale from before tenders were recorded may have named its cash as. */
 export const CASH_METHODS = new Set(['cash', 'efectivo', 'dinheiro']);
 
@@ -33,18 +31,10 @@ export function tenderBreakdown(
   return Object.fromEntries(netTenders(payments, Number(sale.changeDue)).map(({ method, amount }) => [method, amount]));
 }
 
-/** A tender as the invoice's payment methods name it, for the authority's payment-form codes. */
-const PAYMENT_METHOD_OF: Readonly<Record<TenderMethod, PaymentMethod>> = {
-  cash: PaymentMethod.CASH,
-  card: PaymentMethod.CREDIT_CARD,
-  transfer: PaymentMethod.BANK_TRANSFER,
-  other: PaymentMethod.OTHER,
-};
-
 /** How a till sale was settled, by method, net of change: the e-CF's `TablaFormasPago`. */
-export function settlementOf(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 'total' | 'changeDue'>): Array<{ method: PaymentMethod; amount: number }> {
+export function settlementOf(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 'total' | 'changeDue'>): Array<{ method: PaymentSettlementKind; amount: number }> {
   return Object.entries(tenderBreakdown(sale))
-    .map(([method, amount]) => ({ method: PAYMENT_METHOD_OF[method as TenderMethod], amount: amount as number }));
+    .map(([method, amount]) => ({ method: TENDER_SETTLEMENT[method as TenderMethod], amount: amount as number }));
 }
 
 /**
@@ -93,7 +83,7 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
     issueDate,
     dueDate: issueDate,
     issuedAt: sale.createdAt,
-    paymentMethod: settlement[0]?.method ?? PaymentMethod.CASH,
+    paymentMethod: settlement[0]?.method ?? 'CASH',
     subtotal: Number(sale.subtotal),
     tax: Number(sale.tax),
     total: Number(sale.total),
@@ -168,7 +158,7 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
     issueDate,
     dueDate: issueDate,
     issuedAt: saleReturn.createdAt,
-    paymentMethod: PAYMENT_METHOD_OF[saleReturn.refundMethod] ?? PaymentMethod.CASH,
+    paymentMethod: TENDER_SETTLEMENT[saleReturn.refundMethod] ?? 'CASH',
     subtotal: Number(saleReturn.subtotal),
     tax: Number(saleReturn.tax),
     total: Number(saleReturn.total),

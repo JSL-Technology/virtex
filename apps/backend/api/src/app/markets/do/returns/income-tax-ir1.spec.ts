@@ -47,7 +47,7 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
     withheldOn: '2026-03-15',
     incomeTaxWithheld,
     taxWithheld: 0,
-    method: 'TRANSFER',
+    method: 'BANK_TRANSFER',
     reference: null,
     bankName: null,
   });

@@ -434,26 +434,7 @@
             @if (!gratuitous()) {
             <div class="form-field">
               <label for="paymentMethod">{{ 'invoices.new.payment_method' | translate }}</label>
-              @if (usesOwnPaymentMethods()) {
-                <!-- The company's own methods (ACH, Zelle…), from Treasury › Payment methods. -->
-                <select id="paymentMethod" formControlName="paymentMethodCode">
-                  @for (method of paymentMethods(); track method.id) {
-                    <option [value]="method.code">{{ method.name | vxName: method.nameTranslations }}</option>
-                  }
-                </select>
-              } @else {
-              <select id="paymentMethod" formControlName="paymentMethod">
-                <option value="CASH">{{ 'invoices.new.payment_method_cash' | translate }}</option>
-                <option value="CHECK">{{ 'invoices.new.cheque' | translate }}</option>
-                <option value="BANK_TRANSFER">{{ 'invoices.new.bank_transfer' | translate }}</option>
-                <option value="CREDIT_CARD">{{ 'invoices.new.credit_card' | translate }}</option>
-                <option value="DEBIT_CARD">{{ 'invoices.new.debit_card' | translate }}</option>
-                <option value="CREDIT">{{ 'invoices.new.credit_sale' | translate }}</option>
-                <option value="GIFT_CARD">{{ 'invoices.new.voucher_gift_certificate' | translate }}</option>
-                <option value="SWAP">{{ 'invoices.new.barter' | translate }}</option>
-                <option value="OTHER">{{ 'invoices.new.other' | translate }}</option>
-              </select>
-              }
+              <vx-payment-method inputId="paymentMethod" formControlName="payment" [choices]="payments" />
             </div>
             }
         </section>

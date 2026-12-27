@@ -124,6 +124,11 @@
     "en": "The receipt has no funds: enter an amount received or an advance to apply.",
     "pt": "O recebimento não tem fundos: informe um valor recebido ou um adiantamento a aplicar."
   },
+  "customers.receipt_method_brings_no_money": {
+    "es": "Un cobro registra dinero que entró, y la forma de pago «{{code}}» no lo es. Elige otra.",
+    "en": "A receipt records money that came in, and payment method “{{code}}” is not. Choose another one.",
+    "pt": "Um recebimento registra dinheiro que entrou, e a forma de pagamento “{{code}}” não é isso. Escolha outra."
+  },
   "customers.receipt_not_found": {
     "es": "El cobro no fue encontrado.",
     "en": "The receipt was not found.",

@@ -1,7 +1,8 @@
+import { PAYMENT_SETTLEMENT_KINDS } from '@virtex/shared/types';
 import { allMarkets, marketFor, knownMarket } from './registry';
 import { CHECKSUM_ALGORITHMS, IDENTITY_DOCUMENT_TYPES, validateTaxId } from './queries/identity';
 import { coverageFor } from './queries/coverage';
-import { CREDIT_NOTE_REASONS, DEBIT_NOTE_REASONS, PAYMENT_SETTLEMENT_KINDS } from './contracts';
+import { CREDIT_NOTE_REASONS, DEBIT_NOTE_REASONS } from './contracts';
 
 /**
  * The integrity of what the markets declare (docs/ARQUITECTURA_MERCADOS.md §2.7).

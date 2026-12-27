@@ -9,18 +9,16 @@ import {
   signal,
 } from '@angular/core';
 import { LucideAngularModule, Printer } from 'lucide-angular';
-import { Consent } from '@virtex/shared/types';
+import { Consent, TENDER_METHODS, type TenderMethod } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { DocumentsService } from '../../../core/documents.service';
-import { PosSale, PosSaleReturn, TenderMethod } from '../../../core/pos-api.service';
+import { PosSale, PosSaleReturn } from '../../../core/pos-api.service';
 import { ToastService } from '../../../core/toast.service';
 import { newIdempotencyKey } from '../../../domain/idempotency';
 import { isLateReturn, previewRefund, returnableLines, ReturnableLine } from '../../../domain/sale-return';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
-
-const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
 
 /**
  * Return goods of a sale, whole or in part: which lines and how many, how the money goes back and
@@ -200,7 +198,7 @@ export class ReturnDialogComponent implements OnInit {
   readonly returned = output<PosSaleReturn>();
 
   protected readonly PrintIcon = Printer;
-  protected readonly methods = METHODS;
+  protected readonly methods = TENDER_METHODS;
 
   protected readonly loading = signal(true);
   protected readonly previous = signal<PosSaleReturn[]>([]);
@@ -229,7 +227,7 @@ export class ReturnDialogComponent implements OnInit {
     this.late = isLateReturn(sale, this.till.context()?.creditNoteTaxRefundWindowDays);
     // The money goes back the way it came, unless the supervisor says otherwise.
     const first = sale.payments?.[0]?.method;
-    if (first && METHODS.includes(first)) this.method.set(first);
+    if (first && TENDER_METHODS.includes(first)) this.method.set(first);
     this.till.saleReturns(sale.id).subscribe({
       next: (previous) => {
         this.previous.set(previous);

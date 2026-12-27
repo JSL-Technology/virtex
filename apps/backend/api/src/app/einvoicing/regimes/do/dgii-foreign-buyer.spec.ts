@@ -1,5 +1,5 @@
 import { EntityManager } from 'typeorm';
-import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
+import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
 import { TaxpayerType } from '../../../markets';
 import { DgiiRegimeAdapter } from './dgii.adapter';
@@ -76,7 +76,7 @@ describe('a foreign buyer on the e-CF (QA-04)', () => {
       customer,
       issueDate: '2026-12-19',
       dueDate: '2026-12-19',
-      paymentMethod: PaymentMethod.BANK_TRANSFER,
+      paymentMethod: 'BANK_TRANSFER',
       currencyCode: 'USD',
       exchangeRate: 58.5,
       tax: 0,

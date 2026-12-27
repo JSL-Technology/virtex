@@ -9,7 +9,8 @@ import type { TillSignedDocumentDto } from './dto/process-sale.dto';
 import type { PosSale } from './entities/pos-sale.entity';
 import { PosSigningDeviceStatus } from './entities/pos-signing-device.entity';
 import { PosSigningLease } from './entities/pos-signing-lease.entity';
-import { TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
+import type { TenderMethod } from '@virtex/shared/types';
+import { tenderBreakdown } from './pos-sale-fiscal-document';
 
 /** How far a till's clock may be from the server's before a moment it states is not believed. */
 export const OFFLINE_CLOCK_SKEW_MS = 5 * 60 * 1000;

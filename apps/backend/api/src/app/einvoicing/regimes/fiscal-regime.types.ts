@@ -1,9 +1,10 @@
+import type { PaymentSettlementKind } from '@virtex/shared/types';
 import { FiscalDelivery } from '../entities/fiscal-submission-attempt.entity';
 import type { FiscalNotice } from '../entities/fiscal-submission.entity';
 import { EntityManager } from 'typeorm';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { citedAuthorityMessages } from '../../markets';
-import { Invoice, PaymentMethod } from '../../invoices/entities/invoice.entity';
+import { Invoice } from '../../invoices/entities/invoice.entity';
 import { LoadedCertificate } from '../services/certificate-vault.service';
 import type { NumberRangeVoidsPort, ReceivedAnswersPort } from './fiscal-document-events.port';
 import type { OfflineIssuingPort } from './offline-issuing.port';
@@ -217,7 +218,7 @@ export interface FiscalRegimeContext {
    * How the document was settled, by method, where it was more than one: a till sale paid partly
    * in cash and partly by card. Absent, the invoice's single payment method settles its total.
    */
-  settlement?: ReadonlyArray<{ method: PaymentMethod; amount: number }>;
+  settlement?: ReadonlyArray<{ method: PaymentSettlementKind; amount: number }>;
   /**
    * The pre-printed document this electronic one replaces, issued while a declared contingency
    * kept the company from issuing electronically (DO: Decreto 587-24, art. 41). The invoice in the

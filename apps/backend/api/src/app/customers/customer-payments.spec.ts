@@ -303,6 +303,41 @@ describeWithDb('customer collections', () => {
     expect(after.balance).toBe(0);
   });
 
+  describe('how it was paid', () => {
+    const paidBy = (stated: Partial<Parameters<CustomerPaymentsService['create']>[0]>) =>
+      receipts.create({ customerId, paymentDate: '2026-05-15', bankAccountId, amountReceived: 500, ...stated }, organizationId, ACTOR);
+    const method = (code: string, kind: string, active = true) =>
+      dataSource.query(`INSERT INTO "payment_methods" ("organization_id", "code", "name", "kind", "is_active") VALUES ($1, $2, $2, $3, $4)`, [organizationId, code, kind, active]);
+
+    it('is recorded in the words every other document uses', async () => {
+      expect(await paidBy({ paymentMethod: 'CHECK' })).toMatchObject({ paymentMethod: 'CHECK', paymentMethodCode: null });
+      // It lands in a bank account: that is what one that says nothing was.
+      expect(await paidBy({})).toMatchObject({ paymentMethod: 'BANK_TRANSFER', paymentMethodCode: null });
+    });
+
+    it('is what the company’s own method says, whatever the request adds', async () => {
+      await method('ZELLE', 'BANK_TRANSFER');
+      expect(await paidBy({ paymentMethodCode: ' zelle ', paymentMethod: 'CASH' })).toMatchObject({ paymentMethod: 'BANK_TRANSFER', paymentMethodCode: 'ZELLE' });
+    });
+
+    it('is refused when the method is unknown, retired or brings no money in', async () => {
+      await method('OLD', 'CASH', false);
+      await method('ON_ACCOUNT', 'CREDIT');
+      await expect(paidBy({ paymentMethodCode: 'NOPE' })).rejects.toMatchObject({ messageKey: 'treasury.payment_method_unknown' });
+      await expect(paidBy({ paymentMethodCode: 'OLD' })).rejects.toMatchObject({ messageKey: 'treasury.payment_method_unknown' });
+      await expect(paidBy({ paymentMethodCode: 'ON_ACCOUNT' })).rejects.toMatchObject({ messageKey: 'customers.receipt_method_brings_no_money' });
+    });
+
+    it('is translated when the version before this one records it', async () => {
+      const { id } = await paidBy({});
+      const written = async (word: string) =>
+        (await dataSource.query(`UPDATE "customer_payments" SET "payment_method" = $2 WHERE "id" = $1 RETURNING "payment_method"`, [id, word]))[0][0].payment_method;
+      expect(await written('CHEQUE')).toBe('CHECK');
+      expect(await written('CARD')).toBe('CREDIT_CARD');
+      await expect(written('CREDIT')).rejects.toThrow(/CHK_customer_payments_payment_method/);
+    });
+  });
+
   it('settles the withheld portion without cash arriving', async () => {
     const invoice = await openInvoice(10_000);
 

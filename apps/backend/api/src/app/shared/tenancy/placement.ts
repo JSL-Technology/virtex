@@ -1,3 +1,4 @@
+import type { Queryable } from '../../common/database/queryable';
 import type { CompanyAvailabilityContract, CompanyUnavailableReason } from '@virtex/shared/types';
 
 /**
@@ -85,11 +86,6 @@ export function availabilityOf(placement: CompanyPlacement | null, servingCell: 
     default:
       return unavailable('tenant_suspended');
   }
-}
-
-/** Anything that runs a query: a data source, an entity manager or a query runner. */
-interface Queryable {
-  query(sql: string, parameters?: unknown[]): Promise<unknown>;
 }
 
 /**

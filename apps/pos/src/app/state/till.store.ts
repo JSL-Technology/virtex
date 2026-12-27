@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CashCountLine, Consent } from '@virtex/shared/types';
+import { CashCountLine, Consent, type TenderMethod } from '@virtex/shared/types';
 import { FormatService } from '@virtex/shared/ui-i18n';
 import {
   Observable,
@@ -24,7 +24,6 @@ import {
   PosSaleReturn,
   PosShift,
   ShiftReport,
-  TenderMethod,
 } from '../core/pos-api.service';
 import { TerminalConfigService } from '../core/terminal-config.service';
 import { ConnectivityService } from '../core/connectivity.service';

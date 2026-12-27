@@ -1596,10 +1596,12 @@
         "enum": [
           "CASH",
           "BANK_TRANSFER",
-          "CHEQUE",
-          "CARD",
+          "CHECK",
+          "CREDIT_CARD",
+          "DEBIT_CARD",
           "OTHER"
-        ]
+        ],
+        "description": "How it settled."
       },
       "CustomerPaymentReceivedEvent": {
         "type": "object",
@@ -2239,10 +2241,18 @@
             "example": "2027-01-15"
           },
           "method": {
+            "description": "How it settled.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/CustomerPaymentMethod"
               }
+            ]
+          },
+          "methodCode": {
+            "description": "Which of the company’s own payment methods it was, by its code, where the company named it.",
+            "type": [
+              "string",
+              "null"
             ]
           },
           "reference": {
@@ -2283,6 +2293,7 @@
           "customerId",
           "paymentDate",
           "method",
+          "methodCode",
           "reference",
           "currency",
           "amount",

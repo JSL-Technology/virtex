@@ -1,10 +1,8 @@
-import { Invoice, InvoiceStatus, InvoiceType, PaymentMethod } from '../invoices/entities/invoice.entity';
+import type { PaymentSettlementKind } from '@virtex/shared/types';
+import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../invoices/entities/invoice-line-item.entity';
 import { TaxpayerType } from '../markets';
 import type { SelfIssuedPurchase } from '../contracts/fiscal-records/self-issued-purchase.contract';
-
-/** The settlement kinds of a payment method, as an invoice names them (`payment_methods.kind`). */
-const PAYMENT_METHODS: ReadonlySet<string> = new Set(Object.values(PaymentMethod));
 
 /**
  * A purchase as the fiscal-document pipeline reads a document: an `Invoice` that is never saved, for
@@ -26,8 +24,7 @@ const PAYMENT_METHODS: ReadonlySet<string> = new Set(Object.values(PaymentMethod
  * - The withholdings are the purchase's: the 41 declares what the company withheld from the seller.
  */
 export function purchaseAsInvoice(purchase: SelfIssuedPurchase, countryCode: string): Invoice {
-  const paymentMethod =
-    purchase.paymentKind && PAYMENT_METHODS.has(purchase.paymentKind) ? (purchase.paymentKind as PaymentMethod) : PaymentMethod.CREDIT;
+  const paymentMethod: PaymentSettlementKind = purchase.paymentKind ?? 'CREDIT';
   const counterparty = purchase.counterparty;
   // A supplier abroad whose record never said what its identifier is: it is a foreign one, and an
   // all-digits one must not be read as a taxpayer number of this market.
@@ -39,7 +36,7 @@ export function purchaseAsInvoice(purchase: SelfIssuedPurchase, countryCode: str
     organizationId: purchase.organizationId,
     branchId: purchase.branchId,
     type: InvoiceType.INVOICE,
-    status: paymentMethod === PaymentMethod.CREDIT ? InvoiceStatus.PENDING : InvoiceStatus.PAID,
+    status: paymentMethod === 'CREDIT' ? InvoiceStatus.PENDING : InvoiceStatus.PAID,
     // A purchase is paid for: there is no purchase free of charge to document.
     consideration: 'ONEROUS',
     // The e-CF's NumeroFacturaInterna: the issuer's own reference, alphanumeric, at most 20 characters.

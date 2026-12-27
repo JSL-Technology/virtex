@@ -413,9 +413,6 @@
     "currencies.rates.types": {
       "from": "apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract.ts#ExchangeRateType"
     },
-    "customer_receipts.method": {
-      "from": "apps/backend/api/src/app/customers/entities/customer-payment.entity.ts#PaymentMethod"
-    },
     "customer_receipts.status": {
       "from": "apps/backend/api/src/app/customers/entities/customer-payment.entity.ts#CustomerPaymentStatus"
     },
@@ -627,9 +624,6 @@
     "invoices.email.tone": {
       "from": "apps/backend/api/src/app/invoices/dto/compose-invoice-message.dto.ts#MessageTone"
     },
-    "invoices.payment_method": {
-      "from": "apps/backend/api/src/app/invoices/entities/invoice.entity.ts#PaymentMethod"
-    },
     "invoices.status": {
       "from": "apps/backend/api/src/app/invoices/entities/invoice.entity.ts#InvoiceStatus"
     },
@@ -760,9 +754,9 @@
       "from": "apps/pos/src/app/domain/cart.ts#Discount.kind"
     },
     "pos.pay.method": {
-      "from": "apps/pos/src/app/domain/payment.ts#PayMethod",
+      "from": "libs/shared/types/src/lib/contracts/payment-methods.contract.ts#TENDER_METHODS",
       "and": [
-        "other"
+        "mixed"
       ]
     },
     "pos.sale_status": {
@@ -926,6 +920,9 @@
     },
     "shared.date_range.preset": {
       "from": "apps/core/client-web/src/app/shared/components/date/date-range-presets.ts#DATE_RANGE_PRESETS"
+    },
+    "treasury.settlement_kind": {
+      "from": "libs/shared/types/src/lib/contracts/payment-methods.contract.ts#PAYMENT_SETTLEMENT_KINDS"
     },
     "uom": [
       "box",

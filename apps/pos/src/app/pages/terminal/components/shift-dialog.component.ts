@@ -13,14 +13,14 @@ import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import { DocumentsService } from '../../../core/documents.service';
-import { ShiftReport, TenderMethod } from '../../../core/pos-api.service';
+import { ShiftReport } from '../../../core/pos-api.service';
 import { ToastService } from '../../../core/toast.service';
 import { round2 } from '../../../domain/money';
 import { TillStore } from '../../../state/till.store';
 import { DevicesService } from '../../../devices/devices.service';
 import { DialogComponent } from './dialog.component';
 import { CashCount, CashCountComponent } from './cash-count.component';
-import { CashCountLine, Consent, cashDenominationsOf } from '@virtex/shared/types';
+import { CashCountLine, Consent, cashDenominationsOf, TENDER_METHODS } from '@virtex/shared/types';
 
 /**
  * The shift: its X report while open, the cash-up, and the Z report once closed.
@@ -482,12 +482,7 @@ export class ShiftDialogComponent {
   protected readonly PrintIcon = Printer;
   private readonly closeButton = viewChild<ElementRef<HTMLElement>>('closeShiftButton');
   private readonly whyVariance = viewChild<ElementRef<HTMLElement>>('varianceReason');
-  protected readonly methods: TenderMethod[] = [
-    'cash',
-    'card',
-    'transfer',
-    'other',
-  ];
+  protected readonly methods = TENDER_METHODS;
 
   protected readonly loading = signal(true);
   protected readonly report = signal<ShiftReport | null>(null);

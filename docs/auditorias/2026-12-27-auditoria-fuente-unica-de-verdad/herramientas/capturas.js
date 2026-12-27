@@ -1,8 +1,9 @@
 /**
  * Capturas en vivo de las contradicciones entre dos copias de un mismo hecho. Navegador real y datos QA-.
- *   AUDITORIA_DIR=… QA_PASSWORD=… node capturas.js [nomina contrasena carrera cuentas]
+ *   AUDITORIA_DIR=… QA_PASSWORD=… node capturas.js [nomina contrasena carrera cuentas cobro]
  *
  * `nomina` crea un empleado y una nómina QA- y los deja: una nómina calculada es un documento de la empresa de prueba.
+ * `cobro` registra un cobro QA- de 100 con cheque y lo deja, por lo mismo.
  */
 const { chromium } = require('playwright');
 const path = require('path');
@@ -179,6 +180,38 @@ const shot = async (page, name) => {
     await mark(field, `El plan tiene ${all.length} cuentas que sirven aquí; el campo ofrece ${seen.size} y no dice que falten`, '#d92d20', 'arriba');
     await shot(page, 'fuv-cuentas-que-faltan');
     return { usable: all.length, asked, shown: seen.size, missing };
+  });
+
+  // El cobro ofrece las mismas formas de pago que la factura, y queda escrito con sus palabras.
+  await step('cobro', async () => {
+    const { page } = session;
+    const offered = async (url) => {
+      await go(session, url);
+      const select = page.locator('vx-payment-method select');
+      // En la factura está en una pestaña que no es la primera: se lee sin abrirla.
+      await select.waitFor({ state: 'attached', timeout: 15000 });
+      return (await select.locator('option').allTextContents()).map((text) => text.trim());
+    };
+    const invoice = await offered('/invoices/new');
+    const receipt = await offered('/customer-receipts/new');
+    const pick = async (field, text) => {
+      const box = page.locator(`vx-select[formcontrolname=${field}]`);
+      await box.locator('input, button').first().click();
+      await page.locator('[role=option]', { hasText: text }).first().click();
+    };
+    await pick('customerId', 'QA-33 Colmado');
+    await pick('bankAccountId', 'Caja general');
+    await page.locator('[formcontrolname=amountReceived]').fill('100');
+    const select = page.locator('vx-payment-method select');
+    await select.selectOption({ label: 'Cheque' });
+    await mark(select, 'Las mismas palabras que la factura y que el maestro de formas de pago', '#027a48', 'abajo');
+    await shot(page, 'fuv-cobro-con-cheque');
+    const [answer] = await Promise.all([
+      page.waitForResponse((response) => /\/customer-payments$/.test(response.url()) && response.request().method() === 'POST'),
+      page.locator('button[type=submit]').first().click(),
+    ]);
+    const saved = await answer.json();
+    return { invoice, receipt, status: answer.status(), receiptNumber: saved.receiptNumber, paymentMethod: saved.paymentMethod, paymentMethodCode: saved.paymentMethodCode };
   });
 
   await browser.close();

@@ -1,6 +1,6 @@
 import type { CapabilityCoverage } from './coverage';
 import type { WithholdingPartyType } from './taxes';
-import type { Destination } from '@virtex/shared/types';
+import type { Destination, PaymentSettlementKind } from '@virtex/shared/types';
 
 /**
  * The periodic returns a market's authority requires, and how the product helps file them.
@@ -203,7 +203,7 @@ export interface ReturnWithholdingSuffered {
   incomeTaxWithheld: number;
   taxWithheld: number;
   /** How the customer paid. */
-  method: 'TRANSFER' | 'CHECK' | 'CASH' | 'CARD' | 'OTHER';
+  method: PaymentSettlementKind;
   /** The transfer or cheque number, as recorded on the receipt. */
   reference: string | null;
   /** The bank the receipt was deposited at. */

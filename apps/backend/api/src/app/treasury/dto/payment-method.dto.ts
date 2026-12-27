@@ -1,8 +1,7 @@
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { PartialType } from '@nestjs/swagger';
-import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind } from '../../markets';
 import { IsLocalizedName } from '../../common/validators/is-localized-name.validator';
-import type { LocalizedName } from '@virtex/shared/types';
+import { PAYMENT_SETTLEMENT_KINDS, type LocalizedName, type PaymentSettlementKind } from '@virtex/shared/types';
 
 export class CreatePaymentMethodDto {
   /** What documents record. Letters, digits, `_` and `-`; stored upper case. */
@@ -26,7 +25,7 @@ export class CreatePaymentMethodDto {
   @IsLocalizedName()
   nameTranslations?: LocalizedName;
 
-  @IsIn(PAYMENT_SETTLEMENT_KINDS as PaymentSettlementKind[])
+  @IsIn(PAYMENT_SETTLEMENT_KINDS, { message: 'validation.constraints.is_in' })
   kind: PaymentSettlementKind;
 
   /** The authority's code for it, where the market has a catalogue (SAT `03`, DIAN `47`). */

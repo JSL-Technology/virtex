@@ -218,17 +218,17 @@ describe('NewInvoicePage', () => {
     it('marca la venta como a crédito cuando vence después de emitirse', () => {
       // QA A4: the method opened on «Cash» and stayed there for a 30-day invoice.
       component.invoiceForm.patchValue({ issueDate: '2026-03-05', customerId: 'c-30' });
-      expect(component.invoiceForm.get('paymentMethod')?.value).toBe('CREDIT');
+      expect(component.invoiceForm.get('payment')?.value).toEqual({ kind: 'CREDIT', code: null });
       component.invoiceForm.patchValue({ customerId: 'c-0' });
-      expect(component.invoiceForm.get('paymentMethod')?.value).toBe('CASH');
+      expect(component.invoiceForm.get('payment')?.value).toEqual({ kind: 'CASH', code: null });
     });
 
     it('respeta el método que el usuario eligió', () => {
-      const method = component.invoiceForm.get('paymentMethod');
-      method?.setValue('BANK_TRANSFER');
+      const method = component.invoiceForm.get('payment');
+      method?.setValue({ kind: 'BANK_TRANSFER', code: null });
       method?.markAsDirty();
       component.invoiceForm.patchValue({ issueDate: '2026-03-05', customerId: 'c-30' });
-      expect(method?.value).toBe('BANK_TRANSFER');
+      expect(method?.value).toEqual({ kind: 'BANK_TRANSFER', code: null });
     });
 
     it('no pisa una fecha que el usuario escribió', () => {
@@ -540,7 +540,7 @@ describe('NewInvoicePage', () => {
       await build(offering());
       component.invoiceForm.patchValue({
         customerId: 'c-1', documentDiscountRate: 0.05, serviceChargeRate: 0.1,
-        taxWithholdingRate: 0.3, incomeTaxWithholdingRate: 0.1, paymentMethod: 'CASH',
+        taxWithholdingRate: 0.3, incomeTaxWithholdingRate: 0.1, payment: { kind: 'CASH', code: null },
       });
       component.lineItems.at(0).patchValue({ quantity: 1, unitPrice: 100, discountRate: 0.1 });
       component.invoiceForm.get('gratuitous')!.setValue(true);

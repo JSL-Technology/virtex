@@ -4,7 +4,7 @@ import { numericTransformer, numericTransformerNotNull } from '../../common/data
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 import { PosSale } from './pos-sale.entity';
 import { PosShift } from './pos-shift.entity';
-import type { TenderMethod } from '../pos-sale-fiscal-document';
+import type { TenderMethod } from '@virtex/shared/types';
 
 /** One returned line: which line of the sale, how many, and what is refunded for it. */
 export interface PosSaleReturnItem {

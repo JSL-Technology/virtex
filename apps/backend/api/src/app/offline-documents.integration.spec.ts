@@ -1,3 +1,4 @@
+import type { TenderMethod } from '@virtex/shared/types';
 import { randomUUID, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -39,7 +40,7 @@ import { PosService } from './pos/pos.service';
 import { PosSigningDevicesService } from './pos/pos-signing-devices.service';
 import { GoodsOfSaleService } from './sales/services/goods-of-sale.service';
 
-type Settlement = Array<{ method: 'cash' | 'card' | 'transfer' | 'other'; amount: number }>;
+type Settlement = Array<{ method: TenderMethod; amount: number }>;
 
 /**
  * R-05 (audit 2026-12-18), acceptance of T2.1: a sale rung without connection produces a signed,

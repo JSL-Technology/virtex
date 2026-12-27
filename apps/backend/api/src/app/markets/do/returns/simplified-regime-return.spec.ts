@@ -81,7 +81,7 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
     withheldOn: '2026-06-01',
     incomeTaxWithheld: 0,
     taxWithheld: 0,
-    method: 'TRANSFER',
+    method: 'BANK_TRANSFER',
     reference: null,
     bankName: null,
     ...overrides,

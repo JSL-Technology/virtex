@@ -1,4 +1,3 @@
-import { PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { DGII_TERRITORIAL_CODES } from './dgii-territorial-codes';
 import { validateDocumentFiscalAttributes } from '../../../markets';
 
@@ -99,24 +98,6 @@ function provincePrefix(value: string | null | undefined): string | null {
 
 function known(code: string | null): string | null {
   return code && DGII_TERRITORIAL_CODE_SET.has(code) ? code : null;
-}
-
-// ── Payment methods (DGII "Forma de Pago") ───────────────────────────────────
-
-export const DGII_PAYMENT_FORMS: Readonly<Record<PaymentMethod, string>> = Object.freeze({
-  [PaymentMethod.CASH]: '01',
-  [PaymentMethod.CHECK]: '02',
-  [PaymentMethod.BANK_TRANSFER]: '02',
-  [PaymentMethod.CREDIT_CARD]: '03',
-  [PaymentMethod.DEBIT_CARD]: '03',
-  [PaymentMethod.CREDIT]: '04',
-  [PaymentMethod.SWAP]: '06',
-  [PaymentMethod.GIFT_CARD]: '05',
-  [PaymentMethod.OTHER]: '08',
-});
-
-export function paymentFormCode(method: PaymentMethod | null | undefined): string {
-  return DGII_PAYMENT_FORMS[method ?? PaymentMethod.CASH] ?? '08';
 }
 
 // ── Units of measure ─────────────────────────────────────────────────────────

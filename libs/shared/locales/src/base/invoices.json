@@ -1857,16 +1857,6 @@
     "en": "Automatic: traditional document depending on the buyer",
     "pt": "Automático: comprovante tradicional conforme o comprador"
   },
-  "invoices.new.bank_transfer": {
-    "es": "Transferencia",
-    "en": "Bank transfer",
-    "pt": "Transferência"
-  },
-  "invoices.new.barter": {
-    "es": "Permuta",
-    "en": "Barter",
-    "pt": "Permuta"
-  },
   "invoices.new.calculating_amounts": {
     "es": "Calculando importes…",
     "en": "Calculating amounts…",
@@ -1876,11 +1866,6 @@
     "es": "Cancelar",
     "en": "Cancel",
     "pt": "Cancelar"
-  },
-  "invoices.new.cheque": {
-    "en": "Check",
-    "es": "Cheque",
-    "pt": "Cheque"
   },
   "invoices.new.configure_taxes": {
     "es": "Configurar impuestos",
@@ -1901,16 +1886,6 @@
     "es": "Crear factura de venta",
     "en": "Create the sales invoice",
     "pt": "Criar a fatura de venda"
-  },
-  "invoices.new.credit_card": {
-    "es": "Tarjeta de crédito",
-    "en": "Credit card",
-    "pt": "Cartão de crédito"
-  },
-  "invoices.new.credit_sale": {
-    "es": "Venta a crédito",
-    "en": "Credit sale",
-    "pt": "Venda a prazo"
   },
   "invoices.new.currency": {
     "es": "Moneda",
@@ -1946,11 +1921,6 @@
     "es": "Datos cargados desde {{invoiceNumber}}.",
     "en": "Data loaded from {{invoiceNumber}}.",
     "pt": "Dados carregados de {{invoiceNumber}}."
-  },
-  "invoices.new.debit_card": {
-    "es": "Tarjeta de débito",
-    "en": "Debit card",
-    "pt": "Cartão de débito"
   },
   "invoices.new.description": {
     "es": "Descripción",
@@ -2122,20 +2092,10 @@
     "en": "Only a draft can be edited. An issued document is corrected with a credit note.",
     "pt": "Só um rascunho pode ser editado. Um documento emitido é corrigido com uma nota de crédito."
   },
-  "invoices.new.other": {
-    "es": "Otra",
-    "en": "Other",
-    "pt": "Outra"
-  },
   "invoices.new.payment_method": {
     "es": "Forma de pago",
     "en": "Payment method",
     "pt": "Forma de pagamento"
-  },
-  "invoices.new.payment_method_cash": {
-    "es": "Efectivo",
-    "en": "Cash",
-    "pt": "Dinheiro"
   },
   "invoices.new.price": {
     "es": "Precio",
@@ -2249,11 +2209,6 @@
     "en": "Treatment",
     "pt": "Tratamento"
   },
-  "invoices.new.voucher_gift_certificate": {
-    "es": "Bono o certificado de regalo",
-    "en": "Voucher or gift certificate",
-    "pt": "Vale ou cartão-presente"
-  },
   "invoices.new.what_buyer_withholds_remits_seller_behalf": {
     "es": "Lo que el comprador retiene y remite por cuenta del vendedor. Reduce el importe a\n              cobrar, no el valor del comprobante.",
     "en": "What the buyer withholds and remits on the seller's behalf. It reduces the amount to collect, not the value of the document.",
@@ -2363,61 +2318,6 @@
     "es": "Factura original con ID \"{{invoiceId}}\" no encontrada.",
     "en": "The original invoice \"{{invoiceId}}\" was not found.",
     "pt": "A fatura original \"{{invoiceId}}\" não foi encontrada."
-  },
-  "invoices.payment_method.bank_transfer": {
-    "es": "Transferencia bancaria",
-    "en": "Bank transfer",
-    "pt": "Transferência bancária"
-  },
-  "invoices.payment_method.barter": {
-    "es": "Permuta",
-    "en": "Barter",
-    "pt": "Permuta"
-  },
-  "invoices.payment_method.cash": {
-    "es": "Contado",
-    "en": "Cash",
-    "pt": "À vista"
-  },
-  "invoices.payment_method.check": {
-    "en": "Check",
-    "es": "Cheque",
-    "pt": "Cheque"
-  },
-  "invoices.payment_method.credit": {
-    "es": "Crédito",
-    "en": "Credit",
-    "pt": "Crédito"
-  },
-  "invoices.payment_method.credit_card": {
-    "es": "Tarjeta de crédito",
-    "en": "Credit card",
-    "pt": "Cartão de crédito"
-  },
-  "invoices.payment_method.debit_card": {
-    "es": "Tarjeta de débito",
-    "en": "Debit card",
-    "pt": "Cartão de débito"
-  },
-  "invoices.payment_method.gift_card": {
-    "es": "Tarjeta de regalo",
-    "en": "Gift card",
-    "pt": "Vale-presente"
-  },
-  "invoices.payment_method.other": {
-    "es": "Otro medio",
-    "en": "Other method",
-    "pt": "Outro meio"
-  },
-  "invoices.payment_method.swap": {
-    "es": "Permuta",
-    "en": "Barter",
-    "pt": "Permuta"
-  },
-  "invoices.payment_method_code_unknown": {
-    "es": "La forma de pago {{code}} no existe o está retirada.",
-    "en": "Payment method {{code}} does not exist or has been retired.",
-    "pt": "A forma de pagamento {{code}} não existe ou foi desativada."
   },
   "invoices.precondition.draft": {
     "es": "El documento está en borrador y puede emitirse.",

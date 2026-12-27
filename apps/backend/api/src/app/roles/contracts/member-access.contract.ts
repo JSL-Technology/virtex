@@ -1,11 +1,7 @@
 import { hasPermission } from '@virtex/shared/util-auth';
+import type { Queryable } from '../../common/database/queryable';
 import { likeTerm } from '../../common/database/search-term';
 import { ROLE_COUNTS_SQL } from './role-scope.contract';
-
-/** Anything that can run a parameterised query: a DataSource, an EntityManager, a QueryRunner. */
-export interface Queryable {
-  query(sql: string, parameters?: unknown[]): Promise<unknown>;
-}
 
 /** Somebody who works in a company today, with what they hold THERE. */
 export interface CompanyMember {

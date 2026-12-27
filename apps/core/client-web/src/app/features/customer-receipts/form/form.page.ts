@@ -18,10 +18,12 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
+import { VxPaymentMethodComponent, paymentChoices } from '../../../shared/components/payment-method';
 import { VX_SELECT } from '../../../shared/components/select';
 import { Observable } from 'rxjs';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { roundTyped } from '@virtex/shared/money';
+import { RECEIPT_SETTLEMENT_KINDS, type PaymentStatement } from '@virtex/shared/types';
 
 /**
  * Recording a collection from a customer.
@@ -55,7 +57,7 @@ import { roundTyped } from '@virtex/shared/money';
     TranslateModule,
     ...FORMAT_PIPES,
     DraftShellComponent,
-    ...VX_FORM_A11Y, VxAmountComponent, VxDateFieldComponent, ...VX_SELECT],
+    ...VX_FORM_A11Y, VxAmountComponent, VxDateFieldComponent, VxPaymentMethodComponent, ...VX_SELECT],
   templateUrl: './form.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -89,6 +91,9 @@ export class CustomerReceiptFormPage implements OnInit {
   private presetInvoiceId: string | null = null;
   /** Until a customer is chosen there is nothing to say about their invoices. */
   readonly customerChosen = signal(false);
+
+  /** Only what brings money in: a receipt does not record a sale on credit. */
+  protected readonly payments = paymentChoices(RECEIPT_SETTLEMENT_KINDS);
 
   form!: FormGroup;
   /**
@@ -160,7 +165,7 @@ export class CustomerReceiptFormPage implements OnInit {
       amountReceived: [0, [Validators.required, Validators.min(0)]],
       advanceApplied: [0, [Validators.min(0)]],
       currencyCode: ['', [Validators.required]],
-      paymentMethod: ['BANK_TRANSFER'],
+      payment: [{ kind: 'BANK_TRANSFER', code: null } as PaymentStatement],
       reference: [''],
       branchId: [null as string | null],
       lines: this.fb.array([]),
@@ -420,6 +425,7 @@ export class CustomerReceiptFormPage implements OnInit {
 
     this.saving.set(true);
     const raw = this.form.getRawValue();
+    const payment = this.payments.stated(raw.payment);
 
     this.receipts
       .create({
@@ -429,7 +435,8 @@ export class CustomerReceiptFormPage implements OnInit {
         amountReceived: Number(raw.amountReceived),
         advanceApplied: drawn || undefined,
         currencyCode: raw.currencyCode,
-        paymentMethod: raw.paymentMethod,
+        paymentMethod: payment.kind,
+        paymentMethodCode: payment.code ?? undefined,
         reference: raw.reference || undefined,
         branchId: raw.branchId || undefined,
         lines: (raw.lines as Record<string, number | string>[]).map((line) => ({

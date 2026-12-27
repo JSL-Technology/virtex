@@ -1,3 +1,4 @@
+import type { TenderMethod } from '@virtex/shared/types';
 import type { EntityManager } from 'typeorm';
 import type { SealedFiscalDocument } from './fiscal-regime.types';
 
@@ -34,7 +35,7 @@ export interface TillSaleRecord {
     isService: boolean;
   }>;
   /** What each way of paying contributed, net of change. */
-  settlement: ReadonlyArray<{ method: 'cash' | 'card' | 'transfer' | 'other'; amount: number }>;
+  settlement: ReadonlyArray<{ method: TenderMethod; amount: number }>;
 }
 
 /** A document a till signed by itself, and what it was signed with. */

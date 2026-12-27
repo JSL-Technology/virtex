@@ -1,7 +1,7 @@
 import type { OfflineSigningKit } from '@virtex/shared/offline-signing';
 import type { OfflineHolding } from '../domain/offline-sale';
 import { Injectable, inject } from '@angular/core';
-import { CashCountLine, Consent, ScaleLabelLayout } from '@virtex/shared/types';
+import { CashCountLine, Consent, ScaleLabelLayout, type TenderMethod } from '@virtex/shared/types';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -116,8 +116,6 @@ export interface PosShift {
   openedAt: string;
   closedAt?: string | null;
 }
-
-export type TenderMethod = 'cash' | 'card' | 'transfer' | 'other';
 
 /** One tender of a sale. */
 export interface PosPayment {

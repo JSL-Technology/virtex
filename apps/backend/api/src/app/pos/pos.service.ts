@@ -58,7 +58,8 @@ import type { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { fiscalDate } from '../shared/fiscal-clock';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 // Payment methods that put money in the drawer, and the tender methods a report breaks takings down by.
-import { CASH_METHODS, TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
+import type { TenderMethod } from '@virtex/shared/types';
+import { CASH_METHODS, tenderBreakdown } from './pos-sale-fiscal-document';
 import { bpsAsPercent, exceedsCashierDiscountLimit } from './till-discounts';
 import { replaceScaleLabelFormats, scaleLabelFormatsOf, type ScaleLabelFormat } from './pos-scale-labels';
 import type { ScaleLabelFormatDto } from './dto/scale-label-format.dto';

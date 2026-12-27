@@ -19,6 +19,8 @@ import { numericTransformer, numericTransformerNotNull, numericTransformerWithDe
 import { roundToCurrency } from '../../common/money';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 import { ADJUSTMENT_REASONS, type AdjustmentReason } from '../../markets';
+import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind } from '@virtex/shared/types';
+import { oneOf } from '../../common/database/one-of';
 
 export enum InvoiceStatus {
   /** Prepared but not issued. Carries NO fiscal number and is not posted to the ledger. */
@@ -80,30 +82,13 @@ export enum InvoiceType {
   DEBIT_NOTE = 'DEBIT_NOTE',
 }
 
-/**
- * How the document is settled. The two-letter values are the product's own; the DGII code they map
- * to lives in `einvoicing/regimes/do/dgii-catalogues.ts`, because the same commercial concept carries
- * different codes in different regimes.
- */
-export enum PaymentMethod {
-  CASH = 'CASH',
-  CHECK = 'CHECK',
-  CREDIT_CARD = 'CREDIT_CARD',
-  DEBIT_CARD = 'DEBIT_CARD',
-  CREDIT = 'CREDIT',
-  BANK_TRANSFER = 'BANK_TRANSFER',
-  GIFT_CARD = 'GIFT_CARD',
-  SWAP = 'SWAP',
-  OTHER = 'OTHER',
-}
-
 @Index('IDX_invoices_org_branch', ['organizationId', 'branchId'])
 @Check('CHK_invoices_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'invoices' })
 @Check('CHK_invoices_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Check(
   'CHK_invoices_adjustment_reason',
-  `"adjustment_reason" IS NULL OR "adjustment_reason" IN (${ADJUSTMENT_REASONS.map((reason) => `'${reason}'`).join(', ')})`,
+  `"adjustment_reason" IS NULL OR ${oneOf('adjustment_reason', ADJUSTMENT_REASONS)}`,
 )
 @Check('CHK_invoices_document_discount_rate', `"document_discount_rate" >= 0 AND "document_discount_rate" < 1`)
 @Check('CHK_invoices_service_charge_rate', `"service_charge_rate" >= 0 AND "service_charge_rate" <= 0.5`)
@@ -532,10 +517,10 @@ export class Invoice {
   @Column({
     name: 'payment_method',
     type: 'enum',
-    enum: PaymentMethod,
-    default: PaymentMethod.CASH,
+    enum: PAYMENT_SETTLEMENT_KINDS,
+    default: 'CASH',
   })
-  paymentMethod: PaymentMethod;
+  paymentMethod: PaymentSettlementKind;
 
   /**
    * Which of the company's payment methods (`payment_methods.code`) it was paid with — «ZELLE»,

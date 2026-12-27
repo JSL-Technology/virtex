@@ -46,6 +46,8 @@ import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type Agi
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
+import { bringsMoney } from '@virtex/shared/types';
+import { statedPayment } from '../treasury/contracts/payment-method.contract';
 
 /**
  * Collections from customers.
@@ -207,6 +209,12 @@ export class CustomerPaymentsService {
         manager,
       );
 
+      // A receipt lands in a bank account, so a transfer is what one that says nothing was.
+      const paidWith = await statedPayment(manager, organizationId, dto, 'BANK_TRANSFER');
+      if (!bringsMoney(paidWith.kind)) {
+        throw new BadRequestError('customers.receipt_method_brings_no_money', { code: paidWith.code ?? paidWith.kind });
+      }
+
       const lines = dto.lines ?? [];
       // The invoices being settled, locked in id order before their balances are read. Without the
       // lock, four concurrent receipts of 118 against one invoice of 118 all read "118 due" and all
@@ -236,7 +244,8 @@ export class CustomerPaymentsService {
           paymentDate: toIsoDate(dto.paymentDate) as unknown as Date,
           bankAccountId: dto.bankAccountId,
           reference: dto.reference ?? null,
-          paymentMethod: dto.paymentMethod,
+          paymentMethod: paidWith.kind,
+          paymentMethodCode: paidWith.code,
           currencyCode,
           exchangeRate: receiptRate,
           totalAmount: dto.amountReceived,

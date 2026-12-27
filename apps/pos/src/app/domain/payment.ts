@@ -1,8 +1,9 @@
 import type { PosPayment } from '../core/pos-api.service';
 import { round2 } from './money';
+import type { TenderMethod } from '@virtex/shared/types';
 
 /** How the customer pays: one tender, or a card part plus a cash part. */
-export type PayMethod = 'cash' | 'card' | 'transfer' | 'mixed';
+export type PayMethod = Exclude<TenderMethod, 'other'> | 'mixed';
 
 export interface TenderDraft {
   method: PayMethod;

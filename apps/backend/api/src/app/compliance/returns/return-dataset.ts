@@ -15,7 +15,7 @@ import type {
   WithholdingPartyType,
 } from '../../markets/contracts';
 import { creditNoteRefundsTax, marketFor } from '../../markets';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, neverFiled, PaymentMethod } from '../../invoices/entities/invoice.entity';
+import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, neverFiled } from '../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
@@ -30,6 +30,7 @@ import type { PurchaseFiscalDocument } from '../../contracts/fiscal-records/purc
 import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { convert, roundAmount } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { TENDER_METHODS, TENDER_SETTLEMENT, type PaymentSettlementKind } from '@virtex/shared/types';
 
 /** What one period's dataset is built for. */
 export interface ReturnDatasetScope {
@@ -274,8 +275,8 @@ export class ReturnDatasetFactory {
         ? row.payments
         : [{ method: row.payment_method ?? 'cash', amount: Number(row.total) + Number(row.change_due) }];
       for (const payment of payments) {
-        const method = (['cash', 'card', 'transfer'] as const).find((m) => m === payment.method) ?? 'other';
-        settlement[method] += Number(payment.amount);
+        const tender = TENDER_METHODS.find((method) => method === payment.method) ?? 'other';
+        settlement[SETTLEMENT_COLUMN[TENDER_SETTLEMENT[tender]]] += Number(payment.amount);
       }
       // Change always comes out of the cash tendered.
       settlement.cash = Math.max(0, settlement.cash - Number(row.change_due));
@@ -483,7 +484,7 @@ export class ReturnDatasetFactory {
       withheld_on: string;
       income_tax: string;
       tax: string;
-      method: string;
+      method: PaymentSettlementKind;
       reference: string | null;
       bank_name: string | null;
     }> = await this.dataSource.manager.query(
@@ -520,7 +521,7 @@ export class ReturnDatasetFactory {
       withheldOn: row.withheld_on,
       incomeTaxWithheld: Number(row.income_tax),
       taxWithheld: Number(row.tax),
-      method: RECEIPT_METHOD[row.method] ?? 'OTHER',
+      method: row.method,
       reference: row.reference,
       bankName: row.bank_name,
     }));
@@ -662,6 +663,19 @@ const NO_SETTLEMENT: ReturnSettlement = Object.freeze({
   other: 0,
 });
 
+/** The column of each way a payment settles. A cheque goes with the transfers, as the 607 puts them. */
+const SETTLEMENT_COLUMN: Readonly<Record<PaymentSettlementKind, keyof ReturnSettlement>> = {
+  CASH: 'cash',
+  CHECK: 'transfer',
+  BANK_TRANSFER: 'transfer',
+  CREDIT_CARD: 'card',
+  DEBIT_CARD: 'card',
+  CREDIT: 'credit',
+  GIFT_CARD: 'giftCard',
+  SWAP: 'swap',
+  OTHER: 'other',
+};
+
 /**
  * How the document was settled, split across the methods the product records.
  *
@@ -673,24 +687,7 @@ export function settlementOf(invoice: Pick<Invoice, 'total' | 'consideration' | 
   // A delivery free of charge was paid by no method (F-07). The 607 has no column for it, so it is
   // «otras formas de venta» — never cash or credit, which would declare a payment nobody made.
   if (invoice.consideration === 'GRATUITOUS') return { ...NO_SETTLEMENT, other: amount };
-  switch (invoice.paymentMethod) {
-    case PaymentMethod.CASH:
-      return { ...NO_SETTLEMENT, cash: amount };
-    case PaymentMethod.CHECK:
-    case PaymentMethod.BANK_TRANSFER:
-      return { ...NO_SETTLEMENT, transfer: amount };
-    case PaymentMethod.CREDIT_CARD:
-    case PaymentMethod.DEBIT_CARD:
-      return { ...NO_SETTLEMENT, card: amount };
-    case PaymentMethod.CREDIT:
-      return { ...NO_SETTLEMENT, credit: amount };
-    case PaymentMethod.GIFT_CARD:
-      return { ...NO_SETTLEMENT, giftCard: amount };
-    case PaymentMethod.SWAP:
-      return { ...NO_SETTLEMENT, swap: amount };
-    default:
-      return { ...NO_SETTLEMENT, other: amount };
-  }
+  return { ...NO_SETTLEMENT, [SETTLEMENT_COLUMN[invoice.paymentMethod]]: amount };
 }
 
 /**
@@ -823,16 +820,6 @@ export function spanPeriod(year: number, month: number, months: number): ReturnP
   const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   return months === 1 ? { year, month, from, to } : { year, month, from, to, months };
 }
-
-/** How a receipt was paid, in the words a return reads. */
-const RECEIPT_METHOD: Readonly<Record<string, ReturnWithholdingSuffered['method']>> = {
-  BANK_TRANSFER: 'TRANSFER',
-  CHECK: 'CHECK',
-  CASH: 'CASH',
-  CREDIT_CARD: 'CARD',
-  DEBIT_CARD: 'CARD',
-};
-
 
 /** An invoice line, as a return reads it: its base and tax in the books' currency at the document's rate. */
 function invoiceLine(line: InvoiceLineItem, exchangeRate = 1): ReturnSalesLine {

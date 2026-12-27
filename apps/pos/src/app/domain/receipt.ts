@@ -1,5 +1,5 @@
 import { multiplyAmount } from '@virtex/shared/money';
-import { terminalDisplayName } from '@virtex/shared/types';
+import { terminalDisplayName, TENDER_METHODS } from '@virtex/shared/types';
 import {
   escapeHtml,
   printDocumentHtml,
@@ -13,7 +13,6 @@ import type {
   PosSale,
   PosSaleReturn,
   ShiftReport,
-  TenderMethod,
 } from '../core/pos-api.service';
 import { round2 } from './money';
 
@@ -289,8 +288,6 @@ export function returnReceiptHtml(saleReturn: PosSaleReturn, sale: PosSale, head
   return printDocumentHtml(returnReceiptDocument(saleReturn, sale, header, f));
 }
 
-const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
-
 /** The X report (open shift) or Z report (closed shift), for the drawer's paper trail. */
 export function shiftReportDocument(report: ShiftReport, header: ReceiptHeader, f: PrintFormat): PrintDocument {
   const shift = report.shift;
@@ -337,7 +334,7 @@ export function shiftReportDocument(report: ShiftReport, header: ReceiptHeader, 
       ],
     },
     { kind: 'rule' },
-    { kind: 'rows', rows: METHODS.map((method) => row(f.t('pos.pay.method.' + method), f.money(report.byMethod[method] ?? 0))) },
+    { kind: 'rows', rows: TENDER_METHODS.map((method) => row(f.t('pos.pay.method.' + method), f.money(report.byMethod[method] ?? 0))) },
     { kind: 'rule' },
     { kind: 'rows', rows: balance },
     // The drawer as it was counted, note by note, at opening and at closing (V5).

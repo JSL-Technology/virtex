@@ -21,8 +21,9 @@ import {
 import { Type } from 'class-transformer';
 import { OmitType } from '@nestjs/mapped-types';
 import { TaxTreatment } from '../entities/invoice-line-item.entity';
-import { INVOICE_CONSIDERATIONS, InvoiceConsideration, PaymentMethod } from '../entities/invoice.entity';
+import { INVOICE_CONSIDERATIONS, InvoiceConsideration } from '../entities/invoice.entity';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind } from '@virtex/shared/types';
 
 export class InvoiceLineDto {
   /**
@@ -183,9 +184,9 @@ export class CreateInvoiceDto {
   @IsOptional()
   withholdingOverrideReason?: string;
 
-  @IsEnum(PaymentMethod)
+  @IsIn(PAYMENT_SETTLEMENT_KINDS, { message: 'validation.constraints.is_in' })
   @IsOptional()
-  paymentMethod?: PaymentMethod;
+  paymentMethod?: PaymentSettlementKind;
 
   /**
    * `GRATUITOUS` for a delivery free of charge — a sample, a gift — where the company's market
@@ -198,7 +199,7 @@ export class CreateInvoiceDto {
 
   /**
    * One of the company's payment methods (`ACH`, `ZELLE`, `01`), by code. When present it decides
-   * the settlement kind as well — see `InvoicesService.resolvePaymentMethod`.
+   * the settlement kind as well — see `statedPayment`.
    */
   @IsString()
   @IsOptional()

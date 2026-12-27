@@ -59,3 +59,40 @@ La invitación, con la API en marcha y un token inventado:
 **Prueba.** `member-access.contract.spec.ts` y `workflow-directory.service.spec.ts`, contra la base, con cinco personas: quien vende en A y administra B no decide nada en A; quien está suspendido o bloqueado no cuenta; quien suma los dos permisos con dos roles es administrador; el motor de flujos da la misma respuesta. `subsidiary-link.spec.ts`: un rol llamado ADMINISTRATOR que solo mira facturas ya no puede entregar la empresa.
 
 **Control.** `verify:role-scope`, dentro de `verify:security`.
+
+## FU-34 · La forma de pago de un recibo
+
+**Al ir a corregirlo apareció más.** No eran dos listas: la forma de pago estaba declarada en nueve sitios.
+
+| Dónde | Qué era |
+|---|---|
+| `invoices/entities/invoice.entity.ts`, `customers/entities/customer-payment.entity.ts` | Dos enumeraciones con el mismo nombre y distintas palabras |
+| `markets/contracts/payments.ts` | La lista del catálogo |
+| `compliance/returns/return-dataset.ts` | Dos traducciones: de recibo a factura y de factura a casilla |
+| `einvoicing/regimes/do/dgii-catalogues.ts` y `libs/shared/ecf` | La tabla de códigos de la DGII, una para la factura y otra para la caja |
+| `core/services/invoices.ts`, `core/services/customer-receipts.ts`, `core/api/payment-methods.service.ts` | Las tres listas del cliente web |
+
+Las formas de pago de la caja estaban además repetidas en la API y en `apps/pos`, y cada pantalla tenía sus propios rótulos.
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Añadir `CHEQUE` a la tabla de traducción habría arreglado el 623 y dejado dos vocabularios. Ahora hay una lista y ninguna traducción: el recibo guarda las mismas palabras que la factura.
+- *¿Quién es el dueño?* `payment-methods.contract.ts` (`libs/shared/types`) dice cómo se puede pagar, y Tesorería (`treasury/contracts/payment-method.contract.ts`), cuáles son los métodos de cada empresa y cuáles valen.
+- *¿Qué impide que vuelva?* El compilador: los códigos de la DGII y las columnas de las declaraciones son `Record` sobre la lista, así que una forma de pago nueva no compila hasta que cada uno diga qué hace con ella. Y la base, que solo admite esas palabras.
+- *¿Se puede desplegar sin parar?* Sí. La migración traduce lo guardado, y durante una versión un disparador traduce lo que escriba la anterior. Su retirada está apuntada en `tools/db/awaiting-removal.json`.
+
+**Qué cambió**
+- Un recibo dice cómo se pagó con las palabras de la factura, y puede nombrar el método de la empresa (`payment_method_code`), igual que ella.
+- La factura y el recibo usan el mismo campo, `vx-payment-method`. Ofrece los métodos de la empresa donde el país deja configurarlos, y las clases de pago donde los fija la autoridad: en República Dominicana, el código 02 junta cheque y transferencia, y el 623 pregunta cuál fue.
+- Un recibo no admite «a crédito», «bono» ni «permuta», porque no traen dinero: tampoco cuando lo dice el método de la empresa.
+- Un método retirado o desconocido se rechaza con la misma frase en la factura, en el recibo y en el comprobante de compra propio.
+- El contrato público del recibo cambia `CHEQUE` y `CARD` por `CHECK`, `CREDIT_CARD` y `DEBIT_CARD`, y añade `methodCode`. Las tarjetas ya guardadas pasan a crédito: no se sabía de cuál eran.
+
+**Prueba**
+
+![El recibo, con las palabras de la factura](capturas/fuv-cobro-con-cheque.png)
+
+Registrado así en vivo, el recibo queda guardado como `CHECK`.
+
+`dgii-reports.integration.spec.ts`: una retención del Estado cobrada con cheque sale en el 623, con «Cheque» en su columna. `customer-payments.spec.ts`, contra la base: el método de la empresa manda sobre lo que diga la petición; el desconocido, el retirado y el que no trae dinero se rechazan; `CHEQUE` y `CARD`, escritos como lo hacía la versión anterior, quedan traducidos.
+
+**Control.** Los `Record` del compilador y `payment-method.integration.spec.ts`, que compara la lista con las tres que guarda la base (el catálogo, los recibos y las facturas).

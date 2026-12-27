@@ -1,5 +1,5 @@
 import { EntityManager } from 'typeorm';
-import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
+import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
 import { computeDocument } from '../../../invoices/sales-tax.engine';
 import { DgiiRegimeAdapter } from './dgii.adapter';
@@ -127,7 +127,7 @@ describe('the e-CF declares exactly what the invoice engine recorded', () => {
       customerTaxId: '101234563',
       issueDate: '2026-12-13',
       dueDate: '2026-12-13',
-      paymentMethod: PaymentMethod.CASH,
+      paymentMethod: 'CASH',
       currencyCode: basket.currencyCode,
       exchangeRate: basket.exchangeRate,
       subtotal: doc.subtotal,

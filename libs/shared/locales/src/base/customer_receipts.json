@@ -209,31 +209,6 @@
     "en": "Unapplied",
     "pt": "Não aplicado"
   },
-  "customer_receipts.method.bank_transfer": {
-    "es": "Transferencia",
-    "en": "Transfer",
-    "pt": "Transferência"
-  },
-  "customer_receipts.method.card": {
-    "es": "Tarjeta",
-    "en": "Card",
-    "pt": "Cartão"
-  },
-  "customer_receipts.method.cash": {
-    "es": "Efectivo",
-    "en": "Cash",
-    "pt": "Dinheiro"
-  },
-  "customer_receipts.method.cheque": {
-    "en": "Check",
-    "es": "Cheque",
-    "pt": "Cheque"
-  },
-  "customer_receipts.method.other": {
-    "es": "Otro",
-    "en": "Other",
-    "pt": "Outro"
-  },
   "customer_receipts.status.posted": {
     "es": "Contabilizado",
     "en": "Posted",

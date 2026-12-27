@@ -1,6 +1,7 @@
+import { ECF_PAYMENT_FORMS } from '@virtex/shared/ecf';
 import { loadDgiiSchema, ECF_TYPES, ecfSchemaName } from './dgii-xsd';
 import { DGII_TERRITORIAL_CODES } from './dgii-territorial-codes';
-import { DGII_PAYMENT_FORMS, municipalityCode, provinceCode, unitOfMeasureCode } from './dgii-catalogues';
+import { municipalityCode, provinceCode, unitOfMeasureCode } from './dgii-catalogues';
 
 /**
  * The coded catalogues against the DGII's own enumerations. The previous ones were transcribed by
@@ -61,6 +62,6 @@ describe('DGII catalogues', () => {
 
   it('sends only payment-form codes the schema enumerates', () => {
     const allowed = new Set(enumeration('FormaPagoType'));
-    for (const code of Object.values(DGII_PAYMENT_FORMS)) expect(allowed.has(String(Number(code)))).toBe(true);
+    for (const code of Object.values(ECF_PAYMENT_FORMS)) expect(allowed.has(String(Number(code)))).toBe(true);
   });
 });

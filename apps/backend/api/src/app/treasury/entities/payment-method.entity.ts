@@ -9,9 +9,9 @@ import {
 } from 'typeorm';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-import type { PaymentSettlementKind } from '../../markets';
 import { NameTranslationsCheck, NameTranslationsColumn } from '../../common/database/name-translations.column';
-import type { LocalizedName } from '@virtex/shared/types';
+import { PAYMENT_SETTLEMENT_KINDS, type LocalizedName, type PaymentSettlementKind } from '@virtex/shared/types';
+import { oneOf } from '../../common/database/one-of';
 
 /**
  * A way the company is paid or pays: cash, ACH, Zelle, a DGII «forma de pago».
@@ -44,10 +44,7 @@ import type { LocalizedName } from '@virtex/shared/types';
 @Entity({ name: 'payment_methods' })
 @NameTranslationsCheck('payment_methods')
 @Index('UQ_payment_methods_org_code', ['organizationId', 'code'], { unique: true })
-@Check(
-  'CHK_payment_methods_kind',
-  `"kind" IN ('CASH','CHECK','CREDIT_CARD','DEBIT_CARD','CREDIT','BANK_TRANSFER','GIFT_CARD','SWAP','OTHER')`,
-)
+@Check('CHK_payment_methods_kind', oneOf('kind', PAYMENT_SETTLEMENT_KINDS))
 export class PaymentMethod {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_payment_methods' })
   id: string;

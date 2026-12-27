@@ -1,3 +1,5 @@
+import { RECEIPT_SETTLEMENT_KINDS, type ReceiptSettlementKind } from '@virtex/shared/types';
+import { oneOf } from '../../common/database/one-of';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -22,14 +24,6 @@ export enum CustomerPaymentStatus {
   VOID = 'VOID',
 }
 
-export enum PaymentMethod {
-  CASH = 'CASH',
-  BANK_TRANSFER = 'BANK_TRANSFER',
-  CHEQUE = 'CHEQUE',
-  CARD = 'CARD',
-  OTHER = 'OTHER',
-}
-
 /**
  * Money received from a customer.
  *
@@ -44,6 +38,7 @@ export enum PaymentMethod {
  * be applied, to the cent, against invoices that already existed.
  */
 @Index('IDX_customer_payments_org_branch', ['organizationId', 'branchId'])
+@Check('CHK_customer_payments_payment_method', oneOf('payment_method', RECEIPT_SETTLEMENT_KINDS))
 @Check('CHK_customer_payments_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'customer_payments' })
 @Index('IDX_customer_payments_org_date', ['organizationId', 'paymentDate'])
@@ -118,13 +113,13 @@ export class CustomerPayment {
   @Column({ type: 'varchar', length: 120, nullable: true })
   reference: string | null;
 
-  @Column({
-    name: 'payment_method',
-    type: 'enum',
-    enum: PaymentMethod,
-    default: PaymentMethod.BANK_TRANSFER,
-  })
-  paymentMethod: PaymentMethod;
+  /** How it settled, in the words every document uses; the State's withholdings declare it (DO: 623). */
+  @Column({ name: 'payment_method', type: 'varchar', length: 20, default: 'BANK_TRANSFER' })
+  paymentMethod: ReceiptSettlementKind;
+
+  /** Which of the company's payment methods (`payment_methods.code`) it was: «ZELLE». Null where only the kind was stated. */
+  @Column({ name: 'payment_method_code', type: 'varchar', length: 20, nullable: true })
+  paymentMethodCode: string | null;
 
   // Stated by every writer, never assumed (migration DocumentCurrencyWithoutDefault).
   @Column({ name: 'currency_code', length: 3 })

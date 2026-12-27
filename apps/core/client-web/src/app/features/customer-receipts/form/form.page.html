@@ -84,15 +84,9 @@
         <small class="field-hint">{{ 'customer_receipts.form.bank_account_decides_currency' | translate }}</small>
       </label>
 
-      <label class="field">
+      <label class="field" for="paymentMethod">
         <span>{{ 'customer_receipts.form.payment_method' | translate }}</span>
-        <select formControlName="paymentMethod">
-          <option value="BANK_TRANSFER">{{ 'customer_receipts.method.bank_transfer' | translate }}</option>
-          <option value="CASH">{{ 'customer_receipts.method.cash' | translate }}</option>
-          <option value="CHEQUE">{{ 'customer_receipts.method.cheque' | translate }}</option>
-          <option value="CARD">{{ 'customer_receipts.method.card' | translate }}</option>
-          <option value="OTHER">{{ 'customer_receipts.method.other' | translate }}</option>
-        </select>
+        <vx-payment-method inputId="paymentMethod" formControlName="payment" [choices]="payments" />
       </label>
 
       <label class="field">

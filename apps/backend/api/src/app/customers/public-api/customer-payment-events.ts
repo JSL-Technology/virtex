@@ -1,10 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { EntityManager } from 'typeorm';
+import { RECEIPT_SETTLEMENT_KINDS, type ReceiptSettlementKind } from '@virtex/shared/types';
 import { toIsoDate } from '../../common/dates';
 import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
 import { publishIntegrationEvent } from '../../shared/integration-events/publish-integration-event';
 import { CustomerPaymentLine } from '../entities/customer-payment-line.entity';
-import { CustomerPayment, CustomerPaymentStatus, PaymentMethod } from '../entities/customer-payment.entity';
+import { CustomerPayment, CustomerPaymentStatus } from '../entities/customer-payment.entity';
 
 const nullableText = { type: String, nullable: true } as const;
 
@@ -44,8 +45,11 @@ export class PublicCustomerPayment {
   @ApiProperty({ type: String, format: 'date', example: '2027-01-15' })
   paymentDate: string;
 
-  @ApiProperty({ enum: PaymentMethod, enumName: 'CustomerPaymentMethod' })
-  method: PaymentMethod;
+  @ApiProperty({ enum: RECEIPT_SETTLEMENT_KINDS, enumName: 'CustomerPaymentMethod', description: 'How it settled.' })
+  method: ReceiptSettlementKind;
+
+  @ApiProperty({ ...nullableText, description: 'Which of the company’s own payment methods it was, by its code, where the company named it.' })
+  methodCode: string | null;
 
   @ApiProperty({ ...nullableText, description: 'The transfer’s or cheque’s own number.' })
   reference: string | null;
@@ -77,6 +81,7 @@ export function publishPaymentEvent(manager: EntityManager, type: 'customer_paym
       customerId: payment.customerId,
       paymentDate: toIsoDate(payment.paymentDate),
       method: payment.paymentMethod,
+      methodCode: payment.paymentMethodCode ?? null,
       reference: payment.reference ?? null,
       currency: payment.currencyCode,
       amount: Number(payment.totalAmount),

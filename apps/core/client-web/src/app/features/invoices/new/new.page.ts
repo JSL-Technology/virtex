@@ -1,5 +1,5 @@
 import { AuthService } from '../../../core/services/auth';
-import { Consent, TransitionPreview } from '@virtex/shared/types';
+import { Consent, TransitionPreview, type PaymentStatement } from '@virtex/shared/types';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
@@ -53,7 +53,7 @@ import { VxTabsComponent, VxTab } from '../../../shared/components/tabs';
 import { VxDateFieldComponent, dateOrder } from '../../../shared/components/date';
 import { PercentInputDirective } from '../../../shared/directives/percent-input.directive';
 import { CountryPackService } from '../../../core/api/country-pack.service';
-import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payment-methods.service';
+import { VxPaymentMethodComponent, paymentChoices } from '../../../shared/components/payment-method';
 import { VxFiscalFieldsComponent, answeredFiscalFields, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
@@ -96,7 +96,7 @@ import { OpensDirective } from '../../../shared/components/record-link';
     VxBranchPickerComponent,
     ...VX_SELECT,
     CustomerQuickCreateComponent,
-    ...VX_FORM_A11Y, VxAmountComponent, VxTabsComponent, VxDateFieldComponent],
+    ...VX_FORM_A11Y, VxAmountComponent, VxTabsComponent, VxDateFieldComponent, VxPaymentMethodComponent],
   templateUrl: './new.page.html',
   styleUrls: ['./new.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -124,7 +124,8 @@ export class NewInvoicePage implements OnInit {
   private currenciesService = inject(CurrenciesService);
   private notificationService = inject(NotificationService);
   private readonly countryPack = inject(CountryPackService);
-  private readonly paymentMethodsService = inject(PaymentMethodsService);
+  /** What the document can say it is paid with: the company's own methods, or the kinds of payment. */
+  protected readonly payments = paymentChoices();
   private readonly priceListsApi = inject(PriceListsService);
   /** Lines whose price follows the price list; see `repriceLines`. */
   private readonly repriceRequests = new Subject<void>();
@@ -145,9 +146,6 @@ export class NewInvoicePage implements OnInit {
   readonly fiscalNumbering = this.countryPack.fiscalNumbering;
   /** The market has no authority numbering at all: the document is numbered internally, and that is complete. */
   readonly numberedInternally = computed(() => this.countryPack.pack()?.documents.fiscalNumbering === false);
-  /** The company keeps its own payment methods (ACH, Zelle…) rather than the authority's fixed list. */
-  readonly ownPaymentMethods = computed(() => this.countryPack.pack()?.paymentMethods.catalogue === 'EDITABLE');
-  readonly paymentMethods = signal<PaymentMethodRow[]>([]);
   /** The rate is determined from the buyer's state, not chosen per line (US sales tax). */
   readonly taxByDestination = computed(() => this.context()?.taxModel === 'BY_JURISDICTION');
   readonly registeredJurisdictions = computed(() => this.context()?.registeredJurisdictions ?? []);
@@ -312,9 +310,7 @@ export class NewInvoicePage implements OnInit {
       // empty answer declares the company's (audit 2026-12-13, F-06).
       fiscalAttributes: this.fb.group({}),
       gratuitous: [false],
-      paymentMethod: ['CASH'],
-      // The company's own method, by code, in a market where it keeps its own list.
-      paymentMethodCode: [''],
+      payment: [{ kind: 'CASH', code: null } as PaymentStatement],
       documentDiscountRate: [0, [Validators.min(0), Validators.max(0.99)]],
       serviceChargeRate: [0, [Validators.min(0), Validators.max(0.5)]],
       taxWithholdingRate: [0, [Validators.min(0), Validators.max(1)]],
@@ -341,7 +337,6 @@ export class NewInvoicePage implements OnInit {
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value: boolean) => this.applyGratuitous(Boolean(value)));
     this.loadContext();
-    this.loadPaymentMethods();
     //  Los clientes ya NO se descargan enteros al abrir: el campo los busca en el servidor. Ver
     //  `searchCustomers` más abajo.
     this.currenciesService.getCurrencies().pipe(leaveToWindow()).subscribe((data) => this.currencies.set(data));
@@ -484,34 +479,6 @@ export class NewInvoicePage implements OnInit {
     });
   }
 
-  /**
-   * The company's active payment methods, for a market where it keeps its own.
-   *
-   * Choosing one also sets the settlement kind (`paymentMethod`) the server and the e-invoicing
-   * adapters read, so the two controls cannot disagree.
-   */
-  private loadPaymentMethods(): void {
-    this.paymentMethodsService.active().subscribe({
-      next: (methods) => {
-        this.paymentMethods.set(methods);
-        this.syncPaymentMethod();
-      },
-      error: () => this.paymentMethods.set([]),
-    });
-    this.invoiceForm
-      .get('paymentMethodCode')!
-      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((code: string) => {
-        const method = this.paymentMethods().find((row) => row.code === code);
-        if (method) this.invoiceForm.get('paymentMethod')!.setValue(method.kind, { emitEvent: false });
-      });
-  }
-
-  /** Whether the list of the company's own methods drives the payment-method field. */
-  protected usesOwnPaymentMethods(): boolean {
-    return this.ownPaymentMethods() && this.paymentMethods().length > 0;
-  }
-
   // ── El cliente ─────────────────────────────────────────────────────────────
   /**
    * The customers this form has seen, by id.
@@ -630,24 +597,13 @@ export class NewInvoicePage implements OnInit {
    * it; until then it says what the due date says.
    */
   private syncPaymentMethod(): void {
-    const control = this.invoiceForm.get('paymentMethod');
-    if (!control || control.dirty || this.paymentMethodChosen) return;
-    const { issueDate, dueDate, paymentMethod } = this.invoiceForm.getRawValue();
-    const method = dueDate && issueDate && dueDate > issueDate ? 'CREDIT' : 'CASH';
-
-    // With the company's own methods, the same rule picks the first of the right kind («On account»
-    // for a credit sale, «Cash» for one paid on the spot) until the person chooses.
-    const codeControl = this.invoiceForm.get('paymentMethodCode');
-    if (this.usesOwnPaymentMethods() && codeControl && !codeControl.dirty && !this.paymentMethodChosen) {
-      const current = this.paymentMethods().find((row) => row.code === codeControl.value);
-      if (current && current.kind !== 'CASH' && current.kind !== 'CREDIT') return;
-      const match = this.paymentMethods().find((row) => row.kind === method);
-      if (match && match.code !== codeControl.value) codeControl.setValue(match.code);
-      return;
-    }
-
-    if (paymentMethod !== 'CASH' && paymentMethod !== 'CREDIT') return;
-    if (method !== paymentMethod) control.setValue(method, { emitEvent: false });
+    const control = this.invoiceForm.get('payment')!;
+    if (control.dirty || this.paymentMethodChosen) return;
+    const { issueDate, dueDate, payment } = this.invoiceForm.getRawValue();
+    // A copied invoice keeps a method its dates do not imply.
+    if (payment.kind !== 'CASH' && payment.kind !== 'CREDIT') return;
+    const kind = dueDate && issueDate && dueDate > issueDate ? 'CREDIT' : 'CASH';
+    if (kind !== payment.kind) control.setValue({ kind, code: null }, { emitEvent: false });
   }
 
   /** A draft being edited already carries the method someone chose; the dates no longer pick it. */
@@ -712,8 +668,7 @@ export class NewInvoicePage implements OnInit {
         dueDate: invoice.dueDate.slice(0, 10),
         currencyCode: invoice.currencyCode,
         branchId: invoice.branchId ?? null,
-        paymentMethod: invoice.paymentMethod,
-        paymentMethodCode: invoice.paymentMethodCode ?? '',
+        payment: { kind: invoice.paymentMethod, code: invoice.paymentMethodCode ?? null },
         documentDiscountRate: invoice.documentDiscountRate ?? 0,
         serviceChargeRate: invoice.serviceChargeRate ?? 0,
         //  Sin excepción, la retención es la del régimen: no se envía tasa y el servidor la resuelve.
@@ -816,8 +771,7 @@ export class NewInvoicePage implements OnInit {
       this.invoiceForm.patchValue({
         customerId: invoice.customerId,
         currencyCode: invoice.currencyCode,
-        paymentMethod: invoice.paymentMethod,
-        paymentMethodCode: invoice.paymentMethodCode ?? '',
+        payment: { kind: invoice.paymentMethod, code: invoice.paymentMethodCode ?? null },
         notes: `${note} ${invoice.notes ?? ''}`.trim(),
       });
       // What the copied document declared, where it differs from what the company declares now:
@@ -1079,6 +1033,7 @@ export class NewInvoicePage implements OnInit {
   private buildPayload(): CreateInvoiceDto {
     const value = this.invoiceForm.getRawValue();
     const gratuitous = this.gratuitous();
+    const payment = this.payments.stated(value.payment);
     return {
       customerId: value.customerId,
       issueDate: value.issueDate,
@@ -1092,8 +1047,8 @@ export class NewInvoicePage implements OnInit {
       // A delivery free of charge states no payment, discount, charge or withholding: the server
       // refuses each by name rather than drop it.
       consideration: gratuitous ? 'GRATUITOUS' : undefined,
-      paymentMethod: (!gratuitous && value.paymentMethod) || undefined,
-      paymentMethodCode: (!gratuitous && this.usesOwnPaymentMethods() && value.paymentMethodCode) || undefined,
+      paymentMethod: gratuitous ? undefined : payment.kind,
+      paymentMethodCode: (!gratuitous && payment.code) || undefined,
       // A market with no authority numbering has no document type to choose.
       fiscalDocumentType: (!this.numberedInternally() && value.fiscalDocumentType) || undefined,
       fiscalAttributes: nonEmpty(answeredFiscalFields(value.fiscalAttributes)),

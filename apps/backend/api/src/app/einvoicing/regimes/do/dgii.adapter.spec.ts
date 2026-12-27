@@ -2,7 +2,7 @@ import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { ServiceUnavailableError } from '../../../i18n/localized.exception';
-import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
+import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { AuthorityServiceNotOfferedError, FiscalCredentialsRefusedError, FiscalRegimeContext } from '../fiscal-regime.types';
 import { DgiiRegimeAdapter } from './dgii.adapter';
@@ -60,7 +60,7 @@ describe('the DGII regime, as an adapter', () => {
       issueDate: '2026-11-09',
       dueDate: '2026-11-09',
       currencyCode: 'DOP',
-      paymentMethod: PaymentMethod.CASH,
+      paymentMethod: 'CASH',
       type: InvoiceType.INVOICE,
       tax: 180,
       total: 1180,
@@ -275,7 +275,7 @@ describe('the DGII regime, as an adapter', () => {
       ...context,
       invoice: invoice({
         fiscalNumber: 'E320000000002', fiscalDocumentType: 'E32',
-        consideration: 'GRATUITOUS', paymentMethod: PaymentMethod.OTHER, ...overrides,
+        consideration: 'GRATUITOUS', paymentMethod: 'OTHER', ...overrides,
       }),
     });
     const builtContext = (builder: { build: jest.Mock }) => builder.build.mock.calls[0][0] as EcfBuildContext;
@@ -291,7 +291,7 @@ describe('the DGII regime, as an adapter', () => {
 
     it('stays TipoPago 3 whatever payment method a stale row carries', async () => {
       const { adapter, context, builder } = build();
-      await adapter.build(gift(context, { paymentMethod: PaymentMethod.CREDIT }));
+      await adapter.build(gift(context, { paymentMethod: 'CREDIT' }));
       expect(builtContext(builder)).toMatchObject({ tipoPago: '3', formasPago: undefined, fechaLimitePago: undefined });
     });
 

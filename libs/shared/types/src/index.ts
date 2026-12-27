@@ -21,6 +21,7 @@ export * from './lib/contracts/user-preference.contract';
 export * from './lib/contracts/module-inbox.contract';
 export * from './lib/contracts/notice.contract';
 export * from './lib/contracts/overview.contract';
+export * from './lib/contracts/payment-methods.contract';
 export * from './lib/contracts/plan-features.contract';
 export * from './lib/contracts/product-catalog.contract';
 export * from './lib/contracts/remedy.contract';

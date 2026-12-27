@@ -1,10 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import { Consent, type PaymentSettlementKind, type ReceiptSettlementKind } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 
-export type PaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'CHEQUE' | 'CARD' | 'OTHER';
 export type CustomerPaymentStatus = 'POSTED' | 'VOID';
 
 export interface CustomerReceiptLine {
@@ -33,7 +32,9 @@ export interface CustomerReceipt {
   /** Drawn from what the customer had already paid ahead. */
   advanceAppliedAmount: number;
   status: CustomerPaymentStatus;
-  paymentMethod: PaymentMethod;
+  /** How it settled; `paymentMethodCode` says which of the company's own methods it was, if it said. */
+  paymentMethod: ReceiptSettlementKind;
+  paymentMethodCode: string | null;
   reference: string | null;
   journalEntryId: string | null;
   voidReason: string | null;
@@ -71,7 +72,8 @@ export interface CreateCustomerReceipt {
    */
   advanceApplied?: number;
   currencyCode?: string;
-  paymentMethod?: PaymentMethod;
+  paymentMethod?: PaymentSettlementKind;
+  paymentMethodCode?: string;
   reference?: string;
   /** The collecting branch. Omitted: the person's default branch, else the headquarters. */
   branchId?: string;
