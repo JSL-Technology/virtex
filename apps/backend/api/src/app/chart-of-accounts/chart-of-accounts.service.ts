@@ -22,7 +22,7 @@ import { Ledger } from '../accounting/entities/ledger.entity';
 import { FiscalYear, FiscalYearStatus } from '../accounting/entities/fiscal-year.entity';
 import { toIsoDate } from '../common/dates';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { provisionedBooksLanguage } from '../organizations/contracts/books-language.contract';
+import { organizationBooksLanguage } from '../organizations/contracts/books-language.contract';
 import { JournalEntryLineValuation } from '../journal-entries/entities/journal-entry-line-valuation.entity';
 import { MergeAccountsDto } from './dto/merge-accounts.dto';
 import { AccountHierarchyVersion } from './entities/account-hierarchy-version.entity';
@@ -38,6 +38,7 @@ import {
   mergeTranslations,
   summaryAccountFxSettingsFit,
   type FxTreatment,
+  type LanguageCode,
   type RestatableAccountFacts,
 } from '@virtex/shared/types';
 import { findCurrency } from '../currencies/currency-catalogue';
@@ -355,10 +356,10 @@ export class ChartOfAccountsService {
    * (audit 2026-11-07, I18N-05). Every name used to be stored as `{ es: … }`, so a Brazilian ledger
    * claimed its Portuguese names were Spanish and a reader in Spanish saw them as translations.
    */
-  private static booksLanguage(manager: EntityManager, organizationId: string): Promise<string> {
-    // The opening chart is written before provisioning fixes `books_language`, so the country's
-    // statutory language is the answer until then — the rule the provisioner applies.
-    return provisionedBooksLanguage(manager, organizationId);
+  private static booksLanguage(manager: EntityManager, organizationId: string): Promise<LanguageCode> {
+    // Stated when the company was created, so the opening chart reads the same language as every
+    // later edit (L-9d).
+    return organizationBooksLanguage(manager, organizationId);
   }
 
   /** `1101 · Caja general`: the account as a person reads it, in the books' language. */

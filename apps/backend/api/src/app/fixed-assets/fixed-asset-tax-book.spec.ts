@@ -119,10 +119,9 @@ describeWithDb('fixed-asset categories and the tax book', () => {
   });
 
   /** A company of `country`, its books open from July 2025 to December 2027. */
-  async function company(label: string, country: string | null, fiscalYears: Array<[string, string]> = []): Promise<Company> {
-    const organizationId = await createTestOrganization(db.admin, label);
+  async function company(label: string, country: string, fiscalYears: Array<[string, string]> = []): Promise<Company> {
+    const organizationId = await createTestOrganization(db.admin, label, { country });
     companies.push(organizationId);
-    await db.admin.query(`UPDATE organizations SET country = $2, books_language = 'es' WHERE id = $1`, [organizationId, country]);
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({ organizationId, name: 'Libro principal', currency: 'DOP', isDefault: true, isActive: true }),
     );

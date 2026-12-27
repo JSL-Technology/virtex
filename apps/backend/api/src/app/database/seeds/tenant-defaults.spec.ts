@@ -23,7 +23,7 @@ function recorder() {
   return { runner, statements, into };
 }
 
-const context = (country: string, booksLanguage: string): TenantDefaultsContext => ({
+const context = (country: string, booksLanguage: SeedLanguage): TenantDefaultsContext => ({
   organizationId: '00000000-0000-0000-0000-000000000001',
   country,
   booksLanguage,

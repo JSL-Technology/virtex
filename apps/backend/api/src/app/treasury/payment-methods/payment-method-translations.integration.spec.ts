@@ -24,7 +24,6 @@ describeWithDb('a payment method named in several languages', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'payment-names', { country: 'DO' });
-    await db.admin.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
     // As the DGII's catalogue seeds it: fixed by the authority.
     cashId = (
       await db.admin.query(

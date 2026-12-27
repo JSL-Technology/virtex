@@ -39,8 +39,8 @@ async function main() {
   const stamp = Date.now();
   const email = `shared-${stamp}@example.com`;
 
-  // Each in a market and on its clock (L-9, L-9c), as every company is.
-  const company = { country: 'DO', timezone: 'America/Santo_Domingo' };
+  // Each in a market, on its clock and keeping its books in a language (L-9, L-9c, L-9d), as every company is.
+  const company = { country: 'DO', timezone: 'America/Santo_Domingo', booksLanguage: 'es' as const };
   const orgA = await ds.getRepository(Organization).save({ ...company, legalName: `Cliente A ${stamp}` } as Organization);
   const orgB = await ds.getRepository(Organization).save({ ...company, legalName: `Cliente B ${stamp}` } as Organization);
 

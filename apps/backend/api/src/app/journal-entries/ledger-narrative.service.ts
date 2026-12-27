@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { DEFAULT_LANGUAGE, LanguageCode, normalizeKey } from '@virtex/shared/types';
+import { LanguageCode, normalizeKey } from '@virtex/shared/types';
 import { I18nService } from '../i18n/i18n.service';
-import { Organization } from '../organizations/entities/organization.entity';
+import { organizationBooksLanguage } from '../organizations/contracts/books-language.contract';
 import { LedgerText, NarrativeInput, NarrativeRef } from '../contracts/ledger-posting/ledger-text';
 
 /**
@@ -118,11 +118,10 @@ export class LedgerNarrativeService {
     const cached = this.languages.get(organizationId);
     if (cached) return cached;
 
-    const organization = await manager.findOne(Organization, {
-      where: { id: organizationId },
-      select: ['id', 'booksLanguage'],
-    });
-    const language = organization?.booksLanguage ?? DEFAULT_LANGUAGE;
+    // Kept for as long as this runs: a company's books language does not change once it exists
+    // (`trg_organizations_books_language_fixed`). A company the caller cannot see is an error,
+    // not a Spanish ledger (L-9d).
+    const language = await organizationBooksLanguage(manager, organizationId);
     this.languages.set(organizationId, language);
     return language;
   }

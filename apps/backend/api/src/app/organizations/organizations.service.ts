@@ -32,6 +32,7 @@ import {
   slugifyOrganizationName,
 } from '../shared/tenancy/organization-slug';
 import { isIanaTimeZone, marketTimeZone } from '../shared/fiscal-clock';
+import { marketBooksLanguage } from '../shared/market-defaults';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
 import { PlanChangeReason } from '../saas/plan-change';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
@@ -483,7 +484,11 @@ export class OrganizationsService {
     if (!isIanaTimeZone(timezone)) {
       throw new BadRequestError('organizations.time_zone_unknown', { timeZone: timezone });
     }
-    const attributes: Partial<Organization> = { ...createOrganizationDto, timezone };
+    // The books' language too: its market's unless another is chosen, stated on the row that creates
+    // the company. It was written later, by provisioning, and each module that read it before then
+    // decided what no language meant — Spanish, the country's, or the reader's own (L-9d).
+    const booksLanguage = createOrganizationDto.booksLanguage ?? marketBooksLanguage(createOrganizationDto.country);
+    const attributes: Partial<Organization> = { ...createOrganizationDto, timezone, booksLanguage };
 
     const save = async (m: EntityManager): Promise<Organization> => {
       // El identificador de la URL se asigna AQUÍ, que es el único sitio que crea empresas. La

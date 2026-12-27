@@ -333,7 +333,7 @@ function withRestatementAccounts(
   code: string,
   accounts: AccountTemplateDto[],
   language: BooksLanguage,
-  booksLanguage: BooksLanguage,
+  marketLanguage: BooksLanguage,
 ): AccountTemplateDto[] {
   const declared = marketFor(code).accounting.inflationAccounting?.restatementAccounts ?? [];
   if (declared.length === 0) return accounts;
@@ -351,8 +351,8 @@ function withRestatementAccounts(
         ...account,
         segments: splitCoaCode(code, restatement.code),
         ...groupingCode(code, restatement.code),
-        // The market names it in its books language; in another, it says what it is of.
-        name: language === booksLanguage ? restatement.name : `${LABELS[language].restatementAdjustment}: ${account.name}`,
+        // The market names it in its own language; in another, it says what it is of.
+        name: language === marketLanguage ? restatement.name : `${LABELS[language].restatementAdjustment}: ${account.name}`,
         systemRole: undefined,
         // The target IS the source's restatement: it is never restated by itself.
         isInflationAdjustable: false,
@@ -374,17 +374,21 @@ function withRestatementAccounts(
  * to exist as separate postable accounts, and both have to be named after the tax the market
  * actually levies. The market's `principalTaxName` supplies that name from the same declaration
  * its default taxes are seeded from, so the ledger and the tax list cannot disagree.
+ *
+ * Named in `booksLanguage`, the language of the company it is for: its market's unless the company
+ * chose another when it was created (L-9d). The names the market declares for itself stay in the
+ * market's language either way: they are its institutions' names.
  */
-export function buildCountryCoaTemplate(countryCode: string): AccountTemplateDto[] {
+export function buildCountryCoaTemplate(countryCode: string, booksLanguage: BooksLanguage = booksLanguageOf(countryCode.toUpperCase())): AccountTemplateDto[] {
   const code = countryCode.toUpperCase();
-  const books = booksLanguageOf(code);
-  const plan = planIn(code, books, books);
+  const market = booksLanguageOf(code);
+  const plan = planIn(code, booksLanguage, market);
   // The same plan in every other language the product speaks: whoever reads the screen sees the
   // names in theirs, while the books, the exports and the filings keep the books language. Each
   // account was stored in that one language only, so a US controller of a Dominican company read
   // the interface in English and the whole chart in Spanish.
   for (const language of SUPPORTED_LANGUAGES) {
-    if (language !== books) addTranslations(plan, planIn(code, language, books), language);
+    if (language !== booksLanguage) addTranslations(plan, planIn(code, language, market), language);
   }
   return plan;
 }
@@ -406,12 +410,12 @@ function addTranslations(plan: AccountTemplateDto[], translated: AccountTemplate
 
 /**
  * The plan with its names in `language`. The names a market declares for itself — its payroll
- * institutions, its excise, its service charge, its restatement accounts — are its books
- * language's; in any other, the neutral name of what the account is.
+ * institutions, its excise, its service charge, its restatement accounts — are in the market's own
+ * language (`marketLanguage`); in any other, the neutral name of what the account is.
  */
-function planIn(code: string, language: BooksLanguage, booksLanguage: BooksLanguage): AccountTemplateDto[] {
+function planIn(code: string, language: BooksLanguage, marketLanguage: BooksLanguage): AccountTemplateDto[] {
   const market = marketFor(code);
-  const own = language === booksLanguage;
+  const own = language === marketLanguage;
   const t = LABELS[language];
   const tax = market.taxes.principalTaxName;
 
@@ -516,7 +520,7 @@ function planIn(code: string, language: BooksLanguage, booksLanguage: BooksLangu
       leaf(code, { code: '3150', name: t.openingBalance, role: AccountRole.OPENING_BALANCE_EQUITY }, AccountType.EQUITY, AccountCategory.OWNERS_EQUITY, C),
       leaf(code, { code: '3300', name: t.retained, role: AccountRole.RETAINED_EARNINGS }, AccountType.EQUITY, AccountCategory.RETAINED_EARNINGS, C),
       leaf(code, { code: '3400', name: t.periodResult }, AccountType.EQUITY, AccountCategory.RETAINED_EARNINGS, C),
-    ], language, booksLanguage)),
+    ], language, marketLanguage)),
 
     group(code, '4000', t.revenue, AccountType.REVENUE, AccountCategory.OPERATING_REVENUE, C, [
       leaf(code, { code: '4100', name: t.sales, role: AccountRole.SALES_REVENUE }, AccountType.REVENUE, AccountCategory.OPERATING_REVENUE, C),

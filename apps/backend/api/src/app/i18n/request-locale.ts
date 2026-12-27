@@ -80,7 +80,7 @@ export function buildLocaleContext(
     countryCode?: string | null;
     currency?: string | null;
     timezone: string;
-    booksLanguage?: LanguageCode | null;
+    booksLanguage: LanguageCode;
   } | null,
   formats: { company?: RegionalFormat | null; personal?: RegionalFormat | null } = {},
 ): LocaleContextContract {
@@ -100,7 +100,9 @@ export function buildLocaleContext(
     // calendar to read: UTC, rather than the server's own zone — a server that happens to run in
     // Frankfurt must not decide what day anything was issued on.
     timezone: tenant ? tenant.timezone : 'UTC',
-    booksLanguage: tenant?.booksLanguage ?? language,
+    // The company's, which every company states (L-9d). With no company there are no books, and
+    // the reader's language is the only one there is: `booksLanguageDiffers` is false.
+    booksLanguage: tenant ? tenant.booksLanguage : language,
     // The person's choice, then the company's, then Sunday — which is right across every market
     // in the launch set; a market that starts on Monday is a data change, not a code change.
     firstDayOfWeek: mergeRegionalFormats(personal, company).firstDayOfWeek ?? 0,

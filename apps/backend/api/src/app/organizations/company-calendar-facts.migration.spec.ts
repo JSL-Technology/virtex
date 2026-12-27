@@ -39,11 +39,12 @@ describeWithDb('CompanyCalendarFacts migration', () => {
   /** A company as the column allowed it, created at `createdAt` on the server's wall clock. */
   const company = async (
     label: string,
-    placed: { country: string; timezone: string; createdAt?: string },
+    placed: { country: string; timezone: string; createdAt?: string; booksLanguage?: 'es' },
   ) => {
     ids[label] = await createTestOrganization(ds, `QA-l9c ${label}`, {
       country: placed.country,
       timezone: placed.timezone,
+      booksLanguage: placed.booksLanguage,
     });
     if (placed.createdAt)
       await ds.query(`UPDATE organizations SET created_at = $2 WHERE id = $1`, [
@@ -119,7 +120,8 @@ describeWithDb('CompanyCalendarFacts migration', () => {
       `INSERT INTO fiscal_regions ("countryCode", "name", "baseCurrency", "dateFormat", "thousandSeparator", "decimalSeparator")
        VALUES ('ZZ', 'Nowhere', 'USD', 'DD/MM/YYYY', ',', '.') RETURNING id`,
     );
-    await company('unsold', { country: 'ZZ', timezone: 'UTC' });
+    // A market nobody describes has no language to keep books in: the company states one.
+    await company('unsold', { country: 'ZZ', timezone: 'UTC', booksLanguage: 'es' });
 
     await expect(committed(() => migration.up(q))).rejects.toThrow(
       `CompanyCalendarFacts: 1 company(ies) stored with 'UTC' are in a market this migration has no zone for; ` +

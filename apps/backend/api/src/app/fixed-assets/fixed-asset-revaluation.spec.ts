@@ -68,7 +68,6 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'asset-revaluation');
-    await db.admin.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),

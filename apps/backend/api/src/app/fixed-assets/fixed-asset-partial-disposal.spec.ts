@@ -71,7 +71,6 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'asset-parts');
-    await db.admin.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),

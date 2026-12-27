@@ -1,6 +1,8 @@
 import { DataSource, DataSourceOptions, EntityManager } from 'typeorm';
+import type { LanguageCode } from '@virtex/shared/types';
 import type { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 import { marketTimeZone } from '../../../shared/fiscal-clock';
+import { marketBooksLanguage } from '../../../shared/market-defaults';
 
 /**
  * What every database-backed suite needs, in one place.
@@ -105,8 +107,8 @@ export async function createTestOrganization(
     country?: string;
     /** Its identifier: one drawn for the suite (`common/database/testing/test-taxpayer.ts`), never a fixed one. */
     taxId?: string;
-    /** The language its books are kept in, for a suite whose subject depends on it. */
-    booksLanguage?: string;
+    /** The language its books are kept in, for a suite whose subject depends on it; by default its market's. */
+    booksLanguage?: LanguageCode;
     /** A zone of its own, for a suite about the company's clock; by default its market's. */
     timezone?: string;
     /**
@@ -122,7 +124,9 @@ export async function createTestOrganization(
   const id = await newId(dataSource);
   const name = `${label} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   // Every company is in a market the catalogue registers (`CompanyCountryIsOneFact1790203700000`):
-  // the Dominican Republic unless the suite names another, in that market's clock.
+  // the Dominican Republic unless the suite names another, on that market's clock and keeping its
+  // books in that market's language (`BooksLanguageIsOneFact1790203750000`). A suite placing one in
+  // a market nobody describes states both.
   const country = (options.country ?? 'DO').toUpperCase();
   const timezone = options.timezone ?? marketTimeZone(country);
   if (options.inTenantOf) {
@@ -139,7 +143,7 @@ export async function createTestOrganization(
     country,
     timezone,
     tax_id: options.taxId ?? null,
-    books_language: options.booksLanguage ?? null,
+    books_language: options.booksLanguage ?? marketBooksLanguage(country),
     address: options.address ?? null,
     industry: options.industry ?? null,
     ...(options.booksOpenedOn === undefined ? {} : { books_opened_on: options.booksOpenedOn }),

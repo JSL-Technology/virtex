@@ -10,6 +10,8 @@ import { Tenant } from '../../control-plane/entities/tenant.entity';
 @Index('UQ_organizations_tax_id_country', ['taxId', 'country'], { unique: true, where: '"tax_id" IS NOT NULL' })
 // A company's logo lives under its own prefix, so no row can be made to show another company's object.
 @Check('CHK_organizations_logo_storage_key', `"logo_storage_key" IS NULL OR "logo_storage_key" ~ ('^logos/' || "id"::text || '/[^/]+$')`)
+// The books are kept in a language the product writes (`BooksLanguageIsOneFact1790203750000`).
+@Check('CHK_organizations_books_language', `"books_language" IN ('es', 'en', 'pt')`)
 export class Organization {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -221,14 +223,16 @@ export class Organization {
   readonly booksOpenedOn: string;
 
   /**
-   * The statutory language of this tenant's books — see `LanguageAxis.Books`.
+   * The statutory language of this company's books — see `LanguageAxis.Books`.
    *
-   * Fixed at provisioning from the country, and deliberately independent of who is reading:
+   * Stated when the company is created — its market's unless another is chosen
+   * (`OrganizationsService.create`) — and never changed after (`trg_organizations_books_language_fixed`):
    * account names and fiscal document types are what the ledger was opened with, and an auditor
-   * asking for it expects those names. The INTERFACE follows the reader; this does not.
+   * asking for it expects those names. Deliberately independent of who is reading: the INTERFACE
+   * follows the reader; this does not. Read through `organizationBooksLanguage`.
    */
-  @Column({ name: 'books_language', type: 'varchar', length: 5, nullable: true })
-  booksLanguage?: LanguageCode | null;
+  @Column({ name: 'books_language', type: 'varchar', length: 5 })
+  booksLanguage: LanguageCode;
 
   /** The plan of its `erp` subscription, derived like the six columns above. */
   @Column({ type: 'uuid', name: 'plan_id', nullable: true, insert: false, update: false })

@@ -8,7 +8,7 @@ import {
   TenantProvisioningStep,
 } from '../../contracts/tenant-provisioning/tenant-provisioning.contract';
 import { I18nService } from '../../i18n/i18n.service';
-import { provisionedBooksLanguage } from '../../organizations/contracts/books-language.contract';
+import { organizationBooksLanguage } from '../../organizations/contracts/books-language.contract';
 import { PaymentTermsService } from '../payment-terms.service';
 
 /**
@@ -38,7 +38,7 @@ export class PaymentTermsProvisioning implements TenantProvisioningStep, OnModul
   }
 
   async provision(tenant: ProvisionedTenant, manager: EntityManager): Promise<void> {
-    const language = await provisionedBooksLanguage(manager, tenant.id);
+    const language = await organizationBooksLanguage(manager, tenant.id);
     await this.terms.seedStandardTerms(tenant.id, language, (key, lang) => this.i18n.translate(key, lang), manager);
   }
 }

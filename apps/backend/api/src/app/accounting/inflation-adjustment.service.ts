@@ -5,6 +5,7 @@ import {
   isNominalAccountType,
   restatementDueAtClose,
   type InflationAdjustmentPolicy,
+  type LanguageCode,
 } from '@virtex/shared/types';
 import { accountNameIn } from '../chart-of-accounts/chart-of-accounts-data-transfer.provider';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
@@ -257,7 +258,7 @@ export class InflationAdjustmentService {
       lines: rows.map((row) => ({
         accountId: row['accountId'] as string,
         accountCode: row['accountCode'] as string,
-        accountName: accountNameIn(row['accountName'], row['booksLanguage'] as string | null),
+        accountName: accountNameIn(row['accountName'], row['booksLanguage'] as LanguageCode),
         postedAccountId: row['postedAccountId'] as string,
         postedAccountCode: row['postedAccountCode'] as string,
         dimensions: (row['dimensions'] as Record<string, string> | null) ?? null,
@@ -711,7 +712,7 @@ export class InflationAdjustmentService {
 
   /** The accounts restated, each with its restatement account, as groups of the computation. */
   private async groups(manager: EntityManager, organizationId: string, netMonetaryAccountId: string | null): Promise<AccountGroup[]> {
-    const rows: Array<{ id: string; code: string; name: unknown; type: string; target_id: string | null; target_code: string | null; language: string | null }> =
+    const rows: Array<{ id: string; code: string; name: unknown; type: string; target_id: string | null; target_code: string | null; language: LanguageCode }> =
       await manager.query(
         `SELECT a.id, a.code, a.name, a.type, t.id AS target_id, t.code AS target_code, o.books_language AS language
            FROM accounts a

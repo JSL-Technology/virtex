@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import type { LanguageCode } from '@virtex/shared/types';
 import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { Injectable, OnModuleInit } from '@nestjs/common';
@@ -122,7 +123,7 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
     return {
       rows: rows.map((row) => ({
         ...row,
-        accountName: accountNameIn(row['accountNameMap'], row['booksLanguage'] as string | null),
+        accountName: accountNameIn(row['accountNameMap'], row['booksLanguage'] as LanguageCode),
       })),
       total: Number(total),
     };

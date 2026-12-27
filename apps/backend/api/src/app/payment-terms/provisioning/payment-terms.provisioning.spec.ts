@@ -10,6 +10,7 @@ import {
   TenantProvisioningPhase,
   TenantProvisioningRegistry,
 } from '../../contracts/tenant-provisioning/tenant-provisioning.contract';
+import type { LanguageCode } from '@virtex/shared/types';
 import { I18nService } from '../../i18n/i18n.service';
 import { paymentTermsServiceFor } from '../contracts/payment-terms.testing';
 import { PaymentTermsProvisioning } from './payment-terms.provisioning';
@@ -33,9 +34,9 @@ describeWithDb('the standard payment terms of a new company', () => {
   let registry: TenantProvisioningRegistry;
   const orgs: string[] = [];
 
-  const company = async (country: string, booksLanguage: string | null) => {
-    const id = await createTestOrganization(db.admin, 'QA-arq11-provision');
-    await db.admin.query(`UPDATE organizations SET country = $2, books_language = $3 WHERE id = $1`, [id, country, booksLanguage]);
+  /** A company of `country`, keeping its books in its market's language unless it chose `booksLanguage`. */
+  const company = async (country: string, booksLanguage?: LanguageCode) => {
+    const id = await createTestOrganization(db.admin, 'QA-arq11-provision', { country, booksLanguage });
     orgs.push(id);
     return id;
   };
@@ -74,7 +75,7 @@ describeWithDb('the standard payment terms of a new company', () => {
   });
 
   it('gives a new company the standard terms, receipt as its default, in its books language', async () => {
-    const id = await company('US', 'en');
+    const id = await company('US');
     await fiscalPackage(id, 'US');
     const terms = await termsOf(id);
     expect(terms.map((t: { code: string; isDefault: boolean; parts: string[] }) => [t.code, t.isDefault, t.parts])).toEqual([
@@ -86,14 +87,23 @@ describeWithDb('the standard payment terms of a new company', () => {
     expect(terms[0]).toMatchObject({ name: 'Due on receipt', translations: { es: 'Contado', pt: 'À vista' } });
   });
 
-  it("names them from the country when the books' language is not written yet", async () => {
-    const id = await company('BR', null);
+  // The language the company stated when it was created, which is its market's unless it chose
+  // another. This step used to guess the country's while provisioning had not written the column,
+  // and other steps guessed Spanish (L-9d).
+  it("names them in its market's language when the company chose no other", async () => {
+    const id = await company('BR');
     await fiscalPackage(id, 'BR');
     expect((await termsOf(id))[2]).toMatchObject({ code: 'NET30', name: 'Líquido 30 dias', translations: { es: 'Neto 30 días', en: 'Net 30' } });
   });
 
+  it('names them in the language the company chose, when it is not its market\'s', async () => {
+    const id = await company('DO', 'en');
+    await fiscalPackage(id);
+    expect((await termsOf(id))[2]).toMatchObject({ code: 'NET30', name: 'Net 30', translations: { es: 'Neto 30 días', pt: 'Líquido 30 dias' } });
+  });
+
   it('adds none the second time, and keeps the name and default the company chose', async () => {
-    const id = await company('DO', 'es');
+    const id = await company('DO');
     await fiscalPackage(id);
     await db.admin.query(`UPDATE payment_terms SET is_default = false WHERE organization_id = $1`, [id]);
     await db.admin.query(`UPDATE payment_terms SET name = 'Treinta', is_default = true WHERE organization_id = $1 AND code = 'NET30'`, [id]);

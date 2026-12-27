@@ -17,7 +17,8 @@ export interface LocaleTenant {
   readonly currency?: string | null;
   /** The IANA zone its books are dated in (`organizations.timezone`, NOT NULL). */
   readonly timezone: string;
-  readonly booksLanguage?: LanguageCode | null;
+  /** The language its books are kept in (`organizations.books_language`, NOT NULL). */
+  readonly booksLanguage: LanguageCode;
 }
 
 /** One object in a response that receives a locale context. */

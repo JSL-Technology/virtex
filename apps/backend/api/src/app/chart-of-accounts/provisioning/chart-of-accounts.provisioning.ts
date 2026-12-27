@@ -12,6 +12,7 @@ import { AccountSegmentsService } from '../account-segments.service';
 import { ChartOfAccountsService } from '../chart-of-accounts.service';
 import { AccountTemplateDto } from '../templates/account-template';
 import { buildCountryCoaTemplate } from '../templates/coa-builder';
+import { organizationBooksLanguage } from '../../organizations/contracts/books-language.contract';
 
 /**
  * A new company's account-code structure, in the transaction that creates it (ARQ-01).
@@ -69,7 +70,11 @@ export class CountryChartProvisioning implements TenantProvisioningStep, OnModul
       this.logger.log(`${countryCode}: ${STATUTORY_PLAN_REQUIRED[countryCode]} Se aplica el plan base NIIF entretanto.`);
     }
     const created = new Map<string, string>();
-    for (const account of buildCountryCoaTemplate(countryCode)) {
+    // In the company's books language, which it stated when it was created: the name of each
+    // account is stored under it (`ChartOfAccountsService.create`), so a template in the market's
+    // language would file Spanish names as English for a Dominican company keeping English books.
+    const booksLanguage = await organizationBooksLanguage(manager, tenant.id);
+    for (const account of buildCountryCoaTemplate(countryCode, booksLanguage)) {
       await this.createFromTemplate(account, tenant.id, null, manager, created);
     }
   }

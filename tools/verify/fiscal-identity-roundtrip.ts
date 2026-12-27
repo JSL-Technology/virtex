@@ -38,6 +38,7 @@ import {
 } from '../../apps/backend/api/src/app/markets';
 import { purgeProbeAccounts } from './probe-cleanup';
 import { marketTimeZone } from '../../apps/backend/api/src/app/shared/fiscal-clock';
+import { marketBooksLanguage } from '../../apps/backend/api/src/app/shared/market-defaults';
 
 const GREEN = '\u001b[32m';
 const RED = '\u001b[31m';
@@ -100,8 +101,10 @@ async function main() {
           legalName: `Roundtrip ${country} ${Date.now()}`,
           taxId: canonical,
           country,
-          // Every company keeps its books on a clock (L-9c): its market's, as the signup gives it.
+          // Every company keeps its books on a clock (L-9c) and in a language (L-9d): its market's,
+          // as the signup gives them.
           timezone: marketTimeZone(country),
+          booksLanguage: marketBooksLanguage(country),
           taxpayerKind: TaxpayerKind.COMPANY,
           taxIdVerifiedAt: new Date(),
         }),
@@ -140,6 +143,7 @@ async function main() {
               taxId: canonicalizeTaxId(country, value),
               country,
               timezone: marketTimeZone(country),
+              booksLanguage: marketBooksLanguage(country),
               taxpayerKind: TaxpayerKind.COMPANY,
               taxIdVerifiedAt: new Date(),
             }),

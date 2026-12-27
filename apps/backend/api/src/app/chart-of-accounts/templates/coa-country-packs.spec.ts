@@ -150,6 +150,24 @@ describe('the opening chart in every language', () => {
     expect(byRole('DO', AccountRole.TAX_PAYABLE)!.translations?.en).toBe('ITBIS Payable');
   });
 
+  // A company keeps its books in the language it stated when it was created, its market's unless it
+  // chose another (L-9d). The plan is named in it: each name is stored under that language, and a
+  // plan in the market's would file the Spanish names of a Dominican company's chart as English.
+  it("a Dominican company that keeps its books in English gets its plan in English, its institutions' names in Spanish beside it", () => {
+    const english = flatten(buildCountryCoaTemplate('DO', 'en'));
+    const bank = english.find((account) => account.systemRole === AccountRole.BANK)!;
+    expect([bank.name, bank.translations]).toEqual(['Bank Accounts', { es: 'Bancos', pt: 'Bancos' }]);
+    const pension = english.find((account) => account.systemRole === AccountRole.PENSION_CONTRIBUTIONS_PAYABLE)!;
+    expect([pension.name, pension.translations]).toEqual([
+      'Pension Contributions Payable',
+      { es: 'AFP por Pagar (TSS)', pt: 'Previdência a Recolher' },
+    ]);
+    // The same accounts, in the same order, whatever the language.
+    expect(english.map((account) => account.segments.join(''))).toEqual(
+      flatten(buildCountryCoaTemplate('DO')).map((account) => account.segments.join('')),
+    );
+  });
+
   it('a plan kept in Portuguese or in English reads in the other two', () => {
     expect(byRole('BR', AccountRole.TAX_RECEIVABLE)?.translations).toEqual(
       expect.objectContaining({ es: expect.any(String), en: expect.any(String) }),

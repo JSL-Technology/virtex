@@ -76,7 +76,10 @@ export interface OrganizationContract {
   currency?: string | null;
   /** IANA timezone. Accounting dates render in this, never in the reader's. */
   timezone?: string | null;
-  /** Statutory language of the ledger — see `LanguageAxis.Books`. Fixed at provisioning. */
+  /**
+   * Statutory language of the ledger — see `LanguageAxis.Books`. Stated when the company is created
+   * and never changed after; absent only with no current company.
+   */
   booksLanguage?: LanguageCode | null;
   /**
    * What this company's plan includes, for the active company of a session: the screens and

@@ -6,6 +6,7 @@ import { PeriodGateSourceService } from '../accounting/period-gate.source';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
+import type { LanguageCode } from '@virtex/shared/types';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
@@ -140,8 +141,14 @@ describeWithDb('inventory posting', () => {
   // One company per test, deleted after it: none was ever deleted, and every run left them behind (F-31).
   afterEach(() => deleteTestOrganizations(db?.admin, organizationId));
 
-  beforeEach(async () => {
-    organizationId = await createTestOrganization(db.admin, 'INV');
+  /**
+   * The company a test works in, with its ledger, its accounts, its settings and this year open: a
+   * Dominican one, keeping its books in Spanish unless the test is about another language. The
+   * books' language is the company's from its creation (L-9d): a test about another one opens
+   * another company, rather than rewriting this one's.
+   */
+  const openCompany = async (booksLanguage?: LanguageCode) => {
+    organizationId = await createTestOrganization(db.admin, 'INV', { booksLanguage });
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({
@@ -204,7 +211,8 @@ describeWithDb('inventory posting', () => {
         status: PeriodStatus.OPEN,
       },
     ]);
-  });
+  };
+  beforeEach(() => openCompany());
 
   const signedBalance = async (key: string) =>
     (await balances.balancesAsOf({
@@ -254,11 +262,9 @@ describeWithDb('inventory posting', () => {
    */
   describe('the narrative on a system-generated entry', () => {
     /**
-     * A posting service whose narrative cache is empty.
-     *
-     * `LedgerNarrativeService` caches the books language per organisation for the life of the
-     * process — it is fixed at provisioning and changing it would make one book read in two
-     * languages — so a test that changes it has to use an instance that has not looked it up.
+     * A posting service of its own. `LedgerNarrativeService` keeps the books language per company
+     * for the life of the process, which it may: the language does not change once the company
+     * exists (`trg_organizations_books_language_fixed`).
      */
     const postingIn = () =>
       new InventoryService(
@@ -285,29 +291,28 @@ describeWithDb('inventory posting', () => {
           .findOneOrFail({ where: { organizationId }, order: { createdAt: 'DESC' } })
       ).description;
 
-    it('is written in the language the books are kept in', () =>
-      db.asTenant(organizationId, async () => {
-        await db.uow
-          .getRepository(Organization)
-          .update({ id: organizationId }, { booksLanguage: 'en' });
-
+    it('is written in the language the books are kept in', async () => {
+      await deleteTestOrganizations(db.admin, organizationId);
+      await openCompany('en');
+      await db.asTenant(organizationId, async () => {
         await postingIn().create(newProduct({ name: 'Hex bolt M6' }) as never, organizationId, ACTOR);
 
         expect(await lastNarrative()).toBe('Opening stock: Hex bolt M6');
-      }));
+      });
+    });
 
-    it("uses the product's default language when the tenant has stated none", () =>
+    it("is written in the market's language when the company chose no other", () =>
       db.asTenant(organizationId, async () => {
-        // Null is what the tenants that produced the entries already in the books had, and Spanish
-        // is what those entries say — which is why nothing is rewritten.
-        await db.uow
-          .getRepository(Organization)
-          .update({ id: organizationId }, { booksLanguage: null });
-
         await postingIn().create(newProduct({ name: 'Tornillo M6' }) as never, organizationId, ACTOR);
 
         expect(await lastNarrative()).toBe('Inventario inicial: Tornillo M6');
       }));
+
+    it('cannot be switched to another language once the company exists', async () => {
+      await expect(
+        db.admin.getRepository(Organization).update({ id: organizationId }, { booksLanguage: 'en' }),
+      ).rejects.toMatchObject({ code: '23514', constraint: 'trg_organizations_books_language_fixed' });
+    });
   });
 
   it('posts nothing for a service, or for stock with no cost', () =>

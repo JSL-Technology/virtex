@@ -84,6 +84,11 @@
     "en": "The country \"{{country}}\" is not available yet.",
     "pt": "O país \"{{country}}\" ainda não está disponível."
   },
+  "organizations.time_zone_unknown": {
+    "es": "«{{timeZone}}» no es una zona horaria reconocida. Elige una de la lista (por ejemplo, America/Santo_Domingo).",
+    "en": "“{{timeZone}}” is not a recognized time zone. Choose one from the list (for example, America/Santo_Domingo).",
+    "pt": "“{{timeZone}}” não é um fuso horário reconhecido. Escolha um da lista (por exemplo, America/Sao_Paulo)."
+  },
   "organizations.label_not_valid_name": {
     "es": "El {{label}} no es válido para {{name}}.",
     "en": "The {{label}} is not valid for {{name}}.",

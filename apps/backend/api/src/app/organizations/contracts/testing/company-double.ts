@@ -1,5 +1,6 @@
 import type { LanguageCode } from '@virtex/shared/types';
 import { marketTimeZone } from '../../../shared/fiscal-clock';
+import { marketBooksLanguage } from '../../../shared/market-defaults';
 import { Organization } from '../../entities/organization.entity';
 
 /** What a test says of the company it acts for; the rest is what every company has. */
@@ -8,7 +9,8 @@ export interface TestCompanyFacts {
   country?: string;
   /** Its market's zone unless the test is about another. */
   timezone?: string;
-  booksLanguage?: LanguageCode | null;
+  /** Its market's books language unless the test is about another. */
+  booksLanguage?: LanguageCode;
   /** `YYYY-MM-DD`. */
   booksOpenedOn?: string;
   taxId?: string | null;
@@ -21,7 +23,7 @@ export interface TestCompanyFacts {
  * Published beside the contract it stands in for (`companyOf`, `existingCompanyOf`): a module whose
  * unit test reads its company through that contract gives its double the company from here.
  *
- * Every company is in a market and keeps its books on a clock (L-9, L-9c): a reader acting for one
+ * Every company is in a market and keeps its books on a clock and in a language (L-9, L-9c, L-9d): a reader acting for one
  * that is not there reports it (`existingCompanyOf`), and a double that finds no company makes every
  * such reader fail — which is how three suites and the AI evaluation runner failed from L-9 on.
  */
@@ -44,7 +46,7 @@ export function testCompany(
     legalName: facts.legalName ?? `Empresa ${id}`,
     country,
     timezone: facts.timezone ?? marketTimeZone(country),
-    booksLanguage: facts.booksLanguage ?? null,
+    booksLanguage: facts.booksLanguage ?? marketBooksLanguage(country),
     booksOpenedOn: facts.booksOpenedOn ?? '2020-01-01',
     taxId: facts.taxId ?? null,
   };

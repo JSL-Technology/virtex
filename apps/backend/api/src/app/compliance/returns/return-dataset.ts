@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Between, EntityManager, IsNull, Not } from 'typeorm';
+import { localizedNameIn, type LanguageCode } from '@virtex/shared/types';
 import type {
   ReturnAccountRecord,
   ReturnAuthorityStanding,
@@ -14,7 +15,7 @@ import type {
   ReturnWithholdingSuffered,
   WithholdingPartyType,
 } from '../../markets/contracts';
-import { creditNoteRefundsTax, marketFor } from '../../markets';
+import { creditNoteRefundsTax } from '../../markets';
 import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, neverFiled, PaymentMethod } from '../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -552,7 +553,10 @@ export class ReturnDatasetFactory {
     const manager = this.db.manager;
     const organizationId = scope.organization.id;
     const ledgerId = await this.ledgerOf(scope);
-    const language = booksLanguageOf(scope.organization);
+    // The books' language, which the company stated when it was created, and never that of whoever
+    // asks for the filing (`LanguageAxis.Books`): a Dominican company's accounts go to the DGII in
+    // Spanish when the person exporting reads English. It used to fall back to the market's (L-9d).
+    const language = scope.organization.booksLanguage;
 
     const [accounts, rows, results] = await Promise.all([
       manager.find(Account, { where: { organizationId }, order: { code: 'ASC' } }),
@@ -586,7 +590,7 @@ export class ReturnDatasetFactory {
   private async journals(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnJournalRecord[]> {
     const manager = this.db.manager;
     const ledgerId = await this.ledgerOf(scope);
-    const language = booksLanguageOf(scope.organization);
+    const language = scope.organization.booksLanguage;
 
     const entries = await manager
       .createQueryBuilder(JournalEntry, 'entry')
@@ -765,30 +769,14 @@ function inBooks(value: number | string | null | undefined, rate: number): numbe
 }
 
 /**
- * The language the company keeps its books in: the one fixed for it at provisioning, else the one
- * its market declares — never the language of whoever asks for the filing. A filing reads the
- * books as they are kept (`LanguageAxis.Books`): a Dominican company's accounts go to the DGII in
- * Spanish when the person exporting reads English.
- *
- * Null for a company with neither: an account name then falls back the same way any other missing
- * translation does.
- */
-function booksLanguageOf(organization: Organization): string | null {
-  return organization.booksLanguage ?? marketFor(organization.country).profile?.booksLanguage ?? null;
-}
-
-/**
  * The account's name in the books' own language.
  *
- * `name` is a translated map in this product and a filing wants one string: the market's books
- * language first, then Spanish, then whatever translation exists, then the code itself.
+ * `name` is a translated map in this product and a filing wants one string: the company's books
+ * language first, then whatever translation exists (`localizedNameIn`), then the code itself. It
+ * used to try Spanish second, whatever the books' language (L-9d).
  */
-function accountName(account: Account, language: string | null): string {
-  const name = account.name as unknown;
-  if (typeof name === 'string') return name;
-  const translations = (name ?? {}) as Record<string, string>;
-  const preferred = (language ?? '').slice(0, 2).toLowerCase();
-  return translations[preferred] ?? translations['es'] ?? Object.values(translations)[0] ?? account.code;
+function accountName(account: Account, language: LanguageCode): string {
+  return localizedNameIn(account.name as unknown as Record<string, string>, language) || account.code;
 }
 
 /**

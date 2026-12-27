@@ -31,8 +31,7 @@ describeWithDb('NeutralChartOfAccounts migration', () => {
   beforeAll(async () => {
     ds = await openTestDataSource();
     for (const [country, language] of [['DO', 'es'], ['MX', 'es'], ['BR', 'pt'], ['US', 'en']] as const) {
-      orgs[country] = await createTestOrganization(ds, `QA-coa-${country}`);
-      await ds.query(`UPDATE organizations SET country = $2, books_language = $3 WHERE id = $1`, [orgs[country], country, language]);
+      orgs[country] = await createTestOrganization(ds, `QA-coa-${country}`, { country, booksLanguage: language });
     }
   });
 

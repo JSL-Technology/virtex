@@ -273,5 +273,10 @@
     "es": "Job desconocido ignorado.",
     "en": "Unknown job ignored.",
     "pt": "Job desconhecido ignorado."
+  },
+  "chart_of_accounts.validity_ends_before_it_begins": {
+    "es": "El último día de la cuenta ({{effectiveTo}}) es anterior a su primer día ({{effectiveFrom}}).",
+    "en": "The account's last day ({{effectiveTo}}) is before its first day ({{effectiveFrom}}).",
+    "pt": "O último dia da conta ({{effectiveTo}}) é anterior ao seu primeiro dia ({{effectiveFrom}})."
   }
 }

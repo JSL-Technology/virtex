@@ -1,5 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { isFxTreatmentAllowedForType } from '@virtex/shared/types';
+import { isFxTreatmentAllowedForType, localizedNameIn, type LanguageCode } from '@virtex/shared/types';
 import {
   DataTransferContext,
   DataTransferDataset,
@@ -17,16 +17,16 @@ import { AccountNature, AccountType } from './enums/account-enums';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
- * An account's name in the language the tenant keeps its books in.
+ * An account's name in the language the company keeps its books in.
  *
  * Names are stored per language (`{ es, en, pt }`); a spreadsheet cell takes one. The books
- * language decides, as it does on the statements; then Spanish, then whatever exists.
+ * language decides, as it does on the statements, then whatever exists (`localizedNameIn`). It
+ * used to try Spanish second, whatever the books' language (L-9d).
  */
-export function accountNameIn(name: unknown, language: string | null | undefined): string {
+export function accountNameIn(name: unknown, language: LanguageCode): string {
   if (typeof name === 'string') return name;
   if (!name || typeof name !== 'object') return '';
-  const names = name as Record<string, string>;
-  return names[language ?? ''] ?? names['es'] ?? Object.values(names).find(Boolean) ?? '';
+  return localizedNameIn(name as Record<string, string>, language);
 }
 
 /** The balance an account of `type` normally carries. */
@@ -143,7 +143,7 @@ export class ChartOfAccountsDataTransferProvider implements DataTransferDataset<
     );
     return {
       rows: rows.map((row) => {
-        const language = row['booksLanguage'] as string | null;
+        const language = row['booksLanguage'] as LanguageCode;
         const names = (row['nameMap'] && typeof row['nameMap'] === 'object' ? row['nameMap'] : {}) as Record<string, string>;
         return {
           ...row,

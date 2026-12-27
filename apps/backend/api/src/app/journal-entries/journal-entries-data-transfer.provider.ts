@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import type { LanguageCode } from '@virtex/shared/types';
 import { DataTransferDataset } from '../contracts/data-transfer/data-transfer.contract';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import { PERMISSIONS } from '../shared/permissions';
@@ -71,7 +72,7 @@ export class JournalEntryLinesDataTransferProvider implements DataTransferDatase
     return {
       rows: rows.map((row) => ({
         ...row,
-        accountName: accountNameIn(row['accountNameMap'], row['booksLanguage'] as string | null),
+        accountName: accountNameIn(row['accountNameMap'], row['booksLanguage'] as LanguageCode),
       })),
       total: Number(total),
     };

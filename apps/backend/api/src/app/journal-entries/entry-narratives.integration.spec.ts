@@ -64,7 +64,6 @@ describeWithDb('system narratives: the record in the books language, the message
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'narratives');
-    await db.admin.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
     ledgerId = (
       await db.admin.getRepository(Ledger).save(
         db.uow.getRepository(Ledger).create({ organizationId, name: 'Principal', currency: 'DOP', isDefault: true, isActive: true }),

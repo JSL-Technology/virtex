@@ -331,7 +331,7 @@ export class CopilotService {
           type: 'text',
           text:
             `[Context — today: ${today}; language: ${user.language}; company country: ${market.country}; ` +
-            `books language: ${market.booksLanguage ?? 'not stated'}; currency: ${market.baseCurrency ?? 'not stated'}` +
+            `books language: ${market.booksLanguage}; currency: ${market.baseCurrency ?? 'not stated'}` +
             (outcomes.length ? `; since your last answer: ${outcomes.join(' ')}` : '') +
             `]\n\n${message}`,
         },

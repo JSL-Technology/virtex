@@ -13,6 +13,7 @@ import type {
   SaasFeatureKey,
   UserStatusValue,
 } from '@virtex/shared/types';
+import { SUPPORTED_LANGUAGES } from '@virtex/shared/types';
 import { STORED_PICTURES, type ShowsStoredPictures, type StoredPictureSlot } from '../../storage/stored-pictures';
 import { LOCALE_SUBJECT, type LocaleSlot, type ReceivesLocaleContext } from '../../i18n/locale-subjects';
 
@@ -80,9 +81,10 @@ export class OrganizationResponseDto implements OrganizationContract, ShowsStore
   @Expose()
   timezone: string;
 
-  @ApiPropertyOptional()
+  /** The language the company's books are kept in: always one (`CHK_organizations_books_language`). */
+  @ApiProperty({ enum: SUPPORTED_LANGUAGES })
   @Expose()
-  booksLanguage: LanguageCode | null;
+  booksLanguage: LanguageCode;
 
   /**
    * What this company's plan includes, for the active company of a session — so the client offers

@@ -1,3 +1,4 @@
+import type { LanguageCode } from '@virtex/shared/types';
 import { marketFor, type Market } from '../../markets';
 
 /**
@@ -27,23 +28,19 @@ export interface SqlRunner {
 export type Translate = (key: string, language: SeedLanguage) => string;
 
 /**
- * The languages seeded names are written in. Kept local, with no path aliases, because the
- * backfill migration imports this file and migrations run without the application's module
- * resolution.
+ * The languages seeded names are written in: the books' (`organizations.books_language`, one of the
+ * languages the product writes). The seeds used to read a language from whatever two letters came
+ * before a dash, Spanish otherwise; the column holds only the codes now (L-9d). The migrations that
+ * seeded tenants keep their own copy (`migrations/support`), so this file follows the product.
  */
-export type SeedLanguage = 'es' | 'en' | 'pt';
-
-function seedLanguage(value: string | null | undefined): SeedLanguage {
-  const base = (value ?? '').toLowerCase().split(/[-_]/)[0];
-  return base === 'en' || base === 'pt' ? base : 'es';
-}
+export type SeedLanguage = LanguageCode;
 
 export interface TenantDefaultsContext {
   organizationId: string;
   /** The company's market: ISO 3166-1 alpha-2, upper case (`FK_organizations_country`). */
   country: string;
   /** The statutory language of the books: what seeded names are written in. */
-  booksLanguage: string | null;
+  booksLanguage: LanguageCode;
   baseCurrency: string;
   /** The ledger account cash sales post to, when the chart declares one. */
   cashAccountId: string | null;
@@ -59,7 +56,7 @@ export async function seedTenantDefaults(
   translate: Translate,
 ): Promise<void> {
   await seedTenantWorkingDefaults(runner, context, translate);
-  const t = (key: string) => translate(key, seedLanguage(context.booksLanguage));
+  const t = (key: string) => translate(key, context.booksLanguage);
   const market = marketFor(context.country);
   await seedPaymentMethods(runner, context.organizationId, market, t);
   await seedCompanyPayrollParameters(runner, context.organizationId, market, context.baseCurrency, t);
@@ -71,7 +68,7 @@ async function seedTenantWorkingDefaults(
   context: TenantDefaultsContext,
   translate: Translate,
 ): Promise<void> {
-  const language = seedLanguage(context.booksLanguage);
+  const language = context.booksLanguage;
   const t = (key: string) => translate(key, language);
   const { organizationId } = context;
   const { country } = context;

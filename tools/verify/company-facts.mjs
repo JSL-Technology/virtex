@@ -8,7 +8,7 @@
  * The facts every module needs about the company it works for — its market, its legal identity,
  * its clock, its books' language — have one reader each in `organizations/contracts/`:
  * `companyCountryOf`, `organizationFiscalIdentity`, `organizationToday`, `organizationMarket`,
- * `provisionedBooksLanguage`… Each says what the database guarantees (`country` is NOT NULL with
+ * `organizationBooksLanguage`… Each says what the database guarantees (`country` is NOT NULL with
  * `FK_organizations_country`) and refuses an id that is no company.
  *
  * A module that read the row itself also decided, by itself, what an absent fact meant, and those

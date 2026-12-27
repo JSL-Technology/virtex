@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import type { LanguageCode } from '@virtex/shared/types';
 import { findOrganizationBaseCurrency } from './base-currency.contract';
 import { existingCompanyOf } from './company.contract';
 
@@ -10,8 +11,8 @@ import { existingCompanyOf } from './company.contract';
 export interface OrganizationMarket {
   /** ISO 3166-1 alpha-2: every company is in a market (`FK_organizations_country`). */
   country: string;
-  /** `es`, `en`, `pt`…, or null when not set. */
-  booksLanguage: string | null;
+  /** The language its books are kept in: every company states one (`CHK_organizations_books_language`). */
+  booksLanguage: LanguageCode;
   /** ISO 4217, or null while the company's settings are not written — said so, not guessed. */
   baseCurrency: string | null;
 }
@@ -21,7 +22,7 @@ export async function organizationMarket(manager: EntityManager, organizationId:
   const organization = await existingCompanyOf(manager, organizationId);
   return {
     country: organization.country,
-    booksLanguage: organization.booksLanguage ?? null,
+    booksLanguage: organization.booksLanguage,
     baseCurrency: await findOrganizationBaseCurrency(manager, organizationId),
   };
 }

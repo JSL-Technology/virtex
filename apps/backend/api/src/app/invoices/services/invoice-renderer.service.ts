@@ -165,8 +165,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
       context.language ??
       matchLanguage(invoice.customer?.preferredLanguage) ??
       languageOfCountry(invoice.customer?.country) ??
-      matchLanguage(organization.booksLanguage) ??
-      DEFAULT_LANGUAGE;
+      organization.booksLanguage;
 
     // The issuer's market (`FK_organizations_country`): never a borrowed one. `?? 'DO'` rotated a
     // document to Dominican labels for a company whose country was never set (A-08), and there is

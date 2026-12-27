@@ -10,10 +10,10 @@ import { ChartOfAccountsDataTransferProvider, accountNameIn } from '../chart-of-
 import { JournalEntryLinesDataTransferProvider } from './journal-entries-data-transfer.provider';
 
 describe('accountNameIn', () => {
-  it('reads the books language, then Spanish, then whatever exists', () => {
+  it('reads the books language, then whatever exists — not Spanish before it', () => {
     expect(accountNameIn({ es: 'Caja', en: 'Cash' }, 'en')).toBe('Cash');
-    expect(accountNameIn({ es: 'Caja', en: 'Cash' }, 'pt')).toBe('Caja');
-    expect(accountNameIn({ en: 'Cash' }, null)).toBe('Cash');
+    expect(accountNameIn({ en: 'Cash', es: 'Caja' }, 'pt')).toBe('Cash');
+    expect(accountNameIn({ en: 'Cash' }, 'es')).toBe('Cash');
     expect(accountNameIn('Caja', 'en')).toBe('Caja');
     expect(accountNameIn(null, 'es')).toBe('');
   });
@@ -33,7 +33,6 @@ describeWithDb('accounting exports', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'Exports');
-    await db.admin.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
 
     const [cash] = await db.admin.query(
       `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable", effective_from)

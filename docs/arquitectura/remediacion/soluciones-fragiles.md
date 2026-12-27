@@ -2302,3 +2302,127 @@ now.getUTCFullYear()` pasa sin aviso. El calendario de quien recibe una fecha es
 - tsc de la aplicación y de las specs: 0. Cliente: 9 suites y 96 pruebas.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-38 · La lengua de los libros: siete lectores, siete reglas, y una columna que aceptaba cualquier texto (L-9d)
+
+**Evidencia.** En `31b31b71`:
+
+```
+organization.entity.ts:230          @Column({ name: 'books_language', type: 'varchar', length: 5, nullable: true })
+tenant-bookkeeping.provisioner.ts:152   await manager.update(Organization, { id: organization.id }, { booksLanguage: language });
+books-language.contract.ts:18       return isLanguageCode(language) ? language : DEFAULT_LANGUAGE;
+books-language.contract.ts:31       return languageOfCountry(organization.country) ?? DEFAULT_LANGUAGE;
+ledger-narrative.service.ts:125     const language = organization?.booksLanguage ?? DEFAULT_LANGUAGE;
+ai/language.ts:8                    return names[(booksLanguage ?? '').slice(0, 2).toLowerCase()] ?? 'Spanish';
+return-dataset.ts:777               return organization.booksLanguage ?? marketFor(organization.country).profile?.booksLanguage ?? null;
+request-locale.ts:103               booksLanguage: tenant?.booksLanguage ?? language,
+tenant-defaults.ts:38               return base === 'en' || base === 'pt' ? base : 'es';
+locale.store.ts:135                 () => this._tenantContext()?.booksLanguage ?? this._language(),
+```
+
+La columna la escribía el aprovisionamiento, con un `UPDATE` posterior a la creación. Un módulo que
+sembraba sus maestros en el mismo evento la leía antes de que existiera, y cada lector decidía por su
+cuenta qué significaba «sin lengua». Una spec sobre `31b31b71` toma una empresa de EE. UU. creada sin
+lengua y pregunta a cada lector:
+
+```
+{"stored":null,"organizationBooksLanguage":"es","provisionedBooksLanguage":"en",
+ "booksLanguageName":"Spanish","localeForAnEnglishReader":"en","localeForAPortugueseReader":"pt"}
+stored fr: fr → organizationBooksLanguage es · provisionedBooksLanguage en
+```
+
+- La misma empresa estaba en español para las dimensiones y en inglés para los términos de pago.
+- El asistente escribía en español, y la vista de libros seguía la lengua de quien leyera.
+- La columna aceptó `fr`, y cada lector lo ignoró a su manera.
+- Ya con la lengua escrita, `seedLanguage` cortaba lo que hubiera antes de un guion y daba español a
+  todo lo demás.
+- Dos lectores de nombres de cuenta (`accountNameIn` y la declaración de `return-dataset`) probaban
+  español en segundo lugar, fuera cual fuera la lengua de los libros.
+- El plan de cuentas inicial se construía en la lengua del mercado y no en la de la empresa. Una empresa
+  dominicana con libros en inglés habría guardado los nombres en español bajo la clave `en`.
+
+**Corrección de raíz.**
+
+- **La base de datos.** Migración `BooksLanguageIsOneFact1790203750000`:
+  - `books_language` es NOT NULL y no tiene valor por defecto: quien crea la empresa la declara.
+  - `CHK_organizations_books_language` solo admite `es`, `en` y `pt`.
+  - `trg_organizations_books_language_fixed` rechaza cambiarla una vez creada la empresa (`23514`).
+    Por eso `LedgerNarrativeService` puede guardarla en caché sin riesgo.
+  - Los datos existentes:
+    - cada valor se reduce a su lengua (`' EN '` → `en`, `PT-BR` → `pt`);
+    - una empresa sin lengua recibe la de su mercado, desde una tabla fija en la propia migración;
+    - la migración se detiene, sin cambiar nada, ante una lengua que el producto no escribe o un
+      mercado sin lengua, y nombra cada empresa.
+  - `down` quita el trigger y el check, y vuelve a permitir null. Conserva los valores.
+- **Quien la escribe.** `OrganizationsService.create` declara la lengua del mercado salvo que se elija
+  otra (`marketBooksLanguage`, en `shared/market-defaults`). Para un mercado que nadie describe, lanza
+  error en vez de inventar una. El aprovisionamiento ya no la escribe: la lee.
+- **Quien la lee.** Hay una sola regla: `organizationBooksLanguage`. Se retiró
+  `provisionedBooksLanguage`, y el plan inicial, los términos de pago, las dimensiones, la narrativa
+  contable, la factura, la declaración, el asistente y las semillas leen todos el mismo dato.
+  - `Organization.booksLanguage`, `OrganizationMarket.booksLanguage`, `LocaleTenant` y la respuesta
+    de sesión pasan a ser `LanguageCode` sin `null`.
+  - Sin empresa no hay libros. Solo en ese caso el contexto de idioma y el cliente usan la lengua de
+    quien lee, y lo hacen de forma explícita.
+  - Los nombres de cuenta usan `localizedNameIn`: la lengua de los libros y, si falta, la que haya.
+  - `buildCountryCoaTemplate(country, booksLanguage)` nombra el plan en la lengua de la empresa. Los
+    nombres de las instituciones del mercado conservan la lengua del mercado como traducción.
+- **Las suites y las herramientas.** Las especificaban después de crear la empresa (11 `UPDATE … SET
+  books_language = 'es'`). Ahora `createTestOrganization` y `testCompany` declaran la del mercado, y
+  una suite que necesita otra la pide al crear la empresa.
+  - `inventory-posting.spec` abre una empresa en inglés en vez de reescribir la lengua de una
+    existente. Además prueba que ese cambio se rechaza.
+  - `rls-isolation`, `tenancy-migration`, `upgrade-path`, `cross-tenant-membership` y
+    `fiscal-identity-roundtrip` la declaran. El último lo encontró `verify:fiscal-identity`
+    (`23502: books_language`) en la batería completa, no el barrido por texto: crea la empresa con
+    `orgs.create({...})`, que el tipo de la entidad no obliga a completar.
+
+**Límite documentado.** Que el nombre de una cuenta exista en la lengua de los libros es una regla de
+la aplicación (`ChartOfAccountsService`, `withTranslations`), no de la base de datos: comprobarlo
+cruzaría `accounts` con `organizations`. La plantilla de un mercado sin perfil se sigue escribiendo en
+español (`coa-builder.ts`, `booksLanguageOf`). Solo la usan las specs, porque ninguna empresa puede
+estar en un mercado sin perfil (`FK_organizations_country`).
+
+**Pruebas.**
+
+- `books-language-is-one-fact.migration.spec` (7/7), sobre una base propia:
+  - antes de la migración, la columna aceptaba null, `PT-BR` y `fr`;
+  - se detiene ante `fr` y ante un mercado sin lengua, y nombra la empresa sin cambiar nada;
+  - reduce `PT-BR` → `pt` y `' EN '` → `en`, da `en` a la empresa de EE. UU. sin lengua y respeta
+    el `es` elegido;
+  - después: `23502: books_language`, y `23514: CHK_organizations_books_language` para `fr`, `EN` y
+    `es-DO`;
+  - un cambio de lengua da `23514: trg_organizations_books_language_fixed`; el resto de la fila se
+    puede editar;
+  - `down` y `up` de nuevo.
+- `payment-terms.provisioning.spec`: los términos salen en la lengua del mercado (BR → portugués) o
+  en la elegida (DO con `en` → «Net 30»).
+- `inventory-posting.spec`: la narrativa sale en la lengua de los libros, la del mercado por defecto, y
+  el cambio de lengua se rechaza.
+- `coa-country-packs.spec`: un plan dominicano en inglés tiene las mismas cuentas en el mismo orden.
+  La AFP aparece como «Pension Contributions Payable», con «AFP por Pagar (TSS)» como traducción.
+- `journal-entries-data-transfer.spec` › `accountNameIn`: un nombre sin la lengua de los libros no
+  pasa por el español.
+- Migración aplicada a `virtex_test` y `virtex_appv`. En `virtex_appv`, las dos empresas sin lengua
+  quedaron en `es`.
+
+**También en este commit: tres mensajes que solo estaban en el catálogo generado.**
+
+- `auth.no_subscription_plan_in_catalogue` (F-35, `4098354c`), `organizations.time_zone_unknown`
+  (L-9c, `1e5b4725`) y `chart_of_accounts.validity_ends_before_it_begins` (L-9e, `31b31b71`) se
+  añadieron a `apps/backend/api/src/app/i18n/messages/*.json`, el catálogo que se genera. No se
+  añadieron a su fuente, `libs/shared/locales/src/base/`.
+- `npm run i18n:verify`, y la spec `locale-source.spec` de `ui-i18n`, fallaban sobre esos tres
+  commits:
+  - «raises … which no base catalogue defines»;
+  - «3 generated files differ from the source».
+  - Mi lista de comprobaciones antes de cada commit no incluía ninguno de los dos, y los 77 `verify:*`
+    no leen los catálogos.
+- Corrección:
+  - las tres claves están en su fuente, y `node tools/i18n/build-catalogues.mjs` regenera los
+    catálogos del API y del cliente;
+  - `time_zone_unknown` dice «recognized», con la ortografía del producto. `verify-catalogues`
+    rechazaba «recognised».
+  - `i18n:verify` y las specs de `ui-i18n` pasan a formar parte de la verificación de cada commit.
+
+Estado: I · P · PG. Pendiente: CI.

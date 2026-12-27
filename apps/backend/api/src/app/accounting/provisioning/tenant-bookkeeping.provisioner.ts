@@ -17,9 +17,9 @@ import { LedgerSettings } from '../settings/ledger-settings.entity';
 import { DocumentNumbering } from '../../contracts/document-numbering/document-numbering.contract';
 import { InternalServerError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
-import { DEFAULT_LANGUAGE, LanguageCode } from '@virtex/shared/types';
+import { LanguageCode } from '@virtex/shared/types';
 import { seedTenantDefaults } from '../../database/seeds/tenant-defaults';
-import { baseCurrencyOf, inflationAccountingOf, languageOfCountry, marketFor } from '../../markets';
+import { baseCurrencyOf, inflationAccountingOf, marketFor } from '../../markets';
 import { SYSTEM_JOURNALS } from '../../contracts/ledger-posting/system-journals';
 
 /** The accounts issuing an invoice posts to (`invoicingGaps`). */
@@ -104,8 +104,9 @@ export class TenantBookkeepingProvisioner {
     manager: EntityManager,
   ): Promise<void> {
     const organizationId = organization.id;
-    // The statutory language of these books, which is what their ledger and journals are named in.
-    const language = await this.provisionBooksLanguage(organization, manager);
+    // The statutory language of these books, which is what their ledger and journals are named in:
+    // the company's, stated when it was created (L-9d).
+    const language = organization.booksLanguage;
 
     const settings = await this.provisionSettings(organizationId, baseCurrency, manager, organization.country);
     await this.provisionLedger(organizationId, baseCurrency, language, manager);
@@ -131,27 +132,6 @@ export class TenantBookkeepingProvisioner {
     await this.provisionFixedAssetCategories(organizationId, organization.country, language, manager);
 
     this.logger.log(`Contabilidad operativa provisionada para la organización ${organizationId}.`);
-  }
-
-  // ── Books language ───────────────────────────────────────────────────────────
-
-  /**
-   * The language the books are kept in, fixed now from the country when nobody set it.
-   *
-   * `Organization.booksLanguage` was documented as «fixed at provisioning from the country» and was
-   * never written: every tenant had it null, and every reader fell back to Spanish. So a US company
-   * opened its books in Spanish and was handed a «Consumidor final» as its default customer (QA
-   * C-06). It is written here, once, from the country's profile; a language someone chose is kept.
-   */
-  private async provisionBooksLanguage(
-    organization: Organization,
-    manager: EntityManager,
-  ): Promise<LanguageCode> {
-    if (organization.booksLanguage) return organization.booksLanguage;
-    const language = languageOfCountry(organization.country) ?? DEFAULT_LANGUAGE;
-    await manager.update(Organization, { id: organization.id }, { booksLanguage: language });
-    organization.booksLanguage = language;
-    return language;
   }
 
   // ── Default warehouse ────────────────────────────────────────────────────────
