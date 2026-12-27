@@ -16,6 +16,7 @@ describe('SUNAT — comprobante de pago electrónico', () => {
 
   const organization = {
     id: 'org-1',
+    country: 'PE',
     legalName: 'SERVICIOS ANDINOS SAC',
     taxId: '20123456789',
   } as unknown as Organization;

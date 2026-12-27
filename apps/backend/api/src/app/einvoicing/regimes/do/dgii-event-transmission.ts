@@ -91,7 +91,7 @@ export class DgiiEventTransmission {
     if (!cert) {
       throw new BadRequestError('einvoicing.certificate.none_active', { authority: 'DGII' });
     }
-    assertCertificateNotExpired(cert.notAfter, { country: org.country ?? DGII_EVENT_ORIGIN.countryCode, timeZone: org.timezone });
+    assertCertificateNotExpired(cert.notAfter, { country: org.country, timeZone: org.timezone });
     return this.vault.load(cert);
   }
 

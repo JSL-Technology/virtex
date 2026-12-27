@@ -29,6 +29,7 @@ import { CUSTOMER_REFUSED_DOCUMENT, CustomerRefusedDocumentEvent } from '../../.
 import { declaresDocumentType, elementTexts, readText } from './xml-scan';
 import type * as forge from 'node-forge';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
+import { organizationFiscalIdentity } from '../../../organizations/contracts/fiscal-identity.contract';
 
 const COUNTRY = 'DO';
 const RNC = /^(\d{9}|\d{11})$/;
@@ -273,12 +274,9 @@ export class DgiiReceptorService {
    * services answer today: they need the company's RNC and an active certificate to sign with.
    */
   async services(organizationId: string): Promise<ReceptorServices | null> {
-    const [organization]: Array<{ country: string | null; tax_id: string | null }> = await this.db.query(
-      `SELECT country, tax_id FROM organizations WHERE id = $1`,
-      [organizationId],
-    );
-    if ((organization?.country ?? '').toUpperCase() !== COUNTRY) return null;
-    const rnc = digitsOf(organization?.tax_id ?? null);
+    const identity = await organizationFiscalIdentity(this.db.manager, organizationId);
+    if (identity.country !== COUNTRY) return null;
+    const rnc = digitsOf(identity.taxId);
     let ready = false;
     if (RNC.test(rnc)) {
       ready = await this.receptor(rnc).then(
@@ -373,9 +371,9 @@ export class DgiiReceptorService {
    */
   private async receptor(rnc: string): Promise<Receptor> {
     if (!RNC.test(rnc)) throw new NotFoundError('einvoicing.do.receptor_not_found');
-    const candidates: Array<{ id: string; timezone: string | null; country: string | null }> = await this.db.query(
+    const candidates: Array<{ id: string; timezone: string; country: string }> = await this.db.query(
       `SELECT id, timezone, country FROM organizations
-        WHERE upper(country) = $1 AND regexp_replace(coalesce(tax_id, ''), '\\D', '', 'g') = $2`,
+        WHERE country = $1 AND regexp_replace(coalesce(tax_id, ''), '\\D', '', 'g') = $2`,
       [COUNTRY, rnc],
     );
     for (const candidate of candidates) {
@@ -389,7 +387,7 @@ export class DgiiReceptorService {
       return {
         organizationId: candidate.id,
         rnc,
-        timeZone: organizationTimeZone({ country: candidate.country ?? COUNTRY, timezone: candidate.timezone ?? undefined }),
+        timeZone: organizationTimeZone(candidate),
         certificate: () => this.vault.load(stored),
       };
     }

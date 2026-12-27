@@ -1,4 +1,5 @@
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { companyCountryOf } from '../organizations/contracts/company.contract';
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
 import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
@@ -218,7 +219,7 @@ export class AccountsPayableService {
       }
       const currencyCode = (dto.currencyCode ?? terms.currencyCode ?? baseCurrency).toUpperCase();
 
-      const country = await this.countryOf(manager, organizationId);
+      const country = await companyCountryOf(manager, organizationId);
       const selfIssuedDocumentType = dto.selfIssuedDocumentType?.trim().toUpperCase() || null;
       const supplier = await manager.findOne(Supplier, {
         where: { id: dto.vendorId, organizationId },
@@ -392,9 +393,9 @@ export class AccountsPayableService {
   ): Promise<void> {
     // Backed by a document of the company's own, whose number is drawn when the bill is posted.
     if (bill.supplierFiscalNumber?.trim() || bill.selfIssuedDocumentType) return;
-    const country = await this.countryOf(manager, organizationId);
+    const country = await companyCountryOf(manager, organizationId);
     if (!marketFor(country).purchases.supplierFiscalNumber) return;
-    if (bill.vendor?.taxId && validateTaxId(country ?? '', bill.vendor.taxId)) {
+    if (bill.vendor?.taxId && validateTaxId(country, bill.vendor.taxId)) {
       throw new BadRequestError('accounts_payable.supplier_document_required_for_registered_supplier', {
         supplier: bill.vendor.name,
         authority: fiscalAuthorityOf(country),
@@ -467,11 +468,6 @@ export class AccountsPayableService {
    * tenant. Each market's rule is its own (`MarketPurchases.receivedDocument`), including the
    * honest answer «this number has no published shape the product checks».
    */
-  private async countryOf(manager: EntityManager, organizationId: string): Promise<string | null> {
-    const [organization]: Array<{ country: string | null }> = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    return (organization?.country ?? '').toUpperCase() || null;
-  }
-
   private async assertFiscalIdentity(
     manager: EntityManager,
     organizationId: string,
@@ -480,7 +476,7 @@ export class AccountsPayableService {
     { billId = null, issuedElsewhere = false, date }: { billId?: string | null; issuedElsewhere?: boolean; date?: Date | string } = {},
   ): Promise<string | null> {
     if (!raw?.trim()) return null;
-    const country = await this.countryOf(manager, organizationId);
+    const country = await companyCountryOf(manager, organizationId);
     const authority = fiscalAuthorityOf(country);
 
     const checked = checkReceivedDocument(country, raw);
@@ -509,7 +505,7 @@ export class AccountsPayableService {
     // A document the authority issues in the supplier's name cannot be filed for a supplier the
     // company has not identified — and some are self-issued precisely because the counterparty has
     // no local identifier (a Dominican B13 for a minor expense, a B17 for a payment abroad).
-    if (checked.requiresSupplierTaxId && !(supplier?.taxId && validateTaxId(country ?? '', supplier.taxId))) {
+    if (checked.requiresSupplierTaxId && !(supplier?.taxId && validateTaxId(country, supplier.taxId))) {
       throw new BadRequestError('accounts_payable.supplier_document_requires_supplier_tax_id', {
         supplier: supplier?.name ?? '',
         document: checked.normalized ?? raw.trim(),
@@ -573,8 +569,7 @@ export class AccountsPayableService {
     values: Record<string, unknown> | undefined,
     { required }: { required: boolean },
   ): Promise<Record<string, string>> {
-    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    const country = (organization?.country ?? '').toUpperCase() || null;
+    const country = await companyCountryOf(manager, organizationId);
     const stated = values ?? {};
     // An answer may still be missing while whoever enters the bill is not the person who classifies
     // it — that happens at month end, and {@link recordFiscalAttributes} is how it is answered then.
@@ -637,7 +632,7 @@ export class AccountsPayableService {
       await this.applyCorrection(manager, bill, dto, supplier, organizationId);
       bill.branchId = await reassignDocumentBranch(manager, organizationId, actorUserId, bill.branchId, dto.branchId);
 
-      const country = await this.countryOf(manager, organizationId);
+      const country = await companyCountryOf(manager, organizationId);
       const baseCurrency = await organizationBaseCurrency(manager, organizationId);
       const figures = await this.figuresOfCorrection(manager, bill, dto, supplier, { country, baseCurrency });
       assertRecordable(figures);
@@ -754,7 +749,7 @@ export class AccountsPayableService {
     bill: VendorBill,
     dto: UpdateVendorBillDto,
     supplier: Pick<Supplier, 'id' | 'taxpayerType' | 'taxRegime' | 'country' | 'taxId' | 'defaultExpenseAccountId'>,
-    { country, baseCurrency }: { country: string | null; baseCurrency: string },
+    { country, baseCurrency }: { country: string; baseCurrency: string },
   ): Promise<BillFigures<RecordedLine>> {
     if (dto.taxOverrideReason !== undefined) bill.taxOverrideReason = dto.taxOverrideReason?.trim() || null;
     const exception = dto.withholdingOverrideReason !== undefined ? dto.withholdingOverrideReason?.trim() || null : bill.withholdingOverrideReason;
@@ -801,7 +796,7 @@ export class AccountsPayableService {
    */
   async quote(dto: QuoteVendorBillDto, organizationId: string): Promise<VendorBillQuote> {
     const manager = this.db.manager;
-    const country = await this.countryOf(manager, organizationId);
+    const country = await companyCountryOf(manager, organizationId);
     const baseCurrency = await organizationBaseCurrency(manager, organizationId);
     const supplier = dto.vendorId
       ? await manager.findOne(Supplier, {
@@ -895,7 +890,7 @@ export class AccountsPayableService {
         date: bill.date,
       });
       await this.assertSupplierDocumentPresent(manager, organizationId, bill);
-      this.selfIssued.assertDocumentable(await this.countryOf(manager, organizationId), bill, bill.vendor);
+      this.selfIssued.assertDocumentable(await companyCountryOf(manager, organizationId), bill, bill.vendor);
 
       // Three-way match (audit 2026-11-07, CMP-01): a bill that charges for goods not received, or
       // at a price outside the order's tolerance, is HELD — not posted, not payable — instead of

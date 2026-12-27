@@ -14,8 +14,10 @@ import { Customer } from '../../../customers/entities/customer.entity';
 describe('NFe 4.00', () => {
   const builder = new NfeBuilder();
 
+  // A Brazilian issuer: every company is in a market (`FK_organizations_country`).
   const organization = {
     id: 'org-1',
+    country: 'BR',
     legalName: 'INDUSTRIA PAULISTA LTDA',
     taxId: '12.345.678/0001-95',
     address: 'Av. Paulista 1000',

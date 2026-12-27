@@ -1,6 +1,5 @@
 
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
-import { languageOfCountry } from '../markets';
 import { Repository, EntityManager, In } from 'typeorm';
 import {
   paginate,
@@ -22,7 +21,8 @@ import { AccountSegmentDefinition } from './entities/account-segment-definition.
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { FiscalYear, FiscalYearStatus } from '../accounting/entities/fiscal-year.entity';
 import { toIsoDate } from '../common/dates';
-import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { provisionedBooksLanguage } from '../organizations/contracts/books-language.contract';
 import { JournalEntryLineValuation } from '../journal-entries/entities/journal-entry-line-valuation.entity';
 import { MergeAccountsDto } from './dto/merge-accounts.dto';
 import { AccountHierarchyVersion } from './entities/account-hierarchy-version.entity';
@@ -293,13 +293,7 @@ export class ChartOfAccountsService {
       .getRawOne<{ start: string | Date | null }>();
     if (oldestOpen?.start) return toIsoDate(oldestOpen.start);
 
-    // Read as columns, not as the entity: `markets/` and the ledger must not depend on the
-    // identity module (verify:boundaries), and the time zone is all that is needed here.
-    const [organization] = await manager.query<Array<{ country: string | null; timezone: string | null }>>(
-      `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
-      [organizationId],
-    );
-    return `${fiscalDate(organizationTimeZone(organization)).slice(0, 4)}-01-01`;
+    return `${(await organizationToday(manager, organizationId)).slice(0, 4)}-01-01`;
   }
 
   /**
@@ -350,15 +344,10 @@ export class ChartOfAccountsService {
    * (audit 2026-11-07, I18N-05). Every name used to be stored as `{ es: … }`, so a Brazilian ledger
    * claimed its Portuguese names were Spanish and a reader in Spanish saw them as translations.
    */
-  private static async booksLanguage(manager: EntityManager, organizationId: string): Promise<string> {
-    const rows: Array<{ language: string | null; country: string | null }> = await manager.query(
-      `SELECT "books_language" AS language, "country" FROM "organizations" WHERE "id" = $1`,
-      [organizationId],
-    );
+  private static booksLanguage(manager: EntityManager, organizationId: string): Promise<string> {
     // The opening chart is written before provisioning fixes `books_language`, so the country's
-    // statutory language is the answer until then — the same rule the provisioner applies.
-    const language = (rows[0]?.language || languageOfCountry(rows[0]?.country) || '').slice(0, 2).toLowerCase();
-    return /^[a-z]{2}$/.test(language) ? language : 'es';
+    // statutory language is the answer until then — the rule the provisioner applies.
+    return provisionedBooksLanguage(manager, organizationId);
   }
 
   /** `1101 · Caja general`: the account as a person reads it, in the books' language. */

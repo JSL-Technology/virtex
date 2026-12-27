@@ -111,9 +111,9 @@ export class PosOfflineNumbersService {
       if (!shift) throw new BadRequestError('pos.no_open_shift');
 
       const organization = await organizationFiscalIdentity(manager, organizationId);
-      const targets = organization?.taxId?.trim() ? await this.targets(manager, organizationId, terminalId, deviceId, dto.count ?? null) : [];
+      const targets = organization.taxId?.trim() ? await this.targets(manager, organizationId, terminalId, deviceId, dto.count ?? null) : [];
       const today = await organizationToday(manager, organizationId);
-      const adapter = this.numbering.forCountry(organization?.country);
+      const adapter = this.numbering.forCountry(organization.country);
       for (const target of targets) {
         const held = await manager
           .createQueryBuilder(PosOfflineNumber, 'number')

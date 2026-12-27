@@ -129,7 +129,12 @@ describeWithDb('the standard payment terms of a new company', () => {
     expect(await termsOf(id)).toEqual([]);
   });
 
+  // The organizations contract refuses an id that is no company (or that the transaction cannot
+  // see); the provisioner no longer has a check of its own after it, which could never fire.
   it('fails the phase for an id that is no company, so the transaction that asked rolls back', async () => {
-    await expect(fiscalPackage('00000000-0000-0000-0000-000000000000')).rejects.toThrow(/is not visible on the provisioning transaction/);
+    await expect(fiscalPackage('00000000-0000-0000-0000-000000000000')).rejects.toMatchObject({
+      messageKey: 'organizations.organization_with_id_not_found',
+      params: { id: '00000000-0000-0000-0000-000000000000' },
+    });
   });
 });

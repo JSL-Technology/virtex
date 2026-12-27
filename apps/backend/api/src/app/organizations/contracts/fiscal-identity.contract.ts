@@ -2,7 +2,7 @@ import { EntityManager } from 'typeorm';
 import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { fiscalAuthorityOf, resolveDocumentFiscalAttributes } from '../../markets';
 import { BadRequestError } from '../../i18n/localized.exception';
-import { companyOf, existingCompanyOf } from './company.contract';
+import { existingCompanyOf } from './company.contract';
 
 /** Who the company is before a tax authority: its market, its identifier and what kind of taxpayer. */
 export interface OrganizationFiscalIdentity {
@@ -12,7 +12,8 @@ export interface OrganizationFiscalIdentity {
   taxId: string | null;
   /** `company` or `individual`, where the market tells them apart. */
   taxpayerKind: string | null;
-  legalName: string | null;
+  /** The registered name (`organizations.legal_name`, NOT NULL). */
+  legalName: string;
   /**
    * The fiscal data the market's authority required at registration (`organizations.fiscal_profile`):
    * a VAT condition, a point of sale. What a market's numbering reads to decide a document's type.
@@ -36,7 +37,7 @@ export async function organizationFiscalIdentity(manager: EntityManager, organiz
     country: organization.country,
     taxId: organization.taxId ?? null,
     taxpayerKind: organization.taxpayerKind ?? null,
-    legalName: organization.legalName ?? null,
+    legalName: organization.legalName,
     fiscalProfile: organization.fiscalProfile ?? {},
     timeZone: organizationTimeZone(organization),
   };
@@ -44,6 +45,8 @@ export async function organizationFiscalIdentity(manager: EntityManager, organiz
 
 /** What the company's own fiscal documents state of it: the issuer's block, in any market. */
 export interface OrganizationIssuerParticulars {
+  /** The company's market (`FK_organizations_country`). */
+  country: string;
   taxId?: string | null;
   legalName: string;
   commercialName?: string | null;
@@ -57,12 +60,15 @@ export interface OrganizationIssuerParticulars {
   timezone?: string | null;
 }
 
-/** The company as its documents present it, read inside the caller's transaction. */
+/**
+ * The company as its documents present it, read inside the caller's transaction.
+ * @throws NotFoundError when the company does not exist, or the caller may not see it.
+ */
 export async function organizationIssuerParticulars(
   manager: EntityManager,
   organizationId: string,
-): Promise<OrganizationIssuerParticulars | null> {
-  return companyOf(manager, organizationId);
+): Promise<OrganizationIssuerParticulars> {
+  return existingCompanyOf(manager, organizationId);
 }
 
 /**
@@ -79,9 +85,8 @@ export async function issuedDocumentFiscalAttributes(
   organizationId: string,
   sources: { stated?: Readonly<Record<string, unknown>> | null; inherited?: Readonly<Record<string, unknown>> | null },
 ): Promise<Record<string, string>> {
-  const identity = await organizationFiscalIdentity(manager, organizationId);
-  const country = identity?.country ?? null;
-  const { attributes, missing } = resolveDocumentFiscalAttributes(country, { ...sources, taxpayer: identity?.fiscalProfile });
+  const { country, fiscalProfile } = await organizationFiscalIdentity(manager, organizationId);
+  const { attributes, missing } = resolveDocumentFiscalAttributes(country, { ...sources, taxpayer: fiscalProfile });
   if (missing.length > 0) {
     throw new BadRequestError('invoices.document_fiscal_attributes_missing', {
       authority: fiscalAuthorityOf(country),

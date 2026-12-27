@@ -16,7 +16,6 @@ import { VendorBill } from '../accounts-payable/entities/vendor-bill.entity';
 import { Employee } from '../hcm/entities/employee.entity';
 import { Budget } from '../budgets/entities/budget.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
-import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { FinancialReportingModule } from '../financial-reporting/financial-reporting.module';
 import { TreasuryModule } from '../treasury/treasury.module';
@@ -48,7 +47,6 @@ import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
       Employee,
       Budget,
       Account,
-      Organization,
       OrganizationSettings,
     ]),
     FinancialReportingModule,

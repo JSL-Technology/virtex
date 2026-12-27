@@ -20,6 +20,7 @@ import { VoidVendorDebitNoteDto } from './dto/void-vendor-debit-note.dto';
 import { roundAmount, toCents } from '../common/money';
 import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { companyCountryOf } from '../organizations/contracts/company.contract';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { assertPostableAccount, isInventoryAccount } from './payables-accounts';
 import { checkReceivedDocument, fiscalAuthorityOf } from '../markets';
@@ -417,8 +418,7 @@ export class VendorDebitNotesService {
     raw: string | null | undefined,
   ): Promise<string | null> {
     if (!raw?.trim()) return null;
-    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    const country = (organization?.country ?? '').toUpperCase() || null;
+    const country = await companyCountryOf(manager, organizationId);
     const checked = checkReceivedDocument(country, raw);
     if (checked.status === 'invalid') {
       throw supplierDocumentRefused(country, raw, checked);

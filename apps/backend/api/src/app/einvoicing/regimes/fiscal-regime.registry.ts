@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { Organization } from '../../organizations/entities/organization.entity';
+import { companyCountryOf } from '../../organizations/contracts/company.contract';
 import { FiscalRegimeAdapter } from './fiscal-regime.types';
 import { CfdiRegimeAdapter } from './mx/cfdi.adapter';
 import { DianRegimeAdapter } from './co/dian.adapter';
@@ -59,16 +59,16 @@ export class FiscalRegimeRegistry {
     return this.byCountry.get((countryCode ?? '').toUpperCase()) ?? null;
   }
 
-  /** The regime for a tenant, resolved inside the caller's transaction when one is given. */
+  /**
+   * The regime for a tenant, resolved inside the caller's transaction when one is given. Null for a
+   * market whose regime is not implemented.
+   * @throws NotFoundError when the company does not exist, or the caller may not see it.
+   */
   async forOrganization(
     organizationId: string,
     manager: EntityManager,
   ): Promise<FiscalRegimeAdapter | null> {
-    const organization = await manager.findOne(Organization, {
-      where: { id: organizationId },
-      select: ['id', 'country'],
-    });
-    return this.forCountry(organization?.country ?? null);
+    return this.forCountry(await companyCountryOf(manager, organizationId));
   }
 
   /** The markets whose regime is implemented, for the coverage table to stay honest against. */

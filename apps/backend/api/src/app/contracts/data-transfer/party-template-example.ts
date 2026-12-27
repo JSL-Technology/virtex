@@ -1,5 +1,4 @@
 import { fiscalIdentifierFor, knownMarket } from '../../markets';
-import type { DataAccess } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The sample row of a customer or supplier template, filled from the company's own market.
@@ -16,15 +15,8 @@ import type { DataAccess } from '../../shared/tenancy/tenant-unit-of-work';
  * the column's `example`: those are not facts about a market, and inventing a local address for
  * nineteen of them would only move the problem.
  */
-export async function partyTemplateExample(
-  dataSource: DataAccess,
-  organizationId: string,
-): Promise<Record<string, string>> {
-  const [organization] = await dataSource.query<Array<{ country: string | null }>>(
-    `SELECT "country" FROM "organizations" WHERE "id" = $1`,
-    [organizationId],
-  );
-  const country = (organization?.country ?? '').trim().toUpperCase();
+export function partyTemplateExample(country: string): Record<string, string> {
+  // A market the catalogue registers and this release describes no package for has no sample.
   const market = knownMarket(country);
   if (!market) return {};
 

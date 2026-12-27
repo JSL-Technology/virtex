@@ -1980,12 +1980,9 @@
             "type": "string"
           },
           "country": {
+            "type": "string",
             "example": "DO",
-            "description": "ISO 3166-1 alpha-2.",
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "ISO 3166-1 alpha-2. Every company is in a market."
           },
           "currency": {
             "example": "DOP",

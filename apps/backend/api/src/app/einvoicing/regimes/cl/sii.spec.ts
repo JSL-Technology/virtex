@@ -17,6 +17,7 @@ describe('SII — Documento Tributario Electrónico', () => {
 
   const organization = {
     id: 'org-1',
+    country: 'CL',
     legalName: 'COMERCIAL SANTIAGO SPA',
     taxId: '76123456-7',
     industry: 'Venta al por menor',

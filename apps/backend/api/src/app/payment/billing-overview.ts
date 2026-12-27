@@ -15,7 +15,7 @@ export function overviewFromRecord(
   managedBy: BillingManager,
   billedThrough: BillingOverview['billedThrough'] = null,
 ): BillingOverview {
-  const currency = SaasService.currencyForCountry(organization.country ?? undefined);
+  const currency = SaasService.currencyForCountry(organization.country);
   return {
     plan: organization.plan
       ? {

@@ -16,8 +16,12 @@ import { TaxpayerType } from '../../../markets';
 describe('DIAN — factura electrónica', () => {
   const builder = new DianBuilder();
 
+  // A Colombian issuer: every company is in a market (`FK_organizations_country`), and the builder
+  // reads the buyer's document catalogue of the issuer's. The fixture said none, and the builder
+  // filled in `'CO'` for it.
   const organization = {
     id: 'org-1',
+    country: 'CO',
     legalName: 'COMERCIALIZADORA ANDINA SAS',
     taxId: '900123456-7',
   } as unknown as Organization;

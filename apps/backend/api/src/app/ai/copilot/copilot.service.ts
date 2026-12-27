@@ -20,7 +20,7 @@ import {
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { organizationMarket } from '../../organizations/contracts/market.contract';
-import { countryToday } from '../../shared/fiscal-clock';
+import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { AiSettingsService } from '../settings/ai-settings.service';
 import { historyForModel, maskIdentifiers, toolsInContext } from './copilot-history';
 import type { AiMessageVerdict } from '../entities/ai-message-feedback.entity';
@@ -301,7 +301,7 @@ export class CopilotService {
     if (!message) throw new BadRequestError('ai.copilot.empty_message');
     if (message.length > MAX_MESSAGE_CHARS) throw new BadRequestError('ai.copilot.message_too_long');
 
-    const { conversation, stored, outcomes, market, settings, tools } = await this.scoped(user, async () => {
+    const { conversation, stored, outcomes, market, today, settings, tools } = await this.scoped(user, async () => {
       const conversation = await this.owned(user, conversationId);
       const stored = await this.messages.find({
         where: { conversationId: conversation.id, organizationId: user.organizationId },
@@ -311,8 +311,12 @@ export class CopilotService {
       // a draft the person already created (or declined).
       const outcomes = await this.unreportedDecisions(user, conversation.id);
       const market = await organizationMarket(this.db.manager, user.organizationId);
+      // The company's today, not the server's: at 21:00 in Santo Domingo the UTC date is already
+      // tomorrow, and the model would answer a «what is due today» question for the wrong day. On
+      // the company's own clock, which may not be its country's.
+      const today = await organizationToday(this.db.manager, user.organizationId);
       const settings = await this.settings.get(user.organizationId);
-      return { conversation, stored, outcomes, market, settings, tools: await this.toolsFor(user) };
+      return { conversation, stored, outcomes, market, today, settings, tools: await this.toolsFor(user) };
     });
     // What was read long ago, or under a permission since withdrawn, is not sent again (see
     // `historyForModel`); the stored rows keep the full record.
@@ -320,16 +324,13 @@ export class CopilotService {
       stored.map((row) => ({ role: row.role, content: row.content }) as ConversationMessage),
       new Set(tools.map((tool) => tool.name)),
     );
-    // The company's today, not the server's: at 21:00 in Santo Domingo the UTC date is already tomorrow,
-    // and the model would answer a «what is due today» question for the wrong day.
-    const today = countryToday(market.country);
     const userTurn: ConversationMessage = {
       role: 'user',
       content: [
         {
           type: 'text',
           text:
-            `[Context — today: ${today}; language: ${user.language}; company country: ${market.country ?? 'not stated'}; ` +
+            `[Context — today: ${today}; language: ${user.language}; company country: ${market.country}; ` +
             `books language: ${market.booksLanguage ?? 'not stated'}; currency: ${market.baseCurrency ?? 'not stated'}` +
             (outcomes.length ? `; since your last answer: ${outcomes.join(' ')}` : '') +
             `]\n\n${message}`,

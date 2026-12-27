@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
 import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
-import { companyOf } from './company.contract';
+import { existingCompanyOf } from './company.contract';
 
 /**
  * Today, as the company's books read it: the calendar date in its fiscal time zone.
@@ -13,7 +13,11 @@ export async function organizationToday(manager: EntityManager, organizationId: 
   return fiscalDate(await organizationTimeZoneOf(manager, organizationId));
 }
 
-/** The company's fiscal time zone, for a caller that turns several instants into its dates. */
+/**
+ * The company's fiscal time zone, for a caller that turns several instants into its dates.
+ * @throws NotFoundError when the company does not exist, or the caller may not see it: a document
+ *   is never dated on a clock that is not its company's.
+ */
 export async function organizationTimeZoneOf(manager: EntityManager, organizationId: string): Promise<string> {
-  return organizationTimeZone(await companyOf(manager, organizationId));
+  return organizationTimeZone(await existingCompanyOf(manager, organizationId));
 }

@@ -11,6 +11,7 @@ import {
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import { PERMISSIONS } from '../shared/permissions';
 import { BadRequestError } from '../i18n/localized.exception';
+import { findOrganizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { roundAmount, toCents } from '../common/money';
 import { exampleDocumentNumber, purchaseCaptureProfile } from '../markets';
 import { SuppliersService } from '../suppliers/suppliers.service';
@@ -74,7 +75,7 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
     create: async (row: VendorBillImportRowDto, context: DataTransferContext) => {
       await this.service.create(await this.toBill(row, context.organizationId), context.organizationId, context.userId);
     },
-    templateExample: async (context: DataTransferContext) => this.marketExample(context.organizationId),
+    templateExample: async (context: DataTransferContext) => this.marketExample(context),
   };
 
   constructor(
@@ -182,17 +183,14 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
    * identifier, the document number its authority issues, its currency. The samples were constants
    * — a Dominican RNC and a Dominican comprobante — in a file a Mexican or Chilean company imports.
    */
-  private async marketExample(organizationId: string): Promise<Record<string, string>> {
-    const [organization] = await this.db.query<Array<{ country: string | null; base_currency: string | null }>>(
-      `SELECT "country", "base_currency" FROM "organizations" WHERE "id" = $1`,
-      [organizationId],
-    );
-    const profile = purchaseCaptureProfile(organization?.country ?? null);
+  private async marketExample({ organizationId, country }: DataTransferContext): Promise<Record<string, string>> {
+    const baseCurrency = await findOrganizationBaseCurrency(this.db.manager, organizationId);
+    const profile = purchaseCaptureProfile(country);
     const example: Record<string, string> = {};
     // The identifier the market's own documents print, with the example its rule declares.
     const identifier = profile.issuerIdentifiers.find((entry) => entry.example);
     if (identifier?.example) example['vendorTaxId'] = identifier.example;
-    if (organization?.base_currency) example['currencyCode'] = organization.base_currency;
+    if (baseCurrency) example['currencyCode'] = baseCurrency;
     // A market whose numbers the product does not check has no shape to show: the column is left
     // empty rather than filled with another market's.
     const document = exampleDocumentNumber(profile.countryCode);

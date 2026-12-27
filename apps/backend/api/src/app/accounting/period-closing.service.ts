@@ -27,7 +27,7 @@ import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { LocalizedMessage } from '../i18n/localized-message';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
-import { fiscalDate, organizationTimeZone, type TimeZoneBearingOrganization } from '../shared/fiscal-clock';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { allowPostingsThrough, moduleStatusColumn } from './period-status';
 import { periodHasEnded, previousDay, toIsoDate } from '../common/dates';
@@ -152,23 +152,6 @@ export class PeriodClosingService {
   // Closing
   // ───────────────────────────────────────────────────────────────────────────
 
-  /**
-   * The tenant's country and time zone, as columns.
-   *
-   * Not the entity: the ledger must not depend on the identity module (`verify:boundaries`), and
-   * the zone is all that is needed to know what day it is for this company.
-   */
-  private async tenantCalendar(
-    manager: EntityManager,
-    organizationId: string,
-  ): Promise<TimeZoneBearingOrganization> {
-    const [row] = await manager.query<Array<{ country: string | null; timezone: string | null }>>(
-      `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
-      [organizationId],
-    );
-    return row ?? {};
-  }
-
   async closePeriod(
     periodId: string,
     organizationId: string,
@@ -202,7 +185,7 @@ export class PeriodClosingService {
       // last day is over (`periodHasEnded`, the rule the month's depreciation follows too), in the
       // tenant's own calendar: in UTC, the last day of the month is over at 20:00 of that day in
       // Santo Domingo.
-      const today = fiscalDate(organizationTimeZone(await this.tenantCalendar(manager, organizationId)));
+      const today = await organizationToday(manager, organizationId);
       if (!periodHasEnded(period.endDate, today) && !options.closeBeforeItEnds) {
         throw new BadRequestError('accounting.period_has_not_ended_yet', {
           name: period.name,

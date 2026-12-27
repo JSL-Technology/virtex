@@ -21,6 +21,7 @@ import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
 import { assertSelfIssuedBill, SelfIssuedBillFacts, SelfIssuedBillSupplier, withLineTax, withStatedTax } from './self-issued-bill.rules';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { companyCountryOf } from '../organizations/contracts/company.contract';
 
 /** The states of a bill that is in the books, and so whose document exists. */
 const POSTED: ReadonlySet<VendorBillStatus> = new Set([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID, VendorBillStatus.PAID]);
@@ -54,7 +55,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
   // ── The bill's life ───────────────────────────────────────────────────────
 
   /** Whether the bill, as it stands, may carry the document it asks for; refused naming why not. */
-  assertDocumentable(countryCode: string | null, bill: VendorBill, supplier: SelfIssuedBillSupplier): void {
+  assertDocumentable(countryCode: string, bill: VendorBill, supplier: SelfIssuedBillSupplier): void {
     if (!bill.selfIssuedDocumentType) return;
     // Once drawn, the number is the document's own.
     const statedNumber = bill.fiscalSequence ? null : bill.supplierFiscalNumber;
@@ -124,7 +125,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
       if (!bill.selfIssuedDocumentType || !bill.fiscalSequence || !POSTED.has(bill.status)) {
         throw new BadRequestError('accounts_payable.self_issued_document_none_to_reissue');
       }
-      this.assertDocumentable(await countryOf(manager, organizationId), bill, bill.vendor);
+      this.assertDocumentable(await companyCountryOf(manager, organizationId), bill, bill.vendor);
       await this.documents.requireIssuer().reissue(
         manager,
         { organizationId, purchaseId: bill.id, actorUserId, reason: reason.trim(), current: numberOf(bill) },
@@ -164,7 +165,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
     // Documented on paper: nothing asked the bill, when it was entered, for what its e-CF declares.
     const lines = issuedAs ? withStatedTax(bill.lines, Number(bill.taxAmount ?? 0), bill.currencyCode) : withLineTax(bill.lines);
     if (issuedAs) {
-      assertSelfIssuedBill(await countryOf(manager, organizationId), { ...factsOf(bill), lines, documentType, statedNumber: null }, supplier);
+      assertSelfIssuedBill(await companyCountryOf(manager, organizationId), { ...factsOf(bill), lines, documentType, statedNumber: null }, supplier);
     }
     return {
       id: bill.id,
@@ -227,7 +228,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
   private async request(manager: EntityManager, bill: VendorBill): Promise<SelfIssuedRequest> {
     return {
       organizationId: bill.organizationId,
-      countryCode: (await countryOf(manager, bill.organizationId)) ?? '',
+      countryCode: await companyCountryOf(manager, bill.organizationId),
       documentType: bill.selfIssuedDocumentType as string,
       date: toIsoDate(bill.date),
     };
@@ -294,11 +295,6 @@ function stamp(bill: VendorBill, issued: SelfIssuedNumber): void {
   bill.fiscalSequence = issued.sequence;
   bill.fiscalSeries = issued.series;
   bill.fiscalNumberExpiresOn = issued.expiresOn;
-}
-
-async function countryOf(manager: EntityManager, organizationId: string): Promise<string | null> {
-  const [organization]: Array<{ country: string | null }> = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-  return (organization?.country ?? '').toUpperCase() || null;
 }
 
 /**

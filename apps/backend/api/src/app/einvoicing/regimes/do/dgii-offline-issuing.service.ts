@@ -59,7 +59,6 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
 
   async describe({ organizationId, manager }: { organizationId: string; manager: EntityManager }): Promise<OfflineIssuingDescription> {
     const organization = await organizationIssuerParticulars(manager, organizationId);
-    if (!organization) throw new BadRequestError('einvoicing.do.organization_not_found');
     const timeZone = organizationTimeZone(organization);
     const today = fiscalDate(timeZone);
     const endpoints = await this.config.endpointsFor(organizationId);

@@ -168,7 +168,7 @@ export class FiscalContingencyService {
         const saved = await manager.save(
           manager.create(FiscalContingency, {
             organizationId,
-            countryCode: country as string,
+            countryCode: country,
             scope: input.scope,
             branchIds,
             reason,
@@ -178,7 +178,7 @@ export class FiscalContingencyService {
           }),
         );
         this.logger.warn(`Organization ${organizationId}: contingency ${saved.id} declared (${saved.scope})`);
-        return (await this.viewsOf(manager, organizationId, country as string, policy, [saved]))[0];
+        return (await this.viewsOf(manager, organizationId, country, policy, [saved]))[0];
       } catch (error) {
         // The partial unique index is the guard against two requests declaring at once.
         if ((error as { code?: string }).code === '23505') throw new ConflictError('einvoicing.contingency_already_open');
@@ -210,7 +210,7 @@ export class FiscalContingencyService {
       contingency.endedBy = actorUserId;
       const saved = await manager.save(contingency);
       this.logger.log(`Organization ${organizationId}: contingency ${saved.id} ended`);
-      return (await this.viewsOf(manager, organizationId, country as string, policy, [saved]))[0];
+      return (await this.viewsOf(manager, organizationId, country, policy, [saved]))[0];
     });
   }
 
@@ -219,7 +219,7 @@ export class FiscalContingencyService {
     const manager = this.db.manager;
     const country = await companyCountryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
-    if (!country || !policy) return { regime: null, contingencies: [] };
+    if (!policy) return { regime: null, contingencies: [] };
     const contingencies = await manager.find(FiscalContingency, { where: { organizationId }, order: { startedAt: 'DESC' }, take: LISTED });
     return {
       regime: {
@@ -283,7 +283,7 @@ export class FiscalContingencyService {
   ): Promise<PaperIssuing> {
     const country = await companyCountryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
-    if (!policy || !(await this.issuesElectronically(manager, organizationId, country as string))) {
+    if (!policy || !(await this.issuesElectronically(manager, organizationId, country))) {
       return { declarationRequired: false, covered: true, coveredUntil: null, termDays: null };
     }
     const covering = await this.coveringContingency(manager, organizationId, branchId, at);
@@ -335,7 +335,7 @@ export class FiscalContingencyService {
     if (!policy || !electronic) return { allowed: true };
     // A company that has not started issuing electronically is not this rule's subject (its own
     // obligation is another matter, and the authority's calendar, not the product, decides it).
-    if (!(await this.issuesElectronically(manager, organizationId, country as string))) return { allowed: true };
+    if (!(await this.issuesElectronically(manager, organizationId, country))) return { allowed: true };
 
     const base = { allowed: false as const, type, electronic, days: policy.declaredMaxDays, authority: fiscalAuthorityOf(country) };
     const covering = await this.coveringContingency(manager, organizationId, branchId, at);

@@ -200,7 +200,7 @@ export class NfeBuilder {
     // length (A-02): a mistyped CNPJ is not silently re-typed as a CPF. An unidentified consumer's
     // note carries the CPF slot.
     const buyerTag =
-      buyerRegimeDocumentCode('nfe', customer, organization.country ?? 'BR') ?? 'CPF';
+      buyerRegimeDocumentCode('nfe', customer, organization.country) ?? 'CPF';
     dest.ele(buyerTag, {}, buyerDocument);
     dest.ele('xNome', {}, customer.companyName);
     const destAddress = dest.ele('enderDest');

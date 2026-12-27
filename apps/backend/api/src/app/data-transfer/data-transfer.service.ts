@@ -18,6 +18,7 @@ import { BadRequestError, ForbiddenError, NotFoundError, isLocalizedError } from
 import { I18nService } from '../i18n/i18n.service';
 import { currentLanguage } from '../i18n/request-locale';
 import { organizationTimeZoneOf } from '../organizations/contracts/fiscal-today.contract';
+import { companyCountryOf } from '../organizations/contracts/company.contract';
 import { fiscalDate } from '../shared/fiscal-clock';
 import { describeValidationError, flatten } from '../i18n/validation-messages';
 import { AuthenticatedUser } from '../security/principal';
@@ -167,7 +168,7 @@ export class DataTransferService {
       throw new ForbiddenError('data_transfer.not_allowed_to_import');
     }
     const ofMarket = dataset.import.templateExample
-      ? await dataset.import.templateExample({ organizationId: user.organizationId, userId: user.id })
+      ? await dataset.import.templateExample(await this.contextOf(user))
       : {};
     const example = Object.fromEntries(
       dataset.columns.map((column) => [column.property, ofMarket[column.property] ?? column.example ?? '']),
@@ -289,7 +290,7 @@ export class DataTransferService {
     if (!importer || !this.holds(user, importer.createPermission)) {
       throw new ForbiddenError('data_transfer.not_allowed_to_import');
     }
-    const context: DataTransferContext = { organizationId: user.organizationId, userId: user.id };
+    const context = await this.contextOf(user);
     const format = sheetFormat(file);
 
     const parsed = format === 'xlsx' ? await this.parseXlsx(file.buffer) : this.parseCsv(file.buffer);
@@ -600,6 +601,15 @@ export class DataTransferService {
 
   private timeZoneOf(organizationId: string): Promise<string> {
     return organizationTimeZoneOf(this.runs.manager, organizationId);
+  }
+
+  /** Who is importing, for which company, in which market: what every dataset is handed. */
+  private async contextOf(user: AuthenticatedUser): Promise<DataTransferContext> {
+    return {
+      organizationId: user.organizationId,
+      userId: user.id,
+      country: await companyCountryOf(this.runs.manager, user.organizationId),
+    };
   }
 
   private async toXlsx(

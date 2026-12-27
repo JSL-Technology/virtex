@@ -1548,3 +1548,136 @@ tras bajar, `725d40ab2ffd207d`. Al bajar, la única diferencia es la columna que
 `pending_registrations`.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-29 · Cada módulo leía la fila de la empresa con su propio SQL, y decidía por su cuenta qué significaba un dato ausente
+
+Es lo legacy L-9b. Desde F-28 el país es `NOT NULL` con FK, y los contratos de `organizations`
+lanzan `NotFoundError` si la empresa no existe. Pero los lectores seguían escritos para una empresa
+sin país, o sin fila.
+
+**Evidencia.** En `fadb7d01`:
+
+- `accounts-payable/vendor-bills-data-transfer.provider.ts`, líneas 186-187, leía
+  `SELECT "country", "base_currency" FROM "organizations"`. Esa columna no existe:
+  `ERROR: column "base_currency" does not exist`, así que la plantilla de facturas de proveedor
+  fallaba para todas las empresas. La prueba nueva («offers a template sample in the company's own
+  market and currency») falla con ese `QueryFailedError` en `fadb7d01`.
+- `dashboard/dashboard-charts.service.ts`, línea 200, calculaba el día de la empresa con
+  `now() AT TIME ZONE COALESCE(NULLIF(o."timezone", ''), 'UTC')`. Pero `'UTC'` es lo que guarda
+  la columna cuando la empresa no eligió huso, y `organizationTimeZone` lo lee como «el del
+  mercado». En virtex_test hay 307 empresas dominicanas con `timezone = 'UTC'`. Para ellas, «hoy»
+  empezaba a las 8 p. m. del día anterior, que es justo el error que el comentario de esa consulta
+  daba por corregido.
+- `inventory/contracts/sellable-product.contract.ts`, líneas 87-93, buscaba la empresa para saber
+  su país y comparaba la vigencia de las tasas con `CURRENT_DATE`, el día del servidor de base de
+  datos. Al oeste de Greenwich, el servidor ya está en el día siguiente cada noche.
+- `ai/copilot/copilot.service.ts`, línea 325, daba al modelo `countryToday(market.country)`, el
+  huso del país. Una empresa con un huso propio recibía el día de un reloj que no es el suyo.
+- `chart-of-accounts/account-jobs.processor.ts`, línea 171, fechaba la nota de una fusión de
+  cuentas con `fiscalDate('UTC')`, es decir, con el día del servidor.
+- `accounting/period-closing.service.ts`, líneas 155-170, tenía su propio `tenantCalendar`, que
+  devolvía `{}` si la empresa no existía y caía en el huso por defecto. Su comentario decía que
+  el libro mayor no debía depender de identidad, pero `module-boundaries.config.mjs` permite a
+  todos los módulos depender de identidad, y sus contratos son superficie pública.
+- La lengua de los libros tenía dos reglas:
+  - `organizationBooksLanguage` (`books-language.contract.ts`, línea 20) sin país;
+  - `provisionedBooksLanguage` (línea 37) con la lengua del país;
+  - una tercera copia en `chart-of-accounts.service.ts`, línea 360.
+- Ramas que no podían ejecutarse:
+  - `dian.builder.ts`, línea 171: `organization.country ?? 'CO'`;
+  - `nfe.builder.ts`, línea 203: `?? 'BR'`;
+  - `(org.country ?? '').toUpperCase()` en los servicios DGII;
+  - `identity?.country ?? '—'` en firma y preparación para firmar;
+  - `upper(o."country")` en el archivo fiscal;
+  - `payment-terms.provisioning.ts`, línea 43: un `throw` detrás de un contrato que ya lanza.
+- Las pruebas escondían lo mismo. Las siete fixtures de emisor de los regímenes (`dian`, `nfe`,
+  `afip`, `sii`, `sri`, `cfdi`, `sunat`) eran `{ … } as unknown as Organization` sin país, y el
+  constructor ponía `'CO'` por ellas. `copilot.service.spec.ts` no tenía empresa en su base falsa:
+  desde `fadb7d01` sus 14 pruebas fallan con `organizations.organization_with_id_not_found`, y no
+  estaba entre las 116 suites que se corrieron para F-28.
+
+**Corrección.**
+
+- **Una sola regla para cada dato.** Quien necesita un dato de la empresa lo lee de su contrato:
+  - país: `companyCountryOf`;
+  - identidad: `organizationFiscalIdentity` y `organizationIssuerParticulars`;
+  - día y huso: `organizationToday`;
+  - mercado: `organizationMarket`;
+  - moneda: `findOrganizationBaseCurrency`;
+  - lengua de los libros: `provisionedBooksLanguage`.
+
+  Lo hacen:
+  - compras: siete servicios y la plantilla;
+  - contabilidad: provisión, cierre de periodo y plan de cuentas con su proceso de fusión;
+  - facturación electrónica: DGII, DIAN, NF-e, contingencias, reposiciones, archivo, firma y
+    registro de regímenes;
+  - facturas y su adaptador fiscal;
+  - POS: venta, devoluciones, números sin conexión y política;
+  - inventario, notificaciones, facturación SaaS, hojas de datos, copiloto, declaraciones y la
+    identidad de la API pública.
+- **Contratos que dicen la verdad.**
+  - `organizationIssuerParticulars` y `organizationTimeZoneOf` lanzan `NotFoundError` y dicen el
+    país;
+  - `provisionedBooksLanguage` devuelve `LanguageCode` sin `null`;
+  - `OrganizationFiscalIdentity.legalName` es `string` (la columna es `NOT NULL`).
+- **La importación recibe el país en su contexto.** `DataTransferContext.country` lo da
+  `DataTransferService` con `companyCountryOf`. Así ningún conjunto de datos lee la fila: varios
+  viven en `plataforma`, que no lee empresas. `partyTemplateExample(country)` dice honestamente
+  que no hay ejemplo para un mercado que el catálogo registra y que esta versión no describe.
+- **El día es el de la empresa.**
+  - La tasa general vigente y el resumen del tablero reciben el día de `organizationToday` como
+    parámetro;
+  - el copiloto y la nota de fusión de cuentas también usan ese día;
+  - `CURRENT_DATE` y el `COALESCE(…, 'UTC')` desaparecen de esas consultas.
+- **La API pública publica lo cierto.** `PublicApiCompany.country` es `string`:
+  `docs/api/public-api-v1.openapi.json` se regeneró y `verify:public-api-compat` lo acepta, porque
+  estrechar una respuesta no rompe a nadie.
+- **Las fixtures son empresas reales.**
+  - Cada emisor de régimen tiene su país.
+  - El copiloto y el POS tienen una empresa en su base falsa: el POS, una dominicana sin RNC, que
+    no entrega comprobante.
+  - La prueba de documentos de proveedor ya no prueba una empresa «sin mercado», un estado que la
+    FK impide.
+- **La guarda.** `tools/verify/company-facts.mjs` (`npm run verify:company-facts`, en CI):
+  - fuera de `identidad`, cualquier SQL que lea `organizations` (`FROM` o `JOIN`) falla;
+  - la línea base `company-facts.baseline.json` solo baja: 14 archivos y 17 lecturas, cada uno
+    con lo que espera;
+  - lengua de los libros: L-9d;
+  - día de inicio de la empresa: L-9c;
+  - lecturas entre empresas y bloqueo de fila: 5e-10;
+  - identificadores de un grupo: L-8.
+
+  Con el tablero de `fadb7d01`, falla:
+  `dashboard/dashboard-charts.service.ts: reads the company row ×1 (allowed 0)`.
+  La entidad `Organization` ya la vigila la regla de importaciones privadas de `verify:boundaries`.
+  El SQL crudo era la forma de saltársela.
+- **Barrido por tipo, no a ojo.** La regla `@typescript-eslint/no-unnecessary-condition`, con
+  proyecto (typescript-eslint 8.76.0), señalaba 138 ramas sobre datos de la empresa en 60 archivos.
+  Ahora quedan 19, y ninguna es de la empresa: son contrapartes (`invoice.customer?.…`, con la
+  relación tipada como no nula) y tipos que mienten, que corresponden al #34. No se tocó ninguna
+  rama que la base no garantice.
+
+**Pruebas.** Las cuatro primeras son nuevas: fallan con el código de `fadb7d01` y pasan con la
+corrección.
+
+- `inventory/contracts/standard-sales-tax-rate.spec.ts`: con el reloj de la aplicación el 15 de
+  junio de 2020, no se aplica una tasa que entra en vigor el 16. Antes: `Received 0.09`.
+- `dashboard/dashboard-charts.spec.ts`: una empresa dominicana con `timezone = 'UTC'`, a las 22:00
+  del 14 en Santo Domingo, cuenta las ventas del 14. Antes: `Received 0`.
+- `ai/copilot/copilot.service.spec.ts`: una empresa en Tokio, el 14 en Santo Domingo, recibe
+  `today: 2026-06-15`. Antes: `today: 2026-06-14`.
+- `accounts-payable/vendor-bills-data-transfer.spec.ts`: la muestra de la plantilla está en el
+  mercado y la moneda de la empresa. Antes: `column "base_currency" does not exist`.
+- `payment-terms/provisioning/payment-terms.provisioning.spec.ts` (ajustada): un id que no es
+  empresa hace fallar la fase con `organizations.organization_with_id_not_found`, el error del
+  contrato, y no con el del `throw` que se retiró.
+- Las 103 suites afectadas: compras, contabilidad, facturación electrónica, todos los regímenes,
+  facturas, POS, inventario, importación, copiloto, tablero y API pública. Son 1937 pruebas. Las 7
+  suites que comparten un RNC fijo corrieron una a una: compartirlo es F-30.
+- Verificadores como propietario del esquema, todos con salida 0: rls, fiscal-identity, tenancy,
+  markets, provisioning, auth-contract, invoicing, ledger, purchasing, collections, public-api y
+  books-language.
+- Estáticos: boundaries (sin regresiones), data-access, company-facts, migration-identities,
+  server-calendar, cited-paths, architecture-docs y public-api-compat.
+
+Estado: I · P · PG. Pendiente: CI.

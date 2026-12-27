@@ -21,6 +21,7 @@ describe('CFDI 4.0', () => {
 
   const organization = {
     id: 'org-1',
+    country: 'MX',
     legalName: 'DEMOSTRACIONES DEL NORTE SA DE CV',
     taxId: 'AAA010101AAA',
     postalCode: '64000',

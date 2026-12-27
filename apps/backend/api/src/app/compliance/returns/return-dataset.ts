@@ -51,8 +51,8 @@ export interface ReturnDatasetScope {
 export function returnFilerOf(organization: Organization): ReturnFiler {
   return {
     taxId: organization.taxId ?? '',
-    legalName: organization.legalName ?? '',
-    country: (organization.country ?? '').toUpperCase(),
+    legalName: organization.legalName,
+    country: organization.country,
     fiscalProfile: (organization.fiscalProfile ?? {}) as Readonly<Record<string, string>>,
   };
 }
@@ -146,7 +146,7 @@ export class ReturnDatasetFactory {
       this.collectedWithholdings(manager, organizationId, period),
     ]);
 
-    const country = scope.organization.country ?? null;
+    const { country } = scope.organization;
     const records = declared.map((document): ReturnSalesRecord => {
       const withheld = withholdings.get(document.id);
       const original = document.originalInvoiceId ? modified.get(document.originalInvoiceId) : undefined;

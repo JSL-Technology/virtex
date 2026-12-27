@@ -35,6 +35,12 @@ export interface DataTransferColumn {
 export interface DataTransferContext {
   readonly organizationId: string;
   readonly userId: string | null;
+  /**
+   * The company's market, ISO 3166-1 alpha-2 (`FK_organizations_country`): what a template's sample
+   * and a row's identifiers are shaped by. Given here so that no dataset reads the company's row —
+   * several live in `plataforma`, which reads no company.
+   */
+  readonly country: string;
 }
 
 /** How a domain accepts rows, if it accepts them at all. */

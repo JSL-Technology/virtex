@@ -86,9 +86,9 @@ export class AiCopilotTools implements OnModuleInit {
         permissions: [AI_PERMISSIONS.AI_COPILOT_USE],
         inputSchema: s.object({ query: s.string('Keywords in the person\'s language, e.g. "supplier bill photo"') }),
         run: async (ctx, input) => {
-          const identity = await organizationFiscalIdentity(this.db.manager, ctx.organizationId);
+          const { country } = await organizationFiscalIdentity(this.db.manager, ctx.organizationId);
           return {
-            results: await this.help.search(String(input['query'] ?? ''), { language: ctx.user.language, country: identity?.country }, 4),
+            results: await this.help.search(String(input['query'] ?? ''), { language: ctx.user.language, country }, 4),
           };
         },
       },

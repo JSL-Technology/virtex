@@ -123,7 +123,7 @@ describeWithDb('vendor bills import', () => {
       db.uow.getRepository(VendorBill),
       payablesAccountIs(payables),
     );
-    context = { organizationId, userId: actor };
+    context = { organizationId, userId: actor, country: 'DO' };
   });
 
   beforeEach(() => {
@@ -133,6 +133,21 @@ describeWithDb('vendor bills import', () => {
   afterAll(() => dropTestOrganization(db.admin, organizationId));
 
   afterAll(() => db?.close());
+
+  // The sample read `organizations.base_currency`, a column that does not exist (the base currency
+  // is the company's settings): every download of the template failed with
+  // «column "base_currency" does not exist».
+  it("offers a template sample in the company's own market and currency", () =>
+    db.asTenant(organizationId, async () => {
+      const example = await provider.import.templateExample!(context);
+      expect(example).toEqual(
+        expect.objectContaining({
+          currencyCode: 'DOP',
+          vendorTaxId: expect.stringMatching(/\d/),
+          supplierFiscalNumber: expect.stringMatching(/^[A-Z]\d+/),
+        }),
+      );
+    }));
 
   it('creates each row as the one-line bill the form would send, by the person who imported it', () =>
     db.asTenant(organizationId, async () => {

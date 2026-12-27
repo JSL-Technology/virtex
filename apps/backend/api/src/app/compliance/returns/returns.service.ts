@@ -111,7 +111,7 @@ export class ReturnsService {
     if (!filing) {
       throw new NotFoundError('compliance.return_not_filed_in_this_market', {
         code,
-        country: organization.country ?? '—',
+        country: organization.country,
       });
     }
     // A filing may carry material the right to read returns does not cover: the Dominican

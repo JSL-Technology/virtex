@@ -133,12 +133,12 @@ export class PosReturnsService {
       if (!shift) throw new BadRequestError('pos.return_needs_open_shift');
 
       const identity = await organizationFiscalIdentity(manager, organizationId);
-      const timeZone = identity?.timeZone ?? 'UTC';
+      const { timeZone } = identity;
       const today = await organizationToday(manager, organizationId);
       // Past the market's window the refund is the price only, and the note says so (DO: 30 days,
       // Reglamento 293-11 arts. 8 and 28; the e-CF's `IndicadorNotaCredito` is then 1). Elsewhere
       // a return always gives the tax back.
-      const late = !creditNoteRefundsTax(identity?.country ?? null, fiscalDate(timeZone, sale.createdAt), today);
+      const late = !creditNoteRefundsTax(identity.country, fiscalDate(timeZone, sale.createdAt), today);
 
       const previous = await manager.find(PosSaleReturn, { where: { organizationId, posSaleId: sale.id } });
       const items = returnLines(sale, previous, dto.lines, late);
@@ -183,7 +183,7 @@ export class PosReturnsService {
       await this.inventory.hold(manager, organizationId, items.map((item) => item.productId));
       // The credit note, when the sale carried a comprobante: drawn inside this transaction, so a
       // refused one gives its number back.
-      const country = identity?.country ?? null;
+      const { country } = identity;
       if (sale.fiscalNumber) {
         const note = await this.creditNoteNumber(manager, organizationId, country, sale, saleReturn, timeZone);
         saleReturn.fiscalNumber = note?.fiscalNumber ?? null;

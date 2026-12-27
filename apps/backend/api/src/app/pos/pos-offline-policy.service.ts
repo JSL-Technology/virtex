@@ -84,8 +84,8 @@ export class PosOfflinePolicyService {
     return { consumer: adapter.tillReceiptType('CONSUMER', 'ELECTRONIC'), taxpayer: adapter.tillReceiptType('TAXPAYER', 'ELECTRONIC') };
   }
 
-  async countryOf(manager: EntityManager, organizationId: string): Promise<string | null> {
-    return (await organizationFiscalIdentity(manager, organizationId))?.country ?? null;
+  async countryOf(manager: EntityManager, organizationId: string): Promise<string> {
+    return (await organizationFiscalIdentity(manager, organizationId)).country;
   }
 }
 

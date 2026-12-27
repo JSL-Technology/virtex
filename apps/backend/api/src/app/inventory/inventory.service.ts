@@ -3,6 +3,7 @@ import { Repository, EntityManager } from 'typeorm';
 import { Product, ProductKind } from './entities/product.entity';
 import { StockMovementType } from '../supply-chain/entities/stock-movement.entity';
 import { standardSalesTaxRate } from './contracts/sellable-product.contract';
+import { companyCountryOf } from '../organizations/contracts/company.contract';
 import { GoodsReceiptPort, GoodsReceiptRequest, GoodsReceiptResult, GoodsReturnRequest, ReceivedCostAdjustment } from './contracts/goods-receipt.contract';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -113,8 +114,7 @@ export class InventoryService implements GoodsReceiptPort {
   ): Promise<Record<string, string> | null> {
     const codes = normaliseFiscalCodes(raw);
     if (!codes) return null;
-    const [org] = await manager.query(`SELECT "country" FROM "organizations" WHERE "id" = $1`, [organizationId]);
-    const excise = marketExcise(org?.country ?? null);
+    const excise = marketExcise(await companyCountryOf(manager, organizationId));
     if (!excise || !excise.appliesTo(codes)) return codes;
     const refusal = excise.validateAttributes(codes);
     if (refusal) throw new BadRequestError(refusal.messageKey, refusal.params);

@@ -168,9 +168,10 @@ export class InvoiceRendererService implements OnModuleDestroy {
       matchLanguage(organization.booksLanguage) ??
       DEFAULT_LANGUAGE;
 
-    // No `?? 'DO'`: a document rotated to Dominican labels for an organization whose country was
-    // never set was a silent wrong answer (A-08). An unset country resolves to neutral labels below.
-    const issuerCountry = (organization.country ?? '').toUpperCase();
+    // The issuer's market (`FK_organizations_country`): never a borrowed one. `?? 'DO'` rotated a
+    // document to Dominican labels for a company whose country was never set (A-08), and there is
+    // no such company any more.
+    const issuerCountry = organization.country;
     const locale = context.locale ?? resolveLocale(language, issuerCountry);
     return { language, locale, issuerCountry };
   }

@@ -74,7 +74,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
   ): Promise<FiscalDocumentEvent> {
     const type = request.type.trim().toUpperCase();
     const org = await this.transmission.requireTaxpayer(organizationId);
-    const countryCode = (org.country ?? '').toUpperCase();
+    const countryCode = org.country;
     // Only an electronic type is declared void to the authority; a traditional range is simply retired.
     if (!isElectronicDocumentType(countryCode, type)) {
       throw new BadRequestError('einvoicing.do.type_not_electronic_type_voiding_ranges', { type });
@@ -185,7 +185,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
       throw new ConflictError('einvoicing.do.range_void_in_flight', { from: String(event.sequenceFrom), to: String(event.sequenceTo) });
     }
     const message = await this.transmission.current(event);
-    const countryCode = (org.country ?? '').toUpperCase();
+    const countryCode = org.country;
     const type = message.documentType as string;
     const stretch: VoidedSequenceRange = {
       tipoECF: type.substring(1),

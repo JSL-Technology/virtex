@@ -237,4 +237,26 @@ describeWithDb('dashboard charts', () => {
         expect(alerts.some((alert) => alert.id === 'period-unclosed')).toBe(false);
       }));
   });
+
+  describe('summary', () => {
+    // «Today» is the company's day by the one rule that answers it. A company that never chose a
+    // zone holds `'UTC'` in `organizations.timezone`, and its day is its market's; the query read
+    // the column itself and took the UTC day. Only the application's clock is moved (to 22:00 of
+    // 14 June 2020 in Santo Domingo, already the 15th in UTC); the server's stays today's, which
+    // the query also used to read.
+    it("counts today's sales on the company's own day, for a company that never chose a zone", async () => {
+      await db.admin.query(`UPDATE organizations SET timezone = 'UTC' WHERE id = $1`, [organizationId]);
+      await db.asTenant(organizationId, () => invoice(2_500, '2020-06-14'));
+      jest.useFakeTimers({
+        now: new Date('2020-06-15T02:00:00Z'),
+        doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'],
+      });
+      try {
+        const summary = await db.asTenant(organizationId, () => charts.summary(organizationId));
+        expect(summary.salesToday).toBe(2_500);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
 });

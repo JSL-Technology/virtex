@@ -95,7 +95,7 @@ describeWithDb('opening balances import', () => {
     } as unknown as LedgerNarrativeService;
 
     provider = new OpeningBalancesDataTransferProvider(new DataTransferRegistry(), db.uow, journalEntries, journals, narrative);
-    context = { organizationId, userId: actor };
+    context = { organizationId, userId: actor, country: 'DO' };
   });
 
   beforeEach(() => {

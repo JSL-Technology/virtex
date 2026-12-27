@@ -22,6 +22,7 @@ describe('AFIP — WSFEv1', () => {
 
   const organization = {
     id: 'org-1',
+    country: 'AR',
     legalName: 'DISTRIBUIDORA PORTEÑA SRL',
     taxId: '30-71234567-8',
   } as unknown as Organization;

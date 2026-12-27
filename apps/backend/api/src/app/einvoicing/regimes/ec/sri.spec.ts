@@ -16,6 +16,7 @@ describe('SRI — comprobante electrónico', () => {
 
   const organization = {
     id: 'org-1',
+    country: 'EC',
     legalName: 'COMERCIAL QUITO CIA LTDA',
     taxId: '1790012345001',
     address: 'Av. Amazonas N30-100',

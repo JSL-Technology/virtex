@@ -267,10 +267,7 @@ export class ReceivedBillsService implements RecordedPurchases, OnModuleInit {
         userId,
         document,
       );
-      const profile = purchaseCaptureProfile(
-        (await organizationFiscalIdentity(manager, organizationId))?.country ??
-          row.country_code,
-      );
+      const profile = purchaseCaptureProfile((await organizationFiscalIdentity(manager, organizationId)).country);
       return this.capture.reviewReading(organizationId, attachment, reading, profile);
     });
   }

@@ -46,7 +46,7 @@ export class SuppliersDataTransferProvider implements DataTransferDataset<Create
     create: async (dto: CreateSupplierDto, context: DataTransferContext) => {
       await this.service.create(dto, context.organizationId);
     },
-    templateExample: (context: DataTransferContext) => partyTemplateExample(this.db, context.organizationId),
+    templateExample: async (context: DataTransferContext) => partyTemplateExample(context.country),
   };
 
   constructor(

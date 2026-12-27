@@ -20,7 +20,11 @@ import {
 } from '../inventory/contracts/sellable-product.contract';
 import { ProductPicturesPort } from '../inventory/contracts/product-pictures.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
-import { issuedDocumentFiscalAttributes, organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
+import {
+  issuedDocumentFiscalAttributes,
+  organizationFiscalIdentity,
+  organizationIssuerParticulars,
+} from '../organizations/contracts/fiscal-identity.contract';
 import { marketFor } from '../markets';
 import { OpenShiftDto } from './dto/open-shift.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
@@ -622,9 +626,8 @@ export class PosService {
 
   /** The market's code when this receipt type is an electronic document of its catalogue; else null. */
   private async electronicCountry(manager: EntityManager, organizationId: string, documentType: string | null): Promise<string | null> {
-    const organization = await organizationFiscalIdentity(manager, organizationId);
-    const country = organization?.country ?? null;
-    if (!country || !documentType) return null;
+    const { country } = await organizationFiscalIdentity(manager, organizationId);
+    if (!documentType) return null;
     const type = marketFor(country).documents.types.find((t) => t.code === documentType);
     return type?.isElectronic && this.fiscalSubmissions.handles(country) ? country : null;
   }
@@ -641,8 +644,8 @@ export class PosService {
     buyerTaxId: string | null,
   ): Promise<FiscalNumberAssignment | null> {
     const organization = await organizationFiscalIdentity(manager, organizationId);
-    const adapter = this.numbering.forCountry(organization?.country ?? null);
-    if (!adapter.assignTillReceiptNumber || !organization?.taxId?.trim()) return null;
+    const adapter = this.numbering.forCountry(organization.country);
+    if (!adapter.assignTillReceiptNumber || !organization.taxId?.trim()) return null;
     // Under a declared contingency the till cannot issue the electronic receipt: that is what was
     // declared. It hands the pre-printed one instead.
     const paper = await this.contingencies.paperIssuing(organizationId, branchId, undefined, manager);
@@ -681,21 +684,19 @@ export class PosService {
   /** Currency, standard rate and the company's fiscal identity, for the till and its tickets. */
   async context(organizationId: string): Promise<PosContext> {
     const manager = this.db.manager;
-    const [identity, currency, standardTaxRate, printed] = await Promise.all([
+    const [identity, particulars, currency, standardTaxRate] = await Promise.all([
       organizationFiscalIdentity(manager, organizationId),
+      organizationIssuerParticulars(manager, organizationId),
       organizationBaseCurrency(manager, organizationId),
       standardSalesTaxRate(manager, organizationId),
-      manager.query(`SELECT commercial_name AS "commercialName", address FROM organizations WHERE id = $1`, [organizationId]) as Promise<
-        Array<{ commercialName: string | null; address: string | null }>
-      >,
     ]);
-    const country = identity?.country ?? null;
+    const { country } = identity;
     return {
       organization: {
-        legalName: identity?.legalName ?? null,
-        commercialName: printed[0]?.commercialName ?? null,
-        taxId: identity?.taxId ?? null,
-        address: printed[0]?.address ?? null,
+        legalName: identity.legalName,
+        commercialName: particulars.commercialName ?? null,
+        taxId: identity.taxId,
+        address: particulars.address ?? null,
         country,
       },
       currency,

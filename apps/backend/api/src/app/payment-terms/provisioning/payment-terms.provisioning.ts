@@ -39,8 +39,6 @@ export class PaymentTermsProvisioning implements TenantProvisioningStep, OnModul
 
   async provision(tenant: ProvisionedTenant, manager: EntityManager): Promise<void> {
     const language = await provisionedBooksLanguage(manager, tenant.id);
-    // The phase runs on the transaction that holds the company: not finding it is a caller's bug.
-    if (!language) throw new Error(`Company ${tenant.id} is not visible on the provisioning transaction.`);
     await this.terms.seedStandardTerms(tenant.id, language, (key, lang) => this.i18n.translate(key, lang), manager);
   }
 }

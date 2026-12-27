@@ -10,6 +10,7 @@ import { Journal, JournalType } from '../../journal-entries/entities/journal.ent
 import { Ledger } from '../entities/ledger.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ensureOrganizationSettings, findOrganizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
+import { companyCountryOf } from '../../organizations/contracts/company.contract';
 import { provisionAccountDefaults } from '../../chart-of-accounts/services/account-defaults.service';
 import { determineAccounts } from '../../chart-of-accounts/services/account-determination.service';
 import { LedgerSettings } from '../settings/ledger-settings.entity';
@@ -106,7 +107,7 @@ export class TenantBookkeepingProvisioner {
     // The statutory language of these books, which is what their ledger and journals are named in.
     const language = await this.provisionBooksLanguage(organization, manager);
 
-    const settings = await this.provisionSettings(organizationId, baseCurrency, manager, organization.country ?? null);
+    const settings = await this.provisionSettings(organizationId, baseCurrency, manager, organization.country);
     await this.provisionLedger(organizationId, baseCurrency, language, manager);
     await this.provisionJournals(organizationId, language, manager);
     // Every series in the books language: the sales documents' prefixes are per language (FAC-,
@@ -119,15 +120,15 @@ export class TenantBookkeepingProvisioner {
       manager,
       {
         organizationId,
-        country: organization.country ?? null,
+        country: organization.country,
         booksLanguage: language,
         baseCurrency: settings.baseCurrency,
         cashAccountId: settings.cashAccountId,
       },
       (key, lang) => this.i18n.translate(key, lang),
     );
-    await this.translateSeededPaymentMethods(organizationId, organization.country ?? null, language, manager);
-    await this.provisionFixedAssetCategories(organizationId, organization.country ?? null, language, manager);
+    await this.translateSeededPaymentMethods(organizationId, organization.country, language, manager);
+    await this.provisionFixedAssetCategories(organizationId, organization.country, language, manager);
 
     this.logger.log(`Contabilidad operativa provisionada para la organización ${organizationId}.`);
   }
@@ -208,7 +209,7 @@ export class TenantBookkeepingProvisioner {
     organizationId: string,
     baseCurrency: string,
     manager: EntityManager,
-    country: string | null = null,
+    country: string,
   ): Promise<{ baseCurrency: string; cashAccountId: string | null }> {
     // Whether this is the company's first provisioning: its settings are created here. Its ledger
     // settings cannot tell: their row exists once anything writes one of them (a person's edit, an
@@ -322,7 +323,7 @@ export class TenantBookkeepingProvisioner {
    */
   private async translateSeededPaymentMethods(
     organizationId: string,
-    country: string | null,
+    country: string,
     language: LanguageCode,
     manager: EntityManager,
   ): Promise<void> {
@@ -351,7 +352,7 @@ export class TenantBookkeepingProvisioner {
    */
   private async provisionFixedAssetCategories(
     organizationId: string,
-    country: string | null,
+    country: string,
     language: LanguageCode,
     manager: EntityManager,
   ): Promise<void> {
@@ -416,8 +417,7 @@ export class TenantBookkeepingProvisioner {
    * Keys and not Spanish phrases: the list reaches readers in every language (QA A-17).
    */
   private async leviesServiceCharge(organizationId: string, manager: EntityManager): Promise<boolean> {
-    const [organization] = await manager.query(`SELECT "country" FROM "organizations" WHERE "id" = $1`, [organizationId]);
-    return marketFor(organization?.country).taxes.serviceChargeRate > 0;
+    return marketFor(await companyCountryOf(manager, organizationId)).taxes.serviceChargeRate > 0;
   }
 
   async invoicingGaps(organizationId: string, manager: EntityManager): Promise<string[]> {

@@ -21,7 +21,7 @@ export async function amountFormatterFor(manager: EntityManager, organizationId:
     // bare figure. A database error is not that, and propagates.
     findOrganizationBaseCurrency(manager, organizationId),
   ]);
-  const country = identity?.country ?? null;
+  const { country } = identity;
   return (amount, language, currencyCode) => formatAmount(amount, language, currencyCode ?? baseCurrency, country);
 }
 

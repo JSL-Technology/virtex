@@ -162,11 +162,7 @@ export class PriceIndexValuesDataTransferProvider implements DataTransferDataset
 
   /** The company's own series and last month, so the sample row is one it could keep. */
   private async example(context: DataTransferContext): Promise<Record<string, string>> {
-    const [organization]: Array<{ country: string | null }> = await this.db.query(
-      `SELECT "country" FROM "organizations" WHERE "id" = $1`,
-      [context.organizationId],
-    );
-    const series = inflationAccountingOf(organization?.country)?.series.code ?? this.indices.catalogue()[0]?.code ?? '';
+    const series = inflationAccountingOf(context.country)?.series.code ?? this.indices.catalogue()[0]?.code ?? '';
     return { seriesCode: series, period: toIsoMonth(addMonthsIso(todayIso(), -1)) };
   }
 }

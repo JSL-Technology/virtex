@@ -8,6 +8,8 @@ import { AuthenticatedUser } from '../../security/principal';
 import { InModule } from '../../shared/product-scope/product-scope';
 import { ApiKey } from '../api-keys/api-key.entity';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { organizationFiscalIdentity } from '../../organizations/contracts/fiscal-identity.contract';
+import { organizationMarket } from '../../organizations/contracts/market.contract';
 
 export class PublicApiCompany {
   @ApiProperty({ format: 'uuid' })
@@ -16,8 +18,8 @@ export class PublicApiCompany {
   @ApiProperty()
   name: string;
 
-  @ApiProperty({ type: String, nullable: true, example: 'DO', description: 'ISO 3166-1 alpha-2.' })
-  country: string | null;
+  @ApiProperty({ example: 'DO', description: 'ISO 3166-1 alpha-2. Every company is in a market.' })
+  country: string;
 
   @ApiProperty({ type: String, nullable: true, example: 'DOP', description: 'The currency of its books, ISO 4217.' })
   currency: string | null;
@@ -57,12 +59,11 @@ export class MePublicController {
   @ApiOkResponse({ type: PublicApiIdentity })
   @ApiProblems()
   async whoAmI(@CurrentUser() user: AuthenticatedUser): Promise<PublicApiIdentity> {
-    const [company]: PublicApiCompany[] = await this.db.query(
-      `SELECT o."id", o."legal_name" AS "name", o."country", s."base_currency" AS "currency"
-         FROM "organizations" o LEFT JOIN "organization_settings" s ON s."organization_id" = o."id"
-        WHERE o."id" = $1`,
-      [user.organizationId],
-    );
+    const [{ legalName }, { country, baseCurrency }] = await Promise.all([
+      organizationFiscalIdentity(this.db.manager, user.organizationId),
+      organizationMarket(this.db.manager, user.organizationId),
+    ]);
+    const company: PublicApiCompany = { id: user.organizationId, name: legalName, country, currency: baseCurrency };
     const key = await this.db.manager.findOneByOrFail(ApiKey, { id: user.apiKey?.id, organizationId: user.organizationId });
     return { company, apiKey: { id: key.id, name: key.name, scopes: user.permissions, expiresAt: key.expiresAt.toISOString() } };
   }

@@ -72,8 +72,8 @@ export class AutomaticRemindersScheduler {
   async companiesDue(at: Date): Promise<Array<{ organizationId: string; today: string }>> {
     const organizations: Array<{
       id: string;
-      country: string | null;
-      timezone: string | null;
+      country: string;
+      timezone: string;
       subscription_status: string | null;
       grace_period_end: Date | null;
     }> = await this.db.query(

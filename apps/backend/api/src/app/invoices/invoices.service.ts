@@ -140,6 +140,7 @@ import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { companyCountryOf } from '../organizations/contracts/company.contract';
 
 /**
  * Whether the authority holds a valid document for an invoice, as the list filters on it (QA-20).
@@ -2053,7 +2054,7 @@ export class InvoicesService {
       if (original.consideration === 'GRATUITOUS') throw new BadRequestError('invoices.gratuitous.no_debit_note');
       await this.assertModifiable(original, organizationId, manager);
 
-      const country = (await manager.getRepository(Organization).findOne({ where: { id: organizationId }, select: ['id', 'country'] }))?.country ?? null;
+      const country = await companyCountryOf(manager, organizationId);
       const adapter = await this.fiscalAdapterFactory.getAdapter(organizationId, manager);
       if (!adapter.assignDebitNoteNumber) {
         throw new BadRequestError('invoices.debit_note_not_supported_in_market', { authority: fiscalAuthorityOf(country) });
@@ -2178,7 +2179,7 @@ export class InvoicesService {
     const manager = this.db.manager;
     const invoice = await manager.getRepository(Invoice).findOne({ where: { id: invoiceId, organizationId } });
     if (!invoice) throw new NotFoundError('invoices.invoice_id_not_found', { id: invoiceId });
-    const country = (await manager.getRepository(Organization).findOne({ where: { id: organizationId }, select: ['id', 'country'] }))?.country ?? null;
+    const country = await companyCountryOf(manager, organizationId);
     const route = cancellationRouteFor(country, invoice);
     const today = await this.fiscalToday(organizationId, manager);
     const blockedBy = await this.cancellationBlocker(invoice, route, organizationId, manager);
@@ -2212,7 +2213,7 @@ export class InvoicesService {
         .getOne();
       const invoice = await repo.findOne({ where: { id: invoiceId, organizationId }, relations: ['lineItems'] });
       if (!invoice) throw new NotFoundError('invoices.invoice_id_not_found', { id: invoiceId });
-      const country = (await manager.getRepository(Organization).findOne({ where: { id: organizationId }, select: ['id', 'country'] }))?.country ?? null;
+      const country = await companyCountryOf(manager, organizationId);
       const route = cancellationRouteFor(country, invoice);
       const blockedBy = await this.cancellationBlocker(invoice, route, organizationId, manager);
       if (blockedBy) {
@@ -2519,7 +2520,7 @@ export class InvoicesService {
       reason,
       reasonText: invoice.notes?.trim() || null,
       reasonCode: reason
-        ? adjustmentCodeFor(organization.country ?? '', reason, invoice.type === InvoiceType.DEBIT_NOTE ? 'DEBIT_NOTE' : 'CREDIT_NOTE')
+        ? adjustmentCodeFor(organization.country, reason, invoice.type === InvoiceType.DEBIT_NOTE ? 'DEBIT_NOTE' : 'CREDIT_NOTE')
         : null,
     };
   }

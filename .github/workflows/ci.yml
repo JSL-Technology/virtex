@@ -179,6 +179,10 @@ jobs:
       # exceptions that only shrinks (AUDIT-006, ADR-0041): no new @InjectRepository, DataSource,
       # createQueryRunner or TypeOrmModule.forFeature outside the platform files.
       - run: npm run verify:data-access
+      # A company's facts (market, identity, clock) are read through the organizations contracts,
+      # or the site is on a list of exceptions that only shrinks (L-9b): a module that read the row
+      # itself decided by itself what an absent fact meant, and those decisions drifted apart.
+      - run: npm run verify:company-facts
       # A backup is only as good as its last restore (audit 2026-12-12, H-07): dump the migrated
       # schema, restore it into a scratch database and compare what a recovery needs.
       # Run with the server's own client tools: the runner's are newer than PostgreSQL 16, and a

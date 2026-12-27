@@ -12,7 +12,7 @@ import { LocalizedMessage } from '../i18n/localized-message';
 import { JournalEntry, LEDGER_STATUSES } from '../journal-entries/entities/journal-entry.entity';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
-import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount } from '../common/money';
 import { described } from '../contracts/ledger-posting/ledger-text';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
@@ -102,6 +102,11 @@ export class AccountJobsProcessor extends WorkerHost {
           .execute();
         this.logger.log(`Job ${job.id}: ${moved.affected ?? 0} línea(s) sin contabilizar reasignadas.`);
 
+        // The merge's day on the company's clock: the reclassification is dated on it, and the
+        // retired account says when it was merged in the same terms. `fiscalDate('UTC')` dated the
+        // note on the server's day, the next one for a company west of Greenwich after its evening.
+        const today = await organizationToday(manager, organizationId);
+
         // The posted balance moves as a dated entry, which is how a ledger moves anything: the
         // source is squared off against the destination for exactly what it carries, so the source
         // reads zero and the destination reads the combined figure. The lines behind both stay
@@ -118,10 +123,6 @@ export class AccountJobsProcessor extends WorkerHost {
           .filter((slice) => slice.balance !== 0);
         let reclassificationId: string | null = null;
         if (slices.length > 0) {
-          const [organization] = await manager.query<Array<{ country: string | null; timezone: string | null }>>(
-            `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
-            [organizationId],
-          );
           const words = await this.ledger.describeAll(manager, organizationId, {
             description: {
               key: 'accounting.ledger.account_merge_reclassification',
@@ -133,7 +134,7 @@ export class AccountJobsProcessor extends WorkerHost {
             organizationId,
             {
               journalCode: 'GENERAL',
-              date: fiscalDate(organizationTimeZone(organization)),
+              date: today,
               ...described(words.description),
               lines: slices.flatMap((slice) => {
                 const amount = Math.abs(slice.balance);
@@ -168,7 +169,7 @@ export class AccountJobsProcessor extends WorkerHost {
         if (!sourceAccount.description) sourceAccount.description = {};
         const language = Object.keys(sourceAccount.name ?? {})[0] ?? 'es';
         sourceAccount.description[language] =
-          `(→ ${destAccount.code}, ${fiscalDate('UTC')}) ${sourceAccount.description[language] || ''}`.trim();
+          `(→ ${destAccount.code}, ${today}) ${sourceAccount.description[language] || ''}`.trim();
         await manager.save(sourceAccount);
 
         // In the merge's transaction, with its company: the merge moves postings between accounts,

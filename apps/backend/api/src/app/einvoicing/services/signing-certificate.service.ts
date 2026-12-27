@@ -83,9 +83,9 @@ export class SigningCertificateService {
     // Which regime the certificate signs for is the company's market's; a market with no regime
     // has nothing to sign, and a certificate stored for it would never be used.
     const identity = await organizationFiscalIdentity(this.repo.manager, organizationId);
-    const policy = certificatePolicyFor(identity?.country);
-    if (!identity || !policy) {
-      throw new BadRequestError('einvoicing.certificate.no_regime', { country: identity?.country ?? '—' });
+    const policy = certificatePolicyFor(identity.country);
+    if (!policy) {
+      throw new BadRequestError('einvoicing.certificate.no_regime', { country: identity.country });
     }
 
     // Validate before persisting — a bad password / malformed file throws here, not at signing time.

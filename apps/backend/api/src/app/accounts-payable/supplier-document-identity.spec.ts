@@ -17,11 +17,16 @@ describe('the supplier’s document, by its market’s rule', () => {
     answers: new ReceivedDocumentAnswerRegistry(),
   });
 
-  type Manager = { query: jest.Mock<Promise<unknown[]>, [string, unknown[]?]> };
-  const managerFor = (country: string | null, existing: Array<{ id: string }>): Manager => ({
-    query: jest.fn(async (sql: string) =>
-      sql.includes('organizations') ? [{ country }] : sql.includes('vendor_bills') ? existing : [],
-    ),
+  // The company is read through the organizations contract (`companyCountryOf`); every company
+  // is in a market (`FK_organizations_country`).
+  type Manager = {
+    findOne: (entity: unknown, options: { where: { id: string } }) => Promise<unknown>;
+    query: jest.Mock<Promise<unknown[]>, [string, unknown[]?]>;
+  };
+  const managerFor = (country: string, existing: Array<{ id: string }>): Manager => ({
+    // By the entity's name: the organizations module's entity is not this module's to import.
+    findOne: async (entity, { where }) => ((entity as { name?: string }).name === 'Organization' ? { id: where.id, country } : null),
+    query: jest.fn(async (sql: string) => (sql.includes('vendor_bills') ? existing : [])),
   });
 
   const assertIdentity = (manager: Manager, raw: string | null, supplier: unknown): Promise<string | null> =>
@@ -32,7 +37,7 @@ describe('the supplier’s document, by its market’s rule', () => {
     ).assertFiscalIdentity(manager, 'org-1', raw, supplier);
 
   const check = (
-    country: string | null,
+    country: string,
     raw: string | null,
     supplier: { id?: string; name: string; taxId?: string | null },
     existing: Array<{ id: string }> = [],
@@ -86,7 +91,6 @@ describe('the supplier’s document, by its market’s rule', () => {
     // The honest answer in a market whose rule verifies nothing — the supplier's own invoice number:
     // not an error, and not a claim. The caller keeps what was typed; `null` says «nothing to correct».
     await expect(check('US', 'INV-7781', { name: 'Supplier LLC', taxId: null })).resolves.toBeNull();
-    await expect(check(null, 'cualquier-cosa', { name: 'Sin mercado', taxId: null })).resolves.toBeNull();
   });
 
   it('does not apply when no number was given', async () => {

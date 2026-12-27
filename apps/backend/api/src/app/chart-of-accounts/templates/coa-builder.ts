@@ -376,7 +376,7 @@ function withRestatementAccounts(
  * its default taxes are seeded from, so the ledger and the tax list cannot disagree.
  */
 export function buildCountryCoaTemplate(countryCode: string): AccountTemplateDto[] {
-  const code = countryCode?.toUpperCase() ?? '';
+  const code = countryCode.toUpperCase();
   const books = booksLanguageOf(code);
   const plan = planIn(code, books, books);
   // The same plan in every other language the product speaks: whoever reads the screen sees the

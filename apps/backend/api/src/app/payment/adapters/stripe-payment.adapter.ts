@@ -325,7 +325,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       cancel_url: request.cancelUrl,
       // Bill in the market's own currency, exactly as the signup does. Without it an existing
       // customer resubscribing was charged in the Price's default currency, whatever their market.
-      currency: SaasService.currencyForCountry(organization.country ?? undefined).toLowerCase(),
+      currency: SaasService.currencyForCountry(organization.country).toLowerCase(),
       ...this.taxCollection(true),
       subscription_data: { metadata },
       metadata,

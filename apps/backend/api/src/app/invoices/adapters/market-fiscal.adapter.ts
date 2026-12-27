@@ -18,7 +18,7 @@ import {
   OrganizationFiscalIdentity,
   organizationFiscalIdentity,
 } from '../../organizations/contracts/fiscal-identity.contract';
-import { DEFAULT_FISCAL_TIME_ZONE, fiscalDate } from '../../shared/fiscal-clock';
+import { fiscalDate } from '../../shared/fiscal-clock';
 import { Invoice } from '../entities/invoice.entity';
 import type { Customer } from '../../customers/entities/customer.entity';
 import {
@@ -174,7 +174,7 @@ export class MarketFiscalAdapter implements FiscalAdapter {
 
     const organization = await organizationFiscalIdentity(context.manager, context.organizationId);
     const document = this.documentToNumber(context, purpose, original, organization);
-    const today = fiscalDate(organization?.timeZone ?? DEFAULT_FISCAL_TIME_ZONE);
+    const today = fiscalDate(organization.timeZone);
     const type = context.preferTraditional && !requested
       ? await this.preprintedFirst(document, context, today)
       : this.resolveType(document, requested);
@@ -276,7 +276,7 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     context: FiscalAssignmentContext,
     purpose: NumberedPurpose,
     original: Invoice | null,
-    organization: OrganizationFiscalIdentity | null,
+    organization: OrganizationFiscalIdentity,
   ): DocumentToNumber {
     const { invoice } = context;
     const customer = invoice.customer;
@@ -293,7 +293,7 @@ export class MarketFiscalAdapter implements FiscalAdapter {
         // A buyer's market-specific fiscal data (a VAT condition) is not recorded on the customer yet.
         fiscalAttributes: null,
       },
-      issuerFiscalProfile: organization?.fiscalProfile ?? {},
+      issuerFiscalProfile: organization.fiscalProfile,
       chargesTax: roundToCurrency(Number(invoice.tax ?? 0), invoice.currencyCode ?? '') > 0,
       original: original ? { documentType: original.fiscalDocumentType ?? null, fiscalNumber: original.fiscalNumber ?? null } : null,
     };

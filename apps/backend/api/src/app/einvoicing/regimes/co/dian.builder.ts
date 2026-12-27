@@ -168,7 +168,7 @@ export class DianBuilder {
     // NIT (H-06/A-02). The issuer of a Colombian factura electrónica is a NIT-registered obligado,
     // so the supplier's type is the country's company invoicing document, still read from the
     // catalogue rather than written as `'31'`.
-    const country = organization.country ?? 'CO';
+    const { country } = organization;
     const supplierScheme =
       regimeDocumentCode('dian', { countryCode: country, kind: TaxpayerKind.COMPANY }) ?? '31';
     this.party(root.ele('cac:AccountingSupplierParty'), organization.legalName, organization.taxId, '1', supplierScheme);

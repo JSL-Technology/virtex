@@ -71,7 +71,7 @@ describeWithDb('importing a chart of accounts', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'coa-import');
-    context = { organizationId, userId: null };
+    context = { organizationId, userId: null, country: 'DO' };
     await db.admin.query(`INSERT INTO account_segment_definitions (organization_id, name, "order", length, "isRequired") VALUES ($1, 'Cuenta', 1, 4, true)`, [
       organizationId,
     ]);
@@ -190,7 +190,7 @@ describeWithDb('importing a chart of accounts', () => {
     db.asTenant(organizationId, async () => {
       const other = await createTestOrganization(db.admin, 'coa-import-bare');
       try {
-        await expect(provider.import.checkFile([await expense('6001', '')], { organizationId: other, userId: null })).resolves.toEqual([
+        await expect(provider.import.checkFile([await expense('6001', '')], { organizationId: other, userId: null, country: 'DO' })).resolves.toEqual([
           { key: 'chart_of_accounts.account_segment_structure_has_not_configured' },
         ]);
       } finally {

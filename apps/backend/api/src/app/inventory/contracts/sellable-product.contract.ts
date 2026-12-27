@@ -3,6 +3,7 @@ import type { ProductPicturesPort } from './product-pictures.contract';
 import { Product, ProductKind, ProductStatus } from '../entities/product.entity';
 import { marketExcise } from '../../markets';
 import { companyCountryOf } from '../../organizations/contracts/company.contract';
+import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 
 /**
  * What a sales channel needs to know to price one line: the catalogue's own answer, never the
@@ -73,26 +74,30 @@ export function productBearsExcise(
  * general or basic rate). Only a market with no national table (the United States, Brazil) falls
  * back to the tenant's own highest percentage rate in force, since there the tenant's list is all
  * there is.
+ *
+ * «Today» is the company's, on its own clock: `CURRENT_DATE` was the database server's day, which
+ * west of Greenwich is already tomorrow every evening — the day a new rate takes effect, a sale
+ * at 21:00 on the eve took it.
  */
 export async function standardSalesTaxRate(
   manager: EntityManager,
   organizationId: string,
 ): Promise<number> {
+  const [country, today] = await Promise.all([companyCountryOf(manager, organizationId), organizationToday(manager, organizationId)]);
   const rows: Array<{ rate: string | number | null }> = await manager.query(
-    `WITH org AS (SELECT "country" FROM "organizations" WHERE "id" = $1),
-          national AS (
-            SELECT s."rate" FROM "statutory_tax_rates" s, org
-             WHERE s."country_code" = UPPER(org."country")
+    `WITH national AS (
+            SELECT s."rate" FROM "statutory_tax_rates" s
+             WHERE s."country_code" = $2
                AND (s."tax_code" LIKE '%\\_GENERAL' OR s."tax_code" LIKE '%\\_BASIC')
-               AND s."effective_from" <= CURRENT_DATE AND (s."effective_to" IS NULL OR s."effective_to" >= CURRENT_DATE)
+               AND s."effective_from" <= $3::date AND (s."effective_to" IS NULL OR s."effective_to" >= $3::date)
              LIMIT 1),
           own AS (
             SELECT MAX(t."rate") AS "rate" FROM "taxes" t
              WHERE t."organization_id" = $1 AND t."type" = 'Porcentaje'
-               AND (t."effective_from" IS NULL OR t."effective_from" <= CURRENT_DATE)
-               AND (t."effective_to" IS NULL OR t."effective_to" >= CURRENT_DATE))
+               AND (t."effective_from" IS NULL OR t."effective_from" <= $3::date)
+               AND (t."effective_to" IS NULL OR t."effective_to" >= $3::date))
      SELECT COALESCE((SELECT "rate" FROM national), (SELECT "rate" FROM own)) AS "rate"`,
-    [organizationId],
+    [organizationId, country, today],
   );
   const percent = Number(rows[0]?.rate ?? 0);
   return Number.isFinite(percent) && percent > 0 ? percent / 100 : 0;

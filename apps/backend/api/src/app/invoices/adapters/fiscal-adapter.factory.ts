@@ -29,8 +29,8 @@ export class FiscalAdapterFactory {
 
   /** Adapter for an organization, resolved inside the caller's transaction when one is given. */
   async getAdapter(organizationId: string, manager?: EntityManager): Promise<FiscalAdapter> {
-    const organization = await organizationFiscalIdentity(manager ?? this.db.manager, organizationId);
-    return this.forCountry(organization?.country ?? null);
+    const { country } = await organizationFiscalIdentity(manager ?? this.db.manager, organizationId);
+    return this.forCountry(country);
   }
 
   /** The market's numbering; a country the product is not sold in issues no fiscal number. */

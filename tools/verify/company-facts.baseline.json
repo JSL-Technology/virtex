@@ -1,0 +1,60 @@
+{
+  "files": {
+    "accounting/inflation-adjustment.service.ts": {
+      "reads": 2,
+      "waitsFor": "L-9d: organizations.books_language becomes a required fact with one rule; until then these joins read a nullable column."
+    },
+    "ai/engine/ai-scheduler.service.ts": {
+      "reads": 1,
+      "waitsFor": "L-9d: the books language as one required fact, read through provisionedBooksLanguage."
+    },
+    "chart-of-accounts/chart-of-accounts-data-transfer.provider.ts": {
+      "reads": 1,
+      "waitsFor": "L-9d: the books language as one required fact, read through provisionedBooksLanguage."
+    },
+    "collections/automatic-reminders.scheduler.ts": {
+      "reads": 1,
+      "waitsFor": "5e-10: a job that lists every company needs a bounded function once organizations has row-level security."
+    },
+    "compliance/fiscal-report-filings.service.ts": {
+      "reads": 1,
+      "waitsFor": "L-9c: the day the company started keeping its books here, inside a larger query; the company's calendar facts get one reader with the time zone."
+    },
+    "consolidation/consolidation.service.ts": {
+      "reads": 1,
+      "waitsFor": "5e-10 and L-8: the identifiers of the companies of a group, read across tenants and compared by their kind."
+    },
+    "einvoicing/regimes/do/dgii-receptor.service.ts": {
+      "reads": 1,
+      "waitsFor": "5e-10: the receptor finds the company an RNC names before any tenant is known; a bounded function once organizations has row-level security."
+    },
+    "einvoicing/services/process-fiscal-binding.ts": {
+      "reads": 3,
+      "waitsFor": "5e-10: the process binding counts and finds companies across tenants at boot."
+    },
+    "integrations/api-keys/api-keys.service.ts": {
+      "reads": 1,
+      "waitsFor": "5e-10: the company row taken FOR UPDATE as the per-company lock; organizations decides how its row is locked once it has row-level security."
+    },
+    "integrations/webhooks/webhook-endpoints.service.ts": {
+      "reads": 1,
+      "waitsFor": "5e-10: the company row taken FOR UPDATE as the per-company lock; organizations decides how its row is locked once it has row-level security."
+    },
+    "journal-entries/journal-entries-data-transfer.provider.ts": {
+      "reads": 1,
+      "waitsFor": "L-9d: the books language as one required fact, read through provisionedBooksLanguage."
+    },
+    "journal-entries/opening-balances-data-transfer.provider.ts": {
+      "reads": 1,
+      "waitsFor": "L-9d: the books language as one required fact, read through provisionedBooksLanguage."
+    },
+    "shared/database/period-close-due.ts": {
+      "reads": 1,
+      "waitsFor": "L-9c: the day the company started keeping its books here, as a fragment of the queries that judge a period overdue."
+    },
+    "shared/tenancy/placement.ts": {
+      "reads": 1,
+      "waitsFor": "5e-10: where a company is placed (its cell) is read before its tenant is stamped; a bounded function once organizations has row-level security."
+    }
+  }
+}

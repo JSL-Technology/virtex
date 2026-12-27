@@ -40,9 +40,9 @@ export class SigningReadinessService {
   /** Refuses to issue an electronic document this tenant cannot sign. */
   async assertReadyToSign(organizationId: string, manager?: EntityManager): Promise<void> {
     const identity = await organizationFiscalIdentity(manager ?? this.organizations.manager, organizationId);
-    const policy = certificatePolicyFor(identity?.country);
-    if (!identity || !policy) {
-      throw new BadRequestError('einvoicing.certificate.no_regime', { country: identity?.country ?? '—' });
+    const policy = certificatePolicyFor(identity.country);
+    if (!policy) {
+      throw new BadRequestError('einvoicing.certificate.no_regime', { country: identity.country });
     }
     if (!identity.taxId) {
       throw new BadRequestError('einvoicing.certificate.organization_has_no_tax_id', {

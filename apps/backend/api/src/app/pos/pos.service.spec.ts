@@ -54,7 +54,11 @@ describe('PosService', () => {
 
   /** The market's numbering as the till sees it: by market code, an engine that may hand out a receipt. */
   type TillNumbering = { forCountry: (code: string | null) => { assignTillReceiptNumber?: (...args: never[]) => Promise<unknown> } };
-  type TillOrganization = { id: string; country: string | null; taxId: string | null; taxpayerKind?: string; legalName?: string; fiscalProfile?: Record<string, string> };
+  type TillOrganization = { id: string; country: string; taxId: string | null; taxpayerKind?: string; legalName?: string; fiscalProfile?: Record<string, string>; timezone?: string };
+  // Every company is in a market (`FK_organizations_country`), and the organizations contracts
+  // refuse an id that is none. Unless a test names one, the till's is a Dominican company with no
+  // RNC yet: it hands no fiscal receipt, as one that has no number to put on it.
+  const UNREGISTERED: TillOrganization = { id: 'org-1', country: 'DO', taxId: null, legalName: 'QA-Tienda', timezone: 'America/Santo_Domingo' };
 
   const makeService = (
     overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization; submissions?: any; signing?: any; contingencies?: any; offlineNumbers?: any; received?: any } = {},
@@ -89,7 +93,7 @@ describe('PosService', () => {
         // The books' currency, which every sale is stated in.
         entity.name === 'OrganizationSettings'
           ? { organizationId: 'org-1', baseCurrency: 'DOP' }
-          : options.where.id === 'org-1' ? (overrides.organization ?? null) : (catalogue[options.where.id] ?? null)),
+          : options.where.id === 'org-1' ? (overrides.organization ?? UNREGISTERED) : (catalogue[options.where.id] ?? null)),
       createQueryBuilder: jest.fn(() => lockedQuery),
       // The tenant's standard rate, for a product marked taxed with no rate of its own (QA C-08).
       query: jest.fn(async () => [{ rate: 18 }]),

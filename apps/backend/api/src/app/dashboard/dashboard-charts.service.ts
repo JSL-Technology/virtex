@@ -5,6 +5,7 @@ import { InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { roundAmount } from '../common/money';
 import { periodCloseDueSql } from '../shared/database/period-close-due';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /** The headline figures of the dashboard, each against a comparable previous period. */
 export interface DashboardSummaryDto {
@@ -184,6 +185,11 @@ export class DashboardChartsService {
    * changes measured against nothing.
    */
   async summary(organizationId: string): Promise<DashboardSummaryDto> {
+    // The company's day, by the one rule that answers it (`organizationToday`). The query used to
+    // work it out itself from `organizations.timezone`, falling back to UTC — and `'UTC'` is what
+    // that column holds for a company that never chose a zone (307 Dominican companies in the test
+    // database): for them «today» still started at 8 p.m. the day before.
+    const today = await organizationToday(this.db.manager, organizationId);
     const [row]: {
       sales_today: string;
       sales_yesterday: string;
@@ -193,22 +199,17 @@ export class DashboardChartsService {
       customers_prev: string;
     }[] = await this.db.query(
       // A day's sales: issued invoices and debit notes, minus credit notes, never drafts or voided
-      // documents — and "today" in the company's own time zone, not the server's. The previous query
-      // counted voided invoices and ADDED credit notes as sales (audit 2026-11-07, IA-B03), and in
-      // Santo Domingo "today" started at 8 p.m. the day before.
-      `WITH tz AS (
-         SELECT (now() AT TIME ZONE COALESCE(NULLIF(o."timezone", ''), 'UTC'))::date AS today
-           FROM "organizations" o WHERE o."id" = $1
-       )
-       SELECT
+      // documents — and "today" is the company's day (`$6`), not the server's. The previous query
+      // counted voided invoices and ADDED credit notes as sales (audit 2026-11-07, IA-B03).
+      `SELECT
          (SELECT COALESCE(SUM(CASE WHEN i."type" = 'CREDIT_NOTE' THEN -i."total_in_base_currency" ELSE i."total_in_base_currency" END), 0)
-            FROM "invoices" i, tz
+            FROM "invoices" i
            WHERE i."organization_id" = $1 AND i."status" NOT IN ($2, $5) AND i."consideration" = 'ONEROUS'
-             AND i."issueDate" = tz.today) AS sales_today,
+             AND i."issueDate" = $6::date) AS sales_today,
          (SELECT COALESCE(SUM(CASE WHEN i."type" = 'CREDIT_NOTE' THEN -i."total_in_base_currency" ELSE i."total_in_base_currency" END), 0)
-            FROM "invoices" i, tz
+            FROM "invoices" i
            WHERE i."organization_id" = $1 AND i."status" NOT IN ($2, $5) AND i."consideration" = 'ONEROUS'
-             AND i."issueDate" = tz.today - 1) AS sales_yesterday,
+             AND i."issueDate" = $6::date - 1) AS sales_yesterday,
          (SELECT COUNT(*)
             FROM "invoices" i
            WHERE i."organization_id" = $1 AND i."status" IN ($3, $4)) AS pending_count,
@@ -219,13 +220,14 @@ export class DashboardChartsService {
            WHERE c."organization_id" = $1 AND c."status" = 'ACTIVE') AS customers,
          (SELECT COUNT(*) FROM "customers" c
            WHERE c."organization_id" = $1 AND c."status" = 'ACTIVE'
-             AND c."created_at" < date_trunc('month', CURRENT_DATE)) AS customers_prev`,
+             AND c."created_at" < date_trunc('month', $6::date)) AS customers_prev`,
       [
         organizationId,
         InvoiceStatus.DRAFT,
         InvoiceStatus.PENDING,
         InvoiceStatus.PARTIALLY_PAID,
         InvoiceStatus.VOID,
+        today,
       ],
     );
 

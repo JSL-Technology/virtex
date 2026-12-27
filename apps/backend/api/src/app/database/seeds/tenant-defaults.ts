@@ -40,8 +40,8 @@ function seedLanguage(value: string | null | undefined): SeedLanguage {
 
 export interface TenantDefaultsContext {
   organizationId: string;
-  /** ISO 3166-1 alpha-2 of the company, upper case. */
-  country: string | null;
+  /** The company's market: ISO 3166-1 alpha-2, upper case (`FK_organizations_country`). */
+  country: string;
   /** The statutory language of the books: what seeded names are written in. */
   booksLanguage: string | null;
   baseCurrency: string;
@@ -74,7 +74,7 @@ async function seedTenantWorkingDefaults(
   const language = seedLanguage(context.booksLanguage);
   const t = (key: string) => translate(key, language);
   const { organizationId } = context;
-  const country = context.country?.toUpperCase() ?? null;
+  const { country } = context;
 
   // The buyer of every sale that names nobody, under the name its market gives it: «Consumidor
   // final» in the Dominican Republic — where it is also what a consumer invoice (E32) is issued to

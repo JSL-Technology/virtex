@@ -311,7 +311,7 @@ export class BillCaptureService {
     // database work opens one as the tenant and gives it back.
     const { attachment, profile } = await this.db.within(organizationId, async () => ({
       attachment: await this.stage(organizationId, userId, document),
-      profile: purchaseCaptureProfile((await organizationFiscalIdentity(this.db.manager, organizationId))?.country),
+      profile: purchaseCaptureProfile((await organizationFiscalIdentity(this.db.manager, organizationId)).country),
     }));
 
     const { value: read, requestId } = await this.ai.extract<ExtractedBill>({
@@ -366,7 +366,7 @@ export class BillCaptureService {
   ): Promise<BillCaptureSuggestion | null> {
     if (document.kind !== 'xml') return null;
     return this.db.within(organizationId, async () => {
-      const country = (await organizationFiscalIdentity(this.db.manager, organizationId))?.country;
+      const { country } = await organizationFiscalIdentity(this.db.manager, organizationId);
       const reading = readReceivedDocument(country, document.buffer.toString('utf8'));
       if (!reading) return null;
       const attachment = await this.stage(organizationId, userId, document);
@@ -489,7 +489,7 @@ export class BillCaptureService {
   private async otherBuyer(organizationId: string, countryCode: string | null, buyerTaxId: string | null): Promise<string | null> {
     const buyer = checkSupplierTaxId(countryCode, buyerTaxId).canonical;
     if (!buyer) return null;
-    const own = checkSupplierTaxId(countryCode, (await organizationFiscalIdentity(this.db.manager, organizationId))?.taxId ?? null).canonical;
+    const own = checkSupplierTaxId(countryCode, (await organizationFiscalIdentity(this.db.manager, organizationId)).taxId).canonical;
     // A company that has not said its own identifier cannot tell whether this one is.
     return own && own !== buyer ? buyer : null;
   }

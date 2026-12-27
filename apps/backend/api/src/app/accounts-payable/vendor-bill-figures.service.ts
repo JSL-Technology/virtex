@@ -18,6 +18,7 @@ import {
 } from '../markets';
 import type { Supplier } from '../suppliers/entities/supplier.entity';
 import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
+import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 
 /** A line, as far as the bill's figures depend on it. */
 export interface BillFigureLine {
@@ -32,7 +33,8 @@ export interface BillFigureLine {
 
 /** What a bill's figures follow from: the facts, and what whoever entered it stated of them. */
 export interface BillFacts<Line extends BillFigureLine = BillFigureLine> {
-  country: string | null;
+  /** The company's market (`FK_organizations_country`). */
+  country: string;
   /** The bill's date, `YYYY-MM-DD`: the rates and regimes are the ones in force on it. */
   date: string;
   currencyCode: string;
@@ -301,11 +303,8 @@ export class VendorBillFiguresService {
     taxAmount: number,
     problems: BillFigureProblem[],
   ): Promise<Pick<BillFigures, 'taxToCost' | 'taxProportional' | 'creditsPurchaseTax'>> {
-    const [organization]: Array<{ fiscal_profile: Record<string, unknown> | null }> = await manager.query(
-      `SELECT "fiscal_profile" FROM "organizations" WHERE "id" = $1`,
-      [organizationId],
-    );
-    if (!creditsPurchaseTax(facts.country, organization?.fiscal_profile)) {
+    const { fiscalProfile } = await organizationFiscalIdentity(manager, organizationId);
+    if (!creditsPurchaseTax(facts.country, fiscalProfile)) {
       return { taxToCost: taxAmount, taxProportional: 0, creditsPurchaseTax: false };
     }
 
@@ -388,7 +387,7 @@ export class VendorBillFiguresService {
   ): Promise<Pick<BillFigures, 'taxWithheld' | 'incomeTaxWithheld' | 'resolved' | 'regimeCodes' | 'withholdingOverrideReason' | 'openQuestion'>> {
     const statedTax = facts.statedTaxWithheld;
     const statedIncome = facts.statedIncomeTaxWithheld;
-    if (!marketFor(facts.country).taxes.withholding.applies && facts.country) {
+    if (!marketFor(facts.country).taxes.withholding.applies) {
       if ((statedTax ?? 0) > 0 || (statedIncome ?? 0) > 0) {
         problems.push({ field: 'withholding', error: new BadRequestError('invoices.withholding_not_in_market', { country: facts.country }) });
       }

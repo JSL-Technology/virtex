@@ -27,6 +27,7 @@ import { AuthorityMessageView, authorityMessagesOf, fiscalNumberText, knownMarke
 import type { MarketContingencyPolicy } from '../../markets/contracts/documents';
 import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
+import { companyCountryOf } from '../../organizations/contracts/company.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
@@ -119,7 +120,7 @@ export class ContingencyReplacementsService {
     query: { contingencyId?: string; state?: ReplacementState; limit?: number; offset?: number } = {},
   ): Promise<ContingencyDocumentPage> {
     const manager = this.db.manager;
-    const country = await this.countryOf(manager, organizationId);
+    const country = await companyCountryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
     if (!country || !policy) return { items: [], counts: { ...NO_PAPER_DOCUMENTS } };
     const rows = await readPaperDocuments(manager, organizationId, country, policy, {
@@ -167,7 +168,7 @@ export class ContingencyReplacementsService {
    */
   async replaceBatch(organizationId: string, contingencyId: string, options: { limit?: number; after?: string | null } = {}): Promise<ReplacementBatch> {
     const manager = this.db.manager;
-    const country = await this.countryOf(manager, organizationId);
+    const country = await companyCountryOf(manager, organizationId);
     const policy = this.requirePolicy(country);
     const contingency = await manager.findOne(FiscalContingency, { where: { id: contingencyId, organizationId } });
     if (!contingency) throw new NotFoundError('einvoicing.contingency_not_found');
@@ -231,10 +232,10 @@ export class ContingencyReplacementsService {
     document: { kind: PaperDocumentKind; id: string },
   ): Promise<{ submissionId: string; fiscalNumber: string }> {
     return this.db.transaction(async (manager) => {
-      const country = await this.countryOf(manager, organizationId);
+      const country = await companyCountryOf(manager, organizationId);
       const policy = this.requirePolicy(country);
       const adapter = this.registry.forCountry(country);
-      if (!country || !adapter) throw new BadRequestError('einvoicing.contingency_not_in_market', { country: country ?? '—' });
+      if (!adapter) throw new BadRequestError('einvoicing.contingency_not_in_market', { country });
 
       const recorded = await this.lockDocument(manager, organizationId, document);
       if (!recorded) throw new NotFoundError('einvoicing.replacement_document_not_found');
@@ -314,7 +315,7 @@ export class ContingencyReplacementsService {
 
   /** The same two conditions as any e-CF: one that cannot be signed or sent spends no number. */
   private async assertReady(manager: EntityManager, organizationId: string): Promise<void> {
-    const country = await this.countryOf(manager, organizationId);
+    const country = await companyCountryOf(manager, organizationId);
     this.requirePolicy(country);
     await this.signing.assertReadyToSign(organizationId, manager);
     if (!(await this.submissions.canTransmit(organizationId, country as string, manager))) {
@@ -389,15 +390,10 @@ export class ContingencyReplacementsService {
     };
   }
 
-  private requirePolicy(country: string | null): MarketContingencyPolicy {
+  private requirePolicy(country: string): MarketContingencyPolicy {
     const policy = knownMarket(country)?.documents.contingency ?? null;
-    if (!policy) throw new BadRequestError('einvoicing.contingency_not_in_market', { country: country ?? '—' });
+    if (!policy) throw new BadRequestError('einvoicing.contingency_not_in_market', { country });
     return policy;
-  }
-
-  private async countryOf(manager: EntityManager, organizationId: string): Promise<string | null> {
-    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    return (organization?.country ?? '').toUpperCase() || null;
   }
 }
 

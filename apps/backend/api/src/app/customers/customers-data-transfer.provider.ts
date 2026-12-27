@@ -62,7 +62,7 @@ export class CustomersDataTransferProvider implements DataTransferDataset<Import
       const { paymentTermCode: _code, creditDays: _days, ...customer } = dto;
       await this.service.create({ ...customer, paymentTermId }, context.organizationId);
     },
-    templateExample: (context: DataTransferContext) => partyTemplateExample(this.db, context.organizationId),
+    templateExample: async (context: DataTransferContext) => partyTemplateExample(context.country),
   };
 
   constructor(
