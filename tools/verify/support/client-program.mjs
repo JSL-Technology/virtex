@@ -9,8 +9,9 @@ import { PLACE, lineOf, segments, uniq } from './api-routes.mjs';
  * @param {string} root raíz del repositorio
  * @param {typeof import('typescript')} ts
  * @param {string} app carpeta de la aplicación, relativa a la raíz
+ * @param {import('typescript').CompilerOptions} options opciones que añadir a las de la aplicación
  */
-export function openClient(root, ts, app = 'apps/core/client-web') {
+export function openClient(root, ts, app = 'apps/core/client-web', options = {}) {
   const CLIENT_DIR = path.join(root, app);
   const CLIENT = path.join(CLIENT_DIR, 'src/app');
   const rel = (f) => path.relative(root, f);
@@ -23,7 +24,7 @@ export function openClient(root, ts, app = 'apps/core/client-web') {
   );
   const program = ts.createProgram({
     rootNames: parsed.fileNames,
-    options: { ...parsed.options, noEmit: true, skipLibCheck: true },
+    options: { ...parsed.options, noEmit: true, skipLibCheck: true, ...options },
   });
   const checker = program.getTypeChecker();
   const inClient = (sf) =>
