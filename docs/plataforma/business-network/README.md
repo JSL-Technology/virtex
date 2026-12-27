@@ -1,7 +1,7 @@
 # VIRTEX Business Network
 
-**Fecha:** 2026-12-20 · **Estado:** `planned` · propuesta, sin cambios en el código ·
-**Decisión:** [ADR-0032](../../arquitectura/adr/0032-virtex-business-network.md) (propuesta)
+**Fecha:** 2026-12-20 · **Estado:** `planned` · aceptada el 2026-12-27 y en cola, sin cambios en el código ·
+**Decisión:** [ADR-0032](../../arquitectura/adr/0032-virtex-business-network.md) (aceptada)
 
 VIRTEX Business Network es la red para que las empresas que usan VIRTEX se reconozcan, se conecten e
 intercambien información, y cada una conserve sus datos, sus operaciones y sus responsabilidades. Esta

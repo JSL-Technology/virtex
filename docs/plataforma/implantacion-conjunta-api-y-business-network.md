@@ -1,9 +1,10 @@
 # Implantación conjunta de VIRTEX API Platform y VIRTEX Business Network
 
-**Fecha:** 2026-12-21 · **Estado:** `planned` · plan, sin cambios en el código ·
+**Fecha:** 2026-12-21 · **Estado:** `planned` · plan en cola desde el 2026-12-27, sin cambios en el código ·
 **Decisiones:** [ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md) (padrón),
 [ADR-0032](../arquitectura/adr/0032-virtex-business-network.md) (red) y
-[ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md) (API), las tres propuestas
+[ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md) (API). Las dos últimas están aceptadas; el padrón se
+trabaja aparte
 
 La API pública ([VIRTEX API Platform](api-platform/README.md)) y la red empresarial
 ([VIRTEX Business Network](business-network/README.md)) son dos capacidades distintas que necesitan las

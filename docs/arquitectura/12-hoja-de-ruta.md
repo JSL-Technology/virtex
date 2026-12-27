@@ -157,6 +157,12 @@ El orden de trabajo:
    paralelo con los verticales.
 4. V4 en adelante: las capacidades compartidas en el orden en que las piden Retail, Farmacia,
    Restaurantes y Real Estate, y después Accounting (V24 a V31).
+5. En cola desde el 2026-12-27: VIRTEX API Platform ([ADR-0033](adr/0033-virtex-api-platform.md)) y VIRTEX
+   Business Network ([ADR-0032](adr/0032-virtex-business-network.md)), juntas y en los pasos de su
+   [plan de implantación](../plataforma/implantacion-conjunta-api-y-business-network.md): primero las bases
+   comunes y el pedido de venta, después el núcleo de la API y la red, fase a fase. El padrón de contribuyentes
+   ([ADR-0047](adr/0047-padron-de-contribuyentes-dgii.md)), del que depende la identidad de las empresas en
+   la red, se trabaja aparte.
 
 La fase 0 continúa detrás:
 - la venta de activos fijos por factura (FINB-16, AF-5d-2);

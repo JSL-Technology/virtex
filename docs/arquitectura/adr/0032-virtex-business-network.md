@@ -1,6 +1,6 @@
 # ADR-0032 · VIRTEX Business Network: red empresarial sobre la tenencia actual, con el padrón como fuente y no como directorio
 
-**Estado:** Propuesta · 2026-12-20
+**Estado:** Aceptada · 2026-12-27 (propuesta el 2026-12-20). En cola, sin construir: detrás de las correcciones de las auditorías y de los verticales ([hoja de ruta](../12-hoja-de-ruta.md))
 **Decide:** responsable del producto (si se construye, cuándo y lo comercial, [ADR-0026](0026-delegacion-de-decisiones-tecnicas.md)); dirección técnica (el diseño)
 **Relacionados:** [ADR-0003](0003-monolito-modular.md), [ADR-0005](0005-modelo-de-tenencia.md), [ADR-0006](0006-identidad-central-oidc.md), [ADR-0007](0007-autorizacion.md), [ADR-0009](0009-integracion-interna-y-outbox.md), [ADR-0011](0011-infraestructura-celdas.md), [ADR-0017](0017-api-publica-y-marketplace.md), [ADR-0021](0021-keycloak-proveedor-de-identidad.md), [ADR-0029](0029-virtex-accounting.md), [ADR-0047](0047-padron-de-contribuyentes-dgii.md), [ADR-0033](0033-virtex-api-platform.md), [02](../02-tenencia-y-datos.md), [VIRTEX Business Network](../../plataforma/business-network/README.md), [plan de implantación conjunta con la API pública](../../plataforma/implantacion-conjunta-api-y-business-network.md)
 

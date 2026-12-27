@@ -1,7 +1,7 @@
 # VIRTEX API Platform
 
-**Fecha:** 2026-12-20 · **Estado:** `planned` · propuesta, sin cambios en el código ·
-**Decisión:** [ADR-0033](../../arquitectura/adr/0033-virtex-api-platform.md) (propuesta)
+**Fecha:** 2026-12-20 · **Estado:** `planned` · aceptada el 2026-12-27 y en cola, sin cambios en el código ·
+**Decisión:** [ADR-0033](../../arquitectura/adr/0033-virtex-api-platform.md) (aceptada)
 
 VIRTEX API Platform es la API pública de VIRTEX y todo lo que la rodea: aplicaciones e instalaciones,
 identidad OAuth, webhooks, portal de desarrolladores, sandbox, SDK, cuotas, observabilidad, gobierno y
