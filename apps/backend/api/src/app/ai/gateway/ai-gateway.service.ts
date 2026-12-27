@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import Anthropic from '@anthropic-ai/sdk';
@@ -7,7 +7,7 @@ import CircuitBreaker from 'opossum';
 import { createHash } from 'node:crypto';
 import { AiRequest, AiRequestStatus } from '../entities/ai-request.entity';
 import { withTenant } from '../../shared/tenancy/tenant-job';
-import { AI_ROUTES, AiFeature, AiRoute, costMicroUsd, isPricedModel, MODEL_SETTING_FALLBACK, TokenUsage } from './ai-models';
+import { AI_ROUTES, AiFeature, AiRoute, costMicroUsd, isPricedModel, TokenUsage } from './ai-models';
 import { AiSettingsService } from '../settings/ai-settings.service';
 import { EntitlementsPort, SaasResource } from '../../saas/contracts/entitlements.contract';
 import {
@@ -138,19 +138,19 @@ export class AiGatewayService implements AiAssistPort, OnModuleInit {
   >;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly entitlements: EntitlementsPort,
     @InjectRepository(AiRequest) private readonly requests: Repository<AiRequest>,
     private readonly dataSource: DataSource,
     private readonly policy: AiSettingsService,
   ) {
-    const apiKey = this.config.get<string>('ANTHROPIC_API_KEY');
-    const enabled = this.config.get<boolean>('AI_ENABLED') !== false;
+    const apiKey = this.config.get('ANTHROPIC_API_KEY');
+    const enabled = this.config.get('AI_ENABLED');
     this.client =
       enabled && apiKey
         ? new Anthropic({
             apiKey,
-            timeout: this.config.get<number>('AI_REQUEST_TIMEOUT_MS') ?? 90_000,
+            timeout: this.config.get('AI_REQUEST_TIMEOUT_MS'),
             maxRetries: 2,
           })
         : null;
@@ -229,11 +229,9 @@ export class AiGatewayService implements AiAssistPort, OnModuleInit {
     }
   }
 
-  /** The model serving a route: its own setting, else the setting it falls back to. */
+  /** The model serving a route. */
   modelFor(route: AiRoute): string {
-    const own = this.config.get<string>(route.modelSetting);
-    const fallback = MODEL_SETTING_FALLBACK[route.modelSetting];
-    return (own || (fallback ? this.config.get<string>(fallback) : undefined)) as string;
+    return this.config.get(route.modelSetting);
   }
 
   /** Whether calls can be made at all: a key is configured, AI is enabled and the circuit is closed. */
@@ -590,12 +588,12 @@ export class AiGatewayService implements AiAssistPort, OnModuleInit {
    * are still found by barcode and name.
    */
   async embedImage(organizationId: string, userId: string | null, jpeg: Buffer): Promise<{ vector: number[]; model: string } | null> {
-    const key = this.config.get<string>('VOYAGE_API_KEY');
-    if (!key || this.config.get<boolean>('AI_ENABLED') === false || this.embeddingBreaker.opened) return null;
+    const key = this.config.get('VOYAGE_API_KEY');
+    if (!key || !this.config.get('AI_ENABLED') || this.embeddingBreaker.opened) return null;
     const settings = await this.scoped(organizationId, () => this.policy.get(organizationId));
     if (!settings.imageEmbeddings) return null;
 
-    const model = this.config.get<string>('VOYAGE_MULTIMODAL_MODEL') ?? 'voyage-multimodal-3';
+    const model = this.config.get('VOYAGE_MULTIMODAL_MODEL');
     const started = Date.now();
     let vector: number[] | null = null;
     let tokens = 0;

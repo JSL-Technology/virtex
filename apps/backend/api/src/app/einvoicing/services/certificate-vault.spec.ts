@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import { CertificateVaultService } from './certificate-vault.service';
 import { SigningDataKeys } from './signing-data-keys';
 import { signingKeyringFrom, SigningKeyringError } from './signing-keyring';
+import { environmentWith, type Variables } from '../../config/testing/environment';
 
 /**
  * The envelope a signing certificate is stored in, and the keyring that seals it.
@@ -19,8 +20,9 @@ import { signingKeyringFrom, SigningKeyringError } from './signing-keyring';
 const CONFIGURED = 'una-clave-de-cifrado-suficientemente-larga';
 const RETIRED = 'la-clave-anterior-tambien-bastante-larga';
 
-const vaultWith = (settings: Record<string, string | undefined>, dataKeys?: SigningDataKeys) =>
-  new CertificateVaultService({ get: (name: string) => settings[name] } as never, dataKeys);
+/** A deployment: in development the key would never be missing. */
+const deployment = (settings: Variables) => environmentWith({ NODE_ENV: 'production', ...settings });
+const vaultWith = (settings: Variables, dataKeys?: SigningDataKeys) => new CertificateVaultService(deployment(settings), dataKeys);
 const vault = () => vaultWith({ SIGNING_CERT_ENCRYPTION_KEY: CONFIGURED });
 
 /** A stand-in for KMS: wraps data keys under its own master key, and counts what it is asked. */
@@ -107,9 +109,7 @@ describe('CertificateVaultService — the stored envelope', () => {
       messageKey: 'einvoicing.signing_cert_encryption_key_not_configured',
     });
     // Too short is a configuration error the operator must fix, not a silent fallback.
-    await expect(vaultWith({ SIGNING_CERT_ENCRYPTION_KEY: 'corta' }).encrypt('x')).rejects.toMatchObject({
-      messageKey: 'einvoicing.signing_keyring_invalid',
-    });
+    await expect(vaultWith({ SIGNING_CERT_ENCRYPTION_KEY: 'corta' }).encrypt('x')).rejects.toThrow(/SIGNING_CERT_ENCRYPTION_KEY.*at least 16/);
   });
 });
 
@@ -182,7 +182,7 @@ describe('CertificateVaultService — the signing keyring (audit 2026-12-13, A-0
 });
 
 describe('signingKeyringFrom', () => {
-  const ring = (settings: Record<string, string>) => signingKeyringFrom((name) => settings[name]);
+  const ring = (settings: Variables) => signingKeyringFrom(deployment(settings));
 
   it('is empty where no key is configured, and refuses retired keys without an active one', () => {
     expect(ring({})).toBeNull();
@@ -206,14 +206,15 @@ describe('signingKeyringFrom', () => {
   });
 
   it('refuses a ring it could not use safely', () => {
-    const refused: Array<Record<string, string>> = [
-      { SIGNING_CERT_ENCRYPTION_KEY: 'corta' },
-      { SIGNING_CERT_ENCRYPTION_KEY: CONFIGURED, SIGNING_CERT_ENCRYPTION_KEY_ID: 'con:dos puntos' },
-      { SIGNING_CERT_ENCRYPTION_KEY: CONFIGURED, SIGNING_CERT_RETIRED_KEYS: JSON.stringify({ 'local-1': RETIRED }) },
-      { SIGNING_CERT_ENCRYPTION_KEY: CONFIGURED, SIGNING_CERT_RETIRED_KEYS: '{no es json' },
-      { SIGNING_CERT_ENCRYPTION_KEY: CONFIGURED, SIGNING_CERT_RETIRED_KEYS: '["k1"]' },
-      { SIGNING_CERT_ENCRYPTION_KEY: CONFIGURED, SIGNING_CERT_RETIRED_KEYS: JSON.stringify({ k1: 42 }) },
-    ];
-    for (const settings of refused) expect(() => ring(settings)).toThrow(SigningKeyringError);
+    const key = { SIGNING_CERT_ENCRYPTION_KEY: CONFIGURED };
+    // What a variable may be says its declaration; how the keys go together says the ring.
+    expect(() => ring({ SIGNING_CERT_ENCRYPTION_KEY: 'corta' })).toThrow(/SIGNING_CERT_ENCRYPTION_KEY.*at least 16/);
+    expect(() => ring({ ...key, SIGNING_CERT_ENCRYPTION_KEY_ID: 'con:dos puntos' })).toThrow(/SIGNING_CERT_ENCRYPTION_KEY_ID/);
+    for (const retired of ['{no es json', '["k1"]', JSON.stringify({ k1: 42 })]) {
+      expect(() => ring({ ...key, SIGNING_CERT_RETIRED_KEYS: retired })).toThrow(/SIGNING_CERT_RETIRED_KEYS.*JSON object/);
+    }
+    for (const retired of [{ 'local-1': RETIRED }, { k1: 'corta' }, { 'con:dos puntos': RETIRED }]) {
+      expect(() => ring({ ...key, SIGNING_CERT_RETIRED_KEYS: JSON.stringify(retired) })).toThrow(SigningKeyringError);
+    }
   });
 });

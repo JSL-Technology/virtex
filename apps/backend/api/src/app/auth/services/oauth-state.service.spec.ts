@@ -1,26 +1,16 @@
-import { ConfigService } from '@nestjs/config';
 import { BadRequestException } from '@nestjs/common';
 import { OauthStateService, OauthTransaction } from './oauth-state.service';
+import { environmentWith, type Variables } from '../../config/testing/environment';
 
-function makeService(env: Record<string, string> = {}): OauthStateService {
-  const config = {
-    get: (key: string, def?: unknown) => env[key] ?? def,
-    // `getOrThrow` for the values the service now REQUIRES rather than defaults: AUTH_SALT has
-    // no literal fallback any more, and OAUTH_STATE_SECRET no longer silently borrows
-    // ENCRYPTION_SECRET — a fallback that undid the key separation this service exists for.
-    getOrThrow: (key: string) => {
-      const value = env[key];
-      if (value === undefined) throw new Error(`Missing configuration: ${key}`);
-      return value;
-    },
-  } as unknown as ConfigService;
+function makeService(env: Variables = {}): OauthStateService {
+  const config = environmentWith(env);
   const service = new OauthStateService(config);
   service.onModuleInit();
   return service;
 }
 
 describe('OauthStateService', () => {
-  const env = { OAUTH_STATE_SECRET: 'a'.repeat(64), AUTH_SALT: 'salt-value', NODE_ENV: 'test' };
+  const env = { OAUTH_STATE_SECRET: 'a'.repeat(64), AUTH_SALT: 'salt-value-of-tests' };
 
   it('creates a transaction with distinct state, nonce and PKCE verifier', () => {
     const service = makeService(env);

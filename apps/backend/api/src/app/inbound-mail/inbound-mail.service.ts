@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { InjectQueue } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
@@ -59,17 +59,17 @@ export class InboundMailService {
     private readonly reclaimer: StorageReclaimer,
     private readonly inspector: UploadInspector,
     private readonly handlers: InboundMailHandlerRegistry,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     @InjectQueue(INBOUND_MAIL_QUEUE) private readonly queue: Queue,
   ) {}
 
   /** Whether mail can be received at all: a domain to receive at and a secret to verify with. */
   configured(): boolean {
-    return !!this.domain() && !!this.config.get<string>('INBOUND_MAIL_WEBHOOK_SECRET');
+    return !!this.domain() && !!this.config.get('INBOUND_MAIL_WEBHOOK_SECRET');
   }
 
   domain(): string | null {
-    return this.config.get<string>('INBOUND_MAIL_DOMAIN')?.trim().toLowerCase() || null;
+    return this.config.get('INBOUND_MAIL_DOMAIN')?.trim().toLowerCase() || null;
   }
 
   // ── Mailboxes ───────────────────────────────────────────────────────────────

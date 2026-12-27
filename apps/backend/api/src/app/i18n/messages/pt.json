@@ -11720,7 +11720,6 @@
   "time.days_other": "{{count}} dias",
   "time.hours_one": "{{count}} hora",
   "time.hours_other": "{{count}} horas",
-  "time.limited_time": "um tempo limitado",
   "time.minutes_one": "{{count}} minuto",
   "time.minutes_other": "{{count}} minutos",
   "transition.account": "Conta",

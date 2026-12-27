@@ -23,11 +23,12 @@ import { PasswordService } from './password.service';
 import { JwtService } from '@nestjs/jwt';
 import { MembershipService } from '../../organizations/services/membership.service';
 import { RegistrationPaymentPort } from '../ports/registration-payment.port';
-import { ConfigService } from '@nestjs/config';
 import { UserCacheService } from '../modules/user-cache.service';
 import { expectLocalizedError } from '../../i18n/testing/expect-localized-error';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
 import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
+import { Environment } from '../../config/environment';
+import { environmentWith } from '../../config/testing/environment';
 
 describe('RegistrationService', () => {
   let service: RegistrationService;
@@ -135,7 +136,7 @@ describe('RegistrationService', () => {
         { provide: ControlPlaneService, useValue: { recordFounder: jest.fn(async () => undefined) } },
         // The subscription a signup pays for is the new organization's, in the control plane.
         { provide: SubscriptionsService, useValue: mockSubscriptions },
-        { provide: ConfigService, useValue: { get: jest.fn(() => false) } },
+        { provide: Environment, useValue: environmentWith() },
       ],
     }).compile();
 

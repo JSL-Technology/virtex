@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
 import { StorageLinks } from './storage-links';
+import { environmentWith, type Variables } from '../config/testing/environment';
 
 /**
  * Signed links to stored objects: the only way an object is reachable without the API's own
@@ -12,21 +12,12 @@ describe('StorageLinks', () => {
   const KEY = 'logos/2f0c1d9e-0000-4000-8000-000000000001/1780000000000-00112233445566778899aabbccddeeff.png';
   const NOW = 1_780_000_123_456; // ms
 
-  const config = (values: Record<string, unknown>): ConfigService =>
-    ({
-      get: (name: string) => values[name],
-      getOrThrow: (name: string) => {
-        if (values[name] === undefined) throw new Error(`missing ${name}`);
-        return values[name];
-      },
-    }) as unknown as ConfigService;
-
-  const links = (overrides: Record<string, unknown> = {}) =>
+  const links = (overrides: Variables = {}) =>
     new StorageLinks(
-      config({
+      environmentWith({
         ENCRYPTION_SECRET: 'qa-only-secret-for-storage-links-0123456789',
         API_PUBLIC_URL: 'https://api.virtex.test/api/v1/',
-        STORAGE_LINK_TTL_SECONDS: TTL,
+        STORAGE_LINK_TTL_SECONDS: String(TTL),
         ...overrides,
       }),
     );
@@ -199,14 +190,14 @@ describe('StorageLinks', () => {
     });
 
     it('refuses a window that is not a positive whole number of seconds', () => {
-      for (const ttl of [0, -5, 1.5, 'six hours']) {
+      for (const ttl of ['0', '-5', '1.5', 'six hours']) {
         expect(() => links({ STORAGE_LINK_TTL_SECONDS: ttl })).toThrow('STORAGE_LINK_TTL_SECONDS');
       }
     });
 
     it('needs the secret and the public URL', () => {
-      expect(() => links({ ENCRYPTION_SECRET: undefined })).toThrow('ENCRYPTION_SECRET');
-      expect(() => links({ API_PUBLIC_URL: undefined })).toThrow('API_PUBLIC_URL');
+      expect(() => links({ NODE_ENV: 'production', ENCRYPTION_SECRET: undefined })).toThrow('ENCRYPTION_SECRET');
+      expect(() => links({ NODE_ENV: 'production', API_PUBLIC_URL: undefined })).toThrow('API_PUBLIC_URL');
     });
   });
 });

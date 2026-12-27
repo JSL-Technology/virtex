@@ -1,5 +1,4 @@
 import * as crypto from 'crypto';
-import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { SignedXml } from 'xml-crypto';
 import { FiscalEnvironment, FiscalRangeSecretKind, InvoiceType } from '@virtex/shared/types';
@@ -21,6 +20,7 @@ import { SiiRegimeAdapter } from './cl/sii.adapter';
 import { NfeRegimeAdapter } from './br/nfe.adapter';
 import { AfipRegimeAdapter } from './ar/afip.adapter';
 import { FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * The six regime adapters, end to end: build the document the authority's schema describes, seal it
@@ -69,10 +69,7 @@ describeWithDb('the six regime adapters', () => {
     });
     await dataSource.initialize();
 
-    const config = {
-      get: (key: string) =>
-        key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-pruebas-suficientemente-larga' : undefined,
-    } as unknown as ConfigService;
+    const config = environmentWith();
 
     vault = new CertificateVaultService(config);
     signatures = new XmlSignatureService();

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import * as crypto from 'crypto';
 import { ActionType, UserStatus } from '@virtex/shared/types';
 import { User } from '../../users/entities/user.entity/user.entity';
@@ -17,7 +17,7 @@ export class SocialAuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     private readonly auditService: AuditTrailService,
     private readonly tokenService: TokenService,
   ) {}
@@ -127,7 +127,7 @@ export class SocialAuthService {
         type: 'social-register'
       },
       {
-        secret: this.configService.getOrThrow('JWT_SOCIAL_REGISTER_SECRET'),
+        secret: this.config.get('JWT_SOCIAL_REGISTER_SECRET'),
         expiresIn: '10m'
       }
     );
@@ -139,7 +139,7 @@ export class SocialAuthService {
       // provider returned, across the one redirect between the callback and the signup form. There
       // is no account behind it yet, so there is no session to revoke.
       const payload = this.jwtService.verify(token, {
-        secret: this.configService.getOrThrow('JWT_SOCIAL_REGISTER_SECRET'),
+        secret: this.config.get('JWT_SOCIAL_REGISTER_SECRET'),
       });
 
       if (payload.type !== 'social-register') {

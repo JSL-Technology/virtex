@@ -1,7 +1,7 @@
 import { All, Controller, Headers, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { Public } from '../../security/decorators/public.decorator';
@@ -29,7 +29,7 @@ export class McpController {
   constructor(
     private readonly mcp: McpService,
     private readonly links: FrontendUrlService,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   @Public()

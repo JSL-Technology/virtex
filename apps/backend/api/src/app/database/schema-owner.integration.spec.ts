@@ -1,7 +1,7 @@
 import { DataSource, QueryRunner } from 'typeorm';
-import { ConfigService } from '@nestjs/config';
 import { describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { TenantIsolationCheck } from '../shared/tenancy/tenant-isolation.check';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * R-14: no managed PostgreSQL grants a superuser, so the schema's owner has to be able to maintain it
@@ -71,13 +71,11 @@ describeWithDb('the owner of the schema, when it is no superuser', () => {
   });
 
   it('is refused by the API as the role to serve with', async () => {
-    const environment = jest.replaceProperty(process, 'env', { ...process.env, NODE_ENV: 'production' });
-    const check = new TenantIsolationCheck({ options: { type: 'postgres' }, query: q.query.bind(q) } as never, new ConfigService());
+    const check = new TenantIsolationCheck({ options: { type: 'postgres' }, query: q.query.bind(q) } as never, environmentWith({ NODE_ENV: 'production' }));
     // The coverage of the schema has its own tests; here the table is one that nobody declared.
     jest.spyOn(check as never, 'assertCoverage').mockResolvedValue(undefined as never);
     await expect(check.onApplicationBootstrap()).resolves.toBeUndefined();
     await maintain();
     await expect(check.onApplicationBootstrap()).rejects.toThrow(/does not apply to this connection .*plain_owner.* 1 tabla/);
-    environment.restore();
   });
 });

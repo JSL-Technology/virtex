@@ -1,5 +1,4 @@
 import { Global, Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
 import { KeyManagementService } from './key-management.service';
 
 // @Global so a single KeyManagementService instance is shared across the whole app.
@@ -8,7 +7,6 @@ import { KeyManagementService } from './key-management.service';
 // instance could never be verified by another (e.g. the WebSocket gateway). One instance only.
 @Global()
 @Module({
-  imports: [ConfigModule],
   providers: [KeyManagementService],
   exports: [KeyManagementService],
 })

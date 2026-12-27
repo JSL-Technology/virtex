@@ -1,8 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 import { BASE_TABLES_SQL, BaseTableRow, coverageGaps } from './tenant-table-classification';
 
 /**
@@ -52,7 +51,7 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   /**
@@ -89,7 +88,7 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
       .filter(Boolean)
       .join(' ');
 
-    if (isDevLikeEnvironment()) {
+    if (this.config.devLike) {
       this.logger.warn(
         { event: 'tenant_isolation_coverage_incomplete_dev', user, unclassified, undeclaredSchemas },
         `${detail} Se tolera en desarrollo; en un despliegue el arranque se detiene.`,
@@ -152,7 +151,7 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
       // `pg_roles` o `pg_policies` —exactamente la clase de rol mal configurado que se busca—
       // desactivaba el control entero. Fuera de desarrollo, el arranque se detiene.
       const message = (error as Error).message;
-      if (isDevLikeEnvironment()) {
+      if (this.config.devLike) {
         this.logger.warn(
           { event: 'tenant_isolation_check_failed_dev', error: message },
           'No se pudo comprobar si el aislamiento por empresa está en vigor. Se tolera en desarrollo.',
@@ -182,9 +181,9 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
       // la correcta desde dentro. Todo funciona […] y nadie se entera hasta que alguien ve datos
       // de otra empresa».
       const bootstrapping =
-        this.config.get<boolean>('DEPLOY_ALLOW_UNPROTECTED_BOOTSTRAP') === true;
+        this.config.get('DEPLOY_ALLOW_UNPROTECTED_BOOTSTRAP');
 
-      if (isDevLikeEnvironment() || bootstrapping) {
+      if (this.config.devLike || bootstrapping) {
         this.logger.error(
           { event: 'tenant_isolation_absent', user: row.user, bootstrapping },
           'No hay políticas de aislamiento por empresa en la base de datos. El aislamiento ' +
@@ -239,7 +238,7 @@ export class TenantIsolationCheck implements OnApplicationBootstrap {
       'ni tiene BYPASSRLS, y deja el rol privilegiado solo para las migraciones ' +
       '(DB_MIGRATION_USERNAME). Si faltan los FORCE, ejecuta las migraciones.';
 
-    if (isDevLikeEnvironment()) {
+    if (this.config.devLike) {
       // En desarrollo la base suele ser un contenedor con el superusuario por defecto, y exigir
       // el rol acotado convertiría «docker run postgres» en una tarde de configuración.
       this.logger.warn(

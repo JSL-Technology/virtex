@@ -1,6 +1,6 @@
 import * as crypto from 'crypto';
 import { ValueTransformer } from 'typeorm';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { processEnvironment } from '../../config/environment';
 
 /**
  * Column-level encryption for personal data at rest (cédula, bank account number).
@@ -18,8 +18,8 @@ import { isDevLikeEnvironment } from '../../config/environment';
  *
  * AES-256-GCM, the same primitive `OauthStateService` and the e-CF certificate store already use
  * here, so there is one cryptographic idiom in the codebase rather than several. The key is derived
- * once, with `scrypt`, from `ENCRYPTION_SECRET` — the secret `env.validation.ts` already declares
- * mandatory in production. A fresh 96-bit IV per value means the same cédula encrypts to a
+ * once, with `scrypt`, from `ENCRYPTION_SECRET` — mandatory in
+ * production. A fresh 96-bit IV per value means the same cédula encrypts to a
  * different ciphertext every time, so the column does not leak equality; the 128-bit GCM tag makes
  * tampering a decrypt failure rather than a silently wrong number.
  *
@@ -50,44 +50,18 @@ const keyring = new Map<string, Buffer>();
 /**
  * The keyring: the current key (and, if configured for a rotation, the previous one).
  *
- * Fails closed in production: a payroll module that silently stored personal data under a throwaway
- * dev key would be worse than one that refused to start. In development a deterministic fallback
- * keeps tests and local runs working without a configured secret.
+ * `ENCRYPTION_SECRET` always has a value: outside development the process does not start without
+ * one, so personal data can never be sealed under a key somebody could read in this repository.
  */
 function keyFor(keyId: string): Buffer {
   const cached = keyring.get(keyId);
   if (cached) return cached;
 
-  if (keyId === PREVIOUS_KEY_ID) {
-    const previous = process.env.ENCRYPTION_SECRET_PREVIOUS;
-    if (!previous) {
-      throw new Error(
-        'Cannot decrypt a value sealed with the previous key: ENCRYPTION_SECRET_PREVIOUS is not set.',
-      );
-    }
-    const derived = crypto.scryptSync(previous, KEY_SALT, 32);
-    keyring.set(keyId, derived);
-    return derived;
-  }
-
-  const secret = process.env.ENCRYPTION_SECRET;
+  const environment = processEnvironment();
+  const secret = keyId === PREVIOUS_KEY_ID ? environment.get('ENCRYPTION_SECRET_PREVIOUS') : environment.get('ENCRYPTION_SECRET');
   if (!secret) {
-    // The project's allow-list, not `=== 'production'`.
-    //
-    // This seals payroll personal data. The deny-list form meant that any NODE_ENV which was not
-    // exactly `production` — `staging`, a typo, or an unset value that the schema used to resolve
-    // to `development` — encrypted real employees' salaries under a key literal written three
-    // lines below and visible to anyone with repository access.
-    if (!isDevLikeEnvironment()) {
-      throw new Error(
-        'FATAL: ENCRYPTION_SECRET is required to encrypt personal data (payroll) outside development.',
-      );
-    }
-    const derived = crypto.scryptSync('dev-pii-encryption-secret', KEY_SALT, 32);
-    keyring.set(keyId, derived);
-    return derived;
+    throw new Error('Cannot decrypt a value sealed with the previous key: ENCRYPTION_SECRET_PREVIOUS is not set.');
   }
-
   const derived = crypto.scryptSync(secret, KEY_SALT, 32);
   keyring.set(keyId, derived);
   return derived;

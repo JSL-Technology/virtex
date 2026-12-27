@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Brings the `migrations` table in line with migrations that were renamed after shipping.
  *
@@ -14,18 +13,21 @@
  *   - database that applied the old one: its row is rewritten in a single transaction;
  *   - database that already has the new row: nothing to do.
  */
-import 'dotenv/config';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { ownerConnection } from './connection.mjs';
+import { join } from 'node:path';
+import { ownerConnection } from './connection';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const { renames } = JSON.parse(readFileSync(join(here, 'migration-renames.json'), 'utf8'));
+/** What a migration was called when some database applied it, and what it is called now. */
+interface Rename {
+  readonly from: { readonly name: string };
+  readonly to: { readonly name: string; readonly timestamp: number };
+}
+
+const { renames }: { renames: Rename[] } = JSON.parse(readFileSync(join(__dirname, 'migration-renames.json'), 'utf8'));
 
 const client = ownerConnection();
 
-async function main() {
+async function main(): Promise<void> {
   await client.connect();
   try {
     const { rows } = await client.query(`SELECT to_regclass('public.migrations') IS NOT NULL AS present`);
@@ -38,12 +40,12 @@ async function main() {
     let rewritten = 0;
     for (const { from, to } of renames) {
       const already = await client.query('SELECT 1 FROM migrations WHERE name = $1', [to.name]);
-      if (already.rowCount > 0) continue;
+      if (already.rowCount) continue;
       const result = await client.query(
         'UPDATE migrations SET name = $1, timestamp = $2 WHERE name = $3',
         [to.name, to.timestamp, from.name],
       );
-      if (result.rowCount > 0) {
+      if (result.rowCount) {
         rewritten += result.rowCount;
         console.log(`reconcile-migration-renames: ${from.name} -> ${to.name}`);
       }
@@ -58,7 +60,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+main().catch((error: Error) => {
   console.error('reconcile-migration-renames failed:', error.message);
   process.exit(1);
 });

@@ -1,21 +1,11 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
 import { CookieService } from './cookie.service';
+import { environmentWith } from '../../config/testing/environment';
 
 describe('CookieService — CSRF token', () => {
   let service: CookieService;
 
-  beforeEach(async () => {
-    process.env['NODE_ENV'] = 'development';
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        CookieService,
-        { provide: ConfigService, useValue: { get: () => 'development' } },
-      ],
-    }).compile();
-
-    service = module.get(CookieService);
+  beforeEach(() => {
+    service = new CookieService(environmentWith({ NODE_ENV: 'development' }));
   });
 
   it('issues a token that verifies', () => {
@@ -97,24 +87,9 @@ describe('CookieService — cookie prefix invariants', () => {
     return { cookies, res: res as never };
   };
 
-  const originalEnv = { ...process.env };
-
-  afterEach(() => {
-    process.env['NODE_ENV'] = originalEnv['NODE_ENV'];
-    process.env['CSRF_SECRET'] = originalEnv['CSRF_SECRET'];
-  });
-
-  const build = (nodeEnv: string, apiPrefix = 'api/v1') => {
-    process.env['NODE_ENV'] = nodeEnv;
-    // Outside development/test the config refuses to fall back to a built-in secret — correctly,
-    // since a deployment that cannot sign its own CSRF tokens must not start. Supply a real one.
-    process.env['CSRF_SECRET'] = 'f'.repeat(64);
-    const config = {
-      get: (key: string, fallback?: string) =>
-        key === 'NODE_ENV' ? nodeEnv : key === 'API_PREFIX' ? apiPrefix : fallback,
-    } as never;
-    return new CookieService(config);
-  };
+  // Outside development the config refuses to fall back to a built-in secret, so a real one is given.
+  const build = (nodeEnv: string, apiPrefix = 'api/v1') =>
+    new CookieService(environmentWith({ NODE_ENV: nodeEnv, API_PREFIX: apiPrefix, CSRF_SECRET: 'f'.repeat(64) }));
 
   describe.each(['production', 'staging'])('in a %s deployment', (nodeEnv) => {
     it('never issues a __Host- cookie with a path other than /', () => {

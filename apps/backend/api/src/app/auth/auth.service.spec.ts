@@ -9,7 +9,6 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { VerificationCode } from './entities/verification-code.entity';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { MailService } from '../mail/mail.service';
 import { AuditTrailService } from '../audit/audit.service';
@@ -34,6 +33,8 @@ import { TwoFactorAuthService } from './services/two-factor-auth.service';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { AtomicCacheService } from '../cache/atomic-cache.service';
 import { MfaPolicyPort } from './ports/mfa-policy.port';
+import { Environment } from '../config/environment';
+import { environmentWith } from '../config/testing/environment';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -106,7 +107,7 @@ describe('AuthService', () => {
         // AuthService caches the pending-2FA session in CACHE_MANAGER.
         { provide: CACHE_MANAGER, useValue: { get: jest.fn(), set: jest.fn(), del: jest.fn() } },
         { provide: JwtService, useValue: { sign: jest.fn(), verify: jest.fn() } },
-        { provide: ConfigService, useValue: { get: jest.fn(), getOrThrow: jest.fn() } },
+        { provide: Environment, useValue: environmentWith() },
         { provide: DataSource, useValue: mockDataSource },
         { provide: MailService, useValue: { sendDuplicateRegistrationEmail: jest.fn() } },
         { provide: AuditTrailService, useValue: { record: jest.fn() } },

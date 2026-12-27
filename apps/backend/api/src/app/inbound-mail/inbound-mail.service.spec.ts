@@ -13,6 +13,7 @@ import { sampleDocm, sampleExe, sampleHtml, samplePdf, sampleXml } from '../comm
 import { pdfCarryingEicar } from '../common/uploads/testing/malware-samples';
 import { ScriptedScanner } from '../common/uploads/testing/scanners';
 import { StorageReclaimer } from '../storage/storage-reclaimer.service';
+import { environmentWith } from '../config/testing/environment';
 
 // What TenancyModule installs in the application: repositories follow the tenant's connection.
 patchDataAccessForTenancy();
@@ -73,7 +74,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       new StorageReclaimer(storage as never, app),
       new UploadInspector(scanner),
       registry,
-      { get: (key: string) => ({ INBOUND_MAIL_DOMAIN: 'in.virtex.test', INBOUND_MAIL_WEBHOOK_SECRET: 'x'.repeat(40) })[key] } as never,
+      environmentWith({ INBOUND_MAIL_DOMAIN: 'in.virtex.test', INBOUND_MAIL_WEBHOOK_SECRET: 'x'.repeat(40) }),
       { add: async (_name: string, data: unknown) => queued.push(data) } as never,
     );
     // Created as an administrator would: inside the company's own tenant.

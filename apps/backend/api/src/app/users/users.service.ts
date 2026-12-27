@@ -32,6 +32,7 @@ import { saveIdentity, replaceRolesInOrganization } from './persistence/identity
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../i18n/localized.exception';
 import { LocalizedMessage } from '../i18n/localized-message';
+import { parseDuration } from '../config/duration';
 
 /** One row of a user's activity, as the administration screen renders it. */
 export interface UserActivityEntry {
@@ -43,6 +44,11 @@ export interface UserActivityEntry {
   ipAddress: string | null;
   details: Record<string, unknown> | null;
 }
+
+/** How long the link somebody receives because an administrator reset their password works: they were not waiting for it. */
+const RESET_BY_ADMINISTRATOR_LIFETIME = parseDuration('1h');
+/** How long the link that confirms a new e-mail address works. */
+const EMAIL_CHANGE_LIFETIME = parseDuration('15m');
 
 @Injectable()
 export class UsersService extends UserProfilePort {
@@ -625,13 +631,13 @@ export class UsersService extends UserProfilePort {
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
     user.security.passwordResetToken = tokenHash;
-    user.security.passwordResetExpires = new Date(Date.now() + 3600000);
+    user.security.passwordResetExpires = new Date(Date.now() + RESET_BY_ADMINISTRATOR_LIFETIME);
 
     await saveIdentity(this.userRepository.manager, user);
     await this.userCacheService.clearUserSession(id);
 
     try {
-      await this.mailService.sendPasswordResetEmail(user, rawToken, '1h');
+      await this.mailService.sendPasswordResetEmail(user, rawToken, RESET_BY_ADMINISTRATOR_LIFETIME);
     } catch (error) {
       // H14 FIX: Do not log email in plain. Use structured logging without PII.
       this.logger.error(
@@ -699,10 +705,10 @@ export class UsersService extends UserProfilePort {
     const raw = crypto.randomBytes(32).toString('hex');
     user.security.emailChangeToken = crypto.createHash('sha256').update(raw).digest('hex');
     user.security.emailChangeTarget = dto.newEmail;
-    user.security.emailChangeExpires = new Date(Date.now() + 15 * 60_000); // 15 min TTL
+    user.security.emailChangeExpires = new Date(Date.now() + EMAIL_CHANGE_LIFETIME);
     await saveIdentity(this.userRepository.manager, user);
 
-    await this.mailService.sendEmailChangeConfirmation(dto.newEmail, raw, user.firstName);
+    await this.mailService.sendEmailChangeConfirmation(dto.newEmail, raw, user.firstName, EMAIL_CHANGE_LIFETIME);
   }
 
   async confirmEmailChange(userId: string, dto: ConfirmEmailChangeDto): Promise<void> {

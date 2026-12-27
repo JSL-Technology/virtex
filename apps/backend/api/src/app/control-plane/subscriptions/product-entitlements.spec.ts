@@ -7,6 +7,7 @@ import { SaasCacheKeyFactory } from '../../saas/utils/saas-cache-key.factory';
 import { CatalogController } from '../catalog/catalog.controller';
 import { ProductCatalogService } from '../catalog/product-catalog.service';
 import { isInService, ProductEntitlementsReader } from './product-entitlements.reader';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * What a company may use, read from the control plane — the reading the product guard decides with,
@@ -26,10 +27,7 @@ describeWithDb('what each company may use, from the control plane', () => {
 
   /** The cell: the suite at FRONTEND_URL, Retail deployed too. */
   const catalogue = (productUrls: string | undefined) =>
-    new ProductCatalogService(ds, {
-      get: (key: string) => (key === 'PRODUCT_URLS' ? productUrls : key === 'CELL_CODE' ? 'primary' : undefined),
-      getOrThrow: () => 'https://app.example.com',
-    } as never);
+    new ProductCatalogService(ds, environmentWith({ FRONTEND_URL: 'https://app.example.com', PRODUCT_URLS: productUrls }));
 
   const bump = () => store.set(SaasCacheKeyFactory.limitVersion(companyId), ((store.get(SaasCacheKeyFactory.limitVersion(companyId)) as number) || 0) + 1);
 

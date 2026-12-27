@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { firstValueFrom } from 'rxjs';
 import type { AxiosError } from 'axios';
 import { BadRequestError } from '../i18n/localized.exception';
@@ -67,17 +67,15 @@ export class XeRatesProvider {
 
   constructor(
     private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
   ) {
-    this.baseUrl = (
-      this.configService.get<string>('XE_API_BASE_URL') ?? 'https://xecdapi.xe.com/v1'
-    ).replace(/\/$/, '');
+    this.baseUrl = this.config.get('XE_API_BASE_URL').replace(/\/$/, '');
   }
 
   /** Whether credentials are present at all. A deployment without them enters rates by hand. */
   isConfigured(): boolean {
     return Boolean(
-      this.configService.get<string>('XE_API_ID') && this.configService.get<string>('XE_API_KEY'),
+      this.config.get('XE_API_ID') && this.config.get('XE_API_KEY'),
     );
   }
 
@@ -128,8 +126,8 @@ export class XeRatesProvider {
   }
 
   private async get<T>(path: string, query: Record<string, string>): Promise<T> {
-    const apiId = this.configService.get<string>('XE_API_ID');
-    const apiKey = this.configService.get<string>('XE_API_KEY');
+    const apiId = this.config.get('XE_API_ID');
+    const apiKey = this.config.get('XE_API_KEY');
     if (!apiId || !apiKey) {
       throw new BadRequestError('currencies.no_exchange_rate_provider_configured_record');
     }

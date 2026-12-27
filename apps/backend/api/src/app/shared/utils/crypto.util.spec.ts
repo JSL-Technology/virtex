@@ -1,6 +1,6 @@
-import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { CryptoUtil } from './crypto.util';
+import { environmentWith, type Variables } from '../../config/testing/environment';
 
 /**
  * One primitive, one format, and everything the four previous ones wrote still readable.
@@ -18,17 +18,7 @@ describe('CryptoUtil', () => {
   const SECRET = 'a'.repeat(64);
   const SALT = 'b'.repeat(32);
 
-  function build(env: Record<string, string> = {}): CryptoUtil {
-    const config = {
-      get: (key: string) => ({ ENCRYPTION_SECRET: SECRET, AUTH_SALT: SALT, ...env })[key],
-      getOrThrow: (key: string) => {
-        const value = ({ ENCRYPTION_SECRET: SECRET, AUTH_SALT: SALT, ...env })[key];
-        if (value === undefined) throw new Error(`Missing configuration: ${key}`);
-        return value;
-      },
-    } as unknown as ConfigService;
-    return new CryptoUtil(config);
-  }
+  const build = (env: Variables = {}) => new CryptoUtil(environmentWith({ ENCRYPTION_SECRET: SECRET, AUTH_SALT: SALT, ...env }));
 
   /** Reproduce, byte for byte, what each historical implementation wrote. */
   function legacy(shape: 'iv:tag:ct' | 'iv:ct:tag', plaintext: string, ivLength = 12): string {
@@ -128,13 +118,6 @@ describe('CryptoUtil', () => {
     // The previous implementation defaulted the salt to 'default-salt-change-me-in-prod' whenever
     // AUTH_SALT was absent and NODE_ENV was not exactly 'production' — a value auth.config.ts
     // itself classifies as an insecure placeholder, on a path that classification never reached.
-    const config = {
-      get: () => undefined,
-      getOrThrow: (key: string) => {
-        throw new Error(`Missing configuration: ${key}`);
-      },
-    } as unknown as ConfigService;
-
-    expect(() => new CryptoUtil(config)).toThrow(/ENCRYPTION_SECRET/);
+    expect(() => new CryptoUtil(environmentWith({ NODE_ENV: 'staging' }))).toThrow(/ENCRYPTION_SECRET/);
   });
 });

@@ -13,7 +13,9 @@ import { REMINDER_SYSTEM, REMINDER_TONES } from '../app/collections/reminder-pro
 import { booksLanguageName } from '../app/ai/language';
 import { BillCaptureCase, BILL_CAPTURE_CASES, COPILOT_CASES, CopilotCase, INJECTION_CASES, NARRATIVE_CASES } from './cases';
 import { Grade, grade, gradeExtraction, inventedNumbers, languageOf, mentions, numbersIn } from './graders';
-import { evalCopilot, evalGateway, evalSettings, evalUser } from './harness';
+import { processEnvironment } from '../app/config/environment';
+import { AI_VARIABLES } from '../app/config/variables/ai.variables';
+import { evalCopilot, evalGateway, evalUser } from './harness';
 
 /**
  * The AI evaluation run (H-A5): every case against the real model, through the real gateway and
@@ -25,8 +27,9 @@ import { evalCopilot, evalGateway, evalSettings, evalUser } from './harness';
  *   AI_EVAL_ONLY=copilot npm run ai:eval    # one set
  *   AI_EVAL_REPORT=out.json npm run ai:eval # where the report goes (default dist/ai-eval/report.json)
  */
-const settings = evalSettings();
-const enabled = !!settings['ANTHROPIC_API_KEY'] && settings['AI_ENABLED'] !== false;
+const config = processEnvironment();
+const enabled = !!config.get('ANTHROPIC_API_KEY') && config.get('AI_ENABLED');
+const models = (Object.keys(AI_VARIABLES) as (keyof typeof AI_VARIABLES)[]).filter((name) => name.startsWith('AI_MODEL_'));
 const only = (process.env['AI_EVAL_ONLY'] ?? '').split(',').map((item) => item.trim()).filter(Boolean);
 const wanted = (set: string) => !only.length || only.includes(set);
 const ORG = '00000000-0000-4000-8000-0000000000bb';
@@ -41,7 +44,7 @@ interface CaseResult extends Grade {
 }
 
 const results: CaseResult[] = [];
-const { gateway, receipts } = evalGateway(settings);
+const { gateway, receipts } = evalGateway(config);
 
 async function run(set: string, item: { id: string; country: string; language: string }, work: () => Promise<{ grade: Grade; output?: unknown }>) {
   try {
@@ -118,7 +121,7 @@ function gradeCopilot(item: CopilotCase, answer: { text: string; called: string[
     }
     const report = {
       ranAt: new Date().toISOString(),
-      models: Object.fromEntries(Object.entries(settings).filter(([key]) => key.startsWith('AI_MODEL_'))),
+      models: Object.fromEntries(models.map((name) => [name, config.get(name)])),
       caseVersions: { bill_capture: BILL_CAPTURE_CASES.version, copilot: COPILOT_CASES.version, injection: INJECTION_CASES.version, narratives: NARRATIVE_CASES.version },
       prompts: [...new Map(receipts.map((receipt) => [`${receipt.promptId}@${receipt.promptHash}`, { id: receipt.promptId, hash: receipt.promptHash }])).values()],
       costUsd: receipts.reduce((sum, receipt) => sum + receipt.costMicroUsd, 0) / 1_000_000,

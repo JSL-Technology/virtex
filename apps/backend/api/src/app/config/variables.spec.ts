@@ -1,7 +1,9 @@
-import { envValidation, devSecret, CRYPTOGRAPHIC_SECRETS } from './env.validation';
+import type { Variables } from './testing/environment';
+import { devSecret } from './variable';
+import { CRYPTOGRAPHIC_SECRETS, environmentSchema, SECTIONS, VARIABLES } from './variables';
 
 /**
- * The schema decides whether the process starts. Two claims matter, and they pull against each
+ * The declarations decide whether the process starts. Two claims matter, and they pull against each
  * other, which is exactly why they are pinned here:
  *
  *   1. A deployment refuses to boot when a secret or credential is missing.
@@ -13,12 +15,13 @@ import { envValidation, devSecret, CRYPTOGRAPHIC_SECRETS } from './env.validatio
  * every test below that exercises a fallback also asserts production still rejects it.
  */
 
-/** Validate an environment the way ConfigModule does at boot. */
-const check = (env: Record<string, string>) =>
-  envValidation.validate(env, { abortEarly: false, allowUnknown: true });
+/** The answer of the declarations, as `Environment` asks for it. */
+const check = (env: Variables) => environmentSchema.validate(env, { abortEarly: false, allowUnknown: true });
+/** The variables that keep the process from starting. */
+const keys = (env: Variables) => check(env).error?.details.map((detail) => String(detail.path[0])) ?? [];
 
 /** The minimum a production deployment must supply for the schema to pass. */
-const productionEnv = (): Record<string, string> => ({
+const productionEnv = (): { -readonly [K in keyof Variables]: string } => ({
   NODE_ENV: 'production',
   ...Object.fromEntries(CRYPTOGRAPHIC_SECRETS.map((k) => [k, 'x'.repeat(64)])),
   WEBAUTHN_RP_ID: 'app.virtex.com',
@@ -86,7 +89,7 @@ describe('environment validation', () => {
     it('points the client and CORS at the Angular dev server', () => {
       const { value } = check({ NODE_ENV: 'development' });
       expect(value.FRONTEND_URL).toBe('http://localhost:4200');
-      expect(value.CORS_ORIGIN).toBe('http://localhost:4200,http://localhost:4300');
+      expect(value.CORS_ORIGIN).toEqual(['http://localhost:4200', 'http://localhost:4300']);
     });
 
     it('defaults the database to the container the README tells you to run', () => {
@@ -156,9 +159,7 @@ describe('environment validation', () => {
 
   describe('a deployment refuses to boot without its secrets', () => {
     it('rejects an empty production environment', () => {
-      const { error } = check({ NODE_ENV: 'production' });
-      expect(error).toBeDefined();
-      const missing = error!.details.map((d) => d.context?.key);
+      const missing = keys({ NODE_ENV: 'production' });
       for (const name of CRYPTOGRAPHIC_SECRETS) {
         expect(missing).toContain(name);
       }
@@ -167,8 +168,7 @@ describe('environment validation', () => {
     it.each([...CRYPTOGRAPHIC_SECRETS])('rejects production with %s missing', (name) => {
       const env = productionEnv();
       delete env[name];
-      const { error } = check(env);
-      expect(error?.details.map((d) => d.context?.key)).toContain(name);
+      expect(keys(env)).toContain(name);
     });
 
     it.each([
@@ -177,21 +177,19 @@ describe('environment validation', () => {
       'MAIL_PASSWORD',
       'MAIL_FROM_ADDRESS',
       'MAIL_FROM_NAME',
-    ])('refuses to boot a deployment without %s', (name) => {
+    ] as const)('refuses to boot a deployment without %s', (name) => {
       // Registration REQUIRES an emailed verification code. A production deployment that starts
       // without SMTP has a signup funnel that answers 500 on its second step, and nothing
       // anywhere says so — which is exactly what happened before these were declared.
       const env = productionEnv();
       delete env[name];
-      const { error } = check(env);
-      expect(error?.details.map((d) => d.context?.key)).toContain(name);
+      expect(keys(env)).toContain(name);
     });
 
     it('refuses to boot a deployment with no Redis', () => {
       const env = productionEnv();
       delete env.REDIS_HOST;
-      const { error } = check(env);
-      expect(error?.details.map((d) => d.context?.key)).toContain('REDIS_HOST');
+      expect(keys(env)).toContain('REDIS_HOST');
     });
 
     it('accepts REDIS_URL in place of the discrete Redis variables', () => {
@@ -209,8 +207,7 @@ describe('environment validation', () => {
     it('rejects a Redis URL that is not a redis URL', () => {
       const env = productionEnv();
       env.REDIS_URL = 'https://cache.internal';
-      const { error } = check(env);
-      expect(error?.details.map((d) => d.context?.key)).toContain('REDIS_URL');
+      expect(keys(env)).toContain('REDIS_URL');
     });
 
     it('coerces REDIS_TLS to a real boolean', () => {
@@ -248,24 +245,19 @@ describe('environment validation', () => {
       // ephemeral signing key, reCAPTCHA off, seeded administrator) and nothing said so.
       //
       // "Forgot to configure" must never resolve to "asked for the development branch".
-      const { error } = check({});
-      expect(error).toBeDefined();
-      expect(error!.details.map((d) => d.context?.key)).toContain('NODE_ENV');
+      expect(keys({})).toContain('NODE_ENV');
     });
 
     it('rejects an unset NODE_ENV even when everything else is supplied', () => {
       // The dangerous shape specifically: a real deployment, fully configured, that simply never
       // set NODE_ENV. Previously this validated clean and booted as development.
-      const env = { ...productionEnv(), NODE_ENV: undefined as unknown as string };
-      const { error } = check(env);
-      expect(error).toBeDefined();
-      expect(error!.details.map((d) => d.context?.key)).toContain('NODE_ENV');
+      expect(keys({ ...productionEnv(), NODE_ENV: undefined })).toContain('NODE_ENV');
     });
 
     it('explains what to do when NODE_ENV is missing', () => {
       // A refusal to boot is only useful if it says how to fix itself.
       const { error } = check({});
-      const message = error!.details.find((d) => d.context?.key === 'NODE_ENV')?.message ?? '';
+      const message = error?.details.find((detail) => detail.path[0] === 'NODE_ENV')?.message ?? '';
       expect(message).toContain('NODE_ENV must be set explicitly');
       expect(message).toContain('.env.example');
     });
@@ -280,21 +272,23 @@ describe('environment validation', () => {
     });
 
     it('rejects a secret that is present but too short to be one', () => {
-      const { error } = check({ ...productionEnv(), JWT_SECRET: 'short' });
-      expect(error?.details.map((d) => d.context?.key)).toContain('JWT_SECRET');
+      expect(check({ ...productionEnv(), JWT_SECRET: 'short' }).error?.message).toMatch(/JWT_SECRET.*at least 32/);
+    });
+
+    it('rejects a secret that is long enough and says it was never chosen', () => {
+      const { error } = check({ ...productionEnv(), CSRF_SECRET: 'change-me-please-this-is-long-enough-to-pass' });
+      expect(error?.message).toMatch(/CSRF_SECRET.*placeholder/);
     });
 
     it('requires a real hostname for the passkey relying party', () => {
-      const { error } = check({ ...productionEnv(), WEBAUTHN_RP_ID: 'https://app.virtex.com' });
-      expect(error?.details.map((d) => d.context?.key)).toContain('WEBAUTHN_RP_ID');
+      expect(keys({ ...productionEnv(), WEBAUTHN_RP_ID: 'https://app.virtex.com' })).toContain('WEBAUTHN_RP_ID');
     });
   });
 
   describe('the switches a deployment may not flip', () => {
     /**
-     * Fourteen variables were read straight from `process.env` in the services that use them, so
-     * the schema — the one description of what a deployment can set — did not know they existed.
-     * Two of them decide whether an extension's code is scanned before it is admitted and whether
+     * Fourteen variables were once read straight from `process.env` in the services that use them,
+     * so the one description of what a deployment can set did not know they existed. Two of them decide whether an extension's code is scanned before it is admitted and whether
      * it is signed with a key that survives a restart, and neither had any production guard.
      */
     it('refuses a deployment that would sign extensions with a throwaway key', () => {
@@ -330,8 +324,6 @@ describe('environment validation', () => {
   });
 
   describe('uploaded files are kept in object storage outside development (PLT-STO-01)', () => {
-    const keys = (env: Record<string, string>) => check(env).error?.details.map((d) => d.context?.key) ?? [];
-
     it('uses S3 in a deployment without being told, and asks for its bucket and region', () => {
       const env = productionEnv();
       delete env.AWS_S3_BUCKET_NAME;
@@ -342,7 +334,6 @@ describe('environment validation', () => {
 
     it('refuses the local driver in a deployment, saying why', () => {
       const { error } = check({ ...productionEnv(), STORAGE_DRIVER: 'local' });
-      expect(error?.details.map((d) => d.context?.key)).toContain('STORAGE_DRIVER');
       expect(error?.message).toContain('another replica cannot read them');
     });
 
@@ -389,26 +380,22 @@ describe('environment validation', () => {
   });
 
   describe('every file people send is scanned for malware outside development (PLT-STO-02)', () => {
-    const keys = (env: Record<string, string>) => check(env).error?.details.map((d) => d.context?.key) ?? [];
-
     it('scans with ClamAV in a deployment without being told, and asks where clamd answers', () => {
       const env = productionEnv();
       delete env.CLAMD_HOST;
       const { error } = check(env);
-      expect(error?.details.map((d) => d.context?.key)).toContain('CLAMD_HOST');
       expect(error?.message).toContain('where clamd answers');
       expect(check(productionEnv()).value).toMatchObject({ MALWARE_SCANNER: 'clamav', CLAMD_PORT: 3310, CLAMD_TIMEOUT_MS: 30_000 });
     });
 
     it.each(['production', 'staging'])('refuses to keep files nobody scanned when NODE_ENV is %s', (nodeEnv) => {
       const { error } = check({ ...productionEnv(), NODE_ENV: nodeEnv, MALWARE_SCANNER: 'none' });
-      expect(error?.details.map((d) => d.context?.key)).toContain('MALWARE_SCANNER');
       expect(error?.message).toContain('a file nobody judged is not a clean file');
     });
 
     it('reaches clamd through its Unix socket instead of host and port', () => {
       const env = { ...productionEnv(), CLAMD_SOCKET: '/run/clamav/clamd.ctl' };
-      delete (env as Record<string, string>).CLAMD_HOST;
+      delete env.CLAMD_HOST;
       const { error, value } = check(env);
       expect(error).toBeUndefined();
       expect(value.CLAMD_SOCKET).toBe('/run/clamav/clamd.ctl');
@@ -449,26 +436,24 @@ describe('environment validation', () => {
     it('demands the key in production when the flag is not set', () => {
       const env = productionEnv();
       delete env.RECAPTCHA_V3_SECRET_KEY;
-      const { error } = check(env);
-      expect(error?.details.map((d) => d.context?.key)).toContain('RECAPTCHA_V3_SECRET_KEY');
+      expect(keys(env)).toContain('RECAPTCHA_V3_SECRET_KEY');
     });
 
     it('allows production to disable it explicitly', () => {
-      const env: Record<string, string> = { ...productionEnv(), RECAPTCHA_DISABLED: 'true' };
+      const env = { ...productionEnv(), RECAPTCHA_DISABLED: 'true' };
       delete env.RECAPTCHA_V3_SECRET_KEY;
       expect(check(env).error).toBeUndefined();
     });
 
     it('demands the key in development when the flag is explicitly false', () => {
-      const { error } = check({ NODE_ENV: 'development', RECAPTCHA_DISABLED: 'false' });
-      expect(error?.details.map((d) => d.context?.key)).toContain('RECAPTCHA_V3_SECRET_KEY');
+      expect(keys({ NODE_ENV: 'development', RECAPTCHA_DISABLED: 'false' })).toContain('RECAPTCHA_V3_SECRET_KEY');
     });
   });
 
   describe('boolean flags are coerced, not passed through as strings', () => {
-    // `ConfigService.get<boolean>('DB_SSL')` returns whatever the schema produced. Left as the
-    // string 'false' it is truthy, which turned TLS on against a plaintext database.
-    it.each(['DB_SSL', 'DB_SSL_REJECT_UNAUTHORIZED', 'DB_LOGGING', 'DB_SYNCHRONIZE'])(
+    // Every variable is a text, and the text 'false' is truthy: it once turned TLS on against a
+    // plaintext database.
+    it.each(['DB_SSL', 'DB_SSL_REJECT_UNAUTHORIZED', 'DB_LOGGING', 'DB_SYNCHRONIZE'] as const)(
       'coerces %s to a real boolean',
       (name) => {
         const { value } = check({ NODE_ENV: 'development', [name]: 'false' });
@@ -487,7 +472,7 @@ describe('environment validation', () => {
     it('is the one cell there is unless told otherwise, and takes only a cell code', () => {
       expect(check(productionEnv()).value.CELL_CODE).toBe('primary');
       expect(check({ ...productionEnv(), CELL_CODE: 'mx-pool-2' }).error).toBeUndefined();
-      expect(check({ ...productionEnv(), CELL_CODE: 'Primary Cell' }).error?.details.map((d) => d.context?.key)).toContain('CELL_CODE');
+      expect(keys({ ...productionEnv(), CELL_CODE: 'Primary Cell' })).toContain('CELL_CODE');
     });
 
     it('takes the products the cell serves besides the ERP, and refuses what is not one', () => {
@@ -499,8 +484,6 @@ describe('environment validation', () => {
   });
 
   describe('what the code used to read with a default of its own', () => {
-    const keys = (env: Record<string, string>) => check(env).error?.details.map((d) => d.context?.key) ?? [];
-
     it('says what each one is worth when nobody sets it', () => {
       expect(check(productionEnv()).value).toMatchObject({
         PORT: 3000,
@@ -508,7 +491,7 @@ describe('environment validation', () => {
         DB_POOL_WAIT_MS: 30_000,
         DB_STATEMENT_TIMEOUT_MS: 120_000,
         DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: 60_000,
-        JWT_EXPIRATION_TIME: '1h',
+        JWT_ACCESS_EXPIRATION: 15 * 60_000,
         APP_NAME: 'Virtex',
         MICROSOFT_TENANT: 'common',
       });
@@ -518,15 +501,43 @@ describe('environment validation', () => {
       ['DB_POOL_SIZE', 'twenty'],
       ['DB_POOL_SIZE', '0'],
       ['PORT', '99999'],
-      ['PAC_TIMEOUT_MS', '30s'],
-      // jsonwebtoken takes a bare number in a string for milliseconds.
-      ['JWT_EXPIRATION_TIME', '900'],
-    ])('refuses %s=%s on starting, and not on the first request', (key, value) => {
+      ['EINVOICE_TIMEOUT_MS', '30s'],
+      ['AUTH_MAX_FAILED_ATTEMPTS', 'five'],
+      // Seconds, minutes or milliseconds? Each of the three readers of a duration answered its own.
+      ['JWT_ACCESS_EXPIRATION', '900'],
+      ['SMS_ALLOWED_COUNTRY_CODES', 'true'],
+      ['RS_RETIRED_PUBLIC_KEYS', '{not json'],
+      ['MARKETPLACE_SIGNING_KEYS', '["k1"]'],
+      ['CORS_ORIGIN', 'https://app.example.com/'],
+    ] as const)('refuses %s=%s on starting, and not on the first request', (key, value) => {
       expect(keys({ ...productionEnv(), [key]: value })).toContain(key);
     });
 
     it('takes a variable left empty in the file as not set', () => {
-      expect(check({ ...productionEnv(), APP_NAME: '', MICROSOFT_TENANT: '', TRUST_PROXY: '' }).value).toMatchObject({ APP_NAME: 'Virtex', MICROSOFT_TENANT: 'common', TRUST_PROXY: '' });
+      expect(check({ ...productionEnv(), APP_NAME: '', MICROSOFT_TENANT: '', JWT_ACCESS_EXPIRATION: '' }).value).toMatchObject({
+        APP_NAME: 'Virtex',
+        MICROSOFT_TENANT: 'common',
+        JWT_ACCESS_EXPIRATION: 15 * 60_000,
+      });
+    });
+  });
+
+  describe('every declaration', () => {
+    it('is in one section of `.env.example`, and says what it is for', () => {
+      const listed = SECTIONS.flatMap(({ variables }) => Object.keys(variables));
+      expect([...listed].sort()).toEqual(Object.keys(VARIABLES).sort());
+      // On its own: whoever looks a name up does not read the line above it («Its port.»).
+      const unclear = Object.entries(VARIABLES).filter(([, { about }]) => about.length < 25 || /^(Its|Their|The same|For how|In how)\b/.test(about));
+      expect(unclear.map(([name, { about }]) => `${name}: ${about}`)).toEqual([]);
+    });
+
+    /** What is refused is printed when the process starts, and that log is read by more people than the secret is for. */
+    it('refuses a secret without repeating it', () => {
+      const written = 'no-lo-repitas';
+      const secrets = Object.keys(VARIABLES).filter((name) => /SECRET|PASSWORD|TOKEN|SALT|_KEYS?$/.test(name) && !name.endsWith('_EXPIRATION'));
+      expect(secrets.length).toBeGreaterThan(30);
+      const repeated = secrets.filter((name) => check({ ...productionEnv(), [name]: written }).error?.message.includes(written));
+      expect(repeated).toEqual([]);
     });
   });
 });

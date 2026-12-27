@@ -1,10 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { createHash, createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import * as forge from 'node-forge';
 import { SignJWT, jwtVerify } from 'jose';
 import { AtomicCacheService } from '../../../cache/atomic-cache.service';
-import { isDevLikeEnvironment } from '../../../config/environment';
+import { Environment } from '../../../config/environment';
 import { BadRequestError, UnauthorizedError } from '../../../i18n/localized.exception';
 import { loadTrustAnchors, verifyCertificateChain } from '../../services/certificate-trust';
 import { EcfSignerService } from './ecf-signer.service';
@@ -75,11 +74,11 @@ export class DgiiReceptorAuthService {
   private anchors: forge.pki.Certificate[] | null = null;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly signer: EcfSignerService,
     private readonly cache: AtomicCacheService,
   ) {
-    const secret = config.getOrThrow<string>('JWT_SECRET');
+    const secret = config.get('JWT_SECRET');
     this.seedKey = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), 'virtex:einvoicing:receptor-seed:v1', 32));
     this.tokenKey = new Uint8Array(hkdfSync('sha256', secret, Buffer.alloc(0), 'virtex:einvoicing:receptor-token:v1', 32));
   }
@@ -193,7 +192,7 @@ export class DgiiReceptorAuthService {
 
     const verdict = verifyCertificateChain(leaf, intermediates, this.trustAnchors(), now);
     if (!verdict.trusted) {
-      const developmentWithoutStore = verdict.reason === 'no_trust_store' && isDevLikeEnvironment();
+      const developmentWithoutStore = verdict.reason === 'no_trust_store' && this.config.devLike;
       const inForce = leaf.validity.notBefore.getTime() <= now.getTime() && now.getTime() <= leaf.validity.notAfter.getTime();
       if (!developmentWithoutStore || !inForce) throw this.refused('certificate_untrusted');
     }
@@ -205,7 +204,7 @@ export class DgiiReceptorAuthService {
   }
 
   private trustAnchors(): forge.pki.Certificate[] {
-    this.anchors ??= loadTrustAnchors(COUNTRY, (name) => this.config.get<string>(name));
+    this.anchors ??= loadTrustAnchors(COUNTRY, (name) => this.config.get(name));
     return this.anchors;
   }
 

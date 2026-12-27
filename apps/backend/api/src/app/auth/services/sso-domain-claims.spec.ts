@@ -9,6 +9,7 @@ import {
   DOMAIN_REVERIFY_FAILURE_THRESHOLD,
   SsoDomainReverificationService,
 } from './sso-domain-reverification.service';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * SSO domain claims, against Postgres: the uniqueness that matters is enforced by a partial index,
@@ -58,7 +59,7 @@ describeWithDb('SSO domain claims', () => {
       ds.getRepository(IdentityProvider),
       ds.getRepository(OrganizationDomain),
       {} as never,
-      { get: () => undefined } as never,
+      environmentWith(),
       {} as never,
     );
     reverify = new SsoDomainReverificationService(

@@ -1,5 +1,5 @@
 import { Controller, Get, Headers, Res } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { PrometheusController } from '@willsoto/nestjs-prometheus';
 import { timingSafeEqual } from 'crypto';
 import { NotFoundError } from '../i18n/localized.exception';
@@ -19,7 +19,7 @@ import { InModule } from '../shared/product-scope/product-scope';
 @Controller()
 export class MetricsController extends PrometheusController {
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly clusterGauges: ClusterGauges,
   ) {
     super();
@@ -28,7 +28,7 @@ export class MetricsController extends PrometheusController {
   @Get()
   @Public()
   override async index(@Res({ passthrough: true }) response: unknown, @Headers('authorization') authorization?: string): Promise<string> {
-    const token = this.config.get<string>('METRICS_TOKEN')?.trim();
+    const token = this.config.get('METRICS_TOKEN')?.trim();
     const presented = bearerToken(authorization);
     if (!token || !sameSecret(presented, token)) throw new NotFoundError('common.not_found');
     await this.clusterGauges.load();

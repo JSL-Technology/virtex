@@ -1,15 +1,15 @@
-import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import { register } from 'prom-client';
 import '../../einvoicing/services/fiscal-metrics';
 import { ClusterGauges } from './cluster-gauges';
+import { environmentWith } from '../../config/testing/environment';
 
 const KEY = 'metrics:cluster-gauges';
 const PENDING = 'fiscal_submissions_backlog{country="DO",status="PENDING"}';
 
 /** Against the Redis the suite runs with: what one replica measures, any of them answers. */
 describe('ClusterGauges', () => {
-  const config = new ConfigService({ REDIS_HOST: 'localhost' });
+  const config = environmentWith({ REDIS_HOST: 'localhost' });
   const redis = new Redis({ lazyConnect: true });
   let measuring: ClusterGauges;
   let other: ClusterGauges;
@@ -60,7 +60,7 @@ describe('ClusterGauges', () => {
   });
 
   it('does not stop a scrape nor the job when Redis is down', async () => {
-    const lost = new ClusterGauges(new ConfigService({ REDIS_HOST: 'localhost', REDIS_PORT: 1 }));
+    const lost = new ClusterGauges(environmentWith({ REDIS_HOST: 'localhost', REDIS_PORT: '1' }));
     await expect(lost.publish('fiscal-submissions', backlog(1))).resolves.toBeUndefined();
     await expect(lost.load()).resolves.toBeUndefined();
     lost.onModuleDestroy();

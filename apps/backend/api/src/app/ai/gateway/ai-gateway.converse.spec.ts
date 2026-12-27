@@ -1,13 +1,14 @@
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 import { AiGatewayService, numbersNotInFacts } from './ai-gateway.service';
+import { environmentWith, type Variables } from '../../config/testing/environment';
 
 /**
  * The copilot's loop and the reminder writer's guard: tools run between model turns, every turn is
  * paid and recorded, and a text that states a figure not in its facts is refused.
  */
-const settings: Record<string, unknown> = {
+const settings: Variables = {
   ANTHROPIC_API_KEY: 'sk-test',
-  AI_ENABLED: true,
+  AI_ENABLED: 'true',
   AI_MODEL_VISION: 'claude-opus-5-5',
   AI_MODEL_NARRATIVE: 'claude-opus-5-5',
   AI_MODEL_DEEP_ANALYSIS: 'claude-fable-5-1',
@@ -26,7 +27,7 @@ function build() {
   };
   const entitlements = { consume: jest.fn().mockResolvedValue(undefined), checkFeature: jest.fn() };
   const policy = { assertCallAllowed: jest.fn().mockResolvedValue(undefined), afterCall: jest.fn().mockResolvedValue(undefined) };
-  const service = new AiGatewayService({ get: (key: string) => settings[key] } as never, entitlements as never, requests as never, fakeTenantDataSource(), policy as never);
+  const service = new AiGatewayService(environmentWith(settings), entitlements as never, requests as never, fakeTenantDataSource(), policy as never);
   const create = jest.fn();
   (service as unknown as { client: unknown }).client = { beta: { messages: { create } } };
   return { service, create, saved, entitlements };

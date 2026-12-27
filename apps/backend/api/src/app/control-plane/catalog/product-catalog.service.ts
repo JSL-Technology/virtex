@@ -1,10 +1,9 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { PRODUCT_CODES, ProductCode, ProductLifecycle, isProductCode } from '@virtex/shared/types';
 import { cellDeployments } from '../../config/product-deployments';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 import { PRODUCT_DEFINITIONS } from './product-definitions';
 import { SHARED_CAPABILITIES } from './shared-capabilities';
 
@@ -34,17 +33,17 @@ export class ProductCatalogService implements OnApplicationBootstrap {
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   /** This cell's code in `control_plane.cells`. */
   cellCode(): string {
-    return this.config.get<string>('CELL_CODE') ?? 'primary';
+    return this.config.get('CELL_CODE');
   }
 
   /** Every product this cell serves and its address: the ERP at `FRONTEND_URL`, the rest from `PRODUCT_URLS`. */
   deployments(): ReadonlyMap<ProductCode, string> {
-    return cellDeployments(this.config.getOrThrow<string>('FRONTEND_URL'), this.config.get<string>('PRODUCT_URLS'));
+    return cellDeployments(this.config.get('FRONTEND_URL'), this.config.get('PRODUCT_URLS'));
   }
 
   /** The catalogue as the control plane records it, in catalogue order. A code it does not know is left out. */
@@ -90,7 +89,7 @@ export class ProductCatalogService implements OnApplicationBootstrap {
     if (!problems.length) return;
 
     const detail = `Product catalogue inconsistent: ${problems.join('; ')}.`;
-    if (isDevLikeEnvironment()) {
+    if (this.config.devLike) {
       this.logger.warn({ event: 'product_catalogue_inconsistent_dev', problems }, `${detail} Tolerated in development.`);
       return;
     }

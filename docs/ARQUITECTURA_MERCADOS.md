@@ -446,9 +446,8 @@ declarando donde no declara. El canal dominicano es entonces lo que siempre fue:
 empresa y su certificado. El timeout HTTP no es un canal y sigue siendo del proceso.
 
 Y se escriben igual en los diecinueve mercados: `EINVOICE_<CC>_ENDPOINT`, `_TOKEN`, `_USERNAME`,
-`_PASSWORD`, `_STATUS_ENDPOINT`, `_SOAP_ACTION`, `_ENVIRONMENT` y los `_*_URL`. El esquema de
-entorno (`config/env.validation.ts`) ya no lista las variables de ningún país: las valida por forma
-(`Joi.object().pattern`), así que un mercado se configura por su código y el núcleo no aprende el
+`_PASSWORD`, `_STATUS_ENDPOINT`, `_SOAP_ACTION`, `_ENVIRONMENT` y los `_*_URL`. La declaración del
+entorno (`config/variables/families.ts`) no lista las variables de ningún país: las valida por forma, así que un mercado se configura por su código y el núcleo no aprende el
 vocabulario de ninguna autoridad.
 
 **El certificado es del mercado que firma, y la tabla lo dice.** `ecf_certificates` guardaba el

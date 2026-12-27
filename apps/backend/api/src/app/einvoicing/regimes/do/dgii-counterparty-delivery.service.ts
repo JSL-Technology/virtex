@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import type * as forge from 'node-forge';
 import { CounterpartyDeliveryStatus, FiscalSubmissionStatus } from '@virtex/shared/types';
@@ -11,7 +10,7 @@ import { CertificateVaultService, LoadedCertificate } from '../../services/certi
 import { certificatePolicyFor } from '../../contracts/certificate-policy';
 import { loadTrustAnchors } from '../../services/certificate-trust';
 import { assessSigner, certificatesOf, dominicanSigningTime } from '../../services/signer-identity';
-import { isDevLikeEnvironment } from '../../../config/environment';
+import { Environment } from '../../../config/environment';
 import { ConflictError, NotFoundError, ServiceUnavailableError } from '../../../i18n/localized.exception';
 import { ExternalEffectDisabledError } from '../../../config/external-effects';
 import { DgiiDirectoryService, DirectoryEntry, DirectoryUnavailableError } from './dgii-directory.service';
@@ -127,7 +126,7 @@ export class DgiiCounterpartyDeliveryService {
     private readonly client: DgiiCounterpartyClient,
     private readonly signer: EcfSignerService,
     private readonly schema: DgiiSchemaValidatorService,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   /**
@@ -505,7 +504,7 @@ export class DgiiCounterpartyDeliveryService {
             anchors: this.trustAnchors(),
             signedAt: dominicanSigningTime(tagOf(xml, 'FechaHoraAcuseRecibo'), now),
             now,
-            developmentWithoutStore: isDevLikeEnvironment() && this.trustAnchors().length === 0,
+            developmentWithoutStore: this.config.devLike && this.trustAnchors().length === 0,
             allowTestCertificates: this.vault.testCertificatesAllowed(),
           })
         : ({ accepted: false } as const);
@@ -571,7 +570,7 @@ export class DgiiCounterpartyDeliveryService {
   }
 
   private trustAnchors(): forge.pki.Certificate[] {
-    this.anchors ??= loadTrustAnchors(COUNTRY, (name) => this.config.get<string>(name));
+    this.anchors ??= loadTrustAnchors(COUNTRY, (name) => this.config.get(name));
     return this.anchors;
   }
 

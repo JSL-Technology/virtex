@@ -47,9 +47,8 @@ const DEFAULT_PERIOD_DAYS = 30;
 /**
  * A payment gateway that completes every checkout without charging anything.
  *
- * Development and test only: `resolvePaymentProvider` never selects it outside those
- * environments, `env.validation.ts` rejects `PAYMENT_PROVIDER=simulated` in a deployment, and the
- * adapter itself refuses to work if it is ever constructed elsewhere.
+ * Development and test only: the declaration of `PAYMENT_PROVIDER` refuses `simulated` in a
+ * deployment, and the adapter itself refuses to work if it is ever constructed elsewhere.
  *
  * It follows the same contract as `StripePaymentAdapter`, so the code under it — pending
  * registration, `register-confirm`, the transaction cookie that binds the checkout to one browser,

@@ -1,11 +1,11 @@
 import { Readable } from 'stream';
-import type { ConfigService } from '@nestjs/config';
 import { ForbiddenException, NotFoundException, StreamableFile } from '@nestjs/common';
 import type { HttpResponse } from '../common/http/http.types';
 import { IS_PUBLIC_KEY } from '../security/decorators/public.decorator';
 import { StorageObjectsController } from './storage-objects.controller';
 import { StorageLinks } from './storage-links';
 import { StorageService, StoredFileStream } from './storage.service';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * Where a signed link leads. Public — an `<img>` carries no bearer token — so the signature is the
@@ -16,11 +16,13 @@ describe('StorageObjectsController', () => {
   const ORG = '2f0c1d9e-0000-4000-8000-000000000001';
   const LOGO = `logos/${ORG}/1780000000000-00112233445566778899aabbccddeeff.png`;
 
-  const links = new StorageLinks({
-    get: (name: string) => (name === 'STORAGE_LINK_TTL_SECONDS' ? TTL : undefined),
-    getOrThrow: (name: string) =>
-      ({ ENCRYPTION_SECRET: 'qa-only-secret-for-storage-objects-0123456789', API_PUBLIC_URL: 'https://api.virtex.test/api/v1' })[name],
-  } as unknown as ConfigService);
+  const links = new StorageLinks(
+    environmentWith({
+      ENCRYPTION_SECRET: 'qa-only-secret-for-storage-objects-0123456789',
+      API_PUBLIC_URL: 'https://api.virtex.test/api/v1',
+      STORAGE_LINK_TTL_SECONDS: String(TTL),
+    }),
+  );
 
   /** A store holding one object per key, which records what it was asked for. */
   const storeWith = (objects: Record<string, string>) => {

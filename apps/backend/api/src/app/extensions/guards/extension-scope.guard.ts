@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import {
@@ -47,7 +47,7 @@ export class ExtensionScopeGuard implements CanActivate {
     @InjectRepository(TenantConsent)
     private readonly consents: Repository<TenantConsent>,
     private readonly dataSource: DataSource,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -104,7 +104,7 @@ export class ExtensionScopeGuard implements CanActivate {
    * when it is not under the prefix at all.
    */
   private pathWithinApi(url: string): string | null {
-    const prefix = `/${this.config.get<string>('API_PREFIX', 'api/v1').replace(/^\/|\/$/g, '')}`;
+    const prefix = `/${this.config.get('API_PREFIX').replace(/^\/|\/$/g, '')}`;
     if (url !== prefix && !url.startsWith(`${prefix}/`) && !url.startsWith(`${prefix}?`)) {
       return null;
     }

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { execFileSync } from 'child_process';
 import * as path from 'path';
@@ -7,7 +6,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as crypto from 'crypto';
 import { SigningKeyProvider } from './signing-key.provider';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 
 export interface AdmissionResult {
   status: 'approved' | 'rejected' | 'pending';
@@ -54,7 +53,7 @@ export class PluginAdmissionService {
    * — as a developer's laptop, and so silently waived SAST, OPA and DAST on any deployment that
    * had not spelled the variable correctly.
    */
-  private readonly devLike = isDevLikeEnvironment();
+  private readonly devLike: boolean;
   private readonly sonarUrl: string;
   private readonly sonarToken: string;
   private readonly dastUrl: string;
@@ -63,29 +62,18 @@ export class PluginAdmissionService {
   private readonly opaBin: string;
   private readonly opaPolicy: string;
 
-  /**
-   * Read through `ConfigService`, not from `process.env`.
-   *
-   * These were field initialisers over the raw environment, which put them outside the one schema
-   * that says what a deployment may set: the names were not declared, so a misspelt
-   * `SONAR_HOST_UR` silently disabled the scan, and `PLUGIN_DAST_MODE`'s default — whether an
-   * extension the scanner could not reach is admitted — lived here instead of in the schema. They
-   * are declared in `config/env.validation.ts` now, with the production guard on the mode, and
-   * read from the validated configuration.
-   */
   constructor(
     private readonly signingKeys: SigningKeyProvider,
-    config: ConfigService,
+    config: Environment,
   ) {
-    this.sonarUrl = config.get<string>('SONAR_HOST_URL') || 'http://localhost:9000';
-    this.sonarToken = config.get<string>('SONAR_TOKEN') || '';
-    this.dastUrl = config.get<string>('PLUGIN_DAST_URL') || '';
-    this.dastToken = config.get<string>('PLUGIN_DAST_TOKEN') || '';
-    this.requireDast = config.get<string>('PLUGIN_DAST_MODE') === 'required';
-    this.opaBin = config.get<string>('OPA_BIN') || path.join(process.cwd(), 'tools', 'opa');
-    this.opaPolicy =
-      config.get<string>('PLUGIN_OPA_POLICY') ||
-      path.join(process.cwd(), 'platform', 'policies', 'security', 'plugin_admission.rego');
+    this.devLike = config.devLike;
+    this.sonarUrl = config.get('SONAR_HOST_URL');
+    this.sonarToken = config.get('SONAR_TOKEN') || '';
+    this.dastUrl = config.get('PLUGIN_DAST_URL') || '';
+    this.dastToken = config.get('PLUGIN_DAST_TOKEN') || '';
+    this.requireDast = config.get('PLUGIN_DAST_MODE') === 'required';
+    this.opaBin = config.get('OPA_BIN');
+    this.opaPolicy = config.get('PLUGIN_OPA_POLICY');
   }
 
   async validatePlugin(pkg: PluginPackage): Promise<AdmissionResult> {

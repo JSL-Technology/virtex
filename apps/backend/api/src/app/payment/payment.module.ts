@@ -1,5 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentController } from './payment.controller';
 import { PaymentService } from './payment.service';
@@ -21,7 +21,6 @@ import { PaymentGateway } from './payment-gateway.port';
 
 @Module({
   imports: [
-    ConfigModule,
     TypeOrmModule.forFeature([Organization, WebhookEvent]),
     forwardRef(() => AuthModule),
     forwardRef(() => AuditModule),
@@ -46,9 +45,9 @@ import { PaymentGateway } from './payment-gateway.port';
     // `stripe` outside development and test.
     {
       provide: PaymentGateway,
-      inject: [ConfigService, StripePaymentAdapter, SimulatedPaymentAdapter, MetricsService],
+      inject: [Environment, StripePaymentAdapter, SimulatedPaymentAdapter, MetricsService],
       useFactory: (
-        config: ConfigService,
+        config: Environment,
         stripe: StripePaymentAdapter,
         simulated: SimulatedPaymentAdapter,
         metrics: MetricsService,

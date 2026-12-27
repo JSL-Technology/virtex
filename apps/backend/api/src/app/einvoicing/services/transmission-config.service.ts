@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import type { CredentialScheme } from '@virtex/shared/types';
@@ -65,7 +65,7 @@ export class TransmissionConfigService {
   constructor(
     @InjectRepository(FiscalRegimeSettings) private readonly settings: Repository<FiscalRegimeSettings>,
     private readonly crypto: CryptoUtil,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   /** The target for a tenant's documents in a market, or `null` when it has not configured one. */
@@ -150,17 +150,17 @@ export class TransmissionConfigService {
 
   /** The legacy, process-wide configuration — only for a deployment that opts in. */
   private processTarget(countryCode: string): TransmissionTarget | null {
-    if (this.config.get<string>('EINVOICE_PROCESS_CREDENTIALS') !== 'allow') return null;
-    const prefix = `EINVOICE_${countryCode.toUpperCase()}`;
-    const endpoint = this.config.get<string>(`${prefix}_ENDPOINT`);
-    const token = this.config.get<string>(`${prefix}_TOKEN`);
-    const user = this.config.get<string>(`${prefix}_USERNAME`);
-    const password = this.config.get<string>(`${prefix}_PASSWORD`);
+    if (this.config.get('EINVOICE_PROCESS_CREDENTIALS') !== 'allow') return null;
+    const prefix = `EINVOICE_${countryCode.toUpperCase()}` as const;
+    const endpoint = this.config.get(`${prefix}_ENDPOINT`);
+    const token = this.config.get(`${prefix}_TOKEN`);
+    const user = this.config.get(`${prefix}_USERNAME`);
+    const password = this.config.get(`${prefix}_PASSWORD`);
     if (!endpoint || !(token || (user && password))) return null;
     return {
       endpoint,
-      statusEndpoint: this.config.get<string>(`${prefix}_STATUS_ENDPOINT`) || endpoint,
-      soapAction: this.config.get<string>(`${prefix}_SOAP_ACTION`) ?? null,
+      statusEndpoint: this.config.get(`${prefix}_STATUS_ENDPOINT`) || endpoint,
+      soapAction: this.config.get(`${prefix}_SOAP_ACTION`) ?? null,
       authorization: token ? authorizationHeader('BEARER', token) : authorizationHeader('BASIC', `${user}:${password}`),
       source: 'PROCESS',
     };

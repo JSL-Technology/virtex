@@ -7,8 +7,9 @@ import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { UserCacheService } from '../modules/user-cache.service';
 import { PasswordService } from './password.service';
 import { generateSecret, generateSync } from 'otplib';
-import { ConfigService } from '@nestjs/config';
 import { expectLocalizedError } from '../../i18n/testing/expect-localized-error';
+import { Environment } from '../../config/environment';
+import { environmentWith } from '../../config/testing/environment';
 
 describe('TwoFactorAuthService', () => {
   let service: TwoFactorAuthService;
@@ -16,7 +17,6 @@ describe('TwoFactorAuthService', () => {
   let userRepo: any;
   let userCacheService: any;
   let cryptoUtil: any;
-  let configService: any;
   let passwordService: any;
 
   beforeEach(async () => {
@@ -45,9 +45,6 @@ describe('TwoFactorAuthService', () => {
         encrypt: jest.fn(val => `encrypted-${val}`),
         decrypt: jest.fn(val => val.replace('encrypted-', ''))
     };
-    configService = {
-        get: jest.fn(key => 'App')
-    };
     passwordService = {
         hash: jest.fn(val => Promise.resolve(`hashed-${val}`)),
         verify: jest.fn((plain, hashed) => Promise.resolve(hashed === `hashed-${plain}`))
@@ -60,7 +57,7 @@ describe('TwoFactorAuthService', () => {
         { provide: getRepositoryToken(User), useValue: userRepo },
         { provide: UserCacheService, useValue: userCacheService },
         { provide: CryptoUtil, useValue: cryptoUtil },
-        { provide: ConfigService, useValue: configService },
+        { provide: Environment, useValue: environmentWith({ APP_NAME: 'App' }) },
         { provide: PasswordService, useValue: passwordService }
       ],
     }).compile();

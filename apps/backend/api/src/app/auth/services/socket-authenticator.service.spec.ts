@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { SocketAuthenticator } from './socket-authenticator.service';
+import { useEnvironment } from '../../config/testing/environment';
 
 /**
  * The socket handshake is authenticated exactly like an HTTP request, with real RS256 keys here —
@@ -28,19 +29,14 @@ describe('SocketAuthenticator', () => {
 
   let resolveFromPayload: jest.Mock;
   let authenticator: SocketAuthenticator;
-  const originalEnv = process.env['NODE_ENV'];
+  useEnvironment({ NODE_ENV: 'production' });
 
   beforeEach(() => {
-    process.env['NODE_ENV'] = 'production';
     resolveFromPayload = jest.fn(async (payload) => ({ ...payload, email: 'a@example.com' }));
     authenticator = new SocketAuthenticator(
       { getPublicKey: (kid?: string) => (kid === 'k1' ? publicKey : null) } as never,
       { resolveFromPayload } as never,
     );
-  });
-
-  afterAll(() => {
-    process.env['NODE_ENV'] = originalEnv;
   });
 
   it('resolves a genuine token through the same identity service as HTTP', async () => {

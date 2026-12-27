@@ -1,10 +1,11 @@
 import { PrometheusController } from '@willsoto/nestjs-prometheus';
 import { MetricsController } from './metrics.controller';
+import { environmentWith } from '../config/testing/environment';
 
 describe('MetricsController', () => {
   const TOKEN = 'scraper-token-scraper-token-0001';
   const controller = (token: string | undefined) =>
-    new MetricsController({ get: () => token } as never, { load: async () => undefined } as never);
+    new MetricsController(environmentWith({ METRICS_TOKEN: token }), { load: async () => undefined } as never);
 
   beforeEach(() => {
     jest.spyOn(PrometheusController.prototype, 'index').mockResolvedValue('# metrics');

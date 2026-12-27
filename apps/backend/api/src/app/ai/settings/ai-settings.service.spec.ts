@@ -9,6 +9,7 @@ import {
   dropTestOrganization,
   openTestDataSource,
 } from '../../common/database/testing/integration-db';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * What a company decides about its AI holds on every call: switched off is off, a feature switched
@@ -21,7 +22,7 @@ describeWithDb('AiSettingsService', () => {
   const events = new EventEmitter2();
   const emitted: unknown[] = [];
   events.on(AI_BUDGET_THRESHOLD.name, (event) => emitted.push(event));
-  const config = { get: (key: string) => ({ AI_DEFAULT_MONTHLY_BUDGET_USD: 10, AI_MAX_MONTHLY_BUDGET_USD: 100 })[key] };
+  const config = environmentWith({ AI_DEFAULT_MONTHLY_BUDGET_USD: '10', AI_MAX_MONTHLY_BUDGET_USD: '100' });
 
   const spend = (usd: number) =>
     dataSource.query(
@@ -33,7 +34,7 @@ describeWithDb('AiSettingsService', () => {
   beforeAll(async () => {
     dataSource = await openTestDataSource();
     organizationId = await createTestOrganization(dataSource, 'ai-settings');
-    service = new AiSettingsService(config as never, dataSource, events, dataSource.getRepository(AiOrganizationSettings));
+    service = new AiSettingsService(config, dataSource, events, dataSource.getRepository(AiOrganizationSettings));
   });
 
   afterAll(() => dropTestOrganization(dataSource, organizationId));

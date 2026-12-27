@@ -26,12 +26,6 @@ import { FILE_HEADERS_FOR_CLIENTS } from '../../common/http/file-response';
  * together, and there is no second place to forget.
  */
 
-/**
- * The default a local checkout gets when nothing is configured: the ERP's dev server and the
- * point of sale's. They are two applications on two ports, and both sign in against this API.
- */
-export const DEFAULT_CORS_ORIGIN = 'http://localhost:4200,http://localhost:4300';
-
 export interface CorsOrigins {
   /** Exactly what `CORS_ORIGIN` named, for `enableCors` and for Socket.IO. */
   readonly http: readonly string[];
@@ -44,25 +38,9 @@ export interface CorsOrigins {
   readonly websocket: readonly string[];
 }
 
-/**
- * Parse the configured origin list.
- *
- * Empty entries are dropped rather than passed through: a trailing comma in an environment
- * variable would otherwise put `''` on the allow-list, and an empty string is a value some CORS
- * implementations treat as "match anything".
- */
-export function parseCorsOrigins(raw?: string | null): CorsOrigins {
-  const http = (raw ?? DEFAULT_CORS_ORIGIN)
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
-  const effective = http.length ? http : DEFAULT_CORS_ORIGIN.split(',');
-
-  return {
-    http: effective,
-    websocket: effective.map((origin) => origin.replace(/^http/, 'ws')),
-  };
+/** The two forms of the configured origins. */
+export function corsOriginsOf(http: readonly string[]): CorsOrigins {
+  return { http, websocket: http.map((origin) => origin.replace(/^http/, 'ws')) };
 }
 
 /** What `enableCors` takes on this API's Fastify adapter. */

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, QueryFailedError, Repository } from 'typeorm';
 import { promises as dns } from 'dns';
@@ -46,13 +46,13 @@ export class SsoAdminService {
     @InjectRepository(OrganizationDomain)
     private readonly domainRepository: Repository<OrganizationDomain>,
     private readonly secretEncryption: SecretEncryptionService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     // The narrow port, so `auth` asks `roles` its one question without importing the module.
     private readonly roleDelegation: RoleDelegationPort,
   ) {}
 
   private redirectUriFor(idpId: string): string {
-    const apiBase = this.configService.get<string>('API_PUBLIC_URL', 'http://localhost:3000/api/v1');
+    const apiBase = this.config.get('API_PUBLIC_URL');
     return `${apiBase.replace(/\/$/, '')}/auth/sso/${idpId}/callback`;
   }
 

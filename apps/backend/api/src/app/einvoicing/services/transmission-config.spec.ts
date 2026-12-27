@@ -1,5 +1,6 @@
 import { TransmissionConfigService } from './transmission-config.service';
 import { checkPublicHttpsEndpoint, isBlockedAddress } from '../../common/net/outbound-address';
+import { environmentWith, type Variables } from '../../config/testing/environment';
 
 /**
  * FAC-EINV-04: the endpoint and credential of the authority were process-wide environment
@@ -30,7 +31,7 @@ describe('checkPublicHttpsEndpoint', () => {
 });
 
 describe('TransmissionConfigService', () => {
-  const build = (initial: Record<string, unknown> | null, env: Record<string, string> = {}) => {
+  const build = (initial: Record<string, unknown> | null, env: Variables = {}) => {
     let stored = initial ? { ...initial } : null;
     const query = {
       addSelect: () => query,
@@ -48,8 +49,7 @@ describe('TransmissionConfigService', () => {
     };
     // A reversible stand-in for the at-rest cipher: the service must store only what it returns.
     const crypto = { encrypt: (plain: string) => `enc(${plain})`, decrypt: (cipher: string) => cipher.slice(4, -1) };
-    const config = { get: (key: string) => env[key] };
-    const service = new TransmissionConfigService(repository as never, crypto as never, config as never);
+    const service = new TransmissionConfigService(repository as never, crypto as never, environmentWith(env));
     return { service, repository, stored: () => stored };
   };
 

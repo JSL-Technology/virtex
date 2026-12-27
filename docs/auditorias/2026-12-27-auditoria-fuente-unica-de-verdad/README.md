@@ -55,10 +55,10 @@ Con ✔, los corregidos. FU-01 va por la mitad (½): las listas cerradas ya tien
 | FU-21 | Baja | Sobrante | Puesto, departamento e invitación |
 | FU-22 | Media | Contradicción | El color de un estado |
 | FU-23 | Media | Contradicción | La palabra de un estado |
-| FU-24 | Alta | Contradicción | Variables fuera del esquema |
-| FU-25 | Media | Contradicción | Valores por omisión |
-| FU-26 | Media | Contradicción | Cuánto dura una sesión |
-| FU-27 | Baja | Contradicción | Versiones de los servicios |
+| FU-24 ✔ | Alta | Contradicción | Variables fuera del esquema |
+| FU-25 ✔ | Media | Contradicción | Valores por omisión |
+| FU-26 ✔ | Media | Contradicción | Cuánto dura una sesión |
+| FU-27 ✔ | Baja | Contradicción | Versiones de los servicios |
 | FU-28 | Baja | Contradicción | Cifras en los documentos |
 | FU-29 | Baja | Contradicción | Documentos con el mismo nombre |
 | FU-30 | Baja | Copia | Las herramientas de verificación |

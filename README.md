@@ -29,7 +29,7 @@ arranca sin `.env` y sin credenciales de terceros.
 ```bash
 # 1. Infraestructura (o usa tus propias instancias)
 docker run -d --name virtex-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
-docker run -d --name virtex-redis -p 6379:6379 redis:7
+docker run -d --name virtex-redis -p 6379:6379 redis:7.0
 docker exec virtex-db psql -U postgres -c 'CREATE DATABASE erp'
 
 # 2. Esquema (obligatorio: la API aborta al arrancar si las tablas no existen)
@@ -74,6 +74,8 @@ módulo a módulo del merge en [docs/MODULE_ANALYSIS.md](docs/MODULE_ANALYSIS.md
 Los valores por defecto de desarrollo coinciden exactamente con esos contenedores
 (`localhost:5432`, usuario y contraseña `postgres`, base `erp`). Si usas otros, ponlos en `.env`
 —`cp .env.example .env`— o expórtalos; cualquier variable definida gana sobre el valor por defecto.
+`.env.example` tiene todas las que existen, con para qué sirve cada una y su valor por defecto: sale de
+`apps/backend/api/src/app/config/variables/` con `npm run docs:environment`.
 
 **Si la consola del navegador muestra `ERR_CONNECTION_REFUSED` contra `localhost:3000`**, la API no
 está corriendo. El cliente en `:4200` la espera en `:3000` (`environment.apiUrl`); arráncala con
@@ -95,7 +97,7 @@ En producción no hay nada de esto: con `NODE_ENV=production` el esquema de conf
 todos los secretos y credenciales al arrancar, y el proceso no acepta tráfico si falta alguno. Los
 valores generados de desarrollo son inalcanzables fuera de `development` y `test` —cualquier otro
 valor, incluido `staging` o `NODE_ENV` mal escrito, falla en el arranque—. Las dos reglas están
-fijadas en `apps/backend/api/src/app/config/env.validation.spec.ts`.
+fijadas en `apps/backend/api/src/app/config/variables.spec.ts`.
 
 ## Verificación
 

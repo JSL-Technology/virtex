@@ -1,6 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { Queue } from 'bullmq';
 import { DEFAULT_LANGUAGE, LanguageCode, matchLanguage, type Place } from '@virtex/shared/types';
 import { User } from '../users/entities/user.entity/user.entity';
@@ -46,11 +46,10 @@ export type Addressee = Pick<User, 'email' | 'firstName' | 'preferredLanguage'>;
 
 @Injectable()
 export class MailService {
-  private readonly logger = new Logger(MailService.name);
 
   constructor(
     @InjectQueue(MAIL_QUEUE) private readonly mailQueue: Queue<MailJob>,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     // Every link into the web client goes through this. Built inline at each call site, they
     // were all pointing at routes that do not exist — see FrontendUrlService for the list.
     private readonly links: FrontendUrlService,
@@ -82,12 +81,12 @@ export class MailService {
 
   /** The address every message leaves from: the platform's authenticated sending domain. */
   get platformAddress(): string | null {
-    return this.configService.get<string>('MAIL_FROM_ADDRESS') ?? null;
+    return this.config.get('MAIL_FROM_ADDRESS');
   }
 
   /** The product name, from configuration, so it is one value rather than a literal per email. */
   private get appName(): string {
-    return this.configService.get<string>('APP_NAME', 'Virtex');
+    return this.config.get('APP_NAME');
   }
 
   /**
@@ -129,7 +128,7 @@ export class MailService {
     });
   }
 
-  async sendPasswordResetEmail(user: User, token: string, expiration: string) {
+  async sendPasswordResetEmail(user: User, token: string, lifetimeMs: number) {
     const language = this.languageFor(user);
 
     await this.enqueue({
@@ -144,32 +143,21 @@ export class MailService {
         // The duration travels as a count and a unit key, so the template pluralises through
         // CLDR. It used to be built here as `${value} minuto${value > 1 ? 's' : ''}` — Spanish
         // grammar written into TypeScript, and wrong for 1.5 in any language.
-        expiration: this.parseDuration(expiration),
+        expiration: this.countOf(lifetimeMs),
       },
     });
   }
 
   /**
-   * `'15m'` → `{ count: 15, unitKey: 'time.minutes' }`, which the template pluralises through
-   * CLDR in the reader's language.
-   *
-   * Always returns both fields. The mail templates run with Handlebars `strict: true`, which
-   * throws on a missing property rather than rendering an empty string, so an unparseable value
-   * must still produce something renderable — `time.limited_time` says "a limited time", which is
-   * true, rather than inventing a number that is not.
+   * A time in the largest unit it is a whole number of: 7 200 000 → `{ count: 2, unitKey: 'time.hours' }`,
+   * which the template pluralises through CLDR in the reader's language. An hour and a half is
+   * ninety minutes: it was read off the text of the setting, and «1h30m» told people «1 minute».
    */
-  private parseDuration(time: string): { count: number; unitKey: string } {
-    const unitKey =
-      typeof time === 'string' && time.length >= 2
-        ? { m: 'time.minutes', h: 'time.hours', d: 'time.days' }[time.slice(-1).toLowerCase()]
-        : undefined;
-    const count = Number.parseInt(String(time).slice(0, -1), 10);
-
-    if (!unitKey || Number.isNaN(count)) {
-      this.logger.warn(`Unparseable link expiry "${time}"; the email will not name a duration.`);
-      return { count: 0, unitKey: 'time.limited_time' };
-    }
-    return { count, unitKey };
+  private countOf(milliseconds: number): { count: number; unitKey: 'time.days' | 'time.hours' | 'time.minutes' } {
+    const minutes = Math.max(1, Math.floor(milliseconds / 60_000));
+    if (minutes % 1_440 === 0) return { count: minutes / 1_440, unitKey: 'time.days' };
+    if (minutes % 60 === 0) return { count: minutes / 60, unitKey: 'time.hours' };
+    return { count: minutes, unitKey: 'time.minutes' };
   }
 
   /**
@@ -460,7 +448,7 @@ export class MailService {
 
   // H-01 FIX: Sends a confirmation link to the *new* address before the change is applied.
   // The token is a 32-byte hex nonce — SHA-256 hash is stored in DB, raw value in link.
-  async sendEmailChangeConfirmation(newEmail: string, rawToken: string, firstName: string) {
+  async sendEmailChangeConfirmation(newEmail: string, rawToken: string, firstName: string, lifetimeMs: number) {
     await this.enqueue({
       to: newEmail,
       subjectKey: 'mail.email_change.subject',
@@ -470,7 +458,7 @@ export class MailService {
         ...this.baseContext(),
         name: firstName,
         confirmUrl: this.links.confirmEmailChange(rawToken),
-        expiresMinutes: 15,
+        expiresMinutes: Math.round(lifetimeMs / 60_000),
       },
     });
   }

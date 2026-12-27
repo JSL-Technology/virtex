@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { Cron } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DateTime } from 'luxon';
@@ -122,7 +122,7 @@ export class OfficialRatesService {
     @InjectRepository(ExchangeRateFeedRun) private readonly runs: Repository<ExchangeRateFeedRun>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly transport: OfficialRatesTransport,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly auditTrail: ChangeAuditPort,
   ) {}
 
@@ -236,7 +236,7 @@ export class OfficialRatesService {
     if (!externalEffectAllowed(ExternalEffect.ReferenceData)) {
       return this.finish({ ...base, status: ExchangeRateFeedRunStatus.SKIPPED, reason: 'currencies.official_rates.reason.external_effects_disabled', detail: { effect: ExternalEffect.ReferenceData } });
     }
-    const credential = feed.credentialEnv ? this.config.get<string>(feed.credentialEnv) || null : null;
+    const credential = feed.credentialEnv ? this.config.get(feed.credentialEnv) || null : null;
     if (feed.credentialEnv && !credential) {
       return this.finish({ ...base, status: ExchangeRateFeedRunStatus.SKIPPED, reason: 'currencies.official_rates.reason.credential_missing', detail: { variable: feed.credentialEnv } });
     }
@@ -500,7 +500,7 @@ export class OfficialRatesService {
       maxDailyChange: feed.maxDailyChange,
       formatEstablishedFrom: feed.formatEstablishedFrom,
       credentialRequired: Boolean(feed.credentialEnv),
-      credentialConfigured: Boolean(feed.credentialEnv && this.config.get<string>(feed.credentialEnv)),
+      credentialConfigured: Boolean(feed.credentialEnv && this.config.get(feed.credentialEnv)),
       status: state?.status ?? ExchangeRateFeedStatus.SHADOW,
       statusChangedAt: state?.statusChangedAt ?? null,
       statusChangedBy: state?.statusChangedBy ?? null,

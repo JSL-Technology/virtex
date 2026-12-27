@@ -5,19 +5,27 @@ import { Test } from '@nestjs/testing';
 import { NOTICES_HEADER } from '@virtex/shared/types';
 import { generatedFileResponse } from '../../common/http/file-response';
 import type { HttpResponse } from '../../common/http/http.types';
-import { DEFAULT_CORS_ORIGIN, httpCorsOptions, parseCorsOrigins } from './cors-origins';
+import { corsOriginsOf, httpCorsOptions } from './cors-origins';
+import { environmentWith } from '../../config/testing/environment';
 
-describe('parseCorsOrigins', () => {
+describe('the origins this API answers', () => {
+  const origins = (written?: string) => corsOriginsOf(environmentWith({ CORS_ORIGIN: written }).get('CORS_ORIGIN'));
+
   it('reads the configured list, without the empty entries a stray comma leaves', () => {
-    expect(parseCorsOrigins('https://app.example.com, ,https://pos.example.com,')).toEqual({
+    expect(origins('https://app.example.com, ,https://pos.example.com,')).toEqual({
       http: ['https://app.example.com', 'https://pos.example.com'],
       websocket: ['wss://app.example.com', 'wss://pos.example.com'],
     });
   });
 
-  it('falls back to the local development servers when nothing usable is configured', () => {
-    expect(parseCorsOrigins(undefined).http).toEqual(DEFAULT_CORS_ORIGIN.split(','));
-    expect(parseCorsOrigins(' , ').http).toEqual(DEFAULT_CORS_ORIGIN.split(','));
+  it('falls back to the local development servers when nothing is configured', () => {
+    expect(origins(undefined).http).toContain('http://localhost:4200');
+    expect(origins('')).toEqual(origins(undefined));
+  });
+
+  /** Neither is an origin, and a browser compares them letter by letter: each used to match nobody, in silence. */
+  it.each(['https://app.example.com/', 'https://app.example.com/app', 'app.example.com', '*'])('refuses %s, which no browser would ever send', (written) => {
+    expect(() => origins(written)).toThrow(/CORS_ORIGIN/);
   });
 });
 
@@ -42,7 +50,7 @@ describe('httpCorsOptions, as a browser on another origin receives a file', () =
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [CorsProbeModule] }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
-    app.enableCors(httpCorsOptions(parseCorsOrigins(CLIENT).http));
+    app.enableCors(httpCorsOptions([CLIENT]));
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });

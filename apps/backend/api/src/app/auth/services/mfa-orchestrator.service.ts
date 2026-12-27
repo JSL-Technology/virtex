@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { randomInt, randomUUID } from 'crypto';
@@ -18,7 +18,7 @@ import { UserSecurity } from '../../users/entities/user-security.entity';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { FrontendUrlService } from '../../mail/frontend-url.service';
 import { SmsAbuseGuardService } from './sms-abuse.guard.service';
-import { AuthConfig } from '../auth.config';
+import { AuthConfig, tokenLifetime } from '../auth.config';
 import { BadRequestError, InternalServerError, ServiceUnavailableError, UnauthorizedError, isLocalizedError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
 import { DEFAULT_LANGUAGE, matchLanguage, ActionType } from '@virtex/shared/types';
@@ -52,7 +52,7 @@ export class MfaOrchestratorService {
     private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly smsProvider: AbstractSmsProvider,
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     private readonly securityAnalysisService: SecurityAnalysisService,
     private readonly auditService: AuditTrailService,
     private readonly tokenService: TokenService,
@@ -154,7 +154,7 @@ export class MfaOrchestratorService {
   private verificationSms(code: string, language: string | null | undefined): string {
     return this.i18n.translate('auth.sms.verification_code', matchLanguage(language) ?? DEFAULT_LANGUAGE, {
       code,
-      app: this.configService.get<string>('APP_NAME', 'Virtex'),
+      app: this.config.get('APP_NAME'),
       minutes: Math.round(AuthConfig.MFA_CODE_EXPIRATION / 60000),
     });
   }
@@ -257,8 +257,9 @@ export class MfaOrchestratorService {
       const magicLinkToken = this.jwtService.sign(
         { email: target, nonce: magicLinkNonce, type: 'reg_email_magic_link' },
         {
-          secret: this.configService.getOrThrow('JWT_SECRET'),
-          expiresIn: '15m',
+          secret: this.config.get('JWT_SECRET'),
+          // The link and the code of the same message end together, when the message says.
+          expiresIn: tokenLifetime(AuthConfig.MFA_CODE_EXPIRATION),
         },
       );
       // Was `/es/auth/register`, which has no country segment and therefore matches no route:
@@ -363,7 +364,7 @@ export class MfaOrchestratorService {
       // session-revocation-allow: an EMAIL MAGIC LINK. It proves control of an inbox and is
       // exchanged for a pre-verified token; it is not a session and grants no access on its own.
       payload = this.jwtService.verify(token, {
-        secret: this.configService.getOrThrow('JWT_SECRET'),
+        secret: this.config.get('JWT_SECRET'),
       });
     } catch {
       throw new BadRequestError('auth.verification_link_has_expired_invalid');

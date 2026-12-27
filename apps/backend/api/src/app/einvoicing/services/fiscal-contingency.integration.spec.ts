@@ -1,4 +1,3 @@
-import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { FiscalContingencyScope, FiscalSubmissionStatus } from '@virtex/shared/types';
 import {
@@ -22,6 +21,7 @@ import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issu
 import { InvoiceIssuedFiscalNumbers } from '../../invoices/issued-fiscal-numbers.source';
 import { PosIssuedFiscalNumbers } from '../../pos/issued-fiscal-numbers.source';
 import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * Declared contingency, against PostgreSQL (Decreto 587-24, arts. 40.2, 41 and 42; DGII,
@@ -136,7 +136,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
 
   beforeAll(async () => {
     ds = await openTestDataSource();
-    const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService);
+    const vault = new CertificateVaultService(environmentWith());
     const issued = new IssuedFiscalNumbersRegistry();
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
     new PosIssuedFiscalNumbers(issued).onModuleInit();

@@ -7,7 +7,7 @@ import { LEGAL_DOCUMENTS, TaxpayerKindValue, UserStatus } from '@virtex/shared/t
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { RegisterUserDto } from '../dto/register-user.dto';
 import type { AdditionalCompanyFields } from '../dto/add-company-checkout.dto';
 import { RegistrationStrategyFactory } from '../strategies/registration/registration-strategy.factory';
@@ -53,15 +53,6 @@ export interface SignupConsent {
   ipAddress: string | null;
   userAgent: string | null;
 }
-
-/**
- * How long a started signup may take to complete payment.
- *
- * Read from AuthConfig so the pending row and the transaction cookie that binds it to a browser
- * cannot be given different lifetimes — a cookie that expires first means a paid customer who
- * cannot be signed in.
- */
-const PENDING_REGISTRATION_TTL_MS = AuthConfig.PENDING_REGISTRATION_TTL;
 
 /**
  * A password hash no password produces: not a valid argon2 encoding, so verification fails closed.
@@ -110,7 +101,7 @@ export class RegistrationService {
     private readonly pendingRegistrationRepository: Repository<PendingRegistration>,
     private readonly passwordService: PasswordService,
     private readonly membershipService: MembershipService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     // RegistrationPaymentPort is provided by PaymentModule and bound to PaymentService there.
     // The port breaks the Auth ↔ Payment cycle: Auth defines the contract it needs, Payment
     // fulfills it. No forwardRef needed because PaymentModule is not imported by AuthModule anymore.
@@ -141,10 +132,10 @@ export class RegistrationService {
      * locally at all — while the README described the flag as making the check "skip".
      *
      * Read from the same variable rather than from NODE_ENV: staging must keep the check unless
-     * somebody deliberately turns it off, which is the rule `auth.config.ts` and the environment
-     * schema already encode.
+     * somebody deliberately turns it off, which is what its declaration
+     * says.
      */
-    const recaptchaDisabled = this.configService.get<boolean>('RECAPTCHA_DISABLED', false) === true;
+    const recaptchaDisabled = this.config.get('RECAPTCHA_DISABLED');
 
     if (!recaptchaDisabled) {
       const recaptchaResult = await this.recaptchaValidator.validate({
@@ -472,7 +463,7 @@ export class RegistrationService {
     planSlug: string | null,
     manager: EntityManager,
   ): Promise<void> {
-    const slug = planSlug ?? this.configService.get<string>('DEV_SEED_PLAN') ?? 'enterprise';
+    const slug = planSlug ?? this.config.get('DEV_SEED_PLAN');
 
     const plan =
       (await manager.findOne(Plan, { where: { slug } })) ??
@@ -650,7 +641,7 @@ export class RegistrationService {
       termsAcceptedIp: consent.ipAddress?.slice(0, 64) ?? null,
       termsAcceptedUserAgent: consent.userAgent?.slice(0, 255) ?? null,
       status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + PENDING_REGISTRATION_TTL_MS),
+      expiresAt: new Date(Date.now() + AuthConfig.PENDING_REGISTRATION_TTL),
     });
 
     return this.pendingRegistrationRepository.save(pending);
@@ -810,7 +801,7 @@ export class RegistrationService {
       countryCode: dto.countryCode.toUpperCase(),
       planSlug,
       status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + PENDING_REGISTRATION_TTL_MS),
+      expiresAt: new Date(Date.now() + AuthConfig.PENDING_REGISTRATION_TTL),
     });
     return this.pendingRegistrationRepository.save(pending);
   }

@@ -4,6 +4,7 @@ import { join } from 'path';
 import { CertificateVaultService } from '../../services/certificate-vault.service';
 import { DgiiReceptorAuthService, RECEPTOR_SEED_TTL_MS } from './dgii-receptor-auth.service';
 import { EcfSignerService } from './ecf-signer.service';
+import { environmentWith, type Variables } from '../../../config/testing/environment';
 
 /**
  * The receptor's authentication service on its own: the seed proves itself, lives five minutes,
@@ -13,19 +14,15 @@ import { EcfSignerService } from './ecf-signer.service';
 describe('DgiiReceptorAuthService', () => {
   const FIXTURES = join(__dirname, '../../../../../../../../tools/fixtures/signing-certificates');
   const RECEPTOR = '101010632';
-  const vault = new CertificateVaultService({ get: () => undefined } as never);
+  const vault = new CertificateVaultService(environmentWith());
   const signer = new EcfSignerService();
   const caller = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
   const other = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-130456781.p12')), 'virtex-pruebas');
 
-  const make = (settings: Record<string, string> = {}) => {
+  const make = (settings: Variables = {}) => {
     const claimed = new Set<string>();
-    const config = {
-      get: (key: string) => settings[key],
-      getOrThrow: () => 'secreto-de-prueba-para-tokens-de-receptor-0123456789',
-    };
     const cache = { claimOnce: async (key: string) => (claimed.has(key) ? false : (claimed.add(key), true)) };
-    return new DgiiReceptorAuthService(config as never, signer, cache as never);
+    return new DgiiReceptorAuthService(environmentWith(settings), signer, cache as never);
   };
 
   it('refuses a seed signed after its five minutes', async () => {
@@ -40,7 +37,7 @@ describe('DgiiReceptorAuthService', () => {
 
   it('refuses a seed another deployment issued (another key)', async () => {
     const theirs = new DgiiReceptorAuthService(
-      { get: () => undefined, getOrThrow: () => 'otro-secreto-de-otra-instalacion-0123456789' } as never,
+      environmentWith({ JWT_SECRET: 'otro-secreto-de-otra-instalacion-0123456789' }),
       signer,
       { claimOnce: async () => true } as never,
     );

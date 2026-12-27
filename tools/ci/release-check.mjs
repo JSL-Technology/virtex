@@ -27,6 +27,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const REQUIRED_CHECK = 'CI required';
 const GITHUB_ACTIONS_APP = 15368;
 const MIGRATIONS = 'apps/backend/api/src/app/database/migrations';
+const AWAITING_REMOVAL = 'tools/db/awaiting-removal.json';
 
 /** The version a tag names, or null. SemVer 2.0.0 without build metadata, which an image tag cannot carry. */
 export function versionOf(tag) {
@@ -53,7 +54,7 @@ export function changelogSection(changelog, version) {
 
 const isDay = (text) => /^\d{4}-\d{2}-\d{2}$/.test(text ?? '') && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text);
 
-/** What the tree itself says about publishing this tag. `shippedBefore` tells whether an earlier version had a migration. */
+/** What the tree itself says about publishing this tag. `shippedBefore` tells whether an earlier version had a migration, or had already left a variable unused. */
 export function treeProblems({ tag, packageVersion, changelog, awaitingRemoval, shippedBefore }) {
   const version = versionOf(tag);
   if (!version) return [`«${tag}» is not a version: vMAJOR.MINOR.PATCH, or vMAJOR.MINOR.PATCH-pre.1`];
@@ -66,7 +67,7 @@ export function treeProblems({ tag, packageVersion, changelog, awaitingRemoval, 
     if (!/^\s*[-*] \S/m.test(section.notes)) problems.push(`the section of ${version} in CHANGELOG.md lists no change`);
   }
   for (const { what, leftUnusedBy } of awaitingRemoval) {
-    if (shippedBefore(leftUnusedBy)) problems.push(`an earlier version already left it unused, and it is still in the schema: ${what}`);
+    if (shippedBefore(leftUnusedBy)) problems.push(`an earlier version already left it unused, and it is still there: ${what}`);
   }
   return problems;
 }
@@ -129,13 +130,19 @@ function main() {
   if (!tag) throw new Error('usage: release-check.mjs vX.Y.Z [--tagged] [--notes FILE]');
 
   const earlier = earlierVersions(tag);
+  const { objects, variables } = JSON.parse(read(AWAITING_REMOVAL));
   const changelog = read('CHANGELOG.md');
   const problems = treeProblems({
     tag,
     packageVersion: JSON.parse(read('package.json')).version,
     changelog,
-    awaitingRemoval: JSON.parse(read('tools/db/awaiting-removal.json')).objects,
-    shippedBefore: (migration) => earlier.some((version) => succeeds('cat-file', '-e', `${version}:${MIGRATIONS}/${migration}.ts`)),
+    awaitingRemoval: [...objects, ...variables.map(({ name }) => ({ what: `the variable ${name}`, leftUnusedBy: name }))],
+    shippedBefore: (leftUnusedBy) =>
+      earlier.some(
+        (version) =>
+          succeeds('cat-file', '-e', `${version}:${MIGRATIONS}/${leftUnusedBy}.ts`) ||
+          succeeds('grep', '-qF', `"name": "${leftUnusedBy}"`, version, '--', AWAITING_REMOVAL),
+      ),
   });
   if (tagged) problems.push(...publishedProblems(fromGitHub(process.env.GITHUB_REPOSITORY, tag)));
 

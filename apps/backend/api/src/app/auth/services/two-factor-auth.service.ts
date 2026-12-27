@@ -7,7 +7,7 @@ import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { UserCacheService } from '../modules/user-cache.service';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import * as crypto from 'crypto';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { PasswordService } from './password.service';
 import { AuthConfig } from '../auth.config';
 import { UserIdentity } from '../interfaces/authenticated-user.interface';
@@ -23,7 +23,7 @@ export class TwoFactorAuthService {
     @InjectRepository(UserSecurity) private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly cryptoUtil: CryptoUtil,
     private readonly userCacheService: UserCacheService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     private readonly passwordService: PasswordService,
   ) {}
 
@@ -58,7 +58,7 @@ export class TwoFactorAuthService {
     }
 
     const secret = generateSecret();
-    const appName = this.configService.get<string>('APP_NAME') || 'Virtex';
+    const appName = this.config.get('APP_NAME');
     const otpauthUrl = generateURI({ issuer: appName, label: user.email, secret, period: AuthConfig.TOTP_STEP_SECONDS });
 
     security.pendingTwoFactorSecret = this.cryptoUtil.encrypt(secret);

@@ -11,6 +11,7 @@ import { KeyManagementService } from './key-management.service';
 import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * S-4: an impersonated session used to stop being one at its first rotation. The refresh path
@@ -52,7 +53,7 @@ describeWithDb('impersonation survives token rotation', () => {
     });
     await ds.initialize();
 
-    keys = new KeyManagementService({ get: () => undefined } as never);
+    keys = new KeyManagementService(environmentWith());
     keys.onModuleInit();
 
     org = await ds.getRepository(Organization).save({ legalName: `ROT ${unique()}` } as Organization);

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { announce } from '../../common/events/domain-event';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -61,7 +61,7 @@ export class AiSettingsService {
   private readonly logger = new Logger(AiSettingsService.name);
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly dataSource: DataSource,
     private readonly events: EventEmitter2,
     @InjectRepository(AiOrganizationSettings) private readonly settings: Repository<AiOrganizationSettings>,
@@ -75,7 +75,7 @@ export class AiSettingsService {
       disabledFeatures: [],
       scheduledReports: false,
       imageEmbeddings: false,
-      monthlyBudgetUsd: Math.min(this.config.get<number>('AI_DEFAULT_MONTHLY_BUDGET_USD') ?? 200, max),
+      monthlyBudgetUsd: Math.min(this.config.get('AI_DEFAULT_MONTHLY_BUDGET_USD'), max),
       dailyBudgetUsd: null,
       conversationRetentionDays: 180,
       maskIdentifiers: true,
@@ -200,6 +200,6 @@ export class AiSettingsService {
   }
 
   private maxMonthlyBudget(): number {
-    return this.config.get<number>('AI_MAX_MONTHLY_BUDGET_USD') ?? 10_000;
+    return this.config.get('AI_MAX_MONTHLY_BUDGET_USD');
   }
 }

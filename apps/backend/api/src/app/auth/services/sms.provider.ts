@@ -3,10 +3,9 @@ import { createHash } from 'crypto';
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { Twilio } from 'twilio';
-import { AuthConfig } from '../auth.config';
 import { AbstractSmsProvider } from './abstract-sms.provider';
 import { BadRequestError, ServiceUnavailableError } from '../../i18n/localized.exception';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 import { canonicalE164 } from '../../common/phone/e164';
 
 /**
@@ -37,9 +36,8 @@ function maskPhone(e164: string): string {
   return `+${digits.slice(0, 3)}…${digest}`;
 }
 
-/** Development mailbox for SMS. `SMS_OUTBOX_DIR` overrides the default `tmp/sms-outbox`. */
-function saveSmsToDevOutbox(to: string, body: string, now = new Date()): string {
-  const dir = process.env['SMS_OUTBOX_DIR'] || join(process.cwd(), 'tmp', 'sms-outbox');
+/** Development mailbox for SMS. */
+function saveSmsToDevOutbox(dir: string, to: string, body: string, now = new Date()): string {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${now.toISOString().replace(/[:.]/g, '-')}.txt`);
   writeFileSync(file, `To: ${to}\n\n${body}\n`);
@@ -51,9 +49,11 @@ export class TwilioSmsProvider implements AbstractSmsProvider {
   private readonly client!: Twilio;
   private readonly logger = new Logger(TwilioSmsProvider.name);
 
-  constructor() {
-    if (AuthConfig.TWILIO_ACCOUNT_SID && AuthConfig.TWILIO_AUTH_TOKEN) {
-        this.client = new Twilio(AuthConfig.TWILIO_ACCOUNT_SID, AuthConfig.TWILIO_AUTH_TOKEN);
+  constructor(private readonly config: Environment) {
+    const account = config.get('TWILIO_ACCOUNT_SID');
+    const token = config.get('TWILIO_AUTH_TOKEN');
+    if (account && token) {
+        this.client = new Twilio(account, token);
     } else {
         this.logger.warn('Twilio credentials not found. SMS will not be sent.');
     }
@@ -63,8 +63,8 @@ export class TwilioSmsProvider implements AbstractSmsProvider {
     if (!this.client) {
         // Development with no SMS provider: keep the message where the developer can read it, the
         // same way e-mail is kept when there is no SMTP server. Never in a deployment.
-        if (isDevLikeEnvironment()) {
-          const file = saveSmsToDevOutbox(to, body);
+        if (this.config.devLike) {
+          const file = saveSmsToDevOutbox(this.config.get('SMS_OUTBOX_DIR'), to, body);
           this.logger.warn(
             { event: 'sms_saved_to_dev_outbox', file },
             `No SMS provider configured: the message was saved to ${file}`,
@@ -86,7 +86,7 @@ export class TwilioSmsProvider implements AbstractSmsProvider {
     try {
       await this.client.messages.create({
         body,
-        from: AuthConfig.TWILIO_PHONE_NUMBER,
+        from: this.config.get('TWILIO_PHONE_NUMBER'),
         to: normalized,
       });
       // The destination is personal data. Logged as a country code plus a salted hash, which is

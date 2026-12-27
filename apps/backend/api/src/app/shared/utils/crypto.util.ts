@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import * as crypto from 'crypto';
 
 /**
@@ -62,21 +62,21 @@ export class CryptoUtil {
   /** Every key that may decrypt, newest first. Includes `key`. */
   private readonly decryptionKeys: Buffer[];
 
-  constructor(private configService: ConfigService) {
+  constructor(private config: Environment) {
     // `getOrThrow`, not `get` with a literal fallback. The previous implementation fell back to
     // the salt `'default-salt-change-me-in-prod'` whenever `AUTH_SALT` was absent and NODE_ENV was
     // not exactly `production` — a value that `auth.config.ts` itself classifies as an insecure
     // placeholder, on a path that classification never reached. Both variables are in
     // `CRYPTOGRAPHIC_SECRETS`, so the schema already guarantees they exist.
-    const secret = this.configService.getOrThrow<string>('ENCRYPTION_SECRET');
-    const salt = this.configService.getOrThrow<string>('AUTH_SALT');
+    const secret = this.config.get('ENCRYPTION_SECRET');
+    const salt = this.config.get('AUTH_SALT');
 
     this.key = crypto.scryptSync(secret, salt, 32);
 
     const keys = [this.key];
 
     // Rotation: the outgoing secret still decrypts what it wrote.
-    const previous = this.configService.get<string>('ENCRYPTION_SECRET_PREVIOUS');
+    const previous = this.config.get('ENCRYPTION_SECRET_PREVIOUS');
     if (previous?.trim()) {
       keys.push(crypto.scryptSync(previous, salt, 32));
       this.logger.log(

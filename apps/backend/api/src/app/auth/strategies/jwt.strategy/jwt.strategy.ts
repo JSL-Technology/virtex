@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../../config/environment';
 import type { HttpRequest as Request } from '../../../common/http/http.types';
 import { KeyManagementService } from '../../services/key-management.service';
 import { UserIdentityService } from '../../services/user-identity.service';
@@ -13,7 +13,7 @@ import { UnauthorizedError } from '../../../i18n/localized.exception';
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
-    configService: ConfigService,
+    config: Environment,
     keyManagementService: KeyManagementService,
     private readonly userIdentityService: UserIdentityService,
   ) {

@@ -20,38 +20,19 @@
  * ## The rule
  *
  * `EXTERNAL_EFFECTS` decides: `all`, `none`, or a comma-separated list of kinds.
- * Unset, it is `all` in a real deployment and `none` in a development-like process
- * (`isDevLikeEnvironment`, the project's single allow-listed environment decision) — so a laptop or
+ * Unset, it is `all` in a real deployment and `none` in development and test — so a laptop or
  * a CI runner must opt IN to talking to a tax authority, and production never has to remember to.
- * A production process cannot be configured with `none`: `env.validation.ts` refuses it at boot,
+ * A production process cannot be configured with `none`: its declaration refuses it at boot,
  * because a production that silently stops transmitting fiscal documents is worse than one that
  * fails to start.
  */
-import { isDevLikeEnvironment } from './environment';
+import { ExternalEffect } from './external-effect-kinds';
+import { processEnvironment } from './environment';
 
-export enum ExternalEffect {
-  FiscalAuthority = 'fiscal_authority',
-  ReferenceData = 'reference_data',
-}
+export { ExternalEffect };
 
-const ALL = Object.values(ExternalEffect) as string[];
-
-/** Parse `EXTERNAL_EFFECTS` into the set of allowed kinds. Unknown kinds are an error, not a no-op. */
-export function parseExternalEffects(raw: string | undefined, devLike: boolean): Set<string> {
-  const value = (raw ?? '').trim().toLowerCase();
-  if (!value) return new Set(devLike ? [] : ALL);
-  if (value === 'all') return new Set(ALL);
-  if (value === 'none') return new Set();
-  const kinds = value.split(',').map((kind) => kind.trim()).filter(Boolean);
-  const unknown = kinds.filter((kind) => !ALL.includes(kind));
-  if (unknown.length) {
-    throw new Error(`EXTERNAL_EFFECTS names unknown kinds: ${unknown.join(', ')} (known: ${ALL.join(', ')}, or all / none)`);
-  }
-  return new Set(kinds);
-}
-
-export function externalEffectAllowed(effect: ExternalEffect, env: NodeJS.ProcessEnv = process.env): boolean {
-  return parseExternalEffects(env['EXTERNAL_EFFECTS'], isDevLikeEnvironment()).has(effect);
+export function externalEffectAllowed(effect: ExternalEffect): boolean {
+  return processEnvironment().get('EXTERNAL_EFFECTS').has(effect);
 }
 
 /**
@@ -73,6 +54,6 @@ export class ExternalEffectDisabledError extends Error {
 }
 
 /** Throw unless `effect` is allowed. */
-export function assertExternalEffectAllowed(effect: ExternalEffect, env: NodeJS.ProcessEnv = process.env): void {
-  if (!externalEffectAllowed(effect, env)) throw new ExternalEffectDisabledError(effect);
+export function assertExternalEffectAllowed(effect: ExternalEffect): void {
+  if (!externalEffectAllowed(effect)) throw new ExternalEffectDisabledError(effect);
 }

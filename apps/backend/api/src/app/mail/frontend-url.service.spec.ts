@@ -1,5 +1,5 @@
-import type { ConfigService } from '@nestjs/config';
 import { FrontendUrlService } from './frontend-url.service';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * The links to the signed-in application. That each one opens, and takes what it carries to the
@@ -7,7 +7,7 @@ import { FrontendUrlService } from './frontend-url.service';
  * `settings-modal-redirect.guard.spec.ts`).
  */
 describe('FrontendUrlService', () => {
-  const links = new FrontendUrlService({ getOrThrow: () => 'https://app.example.test/' } as unknown as ConfigService);
+  const links = new FrontendUrlService(environmentWith({ FRONTEND_URL: 'https://app.example.test/' }));
 
   it('names the screens of the catalogue', () => {
     expect(links.workspaceHome()).toBe('https://app.example.test/overview');

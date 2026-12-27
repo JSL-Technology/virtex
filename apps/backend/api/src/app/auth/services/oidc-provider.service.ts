@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
+import type { TextVariableName } from '../../config/variables';
 import { discovery, type ServerMetadata } from 'openid-client';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { SocialUser } from '../interfaces/social-user.interface';
@@ -39,7 +40,7 @@ export class OidcProviderService {
   private readonly issuerCache = new Map<string, Promise<ServerMetadata>>();
   private readonly jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly config: Environment) {}
 
   // ---------------------------------------------------------------------------
   // Phase 1: environment-based provider configs
@@ -69,7 +70,7 @@ export class OidcProviderService {
           issuerValidation: 'exact',
         };
       case 'microsoft': {
-        const tenant = this.configService.get<string>('MICROSOFT_TENANT', 'common');
+        const tenant = this.config.get('MICROSOFT_TENANT');
         const isMultiTenant = ['common', 'organizations', 'consumers'].includes(tenant);
         return {
           key: 'microsoft',
@@ -97,12 +98,12 @@ export class OidcProviderService {
    * every provider alongside the sign-in one; see docs/DEPLOYMENT.md.
    */
   stepUpRedirectUri(): string {
-    const apiBase = this.configService.get<string>('API_PUBLIC_URL', 'http://localhost:3000/api/v1');
+    const apiBase = this.config.get('API_PUBLIC_URL');
     return `${apiBase.replace(/\/$/, '')}/auth/step-up/sso/callback`;
   }
 
-  private required(key: string): string {
-    const value = this.configService.get<string>(key);
+  private required(key: TextVariableName): string {
+    const value = this.config.get(key);
     if (!value) {
       throw new BadRequestError('auth.provider_not_configured_missing', { key });
     }

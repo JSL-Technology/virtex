@@ -11,7 +11,7 @@ import { StepUpFactor, UserStatus } from '@virtex/shared/types';
 import { LoginUserDto } from './dto/login-user.dto';
 import { User } from '../users/entities/user.entity/user.entity';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
-import { AuthConfig } from './auth.config';
+import { AuthConfig, tokenLifetime } from './auth.config';
 import { UsersService } from '../users/users.service';
 import { SessionService } from './services/session.service';
 import { SecurityAnalysisService } from './services/security-analysis.service';
@@ -676,14 +676,14 @@ export class AuthService extends SessionSwitchPort {
           },
           {
               secret: AuthConfig.JWT_STEP_UP_SECRET,
-              expiresIn: AuthConfig.JWT_STEP_UP_EXPIRATION as `${number}m`,
+              expiresIn: tokenLifetime(AuthConfig.STEP_UP_LIFETIME),
               // A distinct audience prevents a step-up token from ever being accepted by the
               // access-token path (and vice versa) even if the secrets were misconfigured.
               issuer: 'virtex-api',
               audience: 'virtex-step-up',
           },
       );
-      return { stepUpToken, maxAgeMs: AuthConfig.STEP_UP_TOKEN_TTL };
+      return { stepUpToken, maxAgeMs: AuthConfig.STEP_UP_LIFETIME };
   }
 
   /** The claims of the caller's current proof, or null when there is none it may build on. */

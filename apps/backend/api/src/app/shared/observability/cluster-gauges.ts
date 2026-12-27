@@ -1,5 +1,5 @@
 import { Global, Injectable, Logger, Module, OnModuleDestroy } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import Redis from 'ioredis';
 import { Gauge, register } from 'prom-client';
 import { redisConnectionOptions } from '../../cache/redis.config';
@@ -25,7 +25,7 @@ export class ClusterGauges implements OnModuleDestroy {
   private readonly redis: Redis;
   private shown = new Set<string>();
 
-  constructor(config: ConfigService) {
+  constructor(config: Environment) {
     // Bounded: a scrape, and the job that publishes, must not wait for a Redis that is down.
     this.redis = new Redis({ ...redisConnectionOptions(config), lazyConnect: true, commandTimeout: 2000 });
     this.redis.on('error', (error: Error) => this.logger.debug(`Redis: ${error.message}`));

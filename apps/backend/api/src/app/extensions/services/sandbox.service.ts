@@ -92,8 +92,8 @@ interface SyscallEnvelope {
  */
 @Injectable()
 export class SandboxService {
-  private readonly MEMORY_LIMIT_MB = PLUGIN_POLICY.limits.memoryMb || 128;
-  private readonly DEFAULT_TIMEOUT_MS = PLUGIN_POLICY.limits.timeoutMs || 1000;
+  private readonly MEMORY_LIMIT_MB = PLUGIN_POLICY.limits.memoryMb;
+  private readonly DEFAULT_TIMEOUT_MS = PLUGIN_POLICY.limits.timeoutMs;
   private readonly logger = new Logger(SandboxService.name);
 
   /**

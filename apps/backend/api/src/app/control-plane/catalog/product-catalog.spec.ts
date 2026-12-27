@@ -3,11 +3,12 @@ import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { PRODUCT_CODES, VERTICAL_PRODUCT_CODES, productDescriptionKey, productNameKey } from '@virtex/shared/types';
 import { I18nService } from '../../i18n/i18n.service';
-import { cellDeployments, parseProductUrls } from '../../config/product-deployments';
+import { cellDeployments } from '../../config/product-deployments';
 import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
 import { PRODUCT_CATALOGUE, PRODUCT_DEFINITIONS } from './product-definitions';
 import { ProductCatalogService } from './product-catalog.service';
 import { SHARED_CAPABILITIES, SHARED_CAPABILITY_CODES } from './shared-capabilities';
+import { environmentWith, type Variables } from '../../config/testing/environment';
 
 const REPOSITORY = join(__dirname, '../../../../../../..');
 
@@ -82,15 +83,17 @@ describe('product catalogue', () => {
 
   describe('what the cell deploys', () => {
     it('serves the ERP at FRONTEND_URL and the rest where PRODUCT_URLS says', () => {
-      expect([...cellDeployments('https://app.example.com', undefined)]).toEqual([['erp', 'https://app.example.com']]);
-      expect(Object.fromEntries(cellDeployments('https://app.example.com', '{"retail":"https://retail.example.com"}'))).toEqual({
+      const deployed = (variables: Variables) => cellDeployments('https://app.example.com', environmentWith(variables).get('PRODUCT_URLS'));
+      expect([...deployed({})]).toEqual([['erp', 'https://app.example.com']]);
+      expect([...deployed({ PRODUCT_URLS: '' })]).toEqual([['erp', 'https://app.example.com']]);
+      expect(Object.fromEntries(deployed({ PRODUCT_URLS: '{"retail":"https://retail.example.com"}' }))).toEqual({
         erp: 'https://app.example.com',
         retail: 'https://retail.example.com',
       });
     });
 
     it('refuses an address map that names no product of the catalogue, the ERP, or a non-http address', () => {
-      expect(parseProductUrls('')).toEqual({});
+      const parseProductUrls = (written: string) => environmentWith({ PRODUCT_URLS: written }).get('PRODUCT_URLS');
       expect(() => parseProductUrls('not json')).toThrow(/JSON object/);
       expect(() => parseProductUrls('["retail"]')).toThrow(/JSON object/);
       expect(() => parseProductUrls('{"shop":"https://x.example.com"}')).toThrow(/no product of the catalogue/);
@@ -103,20 +106,15 @@ describe('product catalogue', () => {
 describeWithDb('product catalogue in the control plane', () => {
   jest.setTimeout(60_000);
   let ds: DataSource;
-  const originalEnv = process.env['NODE_ENV'];
 
-  const service = (cellCode = 'primary') =>
-    new ProductCatalogService(ds, {
-      get: (key: string) => (key === 'CELL_CODE' ? cellCode : undefined),
-      getOrThrow: () => 'https://app.example.com',
-    } as never);
+  const service = (cellCode = 'primary', nodeEnv = 'test') =>
+    new ProductCatalogService(ds, environmentWith({ NODE_ENV: nodeEnv, CELL_CODE: cellCode, FRONTEND_URL: 'https://app.example.com' }));
 
   beforeAll(async () => {
     ds = await openTestDataSource();
   });
 
   afterAll(async () => {
-    process.env['NODE_ENV'] = originalEnv;
     await ds?.destroy();
   });
 
@@ -138,10 +136,8 @@ describeWithDb('product catalogue in the control plane', () => {
       expect(await service().inconsistencies()).toEqual([
         `retail is generally available but requires ${unmet.join(', ')}, which the platform does not have yet`,
       ]);
-      process.env['NODE_ENV'] = 'production';
-      await expect(service().onApplicationBootstrap()).rejects.toThrow(/retail is generally available but requires/);
+      await expect(service('primary', 'production').onApplicationBootstrap()).rejects.toThrow(/retail is generally available but requires/);
     } finally {
-      process.env['NODE_ENV'] = originalEnv;
       await ds.query(`UPDATE "control_plane"."products" SET "lifecycle" = 'preview' WHERE "code" = 'retail'`);
     }
   });
@@ -154,12 +150,9 @@ describeWithDb('product catalogue in the control plane', () => {
         'the control plane records qa-unknown, which the code does not know',
         'this deployment is configured as cell "qa-nowhere", which the control plane does not have',
       ]);
-      process.env['NODE_ENV'] = 'production';
-      await expect(wrong.onApplicationBootstrap()).rejects.toThrow(/FATAL: Product catalogue inconsistent/);
-      process.env['NODE_ENV'] = 'development';
-      await expect(wrong.onApplicationBootstrap()).resolves.toBeUndefined();
+      await expect(service('qa-nowhere', 'production').onApplicationBootstrap()).rejects.toThrow(/FATAL: Product catalogue inconsistent/);
+      await expect(service('qa-nowhere', 'development').onApplicationBootstrap()).resolves.toBeUndefined();
     } finally {
-      process.env['NODE_ENV'] = originalEnv;
       await ds.query(`DELETE FROM "control_plane"."products" WHERE "code" = 'qa-unknown'`);
     }
   });

@@ -1,4 +1,3 @@
-import type { ConfigService } from '@nestjs/config';
 import { Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { GetObjectCommand, NoSuchKey, PutObjectCommand } from '@aws-sdk/client-s3';
 import { Readable } from 'stream';
@@ -7,6 +6,7 @@ import { isObjectKey } from '../object-keys';
 import { STORAGE_UNAVAILABLE } from '../storage.service';
 import { inspectedFile } from '../../common/uploads/testing/inspected-file';
 import { samplePng } from '../../common/uploads/testing/sample-files';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * The S3 driver, the only one a deployment may use: objects are private, keyed by the shared shape,
@@ -14,8 +14,7 @@ import { samplePng } from '../../common/uploads/testing/sample-files';
  * report as "not available", hiding a broken role or an outage behind what looked like deleted files.
  */
 describe('S3StorageStrategy', () => {
-  const values: Record<string, string> = { AWS_S3_BUCKET_NAME: 'qa-bucket', AWS_REGION: 'us-east-1' };
-  const config = { get: (name: string) => values[name], getOrThrow: (name: string) => values[name] } as unknown as ConfigService;
+  const config = environmentWith({ AWS_S3_BUCKET_NAME: 'qa-bucket', AWS_REGION: 'us-east-1' });
 
   /** A driver whose client answers each command with `answer`, and records what it was sent. */
   const driverAnswering = (answer: (command: unknown) => Promise<unknown>) => {

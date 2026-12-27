@@ -27,8 +27,8 @@
  *
  * A comparison of `NODE_ENV` against a string literal, or a defaulting read of it, in executable
  * code under `apps/` and `tools/` — whether it is read from `process.env` or through the injected
- * `ConfigService`, because they are the same decision and the second one used to slip through. Reading it to decide something that is NOT a security control
- * — a log level, a pretty-printer — is common and harmless, so those sites carry
+ * `Environment`, because they are the same decision and the second one used to slip through. Reading it
+ * to decide something that is NOT a security control — which files are read — is harmless, so those sites carry
  * `env-gating-allow` on the same line or one of the two above, which is the audit trail: it makes
  * the author write down why this one is not a gate.
  */
@@ -42,9 +42,7 @@ const ALLOW = 'env-gating-allow';
 
 /** The file that DEFINES the allow-list is allowed to read the variable. */
 const DEFINITIONS = [
-  join('apps', 'backend', 'api', 'src', 'app', 'auth', 'auth.config.ts'),
   join('apps', 'backend', 'api', 'src', 'app', 'config', 'environment.ts'),
-  join('apps', 'backend', 'api', 'src', 'app', 'config', 'env.validation.ts'),
   // This checker names the patterns it looks for, in strings.
   join('tools', 'verify', 'env-gating.mjs'),
 ];
@@ -61,8 +59,8 @@ const PATTERNS = [
 
   // The same decision, read through the injected configuration instead of `process.env`.
   //
-  // The three patterns above all require `NODE_ENV` to sit next to the operator. A
-  // `ConfigService` read puts a `)` between them:
+  // The three patterns above all require `NODE_ENV` to sit next to the operator. Asking the
+  // configuration for it puts a `)` between them:
   //
   //     const isProduction = config.get<string>('NODE_ENV') === 'production';
   //
@@ -165,7 +163,7 @@ if (violations.length) {
     console.error(`    ${violation.code}`);
   }
   console.error(
-    '\n  Use isDevLikeEnvironment() from auth.config.ts — the project\'s allow-list — so that an\n' +
+    '\n  Ask the injected `Environment` for `devLike` — the project\'s allow-list — so that an\n' +
       '  unset or misspelled NODE_ENV is treated as a real deployment rather than as development.\n' +
       `  If this really is not a security gate (a log level, a pretty-printer), annotate it with\n` +
       `  \`${ALLOW}\` and say why.\n`,

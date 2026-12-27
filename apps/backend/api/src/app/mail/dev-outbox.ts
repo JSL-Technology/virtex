@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { ConfigService } from '@nestjs/config';
-import { isDevLikeEnvironment } from '../config/environment';
+import { Environment } from '../config/environment';
 
 /**
  * A local mailbox for development, used when no SMTP server is configured.
@@ -14,13 +13,13 @@ import { isDevLikeEnvironment } from '../config/environment';
  * Only in development and test, and only when `MAIL_HOST` is unset: a configured server is always
  * used, and a deployment cannot reach this branch because `MAIL_HOST` is required there.
  */
-export function devOutboxEnabled(config: ConfigService): boolean {
-  return isDevLikeEnvironment() && !config.get<string>('MAIL_HOST');
+export function devOutboxEnabled(config: Environment): boolean {
+  return config.devLike && !config.get('MAIL_HOST');
 }
 
-/** Where the development mailbox writes. `MAIL_OUTBOX_DIR` overrides the default. */
-export function devOutboxDir(config: ConfigService): string {
-  return config.get<string>('MAIL_OUTBOX_DIR') || join(process.cwd(), 'tmp', 'mail-outbox');
+/** Where the development mailbox writes. */
+export function devOutboxDir(config: Environment): string {
+  return config.get('MAIL_OUTBOX_DIR');
 }
 
 /** What nodemailer's `jsonTransport` hands back: the whole message, serialized. */

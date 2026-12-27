@@ -1,14 +1,9 @@
-import { ConfigService } from '@nestjs/config';
 import { BadRequestException } from '@nestjs/common';
 import { OidcProviderService } from './oidc-provider.service';
 import { BadRequestError, isLocalizedError } from '../../i18n/localized.exception';
+import { environmentWith, type Variables } from '../../config/testing/environment';
 
-function makeService(env: Record<string, string> = {}): OidcProviderService {
-  const config = {
-    get: (key: string, def?: unknown) => env[key] ?? def,
-  } as unknown as ConfigService;
-  return new OidcProviderService(config);
-}
+const makeService = (env: Variables = {}): OidcProviderService => new OidcProviderService(environmentWith(env));
 
 const FULL_ENV = {
   GOOGLE_CLIENT_ID: 'gid',

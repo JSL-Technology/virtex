@@ -1,10 +1,9 @@
 import { Inject, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import * as forge from 'node-forge';
 import { SigningCertificate } from '../entities/signing-certificate.entity';
 import { BadRequestError, InternalServerError } from '../../i18n/localized.exception';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 import { CertificateFacts, inspectCertificate } from './certificate-inspector';
 import { SigningKey, SigningKeyring, SigningKeyringError, signingKeyringFrom } from './signing-keyring';
 import { SIGNING_DATA_KEYS, SigningDataKeys } from './signing-data-keys';
@@ -59,7 +58,7 @@ export class CertificateVaultService implements OnModuleInit {
   private static readonly IV_BYTES = 12;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     @Optional() @Inject(SIGNING_DATA_KEYS) private readonly dataKeys?: SigningDataKeys,
   ) {}
 
@@ -79,7 +78,7 @@ export class CertificateVaultService implements OnModuleInit {
   private keyring(): SigningKeyring | null {
     if (this.ring !== undefined) return this.ring;
     try {
-      this.ring = signingKeyringFrom((name) => this.config.get<string>(name));
+      this.ring = signingKeyringFrom(this.config);
     } catch (error) {
       if (error instanceof SigningKeyringError) {
         this.logger.error(error.message);
@@ -281,7 +280,7 @@ export class CertificateVaultService implements OnModuleInit {
    * flag anywhere else; this checks the environment again so a forgotten flag can never be enough.
    */
   testCertificatesAllowed(): boolean {
-    return isDevLikeEnvironment() && String(this.config.get('SIGNING_ALLOW_TEST_CERTIFICATES')) === 'true';
+    return this.config.devLike && this.config.get('SIGNING_ALLOW_TEST_CERTIFICATES');
   }
 
   /**
@@ -331,9 +330,7 @@ export class CertificateVaultService implements OnModuleInit {
   private readonly cache = new Map<string, { value: LoadedCertificate; expiresAt: number }>();
 
   private cacheTtlMs(): number {
-    const raw = this.config.get<string | number>('SIGNING_CERT_CACHE_TTL_SECONDS');
-    const seconds = raw === undefined || raw === null || raw === '' ? 900 : Number(raw);
-    return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
+    return this.config.get('SIGNING_CERT_CACHE_TTL_SECONDS') * 1000;
   }
 
   private cacheKey(certificate: Pick<SigningCertificate, 'encryptedPfx' | 'encryptedPassword'>): string | null {

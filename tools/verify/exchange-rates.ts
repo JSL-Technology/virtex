@@ -17,6 +17,7 @@
  */
 import { DataSource } from 'typeorm';
 import { NOTICES_HEADER, parseRequestNotices } from '@virtex/shared/types';
+import { changeSettings } from './support/change-settings';
 import { bootApplication, qaCompanySession } from './support/qa-company-session';
 import { OfficialRatesTransport } from '../../apps/backend/api/src/app/currencies/official-rates.transport';
 
@@ -54,7 +55,7 @@ type TrailRow = { action: string; user_id: string | null; new_value: Record<stri
 
 async function main() {
   // Reading reference data is an external effect: allowed for this process, with the publisher recorded.
-  process.env['EXTERNAL_EFFECTS'] = 'reference_data';
+  changeSettings({ EXTERNAL_EFFECTS: 'reference_data' });
   const app = await bootApplication([{ provide: OfficialRatesTransport, useValue: publisher }]);
   const company = await qaCompanySession(app, 'Tasas', 'pro', 'DO');
   check('a Dominican company is provisioned and its owner signs in', company.signedIn, company.organizationId);
@@ -175,7 +176,7 @@ async function main() {
     );
   await ds.query(`DELETE FROM exchange_rate WHERE source = 'CO-TRM' AND date BETWEEN '2026-03-01' AND '2026-03-20'`);
 
-  process.env['EXTERNAL_EFFECTS'] = 'none';
+  changeSettings({ EXTERNAL_EFFECTS: 'none' });
   publisher.requests.length = 0;
   const skipped = await operator.call('POST', '/api/v1/exchange-rate-feeds/CO-TRM/runs', { from: '2026-03-01', to: '2026-03-20' });
   check(
@@ -184,7 +185,7 @@ async function main() {
       skipped.json<{ reason: string }>().reason === 'currencies.official_rates.reason.external_effects_disabled' && publisher.requests.length === 0,
     `${skipped.statusCode} ${skipped.body.slice(0, 160)}`,
   );
-  process.env['EXTERNAL_EFFECTS'] = 'reference_data';
+  changeSettings({ EXTERNAL_EFFECTS: 'reference_data' });
 
   const shadow = await operator.call('POST', '/api/v1/exchange-rate-feeds/CO-TRM/runs', { from: '2026-03-01', to: '2026-03-20' });
   const shadowRun = shadow.json<{ status: string; mode: string; written: number; quotes: Array<{ effectiveOn: string; rate: number }> }>();

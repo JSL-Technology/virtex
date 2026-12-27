@@ -1,4 +1,3 @@
-import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
 import { VendorBillStatus } from '@virtex/shared/types';
@@ -42,6 +41,7 @@ import { LedgerNarrativeService } from './journal-entries/ledger-narrative.servi
 import { OrganizationSettings } from './organizations/entities/organization-settings.entity';
 import { OrgSettingsService } from './organizations/services/org-settings.service';
 import { AfterCommitService } from './shared/after-commit/after-commit.service';
+import { environmentWith } from './config/testing/environment';
 
 /**
  * QA-01 / R-02: the documents a company issues ITSELF for a purchase — E41, E43, E47 — from the bill
@@ -113,7 +113,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
     const issuedNumbers = new IssuedFiscalNumbersRegistry();
     // The other two kinds of document that carry numbers of these ranges; this company has none.
     for (const sourceName of ['invoice', 'pos']) issuedNumbers.register({ sourceName, countWithin: async () => 0 });
-    const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService);
+    const vault = new CertificateVaultService(environmentWith());
     ranges = new FiscalRangeService(vault, issuedNumbers);
     submissions = new FiscalSubmissionService(
       ds,

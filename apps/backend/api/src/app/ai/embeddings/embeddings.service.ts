@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { DataSource } from 'typeorm';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { withTenant } from '../../shared/tenancy/tenant-job';
@@ -29,7 +29,7 @@ export class EmbeddingsService implements OnModuleInit {
   private tableExists = false;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly dataSource: DataSource,
     private readonly gateway: AiGatewayService,
   ) {}
@@ -50,7 +50,7 @@ export class EmbeddingsService implements OnModuleInit {
 
   /** Whether the deployment can embed at all: the table exists and a key is configured. Each company still opts in. */
   isAvailable(): boolean {
-    return this.tableExists && Boolean(this.config.get<string>('VOYAGE_API_KEY'));
+    return this.tableExists && Boolean(this.config.get('VOYAGE_API_KEY'));
   }
 
   /**

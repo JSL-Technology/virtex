@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { hasPermission } from '@virtex/shared/util-auth';
@@ -43,7 +43,7 @@ export class McpOAuthController {
     private readonly oauth: McpOAuthService,
     private readonly links: FrontendUrlService,
     private readonly entitlements: EntitlementsPort,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   private fail(reply: FastifyReply, error: unknown) {

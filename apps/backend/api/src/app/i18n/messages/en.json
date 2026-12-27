@@ -11720,7 +11720,6 @@
   "time.days_other": "{{count}} days",
   "time.hours_one": "{{count}} hour",
   "time.hours_other": "{{count}} hours",
-  "time.limited_time": "a limited time",
   "time.minutes_one": "{{count}} minute",
   "time.minutes_other": "{{count}} minutes",
   "transition.account": "Account",

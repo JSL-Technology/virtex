@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { DEFAULT_LANGUAGE, destinationAddress, matchLanguage } from '@virtex/shared/types';
 import type { Destination } from '@virtex/shared/types';
 
@@ -27,10 +27,10 @@ import type { Destination } from '@virtex/shared/types';
 @Injectable()
 export class FrontendUrlService {
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly config: Environment) {}
 
   private get origin(): string {
-    return this.configService.getOrThrow<string>('FRONTEND_URL').replace(/\/+$/, '');
+    return this.config.get('FRONTEND_URL').replace(/\/+$/, '');
   }
 
   /**

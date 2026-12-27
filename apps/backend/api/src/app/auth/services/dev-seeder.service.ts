@@ -1,11 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { RegistrationService } from './registration.service';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 
 /**
  * Seeds a ready-to-use administrator for local development so a login exists without registering
@@ -15,7 +14,7 @@ import { isDevLikeEnvironment } from '../../config/environment';
  * feature — a seeded account with a known password reaching a real deployment is a textbook
  * critical vulnerability (CWE-798):
  *
- *  1. It runs only where `isDevLikeEnvironment()` is true — the project's ALLOW-list. The previous
+ *  1. It runs only where `devLike` is true — the project's ALLOW-list. The previous
  *     guard was `NODE_ENV === 'production'`, a deny-list that admitted every other value including
  *     an unset one, which the configuration schema then resolved to `development`.
  *  2. It is opt-in, affirmatively: `DEV_SEED=true` in `main.ts`. The default is to create nothing.
@@ -36,7 +35,7 @@ export class DevSeederService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly registration: RegistrationService,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   /**
@@ -59,24 +58,22 @@ export class DevSeederService {
     // The project's allow-list, not `NODE_ENV !== 'production'`. Defence in depth behind the same
     // gate in main.ts: a seeded administrator must be impossible to create outside development
     // even if the caller's gate is ever removed or weakened.
-    if (!isDevLikeEnvironment()) {
+    if (!this.config.devLike) {
       this.logger.warn(
-        // env-gating-allow: reported in the log line, not used to decide anything. The
-        // decision is the isDevLikeEnvironment() call above.
-        { event: 'dev_seed_refused', nodeEnv: process.env['NODE_ENV'] ?? '<unset>' },
+        { event: 'dev_seed_refused', nodeEnv: this.config.get('NODE_ENV') },
         'Refusing to seed a development user outside development/test.',
       );
       return;
     }
 
-    const email = this.config.get<string>('DEV_SEED_EMAIL') || 'dev@virtex.local';
+    const email = this.config.get('DEV_SEED_EMAIL');
     // Configured or generated — never a literal from the source. When it is generated it is
     // printed once below, because a password nobody can read is a login nobody can use.
-    const configuredPassword = this.config.get<string>('DEV_SEED_PASSWORD');
+    const configuredPassword = this.config.get('DEV_SEED_PASSWORD');
     const password = configuredPassword || this.generatePassword();
     const passwordIsGenerated = !configuredPassword;
-    const organizationName = this.config.get<string>('DEV_SEED_ORG') || 'Virtex Dev';
-    const countryCode = this.config.get<string>('DEV_SEED_COUNTRY') || 'DO';
+    const organizationName = this.config.get('DEV_SEED_ORG');
+    const countryCode = this.config.get('DEV_SEED_COUNTRY');
 
     /** Say the password only when we generated it, and say it exactly once. */
     const announce = (detail: string) =>

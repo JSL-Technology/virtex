@@ -1,13 +1,13 @@
 import { Provider } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import Stripe from 'stripe';
 
 export const STRIPE_CLIENT = 'STRIPE_CLIENT';
 
 export const stripeProvider: Provider = {
   provide: STRIPE_CLIENT,
-  useFactory: (configService: ConfigService) => {
-    const secretKey = configService.get<string>('STRIPE_SECRET_KEY');
+  useFactory: (config: Environment) => {
+    const secretKey = config.get('STRIPE_SECRET_KEY');
     if (!secretKey) {
         return null;
     }
@@ -17,5 +17,5 @@ export const stripeProvider: Provider = {
       apiVersion: Stripe.API_VERSION as Stripe.StripeConfig['apiVersion'],
     });
   },
-  inject: [ConfigService],
+  inject: [Environment],
 };

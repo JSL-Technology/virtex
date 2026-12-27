@@ -49,10 +49,12 @@ transporte dominicano devolvía plantillas con el detalle HTTP del fallo dentro.
 
 | Regla | Puerta |
 |---|---|
-| **Toda** variable de entorno que la aplicación lee está declarada en `config/env.validation.ts`, con su forma, su valor por omisión y lo que se rechaza fuera de desarrollo. | `verify:env-schema` |
-| Un servicio lee configuración por `ConfigService`. El entorno se lee en las fábricas de configuración (`*.config.ts`), en el arranque y en el `DataSource` de la CLI; en ningún otro sitio. | `verify:env-schema` + revisión |
-| Una decisión de seguridad no se toma comparando `NODE_ENV` con un literal: se toma con la lista permitida (`isDevLikeEnvironment()`). | `verify:env-gating` |
-| Un interruptor peligroso se **rechaza** fuera de desarrollo, no se ignora: el esquema no arranca. | `config/env.validation.spec.ts` |
+| **Toda** variable de entorno se declara una vez, en `config/variables/`: su forma, para qué sirve, su valor por omisión y lo que se rechaza fuera de desarrollo. Nadie repite el valor por omisión al leerla, y `.env.example` sale de ahí (`npm run docs:environment`). | El compilador (un nombre que no está declarado no compila) y `verify:env-schema` |
+| El entorno se lee una sola vez, en `config/environment.ts`. Lo demás pide `Environment`, que entrega cada valor ya convertido: una duración en milisegundos, una lista como lista, un sí o no como booleano. | `verify:env-schema` |
+| Una variable que se retira se quita en dos versiones, si la anterior no arranca sin ella: se anota en `tools/db/awaiting-removal.json`. | `tools/ci/release-check.mjs`, `verify:infrastructure-environment` |
+| La versión de cada servicio está en un solo sitio (`.nvmrc`, `deploy/versions.json`, el `Dockerfile` del motor de IA): se prueba con la que corre en producción. | `verify:toolchain-versions` |
+| Una decisión de seguridad no se toma comparando `NODE_ENV` con un literal: se toma con la lista permitida (`Environment.devLike`). | `verify:env-gating` |
+| Un interruptor peligroso se **rechaza** fuera de desarrollo, no se ignora: el esquema no arranca. | `config/variables.spec.ts` |
 | Hay una sola derivación de clave por material cifrado, y cada sobre cifrado lleva versión. | `verify:crypto` |
 
 **De dónde viene.** Catorce variables se leían de `process.env` en los servicios que las usan, así
@@ -151,6 +153,7 @@ verdad contra PostgreSQL y recorren un caso completo:
 | `verify:public-api` | Un programa externo, con una clave de API y nada más, crea clientes y emite facturas, y cada respuesta cumple el contrato publicado. |
 | `verify:upgrade-path` | Una base existente llega al esquema de hoy. |
 | `verify:cited-paths` | Todo archivo que cita un documento vivo existe. Las auditorías y planes fechados son registro y no se tocan. |
+| `docs:environment` | `.env.example` dice lo mismo que las declaraciones: `verify:env-schema` lo compara. |
 | `docs:product-status` | El estado del producto dominicano sale del código, y cada capacidad «Hecho» cita su código y su prueba. |
 
 ## 10. Pruebas

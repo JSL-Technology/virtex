@@ -1,6 +1,6 @@
 
 import { Injectable, Inject, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -69,12 +69,12 @@ export class WebAuthnService {
     // bare repository read. (`UsersModule` is a forwardRef import of this module, as it is for the
     // other auth services that depend on it.)
     private readonly usersService: UsersService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     @Inject(CACHE_MANAGER) private cacheManager: Cache
   ) {
-    this.rpID = this.configService.get<string>('WEBAUTHN_RP_ID') || 'localhost';
-    this.origin = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4200';
-    this.rpName = this.configService.get<string>('APP_NAME') || 'Virtex';
+    this.rpID = this.config.get('WEBAUTHN_RP_ID');
+    this.origin = this.config.get('FRONTEND_URL');
+    this.rpName = this.config.get('APP_NAME');
   }
 
   async generateRegistrationOptions(user: UserIdentity) {

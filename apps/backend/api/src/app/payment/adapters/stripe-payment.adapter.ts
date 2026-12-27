@@ -1,5 +1,4 @@
 import { Injectable, Inject, Logger, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { announce } from '../../common/events/domain-event';
@@ -19,7 +18,7 @@ import {
   WebhookResult,
 } from '../payment-gateway.port';
 import { STRIPE_CLIENT } from '../stripe/stripe.provider';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 import { Organization } from '../../organizations/entities/organization.entity';
 import type { Plan } from '../../saas/entities/plan.entity';
 import { SaasService } from '../../saas/saas.service';
@@ -54,7 +53,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     // `null` when STRIPE_SECRET_KEY is not set; every method that needs it goes through `ensureStripe`.
     @Inject(STRIPE_CLIENT) private readonly stripe: Stripe | null,
     @InjectRepository(Organization) private readonly organizationRepository: Repository<Organization>,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     private readonly dataSource: DataSource,
     private readonly saasService: SaasService,
     private readonly billingState: BillingStateService,
@@ -105,8 +104,8 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       // Price is monthly-only and the catalogue says so — but where it exists, its amounts must
       // agree with ours exactly as the monthly ones do.
       const periods: Array<{ label: string; priceId?: string; amounts: Readonly<Record<string, number>>; required: boolean }> = [
-        { label: 'monthly', priceId: this.configService.get<string>(plan.monthlyPriceIdVar), amounts: plan.monthlyPrices, required: true },
-        { label: 'annual', priceId: this.configService.get<string>(plan.annualPriceIdVar), amounts: plan.annualPrices, required: false },
+        { label: 'monthly', priceId: this.config.get(plan.monthlyPriceIdVar), amounts: plan.monthlyPrices, required: true },
+        { label: 'annual', priceId: this.config.get(plan.annualPriceIdVar), amounts: plan.annualPrices, required: false },
       ];
 
       for (const period of periods) {
@@ -165,7 +164,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     // The project's allow-list: a price catalogue that disagrees with Stripe is fatal in every
     // real deployment, not only in one spelled `production`. Charging the wrong amount is not a
     // staging-only problem.
-    if (!isDevLikeEnvironment()) {
+    if (!this.config.devLike) {
       this.logger.error({ event: 'price_catalog_mismatch' }, summary);
       throw new Error(`FATAL: ${summary}`);
     }
@@ -212,7 +211,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
    * Stripe Tax is a property of the Stripe ACCOUNT (a registered origin address + activated
    * Stripe Tax), not of this code. Where that setup is absent — every local run by default —
    * `automatic_tax` makes Stripe reject the ENTIRE checkout ("You must have a valid head office
-   * address…"). The flag defaults on in production and off in development (see env.validation.ts).
+   * address…"). The flag defaults on in production and off in development (`STRIPE_TAX_ENABLED`).
    *
    * Selling software to a Mexican or Colombian company obliges US to issue that company a
    * compliant invoice with its tax identifier on it — our own compliance, not the customer's.
@@ -221,7 +220,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
    * keeps the address and the tax id collected only when told to update it.
    */
   private taxCollection(existingCustomer: boolean): Partial<Stripe.Checkout.SessionCreateParams> {
-    if (this.configService.get<boolean>('STRIPE_TAX_ENABLED') !== true) return {};
+    if (!this.config.get('STRIPE_TAX_ENABLED')) return {};
     return {
       automatic_tax: { enabled: true },
       tax_id_collection: { enabled: true },
@@ -699,7 +698,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
 
   async handleWebhook(payload: Buffer, signature: string): Promise<WebhookResult> {
       const stripe = this.ensureStripe();
-      const webhookSecret = this.configService.get<string>('STRIPE_WEBHOOK_SECRET');
+      const webhookSecret = this.config.get('STRIPE_WEBHOOK_SECRET');
       if (!webhookSecret) {
         this.logger.error('Stripe webhook secret is not configured (missing STRIPE_WEBHOOK_SECRET).');
         throw new ServiceUnavailableError('payment.webhook_not_configured');

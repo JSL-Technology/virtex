@@ -4,6 +4,7 @@ import { SUSPICIOUS_SIGN_IN, type SuspiciousSignInEvent } from '../events/auth.e
 import { KeyManagementService } from './key-management.service';
 import { SecurityAnalysisService } from './security-analysis.service';
 import { TokenService } from './token.service';
+import { environmentWith } from '../../config/testing/environment';
 
 const SANTO_DOMINGO = { city: 'Santo Domingo', country: 'DO', ll: [18.47, -69.89] };
 const MADRID = { city: 'Madrid', country: 'ES', ll: [40.42, -3.7] };
@@ -19,7 +20,7 @@ const person = { id: 'user-1', email: 'qa@example.test', firstName: 'QA', prefer
  * real token service and the real analysis, over sessions kept in memory.
  */
 describe('a sign-in from a place nobody can have travelled to', () => {
-  const keys = new KeyManagementService({ get: () => undefined } as never);
+  const keys = new KeyManagementService(environmentWith());
   beforeAll(() => keys.onModuleInit());
 
   function build() {

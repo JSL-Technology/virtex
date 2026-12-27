@@ -19,11 +19,6 @@
     "en": "{{count}} hours",
     "pt": "{{count}} horas"
   },
-  "time.limited_time": {
-    "es": "un tiempo limitado",
-    "en": "a limited time",
-    "pt": "um tempo limitado"
-  },
   "time.minutes_one": {
     "es": "{{count}} minuto",
     "en": "{{count}} minute",

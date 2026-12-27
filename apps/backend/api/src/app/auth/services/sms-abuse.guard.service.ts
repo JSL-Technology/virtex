@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import * as crypto from 'crypto';
 import { ForbiddenError, ServiceUnavailableError, TooManyRequestsError } from '../../i18n/localized.exception';
 
@@ -51,53 +51,13 @@ export class SmsAbuseGuardService {
   private static readonly PER_PREFIX_LIMIT = 100;
   private static readonly PER_PREFIX_WINDOW_MS = 60 * 60 * 1000;
 
-  /** Platform-wide daily ceiling. Sized to be far above normal traffic and far below a bill. */
-  private static readonly GLOBAL_DAILY_LIMIT_DEFAULT = 2_000;
-
   constructor(
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
-  /**
-   * Destinations the product actually sells to, as E.164 calling codes.
-   *
-   * Configured through `SMS_ALLOWED_COUNTRY_CODES` so opening a new market is a deployment
-   * change, not a release. The default covers the markets the fiscal regions support.
-   */
-  private allowedCallingCodes(): string[] {
-    const configured = this.config.get<string>('SMS_ALLOWED_COUNTRY_CODES');
-    if (configured?.trim()) {
-      return configured
-        .split(',')
-        .map((code) => code.trim().replace(/^\+/, ''))
-        .filter(Boolean);
-    }
-
-    return [
-      '1', // US, Canada, Dominican Republic, Puerto Rico (NANP)
-      '52', // Mexico
-      '57', // Colombia
-      '56', // Chile
-      '51', // Peru
-      '507', // Panama
-      '506', // Costa Rica
-      '54', // Argentina
-      '55', // Brazil
-      '593', // Ecuador
-      '598', // Uruguay
-      '595', // Paraguay
-      '591', // Bolivia
-      '502', // Guatemala
-      '503', // El Salvador
-      '504', // Honduras
-      '505', // Nicaragua
-      '58', // Venezuela
-    ];
-  }
-
   private globalDailyLimit(): number {
-    return this.config.get<number>('SMS_GLOBAL_DAILY_LIMIT', SmsAbuseGuardService.GLOBAL_DAILY_LIMIT_DEFAULT);
+    return this.config.get('SMS_GLOBAL_DAILY_LIMIT');
   }
 
   /**
@@ -110,7 +70,7 @@ export class SmsAbuseGuardService {
     const e164 = phoneNumber.replace(/[^\d+]/g, '');
     const digits = e164.replace(/^\+/, '');
 
-    const callingCode = this.allowedCallingCodes()
+    const callingCode = [...this.config.get('SMS_ALLOWED_COUNTRY_CODES')]
       // Longest match first: '507' must win over '5' if both were ever listed.
       .sort((a, b) => b.length - a.length)
       .find((code) => digits.startsWith(code));

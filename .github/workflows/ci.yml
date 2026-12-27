@@ -57,7 +57,6 @@ env:
 
   JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
   JWT_REFRESH_SECRET: ci-refresh-ci-refresh-ci-refresh-ci-refresh
-  JWT_2FA_TEMP_SECRET: ci-2fa-ci-2fa-ci-2fa-ci-2fa-ci-2fa-ci
   JWT_PREVERIFY_SECRET: ci-pre-ci-pre-ci-pre-ci-pre-ci-pre-ci
   JWT_SOCIAL_REGISTER_SECRET: ci-social-ci-social-ci-social-ci-social
   JWT_STEP_UP_SECRET: ci-stepup-ci-stepup-ci-stepup-ci-stepup
@@ -112,7 +111,7 @@ jobs:
           --health-retries 5
 
       redis:
-        image: redis:7
+        image: redis:7.0
         ports:
           - 6379:6379
         options: >-
@@ -557,14 +556,21 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:advertised-products
 
-      # `config/env.validation.ts` is the complete description of what a deployment can set: the
-      # name, the shape, the default, and what is refused outside development. Fourteen variables
-      # were read straight from `process.env`, so the schema did not know they existed: a misspelt
-      # name was silent, the defaults lived in four files, and two of them decide whether an
-      # extension's code is scanned and whether it is signed with a key that survives a restart.
+      # `config/variables/` is the one description of what a deployment can set: the name, the shape,
+      # the default, what it is for and what is refused outside development. The compiler refuses a
+      # name that is not there; this looks at what it cannot see: nobody reads `process.env` round
+      # it, nothing declared goes unread, `.env.example` is what it says, and nothing in the
+      # deployment, in CI or in the guides names a variable that is no longer read.
       - name: npm run verify:env-schema
         if: ${{ !cancelled() }}
         run: npm run verify:env-schema
+
+      # The versions the product runs on have one place each (`.nvmrc`, `deploy/versions.json`, the
+      # engine's Dockerfile). The services above cannot read them, so what they say is compared here:
+      # the tests used to run on a Redis newer than production's.
+      - name: npm run verify:toolchain-versions
+        if: ${{ !cancelled() }}
+        run: npm run verify:toolchain-versions
 
       # A refusal reaches the browser as a KEY, never as a sentence: the API answers
       # `{ statusCode, code, messageKey, params }` and the reader's own catalogue words it. A

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import type { GtinCheck } from '@virtex/shared/types';
 import { ProductCatalogPort, ProductMatch } from '../../inventory/contracts/product-catalog.contract';
 import { checkGtin } from './gtin';
@@ -41,7 +41,7 @@ export class BarcodeLookupService {
   private readonly cache = new Map<string, { at: number; value: ExternalProductReference | null }>();
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly catalog: ProductCatalogPort,
   ) {}
 
@@ -56,11 +56,11 @@ export class BarcodeLookupService {
   }
 
   async external(code: string): Promise<ExternalProductReference | null> {
-    if (this.config.get<boolean>('AI_OPEN_FOOD_FACTS_ENABLED') !== true || checkGtin(code) !== 'valid') return null;
+    if (!this.config.get('AI_OPEN_FOOD_FACTS_ENABLED') || checkGtin(code) !== 'valid') return null;
     const hit = this.cache.get(code);
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
-    const base = (this.config.get<string>('AI_OPEN_FOOD_FACTS_URL') ?? 'https://world.openfoodfacts.org').replace(/\/$/, '');
+    const base = this.config.get('AI_OPEN_FOOD_FACTS_URL').replace(/\/$/, '');
     let value: ExternalProductReference | null = null;
     try {
       const response = await fetch(

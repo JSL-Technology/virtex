@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { createHmac, hkdfSync, timingSafeEqual } from 'crypto';
 import { isObjectKey } from './object-keys';
 
@@ -55,11 +55,11 @@ export class StorageLinks {
   private readonly base: string;
   private readonly ttlSeconds: number;
 
-  constructor(config: ConfigService) {
-    const secret = config.getOrThrow<string>('ENCRYPTION_SECRET');
+  constructor(config: Environment) {
+    const secret = config.get('ENCRYPTION_SECRET');
     this.signingKey = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), KEY_INFO, 32));
-    this.base = config.getOrThrow<string>('API_PUBLIC_URL').replace(/\/+$/, '');
-    this.ttlSeconds = Number(config.get('STORAGE_LINK_TTL_SECONDS') ?? 21_600);
+    this.base = config.get('API_PUBLIC_URL').replace(/\/+$/, '');
+    this.ttlSeconds = config.get('STORAGE_LINK_TTL_SECONDS');
     if (!Number.isInteger(this.ttlSeconds) || this.ttlSeconds < 1) {
       throw new Error(`STORAGE_LINK_TTL_SECONDS must be a positive whole number of seconds (got ${this.ttlSeconds}).`);
     }

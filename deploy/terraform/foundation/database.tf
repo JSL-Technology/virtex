@@ -3,7 +3,7 @@
 # (docs/operacion/recuperacion-ante-desastres.md, §4).
 
 locals {
-  engine_version = "16"
+  engine_version = jsondecode(file("${path.module}/../../versions.json")).postgres
   recovery_class = coalesce(var.database.recovery_instance_class, var.database.instance_class)
 }
 

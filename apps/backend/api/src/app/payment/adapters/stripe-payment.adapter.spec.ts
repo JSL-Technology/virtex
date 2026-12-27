@@ -1,5 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PaidSignupRegistry } from '../../contracts/registration/paid-signup.contract';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -14,6 +13,8 @@ import { BillingStateService } from '../billing-state.service';
 import { PlanChangeReason } from '../../saas/plan-change';
 import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
 import type { StartPlanChangeRequest } from '../payment-gateway.port';
+import { Environment } from '../../config/environment';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * The payment adapter had NO tests. None.
@@ -176,12 +177,7 @@ describe('StripePaymentAdapter', () => {
         { provide: SubscriptionsService, useValue: subscriptions },
         { provide: STRIPE_CLIENT, useValue: stripe },
         { provide: getRepositoryToken(Organization), useValue: organizationRepository },
-        {
-          provide: ConfigService,
-          useValue: {
-            get: jest.fn((key: string) => (key === 'STRIPE_WEBHOOK_SECRET' ? 'whsec_test' : undefined)),
-          },
-        },
+        { provide: Environment, useValue: environmentWith({ STRIPE_WEBHOOK_SECRET: 'whsec_test' }) },
         { provide: DataSource, useValue: dataSource },
         { provide: SaasService, useValue: saasService },
         { provide: EventEmitter2, useValue: eventEmitter },

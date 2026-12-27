@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import * as crypto from 'crypto';
@@ -44,7 +44,7 @@ export class EnterpriseSsoService {
     private readonly tokenService: TokenService,
     private readonly usersService: UsersService,
     private readonly auditService: AuditTrailService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   private hashPii(value: string): string {
@@ -117,7 +117,7 @@ export class EnterpriseSsoService {
 
   /** Build the shared OIDC client config from a stored IdP record (decrypting the secret). */
   buildConfig(idp: IdentityProvider): OidcClientConfig {
-    const apiBase = this.configService.get<string>('API_PUBLIC_URL', 'http://localhost:3000/api/v1');
+    const apiBase = this.config.get('API_PUBLIC_URL');
     return {
       key: `sso:${idp.id}`,
       issuerUrl: idp.issuerUrl,

@@ -4,7 +4,8 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { PlanFeaturesInterceptor } from './plan-features.interceptor';
 import { StoredPictureLinksInterceptor } from './stored-picture-links.interceptor';
 import { Module, forwardRef } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
+import { AuthConfig, tokenLifetime } from './auth.config';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -83,7 +84,6 @@ import { KeyManagementModule } from './services/key-management.module';
 
 @Module({
   imports: [
-    ConfigModule,
     AuditModule,
     OrganizationsModule,
     GeoModule,
@@ -107,17 +107,12 @@ import { KeyManagementModule } from './services/key-management.module';
     ]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService): JwtModuleOptions => ({
-        secret: config.getOrThrow<string>('JWT_SECRET'),
-        signOptions: {
-          // Cast because `jsonwebtoken` types `expiresIn` as the template-literal `StringValue`
-          // ('1h', '30m', …) rather than plain `string`, and a config value is always a string.
-          // `getOrThrow` is deliberate: a JWT module signing with `undefined` as its secret is a
-          // failure that must stop the boot, not one that surfaces on the first login.
-          expiresIn: config.get<string>('JWT_EXPIRATION_TIME', '1h') as `${number}h`,
-        },
+      inject: [Environment],
+      useFactory: (config: Environment): JwtModuleOptions => ({
+        secret: config.get('JWT_SECRET'),
+        // For a token that says nothing about its own life, which none does today: the access
+        // token's, so that forgetting it can never make one that lasts longer.
+        signOptions: { expiresIn: tokenLifetime(AuthConfig.ACCESS_TOKEN_LIFETIME) },
       }),
     }),
     // reCAPTCHA is configured ONCE, in AppModule.

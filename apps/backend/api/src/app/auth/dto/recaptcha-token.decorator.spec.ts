@@ -2,6 +2,7 @@ import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { LoginUserDto } from './login-user.dto';
 import { ForgotPasswordDto } from './forgot-password.dto';
+import { useEnvironment } from '../../config/testing/environment';
 
 /**
  * `RECAPTCHA_DISABLED=true` is documented as the way to turn the bot check off, and
@@ -15,12 +16,7 @@ import { ForgotPasswordDto } from './forgot-password.dto';
  * optional when the flag is exactly 'true', and must stay MANDATORY for every other value.
  */
 describe('IsRecaptchaToken', () => {
-  const original = process.env['RECAPTCHA_DISABLED'];
-
-  afterEach(() => {
-    if (original === undefined) delete process.env['RECAPTCHA_DISABLED'];
-    else process.env['RECAPTCHA_DISABLED'] = original;
-  });
+  const withFlag = useEnvironment();
 
   const errorsFor = async (dto: object) =>
     (await validate(dto)).map((e) => e.property);
@@ -29,9 +25,7 @@ describe('IsRecaptchaToken', () => {
     plainToInstance(LoginUserDto, { email: 'a@b.com', password: 'Secret123456!', ...extra });
 
   describe('when the check is switched off', () => {
-    beforeEach(() => {
-      process.env['RECAPTCHA_DISABLED'] = 'true';
-    });
+    beforeEach(() => void withFlag({ RECAPTCHA_DISABLED: 'true' }));
 
     it('accepts a login with no token at all', async () => {
       expect(await errorsFor(login())).not.toContain('recaptchaToken');
@@ -54,38 +48,33 @@ describe('IsRecaptchaToken', () => {
       ['unset', undefined],
       ['empty', ''],
       ['false', 'false'],
-      ['0', '0'],
-      ['no', 'no'],
-      ['TRUE (wrong case)', 'TRUE'],
-      ['1', '1'],
     ])('requires the token when RECAPTCHA_DISABLED is %s', async (_label, flag) => {
-      // Anything but the exact string 'true' leaves the bot check in force. A typo in the flag
-      // must cost a developer an error message, never cost a deployment its protection.
-      if (flag === undefined) delete process.env['RECAPTCHA_DISABLED'];
-      else process.env['RECAPTCHA_DISABLED'] = flag;
-
+      withFlag({ RECAPTCHA_DISABLED: flag });
       expect(await errorsFor(login())).toContain('recaptchaToken');
     });
 
+    it.each(['0', '1', 'no', 'yes', 'ture'])('refuses to guess what %s means: the process does not start', (flag) => {
+      // A typo in the flag must cost a developer an error message, never a deployment its protection.
+      expect(() => withFlag({ RECAPTCHA_DISABLED: flag }).assertComplete()).toThrow(/RECAPTCHA_DISABLED/);
+    });
+
     it('accepts a login that carries a token', async () => {
-      process.env['RECAPTCHA_DISABLED'] = 'false';
+      withFlag({ RECAPTCHA_DISABLED: 'false' });
       expect(await errorsFor(login({ recaptchaToken: 'tok' }))).not.toContain('recaptchaToken');
     });
 
     it('rejects an empty-string token', async () => {
-      process.env['RECAPTCHA_DISABLED'] = 'false';
+      withFlag({ RECAPTCHA_DISABLED: 'false' });
       expect(await errorsFor(login({ recaptchaToken: '' }))).toContain('recaptchaToken');
     });
   });
 
   it('is read per request, not captured when the class is first evaluated', async () => {
-    // ConfigModule copies the validated environment into process.env during forRoot(), which runs
-    // AFTER these DTO classes are evaluated. A decorator argument computed at import time would
-    // never see the schema's default; a ValidateIf callback does.
-    process.env['RECAPTCHA_DISABLED'] = 'false';
+    // A decorator argument is computed when the class is imported; a ValidateIf callback, at each request.
+    withFlag({ RECAPTCHA_DISABLED: 'false' });
     expect(await errorsFor(login())).toContain('recaptchaToken');
 
-    process.env['RECAPTCHA_DISABLED'] = 'true';
+    withFlag({ RECAPTCHA_DISABLED: 'true' });
     expect(await errorsFor(login())).not.toContain('recaptchaToken');
   });
 });

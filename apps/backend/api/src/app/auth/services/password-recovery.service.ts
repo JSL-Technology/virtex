@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThan } from 'typeorm';
 import * as crypto from 'crypto';
-import ms from 'ms';
 import { UserStatus } from '@virtex/shared/types';
 import { saveIdentity } from '../../users/persistence/identity-writes';
 import { User } from '../../users/entities/user.entity/user.entity';
@@ -73,13 +72,13 @@ export class PasswordRecoveryService {
   private async issueResetToken(user: User): Promise<void> {
     const rawToken = crypto.randomBytes(32).toString('base64url');
     const tokenHash = hashOpaqueToken(rawToken);
-    const expirationTime = AuthConfig.JWT_RESET_PASSWORD_EXPIRATION;
+    const lifetime = AuthConfig.PASSWORD_RESET_LIFETIME;
     if (!user.security) user.security = new UserSecurity();
     user.security.passwordResetToken = tokenHash;
-    user.security.passwordResetExpires = new Date(Date.now() + this.convertToMs(expirationTime));
+    user.security.passwordResetExpires = new Date(Date.now() + lifetime);
     await saveIdentity(this.userRepository.manager, user);
 
-    await this.mailService.sendPasswordResetEmail(user, rawToken, expirationTime);
+    await this.mailService.sendPasswordResetEmail(user, rawToken, lifetime);
   }
 
   async resetPassword(resetPasswordDto: ResetPasswordDto): Promise<User> {
@@ -240,13 +239,5 @@ export class PasswordRecoveryService {
 
   private async simulateDelay() {
     return new Promise((resolve) => setTimeout(resolve, AuthConfig.SIMULATED_DELAY_MS));
-  }
-
-  private convertToMs(time: string): number {
-    const value = ms(time as ms.StringValue);
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-      throw new Error(`Invalid duration: ${time}`);
-    }
-    return value;
   }
 }

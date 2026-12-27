@@ -1,10 +1,9 @@
 
 import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import ms from 'ms';
 import * as crypto from 'crypto';
 import * as ipaddr from 'ipaddr.js';
 import * as jwt from 'jsonwebtoken';
@@ -12,7 +11,7 @@ import { KeyManagementService } from './key-management.service';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
-import { AuthConfig } from '../auth.config';
+import { AuthConfig, tokenLifetime } from '../auth.config';
 import { AuthenticatedUser } from '../../security/principal';
 import { permissionsIn, rolesIn } from '../../roles/contracts/role-scope.contract';
 import { GeoService } from '../../geo/geo.service';
@@ -24,7 +23,7 @@ import { SecurityAnalysisService } from './security-analysis.service';
 export class TokenService {
   constructor(
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     @InjectRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
     private readonly geoService: GeoService,
@@ -44,9 +43,7 @@ export class TokenService {
   // codebase, and it serialised as `iv:ct:tag` while `CryptoUtil` serialised as `iv:tag:ct` — with
   // both of them writing `refresh_tokens.encrypted_ip`. One column, two unreadable formats.
   //
-  // The placeholder check moved to `env.validation.ts`, where it runs at boot for all nine
-  // cryptographic secrets instead of two, and where it is not gated on `NODE_ENV === 'production'`
-  // (a deny-list that skipped the check for every other value, including an unset one).
+  // A placeholder in place of a secret is refused where each one is declared (`config/variables`).
 
   private maskIp(ip?: string): string | undefined {
     if (!ip) return undefined;
@@ -108,7 +105,7 @@ export class TokenService {
     ipAddress?: string,
     userAgent?: string,
     rememberMe = false,
-    options: { sessionId?: string; replaces?: string; refreshExpirationOverride?: string } = {},
+    options: { sessionId?: string; replaces?: string } = {},
   ) {
     // The session's own facts, read from the server — never from whatever the caller passed.
     //
@@ -177,21 +174,15 @@ export class TokenService {
 
     // "Remember me" must widen the DB row's expiry too, not just the cookie, otherwise the
     // server-side record expires while the browser still holds a usable cookie.
-    let refreshExpiration =
-      options.refreshExpirationOverride ??
-      (rememberMe
-        ? AuthConfig.JWT_REFRESH_REMEMBER_ME_EXPIRATION
-        : AuthConfig.JWT_REFRESH_EXPIRATION);
+    let refreshLifetime = rememberMe ? AuthConfig.REFRESH_LIFETIME_REMEMBERED : AuthConfig.REFRESH_LIFETIME;
 
-    let expirationDate = new Date(Date.now() + ms(refreshExpiration as ms.StringValue));
+    let expirationDate = new Date(Date.now() + refreshLifetime);
 
     // An impersonation lives for a fixed window counted from when it BEGAN, not from the last
     // rotation: rotating every fifteen minutes must not keep extending it.
     if (facts.impersonatorId) {
-      const windowMs = ms(AuthConfig.IMPERSONATION_SESSION_DURATION as ms.StringValue);
-      expirationDate = new Date(facts.openedAt.getTime() + windowMs);
-      const remainingMs = Math.max(expirationDate.getTime() - Date.now(), 1000);
-      refreshExpiration = `${Math.ceil(remainingMs / 1000)}s`;
+      expirationDate = new Date(facts.openedAt.getTime() + AuthConfig.IMPERSONATION_LIFETIME);
+      refreshLifetime = Math.max(expirationDate.getTime() - Date.now(), 1000);
     }
 
     // H9: masked IP is what we display; the encrypted copy exists only for incident forensics
@@ -207,13 +198,13 @@ export class TokenService {
     const familyId = options.sessionId ?? rowId;
 
     const payloadWithSession: JwtPayload = { ...payload, sessionId: familyId };
-    const accessToken = this.getJwtToken(payloadWithSession, AuthConfig.JWT_ACCESS_EXPIRATION);
+    const accessToken = this.getJwtToken(payloadWithSession, AuthConfig.ACCESS_TOKEN_LIFETIME);
 
     const refreshTokenPayload = { ...payload, jti: rowId, sessionId: familyId };
     const refreshToken = this.getJwtToken(
       refreshTokenPayload,
-      refreshExpiration,
-      this.configService.getOrThrow('JWT_REFRESH_SECRET')
+      refreshLifetime,
+      this.config.get('JWT_REFRESH_SECRET')
     );
 
     const refreshTokenRecord = this.refreshTokenRepository.create({
@@ -292,15 +283,13 @@ export class TokenService {
     };
   }
 
-  getJwtToken(payload: JwtPayload, expiresIn?: string, secret?: string) {
+  getJwtToken(payload: JwtPayload, lifetime = AuthConfig.ACCESS_TOKEN_LIFETIME, secret?: string) {
     // H-05 FIX: Access tokens use RS256 with kid for key rotation support (OWASP JWT Cheat Sheet;
     // NIST SP 800-57). Special-purpose tokens (refresh, 2FA, preverify) keep HS256 with their own secrets.
     if (secret) {
       return this.jwtService.sign(payload, {
         secret,
-        // `jsonwebtoken` types this as its `StringValue` template literal rather than `string`;
-        // the value is always a duration string like '15m'.
-        expiresIn: (expiresIn || AuthConfig.JWT_ACCESS_EXPIRATION) as `${number}m`,
+        expiresIn: tokenLifetime(lifetime),
         algorithm: 'HS256',
         issuer: 'virtex-api',
         audience: 'virtex-web',
@@ -310,10 +299,8 @@ export class TokenService {
     // Use jsonwebtoken directly to avoid @nestjs/jwt picking the module-level
     // `secret` (HS256) over the `privateKey` we pass (RS256).
     const { kid, privateKey } = this.keyManagementService.getActiveKey();
-    // Cast required: ms() types expect StringValue (template literal), not string
-    const expSeconds = Math.floor((ms as (v: string) => number)(expiresIn || AuthConfig.JWT_ACCESS_EXPIRATION) / 1000);
     return jwt.sign(payload as object, privateKey, {
-      expiresIn: expSeconds,
+      expiresIn: tokenLifetime(lifetime),
       algorithm: 'RS256',
       keyid: kid,
       issuer: 'virtex-api',

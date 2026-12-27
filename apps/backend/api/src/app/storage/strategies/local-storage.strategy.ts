@@ -1,11 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Readable } from 'stream';
 import { StorageService, StoredFileStream, storageUnavailable } from '../storage.service';
 import { NotFoundError } from '../../i18n/localized.exception';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 
 /** Where uploads used to go: inside the source tree, under a folder a static server published. */
 const LEGACY_UPLOAD_DIR = path.join('apps', 'backend', 'api', 'public', 'uploads');
@@ -20,7 +19,7 @@ const LEGACY_UPLOAD_DIR = path.join('apps', 'backend', 'api', 'public', 'uploads
  * all: an object is read through `getStream`, behind the API's permission checks, or through a
  * signed link (`StorageLinks`).
  *
- * A deployment cannot use this driver: `env.validation.ts` admits `local` only in development and
+ * A deployment cannot use this driver: the declaration of `STORAGE_DRIVER` admits `local` only in development and
  * test, and the constructor refuses as well, should anything ever build it by hand.
  */
 @Injectable()
@@ -29,15 +28,15 @@ export class LocalStorageStrategy extends StorageService {
   /** Absolute, resolved once. */
   readonly root: string;
 
-  constructor(configService: ConfigService) {
+  constructor(config: Environment) {
     super();
-    if (!isDevLikeEnvironment()) {
+    if (!config.devLike) {
       throw new Error(
         'The local storage driver keeps files on this container only and is for development and tests. ' +
           'Set STORAGE_DRIVER=s3 with AWS_S3_BUCKET_NAME and AWS_REGION.',
       );
     }
-    this.root = path.resolve(configService.get<string>('STORAGE_LOCAL_DIR') ?? 'tmp/storage');
+    this.root = path.resolve(config.get('STORAGE_LOCAL_DIR'));
     fs.mkdirSync(this.root, { recursive: true });
     this.warnAboutLegacyUploads();
   }

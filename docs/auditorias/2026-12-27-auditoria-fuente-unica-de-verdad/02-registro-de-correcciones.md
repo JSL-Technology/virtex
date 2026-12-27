@@ -464,3 +464,63 @@ Al mover el catálogo de permisos, `verify:screen-permissions` siguió leyendo l
 **Para la sesión de Contabilidad**
 - El asiento contabilizado solo se avisa cuando pasa por aprobación, y desde dentro de su transacción.
 - Los mensajes `job-status` e `import-*` ya tienen tipo, y ninguna pantalla los escucha.
+
+## FU-24, FU-25 y FU-26 · La configuración
+
+**Al ir a corregirlo apareció más.** Leer una variable fuera del esquema era lo de menos. Lo que se lee al cargar un módulo se leía antes de abrir el archivo `.env`, así que escribirlo ahí no hacía nada.
+
+| Lo que se escribía | Qué pasaba de verdad |
+|---|---|
+| Los límites de intentos de 13 rutas, los precios y las pruebas gratuitas de los planes, la política de extensiones, en `.env` | Nada: valía el número del código, y nadie lo decía |
+| `JWT_RESET_PASSWORD_EXPIRATION=1h30m` | El enlace duraba hora y media, y el correo decía «1 minuto» |
+| `CORS_ORIGIN` con una barra al final | Ese origen no coincidía con ninguno, en silencio |
+| `RECAPTCHA_DISABLED=1`, `no` o `TRUE` | El programa adivinaba |
+| `MARKETPLACE_SIGNING_KEYS` o las llaves retiradas mal escritas | Una línea en el registro, y se seguía sin ellas |
+| `X=`, tal como viene en el ejemplo copiado | Unas 20 variables que tienen valor por omisión impedían arrancar |
+| `PLUGIN_CPU_PERCENTAGE` | No limitaba nada |
+| `JWT_2FA_TEMP_SECRET` | Era obligatoria en todo despliegue, y nadie la leía |
+
+Además, el correo de alta anunciaba un plazo (cinco minutos) y su enlace duraba otro (quince). `.env.example` ofrecía 6 variables que nadie lee, callaba 35 y daba dos precios que no eran los del código. La conexión a la base estaba escrita tres veces, y la de las migraciones caía a `localhost` y `postgres` también en producción. Y `seed.ts` era un segundo arranque sin uso, con una conexión sin cifrar.
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Llevar las cuarenta variables al esquema habría dejado los valores por omisión escritos en cada lectura, y el ejemplo escrito a mano. Se rehízo entera: una variable se declara una vez y quien la lee la recibe ya convertida.
+- *¿Quién es el dueño?* `config/variables/`: la forma, para qué sirve, el valor por omisión y qué se rechaza fuera de desarrollo.
+- *¿Qué impide que vuelva?* El compilador. Un nombre sin declarar no compila, y al leer no se puede dar otro valor por omisión.
+- *¿Se puede desplegar sin parar?* Sí, menos la variable sobrante: la versión anterior no arranca sin ella. Se retira en dos versiones, y la publicación de la siguiente falla si sigue ahí.
+
+**Qué cambió**
+- El entorno se lee una vez, en `config/environment.ts`. Una duración llega en milisegundos, una lista como lista y un sí o no como booleano.
+- Un valor mal escrito impide arrancar, y el mensaje dice qué variable es y qué se esperaba. El valor de un secreto no se repite nunca.
+- Una variable vacía es una variable sin poner.
+- La sesión dura lo que dice `JWT_ACCESS_EXPIRATION`. `JWT_EXPIRATION_TIME` se retiró, y si un despliegue todavía la pone, el arranque avisa.
+- Cada correo dice lo que de verdad dura su enlace.
+- `.env.example` sale de las declaraciones, con `npm run docs:environment`.
+- La API, las migraciones y las herramientas se conectan a la base con la misma pieza.
+- Se fueron `@nestjs/config` y `ms`, que ya nadie usa.
+
+**Prueba**
+- `config/environment.spec.ts`, `config/variables.spec.ts` y `config/duration.spec.ts`: 200 variables, con lo que se acepta, lo que se rechaza y lo que falta en producción.
+- `mail.service.spec.ts`: «1h30m» se anuncia como 90 minutos.
+- `verify:infrastructure-environment`, con un plan real de Terraform: la API arrancaría con las 76 variables que recibe.
+
+**Lo que queda dicho.** En una base de desarrollo sin `ENCRYPTION_SECRET`, lo cifrado antes de este cambio ya no se puede leer: había dos claves de desarrollo distintas y queda una. En producción la clave es obligatoria y no cambia.
+
+**Control.** `verify:env-schema`: nadie lee `process.env` por su cuenta, ninguna variable declarada queda sin leer, `.env.example` dice lo mismo que las declaraciones, y ni el despliegue, ni el CI, ni las guías nombran una variable retirada o mal escrita.
+
+Al compilar también las herramientas, que nadie comprobaba, salió una rota: el protocolo de certificación ante la DGII pedía un servicio que ya no existe y creaba la empresa sin sus libros en la misma operación. Las dos cosas están corregidas, y `verify:verifier-types` compila ahora todo `tools/`.
+
+## FU-27 · Las versiones de los servicios
+
+**Al ir a corregirlo apareció más.** Las pruebas pedían `redis:7`, que hoy es la 7.4. La 7.1 de Amazon equivale a la 7.0 libre. Una orden que producción no tiene habría pasado todas las pruebas. La guía de despliegue, además, pedía Node 20, y el proyecto usa el 22.
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Donde se puede leer un archivo, sí: Terraform lee el suyo. Los servicios del CI y el valor por omisión de un `Dockerfile` no pueden leer nada, y se comparan.
+- *¿Quién es el dueño?* `.nvmrc`, `deploy/versions.json` (PostgreSQL y Redis, con el número de Amazon al lado) y el `Dockerfile` del motor de IA.
+- *¿Qué impide que vuelva?* El control, que lee 266 archivos: flujos del CI, imágenes, Terraform y guías.
+- *¿Se puede desplegar sin parar?* Sí. Producción ya corría estas versiones.
+
+**Qué cambió.** Las pruebas corren sobre Redis 7.0. Los dos números de VIRTEX no eran una contradicción, y ahora está escrito: el programa de escritorio se publica aparte del servidor, porque quien lo tiene instalado no se actualiza cada vez que el servidor cambia.
+
+**Prueba.** `tools/verify/toolchain-versions.test.mjs`. Las pruebas de Terraform de `foundation` y `services` pasan con las versiones leídas del archivo.
+
+**Control.** `verify:toolchain-versions`.

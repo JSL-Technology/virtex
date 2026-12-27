@@ -1,12 +1,9 @@
-import { ConfigService } from '@nestjs/config';
 import { MailTransport } from './mail-transport';
+import { environmentWith, type Variables } from '../config/testing/environment';
 
 /** The message as nodemailer would hand it to a server: the development transport serialises it. */
 describe('MailTransport', () => {
-  const config = (values: Record<string, unknown> = {}) =>
-    ({
-      get: (key: string, fallback?: unknown) => ({ MAIL_FROM_ADDRESS: 'no-reply@virtex.test', ...values })[key] ?? fallback,
-    }) as unknown as ConfigService;
+  const config = (values: Variables = {}) => environmentWith({ MAIL_FROM_ADDRESS: 'no-reply@virtex.test', ...values });
   const sent = async (transport: MailTransport, message: Parameters<MailTransport['send']>[0]) => {
     const info = (await transport.send(message)) as { message: string };
     return JSON.parse(info.message) as Record<string, unknown>;

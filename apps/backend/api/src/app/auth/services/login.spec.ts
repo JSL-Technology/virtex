@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ActiveCompanyResolver } from '../../shared/tenancy/active-company';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { UnauthorizedException } from '@nestjs/common';
@@ -22,6 +21,8 @@ import { AuthError } from '../enums/auth-error.enum';
 import { AuthException } from '../exceptions/auth.exception';
 import { AccountUnlockService } from './account-unlock.service';
 import { LockedError } from '../../i18n/localized.exception';
+import { Environment } from '../../config/environment';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * What `AuthService.login` actually promises.
@@ -96,7 +97,7 @@ describe('AuthService — sign in', () => {
         AuthService,
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: { sign: jest.fn(() => 'signed') } },
-        { provide: ConfigService, useValue: { get: jest.fn(), getOrThrow: jest.fn() } },
+        { provide: Environment, useValue: environmentWith() },
         { provide: SessionService, useValue: stub },
         { provide: SecurityAnalysisService, useValue: securityAnalysisService },
         { provide: TokenService, useValue: tokenService },

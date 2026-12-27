@@ -26,9 +26,9 @@ Three things used to make a reproducible deployment impossible:
 
 | Component  | Version | Notes |
 | ---------- | ------- | ----- |
-| Node.js    | 20.x    | Pinned by `.nvmrc` and `engines`. |
-| PostgreSQL | 16+     | `uuid-ossp` and `pgcrypto` are created by the baseline migration. |
-| Redis      | 6+      | Sessions, rate limiting, plan-limit counters, job queues. |
+| Node.js    | 22      | Stated by `.nvmrc`. |
+| PostgreSQL | 16      | Stated by `deploy/versions.json`. `uuid-ossp` and `pgcrypto` are created by the baseline migration. |
+| Redis      | 7.0     | Stated by `deploy/versions.json`, with Amazon's equivalent. Sessions, rate limiting, plan-limit counters, job queues. |
 | ClamAV     | 1.0+    | `clamd` and `freshclam`. Every file people send is scanned before it is kept (§4d). Not needed in development. |
 | pgvector   | 0.5+    | Optional. Enables duplicate-product detection by photo. |
 | Python     | 3.12    | Only for the AI engine container (`apps/ai-engine`). |
@@ -57,7 +57,7 @@ npm run migration:run
 Safe on an empty database and on one that predates the baseline: the baseline detects an existing
 schema and adopts the migration history without touching anything.
 
-`migration:run` first runs `migration:reconcile` (`tools/db/reconcile-migration-renames.mjs`). It
+`migration:run` first runs `migration:reconcile` (`tools/db/reconcile-migration-renames.ts`). It
 rewrites the recorded identity of every migration that was renamed after it shipped, as listed in
 `tools/db/migration-renames.json`, so a renamed migration is recognised as applied instead of
 running twice. It is idempotent and does nothing on an empty database. If you run TypeORM directly

@@ -18,7 +18,9 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { createReadStream, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { envValidation } from '../../apps/backend/api/src/app/config/env.validation';
+import { Environment } from '../../apps/backend/api/src/app/config/environment';
+import { isDeclared } from '../../apps/backend/api/src/app/config/variables';
+import { variables as forThePreviousVersion } from '../db/awaiting-removal.json';
 
 interface Container {
   name: string;
@@ -65,9 +67,8 @@ function secretValue(name: string): string {
 const PROGRAMS: Record<string, string[]> = {
   engine: ['apps/ai-engine/src/virtex_ai_engine/config.py'],
   migrate: [
-    'tools/db/connection.mjs',
-    'tools/db/set-role-passwords.mjs',
-    'apps/backend/api/src/app/database/data-source.ts',
+    'apps/backend/api/src/app/database/connection.ts',
+    'tools/db/set-role-passwords.ts',
   ],
 };
 
@@ -84,13 +85,14 @@ async function main(): Promise<void> {
     ...api.environment.map(({ name, value }) => [name, value]),
     ...(api.secrets ?? []).map(({ name }) => [name, secretValue(name)]),
   ]) as Record<string, string>;
-  const { error } = envValidation.validate(given, { abortEarly: false, allowUnknown: true });
-  for (const { message } of error?.details ?? []) failures.push(`The API would not start: ${message}`);
-
-  const known = new Set(Object.keys((envValidation.describe() as { keys: Record<string, unknown> }).keys));
-  // Read where they are used, by country or by the SDK, and not in the schema.
-  const elsewhere = /^(SIGNING_TRUSTED_CA_BUNDLE_[A-Z]{2}|AWS_REGION)$/;
-  for (const name of names(api)) if (!known.has(name) && !elsewhere.test(name)) failures.push(`The API does not read \`${name}\`.`);
+  try {
+    new Environment(given).assertComplete();
+  } catch (error) {
+    failures.push(`The API would not start: ${(error as Error).message}`);
+  }
+  const awaitingRemoval = new Set(forThePreviousVersion.map(({ name }) => name));
+  for (const name of names(api)) if (!isDeclared(name) && !awaitingRemoval.has(name)) failures.push(`The API does not read \`${name}\`.`);
+  for (const name of awaitingRemoval) if (!names(api).includes(name)) failures.push(`\`${name}\` is no longer given to the API: take it out of tools/db/awaiting-removal.json.`);
 
   for (const [task, files] of Object.entries(PROGRAMS)) {
     const container = containers.get(task);

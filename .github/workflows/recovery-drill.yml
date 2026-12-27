@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 30
     services:
       redis:
-        image: redis:7
+        image: redis:7.0
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"

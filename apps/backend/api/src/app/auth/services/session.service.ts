@@ -4,11 +4,10 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { Repository, LessThan, MoreThan, In } from 'typeorm';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { announce } from '../../common/events/domain-event';
-import ms from 'ms';
 import * as ipaddr from 'ipaddr.js';
 import * as crypto from 'crypto';
 import { ActionType, type ForcedSignOutCause, UserStatus } from '@virtex/shared/types';
@@ -42,7 +41,7 @@ export class SessionService extends SessionInvalidatorPort {
     @InjectRepository(UserSecurity)
     private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     private readonly userCacheService: UserCacheService,
     private readonly securityAnalysisService: SecurityAnalysisService,
     private readonly tokenService: TokenService,
@@ -67,7 +66,7 @@ export class SessionService extends SessionInvalidatorPort {
   async refreshAccessToken(token: string, ipAddress?: string, userAgent?: string) {
     try {
       const payload = this.jwtService.verify<JwtPayload & { jti?: string }>(token, {
-        secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
+        secret: this.config.get('JWT_REFRESH_SECRET'),
         issuer: 'virtex-api',
         audience: 'virtex-web',
       });
@@ -392,7 +391,7 @@ export class SessionService extends SessionInvalidatorPort {
     //  - any other session for a working day, and not past half an hour without a refresh — which
     //    is what ends the session of a tab that was closed or a laptop that went to sleep.
     const absoluteMax = current.impersonatorId
-      ? ms(AuthConfig.IMPERSONATION_SESSION_DURATION as ms.StringValue)
+      ? AuthConfig.IMPERSONATION_LIFETIME
       : current.rememberMe
         ? AuthConfig.SESSION_ABSOLUTE_MAX
         : AuthConfig.SESSION_ABSOLUTE_MAX_STANDARD;
@@ -679,7 +678,7 @@ export class SessionService extends SessionInvalidatorPort {
     let payload: JwtPayload & { jti?: string };
     try {
       payload = this.jwtService.verify<JwtPayload & { jti?: string }>(token, {
-        secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
+        secret: this.config.get('JWT_REFRESH_SECRET'),
         issuer: 'virtex-api',
         audience: 'virtex-web',
         ignoreExpiration: true,

@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { announce } from '../../../common/events/domain-event';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -24,7 +23,7 @@ import { DgiiReceptorAuthService } from './dgii-receptor-auth.service';
 import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { ecfSchemaName, isEcfType } from './dgii-xsd';
-import { isDevLikeEnvironment } from '../../../config/environment';
+import { Environment } from '../../../config/environment';
 import { loadTrustAnchors } from '../../services/certificate-trust';
 import { assessSigner, certificatesOf, dominicanSigningTime, SignerVerdict } from '../../services/signer-identity';
 import { CUSTOMER_REFUSED_DOCUMENT, CustomerRefusedDocumentEvent } from '../../../contracts/business-events/customer-answer.events';
@@ -108,7 +107,7 @@ export class DgiiReceptorService {
     private readonly builder: DgiiEventXmlBuilder,
     private readonly schema: DgiiSchemaValidatorService,
     private readonly dataSource: DataSource,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly events: EventEmitter2,
   ) {}
 
@@ -294,7 +293,7 @@ export class DgiiReceptorService {
     // `API_PUBLIC_URL` is the API's address as the outside reaches it, prefix included
     // (DEPLOYMENT.md §3, and every other link the API builds): adding `API_PREFIX` to it again
     // handed the tenant `/api/v1/api/v1/…` to register with its authority, which answers 404.
-    const publicUrl = (this.config.get<string>('API_PUBLIC_URL') ?? '').trim().replace(/\/+$/, '');
+    const publicUrl = this.config.get('API_PUBLIC_URL').trim().replace(/\/+$/, '');
     const base = RNC.test(rnc) && publicUrl ? `${publicUrl}/einvoicing/do/receptor/${rnc}` : null;
     return {
       ready,
@@ -341,7 +340,7 @@ export class DgiiReceptorService {
    * a second: O(60) memory, no clock drift between buckets.
    */
   private admit(now = Date.now()): void {
-    const limit = Number(this.config.get('RECEPTOR_GLOBAL_LIMIT_PER_MINUTE') ?? 600) || 600;
+    const limit = this.config.get('RECEPTOR_GLOBAL_LIMIT_PER_MINUTE');
     const second = Math.floor(now / 1000);
     for (const key of this.window.keys()) if (key <= second - 60) this.window.delete(key);
     let used = 0;
@@ -413,7 +412,7 @@ export class DgiiReceptorService {
       anchors: this.trustAnchors(),
       signedAt: dominicanSigningTime(tagOf(xml, 'FechaHoraFirma'), now),
       now,
-      developmentWithoutStore: isDevLikeEnvironment() && this.trustAnchors().length === 0,
+      developmentWithoutStore: this.config.devLike && this.trustAnchors().length === 0,
       allowTestCertificates: this.vault.testCertificatesAllowed(),
     });
     if (!verdict.accepted) {
@@ -425,7 +424,7 @@ export class DgiiReceptorService {
   private anchors?: forge.pki.Certificate[];
 
   private trustAnchors(): forge.pki.Certificate[] {
-    this.anchors ??= loadTrustAnchors(COUNTRY, (name) => this.config.get<string>(name));
+    this.anchors ??= loadTrustAnchors(COUNTRY, (name) => this.config.get(name));
     return this.anchors;
   }
 

@@ -11,7 +11,8 @@ import { PlanFeature } from './entities/plan-feature.entity';
 import { UsageMetric } from './entities/usage-metric.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { SaasResource } from './enums/saas-resource.enum';
-import { SAAS_FEATURE_KEYS, SAAS_PLANS, minorUnitFactor, saasBaseCurrency, type PlanConfig, type SaasFeatureKey } from './saas.config';
+import { processEnvironment } from '../config/environment';
+import { SAAS_FEATURE_KEYS, SAAS_PLANS, minorUnitFactor, type PlanConfig, type SaasFeatureKey } from './saas.config';
 import {
   SaasLimitReachedException,
   SaasFeatureNotEnabledException,
@@ -96,12 +97,13 @@ export class SaasService implements OnModuleInit {
       );
     }
 
+    const environment = processEnvironment();
     for (const pConfig of SAAS_PLANS) {
-        const monthlyPriceId = process.env[pConfig.monthlyPriceIdVar];
+        const monthlyPriceId = environment.get(pConfig.monthlyPriceIdVar);
         // Annual billing is offered only where a Stripe Price exists for it. Absent, the plan is
         // monthly-only and the client never shows the option — rather than showing a toggle that
         // fails at checkout.
-        const annualPriceId = process.env[pConfig.annualPriceIdVar];
+        const annualPriceId = environment.get(pConfig.annualPriceIdVar);
 
         // 10/10 Improvement: Use upsert for atomic plan creation/update
         await this.planRepository.upsert(
@@ -267,7 +269,7 @@ export class SaasService implements OnModuleInit {
 
   /** The platform's base currency: what a market with no local price is quoted and charged in. */
   static baseCurrency(): string {
-    return saasBaseCurrency();
+    return processEnvironment().get('SAAS_BASE_CURRENCY');
   }
 
   /** The configured amount for a plan in a currency, in that currency's minor units. */

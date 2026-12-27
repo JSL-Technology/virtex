@@ -10,6 +10,7 @@ import { KeyManagementService } from './key-management.service';
 import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { AuthConfig } from '../auth.config';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * "Remember me", and what happens when a session is left alone — against Postgres, because both
@@ -52,7 +53,7 @@ describeWithDb('remembered and ordinary sessions', () => {
     });
     await ds.initialize();
 
-    keys = new KeyManagementService({ get: () => undefined } as never);
+    keys = new KeyManagementService(environmentWith());
     keys.onModuleInit();
 
     org = await ds.getRepository(Organization).save({ legalName: `KIND ${unique()}` } as Organization);

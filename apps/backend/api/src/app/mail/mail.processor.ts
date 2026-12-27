@@ -1,6 +1,6 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { Job } from 'bullmq';
 import { createHash } from 'crypto';
 import { I18nService } from '../i18n/i18n.service';
@@ -24,7 +24,7 @@ export class MailProcessor extends WorkerHost {
     private readonly renderer: MailRenderer,
     private readonly transport: MailTransport,
     private readonly i18n: I18nService,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {
     super();
   }
@@ -36,7 +36,7 @@ export class MailProcessor extends WorkerHost {
    */
   private fromFor(name: string | null | undefined): string | undefined {
     const clean = name?.replace(/["<>\\\r\n]/g, '').trim();
-    const address = this.config.get<string>('MAIL_FROM_ADDRESS');
+    const address = this.config.get('MAIL_FROM_ADDRESS');
     if (!clean || !address) return undefined;
     return `"${clean}" <${address}>`;
   }

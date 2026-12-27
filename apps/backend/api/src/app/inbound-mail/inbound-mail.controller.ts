@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { INBOUND_MAIL_PURPOSES, InboundMailPurpose, InboundMessageStatus, type Permission } from '@virtex/shared/types';
@@ -53,7 +53,7 @@ function requirePermission(user: AuthenticatedUser, permission: Permission): voi
 export class InboundMailController {
   constructor(
     private readonly inbound: InboundMailService,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   /**
@@ -67,7 +67,7 @@ export class InboundMailController {
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 300, ttl: 60_000 } })
   async webhook(@Headers('x-virtex-signature') signature: string | undefined, @Req() req: unknown) {
-    const secret = this.config.get<string>('INBOUND_MAIL_WEBHOOK_SECRET') ?? '';
+    const secret = this.config.get('INBOUND_MAIL_WEBHOOK_SECRET') ?? '';
     const rawBody = (req as { rawBody?: Buffer }).rawBody;
     if (!secret || !Buffer.isBuffer(rawBody) || !verifySignature(secret, signature, rawBody)) {
       throw new UnauthorizedError('inbound_mail.invalid_signature');

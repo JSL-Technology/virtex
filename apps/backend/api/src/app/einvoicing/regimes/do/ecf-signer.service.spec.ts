@@ -3,6 +3,7 @@ import { join } from 'path';
 import { CertificateVaultService } from '../../services/certificate-vault.service';
 import { EcfSignerService } from './ecf-signer.service';
 import { compactXml } from './xml-whitespace';
+import { environmentWith } from '../../../config/testing/environment';
 
 /**
  * The DGII signing profile as its own documents fix it (*Firmado de e-CF*; *Descripción Técnica
@@ -11,7 +12,7 @@ import { compactXml } from './xml-whitespace';
  */
 describe('EcfSignerService', () => {
   const FIXTURES = join(__dirname, '../../../../../../../../tools/fixtures/signing-certificates');
-  const vault = new CertificateVaultService({ get: () => undefined } as never);
+  const vault = new CertificateVaultService(environmentWith());
   const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
   const signer = new EcfSignerService();
 

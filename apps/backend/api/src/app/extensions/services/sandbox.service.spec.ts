@@ -1,10 +1,7 @@
-// Set before anything reads it: signing keys are resolved lazily on first use, and this guarantees
-// the ephemeral-key path regardless of test-file ordering within a worker.
-process.env.ALLOW_EPHEMERAL_PLUGIN_KEYS = 'true';
-
 import { SandboxService } from './sandbox.service';
 import { PluginAdmissionService } from './plugin-admission.service';
 import { SigningKeyProvider } from './signing-key.provider';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * These prove the security envelope, not just that code runs: a bad signature is refused, an
@@ -20,11 +17,7 @@ describe('SandboxService', () => {
   const validSbom = { bomFormat: 'CycloneDX', specVersion: '1.4', components: [] };
 
   beforeAll(() => {
-    // The validated configuration, as the schema would hand it over: ephemeral signing keys are
-    // a development-only switch and `ConfigService` is where a service reads one.
-    const config = {
-      get: (name: string) => ({ ALLOW_EPHEMERAL_PLUGIN_KEYS: true, PLUGIN_DAST_MODE: 'best-effort' })[name],
-    } as never;
+    const config = environmentWith({ ALLOW_EPHEMERAL_PLUGIN_KEYS: 'true', PLUGIN_DAST_MODE: 'best-effort' });
     keys = new SigningKeyProvider(config);
     admission = new PluginAdmissionService(keys, config);
     sandbox = new SandboxService(keys);

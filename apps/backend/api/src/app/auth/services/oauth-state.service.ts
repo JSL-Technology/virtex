@@ -1,9 +1,8 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { HttpResponse as Response, HttpRequest as Request } from '../../common/http/http.types';
 import * as crypto from 'crypto';
 import { BadRequestError } from '../../i18n/localized.exception';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 
 /**
  * The payload carried across the OAuth/OIDC redirect handshake. It never touches the
@@ -41,7 +40,7 @@ const TX_TTL_MS = 5 * 60 * 1000; // 5 minutes — generous enough for the IdP ro
 export class OauthStateService implements OnModuleInit {
   private key!: Buffer;
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly config: Environment) {}
 
   onModuleInit(): void {
     // A dedicated secret, and only the dedicated secret.
@@ -52,14 +51,14 @@ export class OauthStateService implements OnModuleInit {
     // from the same material as everything else. A separation that disappears when nobody
     // configures it is not a separation. The variable is required by the schema outside
     // development, so this is now simply what it says.
-    const secret = this.configService.get<string>('OAUTH_STATE_SECRET');
-    const salt = this.configService.getOrThrow<string>('AUTH_SALT');
+    const secret = this.config.get('OAUTH_STATE_SECRET');
+    const salt = this.config.get('AUTH_SALT');
 
     if (!secret) {
       // The project's allow-list, not `=== 'production'`: a deployment whose NODE_ENV was
       // anything else — `staging`, a typo, or unset — keyed its OAuth state from a literal
       // written on the next line.
-      if (!isDevLikeEnvironment()) {
+      if (!this.config.devLike) {
         throw new Error('FATAL: OAUTH_STATE_SECRET is required outside development/test.');
       }
       this.key = crypto.scryptSync('dev-oauth-state-secret', salt, 32);
@@ -72,7 +71,7 @@ export class OauthStateService implements OnModuleInit {
     // The project's allow-list, like the secret above and like `CookieService`. With the deny-list
     // a deployment whose NODE_ENV was misspelled served the OAuth transaction cookie unprefixed
     // and without `Secure`.
-    const isDeployment = !isDevLikeEnvironment();
+    const isDeployment = !this.config.devLike;
     // __Host- prefix in production pins the cookie to the exact host with Secure + path=/,
     // but __Host- forbids a Path other than '/'. We need a scoped path, so use __Secure-.
     return isDeployment ? '__Secure-oauth_tx' : 'oauth_tx';
@@ -146,7 +145,7 @@ export class OauthStateService implements OnModuleInit {
 
   /** Persist the transaction in the encrypted httpOnly cookie. */
   setTransactionCookie(res: Response, tx: OauthTransaction): void {
-    const isDeployment = !isDevLikeEnvironment();
+    const isDeployment = !this.config.devLike;
     res.cookie(this.cookieName(), this.seal(tx), {
       httpOnly: true,
       secure: isDeployment,
@@ -171,7 +170,7 @@ export class OauthStateService implements OnModuleInit {
 
   /** Remove the transaction cookie after the handshake completes (success or failure). */
   clearTransactionCookie(res: Response): void {
-    const isDeployment = !isDevLikeEnvironment();
+    const isDeployment = !this.config.devLike;
     res.clearCookie('__Secure-oauth_tx', { path: '/api/v1/auth', secure: true });
     res.clearCookie('oauth_tx', { path: '/api/v1/auth', secure: isDeployment });
   }

@@ -1,5 +1,6 @@
 import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { FiscalSubmissionReconciler, reconcilerConcurrency } from './fiscal-submission.reconciler';
+import { useEnvironment } from '../../config/testing/environment';
 
 /**
  * The reconciler's pass for one company (audit 2026-12-13, A-03 and F-02): it reads batch after
@@ -62,11 +63,11 @@ describe('FiscalSubmissionReconciler.reconcileTenant', () => {
 });
 
 describe('reconcilerConcurrency', () => {
+  const inProcess = useEnvironment();
   it('is four by default, configurable, and bounded', () => {
-    expect(reconcilerConcurrency(undefined)).toBe(4);
-    expect(reconcilerConcurrency('8')).toBe(8);
-    expect(reconcilerConcurrency('500')).toBe(16);
-    expect(reconcilerConcurrency('0')).toBe(4);
-    expect(reconcilerConcurrency('x')).toBe(4);
+    expect(reconcilerConcurrency()).toBe(4);
+    inProcess({ FISCAL_RECONCILE_CONCURRENCY: '8' });
+    expect(reconcilerConcurrency()).toBe(8);
+    for (const written of ['500', '0', 'x']) expect(() => inProcess({ FISCAL_RECONCILE_CONCURRENCY: written }).assertComplete()).toThrow(/FISCAL_RECONCILE_CONCURRENCY/);
   });
 });

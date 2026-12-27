@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../../config/environment';
 import axios, { AxiosError } from 'axios';
 import { FiscalTransmissionResult } from '../fiscal-regime.types';
 import { externalEffectAllowed, ExternalEffect } from '../../../config/external-effects';
@@ -34,7 +34,7 @@ export class PacProvider {
   private readonly agent = publicOnlyHttpsAgent();
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly targets: TransmissionConfigService,
   ) {}
 
@@ -64,7 +64,7 @@ export class PacProvider {
           httpsAgent: this.agent,
           maxRedirects: 0,
           maxContentLength: 5 * 1024 * 1024,
-          timeout: Number(this.config.get<string>('PAC_TIMEOUT_MS') ?? 30_000),
+          timeout: this.config.get('EINVOICE_TIMEOUT_MS'),
         },
       );
 

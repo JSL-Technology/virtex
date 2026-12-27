@@ -1,7 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 
 interface KeyEntry {
   kid: string;
@@ -38,12 +37,12 @@ export class KeyManagementService implements OnModuleInit {
   private readonly keys = new Map<string, KeyEntry>();
   private activeKid!: string;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: Environment) {}
 
   onModuleInit(): void {
-    const privateKeyPem = this.normalizePem(this.config.get<string>('RS_PRIVATE_KEY'));
-    const publicKeyPem = this.normalizePem(this.config.get<string>('RS_PUBLIC_KEY'));
-    const kid = this.config.get<string>('RS_KEY_ID', 'key-1');
+    const privateKeyPem = this.normalizePem(this.config.get('RS_PRIVATE_KEY'));
+    const publicKeyPem = this.normalizePem(this.config.get('RS_PUBLIC_KEY'));
+    const kid = this.config.get('RS_KEY_ID');
 
     if (privateKeyPem && publicKeyPem) {
       this.assertKeyPairMatches(privateKeyPem, publicKeyPem, kid);
@@ -56,7 +55,7 @@ export class KeyManagementService implements OnModuleInit {
       return;
     }
 
-    if (!isDevLikeEnvironment()) {
+    if (!this.config.devLike) {
       throw new Error(
         'FATAL: RS_PRIVATE_KEY and RS_PUBLIC_KEY must be set outside development/test for RS256 JWT signing.',
       );
@@ -111,19 +110,7 @@ export class KeyManagementService implements OnModuleInit {
   }
 
   private loadRetiredKeys(): void {
-    const raw = this.config.get<string>('RS_RETIRED_PUBLIC_KEYS');
-    if (!raw?.trim()) return;
-
-    let parsed: Record<string, string>;
-    try {
-      parsed = JSON.parse(raw);
-    } catch (error) {
-      throw new Error(
-        `FATAL: RS_RETIRED_PUBLIC_KEYS is not valid JSON (expected {"kid":"PEM"}): ${(error as Error).message}`,
-      );
-    }
-
-    for (const [kid, pem] of Object.entries(parsed)) {
+    for (const [kid, pem] of Object.entries(this.config.get('RS_RETIRED_PUBLIC_KEYS') ?? {})) {
       const publicKey = this.normalizePem(pem);
       if (!publicKey) continue;
       if (this.keys.has(kid)) {

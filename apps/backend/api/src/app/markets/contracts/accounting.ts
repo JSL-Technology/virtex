@@ -1,3 +1,5 @@
+import type { TextVariableName } from '../../config/variables';
+
 /**
  * What a market adds to, or requires of, the starting chart of accounts.
  *
@@ -172,7 +174,7 @@ export interface OfficialRateFeed {
    */
   readonly maxDailyChange: number | null;
   /** The environment variable holding the credential the publisher requires, where it requires one. */
-  readonly credentialEnv: string | null;
+  readonly credentialEnv: TextVariableName | null;
   /**
    * Where the format the parser reads was established. A feed whose format comes from the
    * publisher's documentation starts in shadow — it fetches and compares, and writes nothing — until

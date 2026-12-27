@@ -2,7 +2,6 @@ import type { TenderMethod } from '@virtex/shared/types';
 import { randomUUID, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ConfigService } from '@nestjs/config';
 import { EcfOfflineProfile, buildTillEcf, ecfSchemaName, signTillEcf } from '@virtex/shared/ecf';
 import { netTenders, percentageOf, roundAmount, sumAmounts } from '@virtex/shared/money';
 import { OfflineSigningKit, createDeviceKeyPair, deviceKeyFingerprint, devicePublicKey, internalNumberOf, openSigningKey } from '@virtex/shared/offline-signing';
@@ -39,6 +38,7 @@ import { PosReturnsService } from './pos/pos-returns.service';
 import { PosService } from './pos/pos.service';
 import { PosSigningDevicesService } from './pos/pos-signing-devices.service';
 import { GoodsOfSaleService } from './sales/services/goods-of-sale.service';
+import { environmentWith } from './config/testing/environment';
 
 type Settlement = Array<{ method: TenderMethod; amount: number }>;
 
@@ -86,7 +86,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   let answer: () => Promise<unknown>;
   let audited: Array<{ entity: string; after: Record<string, unknown> }> = [];
 
-  const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService);
+  const vault = new CertificateVaultService(environmentWith());
   const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
   const signer = new EcfSignerService();
   const schema = new DgiiSchemaValidatorService();

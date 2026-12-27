@@ -1,5 +1,5 @@
 import type { FastifyRequest } from 'fastify';
-import type { ConfigService } from '@nestjs/config';
+import type { Environment } from '../../config/environment';
 import { MCP_SCOPES } from '@virtex/shared/types';
 
 /**
@@ -7,14 +7,14 @@ import { MCP_SCOPES } from '@virtex/shared/types';
  * API_PUBLIC_URL when set (it should be, in production), else the request's own origin as the
  * proxy reports it (`trustProxy` decides whether X-Forwarded-* is believed).
  */
-export function publicOrigin(config: ConfigService, request: Pick<FastifyRequest, 'protocol' | 'hostname'> & { host?: string }): string {
-  const configured = config.get<string>('API_PUBLIC_URL')?.trim();
+export function publicOrigin(config: Environment, request: Pick<FastifyRequest, 'protocol' | 'hostname'> & { host?: string }): string {
+  const configured = config.get('API_PUBLIC_URL')?.trim();
   if (configured) return new URL(configured).origin;
   return `${request.protocol}://${request.host ?? request.hostname}`;
 }
 
-export function apiBase(config: ConfigService, request: Parameters<typeof publicOrigin>[1]): string {
-  return `${publicOrigin(config, request)}/${(config.get<string>('API_PREFIX') ?? 'api/v1').replace(/^\/|\/$/g, '')}`;
+export function apiBase(config: Environment, request: Parameters<typeof publicOrigin>[1]): string {
+  return `${publicOrigin(config, request)}/${config.get('API_PREFIX').replace(/^\/|\/$/g, '')}`;
 }
 
 /** The OAuth metadata, from one origin. */

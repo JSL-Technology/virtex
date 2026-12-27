@@ -7,6 +7,7 @@ import { processIsEnding } from '../../shared/process/ending';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
+import { processEnvironment } from '../../config/environment';
 import { externalEffectAllowed, ExternalEffect } from '../../config/external-effects';
 import { DueCursor, FiscalSubmissionService, foundAuthorityUnreachable } from './fiscal-submission.service';
 import { OwedBacklog, RECOVERY_PROBES, RecoveryGate } from './contingency-recovery';
@@ -22,10 +23,7 @@ const BATCH = 50;
  */
 const PASS_BUDGET_MS = 4 * 60 * 1000 + 30 * 1000;
 /** Companies reconciled at once: each on its own connection (see `forEachTenant`). */
-export function reconcilerConcurrency(raw = process.env.FISCAL_RECONCILE_CONCURRENCY): number {
-  const parsed = Number.parseInt(raw ?? '', 10);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 16) : 4;
-}
+export const reconcilerConcurrency = (): number => processEnvironment().get('FISCAL_RECONCILE_CONCURRENCY');
 
 /**
  * Transmits what the after-commit attempt did not, and asks for the verdicts still outstanding
