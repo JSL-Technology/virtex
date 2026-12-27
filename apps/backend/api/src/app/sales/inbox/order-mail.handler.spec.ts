@@ -5,6 +5,7 @@ import { AiAssistContent } from '../../contracts/ai/ai-assist.contract';
 import { UploadInspector } from '../../common/uploads/upload-inspector';
 import { sampleExe, sampleHeic, sampleHtml, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { findOneOverCompanies, testCompany } from '../../organizations/contracts/testing/company-double';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const message: InboundMailMessage = {
@@ -35,7 +36,8 @@ const catalogue = [
 ];
 
 function build(customers: unknown[], items: Array<{ description: string; code: string | null; quantity: number; unit: string | null }>, isOrder = true) {
-  const dataSource = fakeTenantDataSource();
+  // The Dominican company the mailbox belongs to: the quote is dated on its calendar.
+  const dataSource = fakeTenantDataSource({ findOne: findOneOverCompanies(testCompany('org-1')) });
   const query = jest.fn().mockResolvedValueOnce(customers).mockResolvedValueOnce(catalogue);
   (dataSource as unknown as { query: unknown }).query = query;
   const ai = {

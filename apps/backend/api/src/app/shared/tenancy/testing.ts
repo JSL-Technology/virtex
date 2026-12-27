@@ -20,8 +20,9 @@ type TestDataSource = DataSource & {
  * runner accepts the tenant setting and records it, without a database.
  *
  * `manager` is what the subject reads and writes through — outside a unit of work, inside one (the
- * runner's), and inside a transaction, which runs `work` on it. Without one, reads find nothing: a
- * company with no market stated, no settings. `lifecycle` is what `isInitialized` answers: a test
+ * runner's), and inside a transaction, which runs `work` on it. Without one, reads find nothing — no
+ * company either, and a subject acting for one then reports it missing: a test whose subject reads
+ * its company gives it one (`findOneOverCompanies(testCompany(id))`, `organizations/contracts/testing`). `lifecycle` is what `isInitialized` answers: a test
  * of a shutdown flips it while its subject runs.
  */
 export function fakeTenantDataSource(manager: TestManager = {}, lifecycle: { initialized: boolean } = { initialized: true }): TestDataSource {

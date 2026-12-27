@@ -71,7 +71,7 @@ async function readBill(item: BillCaptureCase): Promise<ExtractedBill> {
 }
 
 async function askCopilot(item: CopilotCase) {
-  const harness = evalCopilot(gateway, item.tools, item.draftTool);
+  const harness = evalCopilot(gateway, item);
   const user = evalUser(item.language);
   const conversation = await harness.copilot.create(user);
   let text = '';

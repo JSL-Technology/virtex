@@ -2033,3 +2033,41 @@ compliance/fiscal-report-filings.service.ts:102   (SELECT o."created_at"::date F
   empresa. Se corrigen en F-34.
 
 Estado: I · P · PG. Pendiente: CI.
+
+## F-34 · Tres suites y el evaluador de IA probaban contra una base sin empresa
+
+**Evidencia.** En `b694b67a`, `product-vision.service.spec` (5 pruebas), `order-mail.handler.spec` (3) y
+`ai-evaluation/harness.spec` (1) fallaban con:
+
+```
+NotFoundError: organizations.organization_with_id_not_found
+  at existingCompanyOf (src/app/organizations/contracts/company.contract.ts:30:28)
+  at organizationMarket (src/app/organizations/contracts/market.contract.ts:21:24)
+```
+
+Pasan en `1b947dea` y fallan desde L-9 (`fadb7d01`) y L-9b, cuando los lectores dejaron de tratar una
+empresa ausente como «sin mercado» y empezaron a informarlo. `fakeTenantDataSource` no encuentra nada
+salvo que la prueba le dé el `findOne`, y su comentario seguía describiendo la regla vieja («a company
+with no market stated»).
+
+El mismo doble construye el copiloto de `npm run ai:eval` (`ai-evaluation/harness.ts`), así que la
+evaluación real fallaba en **todos** sus casos de copiloto. Al cerrar L-9 di la verificación por
+hecha sin haber corrido estas suites, que no usan la base de datos.
+
+**Corrección de raíz.**
+
+- `organizations/contracts/testing/company-double.ts` está junto al contrato que sustituye
+  (`companyOf`):
+  - `testCompany(id, hechos)` es una empresa en un mercado (DO salvo que se diga otro), con la zona de
+    ese mercado (`marketTimeZone`) y su día de apertura;
+  - `findOneOverCompanies(...)` responde a `findOne(Organization, { where: { id } })` con esas empresas,
+    y a cualquier otra entidad con nada.
+- Las dos suites le dan a su doble la empresa para la que actúan.
+- El evaluador recibe el caso entero (`evalCopilot(gateway, item)`), y su base contiene la empresa del
+  caso, con el país y la lengua de los libros del caso.
+- El comentario de `fakeTenantDataSource` describe la regla actual y remite al doble.
+- La frontera de módulos no cambia (674 = línea base): el doble se publica en `contracts/`.
+
+**Pruebas.** Las tres suites: 24/24. `tsc` de los specs (incluye `ai-evaluation.eval.ts`): 0.
+
+Estado: I · P. Pendiente: CI.
