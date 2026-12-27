@@ -1,8 +1,9 @@
+import { assertAccountsServe } from '../contracts/accounting/account-purposes';
 import { LEDGER_STATUS_VALUES } from '../contracts/accounting/ledger-statuses.contract';
 
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, EntityManager, In, Repository } from 'typeorm';
+import { Between, EntityManager, Repository } from 'typeorm';
 import { Budget } from './entities/budget.entity';
 import { BudgetLineDto, CopyBudgetDto, CreateBudgetDto } from './dto/create-budget.dto';
 import { BudgetVarianceQueryDto } from './dto/budget-variance.dto';
@@ -326,12 +327,7 @@ export class BudgetsService {
       if (seen.has(k)) throw new BadRequestError('budgets.duplicate_line');
       seen.add(k);
     }
-    const ids = [...new Set(lines.map((line) => line.accountId))];
-    if (ids.length === 0) return;
-    const accounts = await manager.find(Account, { where: { organizationId, id: In(ids) }, select: ['id', 'code', 'isPostable', 'isActive'] });
-    if (accounts.length !== ids.length) throw new BadRequestError('budgets.account_not_found');
-    const header = accounts.find((account) => !account.isPostable || !account.isActive);
-    if (header) throw new BadRequestError('budgets.account_not_postable', { code: header.code });
+    await assertAccountsServe(manager, organizationId, lines.map((line) => line.accountId), 'posting');
   }
 
   private async writeLines(manager: EntityManager, budgetId: string, lines: BudgetLineDto[]): Promise<void> {

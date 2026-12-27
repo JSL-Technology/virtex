@@ -18,10 +18,7 @@
       inputId="note-supplier"
       [ngModel]="supplierFilter()"
       (ngModelChange)="supplierFilter.set($event); applyFilters()"
-      [search]="searchSuppliers"
-      [resolveWith]="resolveSupplier"
-      [displayWith]="supplierName"
-      [valueWith]="supplierId"
+      [source]="supplierChoices"
       placeholderKey="accounts_payable.debit_notes.all_suppliers"
     />
   </div>

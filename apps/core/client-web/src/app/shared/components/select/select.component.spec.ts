@@ -2,11 +2,13 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import type { ChoicePage } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { Observable, Subject, of, throwError, timer } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { VX_SELECT } from './index';
 import { VxSelectComponent } from './select.component';
+import type { VxSelectSource } from './select.types';
 
 /**
  * Two unrelated entities, on purpose.
@@ -47,39 +49,40 @@ const TERMS: PaymentTerm[] = [
     <vx-select
       inputId="customer"
       [formControl]="control"
-      [search]="search"
-      [resolveWith]="resolve"
-      [displayWith]="name"
-      [valueWith]="id"
-      [describeWith]="taxId"
+      [source]="customers"
       [createWith]="create"
       [debounceMs]="200"
+      (optionResolved)="resolved.push($event)"
     ></vx-select>
   `,
 })
 class ServerHost {
   readonly control = new FormControl<string | null>('');
   readonly searches = signal<string[]>([]);
+  readonly resolved: Customer[] = [];
   /** Swapped per test: what the "server" answers, and how slowly. */
-  respond: (query: string) => Observable<readonly Customer[]> = (query) =>
-    of(CUSTOMERS.filter((c) => c.companyName.toLocaleLowerCase().includes(query.toLocaleLowerCase())));
+  respond: (query: string) => Observable<ChoicePage<Customer>> = (query) =>
+    of({ rows: CUSTOMERS.filter((c) => c.companyName.toLocaleLowerCase().includes(query.toLocaleLowerCase())), more: false });
+  /** Swapped per test: the record of an id the form arrived with. */
+  one: (value: string) => Observable<Customer | null> = (value) => of(CUSTOMERS.find((c) => c.id === value) ?? null);
   /** Swapped per test: what the creation dialog eventually answers. */
   creation = new Subject<Customer | null>();
   createCalls: string[] = [];
 
-  readonly search = (query: string): Observable<readonly Customer[]> => {
-    this.searches.update((all) => [...all, query]);
-    return this.respond(query);
+  readonly customers: VxSelectSource<Customer, string> = {
+    page: (query) => {
+      this.searches.update((all) => [...all, query]);
+      return this.respond(query);
+    },
+    one: (value) => this.one(value),
+    label: (customer) => customer.companyName,
+    detail: (customer) => customer.taxId,
+    value: (customer) => customer.id,
   };
-  readonly resolve = (value: string): Observable<Customer | null> =>
-    of(CUSTOMERS.find((c) => c.id === value) ?? null);
   readonly create = (query: string): Observable<Customer | null> => {
     this.createCalls.push(query);
     return this.creation.asObservable();
   };
-  readonly name = (customer: Customer): string => customer.companyName;
-  readonly id = (customer: Customer): string => customer.id;
-  readonly taxId = (customer: Customer): string | null => customer.taxId;
 }
 
 @Component({
@@ -240,9 +243,7 @@ describe('VxSelectComponent', () => {
       //  y pinta los resultados de «fe» encima de los de «ferre».
       fixture.componentInstance.respond = (query) =>
         timer(query === 'fe' ? 500 : 10).pipe(
-          map(() =>
-            CUSTOMERS.filter((c) => c.companyName.toLocaleLowerCase().includes(query)),
-          ),
+          map(() => ({ rows: CUSTOMERS.filter((c) => c.companyName.toLocaleLowerCase().includes(query)), more: false })),
         );
 
       clickInput(fixture);
@@ -300,6 +301,52 @@ describe('VxSelectComponent', () => {
       fixture.detectChanges();
 
       expect(inputOf(fixture).value).toBe('Ferretería Jiménez');
+      //  Y el formulario recibe el registro: de él salen, por ejemplo, los días de crédito.
+      expect(fixture.componentInstance.resolved.map(({ id }) => id)).toEqual(['c-3']);
+      flush();
+    }));
+
+    it('dice que tiene algo cuando no puede nombrarlo, en vez de parecer vacío (FU-47)', fakeAsync(() => {
+      const fixture = build();
+      fixture.componentInstance.one = () => throwError(() => new Error('502'));
+      fixture.componentInstance.control.setValue('c-3');
+      fixture.detectChanges();
+      expect(inputOf(fixture).value).toBe('');
+      expect(inputOf(fixture).placeholder).toBe('shared.select.unread');
+
+      //  Vaciarlo de verdad vuelve a la pregunta de siempre.
+      fixture.componentInstance.control.setValue('');
+      fixture.detectChanges();
+      expect(inputOf(fixture).placeholder).toBe('shared.select.placeholder');
+      flush();
+    }));
+
+    it('una lectura que llega cuando ya se eligió otra cosa no cambia lo elegido', fakeAsync(() => {
+      const fixture = build();
+      const late = new Subject<Customer | null>();
+      fixture.componentInstance.one = () => late;
+      fixture.componentInstance.control.setValue('c-3');
+      fixture.detectChanges();
+      press(fixture, 'ArrowDown');
+      settle(fixture);
+      press(fixture, 'Enter');
+      late.next(CUSTOMERS[2]);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.control.value).toBe('c-1');
+      expect(inputOf(fixture).value).toBe('Constructora del Este');
+      flush();
+    }));
+
+    it('avisa de que hay más de los que enseña, y calla cuando están todos (FU-47)', fakeAsync(() => {
+      const fixture = build();
+      fixture.componentInstance.respond = (query) => of({ rows: CUSTOMERS, more: !query });
+      clickInput(fixture);
+      settle(fixture);
+      expect(document.querySelector('.vx-select__more')?.textContent?.trim()).toBe('shared.select.more');
+
+      type(fixture, 'ferre');
+      settle(fixture);
+      expect(document.querySelector('.vx-select__more')).toBeNull();
       flush();
     }));
 
@@ -315,7 +362,7 @@ describe('VxSelectComponent', () => {
 
       //  El fallo no puede haber terminado el flujo: si lo hubiera hecho, este segundo intento no
       //  produciría consulta alguna y el campo quedaría roto hasta recargar la página.
-      fixture.componentInstance.respond = () => of(CUSTOMERS);
+      fixture.componentInstance.respond = () => of({ rows: CUSTOMERS, more: false });
       retry.click();
       settle(fixture);
 

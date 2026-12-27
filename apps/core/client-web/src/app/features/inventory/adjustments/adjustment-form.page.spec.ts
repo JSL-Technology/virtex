@@ -6,13 +6,13 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of, throwError } from 'rxjs';
 import { InventoryAdjustmentFormPage } from './adjustment-form.page';
 import { InventoryAdjustment, StockService } from '../data/stock.service';
-import { InventoryService } from '../../../core/api/inventory.service';
 import { WarehousesService } from '../../masters/data/warehouses.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { agreedTo } from '../../../../testing/consequences';
+import { productChoice, provideChoices } from '../../../../testing/choices';
 
 /**
  * An adjustment is a document: drafted, validated line by line, then posted. The stock it moves is
@@ -63,10 +63,7 @@ describe('InventoryAdjustmentFormPage', () => {
       providers: [
         provideRouter([]),
         { provide: StockService, useValue: stock },
-        {
-          provide: InventoryService,
-          useValue: { searchProducts: () => of([]), getProductById: (id: string) => of({ id, name: id, sku: id.toUpperCase(), cost: 5, stock: 10, unitOfMeasure: 'UND', status: 'Active' }) },
-        },
+        provideChoices({ products: ['p1', 'p2', 'p3'].map((id) => productChoice(id, { name: id, sku: id.toUpperCase(), cost: 5, stock: 10 })) }),
         { provide: WarehousesService, useValue: { list: () => of(warehouses) } },
         { provide: DialogService, useValue: { confirm, confirmClose } },
         { provide: AuthService, useValue: { hasPermissions: () => permitted } },
@@ -154,8 +151,10 @@ describe('InventoryAdjustmentFormPage', () => {
     expect(page.journalLink()).toBe('/accounting/journal-entries/je-1/edit');
   });
 
-  it('shows the difference and the value each line will move, before posting', () => {
+  it('shows the difference and the value each line will move, before posting', async () => {
     const page = create({ productId: 'p1' });
+    //  The page was opened for a product by its id; its cost is read with its name.
+    await Promise.resolve();
     page.lines.at(0).patchValue({ countedQuantity: 8 });
     // 10 on hand, 8 counted, average cost 5: two missing, worth 10.
     expect(page.figures()[0]).toEqual({ difference: -2, quantityValue: -10, revaluationValue: 0 });

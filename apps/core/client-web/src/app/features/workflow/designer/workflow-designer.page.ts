@@ -521,7 +521,7 @@ export class WorkflowDesignerPage {
       settings: graph.settings ?? {},
       trigger: definition.trigger ?? { mode: 'manual' },
     });
-    this.catalogs.resolvePeople(referencedPeople(graph.nodes ?? []));
+    this.catalogs.people.bring(referencedPeople(graph.nodes ?? []));
     this.saveState.set('saved');
     this.lastSavedAt.set(new Date(definition.updatedAt));
     this.loading.set(false);
@@ -1057,7 +1057,7 @@ export class WorkflowDesignerPage {
       trigger: imported.trigger ?? d.trigger,
     }));
     this.store.clearSelection();
-    this.catalogs.resolvePeople(referencedPeople(imported.graph.nodes));
+    this.catalogs.people.bring(referencedPeople(imported.graph.nodes));
     requestAnimationFrame(() => requestAnimationFrame(() => this.fit()));
     this.notifications.showSuccess('workflow_engine.import.done');
   }

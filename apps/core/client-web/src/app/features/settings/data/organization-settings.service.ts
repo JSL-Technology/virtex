@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { AccountTypeCode } from '@virtex/shared/types';
 
 export type SettingsSectionId =
   | 'accounting'
@@ -19,14 +20,14 @@ export interface SettingsAccountRef {
   id: string;
   code: string;
   name: string | Record<string, string>;
-  type: string;
+  type: AccountTypeCode;
 }
 
 /** One section of the organization's settings as the API returns it (QA M-09). */
 export interface SettingsSectionView {
   section: SettingsSectionId;
   accounts: Record<string, SettingsAccountRef | null>;
-  expectedTypes: Record<string, string | null>;
+  acceptedTypes: Record<string, readonly AccountTypeCode[]>;
   fields: Record<string, unknown>;
   baseCurrency?: { code: string; locked: boolean };
   /** For each account field, the account its chart role points at — the default. */

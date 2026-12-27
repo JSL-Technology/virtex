@@ -319,26 +319,34 @@ imports: [ReactiveFormsModule, ...VX_SELECT, ...VX_FORM_A11Y]
 <vx-select
   inputId="customerId"
   formControlName="customerId"
-  [search]="searchCustomers"
-  [resolveWith]="resolveCustomer"
-  [displayWith]="customerName"
-  [valueWith]="customerId"
-  [describeWith]="customerTaxId"
+  [source]="customers"
   [createWith]="createCustomer"
   [required]="true"
 ></vx-select>
 ```
 
-**No sabe qué está seleccionando.** Recibe funciones y las llama, así que sirve
-igual para un cliente, un producto o una cuenta contable. Si algún día contiene
-lógica de una entidad concreta, es un defecto.
+```ts
+protected readonly customers = inject(Choices).customers('document');
+```
+
+**No sabe qué está seleccionando.** Recibe de dónde salen las opciones y cómo se
+leen, así que sirve igual para un cliente, un producto o una cuenta contable. Si
+algún día contiene lógica de una entidad concreta, es un defecto.
+
+**Las listas de la empresa están en `shared/choices`.** Cuentas, productos,
+clientes, proveedores y personas se piden diciendo **para qué** son
+(`accounts('purchase')`, `products('sale')`), y el servidor contesta con las que
+sirven: la misma regla que aplica al guardar. Una pantalla nunca descarta filas
+de una página ya cortada. Una lista propia de una pantalla se construye con
+`RecordChoices`, que además nombra en una sola petición todos los registros de
+un documento.
 
 **Dos modos, y la elección es explícita.**
 
 | | Cuándo | Cómo |
 |---|---|---|
-| Servidor | La lista puede crecer sin cota: clientes, productos, cuentas | `[search]`, con debounce; una respuesta superada se descarta |
-| Cliente | Lista pequeña, fija y conocida: cinco condiciones de pago, tres tratamientos fiscales | `[options]`, filtrado sin acentos ni mayúsculas |
+| Servidor | La lista puede crecer sin cota: clientes, productos, cuentas | `[source]`, con debounce; una respuesta superada se descarta, y si hay más de las que enseña lo dice |
+| Cliente | Lista pequeña, fija y conocida: cinco condiciones de pago, tres tratamientos fiscales | `[options]` y `[displayWith]`, filtrado sin acentos ni mayúsculas |
 
 Ante la duda, servidor. Descargar diez mil filas para filtrarlas con
 `Array.prototype.filter` es precisamente lo que este componente existe para

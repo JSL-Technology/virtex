@@ -1,3 +1,4 @@
+import { assertAccountServes } from '../contracts/accounting/account-purposes';
 import { provisionTenantRoles } from '../roles/tenant-roles.provisioning';
 import { holdsAll, isAdministrator, loadMemberAccess } from '../roles/contracts/member-access.contract';
 import { PERMISSIONS } from '../shared/permissions';
@@ -193,14 +194,8 @@ export class OrganizationsService {
     });
     if (!link) throw new NotFoundError('organizations.subsidiary_not_found');
 
-    if (dto.investmentAccountId) {
-      // Raw, because the chart of accounts belongs to accounting; its column is camel-cased.
-      const rows: { isPostable: boolean }[] = await this.subsidiaryRepository.manager.query(
-        `SELECT "isPostable" FROM "accounts" WHERE "id" = $1 AND "organization_id" = $2`,
-        [dto.investmentAccountId, parentOrganizationId],
-      );
-      if (!rows.length) throw new BadRequestError('organizations.subsidiary_investment_account_not_parent');
-      if (!rows[0].isPostable) throw new BadRequestError('organizations.subsidiary_investment_account_not_postable');
+    if (dto.investmentAccountId !== link.investmentAccountId) {
+      await assertAccountServes(this.subsidiaryRepository.manager, parentOrganizationId, dto.investmentAccountId, 'investment');
     }
 
     if (dto.ownership !== undefined) link.ownership = dto.ownership;
@@ -270,14 +265,7 @@ export class OrganizationsService {
       }
       if (controlled) throw new ConflictError('organizations.subsidiary_controlled_by_another_parent');
 
-      if (dto.investmentAccountId) {
-        const rows: { isPostable: boolean }[] = await manager.query(
-          `SELECT "isPostable" FROM "accounts" WHERE "id" = $1 AND "organization_id" = $2`,
-          [dto.investmentAccountId, parentOrganizationId],
-        );
-        if (!rows.length) throw new BadRequestError('organizations.subsidiary_investment_account_not_parent');
-        if (!rows[0].isPostable) throw new BadRequestError('organizations.subsidiary_investment_account_not_postable');
-      }
+      await assertAccountServes(manager, parentOrganizationId, dto.investmentAccountId, 'investment');
 
       await this.saasService.enforceLimit(manager, parentOrganizationId, SaasResource.SUBSIDIARIES);
 

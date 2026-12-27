@@ -124,10 +124,7 @@
           <vx-select
             inputId="defaultExpenseAccountId"
             formControlName="defaultExpenseAccountId"
-            [search]="searchExpenseAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountId"
+            [source]="accountChoices"
             [ariaLabel]="'masters.supplier_form.default_expense_account' | translate"
             placeholderKey="accounts_payable.form.select_account"
           />

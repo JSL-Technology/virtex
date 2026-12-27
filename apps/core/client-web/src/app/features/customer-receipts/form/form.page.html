@@ -18,11 +18,7 @@
         <vx-select
           inputId="customerId"
           formControlName="customerId"
-          [search]="searchCustomers"
-          [resolveWith]="resolveCustomer"
-          [displayWith]="customerName"
-          [valueWith]="customerId"
-          [describeWith]="customerTaxId"
+          [source]="customerChoices"
           [required]="true"
           placeholderKey="invoices.new.customer_placeholder"
           emptyLabelKey="invoices.new.customer_empty"

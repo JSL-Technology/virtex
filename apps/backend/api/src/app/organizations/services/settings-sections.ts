@@ -4,7 +4,7 @@ import { OrganizationSettings } from '../entities/organization-settings.entity';
 import { FISCAL_EMISSION_MODES, RETURN_DISPENSATION_POLICIES } from '../contracts/fiscal-emission-mode.contract';
 import { BUDGET_CONTROL_MODES } from '../../contracts/accounting/budget-control.contract';
 import { normalizeReminderDays } from '../../contracts/collections/reminder-schedule.contract';
-import { DEPRECIATION_CONVENTIONS, INFLATION_ADJUSTMENT_POLICIES } from '@virtex/shared/types';
+import { type AccountTypeCode, DEPRECIATION_CONVENTIONS, INFLATION_ADJUSTMENT_POLICIES } from '@virtex/shared/types';
 import { PRICE_INDEX_SERIES_CODES } from '../../markets';
 
 /**
@@ -18,18 +18,18 @@ import { PRICE_INDEX_SERIES_CODES } from '../../markets';
  */
 
 /** An account type the field must have, or `null` when either side of the P&L is legitimate. */
-type ExpectedType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE' | null;
+export type ExpectedType = AccountTypeCode | null;
 
 /**
  * What `null` admits: an income or an expense account, never a balance-sheet one. A difference
  * that can fall either way (exchange, inflation, cash over and short) is a result, and posting it
  * to an asset would hide it in the balance sheet.
  */
-export const PROFIT_OR_LOSS_TYPES: ReadonlySet<string> = new Set(['REVENUE', 'EXPENSE']);
+const PROFIT_OR_LOSS_TYPES: readonly AccountTypeCode[] = ['REVENUE', 'EXPENSE'];
 
-/** Whether an account of `type` may fill a field that expects `expected`. */
-export function accountTypeFits(expected: ExpectedType | string | undefined, type: string): boolean {
-  return expected ? type === expected : PROFIT_OR_LOSS_TYPES.has(type);
+/** The types an account may be of to fill a field: what the screen offers and what a save accepts. */
+export function acceptedAccountTypes(expected: ExpectedType): readonly AccountTypeCode[] {
+  return expected ? [expected] : PROFIT_OR_LOSS_TYPES;
 }
 
 type AccountField = keyof OrganizationSettings & `default${string}`;

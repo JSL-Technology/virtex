@@ -93,10 +93,7 @@
                   <vx-select
                     [inputId]="lineFieldId(i, 'accountId')"
                     formControlName="accountId"
-                    [search]="searchAccounts"
-                    [resolveWith]="resolveAccount"
-                    [displayWith]="accountLabel"
-                    [valueWith]="accountId"
+                    [source]="accountChoices"
                     [ariaLabel]="('audit_adjustments.account' | translate) + ' · ' + ('inventory.adjustments.line_n' | translate: { line: i + 1 })"
                     placeholderKey="audit_adjustments.choose_account"
                   />

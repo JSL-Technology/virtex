@@ -69,14 +69,9 @@
         }
       </label>
 
-      <label class="field">
+      <label class="field" for="glAccountId">
         <span>{{ 'treasury.form.ledger_account' | translate }} *</span>
-        <select formControlName="glAccountId">
-          <option value=""></option>
-          @for (account of postableAccounts(); track account.id) {
-            <option [value]="account.id">{{ account.code }} — {{ account.name | vxName }}</option>
-          }
-        </select>
+        <vx-select inputId="glAccountId" formControlName="glAccountId" [source]="ledgerAccounts" [required]="true" />
         @if (isEditMode()) {
           <small class="field-hint">{{ 'treasury.form.cannot_changed_movements_already_posted_measured' | translate }}</small>
         }
@@ -103,14 +98,9 @@
             <vx-date-field inputId="openingDate" formControlName="openingDate" required />
           </label>
 
-          <label class="field">
+          <label class="field" for="openingBalanceAccountId">
             <span>{{ 'treasury.form.counterpart_account' | translate }}</span>
-            <select formControlName="openingBalanceAccountId" required>
-              <option value="">{{ 'treasury.form.select' | translate }}</option>
-              @for (account of equityAccounts(); track account.id) {
-                <option [value]="account.id">{{ account.code }} — {{ account.name | vxName }}</option>
-              }
-            </select>
+            <vx-select inputId="openingBalanceAccountId" formControlName="openingBalanceAccountId" [source]="counterpartAccounts" [required]="true" />
             <small class="field-hint">{{ 'treasury.form.normally_opening_balance_equity_not_chosen' | translate }}</small>
           </label>
         }

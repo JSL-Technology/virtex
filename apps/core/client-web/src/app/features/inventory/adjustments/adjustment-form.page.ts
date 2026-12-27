@@ -15,8 +15,6 @@ import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
 import { VxFieldErrorComponent } from '../../../shared/components/field-error';
 import { DraftAutosave } from '../../../shared/forms/draft-autosave';
-import { InventoryService } from '../../../core/api/inventory.service';
-import { Product } from '../../../core/models/product.model';
 import { DialogService } from '../../../core/services/dialog.service';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -37,6 +35,8 @@ import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
 import type { DocumentLot } from '../data/stock.service';
 import { OpensDirective } from '../../../shared/components/record-link';
 import { roundTyped } from '@virtex/shared/money';
+import type { ProductChoice } from '@virtex/shared/types';
+import { Choices } from '../../../shared/choices';
 
 export const STOCK_DOCUMENT_TONE: Record<StockDocumentStatus, VxTone> = {
   DRAFT: 'draft',
@@ -57,17 +57,6 @@ export const ADJUSTMENT_REASON_KEYS = [
   'inventory.adjustments.reasons.cost_revaluation',
 ] as const;
 
-/** What the screen knows about a line's product: enough to show the unit and estimate the value. */
-interface LineProduct {
-  sku: string | null;
-  name: string;
-  unitOfMeasure: string | null;
-  cost: number;
-  /** Held across every warehouse: what a new unit cost revalues. */
-  stock: number;
-  active: boolean;
-}
-
 interface LineFigures {
   /** The signed change in units, as the screen can tell before posting. Null when unknown. */
   difference: number | null;
@@ -76,7 +65,6 @@ interface LineFigures {
   /** What a new unit cost adds to (or takes from) the whole stock. */
   revaluationValue: number;
 }
-
 
 /**
  * An inventory adjustment: a count, a breakage, a revaluation — written, reviewed, posted, and if
@@ -119,7 +107,6 @@ export class InventoryAdjustmentFormPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly stock = inject(StockService);
-  private readonly products = inject(InventoryService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly notifications = inject(NotificationService);
   private readonly consequences = inject(ConsequencesService);
@@ -158,8 +145,6 @@ export class InventoryAdjustmentFormPage implements OnInit {
   readonly problems = signal<DraftProblem[]>([]);
   /** What the chosen warehouse holds of each line's product, by line index. */
   readonly onHand = signal<Record<number, number | null>>({});
-  /** The product of each line, by line index. */
-  readonly lineProducts = signal<Record<number, LineProduct | null>>({});
   /** Whether the chosen date can be posted to, checked as soon as it is chosen. */
   readonly dateReadiness = signal<AdjustmentDateReadiness | null>(null);
   /** Lines whose balance moved since the count, when posting was refused for it. */
@@ -234,14 +219,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
 
   private autosave: DraftAutosave<Record<string, unknown>> | null = null;
 
-  protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
-    this.products.searchProducts(query, limit).pipe(map((rows) => rows.filter((product) => product.kind !== 'SERVICE')));
-  protected readonly resolveProduct = (id: string): Observable<Product> => this.products.getProductById(id);
-  protected readonly productName = (product: Product): string => {
-    const unit = product.unitOfMeasure ? ` (${product.unitOfMeasure})` : '';
-    return product.sku ? `${product.sku} · ${product.name}${unit}` : `${product.name}${unit}`;
-  };
-  protected readonly productValue = (product: Product): string => product.id;
+  protected readonly productChoices = inject(Choices).products('stock');
 
   get lines(): FormArray {
     return this.form.get('lines') as FormArray;
@@ -305,7 +283,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
 
   addLine(productId = ''): void {
     this.lines.push(this.lineGroup({ productId }));
-    if (productId) this.onProductChange(this.lines.length - 1);
+    if (productId) this.refreshOnHand(this.lines.length - 1);
   }
 
   removeLine(index: number): void {
@@ -320,26 +298,12 @@ export class InventoryAdjustmentFormPage implements OnInit {
       return out;
     };
     this.onHand.set(shift(this.onHand()));
-    this.lineProducts.set(shift(this.lineProducts()));
     this.form.markAsDirty();
   }
 
-  onProductChange(index: number): void {
-    const productId = this.lines.at(index)?.value.productId as string;
-    this.refreshOnHand(index);
-    if (!productId) {
-      this.lineProducts.update((all) => ({ ...all, [index]: null }));
-      return;
-    }
-    this.products
-      .getProductById(productId)
-      .pipe(catchError(() => of(null)))
-      .subscribe((product) => {
-        // The line may have changed product while this was on its way.
-        if (this.lines.at(index)?.value.productId !== productId) return;
-        this.lineProducts.update((all) => ({ ...all, [index]: product ? this.toLineProduct(product) : null }));
-        this.revision.update((n) => n + 1);
-      });
+  /** What the catalogue says of a line's product: its unit, its cost and what is held of it. */
+  protected productOf(index: number): ProductChoice | null {
+    return this.productChoices.get(this.lines.at(index)?.value.productId) ?? null;
   }
 
   protected signClass(value: number | null): string {
@@ -502,7 +466,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
     this.form.patchValue({ date: value.date, warehouseId: value.warehouseId, reason: value.reason, notes: value.notes });
     this.form.markAsDirty();
     this.tab?.markDirty(true);
-    this.lines.controls.forEach((_, index) => this.onProductChange(index));
+    this.refreshOnHand();
     this.recovered.set(null);
   }
 
@@ -537,7 +501,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
   }
 
   private estimate(index: number, line: { countedQuantity: unknown; quantityChange: unknown; unitCost: unknown; newUnitCost: unknown }): LineFigures {
-    const product = this.lineProducts()[index] ?? null;
+    const product = this.productOf(index);
     const held = this.onHand()[index];
     const num = (value: unknown): number | null => (value === null || value === undefined || value === '' ? null : Number(value));
     const counted = num(line.countedQuantity);
@@ -670,7 +634,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
   }
 
   /** What the warehouse holds of the line's product (or of every line's), from the register. */
-  private refreshOnHand(index?: number): void {
+  protected refreshOnHand(index?: number): void {
     const warehouseId = this.form.value.warehouseId as string;
     const indexes = index === undefined ? this.lines.controls.map((_, i) => i) : [index];
     for (const i of indexes) {
@@ -721,17 +685,6 @@ export class InventoryAdjustmentFormPage implements OnInit {
     return tenantToday();
   }
 
-  private toLineProduct(product: Product): LineProduct {
-    return {
-      sku: product.sku ?? null,
-      name: product.name,
-      unitOfMeasure: product.unitOfMeasure ?? null,
-      cost: Number(product.cost ?? 0),
-      stock: Number(product.stock ?? 0),
-      active: product.status !== 'Inactive',
-    };
-  }
-
   private fail(error: unknown, fallbackKey: string): void {
     this.saving.set(false);
     this.notifications.showHttpError(error, fallbackKey);
@@ -742,7 +695,6 @@ export class InventoryAdjustmentFormPage implements OnInit {
     this.tab?.setTitle(adjustment.number);
     this.lines.clear({ emitEvent: false });
     const held: Record<number, number | null> = {};
-    const products: Record<number, LineProduct | null> = {};
     (adjustment.lines ?? []).forEach((line, index) => {
       this.lines.push(
         this.lineGroup({
@@ -764,10 +716,8 @@ export class InventoryAdjustmentFormPage implements OnInit {
         { emitEvent: false },
       );
       held[index] = line.onHand ?? line.quantityBefore ?? null;
-      products[index] = null;
     });
     this.onHand.set(held);
-    this.lineProducts.set(products);
     this.form.patchValue(
       {
         date: String(adjustment.date).slice(0, 10),
@@ -779,7 +729,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
     );
     if (this.editable()) {
       this.form.enable({ emitEvent: false });
-      this.lines.controls.forEach((_, index) => this.onProductChange(index));
+      this.refreshOnHand();
     } else {
       this.form.disable({ emitEvent: false });
     }

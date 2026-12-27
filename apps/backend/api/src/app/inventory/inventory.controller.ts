@@ -22,8 +22,9 @@ import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
-import { clampLimit } from '../common/database/search-term';
 import { InModule } from '../shared/product-scope/product-scope';
+import { ProductChoicesQueryDto } from './dto/product-choices.dto';
+import { ProductChoicesService } from './product-choices.service';
 import { UnitConversionService } from './unit-conversion.service';
 
 @InModule('inventario')
@@ -33,6 +34,7 @@ export class InventoryController {
     private readonly inventoryService: InventoryService,
     private readonly images: ProductImagesService,
     private readonly unitConversions: UnitConversionService,
+    private readonly choices: ProductChoicesService,
   ) {}
 
   /**
@@ -80,24 +82,18 @@ export class InventoryController {
     return (await this.withPictures(user.organizationId, [product]))[0];
   }
 
-  /**
-   * El catálogo, acotado por `search` y limitado por `limit`.
-   *
-   * Ambos opcionales; omitirlos es lo que esta ruta ha hecho siempre. Existen para los selectores
-   * de producto, que no tienen por qué descargarse el catálogo entero para enseñar diez filas.
-   */
+  /** The catalogue. */
   @Get()
   @HasPermission(PERMISSIONS.PRODUCTS_VIEW)
-  async findAll(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('search') search?: string,
-    @Query('limit') limit?: string,
-  ) {
-    const products = await this.inventoryService.findAll(user.organizationId, {
-      search,
-      limit: clampLimit(limit),
-    });
-    return this.withPictures(user.organizationId, products);
+  async findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.withPictures(user.organizationId, await this.inventoryService.findAll(user.organizationId));
+  }
+
+  /** The products a field offers, for what the product is wanted for. */
+  @Get('choices')
+  @HasPermission(PERMISSIONS.PRODUCTS_VIEW)
+  chooseFrom(@Query() asked: ProductChoicesQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.choices.page(user.organizationId, asked);
   }
 
   @Get(':id')

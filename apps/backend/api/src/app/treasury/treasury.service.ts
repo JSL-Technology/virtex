@@ -1,3 +1,4 @@
+import { assertAccountServes } from '../contracts/accounting/account-purposes';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -137,24 +138,10 @@ export class TreasuryService {
     actorUserId: string,
   ): Promise<BankAccount> {
     return this.dataSource.transaction(async (manager) => {
-      const glAccount = await manager.findOneBy(Account, {
-        id: dto.glAccountId,
-        organizationId,
-      });
-      if (!glAccount) {
-        throw new BadRequestError('treasury.ledger_account_given_does_not_exist');
-      }
-      if (!glAccount.isPostable) {
-        throw new BadRequestError('treasury.ledger_account_given_summary_account_cannot');
-      }
-      // A bank account's control account holds money: an asset, and not one a sub-ledger owns
-      // (receivables, inventory, tax). The form offered prepaid expenses, fixed assets and
-      // intangibles as if they were bank accounts (QA A-06).
-      const MONEY_ROLES = new Set(['CASH', 'BANK']);
-      const role = (glAccount as { systemRole?: string | null }).systemRole ?? null;
-      if (glAccount.type !== 'ASSET' || (role !== null && !MONEY_ROLES.has(role))) {
-        throw new BadRequestError('treasury.ledger_account_not_money_account');
-      }
+      // A bank account's control account holds money. The form offered prepaid expenses, fixed
+      // assets and intangibles as if they were bank accounts (QA A-06).
+      await assertAccountServes(manager, organizationId, dto.glAccountId, 'money');
+      const glAccount = await manager.findOneByOrFail(Account, { id: dto.glAccountId, organizationId });
       await this.claimLedgerAccount(manager, organizationId, glAccount, dto.currencyCode.toUpperCase());
 
       const openingBalance = roundAmount(dto.openingBalance ?? 0);
@@ -294,24 +281,15 @@ export class TreasuryService {
       throw new BadRequestError('treasury.opening_balance_must_state_date_which');
     }
 
-    const counterpart = await manager.findOneBy(Account, {
-      id: dto.openingBalanceAccountId,
-      organizationId,
-    });
-    if (!counterpart) {
-      throw new BadRequestError('treasury.counterpart_account_does_not_exist_organisation');
-    }
-    if (!counterpart.isPostable) {
-      throw new BadRequestError('treasury.ledger_account_given_summary_account_cannot');
-    }
-    if (counterpart.id === dto.glAccountId) {
+    await assertAccountServes(manager, organizationId, dto.openingBalanceAccountId, 'posting');
+    if (dto.openingBalanceAccountId === dto.glAccountId) {
       throw new BadRequestError('treasury.opening_balance_counterpart_cannot_bank_own');
     }
 
     return {
       amount: openingBalance,
       date: toIsoDate(dto.openingDate),
-      counterpartAccountId: counterpart.id,
+      counterpartAccountId: dto.openingBalanceAccountId,
     };
   }
 

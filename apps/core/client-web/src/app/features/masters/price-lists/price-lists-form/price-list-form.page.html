@@ -79,11 +79,7 @@
                                 <td>
                                     <vx-select
                                         formControlName="productId"
-                                        [search]="searchProducts"
-                                        [resolveWith]="resolveProduct"
-                                        [displayWith]="productName"
-                                        [valueWith]="productId"
-                                        [describeWith]="productSku"
+                                        [source]="productChoices"
                                         [ariaLabel]="'masters.price_lists_form.product' | translate"
                                         placeholderKey="masters.price_lists_form.select_product"
                                     />

@@ -4,7 +4,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { WorkflowActionParam } from '../../data/workflow.service';
-import { DesignerCatalogs, PersonOption } from '../designer-catalogs';
+import { DesignerCatalogs } from '../designer-catalogs';
 
 /**
  * The parameter form of an automatic step, drawn from the action's own schema.
@@ -73,8 +73,7 @@ import { DesignerCatalogs, PersonOption } from '../designer-catalogs';
             }
             @case ('user') {
               <vx-select [inputId]="idFor(param)" [ngModel]="value()[param.name] ?? null" (ngModelChange)="set(param, $event ?? undefined)"
-                [disabled]="readonly()" [search]="catalogs.searchPeople" [resolveWith]="catalogs.resolvePerson"
-                [displayWith]="personName" [describeWith]="personEmail" [valueWith]="personId" [required]="!!param.required" />
+                [disabled]="readonly()" [source]="catalogs.people" [required]="!!param.required" />
             }
             @default {
               <input [id]="idFor(param)" [type]="param.type === 'url' ? 'url' : 'text'" [attr.maxlength]="param.maxLength ?? null" [value]="text(param)"
@@ -108,9 +107,6 @@ export class ActionParamsComponent {
     return this.catalogs.processes().some((process) => process.key === key);
   }
 
-  protected readonly personName = (p: PersonOption) => p.name;
-  protected readonly personEmail = (p: PersonOption) => p.email;
-  protected readonly personId = (p: PersonOption) => p.id;
 
   private readonly jsonErrors = computed(() => {
     const errors = new Set<string>();

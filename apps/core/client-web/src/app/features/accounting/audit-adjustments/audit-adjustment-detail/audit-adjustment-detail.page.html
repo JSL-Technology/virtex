@@ -81,7 +81,7 @@
             <tbody>
               @for (line of doc.lines; track $index) {
                 <tr>
-                  <td>{{ accountNames()[line.accountId] ?? '…' }}</td>
+                  <td>{{ accountName(line.accountId) }}</td>
                   <td>{{ line.description }}</td>
                   <td class="numeric">{{ line.debit ? (line.debit | vxMoney) : '' }}</td>
                   <td class="numeric">{{ line.credit ? (line.credit | vxMoney) : '' }}</td>

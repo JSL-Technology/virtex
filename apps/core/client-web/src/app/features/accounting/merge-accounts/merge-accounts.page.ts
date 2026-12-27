@@ -2,17 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { Observable } from 'rxjs';
 import { LucideAngularModule, AlertTriangle, ArrowRight, Ban } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VX_SELECT } from '../../../shared/components/select';
 import { VxAmountComponent } from '../../../shared/components/amount';
-import { Account } from '../../../core/models/account.model';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ChartOfAccountsApiService, MergePreview } from '../data/chart-of-accounts.service';
 import { PageShellComponent } from '../../../shared/components/gestures';
+import { Choices } from '../../../shared/choices';
 
 /**
  * Merging one account into another.
@@ -72,11 +71,7 @@ export class MergeAccountsPage {
     return !!preview && preview.blockers.length === 0 && this.reason().trim().length >= 3 && !this.merging();
   });
 
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.chart.searchAccounts(query, limit);
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.chart.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountValue = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('any');
   protected readonly nameOf = (name: Parameters<LocaleStore['nameOf']>[0]): string => this.locale.nameOf(name);
 
   selectSource(id: string | null): void {

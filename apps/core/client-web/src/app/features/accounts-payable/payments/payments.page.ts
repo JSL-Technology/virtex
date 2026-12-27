@@ -6,7 +6,6 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { Ban, Banknote, LucideAngularModule, RotateCw } from 'lucide-angular';
-import { Observable } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
@@ -18,8 +17,6 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { BranchesService } from '../../../core/tenancy/branches.service';
-import { SuppliersService } from '../../../core/api/suppliers.service';
-import { Supplier } from '../../../core/models/supplier.model';
 import { BankAccount, TreasuryService } from '../../../core/api/treasury.service';
 import {
   AccountsPayableService,
@@ -28,6 +25,7 @@ import {
 } from '../../../core/services/accounts-payable';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { Choices } from '../../../shared/choices';
 
 export const PAYMENT_TONE: Record<PaymentBatchStatus, VxTone> = {
   PENDING: 'draft',
@@ -87,7 +85,6 @@ export class VendorPaymentsPage implements OnInit {
   };
 
   private readonly payables = inject(AccountsPayableService);
-  private readonly suppliersApi = inject(SuppliersService);
   private readonly treasury = inject(TreasuryService);
   private readonly notifications = inject(NotificationService);
   protected readonly branches = inject(BranchesService);
@@ -108,11 +105,7 @@ export class VendorPaymentsPage implements OnInit {
   readonly branchFilter = signal<string | null>(null);
   readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
 
-  protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> =>
-    this.suppliersApi.searchSuppliers(query, limit);
-  protected readonly resolveSupplier = (id: string): Observable<Supplier> => this.suppliersApi.getSupplierById(id);
-  protected readonly supplierName = (supplier: Supplier): string => supplier.name;
-  protected readonly supplierId = (supplier: Supplier): string => supplier.id;
+  protected readonly supplierChoices = inject(Choices).suppliers('any');
 
   ngOnInit(): void {
     this.treasury.listBankAccounts().subscribe({

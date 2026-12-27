@@ -224,11 +224,6 @@
     "en": "Upload a .csv or .xlsx file.",
     "pt": "Envie um arquivo .csv ou .xlsx."
   },
-  "data_transfer.vendor_bills.account_not_usable": {
-    "es": "La cuenta {{code}} no puede llevar el gasto: es de agrupación, está inactiva o bloqueada, o es la de cuentas por pagar.",
-    "en": "Account {{code}} cannot carry the expense: it is a grouping account, inactive or blocked, or it is the payables account.",
-    "pt": "A conta {{code}} não pode levar a despesa: é de agrupamento, está inativa ou bloqueada, ou é a de contas a pagar."
-  },
   "data_transfer.vendor_bills.due_before_date": {
     "es": "El vencimiento es anterior a la fecha de la factura.",
     "en": "The due date is before the bill date.",

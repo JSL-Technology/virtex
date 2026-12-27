@@ -3,8 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { Observable, map, startWith } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday, LocaleStore } from '@virtex/shared/ui-i18n';
+import { startWith } from 'rxjs';
+import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { VxDateFieldComponent } from '../../../shared/components/date';
@@ -13,11 +13,9 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { disposalProceedsAccounts, disposalResultAccounts } from '../../../core/services/account-selection';
-import { Account } from '../../../core/models/account.model';
 import { FixedAsset, FixedAssetSchedule, FixedAssetsService } from '../data/fixed-assets.service';
 import { roundTyped } from '@virtex/shared/money';
+import { Choices } from '../../../shared/choices';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -45,12 +43,9 @@ export function carryingOnDisposal(asset: FixedAsset, schedule: FixedAssetSchedu
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetDisposePage implements OnInit {
-  /** Names kept in several languages, in the language the company's data is shown in. */
-  protected readonly locale = inject(LocaleStore);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly assets = inject(FixedAssetsService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
@@ -85,15 +80,9 @@ export class FixedAssetDisposePage implements OnInit {
     return { carrying, price, result: roundTyped(price - carrying), catchUp };
   });
 
-  protected readonly searchProceeds = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalProceedsAccounts(list ?? [])));
-  protected readonly searchGain = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalResultAccounts(list ?? [], 'gain')));
-  protected readonly searchLoss = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalResultAccounts(list ?? [], 'loss')));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly proceedsAccounts = inject(Choices).accounts('asset_disposal_proceeds');
+  protected readonly gainAccounts = inject(Choices).accounts('asset_gain');
+  protected readonly lossAccounts = inject(Choices).accounts('asset_loss');
 
   ngOnInit(): void {
     this.assets.get(this.id()).subscribe({

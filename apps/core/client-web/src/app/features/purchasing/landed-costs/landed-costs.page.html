@@ -39,10 +39,7 @@
           inputId="lct-account"
           [ngModel]="typeDraft().glAccountId"
           (ngModelChange)="patchType({ glAccountId: $event })"
-          [search]="searchAccounts"
-          [resolveWith]="resolveAccount"
-          [displayWith]="accountLabel"
-          [valueWith]="accountId"
+          [source]="accountChoices"
           placeholderKey="accounts_payable.form.select_account"
         />
       </div>

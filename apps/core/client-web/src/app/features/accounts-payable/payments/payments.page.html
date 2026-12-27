@@ -18,10 +18,7 @@
       inputId="payment-supplier"
       [ngModel]="supplierFilter()"
       (ngModelChange)="supplierFilter.set($event); applyFilters()"
-      [search]="searchSuppliers"
-      [resolveWith]="resolveSupplier"
-      [displayWith]="supplierName"
-      [valueWith]="supplierId"
+      [source]="supplierChoices"
       placeholderKey="accounts_payable.payments.all_suppliers"
     />
   </div>

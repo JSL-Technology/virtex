@@ -5,7 +5,6 @@ import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Va
 import { Router } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable } from 'rxjs';
-import { tap } from 'rxjs/operators';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES, FormatService, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
@@ -16,8 +15,6 @@ import {
   PurchaseRequisitionStatus,
   PurchasingService,
 } from '../../../../core/api/purchasing.service';
-import { InventoryService } from '../../../../core/api/inventory.service';
-import { Product } from '../../../../core/models/product.model';
 import { ProductUnitsService, pricePerLineUnit } from '../../../inventory/data/product-units.service';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -26,13 +23,13 @@ import { VxLifecycleStripComponent } from '../../../../shared/components/lifecyc
 import { VxAmountComponent } from '../../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
-import { SuppliersService } from '../../../../core/api/suppliers.service';
-import { Supplier } from '../../../../core/models/supplier.model';
 import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
 import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PurchaseRequisitionAction, purchaseRequisitionActions } from '../../data/purchase-requisition.actions';
 import { roundTyped } from '@virtex/shared/money';
+import { Choices } from '../../../../shared/choices';
+import { ProductChoice } from '@virtex/shared/types';
 
 /**
  * Raising and deciding a purchase requisition.
@@ -76,7 +73,6 @@ export class RequisitionFormPage implements OnInit {
   private readonly format = inject(FormatService);
   private readonly router = inject(Router);
   private readonly purchasing = inject(PurchasingService);
-  private readonly inventory = inject(InventoryService);
   /** The units each product's lines can be in (INV-14); the cost scales by the factor of the one chosen. */
   readonly lineUnits = inject(ProductUnitsService).forForm();
   private readonly notifications = inject(NotificationService);
@@ -138,13 +134,7 @@ export class RequisitionFormPage implements OnInit {
   /** An approved requisition becomes an order (QA R3-M07), once it is known who will supply it. */
   protected readonly choosingSupplier = computed(() => this.status() === 'APPROVED' && this.access.canEdit());
   readonly convertSupplier = new FormControl<string | null>(null, Validators.required);
-  private readonly suppliersApi = inject(SuppliersService);
-  protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> =>
-    this.suppliersApi.searchSuppliers(query, limit);
-  protected readonly resolveSupplier = (id: string): Observable<Supplier> => this.suppliersApi.getSupplierById(id);
-  protected readonly supplierName = (supplier: Supplier): string => supplier.name;
-  protected readonly supplierIdOf = (supplier: Supplier): string => supplier.id;
-  protected readonly supplierTaxId = (supplier: Supplier): string | null => supplier.taxId ?? null;
+  protected readonly supplierChoices = inject(Choices).suppliers('document');
 
   readonly total = signal(0);
 
@@ -191,32 +181,7 @@ export class RequisitionFormPage implements OnInit {
     this.recomputeTotal();
   }
 
-  /** Busca productos en el servidor. Campo de función: `vx-select` lo recibe como entrada. */
-  protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
-    this.inventory
-      .searchProducts(query, limit)
-      .pipe(tap((products) => products.forEach((product) => this.remember(product))));
-
-  /** Nombra el producto que un id designa: una requisición guardada llega con líneas de catálogo. */
-  protected readonly resolveProduct = (id: string): Observable<Product> =>
-    this.inventory.getProductById(id).pipe(tap((product) => this.remember(product)));
-
-  protected readonly productName = (product: Product): string => product.name;
-  protected readonly productId = (product: Product): string => product.id;
-  protected readonly productSku = (product: Product): string | null =>
-    (product as { sku?: string }).sku ?? null;
-
-  /**
-   * Los productos que este formulario ha visto, por id.
-   *
-   * El catálogo ya no se descarga entero, pero nada aquí necesita el registro después de haber
-   * rellenado la línea: se guarda solo para no volver a pedir el mismo producto.
-   */
-  private readonly productsById = new Map<string, Product>();
-
-  private remember(product: Product): void {
-    this.productsById.set(product.id, product);
-  }
+  protected readonly productChoices = inject(Choices).products('purchase');
 
   /**
    * Picking a catalogue product fills the line in.
@@ -225,11 +190,10 @@ export class RequisitionFormPage implements OnInit {
    * then the supplier read, and "Tóner negro, el de la impresora de recepción" is more useful than
    * the catalogue's name.
    */
-  onProductChange(index: number, product: Product | null): void {
+  onProductChange(index: number, product: ProductChoice | null): void {
     //  El producto llega del campo, no de una lista cargada de antemano. Limpiarlo devuelve la
     //  línea a texto libre y deja intacto lo que el solicitante ya había escrito.
     if (!product) return;
-    this.remember(product);
     const line = this.lines.at(index);
     line.patchValue({
       description: line.value.description || product.name,

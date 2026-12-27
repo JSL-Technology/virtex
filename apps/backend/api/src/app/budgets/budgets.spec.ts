@@ -631,7 +631,7 @@ describeWithDb('budget control', () => {
     it('refuses an account of another company and the same account twice', async () => {
       await expect(
         budgets.create({ name: 'X', period: '2026-04', lines: [{ accountId: '00000000-0000-4000-8000-0000000000aa', amount: 1 }] }, organizationId),
-      ).rejects.toMatchObject({ messageKey: 'budgets.account_not_found' });
+      ).rejects.toMatchObject({ messageKey: 'chart_of_accounts.choice.not_found' });
       await expect(
         budgets.create({ name: 'X', period: '2026-04', lines: [...lines(), ...lines()] }, organizationId),
       ).rejects.toMatchObject({ messageKey: 'budgets.duplicate_line' });

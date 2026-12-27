@@ -9,10 +9,7 @@ import { LucideAngularModule, Building, Plus, X, Pencil } from 'lucide-angular';
 import { SubsidiariesService, Subsidiary, CreateSubsidiaryDto, UpdateSubsidiaryDto, LinkSubsidiaryDto } from './subsidiaries.service';
 import { AuthService } from '../../../../core/services/auth';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
-import { Observable, map } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, LocaleStore } from '@virtex/shared/ui-i18n';
-import { Account, AccountType } from '../../../../core/models/account.model';
-import { ChartOfAccountsApiService } from '../../../accounting/data/chart-of-accounts.service';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
@@ -23,6 +20,7 @@ import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxSpinnerComponent, VxEmptyStateComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
+import { Choices } from '../../../../shared/choices';
 
 @Component({
   selector: 'app-subsidiaries',
@@ -55,7 +53,6 @@ export class SubsidiariesPage implements OnInit {
   readonly editing = signal<Subsidiary | null>(null);
   readonly savingEdit = signal(false);
   readonly editForm: FormGroup;
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly notifications = inject(NotificationService);
 
   private subsidiariesService = inject(SubsidiariesService);
@@ -177,16 +174,7 @@ export class SubsidiariesPage implements OnInit {
       });
   }
 
-
-
-  /** The parent's own postable asset accounts: the investment sits in the PARENT's books. */
-  protected readonly searchInvestmentAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts
-      .searchAccounts(query, Math.max(limit * 3, 50))
-      .pipe(map((rows) => rows.filter((a) => a.isPostable && a.type === AccountType.ASSET).slice(0, limit)));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('investment');
 
   constructor() {
     this.editForm = this.fb.group({

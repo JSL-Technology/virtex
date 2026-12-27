@@ -3,26 +3,17 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { Observable, map } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
 import { NotificationService } from '../../../core/services/notification';
-import { CustomersService } from '../../contacts/data/customers.service';
-import { SuppliersService } from '../../contacts/data/suppliers.service';
-import { Customer } from '../../../core/models/customer.model';
-import { Supplier } from '../../../core/models/supplier.model';
 import { PartnerKind, PartnerStatement, StatementsService, documentRoute } from '../data/statements.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { Choices } from '../../../shared/choices';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
-
-interface Partner {
-  id: string;
-  name: string;
-}
 
 /**
  * Partner ledger (audit H-17): one customer's or supplier's documents, in order, with the balance
@@ -43,8 +34,6 @@ interface Partner {
 })
 export class PartnerLedgerPage implements OnInit {
   private readonly statements = inject(StatementsService);
-  private readonly customers = inject(CustomersService);
-  private readonly suppliers = inject(SuppliersService);
   private readonly notifications = inject(NotificationService);
 
   /** `?type=customer|supplier&partnerId=` — from a customer's or supplier's own page. */
@@ -66,18 +55,8 @@ export class PartnerLedgerPage implements OnInit {
   readonly empty = computed(() => !this.loading() && !this.error() && !!this.statement() && this.movements().length === 0);
   protected readonly route = documentRoute;
 
-  protected readonly searchPartners = (query: string, limit: number): Observable<Partner[]> => {
-    const rows: Observable<Array<Customer | Supplier>> =
-      this.kind() === 'customer' ? this.customers.searchCustomers(query, limit) : this.suppliers.searchSuppliers(query, limit);
-    return rows.pipe(map((list) => (list ?? []).map(toPartner)));
-  };
-  protected readonly resolvePartner = (id: string): Observable<Partner> => {
-    const row: Observable<Customer | Supplier> =
-      this.kind() === 'customer' ? this.customers.getCustomerById(id) : this.suppliers.getSupplierById(id);
-    return row.pipe(map(toPartner));
-  };
-  protected readonly partnerName = (partner: Partner): string => partner.name;
-  protected readonly partnerValue = (partner: Partner): string => partner.id;
+  protected readonly customers = inject(Choices).customers('any');
+  protected readonly suppliers = inject(Choices).suppliers('any');
 
   ngOnInit(): void {
     if (this.type()) this.kind.set(this.type() as PartnerKind);
@@ -127,8 +106,4 @@ export class PartnerLedgerPage implements OnInit {
       },
     });
   }
-}
-
-function toPartner(row: Customer | Supplier): Partner {
-  return { id: row.id as string, name: 'companyName' in row ? row.companyName : (row as Supplier).name };
 }

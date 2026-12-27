@@ -116,7 +116,9 @@ export async function fillDemoCompany(company: QaCompanySession): Promise<DemoRe
   await post(`/procurement/rfqs/${rfq.id}/quotes`, { supplierId: supplier.id, validUntil: inAMonth, leadTimeDays: 3, lines: [{ rfqLineId: asked.id, unitPrice: 205, taxRate: 0.18 }] });
   const agreement = await post('/procurement/agreements', { title: 'QA Café del año', supplierId: supplier.id, validFrom: today, validTo: inAMonth, maxAmount: 50000, lines: [{ description: line.description, unitPrice: 205, taxRate: 0.18, maxQuantity: 100 }] });
   await post(`/procurement/agreements/${agreement.id}/activate`);
-  const expense = await accountOf('EXPENSE');
+  // La primera que la propia pantalla ofrece para una compra, no la primera del plan: esa es el costo de ventas.
+  const offered = await company.call('GET', '/api/v1/chart-of-accounts/choices?purpose=purchase&types=EXPENSE&limit=1');
+  const expense = (offered.json() as { rows: { id: string }[] }).rows[0].id;
   const serviceFor = (total: number) => ({ vendorId: supplier.id, date: today, dueDate: inAMonth, lines: [{ product: 'QA Servicio de limpieza', quantity: 1, unitPrice: total, total, expenseAccountId: expense }] });
   const draftBill = await post('/accounts-payable', serviceFor(2300));
   const bill = await post('/accounts-payable', serviceFor(1500));

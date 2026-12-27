@@ -14,18 +14,18 @@ export interface VxSelectOptionContext<TOption> {
 /**
  * The caller's own rendering for one row of the list.
  *
- *     <vx-select [search]="findCustomers" [displayWith]="customerName">
+ *     <vx-select [source]="customers">
  *       <ng-template appVxSelectOption let-customer let-query="query">
- *         <strong>{{ customer.companyName }}</strong>
+ *         <strong>{{ customer.name }}</strong>
  *         <small>{{ customer.taxId }}</small>
  *       </ng-template>
  *     </vx-select>
  *
- * Optional. Without it the component draws `displayWith` and, when given, `describeWith` — which
- * is enough for most fields and keeps the common case to two inputs.
+ * Optional. Without it the component draws the option's label and its detail, which is enough for
+ * most fields.
  *
- * `displayWith` is still required even when this template is supplied: the closed field and the
- * accessible name are text, not markup, and a screen reader cannot read a `<strong>`.
+ * The label is still used when this template is supplied: the closed field and the accessible name
+ * are text, not markup, and a screen reader cannot read a `<strong>`.
  */
 @Directive({
   selector: 'ng-template[appVxSelectOption]',

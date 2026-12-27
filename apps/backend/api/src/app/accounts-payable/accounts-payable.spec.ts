@@ -407,6 +407,23 @@ describeWithDb('accounts payable', () => {
   });
 
   /**
+   * FU-47 (audit 2026-12-27): only the form refused these accounts. Through the API, or from a file,
+   * a purchase could be charged to the bank or to what is owed to the suppliers themselves.
+   */
+  it('charges a line only to an account a purchase can be charged to, when it is recorded and when it is corrected', async () => {
+    const line = (expenseAccountId: string) => [{ product: 'Servicio', quantity: 1, unitPrice: 1_000, expenseAccountId }];
+    const record = (expenseAccountId: string) =>
+      payables.create({ vendorId: individualVendorId, date: '2026-03-10', dueDate: '2026-04-09', lines: line(expenseAccountId) } as CreateVendorBillDto, organizationId);
+    for (const kept of ['bank', 'payable']) {
+      await expect(record(account[kept])).rejects.toMatchObject({ messageKey: 'chart_of_accounts.choice.not_for.purchase' });
+    }
+    const bill = await record(account['expense']);
+    await expect(payables.update(bill.id, { lines: line(account['bank']) } as never, organizationId)).rejects.toMatchObject({
+      messageKey: 'chart_of_accounts.choice.not_for.purchase',
+    });
+  });
+
+  /**
    * AP-02 (audit 2026-10-31): a bill that did not split its base sent the WHOLE subtotal to
    * services — and the bill form never split it — so every purchase of goods was reported in the
    * 606 as services and withheld ISR it did not owe.
@@ -650,7 +667,7 @@ describeWithDb('accounts payable', () => {
       it('neither bills nor pays a blocked supplier', async () => {
         await dataSource.query(`UPDATE suppliers SET status = 'BLOCKED', blocked_reason = 'QA: cuenta en disputa' WHERE id = $1`, [individualVendorId]);
         await expect(plainBill({ dueDate: '2026-03-03' } as Partial<CreateVendorBillDto>)).rejects.toMatchObject({
-          messageKey: 'accounts_payable.supplier_blocked',
+          messageKey: 'suppliers.blocked',
         });
       });
     });
@@ -1765,7 +1782,7 @@ describeWithDb('accounts payable', () => {
           organizationId,
           ACTOR,
         ),
-      ).rejects.toMatchObject({ messageKey: 'accounts_payable.account_not_postable' });
+      ).rejects.toMatchObject({ messageKey: 'chart_of_accounts.choice.takes_no_entries' });
     });
   });
 

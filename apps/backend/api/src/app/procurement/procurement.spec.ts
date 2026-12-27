@@ -1,7 +1,7 @@
 import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
-import { Supplier } from '../suppliers/entities/supplier.entity';
+import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
 import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
 import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
 import { ProcurementService } from './procurement.service';
@@ -242,6 +242,26 @@ describeWithDb('purchasing', () => {
       expect(order.subtotal).toBe(9_100); // 10 × 230 + 2 × 3,400
       expect(order.taxTotal).toBe(414); // 18 % of the paper only
       expect(order.total).toBe(9_514);
+    });
+
+    /** The one document that named a blocked supplier: bills, quotations and agreements refused it (FU-47). */
+    it('is neither written to a blocked supplier nor taken any further once it is blocked', async () => {
+      const block = (status: SupplierStatus) =>
+        dataSource.getRepository(Supplier).update({ id: supplierId }, { status, blockedReason: status === SupplierStatus.BLOCKED ? 'QA: cuenta en disputa' : null });
+      const refusal = { messageKey: 'suppliers.blocked', params: { supplier: 'OfiSuministros SRL', reason: 'QA: cuenta en disputa' } };
+      const order = await newOrder();
+
+      await block(SupplierStatus.BLOCKED);
+      await expect(newOrder()).rejects.toMatchObject(refusal);
+      await expect(orders.submit(order.id, organizationId)).rejects.toMatchObject(refusal);
+      // It can still be corrected: its notes are not a purchase.
+      await orders.update(order.id, { notes: 'En espera', supplierId }, organizationId);
+
+      await block(SupplierStatus.ACTIVE);
+      await orders.submit(order.id, organizationId);
+      await block(SupplierStatus.BLOCKED);
+      await expect(orders.approve(order.id, organizationId, APPROVER)).rejects.toMatchObject(refusal);
+      expect((await orders.cancel(order.id, organizationId, 'Proveedor bloqueado')).status).toBe(PurchaseOrderStatus.CANCELLED);
     });
 
     it('posts nothing to the ledger: an order is a commitment, not a transaction', async () => {

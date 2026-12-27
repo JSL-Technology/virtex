@@ -9,7 +9,6 @@
  */
 const { chromium } = require('playwright');
 const path = require('path');
-const { readFileSync } = require('fs');
 const { randomUUID } = require('crypto');
 
 const VISUAL = path.join(__dirname, '../../2026-12-21-auditoria-responsabilidades-modulos/herramientas/visual');
@@ -163,17 +162,11 @@ const shot = async (page, name) => {
     return { filter: await filter.inputValue(), before, answered, after, said };
   });
 
-  // El campo pide N cuentas y descarta después las que no se pueden usar: las que faltan no se dicen.
+  // El campo ofrece las cuentas que el servidor acepta para una compra, todas; el conjunto lo da el plan entero.
   await step('cuentas', async () => {
     const { page } = session;
-    // Las mismas reglas del campo, leídas de su archivo: `chargeableExpenseAccounts`.
-    const source = readFileSync(path.join(__dirname, '../../../../apps/core/client-web/src/app/core/services/account-selection.ts'), 'utf8');
-    const control = new Set(source.match(/CONTROL_ACCOUNT_ROLES[^[]*\[([\s\S]*?)\]\)/)[1].match(/'[A-Z_]+'/g).map((word) => word.slice(1, -1)));
-    const usable = (account) =>
-      account.isPostable && !account.isBlockedForPosting && account.isActive && !control.has(account.systemRole ?? '') && ['EXPENSE', 'ASSET'].includes(account.type);
-    const all = list(await call(context, 'GET', '/chart-of-accounts')).filter(usable);
-    const asked = {};
-    for (const limit of [10, 20, 50]) asked[limit] = list(await call(context, 'GET', `/chart-of-accounts?limit=${limit}`)).filter(usable).length;
+    const every = await call(context, 'GET', '/chart-of-accounts/choices?purpose=purchase&limit=50');
+    const all = every.data?.rows ?? every.rows;
     await go(session, '/accounts-payable/new');
     const field = page.locator('vx-select[formcontrolname=expenseAccountId]').first();
     await field.scrollIntoViewIfNeeded({ timeout: 15000 });
@@ -188,9 +181,9 @@ const shot = async (page, name) => {
     }
     await page.locator('cdk-virtual-scroll-viewport').last().evaluate((box) => box.scrollTo(0, 0));
     const missing = all.filter((account) => ![...seen].some((text) => text.startsWith(`${account.code} `))).map((account) => account.code);
-    await mark(field, `El plan tiene ${all.length} cuentas que sirven aquí; el campo ofrece ${seen.size} y no dice que falten`, '#d92d20', 'arriba');
-    await shot(page, 'fuv-cuentas-que-faltan');
-    return { usable: all.length, asked, shown: seen.size, missing };
+    await mark(field, `El plan tiene ${all.length} cuentas para una compra; el campo ofrece ${seen.size - missing.length}`, '#067647', 'arriba');
+    await shot(page, 'fuv-cuentas-todas');
+    return { serve: all.length, shown: seen.size, missing };
   });
 
   // El cobro ofrece las mismas formas de pago que la factura, y queda escrito con sus palabras.

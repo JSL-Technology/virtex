@@ -137,7 +137,7 @@ describeWithDb('vendor bills import', () => {
     expect(refusals).toEqual([
       'data_transfer.vendor_bills.unknown_supplier',
       'data_transfer.vendor_bills.total_mismatch',
-      'data_transfer.vendor_bills.account_not_usable',
+      'chart_of_accounts.choice.not_for.supplier_opening',
       'accounts_payable.supplier_document_already_recorded',
       'data_transfer.vendor_bills.due_before_date',
       null,

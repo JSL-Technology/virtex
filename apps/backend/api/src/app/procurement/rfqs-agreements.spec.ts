@@ -201,7 +201,7 @@ describeWithDb('quotations and agreements', () => {
       await expect(rfqs.award(rfq.id, { quoteId: expired.id, reason: 'barata' }, organizationId, APPROVER)).rejects.toMatchObject({ messageKey: 'procurement.quote_expired' });
       await expect(rfqs.award(rfq.id, { quoteId: dearer.id }, organizationId, APPROVER)).rejects.toMatchObject({ messageKey: 'procurement.award_not_cheapest_needs_reason' });
       await dataSource.getRepository(Supplier).update({ id: supplierB }, { status: SupplierStatus.BLOCKED });
-      await expect(rfqs.award(rfq.id, { quoteId: dearer.id, reason: 'Entrega en 1 día' }, organizationId, APPROVER)).rejects.toMatchObject({ messageKey: 'procurement.quote_supplier_blocked' });
+      await expect(rfqs.award(rfq.id, { quoteId: dearer.id, reason: 'Entrega en 1 día' }, organizationId, APPROVER)).rejects.toMatchObject({ messageKey: 'suppliers.blocked' });
       await dataSource.getRepository(Supplier).update({ id: supplierB }, { status: SupplierStatus.ACTIVE });
 
       const order = await rfqs.award(rfq.id, { quoteId: dearer.id, reason: 'Entrega en 1 día' }, organizationId, APPROVER);

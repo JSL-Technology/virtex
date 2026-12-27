@@ -21,7 +21,8 @@ import { User } from '../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
-import { clampLimit } from '../common/database/search-term';
+import { PartyChoicesQueryDto } from '../common/dto/party-choices.dto';
+import { SupplierChoicesService } from './supplier-choices.service';
 import { InModule } from '../shared/product-scope/product-scope';
 
 @InModule('compras')
@@ -30,6 +31,7 @@ export class SuppliersController {
   constructor(
     private readonly suppliersService: SuppliersService,
     private readonly bankAccounts: SupplierBankAccountsService,
+    private readonly choices: SupplierChoicesService,
   ) {}
 
   @Post()
@@ -38,18 +40,18 @@ export class SuppliersController {
     return this.suppliersService.create(createSupplierDto, user.organizationId);
   }
 
-  /** Los proveedores, acotados por `search` y limitados por `limit`. Ambos opcionales. */
+  /** Los proveedores de la empresa. */
   @Get()
   @HasPermission(PERMISSIONS.SUPPLIERS_VIEW)
-  findAll(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('search') search?: string,
-    @Query('limit') limit?: string,
-  ) {
-    return this.suppliersService.findAll(user.organizationId, {
-      search,
-      limit: clampLimit(limit),
-    });
+  findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.suppliersService.findAll(user.organizationId);
+  }
+
+  /** The suppliers a field offers, for what the supplier is wanted for. */
+  @Get('choices')
+  @HasPermission(PERMISSIONS.SUPPLIERS_VIEW)
+  chooseFrom(@Query() asked: PartyChoicesQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.choices.page(user.organizationId, asked);
   }
 
   @Get(':id')

@@ -1,11 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { Observable, map, of } from 'rxjs';
 import { roleLabel } from '../../../shared/pipes/role-name.pipe';
 import { eventFieldLabel } from '../data/workflow-labels';
 import {
   WorkflowActionCatalogueItem,
-  WorkflowAssignees,
   WorkflowEventCatalogue,
   WorkflowService,
   WorkflowVariable,
@@ -13,14 +11,7 @@ import {
 import { ConditionVariable } from './condition-editor.component';
 import { DesignerStore } from './designer-store';
 import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
-
-export interface PersonOption {
-  id: string;
-  name: string;
-  email: string;
-  /** Holds the grant to answer tasks. Absent when unknown (a person resolved by id only). */
-  canAct?: boolean;
-}
+import { Choices } from '../../../shared/choices';
 
 export interface RoleOption {
   id: string;
@@ -46,13 +37,13 @@ export class DesignerCatalogs {
 
   readonly actions = signal<WorkflowActionCatalogueItem[]>([]);
   readonly events = signal<WorkflowEventCatalogue>({ customPrefix: 'custom.', events: [] });
-  readonly people = signal<PersonOption[]>([]);
+  /** The company's people. A viewer without the grant to design sees their names too; the fields are read-only. */
+  readonly people = inject(Choices).people();
   readonly roles = signal<RoleOption[]>([]);
   readonly loaded = signal(false);
   /** Other processes of the company, for «start a sub-process». */
   readonly processes = signal<Array<{ key: string; name: string }>>([]);
 
-  readonly peopleById = computed(() => new Map(this.people().map((p) => [p.id, p])));
   readonly rolesById = computed(() => new Map(this.roles().map((r) => [r.id, r])));
 
   /** Variables a condition (or a timer, or a template) may reference. */
@@ -95,52 +86,20 @@ export class DesignerCatalogs {
       next: (list) => this.processes.set(list.map((item) => ({ key: item.key, name: item.name }))),
       error: () => undefined,
     });
-    this.service.assignees().subscribe({
-      next: (assignees) => {
-        this.setAssignees(assignees);
+    this.service.assignableRoles().subscribe({
+      next: (roles) => {
+        this.roles.set(roles.map((role) => ({ ...role, label: roleLabel(this.translate, role.name) })));
         this.loaded.set(true);
       },
-      // A viewer without the design permission cannot list people; the designer is read-only for
-      // them anyway and shows ids it cannot resolve as «—».
+      // Only whoever may design lists the roles; for the others the designer is read-only and shows
+      // the ids it cannot name as «—».
       error: () => this.loaded.set(true),
     });
   }
 
-  /**
-   * Make sure the people a saved graph references have names, even when they are not on the first
-   * page of the directory (a company with thousands of users).
-   */
-  resolvePeople(ids: Iterable<string | undefined | null>): void {
-    const known = this.peopleById();
-    const missing = [...new Set([...ids].filter((id): id is string => !!id && !known.has(id)))];
-    if (!missing.length) return;
-    this.service.assignees(undefined, missing.slice(0, 200)).subscribe({ next: (a) => this.mergePeople(a.users), error: () => undefined });
-  }
-
-  /** The option a stored id names, for `vx-select`'s resolveWith. */
-  resolvePerson = (id: string): Observable<PersonOption | null> => {
-    const known = this.peopleById().get(id);
-    if (known) return of(known);
-    return this.service.assignees(undefined, [id]).pipe(
-      map((a) => {
-        this.mergePeople(a.users);
-        return a.users[0] ?? null;
-      }),
-    );
-  };
-
-  /** Server-side search for large companies (the first page arrives with `load`). */
-  searchPeople = (query: string): Observable<PersonOption[]> =>
-    this.service.assignees(query).pipe(
-      map((assignees) => {
-        this.mergePeople(assignees.users);
-        return assignees.users;
-      }),
-    );
-
   personName(id: string | undefined | null): string {
     if (!id) return '';
-    return this.peopleById().get(id)?.name ?? '—';
+    return this.people.get(id)?.name ?? '—';
   }
 
   roleName(id: string | undefined | null): string {
@@ -150,18 +109,5 @@ export class DesignerCatalogs {
 
   action(key: string | undefined): WorkflowActionCatalogueItem | undefined {
     return key ? this.actions().find((a) => a.key === key) : undefined;
-  }
-
-  private setAssignees(assignees: WorkflowAssignees): void {
-    this.people.set(assignees.users);
-    this.roles.set(
-      assignees.roles.map((role) => ({ id: role.id, name: role.name, label: roleLabel(this.translate, role.name), canAct: role.canAct, members: role.members })),
-    );
-  }
-
-  private mergePeople(users: PersonOption[]): void {
-    const known = this.peopleById();
-    const fresh = users.filter((u) => !known.has(u.id));
-    if (fresh.length) this.people.update((list) => [...list, ...fresh]);
   }
 }

@@ -41,10 +41,7 @@
                 <td>
                   <vx-select
                     formControlName="accountId"
-                    [search]="searchAccounts"
-                    [resolveWith]="resolveAccount"
-                    [displayWith]="accountLabel"
-                    [valueWith]="accountId"
+                    [source]="accountChoices"
                     [ariaLabel]="'budgets.form.account' | translate"
                     placeholderKey="accounts_payable.form.select_account"
                   />

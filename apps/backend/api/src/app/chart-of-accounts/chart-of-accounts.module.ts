@@ -5,6 +5,7 @@ import { JournalEntriesModule } from '../journal-entries/journal-entries.module'
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { Account } from './entities/account.entity';
+import { AccountChoicesService } from './account-choices.service';
 import { ChartOfAccountsService } from './chart-of-accounts.service';
 import { ChartOfAccountsController } from './chart-of-accounts.controller';
 import { AccountHistoryController } from './account-history.controller';
@@ -47,6 +48,7 @@ import { AccountBalancesService } from './account-balances.service';
   ],
   providers: [
     ChartOfAccountsService,
+    AccountChoicesService,
     AccountBalancesService,
     AccountSegmentsService,
     AccountJobsProcessor,

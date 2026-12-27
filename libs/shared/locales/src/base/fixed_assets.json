@@ -1,14 +1,4 @@
 {
-  "fixed_assets.account_not_found": {
-    "es": "La cuenta indicada no existe en esta empresa.",
-    "en": "The account named does not exist in this company.",
-    "pt": "A conta indicada não existe nesta empresa."
-  },
-  "fixed_assets.account_not_postable": {
-    "es": "La cuenta {{code}} — {{name}} no admite movimientos: está inactiva o es una cuenta de agrupación.",
-    "en": "Account {{code}} — {{name}} takes no postings: it is inactive or a header account.",
-    "pt": "A conta {{code}} — {{name}} não aceita lançamentos: está inativa ou é uma conta sintética."
-  },
   "fixed_assets.accounts_required": {
     "es": "Indica la cuenta del activo y la de depreciación acumulada.",
     "en": "Name the asset account and the accumulated depreciation account.",

@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { CustomerReceiptFormPage } from './form.page';
+import { partyChoice, provideChoices } from '../../../../testing/choices';
 import { environment } from '../../../../environments/environment';
 import { shownInRows, typeInRow } from '../../../shared/forms/form-rows.testing';
 
@@ -67,7 +68,12 @@ describe('CustomerReceiptFormPage', () => {
     await TestBed.configureTestingModule({
       imports: [CustomerReceiptFormPage],
       providers: [
-        provideTestBranches(),provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+        provideTestBranches(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideChoices({ customers: [partyChoice('c1', { name: 'Cliente' })] }),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CustomerReceiptFormPage);
@@ -86,11 +92,9 @@ describe('CustomerReceiptFormPage', () => {
    * ahead. `advances` defaults to nothing on account, which is the ordinary case.
    */
   const pickCustomer = (advances: { currencyCode: string; amount: number; baseAmount: number }[] = []) => {
-    //  Como en pantalla: el selector escribe el id en el control y avisa con el registro. El
-    //  campo pide entonces el nombre del cliente, que es lo que muestra mientras no se busque.
+    //  Como en pantalla: el selector escribe el id en el control y avisa con el registro.
     component.form.patchValue({ customerId: 'c1' });
     fixture.detectChanges();
-    httpMock.expectOne((c) => c.url === `${API}/customers/c1`).flush({ id: 'c1', name: 'Cliente' });
     component.onCustomerChange('c1');
     httpMock.expectOne((c) => c.url === `${API}/invoices`).flush({
       items: [

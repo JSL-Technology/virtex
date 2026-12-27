@@ -79,38 +79,32 @@
       <div class="form-grid">
         <label class="field field--wide" for="fac-asset-account">
           <span>{{ 'fixed_assets.form.asset_account' | translate }}</span>
-          <vx-select inputId="fac-asset-account" formControlName="assetAccountId" [search]="searchCostAccounts"
-                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+          <vx-select inputId="fac-asset-account" formControlName="assetAccountId" [source]="costAccounts"
                      placeholderKey="fixed_assets.categories.not_set" />
         </label>
         <label class="field field--wide" for="fac-accumulated-account">
           <span>{{ 'fixed_assets.form.accumulated_account' | translate }}</span>
-          <vx-select inputId="fac-accumulated-account" formControlName="accumulatedDepreciationAccountId" [search]="searchAccumulatedAccounts"
-                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+          <vx-select inputId="fac-accumulated-account" formControlName="accumulatedDepreciationAccountId" [source]="accumulatedAccounts"
                      placeholderKey="fixed_assets.form.company_default" />
         </label>
         <label class="field field--wide" for="fac-expense-account">
           <span>{{ 'fixed_assets.form.expense_account' | translate }}</span>
-          <vx-select inputId="fac-expense-account" formControlName="depreciationExpenseAccountId" [search]="searchExpenseAccounts"
-                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+          <vx-select inputId="fac-expense-account" formControlName="depreciationExpenseAccountId" [source]="expenseAccounts"
                      placeholderKey="fixed_assets.form.company_default" />
         </label>
         <label class="field field--wide" for="fac-gain-account">
           <span>{{ 'fixed_assets.dispose.gain_account' | translate }}</span>
-          <vx-select inputId="fac-gain-account" formControlName="gainOnDisposalAccountId" [search]="searchGainAccounts"
-                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+          <vx-select inputId="fac-gain-account" formControlName="gainOnDisposalAccountId" [source]="gainAccounts"
                      placeholderKey="fixed_assets.categories.not_set" />
         </label>
         <label class="field field--wide" for="fac-loss-account">
           <span>{{ 'fixed_assets.dispose.loss_account' | translate }}</span>
-          <vx-select inputId="fac-loss-account" formControlName="lossOnDisposalAccountId" [search]="searchLossAccounts"
-                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+          <vx-select inputId="fac-loss-account" formControlName="lossOnDisposalAccountId" [source]="lossAccounts"
                      placeholderKey="fixed_assets.categories.not_set" />
         </label>
         <label class="field field--wide" for="fac-impairment-account">
           <span>{{ 'fixed_assets.form.impairment_account' | translate }}</span>
-          <vx-select inputId="fac-impairment-account" formControlName="impairmentAccountId" [search]="searchAccumulatedAccounts"
-                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+          <vx-select inputId="fac-impairment-account" formControlName="impairmentAccountId" [source]="accumulatedAccounts"
                      placeholderKey="fixed_assets.form.impairment_account_default" />
         </label>
       </div>
@@ -131,8 +125,7 @@
         @if (revaluation()) {
           <label class="field field--wide" for="fac-surplus-account">
             <span>{{ 'fixed_assets.measurement.surplus_account' | translate }} <span aria-hidden="true">*</span></span>
-            <vx-select inputId="fac-surplus-account" formControlName="revaluationSurplusAccountId" [search]="searchSurplusAccounts"
-                       [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+            <vx-select inputId="fac-surplus-account" formControlName="revaluationSurplusAccountId" [source]="surplusAccounts"
                        placeholderKey="fixed_assets.form.select_account" />
             <small class="field-hint">{{ 'fixed_assets.measurement.surplus_account_hint' | translate }}</small>
           </label>

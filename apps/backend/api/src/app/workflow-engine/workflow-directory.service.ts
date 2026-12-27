@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { LanguageCode, matchLanguage } from '@virtex/shared/types';
+import { type ChoicePage, LanguageCode, matchLanguage, type PersonChoice } from '@virtex/shared/types';
 import { hasPermission } from '@virtex/shared/util-auth';
 import {
   CompanyMember,
@@ -11,6 +11,8 @@ import {
   membersWithPermission,
   membersWithRole,
 } from '../roles/contracts/member-access.contract';
+import type { ChoicesQueryDto } from '../common/dto/choices-query.dto';
+import { PERMISSIONS } from '../shared/permissions';
 
 export interface DirectoryUser {
   id: string;
@@ -20,9 +22,6 @@ export interface DirectoryUser {
 }
 
 const DEFAULT_LANGUAGE = 'es' as LanguageCode;
-
-/** How many people a picker is offered at once; it searches for the rest. */
-const PICKER_LIMIT = 200;
 
 /**
  * Who exists in the company, from the workflow's point of view: the people and roles a task can be
@@ -36,9 +35,27 @@ const PICKER_LIMIT = 200;
 export class WorkflowDirectoryService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async users(organizationId: string, search?: string, ids?: readonly string[]): Promise<DirectoryUser[]> {
-    const members = await loadMembers(this.dataSource, organizationId, { search, ids, limit: ids ? undefined : PICKER_LIMIT });
-    return members.map(asDirectoryUser);
+  /** These people, the ones who are still members. */
+  async users(organizationId: string, ids: readonly string[]): Promise<DirectoryUser[]> {
+    return (await loadMembers(this.dataSource, organizationId, { ids })).map(asDirectoryUser);
+  }
+
+  /**
+   * The people a field offers. Who can answer a task travels with each one, so the field says «this
+   * person cannot answer tasks» at the moment of choosing rather than after the run stalls.
+   */
+  async people(organizationId: string, asked: Pick<ChoicesQueryDto, 'ids' | 'search' | 'limit'>): Promise<ChoicePage<PersonChoice>> {
+    const found = await loadMembers(this.dataSource, organizationId, asked.ids ? { ids: asked.ids } : { search: asked.search, limit: asked.limit + 1 });
+    const page = asked.ids ? found : found.slice(0, asked.limit);
+    return {
+      rows: page.map((member) => ({
+        id: member.id,
+        name: asDirectoryUser(member).name,
+        email: member.email,
+        canAct: hasPermission(member.permissions, [PERMISSIONS.WORKFLOW_TASK_ACT]),
+      })),
+      more: found.length > page.length,
+    };
   }
 
   /** The company's own roles, with what each holds and how many people hold it. */
@@ -54,13 +71,13 @@ export class WorkflowDirectoryService {
   /** Display names for a set of user ids (inbox, timeline). Unknown ids are simply absent. */
   async names(organizationId: string, ids: Iterable<string | null | undefined>): Promise<Map<string, string>> {
     const unique = [...new Set([...ids].filter((id): id is string => !!id))];
-    const users = await this.users(organizationId, undefined, unique);
+    const users = await this.users(organizationId, unique);
     return new Map(users.map((user) => [user.id, user.name]));
   }
 
   async userIdSet(organizationId: string, ids: Iterable<string>): Promise<Set<string>> {
     const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
-    return new Set((await this.users(organizationId, undefined, unique)).map((user) => user.id));
+    return new Set((await this.users(organizationId, unique)).map((user) => user.id));
   }
 
   async userIdsWithPermission(organizationId: string, permission: string): Promise<string[]> {

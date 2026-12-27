@@ -4,9 +4,8 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { PartnerLedgerPage } from './partner-ledger.page';
 import { StatementsService, documentRoute } from '../data/statements.service';
-import { CustomersService } from '../../contacts/data/customers.service';
-import { SuppliersService } from '../../contacts/data/suppliers.service';
 import { NotificationService } from '../../../core/services/notification';
+import { partyChoice, provideChoices } from '../../../../testing/choices';
 
 describe('PartnerLedgerPage', () => {
   const statement = {
@@ -24,8 +23,7 @@ describe('PartnerLedgerPage', () => {
       providers: [
         provideRouter([]),
         { provide: StatementsService, useValue: { statement: statementFn } },
-        { provide: CustomersService, useValue: { searchCustomers: () => of([]), getCustomerById: (id: string) => of({ id, companyName: 'Cliente' }) } },
-        { provide: SuppliersService, useValue: { searchSuppliers: () => of([]), getSupplierById: (id: string) => of({ id, name: 'Suplidora' }) } },
+        provideChoices({ suppliers: [partyChoice('s-1', { name: 'Suplidora' })] }),
         { provide: NotificationService, useValue: { httpErrorMessage: () => 'x' } },
       ],
     });

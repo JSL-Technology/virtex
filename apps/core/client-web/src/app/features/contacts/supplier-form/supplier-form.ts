@@ -11,11 +11,7 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_SELECT } from '../../../shared/components/select';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { chargeableExpenseAccounts } from '../../../core/services/account-selection';
-import { Account } from '../../../core/models/account.model';
 import { SupplierBankAccount } from '../../../core/models/supplier.model';
-import { Observable, map } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { catchError, of } from 'rxjs';
 import {
@@ -26,6 +22,7 @@ import {
 import { formPayload } from '../../../shared/utils/form-payload.util';
 import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
 import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
+import { Choices } from '../../../shared/choices';
 @Component({
   selector: 'app-supplier-form-page',
   standalone: true,
@@ -69,7 +66,6 @@ export class SupplierForm implements OnInit {
   protected readonly taxRegimes = this.countryPack.partyTaxRegimes;
   protected readonly phoneExample = () => this.countryPack.pack()?.examples.phone ?? '';
 
-
   /**
    * The fiscal classifications a supplier can hold, in the order they are met.
    *
@@ -96,7 +92,6 @@ export class SupplierForm implements OnInit {
 
   supplierForm!: FormGroup;
   isEditMode = signal(false);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   isLoading = signal(true);
   private supplierId: string | null = null;
 
@@ -213,11 +208,7 @@ export class SupplierForm implements OnInit {
   }
 
   // ── Default expense account (CMP-17) ─────────────────────────────────────────
-  protected readonly searchExpenseAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => chargeableExpenseAccounts(list ?? [])));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('purchase');
 
   // ── Bank accounts (CMP-17) ──────────────────────────────────────────────────
   readonly bankAccounts = signal<SupplierBankAccount[]>([]);

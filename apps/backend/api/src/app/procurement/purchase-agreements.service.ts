@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { PurchaseAgreement, PurchaseAgreementLine, PurchaseAgreementStatus } from './entities/purchase-agreement.entity';
-import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
+import { assertSuppliersOpen } from '../suppliers/contracts/open-supplier';
+import { Supplier } from '../suppliers/entities/supplier.entity';
 import { CreateAgreementDto, ReleaseAgreementDto } from './dto/purchase-agreement.dto';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
@@ -161,8 +162,7 @@ export class PurchaseAgreementsService {
       if (today < agreement.validFrom || today > agreement.validTo) {
         throw new BadRequestError('procurement.agreement_outside_validity', { from: agreement.validFrom, to: agreement.validTo, date: today });
       }
-      const supplier = await manager.findOneBy(Supplier, { id: agreement.supplierId, organizationId });
-      if (!supplier || supplier.status === SupplierStatus.BLOCKED) throw new BadRequestError('procurement.agreement_supplier_blocked');
+      await assertSuppliersOpen(manager, organizationId, [agreement.supplierId]);
 
       const lines = new Map(agreement.lines.map((line) => [line.id, line]));
       const usage = new Map((await this.usage(manager, agreement)).map((u) => [u.agreementLineId, u]));

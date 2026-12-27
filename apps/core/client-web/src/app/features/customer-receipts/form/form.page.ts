@@ -9,8 +9,6 @@ import { DraftShellComponent, DraftProblem, draftProblems } from '../../../share
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { CustomerAdvance, CustomerReceiptsService } from '../../../core/services/customer-receipts';
 import { InvoicesService, Invoice } from '../../../core/services/invoices';
-import { CustomersService } from '../../../core/api/customers.service';
-import { Customer } from '../../../core/models/customer.model';
 import { BankAccount, TreasuryService } from '../../../core/api/treasury.service';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -20,10 +18,10 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VxPaymentMethodComponent, paymentChoices } from '../../../shared/components/payment-method';
 import { VX_SELECT } from '../../../shared/components/select';
-import { Observable } from 'rxjs';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { roundTyped } from '@virtex/shared/money';
 import { RECEIPT_SETTLEMENT_KINDS, type PaymentStatement, isOwedInvoice } from '@virtex/shared/types';
+import { Choices } from '../../../shared/choices';
 
 /**
  * Recording a collection from a customer.
@@ -67,12 +65,10 @@ export class CustomerReceiptFormPage implements OnInit {
   /** The chips add a document to the receipt; the icon is what says so. */
   protected readonly AddIcon = Plus;
 
-
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly receipts = inject(CustomerReceiptsService);
   private readonly invoicesApi = inject(InvoicesService);
-  private readonly customersApi = inject(CustomersService);
   private readonly treasury = inject(TreasuryService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
@@ -96,22 +92,8 @@ export class CustomerReceiptFormPage implements OnInit {
   protected readonly payments = paymentChoices(RECEIPT_SETTLEMENT_KINDS);
 
   form!: FormGroup;
-  /**
-   * Busca clientes en el servidor.
-   *
-   * Campo de función y no método: `vx-select` lo recibe como entrada y una referencia a método
-   * llegaría sin `this`.
-   */
-  protected readonly searchCustomers = (query: string, limit: number): Observable<Customer[]> =>
-    this.customersApi.searchCustomers(query, limit);
+  protected readonly customerChoices = inject(Choices).customers('any');
 
-  /** Nombra el cliente que un id designa: un recibo guardado se reabre con el suyo puesto. */
-  protected readonly resolveCustomer = (id: string): Observable<Customer> =>
-    this.customersApi.getCustomerById(id);
-
-  protected readonly customerName = (customer: Customer): string => customer.companyName;
-  protected readonly customerId = (customer: Customer): string => customer.id;
-  protected readonly customerTaxId = (customer: Customer): string | null => customer.taxId ?? null;
   readonly bankAccounts = signal<BankAccount[]>([]);
 
   /** «BHD Corriente (DOP)»: la moneda importa tanto como el nombre para elegir una cuenta. */

@@ -3,8 +3,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { Router, RouterLink } from '@angular/router';
 
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
-import { Observable } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday, LocaleStore } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { VxDateFieldComponent } from '../../../shared/components/date';
@@ -15,11 +14,8 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { AccountingService } from '../../../core/api/accounting.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { JournalsService } from '../../../core/api/journals.service';
 import { Journal } from '../../../core/models/journal.model';
-import { Account } from '../../../core/models/account.model';
 import { VxDimensionTagsComponent } from '../dimensions/dimension-tags.component';
 import {
   EntryTemplate,
@@ -29,6 +25,7 @@ import {
   allocateTemplate,
 } from '../data/recurring-entries.service';
 import { roundTyped } from '@virtex/shared/money';
+import { Choices } from '../../../shared/choices';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -85,13 +82,9 @@ const blankLine = (type: TemplateSide): TemplateLine => ({ accountId: '', descri
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EntryTemplateFormPage implements OnInit {
-  /** Names kept in several languages, in the language the company's data is shown in. */
-  protected readonly locale = inject(LocaleStore);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly service = inject(RecurringEntriesService);
-  private readonly accountingService = inject(AccountingService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly journalsService = inject(JournalsService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
@@ -130,11 +123,7 @@ export class EntryTemplateFormPage implements OnInit {
     return template.lines.map((line, index) => ({ line, amount: amounts[index] }));
   });
 
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accountingService.searchAccounts(query, limit);
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('posting');
 
   ngOnInit(): void {
     this.journalsService.getJournals().subscribe({

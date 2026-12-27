@@ -2,18 +2,16 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
-import { Observable } from 'rxjs';
 import { TranslateModule, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftProblem, DraftShellComponent, draftProblems } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
 import { VALIDITY_PRESETS, VxDateRangeComponent, completeRange } from '../../../shared/components/date';
 import { NotificationService } from '../../../core/services/notification';
-import { SuppliersService } from '../../../core/api/suppliers.service';
-import { Supplier } from '../../../core/models/supplier.model';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { PurchasingService } from '../data/purchasing.service';
+import { Choices } from '../../../shared/choices';
 
 /**
  * The prices agreed with a supplier for a period, with a ceiling per line and optionally overall.
@@ -29,7 +27,6 @@ export class PurchaseAgreementNewPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly purchasing = inject(PurchasingService);
-  private readonly suppliersApi = inject(SuppliersService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
@@ -51,10 +48,7 @@ export class PurchaseAgreementNewPage implements OnInit {
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
 
-  protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> => this.suppliersApi.searchSuppliers(query, limit);
-  protected readonly resolveSupplier = (id: string): Observable<Supplier> => this.suppliersApi.getSupplierById(id);
-  protected readonly supplierLabel = (supplier: Supplier): string => supplier.name;
-  protected readonly supplierIdOf = (supplier: Supplier): string => supplier.id;
+  protected readonly supplierChoices = inject(Choices).suppliers('document');
 
   get lines(): FormArray {
     return this.form.get('lines') as FormArray;

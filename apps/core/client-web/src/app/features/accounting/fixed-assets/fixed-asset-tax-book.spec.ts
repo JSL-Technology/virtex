@@ -26,11 +26,11 @@ import {
 } from '../data/fixed-assets.service';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { authServiceMock } from '../../../../testing/service-mocks';
+import { provideChoices } from '../../../../testing/choices';
 
 /**
  * Asset categories and the tax book on screen (audit 2026-11-07, FINB-16): a category gives a new
@@ -186,7 +186,7 @@ describe('fixed-asset categories and the tax book', () => {
         { provide: FixedAssetsService, useValue: api },
         { provide: NotificationService, useValue: { httpErrorMessage: jest.fn().mockReturnValue('x'), showHttpError: jest.fn(), showSuccess: jest.fn(), showError: jest.fn() } },
         { provide: DialogService, useValue: dialog },
-        { provide: ChartOfAccountsApiService, useValue: { searchAccounts: () => of([]), getAccountById: (id: string) => of({ id, code: '1', name: 'x' }) } },
+        provideChoices(),
         { provide: BranchesService, useValue: { hasBranches: () => false, branches: () => [], mine: () => ({ branches: [], defaultBranchId: null }), ensureMine: () => Promise.resolve(), load: jest.fn() } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },
         { provide: AuthService, useValue: authServiceMock({ permissions: ['fixed_assets:manage', 'fixed_assets:view'] }) },

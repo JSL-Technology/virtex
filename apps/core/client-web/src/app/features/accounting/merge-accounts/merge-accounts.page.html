@@ -24,10 +24,7 @@
             inputId="mergeSource"
             [ngModel]="sourceId()"
             (ngModelChange)="selectSource($event)"
-            [search]="searchAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountValue"
+            [source]="accountChoices"
             placeholderKey="accounting.merge_tool.search_code_name"
           />
           <small>{{ 'accounting.merge_tool.source_help' | translate }}</small>
@@ -41,10 +38,7 @@
             inputId="mergeDestination"
             [ngModel]="destinationId()"
             (ngModelChange)="selectDestination($event)"
-            [search]="searchAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountValue"
+            [source]="accountChoices"
             placeholderKey="accounting.merge_tool.search_code_name"
           />
           <small>{{ 'accounting.merge_tool.destination_help' | translate }}</small>

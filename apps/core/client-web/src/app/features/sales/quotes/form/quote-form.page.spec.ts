@@ -3,9 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
-import { CustomersService } from '../../../../core/api/customers.service';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
-import { InventoryService } from '../../../../core/api/inventory.service';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
@@ -14,6 +12,7 @@ import { MenuItem } from '../../../../shared/components/context-menu';
 import { DOCUMENT_CONTEXT } from '../../../../shared/components/action-bar';
 import { QuoteFormPage } from './quote-form.page';
 import { agreedTo } from '../../../../../testing/consequences';
+import { partyChoice, productChoice, provideChoices } from '../../../../../testing/choices';
 
 /** QA M-09: «Nueva cotización» led to «módulo en construcción». */
 describe('QuoteFormPage', () => {
@@ -46,8 +45,7 @@ describe('QuoteFormPage', () => {
         { provide: DialogService, useValue: dialog },
         { provide: NotificationService, useValue: notifications },
         { provide: CurrenciesService, useValue: { getCurrencies: () => of([{ code: 'USD' }]) } },
-        { provide: CustomersService, useValue: { searchCustomers: () => of([]), getCustomerById: () => of({ id: 'c-1', companyName: 'Caribe' }) } },
-        { provide: InventoryService, useValue: { searchProducts: () => of([]), getProductById: () => of({ id: 'p-1', name: 'Silla' }) } },
+        provideChoices({ customers: [partyChoice('c-1', { name: 'Caribe' })], products: [productChoice('p-1', { name: 'Silla' })] }),
         { provide: ActiveOrganizationService, useValue: { urlFor: (p: string) => `/acme${p}` } },
       ],
     });

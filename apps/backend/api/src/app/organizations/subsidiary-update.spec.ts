@@ -89,7 +89,7 @@ describeWithDb('OrganizationsService.updateSubsidiary', () => {
     const wrongBooks = await account(childId, true);
     await expect(
       service.updateSubsidiary(parentId, childId, { investmentAccountId: wrongBooks }),
-    ).rejects.toMatchObject({ messageKey: 'organizations.subsidiary_investment_account_not_parent' });
+    ).rejects.toMatchObject({ messageKey: 'chart_of_accounts.choice.not_found' });
   });
 
   it('refuses control ending before it began, and a company that is not a subsidiary', async () => {

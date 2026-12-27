@@ -1,12 +1,9 @@
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, input, effect, computed } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable } from 'rxjs';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { PriceListsService, CreatePriceListDto, UpdatePriceListDto } from '../../../../core/api/price-lists.service';
-import { InventoryService } from '../../../../core/api/inventory.service';
 import { NotificationService } from '../../../../core/services/notification';
-import { Product } from '../../../../core/models/product.model';
 import { PriceListItem, PriceListStatus } from '../../../../core/models/price-list.model';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
@@ -17,6 +14,7 @@ import { VX_SELECT } from '../../../../shared/components/select';
 import { TranslateModule, LocaleStore, VxCurrencyNamePipe, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { CurrenciesService, Currency } from '../../../../core/api/currencies.service';
 import { EditOnlyDirective } from '../../../../shared/directives/edit-only.directive';
+import { Choices } from '../../../../shared/choices';
 
 @Component({
   selector: 'app-price-list-form-page',
@@ -34,7 +32,6 @@ export class PriceListFormPage implements OnInit {
   private router = inject(Router);
   // private route = inject(ActivatedRoute);
   private priceListsService = inject(PriceListsService);
-  private inventoryService = inject(InventoryService);
   private notificationService = inject(NotificationService);
   private readonly locale = inject(LocaleStore);
   private readonly currencies = inject(CurrenciesService);
@@ -68,23 +65,8 @@ export class PriceListFormPage implements OnInit {
   isLoading = signal(true);
   isSaving = signal(false);
 
-  /**
-   * Busca productos en el servidor.
-   *
-   * Antes la lista de precios descargaba el catálogo entero y lo repetía dentro de un `<select>`
-   * por cada línea. Una lista de precios de cien líneas sobre un catálogo de miles era cien copias
-   * del catálogo en el DOM.
-   */
-  protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
-    this.inventoryService.searchProducts(query, limit);
+  protected readonly productChoices = inject(Choices).products('sale');
 
-  /** Nombra el producto que un id designa: una lista guardada se reabre con sus líneas puestas. */
-  protected readonly resolveProduct = (id: string): Observable<Product> =>
-    this.inventoryService.getProductById(id);
-
-  protected readonly productName = (product: Product): string => product.name;
-  protected readonly productId = (product: Product): string => product.id;
-  protected readonly productSku = (product: Product): string | null => product.sku ?? null;
   private priceListId: string | null = null;
 
   statusOptions: PriceListStatus[] = [PriceListStatus.DRAFT, PriceListStatus.ACTIVE, PriceListStatus.INACTIVE];

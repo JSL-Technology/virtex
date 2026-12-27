@@ -4,16 +4,6 @@
     "en": "The account and/or its dimensions are not budgeted.",
     "pt": "A conta e/ou suas dimensões não estão orçadas."
   },
-  "budgets.account_not_found": {
-    "es": "Una de las cuentas no existe en esta empresa.",
-    "en": "One of the accounts does not exist in this company.",
-    "pt": "Uma das contas não existe nesta empresa."
-  },
-  "budgets.account_not_postable": {
-    "es": "La cuenta {{code}} no admite movimientos: está inactiva o es una cuenta de grupo.",
-    "en": "Account {{code}} does not take postings: it is inactive or a group account.",
-    "pt": "A conta {{code}} não aceita lançamentos: está inativa ou é uma conta de grupo."
-  },
   "budgets.amount_exceeds_budget": {
     "es": "El monto propuesto de {{amount}} excede el presupuesto de {{budgeted}} para la cuenta {{account}}. Gasto actual: {{actual}}.",
     "en": "The proposed amount of {{amount}} exceeds the {{budgeted}} budget for account {{account}}. Spent so far: {{actual}}.",

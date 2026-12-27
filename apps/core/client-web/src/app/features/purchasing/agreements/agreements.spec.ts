@@ -6,12 +6,12 @@ import { PurchaseAgreementsPage } from './agreements.page';
 import { PurchaseAgreementNewPage } from './agreement-new.page';
 import { PurchaseAgreementPage } from './agreement.page';
 import { PurchaseAgreement, PurchasingService } from '../data/purchasing.service';
-import { SuppliersService } from '../../../core/api/suppliers.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { authServiceMock } from '../../../../testing/service-mocks';
+import { partyChoice, provideChoices } from '../../../../testing/choices';
 
 /** A purchase agreement has three windows (V-16): the list, the one it is written in and its own. */
 describe('purchase agreements', () => {
@@ -42,7 +42,7 @@ describe('purchase agreements', () => {
       providers: [
         provideRouter([]),
         { provide: PurchasingService, useValue: purchasing },
-        { provide: SuppliersService, useValue: { searchSuppliers: () => of([]), getSupplierById: (id: string) => of({ id, name: 'Papelera Norte' }) } },
+        provideChoices({ suppliers: [partyChoice('s-1', { name: 'Papelera Norte' })] }),
         { provide: NotificationService, useValue: notifications },
         { provide: ConsequencesService, useValue: { ask: jest.fn() } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },

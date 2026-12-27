@@ -60,10 +60,7 @@
           <vx-select
             inputId="note-account"
             formControlName="expenseAccountId"
-            [search]="searchAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountId"
+            [source]="accountChoices"
             [required]="true"
             placeholderKey="accounts_payable.form.select_account"
           />

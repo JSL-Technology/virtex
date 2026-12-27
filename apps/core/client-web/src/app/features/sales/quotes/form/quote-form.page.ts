@@ -16,12 +16,8 @@ import { VxAmountComponent } from '../../../../shared/components/amount';
 import { VxDateFieldComponent, dateOrder } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { PercentInputDirective } from '../../../../shared/directives/percent-input.directive';
-import { CustomersService } from '../../../../core/api/customers.service';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
-import { InventoryService } from '../../../../core/api/inventory.service';
 import { ProductUnitsService, pricePerLineUnit, quantityInStockUnits } from '../../../inventory/data/product-units.service';
-import { Customer } from '../../../../core/models/customer.model';
-import { Product } from '../../../../core/models/product.model';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { InvoicePreview } from '../../../../core/services/invoices';
@@ -37,6 +33,8 @@ import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { RecordLinkDirective } from '../../../../shared/components/record-link';
 import { QuoteAction, quoteActions } from '../data/quote.actions';
+import { Choices } from '../../../../shared/choices';
+import { ProductChoice } from '@virtex/shared/types';
 
 const DEFAULT_VALIDITY_DAYS = 15;
 
@@ -85,8 +83,6 @@ export class QuoteFormPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly quotes = inject(QuotesService);
-  private readonly customersApi = inject(CustomersService);
-  private readonly inventory = inject(InventoryService);
   private readonly currencies = inject(CurrenciesService);
   private readonly notifications = inject(NotificationService);
   private readonly consequences = inject(ConsequencesService);
@@ -170,17 +166,9 @@ export class QuoteFormPage implements OnInit {
 
   // ── pickers ────────────────────────────────────────────────────────────────
 
-  protected readonly searchCustomers = (query: string, limit: number): Observable<Customer[]> =>
-    this.customersApi.searchCustomers(query, limit);
-  protected readonly resolveCustomer = (id: string): Observable<Customer> => this.customersApi.getCustomerById(id);
-  protected readonly customerName = (customer: Customer): string => customer.companyName;
-  protected readonly customerIdOf = (customer: Customer): string => customer.id;
+  protected readonly customerChoices = inject(Choices).customers('document');
 
-  protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
-    this.inventory.searchProducts(query, limit);
-  protected readonly resolveProduct = (id: string): Observable<Product> => this.inventory.getProductById(id);
-  protected readonly productName = (product: Product): string => product.name;
-  protected readonly productId = (product: Product): string => product.id;
+  protected readonly productChoices = inject(Choices).products('sale');
   protected readonly identity = (code: string): string => code;
 
   ngOnInit(): void {
@@ -380,7 +368,7 @@ export class QuoteFormPage implements OnInit {
   }
 
   /** A product fills the line with its name and selling price; what was typed stays. */
-  onProductChange(index: number, product: Product | null): void {
+  onProductChange(index: number, product: ProductChoice | null): void {
     if (!product) return;
     const line = this.lines.at(index);
     const price = Number((product as { price?: number }).price) || 0;

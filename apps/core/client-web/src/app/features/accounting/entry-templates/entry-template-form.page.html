@@ -44,7 +44,7 @@
                 <td>
                   <vx-select [ngModel]="line.accountId || null" [ngModelOptions]="{ standalone: true }"
                              (ngModelChange)="patchLine(index, { accountId: $event ?? '' })"
-                             [search]="searchAccounts" [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                             [source]="accountChoices"
                              [ariaLabel]="'entry_templates.form.account' | translate" placeholderKey="entry_templates.form.choose_account" />
                 </td>
                 <td>

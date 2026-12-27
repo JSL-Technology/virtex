@@ -55,10 +55,7 @@
                 [ngModel]="accountIdOf(item.field)"
                 [ngModelOptions]="{ standalone: true }"
                 (ngModelChange)="setAccount(item.field, $event ?? null)"
-                [search]="picker.search"
-                [resolveWith]="picker.resolve"
-                [displayWith]="accountLabel"
-                [valueWith]="accountValue"
+                [source]="picker"
                 placeholderKey="settings.sections.choose_account"
                 [disabled]="!canEdit()"
               />

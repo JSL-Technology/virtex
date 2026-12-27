@@ -56,11 +56,7 @@
           <vx-select
             inputId="supplierId"
             formControlName="supplierId"
-            [search]="searchSuppliers"
-            [resolveWith]="resolveSupplier"
-            [displayWith]="supplierName"
-            [valueWith]="supplierIdOf"
-            [describeWith]="supplierTaxId"
+            [source]="supplierChoices"
             [required]="true"
           />
         </label>
@@ -120,11 +116,7 @@
                 <td>
                   <vx-select
                     formControlName="productId"
-                    [search]="searchProducts"
-                    [resolveWith]="resolveProduct"
-                    [displayWith]="productName"
-                    [valueWith]="productId"
-                    [describeWith]="productSku"
+                    [source]="productChoices"
                     [ariaLabel]="'purchasing.orders.form.product' | translate"
                     placeholderKey="purchasing.orders.form.not_in_catalogue"
                     (optionSelected)="onProductChange(i, $event)"

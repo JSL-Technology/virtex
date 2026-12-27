@@ -18,6 +18,7 @@ import { ProductImagesService } from './product-images.service';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
 import { ProductCategoriesService } from './product-categories.service';
 import { likeTerm } from '../common/database/search-term';
+import { PRODUCT_MATCHES } from './product-matches';
 import { CursorQueryDto, cursorPage } from '../common/public-api/cursor-page';
 import { marketExcise } from '../markets';
 
@@ -334,7 +335,7 @@ export class InventoryService implements GoodsReceiptPort {
 
     const term = likeTerm(options.search);
     if (term) {
-      query.andWhere('(product.name ILIKE :term OR product.sku ILIKE :term)', { term });
+      query.andWhere(PRODUCT_MATCHES, { term });
     }
 
     if (options.limit !== undefined && options.limit > 0) {
@@ -348,7 +349,7 @@ export class InventoryService implements GoodsReceiptPort {
   page(organizationId: string, query: CursorQueryDto & { search?: string }) {
     const found = this.productRepository.createQueryBuilder('product').where('product.organizationId = :organizationId', { organizationId });
     const term = likeTerm(query.search);
-    if (term) found.andWhere('(product.name ILIKE :term OR product.sku ILIKE :term OR product.barcode ILIKE :term)', { term });
+    if (term) found.andWhere(PRODUCT_MATCHES, { term });
     return cursorPage(found, query);
   }
 

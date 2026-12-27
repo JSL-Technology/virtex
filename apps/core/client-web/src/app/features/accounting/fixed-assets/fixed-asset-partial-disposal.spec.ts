@@ -7,11 +7,11 @@ import { TaxDepreciationPage } from './tax-depreciation.page';
 import { FixedAsset, FixedAssetEvent, FixedAssetEventAssessment, FixedAssetsService } from '../data/fixed-assets.service';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { authServiceMock } from '../../../../testing/service-mocks';
+import { provideChoices } from '../../../../testing/choices';
 
 /**
  * A part of an asset leaving, and an asset moving to another branch, on screen (audit 2026-11-07,
@@ -189,7 +189,7 @@ describe('fixed-asset partial disposals and transfers', () => {
         { provide: FixedAssetsService, useValue: api },
         { provide: NotificationService, useValue: notifications },
         { provide: DialogService, useValue: dialog },
-        { provide: ChartOfAccountsApiService, useValue: { searchAccounts: () => of([]), getAccountById: (id: string) => of({ id, code: '1', name: 'x' }) } },
+        provideChoices(),
         {
           provide: BranchesService,
           useValue: { hasBranches: () => true, branches: () => [], mine: () => ({ branches: [], closed: [], defaultBranchId: null }), label: () => null, ensureMine: () => Promise.resolve(), load: jest.fn() },

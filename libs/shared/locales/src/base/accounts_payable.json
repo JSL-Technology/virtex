@@ -1,14 +1,4 @@
 {
-  "accounts_payable.account_not_found": {
-    "es": "La cuenta contable indicada no existe en esta empresa.",
-    "en": "The account given does not exist in this company.",
-    "pt": "A conta contábil indicada não existe nesta empresa."
-  },
-  "accounts_payable.account_not_postable": {
-    "es": "La cuenta {{code}} · {{name}} no admite movimientos: está inactiva o es una cuenta de grupo.",
-    "en": "Account {{code}} · {{name}} does not take postings: it is inactive or a group account.",
-    "pt": "A conta {{code}} · {{name}} não aceita lançamentos: está inativa ou é uma conta de grupo."
-  },
   "accounts_payable.accounts_payable_account_not_configured": {
     "es": "La cuenta de Cuentas por Pagar no está configurada.",
     "en": "The Accounts Payable account is not configured.",
@@ -308,11 +298,6 @@
     "es": "El monto de la nota de débito no puede ser mayor al saldo de la factura.",
     "en": "The debit note cannot be larger than the invoice balance.",
     "pt": "O valor da nota de débito não pode ser maior que o saldo da fatura."
-  },
-  "accounts_payable.debit_note_counterpart_cannot_be_inventory": {
-    "en": "The inventory account cannot be a debit note’s counterpart: the note moves no stock, so the books’ inventory would stop matching the warehouse. To return goods, first record an inventory adjustment (stock out) and use the inventory adjustments account here.",
-    "es": "La cuenta de inventario no puede ser la contrapartida de una nota de débito: la nota no mueve existencias y el inventario contable dejaría de cuadrar con el almacén. Para devolver mercancía, registra primero un ajuste de inventario (salida) y usa aquí la cuenta de ajustes de inventario.",
-    "pt": "A conta de estoque não pode ser a contrapartida de uma nota de débito: a nota não movimenta estoque e o estoque contábil deixaria de bater com o depósito. Para devolver mercadoria, registre primeiro um ajuste de estoque (saída) e use aqui a conta de ajustes de estoque."
   },
   "accounts_payable.debit_note_delete_use_void": {
     "es": "Una nota de débito emitida no se elimina: su asiento está en el mayor. Anúlala para revertirlo.",
@@ -2540,11 +2525,6 @@
     "es": "El total enviado ({{received}}) no coincide con el calculado a partir de las líneas y los impuestos ({{expected}}).",
     "en": "The submitted total ({{received}}) does not match the one computed from the lines and taxes ({{expected}}).",
     "pt": "O total enviado ({{received}}) não corresponde ao calculado a partir das linhas e impostos ({{expected}})."
-  },
-  "accounts_payable.supplier_blocked": {
-    "es": "El proveedor {{supplier}} está bloqueado: no se le registran facturas ni se le paga. Motivo: {{reason}}",
-    "en": "Supplier {{supplier}} is blocked: no bills are recorded or paid for it. Reason: {{reason}}",
-    "pt": "O fornecedor {{supplier}} está bloqueado: não se registam faturas nem se paga. Motivo: {{reason}}"
   },
   "accounts_payable.supplier_document_already_recorded": {
     "es": "El documento {{document}} de {{supplier}} ya está registrado.",

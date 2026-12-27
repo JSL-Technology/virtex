@@ -106,11 +106,7 @@
           <vx-select
             inputId="vendorId"
             formControlName="vendorId"
-            [search]="searchSuppliers"
-            [resolveWith]="resolveSupplier"
-            [displayWith]="supplierName"
-            [valueWith]="supplierId"
-            [describeWith]="supplierTaxId"
+            [source]="supplierChoices"
             [required]="true"
             placeholderKey="accounts_payable.form.supplier_placeholder"
           />
@@ -277,10 +273,7 @@
             <div class="expense-cell">
             <vx-select
               formControlName="expenseAccountId"
-              [search]="searchExpenseAccounts"
-              [resolveWith]="resolveAccount"
-              [displayWith]="accountLabel"
-              [valueWith]="accountId"
+              [source]="accountChoices"
               [ariaLabel]="'accounts_payable.form.expense_account' | translate"
               placeholderKey="accounts_payable.form.select_account"
             />

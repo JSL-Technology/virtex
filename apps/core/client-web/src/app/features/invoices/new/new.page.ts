@@ -1,5 +1,5 @@
 import { AuthService } from '../../../core/services/auth';
-import { Consent, TransitionPreview, type PaymentStatement } from '@virtex/shared/types';
+import { Consent, TransitionPreview, type PaymentStatement, PartyChoice, ProductChoice } from '@virtex/shared/types';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
@@ -17,7 +17,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, Subject, catchError, debounceTime, merge, of, switchMap, tap } from 'rxjs';
+import { Observable, Subject, catchError, debounceTime, merge, of, switchMap } from 'rxjs';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
@@ -33,12 +33,9 @@ import {
   InvoicingContext,
   TaxTreatment,
 } from '../../../core/services/invoices';
-import { CustomersService } from '../../../core/api/customers.service';
-import { InventoryService } from '../../../core/api/inventory.service';
 import { ProductUnitsService, pricePerLineUnit, quantityInStockUnits } from '../../inventory/data/product-units.service';
 import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { Customer } from '../../../core/models/customer.model';
-import { Product } from '../../../core/models/product.model';
 import { NotificationService } from '../../../core/services/notification';
 import { InvoiceSelectionDialogComponent } from '../components/invoice-selection-dialog/invoice-selection-dialog.component';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
@@ -60,6 +57,7 @@ import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 import { FileUp, LucideAngularModule, Trash2 } from 'lucide-angular';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { OpensDirective } from '../../../shared/components/record-link';
+import { Choices } from '../../../shared/choices';
 
 /**
  * Issuing a sales document.
@@ -114,8 +112,6 @@ export class NewInvoicePage implements OnInit {
   private invoicesService = inject(InvoicesService);
   /** One per form opened: every attempt to create THIS invoice shares the idempotency key. */
   private readonly draftKey = crypto.randomUUID();
-  private customersService = inject(CustomersService);
-  private inventoryService = inject(InventoryService);
   /**
    * The units each product's lines can be in (INV-14): the line's unit select offers
    * them, and the catalogue's price — per stock unit — scales by the factor of the one chosen.
@@ -163,38 +159,8 @@ export class NewInvoicePage implements OnInit {
 
   /** Debounces the preview requests; see `requestPreview`. */
   private readonly previewRequests = new Subject<CreateInvoiceDto>();
-  /**
-   * Los productos que este formulario ha visto, por id.
-   *
-   * Mismo motivo que con los clientes: el catálogo ya no se descarga entero, pero las líneas
-   * siguen necesitando el REGISTRO y no solo el id —el aviso de existencias insuficientes lee el
-   * stock—. Así que en vez de una lista de todos, se recuerdan los que han pasado por delante.
-   */
-  private readonly productsById = new Map<string, Product>();
-
-  /** Busca productos en el servidor. Campo de función: `vx-select` lo recibe como entrada. */
-  protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
-    this.inventoryService
-      .searchProducts(query, limit)
-      .pipe(tap((products) => products.forEach((product) => this.rememberProduct(product))));
-
-  /** Nombra el producto que un id designa: una factura copiada llega con líneas de catálogo. */
-  protected readonly resolveProduct = (id: string): Observable<Product> =>
-    this.inventoryService.getProductById(id).pipe(tap((product) => this.rememberProduct(product)));
-
-  protected readonly productName = (product: Product): string => product.name;
-  protected readonly productId = (product: Product): string => product.id;
-  protected readonly productSku = (product: Product): string | null =>
-    (product as { sku?: string }).sku ?? null;
-
-  private rememberProduct(product: Product): void {
-    this.productsById.set(product.id, product);
-  }
-
-  /** Una línea que vuelve a texto libre deja de tener existencias que vigilar. */
-  private forgetProduct(id: string | null | undefined): void {
-    if (id) this.productsById.delete(id);
-  }
+  /** El catálogo. Las líneas leen de aquí el REGISTRO y no solo el id: el aviso de existencias mira el stock. */
+  protected readonly productChoices = inject(Choices).products('sale');
   currencies = signal<Currency[]>([]);
   context = signal<InvoicingContext | null>(null);
   isSaving = signal(false);
@@ -480,43 +446,8 @@ export class NewInvoicePage implements OnInit {
   }
 
   // ── El cliente ─────────────────────────────────────────────────────────────
-  /**
-   * The customers this form has seen, by id.
-   *
-   * The page used to hold the tenant's whole customer book in a signal, because a native `<select>`
-   * needs every option in the DOM. It does not any more — the field asks the server — but the form
-   * still needs the RECORD and not just the id: the due date comes from the buyer's credit terms.
-   * So instead of a list of everyone, this remembers the ones that have actually gone past: search
-   * results, the one resolved from a copied invoice, the one just created.
-   */
-  private readonly customersById = new Map<string, Customer>();
-
-  /**
-   * Search the tenant's customers, server-side.
-   *
-   * An arrow-function FIELD and not a method: it is handed to `vx-select` as an input and a method
-   * reference would arrive without `this`. Declaring it this way also keeps the identity stable
-   * across change-detection cycles, so the field does not treat it as a new search on every tick.
-   */
-  protected readonly searchCustomers = (query: string, limit: number): Observable<Customer[]> =>
-    this.customersService
-      .searchCustomers(query, limit)
-      .pipe(tap((customers) => customers.forEach((customer) => this.remember(customer))));
-
-  /**
-   * Name the customer an id refers to.
-   *
-   * Needed because a `customerId` can arrive without anyone having picked it — "copy from invoice"
-   * does exactly that. Without this the field would sit empty over a control that is not empty.
-   */
-  protected readonly resolveCustomer = (id: string): Observable<Customer> =>
-    this.customersService.getCustomerById(id).pipe(tap((customer) => this.remember(customer)));
-
-  protected readonly customerName = (customer: Customer): string => customer.companyName;
-  protected readonly customerId = (customer: Customer): string => customer.id;
-  /** La segunda línea de cada fila: el documento fiscal, que es como se distinguen dos homónimos. */
-  protected readonly customerTaxId = (customer: Customer): string | null =>
-    customer.taxId ?? null;
+  /** The customers. The form reads the RECORD from here and not just the id: the due date comes from its credit terms. */
+  protected readonly customerChoices = inject(Choices).customers('document');
 
   /** Lo tecleado cuando se pidió crear, para que el diálogo arranque con ello. */
   protected readonly newCustomerName = signal('');
@@ -524,7 +455,7 @@ export class NewInvoicePage implements OnInit {
   protected readonly canCreateCustomer = inject(AuthService).hasPermissions(['customers:create']);
   protected readonly creatingCustomer = signal(false);
   /** Por dónde le responde el diálogo al campo. Ver `createCustomer`. */
-  private customerCreation: Subject<Customer | null> | null = null;
+  private customerCreation: Subject<PartyChoice | null> | null = null;
 
   /**
    * Open the inline creation dialog and hand the field back whatever comes of it.
@@ -534,9 +465,9 @@ export class NewInvoicePage implements OnInit {
    * selects what arrives and returns focus to itself, so the operator resumes the invoice exactly
    * where they left it.
    */
-  protected readonly createCustomer = (query: string): Observable<Customer | null> => {
+  protected readonly createCustomer = (query: string): Observable<PartyChoice | null> => {
     this.customerCreation?.complete();
-    const answer = new Subject<Customer | null>();
+    const answer = new Subject<PartyChoice | null>();
     this.customerCreation = answer;
     this.newCustomerName.set(query);
     this.creatingCustomer.set(true);
@@ -546,22 +477,11 @@ export class NewInvoicePage implements OnInit {
   /** El diálogo terminó, de una manera o de la otra. */
   protected onCustomerCreationResolved(customer: Customer | null): void {
     this.creatingCustomer.set(false);
-    if (customer) this.remember(customer);
-    this.customerCreation?.next(customer);
+    const chosen = customer && { id: customer.id, name: customer.companyName, taxId: customer.taxId ?? null, paymentTermDays: customer.paymentTermDays ?? null };
+    if (chosen) this.customerChoices.learn([chosen]);
+    this.customerCreation?.next(chosen);
     this.customerCreation?.complete();
     this.customerCreation = null;
-  }
-
-  /**
-   * File a customer away, and re-date the document if it is the one on the form.
-   *
-   * The second half matters for the copied invoice: the id is patched in before the record it
-   * names has arrived, so the terms cannot be applied at that moment. When the record lands, this
-   * is the moment they can be.
-   */
-  private remember(customer: Customer): void {
-    this.customersById.set(customer.id, customer);
-    if (this.invoiceForm.get('customerId')?.value === customer.id) this.applyPaymentTerms();
   }
 
   /**
@@ -571,16 +491,19 @@ export class NewInvoicePage implements OnInit {
    * which the invoicing context carries. Zero days — due on receipt — is a real answer and is why
    * `null` and `0` are not treated alike.
    *
+   * Asked for when a customer is chosen and when the field finishes reading one it was given: in a
+   * copied invoice the id is there before the record it names, and the terms cannot be applied yet.
+   *
    * Never overrides a date the user typed: once they have set one by hand, this stops.
    */
-  private applyPaymentTerms(): void {
+  protected applyPaymentTerms(): void {
     if (this.dueDateTouched) return;
 
     const value = this.invoiceForm.getRawValue();
     const issueDate = value.issueDate as string;
     if (!issueDate) return;
 
-    const customer = this.customersById.get(value.customerId);
+    const customer = this.customerChoices.get(value.customerId);
     const days = customer?.paymentTermDays ?? this.context()?.defaultPaymentTermDays ?? 0;
 
     this.settingDueDate = true;
@@ -839,17 +762,10 @@ export class NewInvoicePage implements OnInit {
   }
 
   /** Selecting a catalogue item fills the line from the catalogue, including its tax treatment. */
-  onProductSelect(index: number, product: Product | null): void {
+  onProductSelect(index: number, product: ProductChoice | null): void {
+    //  Limpiar el campo devuelve la línea a texto libre y deja lo tecleado.
+    if (!product) return;
     const control = this.lineItems.at(index);
-    //  El producto llega del campo, no de una lista que la página tuviera cargada: el catálogo ya
-    //  no se descarga entero. Limpiarlo devuelve la línea a texto libre y deja lo tecleado.
-    if (!product) {
-      this.forgetProduct(control.get('productId')?.value);
-      return;
-    }
-    this.rememberProduct(product);
-
-    const treatment = (product as { taxTreatment?: TaxTreatment }).taxTreatment ?? 'TAXED';
 
     control.patchValue({
       description: product.name,
@@ -860,8 +776,10 @@ export class NewInvoicePage implements OnInit {
       unitFactor: 1,
       autoPrice: true,
       priceListName: '',
-      taxTreatment: treatment,
-      taxRate: this.rateForProduct(product as { taxRate?: number }, treatment),
+      //  La tasa que la venta va a llevar, resuelta por el servidor: un producto gravado al que
+      //  nadie le puso tasa lleva la del mercado, y no el 0 % con el que nace la columna.
+      taxTreatment: product.taxTreatment,
+      taxRate: product.taxRate,
     });
     //  Its units, then the line in its sales unit at the price of one of it (INV-14).
     this.lineUnits.load(product.id, (units) => {
@@ -903,38 +821,16 @@ export class NewInvoicePage implements OnInit {
     );
   }
 
-  /**
-   * The rate a catalogue line should carry.
-   *
-   * `products.tax_rate` defaults to 0 while `products.tax_treatment` defaults to `TAXED`, and the
-   * product form has no control for either — so every product in the catalogue arrives as "taxed
-   * at zero per cent", which is not a tax position, it is an unconfigured column. The line used to
-   * take that 0 through `??`, which only falls back on null and undefined: picking any product
-   * silently moved the line from the tenant's 18 % to 0 %, the document was stored with the whole
-   * amount in `exemptTotal`, and the invoice went out under-declaring ITBIS while the line still
-   * read "Taxed" on screen.
-   *
-   * Zero-rating is expressed by the TREATMENT (`ZERO_RATED`, `EXEMPT`), which is respected here
-   * untouched. A rate of zero under `TAXED` means nobody set one, so the tenant's own first rate
-   * applies — the same value the line carries before a product is chosen.
-   */
-  private rateForProduct(product: { taxRate?: number }, treatment: TaxTreatment): number {
-    if (treatment !== 'TAXED') return 0;
-    const configured = product.taxRate;
-    return configured && configured > 0 ? configured : (this.taxRates()[0] ?? 0);
-  }
-
   /** A line billing a stocked good beyond what is on hand. Shown, never silently accepted. */
   stockShortfall(index: number): number {
     const control = this.lineItems.at(index);
-    const product = this.productsById.get(control.get('productId')?.value);
+    const product = this.productChoices.get(control.get('productId')?.value);
     // A service is not stocked, so it can never be short: the line used to warn that billing one
     // hour of delivery was "1 units short of the stock on hand".
-    if (!product || (product as { kind?: string }).kind === 'SERVICE') return 0;
+    if (!product || product.kind === 'SERVICE') return 0;
     //  En unidades de inventario: dos cajas de 24 piden 48 piezas (INV-14).
     const quantity = quantityInStockUnits(Number(control.get('quantity')?.value) || 0, control.get('unitFactor')?.value);
-    const available = Number((product as { stock?: number }).stock ?? 0);
-    return quantity > available ? quantity - available : 0;
+    return Math.max(quantity - product.stock, 0);
   }
 
   hasStockShortfall(): boolean {

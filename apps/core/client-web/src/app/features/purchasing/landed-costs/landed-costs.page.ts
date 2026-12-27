@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Plus } from 'lucide-angular';
-import { Observable, forkJoin, map } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
+import { forkJoin } from 'rxjs';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
@@ -10,8 +10,6 @@ import { VX_SELECT } from '../../../shared/components/select';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { Account } from '../../../core/models/account.model';
 import {
   GoodsReceiptRow,
   LandedCostApplication,
@@ -21,6 +19,7 @@ import {
 } from '../data/purchasing.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { sumAmounts } from '@virtex/shared/money';
+import { Choices } from '../../../shared/choices';
 
 /**
  * Landed costs (audit 2026-11-07, CMP-21): freight, customs and insurance applied to goods already
@@ -36,12 +35,9 @@ import { sumAmounts } from '@virtex/shared/money';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LandedCostsPage implements OnInit {
-  /** Names kept in several languages, in the language the company's data is shown in. */
-  protected readonly locale = inject(LocaleStore);
   private readonly purchasing = inject(PurchasingService);
   private readonly notifications = inject(NotificationService);
   private readonly consequences = inject(ConsequencesService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
 
   protected readonly NewIcon = Plus;
   /** What is being written above the list, if anything: a cost to apply, or a kind of cost. */
@@ -70,11 +66,7 @@ export class LandedCostsPage implements OnInit {
     return Boolean(d.landedCostId) && d.receiptIds.length > 0 && (d.amount ?? 0) > 0;
   });
 
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => (list ?? []).filter((account) => account.isPostable)));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('landed_cost');
 
   ngOnInit(): void {
     this.load();

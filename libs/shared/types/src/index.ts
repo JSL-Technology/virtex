@@ -12,6 +12,7 @@ export * from './lib/accounting/account-classification.contract';
 export * from './lib/accounting/fx-treatment.contract';
 export * from './lib/accounting/inflation-restatement.contract';
 export * from './lib/accounting/depreciation-convention.contract';
+export * from './lib/contracts/choices.contract';
 export * from './lib/contracts/consequences.contract';
 export * from './lib/contracts/audited-records.contract';
 export * from './lib/contracts/country-pack.contract';

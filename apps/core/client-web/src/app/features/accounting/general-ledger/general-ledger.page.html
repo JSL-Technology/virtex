@@ -21,10 +21,7 @@
         inputId="ledgerAccount"
         [ngModel]="accountId()"
         (ngModelChange)="selectAccount($event)"
-        [search]="searchAccounts"
-        [resolveWith]="resolveAccount"
-        [displayWith]="accountLabel"
-        [valueWith]="accountValue"
+        [source]="accountChoices"
         placeholderKey="accounting.general_ledger.select_account"
       />
     </label>

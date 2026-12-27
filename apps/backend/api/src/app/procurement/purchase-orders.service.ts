@@ -6,6 +6,7 @@ import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
+import { assertSuppliersOpen } from '../suppliers/contracts/open-supplier';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import {
   CreatePurchaseOrderDto,
@@ -40,6 +41,8 @@ const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** Once an order has been sent to a supplier, its terms are not ours alone to change. */
 const EDITABLE = [PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.PENDING_APPROVAL];
+/** The steps that bring an order closer to the supplier. */
+const COMMITTING: readonly PurchaseOrderStatus[] = [PurchaseOrderStatus.PENDING_APPROVAL, PurchaseOrderStatus.APPROVED, PurchaseOrderStatus.SENT];
 
 /**
  * Purchase orders.
@@ -203,6 +206,7 @@ export class PurchaseOrdersService {
   ): Promise<PurchaseOrder> {
     const supplier = await manager.findOneBy(Supplier, { id: dto.supplierId, organizationId });
     if (!supplier) throw new BadRequestError('procurement.supplier_not_found');
+    await assertSuppliersOpen(manager, organizationId, [supplier.id]);
 
     const orderDate = toIsoDate(dto.orderDate ?? new Date());
     const order = await manager.save(
@@ -250,6 +254,7 @@ export class PurchaseOrdersService {
       if (dto.supplierId !== undefined) {
         const supplier = await manager.findOneBy(Supplier, { id: dto.supplierId, organizationId });
         if (!supplier) throw new BadRequestError('procurement.supplier_not_found');
+        if (supplier.id !== order.supplierId) await assertSuppliersOpen(manager, organizationId, [supplier.id]);
         order.supplierId = dto.supplierId;
       }
       if (dto.orderDate !== undefined) order.orderDate = toIsoDate(dto.orderDate);
@@ -627,6 +632,8 @@ export class PurchaseOrdersService {
           to,
         });
       }
+      // Blocked after the order was written: it is not taken any further, only corrected or cancelled.
+      if (COMMITTING.includes(to)) await assertSuppliersOpen(manager, organizationId, [order.supplierId]);
       order.status = to;
       await mutate?.(order, manager);
       await manager.save(order);

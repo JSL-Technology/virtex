@@ -239,6 +239,11 @@
     "en": "Searching…",
     "pt": "Pesquisando…"
   },
+  "shared.select.more": {
+    "es": "Hay más resultados. Escribe para acotar la búsqueda.",
+    "en": "There are more results. Type to narrow the search.",
+    "pt": "Há mais resultados. Digite para restringir a pesquisa."
+  },
   "shared.select.placeholder": {
     "es": "Buscar o seleccionar…",
     "en": "Search or select…",
@@ -273,6 +278,11 @@
     "es": "Un resultado disponible.",
     "en": "One result available.",
     "pt": "Um resultado disponível."
+  },
+  "shared.select.unread": {
+    "es": "Hay algo elegido, pero no se pudo leer",
+    "en": "Something is chosen, but it could not be read",
+    "pt": "Há algo escolhido, mas não foi possível ler"
   },
   "shared.toast.close": {
     "es": "Close",

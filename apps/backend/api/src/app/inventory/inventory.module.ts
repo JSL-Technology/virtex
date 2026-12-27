@@ -1,3 +1,4 @@
+import { ProductChoicesService } from './product-choices.service';
 import { ProductsDuplicatesSource } from './products-duplicates.source';
 import { InventoryCopilotTools } from './inventory.copilot-tools';
 
@@ -79,6 +80,7 @@ import { StockLotsController } from './stock-lots.controller';
     InventoryPostingService,
     StockLedgerService,
     StockQueriesService,
+    ProductChoicesService,
     InventoryAdjustmentsService,
     StockTransfersService,
     ProductCategoriesService,

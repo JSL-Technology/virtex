@@ -794,11 +794,6 @@
     "en": "Error updating the supplier.",
     "pt": "Erro ao atualizar o fornecedor."
   },
-  "masters.supplier_form.expense_account_not_found": {
-    "es": "La cuenta de gasto no existe o no admite movimientos.",
-    "en": "The expense account does not exist or does not accept postings.",
-    "pt": "A conta de despesa não existe ou não aceita lançamentos."
-  },
   "masters.supplier_form.fill_your_supplier_details": {
     "es": "Completa la información detallada de tu proveedor.",
     "en": "Fill in your supplier's details.",

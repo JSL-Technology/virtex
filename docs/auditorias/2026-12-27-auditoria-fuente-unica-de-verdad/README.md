@@ -80,7 +80,7 @@ Con ✔, los corregidos.
 | FU-45 | Media | Contradicción | Leer un CSV |
 | FU-46 | Baja | Contradicción | Qué dirección es interna |
 | | | | **Cliente contra cliente** |
-| FU-47 | Alta | Contradicción | Elegir una cuenta o un producto |
+| FU-47 ✔ | Alta | Contradicción | Elegir una cuenta o un producto |
 | FU-48 | Alta | Contradicción | Leer y volver a leer una pantalla |
 | FU-49 | Media | Contradicción | Dos servicios para la misma dirección |
 | FU-50 | Media | Copia | Pantallas gemelas |
@@ -116,7 +116,7 @@ Las etapas van junto con los bloques que quedaban de la auditoría de responsabi
 | 5. Identidad y permisos | Bloque 5, con FU-21 | Estaba empezado |
 | 6. Datos | FU-18, FU-43, FU-42, FU-41, FU-20, FU-17, FU-19 | Migraciones, juntas |
 | 7. Documentos | Bloque 6, con FU-13 | La numeración es del documento |
-| 8. Contrato completo y listas | FU-01 (resto), FU-49, FU-03, FU-04, con el bloque 7 | Paginar once listas con un solo sobre |
+| 8. Contrato completo y listas | FU-01 (resto), FU-49, FU-03, FU-04, con el bloque 7. Además, que una pestaña abierta con la versión anterior se entere de que hay otra | Paginar once listas con un solo sobre, y ahí cambian muchas respuestas a la vez |
 | 9. Interfaz | FU-22, FU-23, FU-50, FU-52, con los bloques 8 y 9 | Se tocan las mismas pantallas |
 | 10. Código y documentación | FU-53, FU-28, FU-29, con los bloques 10 a 12 | Cierre |
 

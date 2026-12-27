@@ -3,7 +3,8 @@ import { DataSource, EntityManager, In } from 'typeorm';
 import { PurchaseRfq, PurchaseRfqLine, PurchaseRfqSupplier, RfqStatus } from './entities/purchase-rfq.entity';
 import { SupplierQuote, SupplierQuoteLine, SupplierQuoteStatus } from './entities/supplier-quote.entity';
 import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
-import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
+import { assertSuppliersOpen, isSupplierOpen } from '../suppliers/contracts/open-supplier';
+import { Supplier } from '../suppliers/entities/supplier.entity';
 import { AwardQuoteDto, CreateRfqDto, RecordQuoteDto } from './dto/rfq.dto';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
@@ -251,7 +252,7 @@ export class RfqsService {
       if (!standing) throw new NotFoundError('procurement.quote_not_found', { id: dto.quoteId });
       if (!standing.complete) throw new BadRequestError('procurement.quote_incomplete');
       if (!standing.current) throw new BadRequestError('procurement.quote_expired', { validUntil: standing.validUntil });
-      if (!standing.supplierActive) throw new BadRequestError('procurement.quote_supplier_blocked');
+      await assertSuppliersOpen(manager, organizationId, [standing.supplierId]);
       const reason = dto.reason?.trim() ?? '';
       if (!standing.cheapest && reason.length < 3) {
         throw new BadRequestError('procurement.award_not_cheapest_needs_reason', {
@@ -313,7 +314,7 @@ export class RfqsService {
       const quoted = new Set(quote.lines.map((line) => line.rfqLineId));
       const complete = lineIds.every((id) => quoted.has(id));
       const current = quote.validUntil >= today;
-      const supplierActive = supplierOf.get(quote.supplierId)?.status !== SupplierStatus.BLOCKED;
+      const supplierActive = isSupplierOpen(supplierOf.get(quote.supplierId));
       return {
         quoteId: quote.id,
         supplierId: quote.supplierId,
@@ -352,9 +353,9 @@ export class RfqsService {
 
   private async assertSuppliers(manager: EntityManager, organizationId: string, supplierIds: string[]): Promise<void> {
     if (supplierIds.length === 0) return;
-    const found = await manager.find(Supplier, { where: { id: In(supplierIds), organizationId }, select: ['id', 'status'] });
-    if (found.length !== supplierIds.length) throw new BadRequestError('procurement.supplier_not_found');
-    if (found.some((s) => s.status === SupplierStatus.BLOCKED)) throw new BadRequestError('procurement.quote_supplier_blocked');
+    const found = await manager.count(Supplier, { where: { id: In(supplierIds), organizationId } });
+    if (found !== supplierIds.length) throw new BadRequestError('procurement.supplier_not_found');
+    await assertSuppliersOpen(manager, organizationId, supplierIds);
   }
 
   private async lockAndLoad(manager: EntityManager, id: string, organizationId: string) {

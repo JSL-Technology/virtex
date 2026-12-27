@@ -4,12 +4,12 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { StockTransferFormPage } from './transfer-form.page';
 import { StockService, StockTransfer } from '../data/stock.service';
-import { InventoryService } from '../../../core/api/inventory.service';
 import { WarehousesService } from '../../masters/data/warehouses.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { agreedTo } from '../../../../testing/consequences';
+import { productChoice, provideChoices } from '../../../../testing/choices';
 
 /** A transfer moves stock between two different warehouses and only quantities above zero. */
 describe('StockTransferFormPage', () => {
@@ -40,7 +40,7 @@ describe('StockTransferFormPage', () => {
       providers: [
         provideRouter([]),
         { provide: StockService, useValue: stock },
-        { provide: InventoryService, useValue: { searchProducts: () => of([]), getProductById: (id: string) => of({ id, name: id }) } },
+        provideChoices({ products: [productChoice('p1')] }),
         { provide: WarehousesService, useValue: { list: () => of(warehouses) } },
         { provide: DialogService, useValue: { confirm } },
         { provide: NotificationService, useValue: { showSuccess: jest.fn(), showHttpError: jest.fn(), showError: jest.fn() } },

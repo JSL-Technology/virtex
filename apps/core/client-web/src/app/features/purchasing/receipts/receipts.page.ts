@@ -6,7 +6,6 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { Ban, LucideAngularModule, PackagePlus, RotateCw } from 'lucide-angular';
-import { Observable } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
@@ -17,12 +16,12 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { BranchesService } from '../../../core/tenancy/branches.service';
-import { SuppliersService } from '../../../core/api/suppliers.service';
 import { Supplier } from '../../../core/models/supplier.model';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { GoodsReceiptRow, GoodsReceiptStatus, PurchasingService } from '../data/purchasing.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { Choices } from '../../../shared/choices';
 
 export const GOODS_RECEIPT_TONE: Record<GoodsReceiptStatus, VxTone> = { POSTED: 'ok', VOID: 'neutral' };
 
@@ -76,7 +75,6 @@ export class GoodsReceiptsPage implements OnInit {
   };
 
   private readonly purchasing = inject(PurchasingService);
-  private readonly suppliersApi = inject(SuppliersService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly notifications = inject(NotificationService);
   protected readonly branches = inject(BranchesService);
@@ -100,11 +98,8 @@ export class GoodsReceiptsPage implements OnInit {
   readonly branchFilter = signal<string | null>(null);
   readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
 
-  protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> =>
-    this.suppliersApi.searchSuppliers(query, limit);
-  protected readonly resolveSupplier = (id: string): Observable<Supplier> => this.suppliersApi.getSupplierById(id);
+  protected readonly supplierChoices = inject(Choices).suppliers('any');
   protected readonly supplierName = (supplier: Supplier): string => supplier.name;
-  protected readonly supplierId = (supplier: Supplier): string => supplier.id;
 
   ngOnInit(): void {
     this.warehousesApi.list().subscribe({

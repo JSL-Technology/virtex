@@ -23,7 +23,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, Trash2, FileText, Sparkles, Paperclip } from 'lucide-angular';
-import { Observable, of, map } from 'rxjs';
+import { of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
@@ -42,17 +42,13 @@ import { PurchasingService } from '../../purchasing/data/purchasing.service';
 import { CreateSupplierDto, SuppliersService } from '../../../core/api/suppliers.service';
 import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { TreasuryService } from '../../../core/api/treasury.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { chargeableExpenseAccounts } from '../../../core/services/account-selection';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, LocaleStore } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { toIsoDate } from '../../../shared/utils/date.util';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDateFieldComponent, dateOrder } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
-import { Supplier } from '../../../core/models/supplier.model';
-import { Account } from '../../../core/models/account.model';
 import { AiService } from '../../ai/data/ai.service';
 import { composeKey } from '@virtex/shared/types';
 import { AuthService } from '../../../core/services/auth';
@@ -78,6 +74,7 @@ import {
   uniformRateOf,
 } from './bill-figures';
 import { roundTyped } from '@virtex/shared/money';
+import { Choices } from '../../../shared/choices';
 
 /** The date pickers hand back `YYYY-MM-DD` already; this only normalises what the API returns. */
 function isoOf(value: string | Date): string {
@@ -132,8 +129,6 @@ function isoOf(value: string | Date): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorBillFormPage implements OnInit {
-  /** Names kept in several languages, in the language the company's data is shown in. */
-  protected readonly locale = inject(LocaleStore);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
   protected readonly AddIcon = Plus;
@@ -183,7 +178,6 @@ export class VendorBillFormPage implements OnInit {
   private readonly suppliers = inject(SuppliersService);
   private readonly currenciesService = inject(CurrenciesService);
   private readonly treasury = inject(TreasuryService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly notifications = inject(NotificationService);
   private readonly files = inject(FileViewer);
   private readonly dialog = inject(DialogService);
@@ -449,51 +443,12 @@ export class VendorBillFormPage implements OnInit {
   /** The document read states its tax and not its lines' rates; settled once the rates in force are known. */
   private readonly readTaxPending = signal(false);
 
-  /** Busca proveedores en el servidor. Campo de función: `vx-select` lo recibe como entrada. */
-  protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> =>
-    this.suppliers.searchSuppliers(query, limit);
-
-  /** Nombra el proveedor que un id designa: una factura guardada se reabre con el suyo puesto. */
-  protected readonly resolveSupplier = (id: string): Observable<Supplier> =>
-    this.suppliers.getSupplierById(id);
-
-  protected readonly supplierName = (supplier: Supplier): string => supplier.name;
-  protected readonly supplierId = (supplier: Supplier): string => supplier.id;
-  protected readonly supplierTaxId = (supplier: Supplier): string | null => supplier.taxId ?? null;
+  protected readonly supplierChoices = inject(Choices).suppliers('document');
 
   /** The currencies the tenant transacts in. Same source the sales invoice uses. */
   readonly currencies = signal<Currency[]>([]);
-  /**
-   * The account's name stays as the server sent it — a translation map — and `| vxName` resolves it
-   * in the template. Resolving it here instead would freeze the language at fetch time, so
-   * switching language would leave the list in the old one until the next refetch.
-   */
-  /**
-   * Busca cuentas de gasto en el servidor, dejando fuera las de sub-mayor.
-   *
-   * El filtro sigue siendo del cliente porque es una regla del PRODUCTO: `chargeableExpenseAccounts`
-   * lee el mismo `systemRole` contra el que resuelven los asientos automáticos, de modo que el
-   * campo y el mayor no pueden discrepar sobre qué cuentas pertenecen a un sub-mayor. Aplicarlo
-   * sobre la página que devuelve el servidor puede dejar menos de `limit` filas — un precio muy
-   * inferior al de traerse el plan entero por cada línea de la factura.
-   */
-  protected readonly searchExpenseAccounts = (
-    query: string,
-    limit: number,
-  ): Observable<Account[]> =>
-    this.accounts
-      .searchAccounts(query, limit)
-      .pipe(map((list) => chargeableExpenseAccounts(list ?? [])));
-
-  /** Nombra la cuenta que un id designa: una factura guardada se reabre con cuentas puestas. */
-  protected readonly resolveAccount = (id: string): Observable<Account> =>
-    this.accounts.getAccountById(id);
-
-  /** «6101 — Servicios profesionales». El código primero: es como se busca una cuenta. */
-  protected readonly accountLabel = (account: Account): string =>
-    `${account.code} — ${this.locale.nameOf(account.name)}`;
-
-  protected readonly accountId = (account: Account): string => account.id;
+  /** What a line may be charged to, for the server: the same answer a save is held to. */
+  protected readonly accountChoices = inject(Choices).accounts('purchase');
 
   /** The bill as the form holds it, kept as a signal so what follows from it is computed, not pushed. */
   protected readonly typed = signal<BillFormValue | null>(null);
@@ -930,14 +885,6 @@ export class VendorBillFormPage implements OnInit {
       },
       error: () => undefined,
     });
-
-    // Only accounts a purchase may actually be charged to.
-    //
-    // Postable and unblocked was not enough: Cash and Accounts Receivable are postable asset
-    // accounts, so the list invited the operator to charge a supplier invoice to the till or to
-    // what customers owe us. `chargeableExpenseAccounts` reads the same `systemRole` the automatic
-    // postings resolve against, so the picker and the ledger cannot disagree about which accounts
-    // belong to a sub-ledger.
   }
 
   private checkMode(): void {

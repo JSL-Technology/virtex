@@ -84,11 +84,6 @@
     "en": "Cash position",
     "pt": "Posição de caixa"
   },
-  "treasury.counterpart_account_does_not_exist_organisation": {
-    "es": "La cuenta de contrapartida no existe en el catálogo de esta organización.",
-    "en": "The counterpart account does not exist in this organization's chart of accounts.",
-    "pt": "A conta de contrapartida não existe no plano de contas desta organização."
-  },
   "treasury.currency": {
     "es": "Moneda",
     "en": "Currency",
@@ -242,11 +237,6 @@
     "en": "Posted as an opening journal entry against the account you name.",
     "pt": "Lançado como um lançamento de abertura contra a conta que indicar."
   },
-  "treasury.form.select": {
-    "es": "Selecciona…",
-    "en": "Select…",
-    "pt": "Selecione…"
-  },
   "treasury.form.swift_bic": {
     "literal": "SWIFT / BIC"
   },
@@ -260,25 +250,10 @@
     "en": "Ledger account {{code}} is in {{accountCurrency}}: it cannot carry a bank account in {{currency}}.",
     "pt": "A conta contábil {{code}} é em {{accountCurrency}}: não pode levar um banco em {{currency}}."
   },
-  "treasury.ledger_account_given_does_not_exist": {
-    "es": "La cuenta contable indicada no existe en esta organización.",
-    "en": "The ledger account given does not exist in this organization.",
-    "pt": "A conta contábil indicada não existe nesta organização."
-  },
-  "treasury.ledger_account_given_summary_account_cannot": {
-    "es": "La cuenta contable indicada es de agrupación y no admite movimientos.",
-    "en": "The ledger account given is a summary account and cannot take movements.",
-    "pt": "A conta contábil indicada é de agrupamento e não admite movimentos."
-  },
   "treasury.ledger_account_holds_other_currencies": {
     "es": "La cuenta contable {{code}} tiene movimientos en otras monedas: un banco en {{currency}} necesita su propia cuenta contable.",
     "en": "Ledger account {{code}} has lines in other currencies: a bank account in {{currency}} needs its own ledger account.",
     "pt": "A conta contábil {{code}} tem lançamentos em outras moedas: um banco em {{currency}} precisa de sua própria conta contábil."
-  },
-  "treasury.ledger_account_not_money_account": {
-    "es": "La cuenta contable de un banco debe ser de efectivo o bancos, no de otro activo.",
-    "en": "A bank account’s ledger account must be a cash or bank account, not another asset.",
-    "pt": "A conta contábil de um banco deve ser de caixa ou bancos, não de outro ativo."
   },
   "treasury.ledger_account_shared_across_currencies": {
     "es": "La cuenta contable {{code}} ya lleva un banco en {{currency}}: cada moneda necesita su propia cuenta contable.",

@@ -161,7 +161,7 @@
         <div class="doc-filter doc-filter--wide">
           <label for="dm-rule-account">{{ 'dimensions.rules.account' | translate }}</label>
           <vx-select inputId="dm-rule-account" [ngModel]="ruleAccount()" (ngModelChange)="ruleAccount.set($event)"
-                     [search]="searchAccounts" [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                     [source]="accountChoices"
                      placeholderKey="dimensions.rules.choose_account" />
         </div>
         <div class="doc-filter">

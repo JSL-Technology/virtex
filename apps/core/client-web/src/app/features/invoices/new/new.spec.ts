@@ -17,8 +17,9 @@ import { NewInvoicePage } from './new.page';
 import { LineUnits, ProductUnits, ProductUnitsService } from '../../inventory/data/product-units.service';
 
 import { InvoicesService, InvoicingContext } from '../../../core/services/invoices';
-import { CustomersService } from '../../../core/api/customers.service';
-import { InventoryService } from '../../../core/api/inventory.service';
+import type { PartyChoice, ProductChoice } from '@virtex/shared/types';
+import type { RecordChoices } from '../../../shared/choices';
+import { partyChoice, productChoice, provideChoices } from '../../../../testing/choices';
 import { CurrenciesService } from '../../../core/api/currencies.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
@@ -34,8 +35,8 @@ import { removeRow, shownInRows, typeInRow } from '../../../shared/forms/form-ro
  * client can know.
  */
 const catalogue = [
-  { id: 'p-1', name: 'Servicio', price: 500, stock: 0, taxTreatment: 'TAXED', taxRate: 0.18, kind: 'SERVICE' },
-  { id: 'p-2', name: 'Mercancía', price: 100, stock: 3, taxTreatment: 'TAXED', taxRate: 0.18 },
+  productChoice('p-1', { name: 'Servicio', price: 500, kind: 'SERVICE' }),
+  productChoice('p-2', { name: 'Mercancía', price: 100, stock: 3 }),
 ];
 
 describe('NewInvoicePage', () => {
@@ -54,22 +55,18 @@ describe('NewInvoicePage', () => {
 
   /** One customer on thirty days, one due on receipt, one with no terms of their own. */
   const customers = [
-    { id: 'c-30', companyName: 'Constructora del Este', paymentTermDays: 30 },
-    { id: 'c-0', companyName: 'Colmado La Esquina', paymentTermDays: 0 },
-    { id: 'c-none', companyName: 'Sin condiciones', paymentTermDays: null },
+    partyChoice('c-30', { name: 'Constructora del Este', paymentTermDays: 30 }),
+    partyChoice('c-0', { name: 'Colmado La Esquina', paymentTermDays: 0 }),
+    partyChoice('c-none', { name: 'Sin condiciones', paymentTermDays: null }),
   ];
 
   /**
-   * The customer field no longer downloads the book.
-   *
-   * It searches server-side and names a single id when the form is patched with one — which is
-   * what "copy from invoice" does — so the double is the two calls that replaced `getCustomers()`.
-   * An unknown id answers the way the server does, with a rejection rather than an empty record.
+   * Chooses a customer as the field does: it is in the list the server answered with, so the form
+   * knows the record by the time it holds the id.
    */
-  let customersService: {
-    searchCustomers: jest.Mock;
-    getCustomerById: jest.Mock;
-    createCustomer: jest.Mock;
+  const choose = (id: string, more: Record<string, unknown> = {}): void => {
+    (component as unknown as { customerChoices: RecordChoices<PartyChoice> }).customerChoices.learn(customers);
+    component.invoiceForm.patchValue({ ...more, customerId: id });
   };
 
   const context = (overrides: Partial<InvoicingContext> = {}): InvoicingContext => ({
@@ -124,21 +121,6 @@ describe('NewInvoicePage', () => {
       ),
     };
     notifications = { showError: jest.fn(), showSuccess: jest.fn(), showInfo: jest.fn() };
-    customersService = {
-      searchCustomers: jest.fn((query: string) =>
-        of(
-          customers.filter((customer) =>
-            customer.companyName.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-          ),
-        ),
-      ),
-      getCustomerById: jest.fn((id: string) => {
-        const found = customers.find((customer) => customer.id === id);
-        return found ? of(found) : throwError(() => new Error('404'));
-      }),
-      createCustomer: jest.fn(),
-    };
-
     priceLists = {
       //  A wholesale list that prices every product at 80, whatever the quantity.
       resolvePrices: jest.fn((request: { lines: Array<{ productId: string; quantity: number }> }) =>
@@ -155,17 +137,7 @@ describe('NewInvoicePage', () => {
         { provide: PaymentMethodsService, useValue: { active: () => of([]), list: () => of([]) } },
         provideTestBranches(),
           { provide: InvoicesService, useValue: invoicesService },
-          { provide: CustomersService, useValue: customersService },
-          {
-            provide: InventoryService,
-            //  El catálogo ya no se descarga entero: el campo de producto busca en el servidor y
-            //  pide por id el registro de una línea que llega puesta (una factura copiada).
-            useValue: {
-              getProducts: () => of(catalogue),
-              searchProducts: () => of(catalogue),
-              getProductById: (id: string) => of(catalogue.find((p) => p.id === id)!),
-            },
-          },
+          provideChoices({ customers, products: catalogue }),
           { provide: CurrenciesService, useValue: { getCurrencies: () => of([{ code: 'DOP', name: 'Peso', symbol: 'RD$' }]) } },
           //  Mercancía (p-2) se guarda por unidad y se empaca en cajas de 24 (INV-14).
           { provide: ProductUnitsService, useValue: productUnitsStub() },
@@ -179,6 +151,8 @@ describe('NewInvoicePage', () => {
 
     fixture = TestBed.createComponent(NewInvoicePage);
     component = fixture.componentInstance;
+    //  Lo que el campo de producto trajo al abrirse: elegir una fila es elegir un registro ya leído.
+    (component as unknown as { productChoices: RecordChoices<ProductChoice> }).productChoices.learn(catalogue);
     fixture.detectChanges();
   }
 
@@ -194,7 +168,7 @@ describe('NewInvoicePage', () => {
   describe('el vencimiento', () => {
     it('sale de los días de crédito del cliente', () => {
       component.invoiceForm.patchValue({ issueDate: '2026-03-05' });
-      component.invoiceForm.patchValue({ customerId: 'c-30' });
+      choose('c-30');
 
       expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-04-04');
     });
@@ -202,24 +176,30 @@ describe('NewInvoicePage', () => {
     it('distingue «al contado» de «sin condiciones»', async () => {
       // Zero days is a real answer; null means "use the organization's default", and the two must
       // not collapse into each other.
-      component.invoiceForm.patchValue({ issueDate: '2026-03-05', customerId: 'c-0' });
+      choose('c-0', { issueDate: '2026-03-05' });
       expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-03-05');
 
       await build(context({ defaultPaymentTermDays: 15 }));
-      component.invoiceForm.patchValue({ issueDate: '2026-03-05', customerId: 'c-none' });
+      choose('c-none', { issueDate: '2026-03-05' });
       expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-03-20');
     });
 
+    it('sale también cuando el cliente llega puesto y su registro después: copiar una factura', async () => {
+      component.invoiceForm.patchValue({ issueDate: '2026-03-05', customerId: 'c-30' });
+      await fixture.whenStable();
+      expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-04-04');
+    });
+
     it('cruza el fin de mes sin inventar un día', () => {
-      component.invoiceForm.patchValue({ issueDate: '2026-01-31', customerId: 'c-30' });
+      choose('c-30', { issueDate: '2026-01-31' });
       expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-03-02');
     });
 
     it('marca la venta como a crédito cuando vence después de emitirse', () => {
       // QA A4: the method opened on «Cash» and stayed there for a 30-day invoice.
-      component.invoiceForm.patchValue({ issueDate: '2026-03-05', customerId: 'c-30' });
+      choose('c-30', { issueDate: '2026-03-05' });
       expect(component.invoiceForm.get('payment')?.value).toEqual({ kind: 'CREDIT', code: null });
-      component.invoiceForm.patchValue({ customerId: 'c-0' });
+      choose('c-0');
       expect(component.invoiceForm.get('payment')?.value).toEqual({ kind: 'CASH', code: null });
     });
 
@@ -227,14 +207,14 @@ describe('NewInvoicePage', () => {
       const method = component.invoiceForm.get('payment');
       method?.setValue({ kind: 'BANK_TRANSFER', code: null });
       method?.markAsDirty();
-      component.invoiceForm.patchValue({ issueDate: '2026-03-05', customerId: 'c-30' });
+      choose('c-30', { issueDate: '2026-03-05' });
       expect(method?.value).toEqual({ kind: 'BANK_TRANSFER', code: null });
     });
 
     it('no pisa una fecha que el usuario escribió', () => {
       component.invoiceForm.patchValue({ issueDate: '2026-03-05' });
       component.invoiceForm.get('dueDate')!.setValue('2026-12-31');
-      component.invoiceForm.patchValue({ customerId: 'c-30' });
+      choose('c-30');
 
       expect(component.invoiceForm.get('dueDate')?.value).toBe('2026-12-31');
     });
@@ -300,7 +280,7 @@ describe('NewInvoicePage', () => {
   it('fills a line from the catalogue, including its tax treatment', () => {
     //  El campo entrega el registro elegido, no un id que la página tenga que buscar en una lista
     //  descargada de antemano.
-    component.onProductSelect(0, catalogue[1] as never);
+    component.onProductSelect(0, catalogue[1]);
 
     expect(component.lineItems.at(0).get('unitPrice')?.value).toBe(100);
     expect(component.lineItems.at(0).get('taxTreatment')?.value).toBe('TAXED');
@@ -311,7 +291,7 @@ describe('NewInvoicePage', () => {
     component.invoiceForm.patchValue({ customerId: 'c-1' });
     //  The product field writes the id, then announces the record.
     component.lineItems.at(0).patchValue({ productId: catalogue[1].id });
-    component.onProductSelect(0, catalogue[1] as never);
+    component.onProductSelect(0, catalogue[1]);
     tick(300);
     expect(priceLists.resolvePrices).toHaveBeenCalledWith(
       expect.objectContaining({ customerId: 'c-1', lines: [{ productId: catalogue[1].id, quantity: 1 }] }),
@@ -323,7 +303,7 @@ describe('NewInvoicePage', () => {
   it('sells by the box: the price is 24 pieces, the list is asked in pieces, the line says CJ (INV-14)', fakeAsync(() => {
     component.invoiceForm.patchValue({ customerId: 'c-1' });
     component.lineItems.at(0).patchValue({ productId: catalogue[1].id });
-    component.onProductSelect(0, catalogue[1] as never);
+    component.onProductSelect(0, catalogue[1]);
     tick(300);
     expect(component.unitOptionsFor(0)).toEqual(['UND', 'CJ']);
     priceLists.resolvePrices.mockClear();
@@ -343,7 +323,7 @@ describe('NewInvoicePage', () => {
   it('sends the line in its unit: two boxes at the catalogue price of a box (INV-14)', () => {
     component.invoiceForm.patchValue({ customerId: 'c-1' });
     component.lineItems.at(0).patchValue({ productId: catalogue[1].id, quantity: 2 });
-    component.onProductSelect(0, catalogue[1] as never);
+    component.onProductSelect(0, catalogue[1]);
     component.onUnitChange(0, 'CJ');
     //  Two boxes are 48 pieces, more than the 3 in stock: kept as a draft, not issued.
     component.saveDraft();
@@ -353,7 +333,7 @@ describe('NewInvoicePage', () => {
 
   it('counts a shortfall in pieces: 1 box of 24 is short of 3 in stock', () => {
     component.lineItems.at(0).patchValue({ productId: catalogue[1].id });
-    component.onProductSelect(0, catalogue[1] as never);
+    component.onProductSelect(0, catalogue[1]);
     component.onUnitChange(0, 'CJ');
     component.lineItems.at(0).patchValue({ quantity: 1 });
     expect(component.stockShortfall(0)).toBe(21);
@@ -361,7 +341,7 @@ describe('NewInvoicePage', () => {
 
   it('a price typed by hand is not moved by the list afterwards', fakeAsync(() => {
     component.lineItems.at(0).patchValue({ productId: catalogue[1].id });
-    component.onProductSelect(0, catalogue[1] as never);
+    component.onProductSelect(0, catalogue[1]);
     tick(300);
     component.onUnitPriceTyped(0);
     component.lineItems.at(0).patchValue({ unitPrice: 95 });

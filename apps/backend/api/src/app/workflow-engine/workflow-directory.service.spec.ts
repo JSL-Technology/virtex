@@ -27,8 +27,20 @@ describeWithDb('the people and roles a workflow sees', () => {
   it('are the ones who may act in this company, whatever they may do in another', async () => {
     expect(await directory.userIdsWithPermission(two.companyA, 'workflow_engine:act')).toEqual([two.people['decide']]);
     expect(await directory.userIdsWithPermission(two.companyB, 'workflow_engine:act')).toEqual([two.people['ambas']]);
-    expect(two.names(await directory.users(two.companyA))).toEqual(['ambas', 'decide', 'reparte']);
     expect(two.names(await directory.usersInRole(two.companyA, two.roles['decide-A']))).toEqual(['decide']);
+  });
+
+  it('offers the people of this company, saying who can answer a task and whether there are more', async () => {
+    const page = await directory.people(two.companyA, { limit: 50 });
+    expect(two.names(page.rows)).toEqual(['ambas', 'decide', 'reparte']);
+    expect(page.rows.filter((person) => person.canAct).map((person) => person.id)).toEqual([two.people['decide']]);
+    expect(page.more).toBe(false);
+
+    const first = await directory.people(two.companyA, { limit: 2 });
+    expect([first.rows.length, first.more]).toEqual([2, true]);
+    // The ones a saved design names, all in one question; somebody suspended is no longer one of them.
+    const named = await directory.people(two.companyA, { ids: [two.people['decide'], two.people['suspendida']], limit: 50 });
+    expect([two.names(named.rows), named.more]).toEqual([['decide'], false]);
   });
 
   it('acts with what the person holds here, platform roles included, as their session would', async () => {

@@ -41,10 +41,7 @@
           <vx-select
             inputId="rfq-supplier"
             [formControl]="invited"
-            [search]="searchSuppliers"
-            [resolveWith]="resolveSupplier"
-            [displayWith]="supplierLabel"
-            [valueWith]="supplierIdOf"
+            [source]="supplierChoices"
             placeholderKey="purchasing.rfqs.invite_supplier"
           />
         </label>

@@ -164,10 +164,7 @@
           <vx-select
             inputId="edit-investment"
             formControlName="investmentAccountId"
-            [search]="searchInvestmentAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountId"
+            [source]="accountChoices"
           />
           <small class="field-hint">{{ 'settings.subsidiaries.investment_account_hint' | translate }}</small>
         </div>
@@ -230,10 +227,7 @@
           <vx-select
             inputId="link-investment"
             formControlName="investmentAccountId"
-            [search]="searchInvestmentAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountId"
+            [source]="accountChoices"
           />
         </div>
       </div>

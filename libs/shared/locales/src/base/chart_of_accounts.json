@@ -69,6 +69,86 @@
     "en": "Account {{code}} ({{type}}) cannot sit under {{parent}}, which is of type {{parentType}}.",
     "pt": "A conta {{code}} ({{type}}) não pode ficar sob {{parent}}, que é do tipo {{parentType}}."
   },
+  "chart_of_accounts.choice.not_found": {
+    "es": "La cuenta elegida no existe en esta empresa.",
+    "en": "The chosen account does not exist in this company.",
+    "pt": "A conta escolhida não existe nesta empresa."
+  },
+  "chart_of_accounts.choice.takes_no_entries": {
+    "es": "La cuenta {{code}} · {{name}} no admite movimientos: está inactiva o bloqueada, o es una cuenta de grupo.",
+    "en": "Account {{code}} · {{name}} does not take entries: it is inactive or blocked, or it is a group account.",
+    "pt": "A conta {{code}} · {{name}} não aceita lançamentos: está inativa ou bloqueada, ou é uma conta de grupo."
+  },
+  "chart_of_accounts.choice.not_for.purchase": {
+    "es": "Una compra no se carga a la cuenta {{code}} · {{name}}. Elige una de gasto o de activo que no lleve el sistema por su cuenta, como hace con bancos, clientes o impuestos.",
+    "en": "A purchase is not charged to account {{code}} · {{name}}. Choose an expense or asset account that the system does not keep by itself, as it does with banks, customers or taxes.",
+    "pt": "Uma compra não é lançada na conta {{code}} · {{name}}. Escolha uma de despesa ou de ativo que o sistema não mantenha por conta própria, como faz com bancos, clientes ou impostos."
+  },
+  "chart_of_accounts.choice.not_for.supplier_credit": {
+    "es": "El crédito de un proveedor no se descuenta de la cuenta {{code}} · {{name}}. Elige la cuenta de gasto o de activo que llevó la compra. Si devuelves mercancía, registra antes un ajuste de inventario (salida) y usa aquí la cuenta de ajustes de inventario.",
+    "en": "A supplier’s credit is not taken off account {{code}} · {{name}}. Choose the expense or asset account that carried the purchase. If you are returning goods, first record an inventory adjustment (stock out) and use the inventory adjustments account here.",
+    "pt": "O crédito de um fornecedor não é descontado da conta {{code}} · {{name}}. Escolha a conta de despesa ou de ativo que recebeu a compra. Se você está devolvendo mercadoria, registre antes um ajuste de estoque (saída) e use aqui a conta de ajustes de estoque."
+  },
+  "chart_of_accounts.choice.not_for.supplier_opening": {
+    "es": "La cuenta {{code}} · {{name}} es la de cuentas por pagar, y no puede ser la otra cara de su propio saldo inicial. Elige la de patrimonio por saldos iniciales o la que llevó el gasto.",
+    "en": "Account {{code}} · {{name}} is the payables account, and it cannot be the other side of its own opening balance. Choose the opening balance equity account or the one that carried the expense.",
+    "pt": "A conta {{code}} · {{name}} é a de contas a pagar, e não pode ser o outro lado do seu próprio saldo inicial. Escolha a de patrimônio por saldos iniciais ou a que recebeu a despesa."
+  },
+  "chart_of_accounts.choice.not_for.landed_cost": {
+    "es": "Un costo de importación no se reparte desde la cuenta {{code}} · {{name}}. Elige la de gasto, de activo o de pasivo donde se cargó la factura del flete o de la aduana.",
+    "en": "A cost of importing is not spread from account {{code}} · {{name}}. Choose the expense, asset or liability account the freight or customs bill was charged to.",
+    "pt": "Um custo de importação não é rateado a partir da conta {{code}} · {{name}}. Escolha a de despesa, de ativo ou de passivo onde a fatura do frete ou da alfândega foi lançada."
+  },
+  "chart_of_accounts.choice.not_for.money": {
+    "es": "La cuenta {{code}} · {{name}} no es de dinero. Elige una de caja o de bancos, o crea una al lado de ellas en el plan de cuentas.",
+    "en": "Account {{code}} · {{name}} does not hold money. Choose a cash or bank account, or create one beside them in the chart of accounts.",
+    "pt": "A conta {{code}} · {{name}} não é de dinheiro. Escolha uma de caixa ou de bancos, ou crie uma ao lado delas no plano de contas."
+  },
+  "chart_of_accounts.choice.not_for.investment": {
+    "es": "La inversión en una subsidiaria no se lleva en la cuenta {{code}} · {{name}}. Elige una de activo que no lleve el sistema por su cuenta.",
+    "en": "The investment in a subsidiary is not carried on account {{code}} · {{name}}. Choose an asset account that the system does not keep by itself.",
+    "pt": "O investimento em uma subsidiária não é mantido na conta {{code}} · {{name}}. Escolha uma de ativo que o sistema não mantenha por conta própria."
+  },
+  "chart_of_accounts.choice.not_for.asset_cost": {
+    "es": "El costo de un activo no se lleva en la cuenta {{code}} · {{name}}. Elige una de activo no corriente.",
+    "en": "The cost of an asset is not carried on account {{code}} · {{name}}. Choose a non-current asset account.",
+    "pt": "O custo de um ativo não é mantido na conta {{code}} · {{name}}. Escolha uma de ativo não circulante."
+  },
+  "chart_of_accounts.choice.not_for.asset_accumulated_depreciation": {
+    "es": "La depreciación acumulada no se lleva en la cuenta {{code}} · {{name}}. Elige una de activo de naturaleza acreedora.",
+    "en": "Accumulated depreciation is not carried on account {{code}} · {{name}}. Choose an asset account of credit nature.",
+    "pt": "A depreciação acumulada não é mantida na conta {{code}} · {{name}}. Escolha uma de ativo de natureza credora."
+  },
+  "chart_of_accounts.choice.not_for.asset_depreciation_expense": {
+    "es": "La depreciación del período no se carga a la cuenta {{code}} · {{name}}. Elige una de gasto.",
+    "en": "The depreciation of the period is not charged to account {{code}} · {{name}}. Choose an expense account.",
+    "pt": "A depreciação do período não é lançada na conta {{code}} · {{name}}. Escolha uma de despesa."
+  },
+  "chart_of_accounts.choice.not_for.asset_revaluation_surplus": {
+    "es": "El superávit de una revaluación no se lleva en la cuenta {{code}} · {{name}}. Elige una de patrimonio que no sea la de resultados acumulados.",
+    "en": "A revaluation surplus is not carried on account {{code}} · {{name}}. Choose an equity account other than retained earnings.",
+    "pt": "O superávit de uma reavaliação não é mantido na conta {{code}} · {{name}}. Escolha uma de patrimônio que não seja a de lucros acumulados."
+  },
+  "chart_of_accounts.choice.not_for.asset_acquisition": {
+    "es": "Un activo no se paga desde la cuenta {{code}} · {{name}}. Elige de dónde salió: el banco, el proveedor o la cuenta donde se cargó la compra.",
+    "en": "An asset is not paid from account {{code}} · {{name}}. Choose where it came from: the bank, the supplier or the account the purchase was charged to.",
+    "pt": "Um ativo não é pago pela conta {{code}} · {{name}}. Escolha de onde ele saiu: o banco, o fornecedor ou a conta onde a compra foi lançada."
+  },
+  "chart_of_accounts.choice.not_for.asset_disposal_proceeds": {
+    "es": "Lo que se cobró por un activo no entra en la cuenta {{code}} · {{name}}. Elige una de caja o de bancos, o la de clientes si se vendió a crédito.",
+    "en": "What an asset was sold for does not go into account {{code}} · {{name}}. Choose a cash or bank account, or the receivables one if it was sold on credit.",
+    "pt": "O que se recebeu por um ativo não entra na conta {{code}} · {{name}}. Escolha uma de caixa ou de bancos, ou a de clientes se foi vendido a prazo."
+  },
+  "chart_of_accounts.choice.not_for.asset_gain": {
+    "es": "La ganancia por un activo no se lleva a la cuenta {{code}} · {{name}}. Elige una de ingreso.",
+    "en": "The gain on an asset does not go to account {{code}} · {{name}}. Choose an income account.",
+    "pt": "O ganho com um ativo não vai para a conta {{code}} · {{name}}. Escolha uma de receita."
+  },
+  "chart_of_accounts.choice.not_for.asset_loss": {
+    "es": "La pérdida por un activo no se lleva a la cuenta {{code}} · {{name}}. Elige una de gasto.",
+    "en": "The loss on an asset does not go to account {{code}} · {{name}}. Choose an expense account.",
+    "pt": "A perda com um ativo não vai para a conta {{code}} · {{name}}. Escolha uma de despesa."
+  },
   "chart_of_accounts.contra_account_needs_opposite_nature": {
     "es": "Una cuenta de naturaleza contraria debe llevar la naturaleza opuesta a la de su tipo.",
     "en": "A contra account must carry the opposite nature to its type.",

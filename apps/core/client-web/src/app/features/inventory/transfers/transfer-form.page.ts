@@ -7,15 +7,13 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationError
 import { Router } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 
-import { Observable, catchError, map, of } from 'rxjs';
+import { catchError, of } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
-import { InventoryService } from '../../../core/api/inventory.service';
-import { Product } from '../../../core/models/product.model';
 import { DialogService } from '../../../core/services/dialog.service';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -28,6 +26,7 @@ import { ActionBarComponent, injectDocumentActions } from '../../../shared/compo
 import { MenuItem } from '../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
 import { stockTransferActions } from '../data/stock-transfer.actions';
+import { Choices } from '../../../shared/choices';
 
 const todayIso = (): string => tenantToday();
 
@@ -75,7 +74,6 @@ export class StockTransferFormPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly stock = inject(StockService);
-  private readonly products = inject(InventoryService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly notifications = inject(NotificationService);
   private readonly consequences = inject(ConsequencesService);
@@ -119,11 +117,7 @@ export class StockTransferFormPage implements OnInit {
   });
   readonly tone = computed<VxTone>(() => STOCK_DOCUMENT_TONE[this.status() ?? 'DRAFT']);
 
-  protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
-    this.products.searchProducts(query, limit).pipe(map((rows) => rows.filter((product) => product.kind !== 'SERVICE')));
-  protected readonly resolveProduct = (id: string): Observable<Product> => this.products.getProductById(id);
-  protected readonly productName = (product: Product): string => (product.sku ? `${product.sku} · ${product.name}` : product.name);
-  protected readonly productValue = (product: Product): string => product.id;
+  protected readonly productChoices = inject(Choices).products('stock');
 
   get lines(): FormArray {
     return this.form.get('lines') as FormArray;

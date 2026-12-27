@@ -38,16 +38,14 @@
         @if (assessment()?.gainAccountRequired) {
           <label class="field field--wide" for="fcr-gain">
             <span>{{ 'fixed_assets.events.revaluation_income_account' | translate }} <span aria-hidden="true">*</span></span>
-            <vx-select inputId="fcr-gain" formControlName="gainAccountId" [search]="searchGainAccounts"
-                       [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+            <vx-select inputId="fcr-gain" formControlName="gainAccountId" [source]="gainAccounts"
                        placeholderKey="fixed_assets.form.select_account" />
           </label>
         }
         @if (assessment()?.lossAccountRequired) {
           <label class="field field--wide" for="fcr-loss">
             <span>{{ 'fixed_assets.events.revaluation_loss_account' | translate }} <span aria-hidden="true">*</span></span>
-            <vx-select inputId="fcr-loss" formControlName="lossAccountId" [search]="searchLossAccounts"
-                       [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+            <vx-select inputId="fcr-loss" formControlName="lossAccountId" [source]="lossAccounts"
                        placeholderKey="fixed_assets.form.select_account" />
           </label>
         }

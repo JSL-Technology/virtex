@@ -22,10 +22,7 @@
           <vx-select
             inputId="ag-supplier"
             formControlName="supplierId"
-            [search]="searchSuppliers"
-            [resolveWith]="resolveSupplier"
-            [displayWith]="supplierLabel"
-            [valueWith]="supplierIdOf"
+            [source]="supplierChoices"
             [required]="true"
           />
         </label>

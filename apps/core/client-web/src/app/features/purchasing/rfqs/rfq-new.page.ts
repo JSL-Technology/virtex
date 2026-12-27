@@ -3,18 +3,17 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
-import { Observable, filter, tap } from 'rxjs';
+import { filter } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftProblem, DraftShellComponent, draftProblems } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { NotificationService } from '../../../core/services/notification';
-import { SuppliersService } from '../../../core/api/suppliers.service';
-import { Supplier } from '../../../core/models/supplier.model';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { PurchaseRequisition, PurchasingService } from '../data/purchasing.service';
+import { Choices } from '../../../shared/choices';
 
 /**
  * Asking several suppliers for a price: what is needed —typed here, or taken from an approved
@@ -30,7 +29,6 @@ export class RfqNewPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly purchasing = inject(PurchasingService);
-  private readonly suppliersApi = inject(SuppliersService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
@@ -55,12 +53,7 @@ export class RfqNewPage implements OnInit {
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
 
-  protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> =>
-    this.suppliersApi.searchSuppliers(query, limit).pipe(tap((found) => found.forEach((supplier) => this.names.set(supplier.id, supplier.name))));
-  protected readonly resolveSupplier = (id: string): Observable<Supplier> => this.suppliersApi.getSupplierById(id);
-  protected readonly supplierLabel = (supplier: Supplier): string => supplier.name;
-  protected readonly supplierIdOf = (supplier: Supplier): string => supplier.id;
-  private readonly names = new Map<string, string>();
+  protected readonly supplierChoices = inject(Choices).suppliers('document');
 
   constructor() {
     this.invited.valueChanges.pipe(filter((id): id is string => !!id), takeUntilDestroyed()).subscribe((id) => this.invite(id));
@@ -108,7 +101,7 @@ export class RfqNewPage implements OnInit {
   private invite(id: string): void {
     this.invited.setValue(null, { emitEvent: false });
     if (this.suppliers.value.some((one: { id: string }) => one.id === id)) return;
-    this.suppliers.push(this.fb.group({ id: [id], name: [this.names.get(id) ?? ''] }));
+    this.suppliers.push(this.fb.group({ id: [id], name: [this.supplierChoices.get(id)?.name ?? ''] }));
     this.form.markAsDirty();
   }
 

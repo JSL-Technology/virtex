@@ -123,10 +123,7 @@
                 -->
                 <vx-select
                   formControlName="accountId"
-                  [search]="searchAccounts"
-                  [resolveWith]="resolveAccount"
-                  [displayWith]="accountLabel"
-                  [valueWith]="accountId"
+                  [source]="accountChoices"
                   [ariaLabel]="'accounting.journal_entry_form.select_account' | translate"
                   placeholderKey="accounting.journal_entry_form.select_account"
                 />

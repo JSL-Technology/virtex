@@ -42,11 +42,7 @@
             <vx-select
               inputId="convertSupplier"
               [formControl]="convertSupplier"
-              [search]="searchSuppliers"
-              [resolveWith]="resolveSupplier"
-              [displayWith]="supplierName"
-              [valueWith]="supplierIdOf"
-              [describeWith]="supplierTaxId"
+              [source]="supplierChoices"
               [required]="true"
             />
             <small class="field-hint">{{ 'purchasing.requisitions.form.convert_help' | translate }}</small>
@@ -93,11 +89,7 @@
                 <td>
                   <vx-select
                     formControlName="productId"
-                    [search]="searchProducts"
-                    [resolveWith]="resolveProduct"
-                    [displayWith]="productName"
-                    [valueWith]="productId"
-                    [describeWith]="productSku"
+                    [source]="productChoices"
                     [ariaLabel]="'purchasing.requisitions.form.product' | translate"
                     placeholderKey="purchasing.requisitions.form.not_in_catalogue"
                     (optionSelected)="onProductChange(i, $event)"

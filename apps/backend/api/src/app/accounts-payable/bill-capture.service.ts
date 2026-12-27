@@ -1,3 +1,4 @@
+import { accountServes } from '../contracts/accounting/account-purposes';
 import { CAPTURED_ATTACHMENT, recordAiProvenance } from '../contracts/ai/provenance.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -517,15 +518,17 @@ export class BillCaptureService {
   /**
    * Each line's product or expense account, from what this company did before: the same line from
    * the same supplier first (it was booked somewhere last time), then the item code, then the name.
+   * An account that no longer takes a purchase is not proposed: recording the bill would refuse it.
    */
   private async matchLines(organizationId: string, supplierId: string | null, lines: ExtractedBill['lines']): Promise<CapturedLine[]> {
     const history = new Map<string, { productId: string | null; expenseAccountId: string | null }>();
     let usualAccount: string | null = null;
     if (supplierId) {
       const rows: Array<{ product: string; product_id: string | null; expense_account_id: string | null }> = await this.dataSource.query(
-        `SELECT l."product", l."product_id", l."expense_account_id"
+        `SELECT l."product", l."product_id", a."id" AS "expense_account_id"
            FROM "vendor_bill_line" l
            JOIN "vendor_bills" b ON b."id" = l."vendorBillId"
+           LEFT JOIN "accounts" a ON a."id" = l."expense_account_id" AND ${accountServes('a', 'purchase')}
           WHERE b."organization_id" = $1 AND b."vendor_id" = $2 AND b."status" NOT IN ('VOID', 'REJECTED')
           ORDER BY b."date" DESC
           LIMIT 500`,

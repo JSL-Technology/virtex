@@ -5,7 +5,6 @@ import { of } from 'rxjs';
 import { VendorPaymentsPage } from './payments.page';
 import { VendorPaymentDetailPage } from './payment-detail.page';
 import { AccountsPayableService, PaymentBatch } from '../../../core/services/accounts-payable';
-import { SuppliersService } from '../../../core/api/suppliers.service';
 import { TreasuryService } from '../../../core/api/treasury.service';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -13,6 +12,7 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import { AuthService } from '../../../core/services/auth';
 import { provideTestBranches } from '../../../core/tenancy/branches.service.testing';
 import { agreedTo } from '../../../../testing/consequences';
+import { provideChoices } from '../../../../testing/choices';
 
 /** Payments to suppliers are a list and documents: filtered on the server, voidable while paid. */
 describe('payments to suppliers', () => {
@@ -42,7 +42,7 @@ describe('payments to suppliers', () => {
         provideRouter([]),
         provideTestBranches(),
         { provide: AccountsPayableService, useValue: payables },
-        { provide: SuppliersService, useValue: { searchSuppliers: () => of([]), getSupplierById: () => of(null) } },
+        provideChoices(),
         { provide: TreasuryService, useValue: { listBankAccounts: () => of([]) } },
         { provide: NotificationService, useValue: { showSuccess: jest.fn(), showHttpError: jest.fn(), httpErrorMessage: () => 'x' } },
         { provide: DialogService, useValue: { prompt: jest.fn().mockResolvedValue('Cheque devuelto') } },

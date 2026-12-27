@@ -58,22 +58,19 @@
           @if (result.price > 0) {
             <label class="field field--wide" for="fd-cash">
               <span>{{ 'fixed_assets.dispose.proceeds_account' | translate }} *</span>
-              <vx-select inputId="fd-cash" formControlName="cashAccountId" [search]="searchProceeds" [resolveWith]="resolveAccount"
-                         [displayWith]="accountLabel" [valueWith]="accountId" placeholderKey="fixed_assets.form.select_account" />
+              <vx-select inputId="fd-cash" formControlName="cashAccountId" [source]="proceedsAccounts" placeholderKey="fixed_assets.form.select_account" />
             </label>
           }
           @if (result.result > 0) {
             <label class="field field--wide" for="fd-gain">
               <span>{{ 'fixed_assets.dispose.gain_account' | translate }} *</span>
-              <vx-select inputId="fd-gain" formControlName="gainOnDisposalAccountId" [search]="searchGain" [resolveWith]="resolveAccount"
-                         [displayWith]="accountLabel" [valueWith]="accountId" placeholderKey="fixed_assets.form.select_account" />
+              <vx-select inputId="fd-gain" formControlName="gainOnDisposalAccountId" [source]="gainAccounts" placeholderKey="fixed_assets.form.select_account" />
             </label>
           }
           @if (result.result < 0) {
             <label class="field field--wide" for="fd-loss">
               <span>{{ 'fixed_assets.dispose.loss_account' | translate }} *</span>
-              <vx-select inputId="fd-loss" formControlName="lossOnDisposalAccountId" [search]="searchLoss" [resolveWith]="resolveAccount"
-                         [displayWith]="accountLabel" [valueWith]="accountId" placeholderKey="fixed_assets.form.select_account" />
+              <vx-select inputId="fd-loss" formControlName="lossOnDisposalAccountId" [source]="lossAccounts" placeholderKey="fixed_assets.form.select_account" />
             </label>
           }
         </div>

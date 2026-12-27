@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Consent } from '@virtex/shared/types';
+import { Consent, TRACKING_METHODS, type TrackingMethodCode } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export type StockDocumentStatus = 'DRAFT' | 'POSTED' | 'CANCELLED';
@@ -290,8 +290,8 @@ export interface SaveStockTransfer {
 // ── Lots, serial numbers and expiry (V4) ────────────────────────────────────────────────────────
 
 /** How a product is followed through the warehouse: not at all, by lot, or one serial per unit. */
-export type TrackingMethod = 'NONE' | 'LOT' | 'SERIAL_NUMBER';
-export const TRACKING_METHODS: readonly TrackingMethod[] = ['NONE', 'LOT', 'SERIAL_NUMBER'];
+export { TRACKING_METHODS };
+export type TrackingMethod = TrackingMethodCode;
 
 export type StockLotStatus = 'ACTIVE' | 'QUARANTINE' | 'RECALLED';
 export const STOCK_LOT_STATUSES: readonly StockLotStatus[] = ['ACTIVE', 'QUARANTINE', 'RECALLED'];

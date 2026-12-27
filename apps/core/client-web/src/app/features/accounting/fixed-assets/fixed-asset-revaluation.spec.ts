@@ -1,14 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
+import { of } from 'rxjs';
+import type { AccountChoice } from '@virtex/shared/types';
+import type { RecordChoices } from '../../../shared/choices';
 import { FixedAssetEventPage } from './fixed-asset-event.page';
 import { FixedAssetPage } from './fixed-asset.page';
 import { FixedAssetClassRevaluationPage } from './fixed-asset-class-revaluation.page';
 import { FixedAssetCategoryFormPage } from './fixed-asset-category-form.page';
 import { DepreciationRunDetailPage } from './depreciation-run-detail.page';
 import { ClassMember, FixedAsset, FixedAssetCategory, FixedAssetEventAssessment, FixedAssetsService } from '../data/fixed-assets.service';
-import { revaluationSurplusAccounts } from '../../../core/services/account-selection';
-import { Account } from '../../../core/models/account.model';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
 import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
@@ -16,6 +16,7 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { authServiceMock } from '../../../../testing/service-mocks';
+import { ChoicesDouble, provideChoices } from '../../../../testing/choices';
 
 /**
  * The revaluation model on screen (IAS 16.31-42; audit 2026-11-07, FINB-16): a class carried at fair
@@ -150,18 +151,12 @@ describe('fixed-asset revaluation', () => {
     revaluationSurplus: 0,
   });
 
-  const accounts: Account[] = [
-    { id: 'acc-surplus', code: '3301', name: 'Superávit', type: 'EQUITY', category: 'OWNERS_EQUITY', nature: 'CREDIT', isPostable: true, isActive: true } as Account,
-    { id: 'acc-retained', code: '3401', name: 'Ganancias acumuladas', type: 'EQUITY', category: 'RETAINED_EARNINGS', nature: 'CREDIT', isPostable: true, isActive: true } as Account,
-    { id: 'acc-opening', code: '3901', name: 'Apertura', type: 'EQUITY', category: 'OWNERS_EQUITY', nature: 'CREDIT', isPostable: true, isActive: true, systemRole: 'OPENING_BALANCE_EQUITY' } as Account,
-    { id: 'acc-gain', code: '4903', name: 'Reversión', type: 'REVENUE', category: 'NON_OPERATING_REVENUE', nature: 'CREDIT', isPostable: true, isActive: true } as Account,
-    { id: 'acc-loss', code: '5903', name: 'Pérdida', type: 'EXPENSE', category: 'NON_OPERATING_EXPENSE', nature: 'DEBIT', isPostable: true, isActive: true } as Account,
-  ];
-
   let api: Record<string, jest.Mock>;
   let notifications: Record<string, jest.Mock>;
+  let choices: ChoicesDouble;
 
   beforeEach(() => {
+    choices = new ChoicesDouble();
     api = {
       get: jest.fn().mockReturnValue(of(building())),
       schedule: jest.fn().mockReturnValue(of({ posted: [], projected: [], taxBook: null })),
@@ -184,7 +179,7 @@ describe('fixed-asset revaluation', () => {
         { provide: FixedAssetsService, useValue: api },
         { provide: NotificationService, useValue: notifications },
         { provide: DialogService, useValue: { confirm: jest.fn().mockResolvedValue(true), prompt: jest.fn() } },
-        { provide: ChartOfAccountsApiService, useValue: { searchAccounts: () => of(accounts), getAccountById: (id: string) => of({ id, code: '1', name: 'x' }) } },
+        provideChoices(choices),
         { provide: BranchesService, useValue: { hasBranches: () => false, branches: () => [], mine: () => ({ branches: [], defaultBranchId: null }), ensureMine: () => Promise.resolve(), load: jest.fn() } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },
         { provide: AuthService, useValue: authServiceMock({ permissions: ['fixed_assets:manage', 'fixed_assets:view'] }) },
@@ -202,12 +197,11 @@ describe('fixed-asset revaluation', () => {
     fixture.componentInstance.ngOnInit();
     return fixture.componentInstance;
   };
-  const searchOf = async (page: FixedAssetEventPage) =>
-    (await firstValueFrom((page as unknown as { searchCounterAccounts: (q: string, l: number) => ReturnType<ChartOfAccountsApiService['searchAccounts']> }).searchCounterAccounts('', 20))).map((account) => account.id);
-
-  it('offers the surplus only an equity account no process owns, and not retained earnings', () => {
-    expect(revaluationSurplusAccounts(accounts).map((account) => account.id)).toEqual(['acc-surplus']);
-  });
+  /** The side of the income statement the result's account is asked for on. */
+  const sideOf = (page: FixedAssetEventPage) => {
+    (page as unknown as { counterAccounts: RecordChoices<AccountChoice> }).counterAccounts.page('', 20).subscribe();
+    return choices.asked[choices.asked.length - 1].narrowed.types;
+  };
 
   it('a class at fair value needs its surplus account; a class at cost sends none', () => {
     const fixture = TestBed.createComponent(FixedAssetCategoryFormPage);
@@ -264,20 +258,20 @@ describe('fixed-asset revaluation', () => {
     });
   });
 
-  it('asks for the result account only when the server says the result takes a part, on the side it falls', async () => {
+  it('asks for the result account only when the server says the result takes a part, on the side it falls', () => {
     const page = eventForm('REVALUATION');
     page.form.patchValue({ date: '2026-04-10', reason: 'QA tasación', fairValue: 135_000 });
     page.preview();
     // All of it to the surplus: nothing to ask.
     expect(page.counterShown()).toBe(false);
-    expect(await searchOf(page)).toEqual(['acc-gain']);
+    expect(sideOf(page)).toEqual(['REVENUE']);
 
     // A decrease beyond the surplus: the loss account, an expense.
     api['previewEvent'].mockReturnValue(of(assessment({ surplusChange: -26_250, resultChange: -5_000, resultAccountRequired: true })));
     page.form.patchValue({ fairValue: 100_000 });
     page.preview();
     expect(page.counterShown()).toBe(true);
-    expect(await searchOf(page)).toEqual(['acc-loss']);
+    expect(sideOf(page)).toEqual(['EXPENSE']);
     page.save();
     expect(api['recordEvent']).not.toHaveBeenCalled();
     expect(page.problems()).toEqual([{ message: 'fixed_assets.revaluation_loss_account_required' }]);

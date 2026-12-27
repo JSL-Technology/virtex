@@ -229,16 +229,6 @@
     "en": "{{company}} is hosted on other infrastructure. Its data has to be moved before it can join the group; ask support for the move.",
     "pt": "{{company}} está hospedada em outra infraestrutura. Para integrá-la ao grupo, é preciso mover os dados dela antes; peça a mudança ao suporte."
   },
-  "organizations.subsidiary_investment_account_not_parent": {
-    "es": "La cuenta de inversión tiene que ser del plan de cuentas de la matriz.",
-    "en": "The investment account must be in the parent's chart of accounts.",
-    "pt": "A conta de investimento precisa pertencer ao plano de contas da controladora."
-  },
-  "organizations.subsidiary_investment_account_not_postable": {
-    "es": "La cuenta de inversión tiene que admitir movimientos.",
-    "en": "The investment account must accept postings.",
-    "pt": "A conta de investimento precisa aceitar lançamentos."
-  },
   "organizations.subsidiary_not_found": {
     "es": "Esa empresa no es subsidiaria de la tuya.",
     "en": "That company is not a subsidiary of yours.",

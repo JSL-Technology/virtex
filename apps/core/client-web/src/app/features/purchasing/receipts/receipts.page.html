@@ -18,10 +18,7 @@
       inputId="receipt-supplier"
       [ngModel]="supplierFilter()"
       (ngModelChange)="supplierFilter.set($event); applyFilters()"
-      [search]="searchSuppliers"
-      [resolveWith]="resolveSupplier"
-      [displayWith]="supplierName"
-      [valueWith]="supplierId"
+      [source]="supplierChoices"
       placeholderKey="purchasing.receipts.all_suppliers"
     />
   </div>

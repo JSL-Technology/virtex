@@ -14,6 +14,7 @@ import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
+import { CUSTOMER_MATCHES } from './customer-matches';
 import { publishIntegrationEvent } from '../shared/integration-events/publish-integration-event';
 import { toPublicCustomer } from './public-api/public-customer.dto';
 import { CursorQueryDto, cursorPage } from '../common/public-api/cursor-page';
@@ -208,12 +209,7 @@ export class CustomersService {
 
     const term = likeTerm(options.search);
     if (term) {
-      query.andWhere(
-        `(customer.companyName ILIKE :term
-          OR customer.taxId ILIKE :term
-          OR customer.email ILIKE :term)`,
-        { term },
-      );
+      query.andWhere(CUSTOMER_MATCHES, { term });
     }
 
     if (options.limit !== undefined && options.limit > 0) {

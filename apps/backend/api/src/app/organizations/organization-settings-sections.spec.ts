@@ -65,7 +65,7 @@ describeWithDb('organization settings sections', () => {
     });
     expect(view.accounts['defaultAccountsReceivableId']).toEqual(expect.objectContaining({ code: '1102' }));
     expect(view.fields['defaultPaymentTermDays']).toBe(45);
-    expect(view.expectedTypes['defaultAccountsReceivableId']).toBe('ASSET');
+    expect(view.acceptedTypes['defaultAccountsReceivableId']).toEqual(['ASSET']);
   });
 
   it('refuses an account of the wrong type, a header account, and another tenant’s account', async () => {
@@ -90,7 +90,7 @@ describeWithDb('organization settings sections', () => {
     });
     expect(view.accounts['defaultCashOverShortAccountId']).toEqual(expect.objectContaining({ code: '5160' }));
     expect(view.fields['posCashVarianceApprovalThreshold']).toBe(500);
-    expect(view.expectedTypes['defaultCashOverShortAccountId']).toBeNull();
+    expect(view.acceptedTypes['defaultCashOverShortAccountId']).toEqual(['REVENUE', 'EXPENSE']);
 
     // A result that can fall either way takes an income account too, but never a balance-sheet one.
     view = await service.update('pos', organizationId, { accounts: { defaultCashOverShortAccountId: account['revenue'] } });

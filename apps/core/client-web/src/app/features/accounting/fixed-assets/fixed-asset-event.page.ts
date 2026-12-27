@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Observable, map, merge } from 'rxjs';
+import { merge } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, FormatService, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem } from '../../../shared/components/gestures';
@@ -12,14 +12,12 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { disposalProceedsAccounts, disposalResultAccounts } from '../../../core/services/account-selection';
-import { Account } from '../../../core/models/account.model';
 import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { CapitalizationInput, FixedAsset, FixedAssetEventAssessment, FixedAssetEventInput, FixedAssetEventType, FixedAssetsService } from '../data/fixed-assets.service';
 import { CapitalizationFieldsComponent, capitalizationGroup, capitalizationOf } from './capitalization-fields.component';
 import { roundTyped, toCents } from '@virtex/shared/money';
+import { Choices } from '../../../shared/choices';
 
 const TYPES: readonly FixedAssetEventType[] = ['ADDITION', 'IMPAIRMENT', 'IMPAIRMENT_REVERSAL', 'REVALUATION', 'PARTIAL_DISPOSAL', 'TRANSFER'];
 
@@ -72,7 +70,6 @@ export class FixedAssetEventPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly assets = inject(FixedAssetsService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly currenciesService = inject(CurrenciesService);
   protected readonly locale = inject(LocaleStore);
   private readonly format = inject(FormatService);
@@ -186,24 +183,11 @@ export class FixedAssetEventPage implements OnInit {
     return true;
   });
 
-  /**
-   * What the result's account is: an impairment's loss and a revaluation's decrease are expenses; a
-   * reversal's write-back, and an increase reversing an earlier decrease, income.
-   */
-  protected readonly searchCounterAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts
-      .searchAccounts(query, limit)
-      .pipe(map((list) => (list ?? []).filter((account) => account.isPostable && account.isActive !== false && account.type === this.counterType())));
-  /** Where a part's proceeds go — the money accounts, or a receivable for a sale on credit — and its gain or loss. */
-  protected readonly searchProceeds = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalProceedsAccounts(list ?? [])));
-  protected readonly searchGain = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalResultAccounts(list ?? [], 'gain')));
-  protected readonly searchLoss = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalResultAccounts(list ?? [], 'loss')));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  /** The result's other account: a loss is an expense; what gives value back is income. */
+  protected readonly counterAccounts = inject(Choices).accounts('posting', () => ({ types: [this.counterType()] }));
+  protected readonly proceedsAccounts = inject(Choices).accounts('asset_disposal_proceeds');
+  protected readonly gainAccounts = inject(Choices).accounts('asset_gain');
+  protected readonly lossAccounts = inject(Choices).accounts('asset_loss');
 
   /** The income statement side the result's part falls on. */
   private counterType(): 'EXPENSE' | 'REVENUE' {

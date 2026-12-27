@@ -14,11 +14,9 @@
   <div listFilters class="doc-filter doc-filter--wide">
     <label for="pl-partner">{{ (kind() === 'customer' ? 'partner_ledger.customer' : 'partner_ledger.supplier') | translate }}</label>
     @if (kind() === 'customer') {
-      <vx-select inputId="pl-partner" [ngModel]="partner()" (ngModelChange)="setPartner($event)" [search]="searchPartners"
-                 [resolveWith]="resolvePartner" [displayWith]="partnerName" [valueWith]="partnerValue" placeholderKey="partner_ledger.choose_customer" />
+      <vx-select inputId="pl-partner" [ngModel]="partner()" (ngModelChange)="setPartner($event)" [source]="customers" placeholderKey="partner_ledger.choose_customer" />
     } @else {
-      <vx-select inputId="pl-partner" [ngModel]="partner()" (ngModelChange)="setPartner($event)" [search]="searchPartners"
-                 [resolveWith]="resolvePartner" [displayWith]="partnerName" [valueWith]="partnerValue" placeholderKey="partner_ledger.choose_supplier" />
+      <vx-select inputId="pl-partner" [ngModel]="partner()" (ngModelChange)="setPartner($event)" [source]="suppliers" placeholderKey="partner_ledger.choose_supplier" />
     }
   </div>
   <vx-date-range

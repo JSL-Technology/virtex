@@ -13,10 +13,7 @@
       inputId="kardex-product"
       [ngModel]="productFilter()"
       (ngModelChange)="productFilter.set($event || null); applyFilters()"
-      [search]="searchProducts"
-      [resolveWith]="resolveProduct"
-      [displayWith]="productName"
-      [valueWith]="productValue"
+      [source]="productChoices"
       placeholderKey="inventory.movements.all_products"
     />
   </div>

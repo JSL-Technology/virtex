@@ -1,3 +1,4 @@
+import { accountServes } from '../../contracts/accounting/account-purposes';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -530,7 +531,7 @@ export class PayrollRunService {
       `SELECT EXISTS (
          SELECT 1 FROM bank_accounts b WHERE b.gl_account_id = $1 AND b.organization_id = $2 AND b.is_active
        ) OR EXISTS (
-         SELECT 1 FROM accounts a WHERE a.id = $1 AND a.organization_id = $2 AND a.system_role IN ('CASH', 'BANK')
+         SELECT 1 FROM accounts a WHERE a.id = $1 AND a.organization_id = $2 AND ${accountServes('a', 'money')}
        ) AS ok`,
       [from.bankGlAccountId, organizationId],
     );

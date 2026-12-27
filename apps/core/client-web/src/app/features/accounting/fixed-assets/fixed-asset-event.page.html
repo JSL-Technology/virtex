@@ -123,8 +123,7 @@
           @if (proceedsGiven()) {
             <label class="field field--wide" for="fae-cash">
               <span>{{ 'fixed_assets.dispose.proceeds_account' | translate }} <span aria-hidden="true">*</span></span>
-              <vx-select inputId="fae-cash" formControlName="cashAccountId" [search]="searchProceeds"
-                         [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+              <vx-select inputId="fae-cash" formControlName="cashAccountId" [source]="proceedsAccounts"
                          placeholderKey="fixed_assets.form.select_account" />
             </label>
           }
@@ -132,15 +131,13 @@
             @if (result.resultChange > 0) {
               <label class="field field--wide" for="fae-gain">
                 <span>{{ 'fixed_assets.dispose.gain_account' | translate }} <span aria-hidden="true">*</span></span>
-                <vx-select inputId="fae-gain" formControlName="gainAccountId" [search]="searchGain"
-                           [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                <vx-select inputId="fae-gain" formControlName="gainAccountId" [source]="gainAccounts"
                            placeholderKey="fixed_assets.form.select_account" />
               </label>
             } @else if (result.resultChange < 0) {
               <label class="field field--wide" for="fae-loss">
                 <span>{{ 'fixed_assets.dispose.loss_account' | translate }} <span aria-hidden="true">*</span></span>
-                <vx-select inputId="fae-loss" formControlName="lossAccountId" [search]="searchLoss"
-                           [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                <vx-select inputId="fae-loss" formControlName="lossAccountId" [source]="lossAccounts"
                            placeholderKey="fixed_assets.form.select_account" />
               </label>
             }
@@ -179,8 +176,7 @@
           @if (counterShown()) {
             <label class="field field--wide" for="fae-counter">
               <span>{{ (assessment()!.resultChange < 0 ? 'fixed_assets.events.revaluation_loss_account' : 'fixed_assets.events.revaluation_income_account') | translate }} <span aria-hidden="true">*</span></span>
-              <vx-select inputId="fae-counter" formControlName="counterAccountId" [search]="searchCounterAccounts"
-                         [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+              <vx-select inputId="fae-counter" formControlName="counterAccountId" [source]="counterAccounts"
                          placeholderKey="fixed_assets.form.select_account" />
             </label>
           }
@@ -200,8 +196,7 @@
           @if (counterShown()) {
             <label class="field field--wide" for="fae-counter">
               <span>{{ (eventType() === 'IMPAIRMENT' ? 'fixed_assets.events.loss_account' : 'fixed_assets.events.income_account') | translate }} <span aria-hidden="true">*</span></span>
-              <vx-select inputId="fae-counter" formControlName="counterAccountId" [search]="searchCounterAccounts"
-                         [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+              <vx-select inputId="fae-counter" formControlName="counterAccountId" [source]="counterAccounts"
                          placeholderKey="fixed_assets.form.select_account" />
             </label>
           } @else if (revalued()) {

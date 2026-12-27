@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
-import { Observable, map } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, accountNameOf, LocaleStore } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent } from '../../../shared/components/badge';
@@ -11,8 +10,6 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { Account } from '../../../core/models/account.model';
 import {
   DIMENSION_NAME_PATTERN,
   DIMENSION_VALUE_PATTERN,
@@ -26,6 +23,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxNameTranslationsComponent } from '../../../shared/components/name-translations';
 import { LANGUAGE_ENDONYMS, SUPPORTED_LANGUAGES, type LocalizedName } from '@virtex/shared/types';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { Choices } from '../../../shared/choices';
 
 /** The dimension being edited: a copy, so the list does not change until it is saved. */
 interface Draft {
@@ -70,7 +68,6 @@ export class DimensionsPage implements OnInit {
     })),
   );
   private readonly dimensions = inject(DimensionsService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
   private readonly auth = inject(AuthService);
@@ -94,11 +91,7 @@ export class DimensionsPage implements OnInit {
   /** The draft's values in tree order, with the depth to indent them by. */
   readonly tree = computed(() => valueTree(this.draft()?.values ?? []));
 
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => (list ?? []).filter((account) => account.isPostable && account.isActive)));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('posting');
 
   ngOnInit(): void {
     this.load();

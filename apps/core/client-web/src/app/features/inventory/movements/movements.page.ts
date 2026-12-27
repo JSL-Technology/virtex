@@ -2,14 +2,12 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, i
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { Observable } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VX_SELECT } from '../../../shared/components/select';
 import { DateRangeValue, VxDateRangeComponent, orderedRange } from '../../../shared/components/date';
 import { NotificationService } from '../../../core/services/notification';
-import { InventoryService } from '../../../core/api/inventory.service';
 import { Product } from '../../../core/models/product.model';
 import { STOCK_MOVEMENT_TYPES, StockMovementRow, StockMovementSort, StockMovementType, StockService } from '../data/stock.service';
 import { StockSourcePipe } from '../data/stock-source';
@@ -18,6 +16,7 @@ import { TableSort, VX_SORT } from '../../../shared/components/sort';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { Choices } from '../../../shared/choices';
 
 /** Where a movement's source document opens, when it has a screen of its own. */
 /**
@@ -38,7 +37,6 @@ import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 })
 export class StockMovementsPage implements OnInit {
   private readonly stock = inject(StockService);
-  private readonly products = inject(InventoryService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly notifications = inject(NotificationService);
 
@@ -94,11 +92,8 @@ export class StockMovementsPage implements OnInit {
   /** The balance column means something only for one product. */
   readonly showsBalance = computed(() => !!this.productFilter());
 
-  protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
-    this.products.searchProducts(query, limit);
-  protected readonly resolveProduct = (id: string): Observable<Product> => this.products.getProductById(id);
+  protected readonly productChoices = inject(Choices).products('any');
   protected readonly productName = (product: Product): string => product.name;
-  protected readonly productValue = (product: Product): string => product.id;
 
   ngOnInit(): void {
     this.productFilter.set(this.productId() ?? null);

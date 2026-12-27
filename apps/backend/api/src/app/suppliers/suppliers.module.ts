@@ -5,6 +5,7 @@ import { SuppliersCopilotTools } from './suppliers.copilot-tools';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SuppliersDataTransferProvider } from './suppliers-data-transfer.provider';
+import { SupplierChoicesService } from './supplier-choices.service';
 import { SuppliersService } from './suppliers.service';
 import { SuppliersController } from './suppliers.controller';
 import { Supplier } from './entities/supplier.entity';
@@ -19,7 +20,7 @@ import { LocalizationProvisioningModule } from '../localization/localization-pro
     LocalizationProvisioningModule,
   ],
   controllers: [SuppliersController],
-  providers: [SupplierBankAccountsService, SuppliersDuplicatesSource, SuppliersCopilotTools, SuppliersService, SuppliersDataTransferProvider],
+  providers: [SupplierBankAccountsService, SuppliersDuplicatesSource, SuppliersCopilotTools, SuppliersService, SupplierChoicesService, SuppliersDataTransferProvider],
   exports: [SuppliersService],
 })
 export class SuppliersModule {}

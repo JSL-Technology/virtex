@@ -1465,6 +1465,13 @@
     },
     "password_strength.requirement": {
       "from": "libs/shared/util-auth/src/lib/password-policy.ts#PasswordRequirementId"
+    },
+    "chart_of_accounts.choice.not_for": {
+      "from": "libs/shared/types/src/lib/contracts/choices.contract.ts#ACCOUNT_PURPOSES",
+      "without": {
+        "any": "every account serves",
+        "posting": "refused only when the account takes no entries, which has its own message"
+      }
     }
   },
   "not_keys": [

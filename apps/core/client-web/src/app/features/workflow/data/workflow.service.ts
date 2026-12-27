@@ -303,10 +303,13 @@ export interface WorkflowEventCatalogue {
   events: WorkflowEventCatalogueItem[];
 }
 
-export interface WorkflowAssignees {
-  /** `canAct`: holds the grant to answer tasks. A task assigned to someone without it can never be completed. */
-  users: Array<{ id: string; name: string; email: string; canAct?: boolean }>;
-  roles: Array<{ id: string; name: string; isSystem: boolean; canAct?: boolean; members?: number }>;
+export interface AssignableRole {
+  id: string;
+  name: string;
+  isSystem: boolean;
+  /** Holds the grant to answer tasks. A task assigned to a role without it can never be completed. */
+  canAct: boolean;
+  members: number;
 }
 
 export interface WorkflowIssue {
@@ -334,7 +337,7 @@ const TTL = {
   /** Actions and events change only with a deployment. */
   reference: 10 * 60_000,
   /** People and roles change rarely; a minute keeps a new hire from waiting long. */
-  assignees: 60_000,
+  assignableRoles: 60_000,
   /**
    * The process catalogue is read by the list, the runs filter and every open designer. A short
    * window collapses the burst of identical reads a page with many tabs makes on load into one;
@@ -347,7 +350,7 @@ const TTL = {
  * The Business Workflow engine API, against `/workflow-engine`.
  *
  * Reads of reference data go through one shared, de-duplicated cache: each open designer tab used
- * to fetch the catalogue, actions, events and assignees for itself, so a workspace restored with a
+ * to fetch the catalogue, actions, events and roles for itself, so a workspace restored with a
  * dozen tabs fired fifty identical requests at once and was throttled (QA C-05). Now concurrent
  * readers share the request in flight, and results are reused for the window above.
  */
@@ -445,23 +448,8 @@ export class WorkflowService {
     return this.cached('ref:events', TTL.reference, () => this.http.get<WorkflowEventCatalogue>(`${this.apiUrl}/events`, this.options));
   }
 
-  assignees(search?: string, ids?: readonly string[]): Observable<WorkflowAssignees> {
-    let params = new HttpParams();
-    if (search?.trim()) params = params.set('search', search.trim());
-    if (ids?.length) params = params.set('ids', ids.join(','));
-    const key = `ref:assignees:${search?.trim() ?? ''}:${(ids ?? []).join(',')}`;
-    return this.cached(key, TTL.assignees, () => this.http.get<WorkflowAssignees>(`${this.apiUrl}/assignees`, { ...this.options, params }));
-  }
-
-  /** People of the company, for «person» fields in start and task forms (any workflow grant). */
-  people(search?: string, ids?: readonly string[]): Observable<Array<{ id: string; name: string; email: string }>> {
-    let params = new HttpParams();
-    if (search?.trim()) params = params.set('search', search.trim());
-    if (ids?.length) params = params.set('ids', ids.join(','));
-    const key = `ref:people:${search?.trim() ?? ''}:${(ids ?? []).join(',')}`;
-    return this.cached(key, TTL.assignees, () =>
-      this.http.get<Array<{ id: string; name: string; email: string }>>(`${this.apiUrl}/people`, { ...this.options, params }),
-    );
+  assignableRoles(): Observable<AssignableRole[]> {
+    return this.cached('ref:assignable-roles', TTL.assignableRoles, () => this.http.get<AssignableRole[]>(`${this.apiUrl}/assignable-roles`, this.options));
   }
 
   // Instances

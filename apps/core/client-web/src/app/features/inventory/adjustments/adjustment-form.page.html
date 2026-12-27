@@ -206,14 +206,13 @@
           <tbody>
             @for (line of lines.controls; track line; let i = $index) {
               @let figure = figures()[i];
-              @let product = lineProducts()[i];
+              @let product = productOf(i);
               <tr [formGroupName]="i">
                 <td class="adj-col-product">
                   @if (editable()) {
-                    <vx-select formControlName="productId" [inputId]="lineFieldId(i, 'productId')" [search]="searchProducts" [resolveWith]="resolveProduct"
-                      [displayWith]="productName" [valueWith]="productValue"
+                    <vx-select formControlName="productId" [inputId]="lineFieldId(i, 'productId')" [source]="productChoices"
                       [ariaLabel]="('inventory.common.product' | translate) + ' · ' + ('inventory.adjustments.line_n' | translate: { line: i + 1 })"
-                      (optionSelected)="onProductChange(i)" />
+                      (optionSelected)="refreshOnHand(i)" />
                     <vx-field-error [control]="line.get('productId')" [fieldId]="lineFieldId(i, 'productId')" labelKey="inventory.common.product" />
                   } @else {
                     @let saved = current()?.lines?.[i];
@@ -225,7 +224,7 @@
                   @if (product?.unitOfMeasure || current()?.lines?.[i]?.unitOfMeasure) {
                     <span class="adj-uom" [attr.aria-label]="'inventory.adjustments.unit' | translate">{{ product?.unitOfMeasure ?? current()?.lines?.[i]?.unitOfMeasure }}</span>
                   }
-                  @if (product && !product.active) {
+                  @if (editable() && product?.withdrawn) {
                     <span class="adj-inactive">{{ 'inventory.adjustments.product_inactive' | translate }}</span>
                   }
                 </td>

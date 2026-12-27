@@ -12,8 +12,7 @@ import { Invoice, InvoicesService, InvoicingContext } from '../../../core/servic
 import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
 import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
 import { provideTestBranches } from '../../../core/tenancy/branches.service.testing';
-import { CustomersService } from '../../../core/api/customers.service';
-import { InventoryService } from '../../../core/api/inventory.service';
+import { partyChoice, productChoice, provideChoices } from '../../../../testing/choices';
 import { CurrenciesService } from '../../../core/api/currencies.service';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -100,21 +99,10 @@ describe('NewInvoicePage, editing a draft', () => {
           },
           { provide: PaymentMethodsService, useValue: { active: () => of([]), list: () => of([]) } },
           { provide: InvoicesService, useValue: invoices },
-          {
-            provide: CustomersService,
-            useValue: {
-              searchCustomers: () => of([]),
-              getCustomerById: () => of({ id: 'c-30', companyName: 'Constructora del Este', paymentTermDays: 30 }),
-              createCustomer: jest.fn(),
-            },
-          },
-          {
-            provide: InventoryService,
-            useValue: {
-              searchProducts: () => of([]),
-              getProductById: () => of({ id: 'p-2', name: 'Mercancía', price: 100, stock: 3, taxTreatment: 'TAXED', taxRate: 0.18 }),
-            },
-          },
+          provideChoices({
+            customers: [partyChoice('c-30', { name: 'Constructora del Este', paymentTermDays: 30 })],
+            products: [productChoice('p-2', { name: 'Mercancía', price: 100, stock: 3 })],
+          }),
           { provide: CurrenciesService, useValue: { getCurrencies: () => of([]) } },
           //  Mercancía (p-2) se guarda por unidad y se empaca en cajas de 24 (INV-14).
           { provide: ProductUnitsService, useValue: productUnitsStub() },

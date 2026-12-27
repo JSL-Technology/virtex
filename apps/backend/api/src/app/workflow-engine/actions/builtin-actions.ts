@@ -105,7 +105,7 @@ export class BuiltinWorkflowActions implements OnModuleInit {
         const message = interpolate(String(ctx.params['message'] ?? ''), ctx.context).slice(0, 1000);
         const title = interpolate(String(ctx.params['title'] ?? ''), ctx.context).slice(0, 160);
         if (!userId) return { summary: 'no recipient', summaryKey: 'workflow_engine.action_result.notify_no_recipient' };
-        const [recipient] = await this.directory.users(ctx.organizationId, undefined, [userId]);
+        const [recipient] = await this.directory.users(ctx.organizationId, [userId]);
         if (!recipient) return { summary: 'recipient not in company', summaryKey: 'workflow_engine.action_result.notify_no_recipient' };
         await this.notifications
           .createLocalizedNotification(recipient.id, recipient.language, {

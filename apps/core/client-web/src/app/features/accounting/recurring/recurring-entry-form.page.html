@@ -78,7 +78,7 @@
                 <td>
                   <vx-select [ngModel]="line.accountId || null" [ngModelOptions]="{ standalone: true }"
                              (ngModelChange)="patchLine(index, { accountId: $event ?? '' })"
-                             [search]="searchAccounts" [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                             [source]="accountChoices"
                              [ariaLabel]="'recurring_entries.form.account' | translate" placeholderKey="recurring_entries.form.choose_account" />
                 </td>
                 <td>

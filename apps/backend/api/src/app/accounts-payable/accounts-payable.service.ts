@@ -1,3 +1,5 @@
+import { assertAccountsServe } from '../contracts/accounting/account-purposes';
+import { assertSuppliersOpen } from '../suppliers/contracts/open-supplier';
 import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
@@ -14,7 +16,7 @@ import { QuoteVendorBillDto, type VendorBillQuote } from './dto/quote-vendor-bil
 import { PayVendorBillsDto } from './dto/pay-vendor-bills.dto';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
-import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
+import { Supplier } from '../suppliers/entities/supplier.entity';
 import { assertRecordable, VendorBillFiguresService, type BillFigureLine, type BillFigures } from './vendor-bill-figures.service';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
@@ -203,6 +205,8 @@ export class AccountsPayableService {
     dto: CreateVendorBillDto,
     organizationId: string,
     actorUserId: string | null = null,
+    /** What its lines are charged to: a purchase, or the other side of what another system already owed. */
+    chargedTo: 'purchase' | 'supplier_opening' = 'purchase',
   ): Promise<VendorBill> {
     const { attachmentIds, allowPossibleDuplicate, issuedElsewhere, ...billFields } = dto;
     return this.dataSource.transaction(async (manager) => {
@@ -212,12 +216,10 @@ export class AccountsPayableService {
       // billed; its currency, credit days and default expense account fill what the bill omits.
       const terms = await manager.findOne(Supplier, {
         where: { id: dto.vendorId, organizationId },
-        select: ['id', 'name', 'status', 'blockedReason', 'currencyCode', 'paymentTermDays', 'defaultExpenseAccountId'],
+        select: ['id', 'name', 'currencyCode', 'paymentTermDays', 'defaultExpenseAccountId'],
       });
       if (!terms) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
-      if (terms.status === SupplierStatus.BLOCKED) {
-        throw new ConflictError('accounts_payable.supplier_blocked', { supplier: terms.name, reason: terms.blockedReason ?? '' });
-      }
+      await assertSuppliersOpen(manager, organizationId, [terms.id]);
       const currencyCode = (dto.currencyCode ?? terms.currencyCode ?? baseCurrency).toUpperCase();
       if (!dto.dueDate) {
         const due = new Date(`${toIsoDate(dto.date)}T00:00:00.000Z`);
@@ -238,6 +240,11 @@ export class AccountsPayableService {
       // A draft may still be missing an answer the authority wants; a key it never asks for is not.
       const fiscalAttributes = await this.purchaseAttributes(manager, organizationId, dto.fiscalAttributes, { required: false });
       await this.assertPurchaseOrderLinks(manager, organizationId, dto, dto.lines);
+      const lines = dto.lines.map((line) => ({
+        ...line,
+        expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : terms.defaultExpenseAccountId ?? undefined),
+      }));
+      await assertAccountsServe(manager, organizationId, lines.map((line) => line.expenseAccountId), chargedTo);
 
       // Every figure is the server's: the lines' totals, the tax, what is withheld and the total. A
       // bill that states its own is held against them, and says why where they differ.
@@ -250,10 +257,7 @@ export class AccountsPayableService {
         selfIssuedDocumentType,
         supplierFiscalNumber,
         fiscalAttributes,
-        lines: dto.lines.map((line) => ({
-          ...line,
-          expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : terms.defaultExpenseAccountId ?? undefined),
-        })),
+        lines,
         exciseAmount: dto.exciseAmount ?? 0,
         otherTaxes: dto.otherTaxes ?? 0,
         serviceCharge: dto.serviceCharge ?? 0,
@@ -608,12 +612,10 @@ export class AccountsPayableService {
 
       const supplier = await manager.findOne(Supplier, {
         where: { id: dto.vendorId ?? bill.vendorId, organizationId },
-        select: ['id', 'name', 'status', 'blockedReason', 'taxId', 'country', 'taxpayerType', 'taxRegime', 'defaultExpenseAccountId'],
+        select: ['id', 'name', 'taxId', 'country', 'taxpayerType', 'taxRegime', 'defaultExpenseAccountId'],
       });
       if (!supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId ?? bill.vendorId });
-      if (supplier.id !== bill.vendorId && supplier.status === SupplierStatus.BLOCKED) {
-        throw new ConflictError('accounts_payable.supplier_blocked', { supplier: supplier.name, reason: supplier.blockedReason ?? '' });
-      }
+      if (supplier.id !== bill.vendorId) await assertSuppliersOpen(manager, organizationId, [supplier.id]);
 
       const recorded = { date: toIsoDate(bill.date), currencyCode: bill.currencyCode, total: Number(bill.total) };
       await this.applyCorrection(manager, bill, dto, supplier, organizationId);
@@ -693,6 +695,9 @@ export class AccountsPayableService {
     }
     if (dto.lines) {
       await this.assertPurchaseOrderLinks(manager, organizationId, { purchaseOrderId: bill.purchaseOrderId ?? undefined, vendorId: bill.vendorId }, dto.lines);
+      // Only the accounts the correction brings: the ones it had were accepted when it was recorded.
+      const had = new Set((bill.lines ?? []).map((line) => line.expenseAccountId));
+      await assertAccountsServe(manager, organizationId, dto.lines.map((line) => line.expenseAccountId).filter((id) => !had.has(id)), 'purchase');
     }
   }
 
@@ -1612,14 +1617,7 @@ export class AccountsPayableService {
       });
       const billsById = new Map(bills.map((bill) => [bill.id, bill]));
       // A blocked supplier is not paid (audit 2026-11-07, CMP-17), whatever was billed before.
-      const blocked: Array<{ name: string; blocked_reason: string | null }> = await manager.query(
-        `SELECT DISTINCT s."name", s."blocked_reason" FROM "suppliers" s JOIN "vendor_bills" b ON b."vendor_id" = s."id"
-          WHERE b."id" = ANY($1::uuid[]) AND b."organization_id" = $2 AND s."status" = 'BLOCKED'`,
-        [billIds, organizationId],
-      );
-      if (blocked.length) {
-        throw new ConflictError('accounts_payable.supplier_blocked', { supplier: blocked[0].name, reason: blocked[0].blocked_reason ?? '' });
-      }
+      await assertSuppliersOpen(manager, organizationId, bills.map((bill) => bill.vendorId));
       // One branch may pay for another (a head office paying every store's suppliers), but only
       // bills the payer could open: a restricted person cannot settle a branch they cannot see.
       const payerScope = await loadBranchScope(manager, organizationId, actorUserId ?? null);

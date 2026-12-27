@@ -2,11 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { anyoneWhoCan, provideScreen } from '../../../../testing/screen-access';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { PurchasingService } from '../data/purchasing.service';
 import { LandedCostsPage } from './landed-costs.page';
+import { provideChoices } from '../../../../testing/choices';
 
 /**
  * Two forms used to stand open above the list, so on a phone what had already been applied began two
@@ -29,7 +29,7 @@ describe('LandedCostsPage', () => {
         access as never,
         { provide: PurchasingService, useValue: api },
         { provide: ConsequencesService, useValue: { ask: jest.fn() } },
-        { provide: ChartOfAccountsApiService, useValue: { searchAccounts: () => of([]) } },
+        provideChoices(),
         { provide: NotificationService, useValue: { showSuccess: jest.fn(), showError: jest.fn(), showHttpError: jest.fn() } },
       ],
     });

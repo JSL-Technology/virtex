@@ -6,13 +6,13 @@ import { RfqsPage } from './rfqs.page';
 import { RfqNewPage } from './rfq-new.page';
 import { RfqPage, standingOf } from './rfq.page';
 import { PurchasingService, QuoteStanding, Rfq } from '../data/purchasing.service';
-import { SuppliersService } from '../../../core/api/suppliers.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { authServiceMock } from '../../../../testing/service-mocks';
 import { agreedTo } from '../../../../testing/consequences';
+import { partyChoice, provideChoices } from '../../../../testing/choices';
 
 /**
  * A request for quotation has three windows (V-16): the list, the one it is written in and its own,
@@ -55,7 +55,7 @@ describe('requests for quotation', () => {
       providers: [
         provideRouter([]),
         { provide: PurchasingService, useValue: purchasing },
-        { provide: SuppliersService, useValue: { searchSuppliers: () => of([{ id: 's-1', name: 'Papelera Norte' }]), getSupplierById: (id: string) => of({ id, name: 'Papelera Norte' }) } },
+        provideChoices({ suppliers: [partyChoice('s-1', { name: 'Papelera Norte' })] }),
         { provide: NotificationService, useValue: notifications },
         { provide: ConsequencesService, useValue: { ask } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },

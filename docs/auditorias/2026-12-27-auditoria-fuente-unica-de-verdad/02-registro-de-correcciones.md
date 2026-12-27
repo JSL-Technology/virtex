@@ -176,3 +176,52 @@ De los datos de prueba, 663 documentos tenían un saldo distinto del que dan sus
 **Control.** `verify:single-source` (regla `owed-documents`) y esa prueba. Los controles de FU-31, FU-32 y FU-33 son ahora reglas del mismo verificador: una pregunta con dueño, un archivo en `tools/verify/single-source/`.
 
 **Para la sesión de Contabilidad.** `consolidation/consolidation.service.ts:1064` y `:1077` calculan por su cuenta lo que se deben entre sí las empresas de un grupo, y cuentan lo que todavía no está aprobado. No se tocó.
+
+## FU-47 · Elegir de una lista
+
+**Al ir a corregirlo apareció más**
+
+| Dónde | Qué hacía |
+|---|---|
+| El guardado de una factura de proveedor | No miraba la cuenta de la línea. Por la API, o desde un archivo, una compra se podía cargar al banco, a lo que deben los clientes o a lo que se debe a los proveedores |
+| `core/services/account-selection.ts`, en el cliente | Prohibía las cuentas por su papel con una lista a la que le faltaban ocho papeles. A una compra se le ofrecía «Diferencia Cambiaria No Realizada» |
+| La nota de débito y el presupuesto | El campo y el servidor no coincidían: la nota ofrecía el inventario, que se rechaza, y escondía el ajuste de inventario, que se admite |
+| Los asientos, las entradas recurrentes y las plantillas | Ofrecían cuentas de grupo y cuentas bloqueadas |
+| `chart-of-accounts.service.ts` | Buscaba dentro del JSON del nombre: «es» y «en» encontraban todas las cuentas |
+| Una orden de compra | Se aceptaba para un proveedor bloqueado. La factura, el acuerdo y la solicitud de cotización lo rechazaban |
+| La nómina | Solo se podía pagar desde la cuenta marcada como banco, no desde una segunda |
+| `vx-select` | No decía que había más resultados, un valor cuyo nombre no se podía leer parecía un campo vacío, y en un campo estrecho cortaba los nombres sin decirlo: «1160 — Gastos Pagados por A» |
+| Un documento con N líneas | Hacía N peticiones para nombrar sus cuentas o sus productos. El ajuste de inventario y los lotes pedían además cada producto otra vez |
+
+El servidor contestaba las mismas dos preguntas (si la cuenta admite movimientos y si sirve para esto) con 18 mensajes distintos.
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Pedir más filas y seguir descartando en la pantalla movía el corte. Ahora el filtro va en la consulta, antes del límite, y no queda ninguno en el cliente.
+- *¿Quién es el dueño?* Para las cuentas, `contracts/accounting/account-purposes.ts`: dieciséis usos con nombre, cada uno con su condición. Productos, clientes, proveedores y personas los contesta su módulo. En la web, `shared/choices`.
+- *¿Qué impide que vuelva?* El compilador, si aparece un papel nuevo de cuenta y nadie dice quién la mueve; `verify:single-source` (regla `choices`), y una prueba que recorre todos los `vx-select`.
+- *¿Se puede desplegar sin parar?* Sí, sin migración. Las rutas `…/choices` son nuevas y las listas de siempre siguen contestando: una pestaña abierta con la versión anterior recibe la lista entera donde antes la pedía recortada. Tres respuestas internas cambian de forma: las cuentas de una sección de Ajustes y las dos listas de personas del diseñador de flujos. Una pestaña vieja que ya tuviera cargada una de esas dos pantallas no la podrá leer hasta que se recargue; no se guarda nada equivocado. Que el servidor avise a las pestañas viejas de que hay otra versión es un trabajo aparte, y queda anotado en las etapas (README).
+
+**Qué cambió**
+- El campo dice para qué quiere la cuenta (`accounts('purchase')`) y la misma regla que le da la lista rechaza lo demás al guardar, también por la API y al importar.
+- `vx-select` recibe una sola pieza, `[source]`, en lugar de cuatro funciones escritas en cada pantalla. Dice «Hay más resultados» cuando los hay, y avisa cuando tiene algo elegido que no pudo leer.
+- La lista se abre con sitio para leer un nombre, aunque el campo sea estrecho.
+- Las líneas de un documento nombran sus registros en una sola petición.
+- Cuentas bancarias: los dos desplegables del formulario son ahora campos con buscador, y la lista de cuentas la acota la moneda.
+- A un proveedor bloqueado no se le escribe una orden ni avanza la que ya tenía. Se puede corregir o cancelar.
+- Quien ve flujos de trabajo sin poder diseñarlos ya lee los nombres de las personas; antes, «—».
+
+**Prueba**
+
+| Antes | Ahora |
+|---|---|
+| ![8 de 13 cuentas](capturas/fuv-cuentas-que-faltan.png) | ![Todas las que sirven](capturas/fuv-cuentas-todas.png) |
+
+Eran 13 y ahora son 11, porque dos no servían: «Gasto por Depreciación» y «Diferencia Cambiaria No Realizada» las lleva el sistema.
+
+`account-choices.integration.spec.ts` monta un plan con una cuenta de cada clase y comprueba, para los dieciséis usos, que lo ofrecido y lo aceptado son lo mismo, cuenta por cuenta. `accounts-payable.spec.ts` rechaza la línea cargada al banco o a los proveedores, al registrar y al corregir. `procurement.spec.ts` recorre la orden de un proveedor bloqueado.
+
+**Lo que queda dicho**
+- Una cuenta no lleva una marca de «es dinero». Se deduce de la que el plan marca como caja o banco y de las numeradas en su mismo grupo. Una marca explícita es del plan de cuentas, que lo trabaja la sesión de Contabilidad.
+- La factura de venta todavía acepta por la API un producto retirado del catálogo; la caja lo rechaza. El campo ya no lo ofrece.
+
+**Control.** `verify:single-source` (regla `choices`), con nueve archivos de Contabilidad apuntados como pendientes: falla cuando dejen de hacer falta.

@@ -7,11 +7,12 @@ import { AlertTriangle, Copy, CircleAlert, LucideAngularModule, Plus, Trash2, Ar
 import { VX_SELECT } from '../../../../shared/components/select';
 import { NODE_ICONS, issueMessage, nodeTypeKey, outcomeLabel } from '../../data/workflow-labels';
 import { WorkflowGraphNode, WorkflowIssue, WorkflowNodeConfig, WorkflowVariable } from '../../data/workflow.service';
-import { DesignerCatalogs, PersonOption, RoleOption } from '../designer-catalogs';
+import { DesignerCatalogs, RoleOption } from '../designer-catalogs';
 import { DesignerStore, outcomesOf } from '../designer-store';
 import { summarizePredicate } from '../predicate-summary';
 import { ActionParamsComponent } from './action-params.component';
 import { VariablesEditorComponent } from './variables-editor.component';
+import { PersonChoice } from '@virtex/shared/types';
 
 const OUTCOME = /^[A-Za-z0-9_-]{1,64}$/;
 type DurationUnit = 'minutes' | 'hours' | 'days';
@@ -118,7 +119,7 @@ const UNIT_MINUTES: Record<DurationUnit, number> = { minutes: 1, hours: 60, days
           <div class="insp-field">
             <label for="node-user">{{ 'workflow_engine.field.user' | translate }}</label>
             <vx-select inputId="node-user" [ngModel]="cfg.assigneeUserId ?? null" (ngModelChange)="setUser($event)" [disabled]="readonly()"
-              [search]="catalogs.searchPeople" [resolveWith]="catalogs.resolvePerson" [displayWith]="personName" [describeWith]="personDescription" [disabledWith]="cannotAct" [valueWith]="personId" />
+              [source]="catalogs.people" [describeWith]="personDescription" [disabledWith]="cannotAct" />
             <p class="insp-hint">{{ 'workflow_engine.designer.can_act_hint' | translate }}</p>
           </div>
         }
@@ -142,7 +143,7 @@ const UNIT_MINUTES: Record<DurationUnit, number> = { minutes: 1, hours: 60, days
           <div class="insp-field">
             <label for="node-escalate">{{ 'workflow_engine.field.escalate_to' | translate }}</label>
             <vx-select inputId="node-escalate" [ngModel]="cfg.escalateToUserId ?? null" (ngModelChange)="patch({ escalateToUserId: $event ?? undefined })" [disabled]="readonly()"
-              [search]="catalogs.searchPeople" [resolveWith]="catalogs.resolvePerson" [displayWith]="personName" [describeWith]="personEmail" [valueWith]="personId" />
+              [source]="catalogs.people" />
             <p class="insp-hint">{{ 'workflow_engine.designer.escalate_hint' | translate }}</p>
           </div>
         }
@@ -368,18 +369,15 @@ export class NodePanelComponent {
   protected readonly ErrorIcon = CircleAlert;
   protected readonly WarnIcon = AlertTriangle;
 
-  protected readonly personName = (p: PersonOption) => p.name;
-  protected readonly personEmail = (p: PersonOption) => p.email;
-  protected readonly personId = (p: PersonOption) => p.id;
   protected readonly roleLabel = (r: RoleOption) => r.label;
   /** Who can answer, at the moment of choosing: a role without the grant would stall every run. */
   protected readonly roleDescription = (r: RoleOption) =>
     r.canAct === false
       ? this.translate.instant('workflow_engine.designer.cannot_act')
       : this.translate.instant('workflow_engine.designer.role_members', { count: r.members ?? 0 });
-  protected readonly personDescription = (p: PersonOption) =>
+  protected readonly personDescription = (p: PersonChoice) =>
     p.canAct === false ? `${p.email} · ${this.translate.instant('workflow_engine.designer.cannot_act')}` : p.email;
-  protected readonly cannotAct = (option: RoleOption | PersonOption) => option.canAct === false;
+  protected readonly cannotAct = (option: RoleOption | PersonChoice) => option.canAct === false;
   protected readonly roleId = (r: RoleOption) => r.id;
 
   readonly icon = computed(() => NODE_ICONS[this.node().type]);

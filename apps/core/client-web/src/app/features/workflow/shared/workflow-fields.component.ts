@@ -3,15 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { Observable, map, of } from 'rxjs';
 import { VX_SELECT } from '../../../shared/components/select';
-import { WorkflowService, WorkflowVariable } from '../data/workflow.service';
-
-interface Person {
-  id: string;
-  name: string;
-  email: string;
-}
+import { WorkflowVariable } from '../data/workflow.service';
+import { Choices } from '../../../shared/choices';
 
 /** Problems a set of values has against its fields: `{ field: messageKey }`. */
 export function fieldProblems(
@@ -89,7 +83,7 @@ export function fieldProblems(
             }
             @case ('user') {
               <vx-select [inputId]="idFor(field)" [ngModel]="value()[field.name] ?? null" (ngModelChange)="set(field, $event)" [disabled]="readonly()"
-                [search]="searchPeople" [resolveWith]="resolvePerson" [displayWith]="personName" [describeWith]="personEmail" [valueWith]="personId"
+                [source]="people"
                 [required]="!!field.required" />
             }
             @default {
@@ -169,8 +163,6 @@ export function fieldProblems(
   ],
 })
 export class WorkflowFieldsComponent {
-  private readonly service = inject(WorkflowService);
-
   readonly fields = input<WorkflowVariable[]>([]);
   readonly value = input<Record<string, unknown>>({});
   readonly readonly = input(false);
@@ -183,25 +175,7 @@ export class WorkflowFieldsComponent {
   readonly relaxRequired = input(false);
   readonly problems = computed(() => fieldProblems(this.fields(), this.value(), { relaxRequired: this.relaxRequired() }));
 
-  private readonly known = new Map<string, Person>();
-
-  protected readonly personName = (p: Person) => p.name;
-  protected readonly personEmail = (p: Person) => p.email;
-  protected readonly personId = (p: Person) => p.id;
-
-  protected readonly searchPeople = (query: string): Observable<Person[]> =>
-    this.service.people(query).pipe(
-      map((people) => {
-        for (const person of people) this.known.set(person.id, person);
-        return people;
-      }),
-    );
-
-  protected readonly resolvePerson = (id: string): Observable<Person | null> => {
-    const known = this.known.get(id);
-    if (known) return of(known);
-    return this.service.people(undefined, [id]).pipe(map((people) => people[0] ?? null));
-  };
+  protected readonly people = inject(Choices).people();
 
   labelOf(field: WorkflowVariable): string {
     return field.label?.trim() || field.name;

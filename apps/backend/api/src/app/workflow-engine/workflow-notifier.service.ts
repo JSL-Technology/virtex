@@ -53,7 +53,7 @@ export class WorkflowNotifier {
     const recipients = await this.recipientsOf(task);
     const escalateTo = task.escalateToUserId ?? instance.startedByUserId;
     if (escalateTo && !recipients.some((user) => user.id === escalateTo)) {
-      const [extra] = await this.directory.users(task.organizationId, undefined, [escalateTo]);
+      const [extra] = await this.directory.users(task.organizationId, [escalateTo]);
       if (extra) recipients.push(extra);
     }
     for (const recipient of recipients) {
@@ -71,7 +71,7 @@ export class WorkflowNotifier {
   async instanceFailed(instance: WorkflowInstance, definition: WorkflowDefinition): Promise<void> {
     const ids = new Set<string>(await this.directory.userIdsWithPermission(instance.organizationId, PERMISSIONS.WORKFLOW_DESIGN));
     if (instance.startedByUserId) ids.add(instance.startedByUserId);
-    const users = await this.directory.users(instance.organizationId, undefined, [...ids]);
+    const users = await this.directory.users(instance.organizationId, [...ids]);
     for (const user of users) {
       await this.send(user, {
         titleKey: 'workflow_engine.notify.failed_title',
@@ -85,7 +85,7 @@ export class WorkflowNotifier {
 
   private async recipientsOf(task: WorkflowTask): Promise<DirectoryUser[]> {
     const assigned = task.assigneeUserId
-      ? await this.directory.users(task.organizationId, undefined, [task.assigneeUserId])
+      ? await this.directory.users(task.organizationId, [task.assigneeUserId])
       : task.assigneeRoleId
         ? await this.directory.usersInRole(task.organizationId, task.assigneeRoleId)
         : [];

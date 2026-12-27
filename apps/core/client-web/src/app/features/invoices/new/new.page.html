@@ -96,11 +96,8 @@
                 <vx-select
                   inputId="customerId"
                   formControlName="customerId"
-                  [search]="searchCustomers"
-                  [resolveWith]="resolveCustomer"
-                  [displayWith]="customerName"
-                  [valueWith]="customerId"
-                  [describeWith]="customerTaxId"
+                  [source]="customerChoices"
+            (optionResolved)="applyPaymentTerms()"
                   [createWith]="canCreateCustomer ? createCustomer : null"
                   [required]="true"
                   placeholderKey="invoices.new.customer_placeholder"
@@ -176,11 +173,7 @@
                       -->
                       <vx-select
                         formControlName="productId"
-                        [search]="searchProducts"
-                        [resolveWith]="resolveProduct"
-                        [displayWith]="productName"
-                        [valueWith]="productId"
-                        [describeWith]="productSku"
+                        [source]="productChoices"
                         [ariaLabel]="'invoices.new.item' | translate"
                         placeholderKey="invoices.new.free_text_line"
                         (optionSelected)="onProductSelect(i, $event)"
