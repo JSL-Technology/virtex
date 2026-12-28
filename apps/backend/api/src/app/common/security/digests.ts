@@ -11,6 +11,7 @@ export function contentDigest(...parts: ReadonlyArray<string | Uint8Array>): str
 /** HMAC-SHA256: a digest that only whoever has the key can make, and so can tell whether we made it. */
 export function mac(key: string | Buffer, ...parts: ReadonlyArray<string | Uint8Array>): Buffer {
   const signed = createHmac('sha256', key);
+  // codeql[js/insufficient-password-hash] Addresses, e-mails, tokens and messages under a key, never a password: those go through Argon2id.
   for (const part of parts) signed.update(part);
   return signed.digest();
 }
